@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-11-27T18:49:49.413Z",
+  "startedAt": "2026-11-27T19:02:38.528Z",
   "quick": true,
   "checks": [
     {
@@ -11,7 +11,7 @@
     {
       "name": "incumbent",
       "pass": true,
-      "seconds": 0.015,
+      "seconds": 0.016,
       "detail": "9 heads, 81 features, 10 ticks per decision"
     },
     {
@@ -23,8 +23,8 @@
     {
       "name": "trainer",
       "pass": true,
-      "seconds": 1.774,
-      "detail": "[test:trainer-v2] PASS episode_specs_pure guardrails zero_update_ratio(max=0.0e+00) train_serve_parity(max_diff=6.4e-08) policy_round_trip"
+      "seconds": 1.833,
+      "detail": "[test:trainer-v2] PASS episode_specs_pure guardrails zero_update_ratio(max=0.0e+00) train_serve_parity(max_diff=6.1e-08) policy_round_trip"
     }
   ],
   "pass": true

@@ -20,6 +20,8 @@ const { buildRuntime } = require('../src/runtime');
 const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey } = require('./scorecard');
 const { createTestPolicyPayload } = require('./test_policy_fixture');
 const registry = require('./ai_registry');
+const champion = require('./ai_champion');
+const loop = require('./ai_train');
 
 const passed = [];
 
@@ -93,7 +95,8 @@ function testPhaseConfig() {
   const tweaked = structuredClone(config);
   tweaked.ai.evaluation.earlyStopZ = 5;
   tweaked.ai.training.recipe.gamma = 0.5;
-  assert.deepEqual(bankKeyConfig(tweaked), bankKeyConfig(config), 'evaluation or recipe changes rebuild the bank');
+  tweaked.ai.training.loop.patience += 1;
+  assert.deepEqual(bankKeyConfig(tweaked), bankKeyConfig(config), 'evaluation, recipe or loop changes rebuild the bank');
   tweaked.population.reproduction.baseChance += 0.001;
   assert.notDeepEqual(bankKeyConfig(tweaked), bankKeyConfig(config), 'a game change reuses an old bank');
   passed.push('phase_config');
@@ -137,14 +140,14 @@ function testPolicyCadence() {
 // catalog is game content (top-level `scenarios`), the eval plan lives in ai.evaluation.
 function testTrainingConfigSurface() {
   const training = baseConfig.ai.training;
-  assert.deepEqual(Object.keys(training).sort(), ['configOverrides', 'evalOverrides', 'randomization', 'recipe', 'trainer']);
+  assert.deepEqual(Object.keys(training).sort(), ['configOverrides', 'evalOverrides', 'loop', 'randomization', 'recipe', 'trainer']);
   assert.deepEqual(Object.keys(training.trainer).sort(), ['clipRange', 'featureNames', 'gaeLambda', 'hiddenSizes',
     'logStdInit', 'maxGradNorm', 'obsNorm', 'obsNormClip', 'obsNormEpsilon', 'returnNorm', 'returnNormClip',
     'returnNormEpsilon', 'returnNormMaxCount', 'targetKl', 'valueClipRange', 'valueCoef', 'valueHuberDelta']);
   const count = (value) => (value && typeof value === 'object' ? Object.values(value).reduce((sum, v) => sum + count(v), 0) : 1);
   const withoutFeatures = count(training) - training.trainer.featureNames.length;
-  // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails).
-  assert(withoutFeatures <= 120, `ai.training grew to ${withoutFeatures} values besides the feature list`);
+  // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails), +10 for ai.training.loop (A3).
+  assert(withoutFeatures <= 130, `ai.training grew to ${withoutFeatures} values besides the feature list`);
   assert.equal(baseConfig.ai.termination, undefined, 'ai.termination was removed with stable termination');
   assert(Array.isArray(baseConfig.scenarios) && baseConfig.scenarios.length > 0, 'top-level scenario catalog missing');
   const names = new Set(baseConfig.scenarios.map((entry) => entry.name));
@@ -223,6 +226,64 @@ function checkRegistry(smokeCard, directory) {
   passed.push('registry');
 }
 
+// The ai:train loop (step A3): settings are validated, cycles alternate (fresh without a champion), reps
+// never repeat, patience and time budget stop it, a promotion archives the champion and ai:rollback
+// restores it, and --dry-run plans without training.
+function testTrainingLoop() {
+  const settings = loop.loopSettings(baseConfig);
+  assert.deepEqual(settings.cycle, ['fresh', 'continue']);
+  for (const [key, value] of [['cycle', ['bogus']], ['hours', 0], ['patience', 0], ['sets', { fresh: {} }]]) {
+    const config = JSON.parse(JSON.stringify(baseConfig));
+    config.ai.training.loop[key] = value;
+    assert.throws(() => loop.loopSettings(config), new RegExp(`loop\\.${key}`), `loop.${key} ${JSON.stringify(value)} accepted`);
+  }
+  assert.equal(loop.loopSettings(baseConfig, { hours: 2, patience: 9 }).hours, 2);
+  assert.deepEqual([1, 2, 3].map((n) => loop.cycleKind(settings, n, true)), ['fresh', 'continue', 'fresh']);
+  assert.equal(loop.cycleKind(settings, 2, false), 'fresh', 'continue needs a champion');
+  assert.ok(loop.cycleSets(settings, 'continue', ['phases.0.episodes=16']).at(-1) === 'phases.0.episodes=16', 'command-line sets must win');
+  const entries = [{ source: 'ai_train', run: { rep: 107 } }, { source: 'replicates', run: { rep: 300 } }];
+  assert.equal(loop.nextRep(settings, entries, [{ rep: 108 }]), 109);
+  assert.equal(loop.nextRep(settings, [], []), settings.repBase + 1);
+  const judged = (lowerBound, at, againstSha = 'c') => ({ kind: 'candidate', againstSha, recordedAt: at, gate: { lowerBound } });
+  const history = [judged(0.5, '1'), { verdict: 'promoted', policySha: 'c', recordedAt: '2' }, judged(-0.02, '3'), judged(-0.01, '4'), judged(9, '5', 'x')];
+  assert.equal(loop.bestLowerBound(history, 'c'), -0.01, 'best lower bound counts only candidates since the promotion');
+  assert.equal(loop.bestLowerBound([], 'c'), -Infinity);
+  const state = { cycles: [{ kind: 'fresh', hours: 1 }], resumedWith: 0, stale: 0 };
+  assert.equal(loop.stopReason(state, settings, {}, 0, 'fresh'), null);
+  assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.5, 'fresh'), /time budget/);
+  assert.match(loop.stopReason({ ...state, stale: settings.patience }, settings, {}, 0, 'fresh'), /patience/);
+  assert.match(loop.stopReason(state, settings, { cycles: 1 }, 0, 'fresh'), /1 cycles done/);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-loop-'));
+  try {
+    const target = path.join(directory, 'models', 'policy_best.json');
+    fs.mkdirSync(path.dirname(target));
+    const write = (name) => {
+      fs.writeFileSync(target, JSON.stringify({ name }));
+      fs.writeFileSync(target.replace(/\.json$/, '.meta.json'), JSON.stringify({ policy: `experiments/runs/2026-01-01_x/${name}/p.json` }));
+    };
+    write('first');
+    assert.equal(champion.listArchive(target).length, 0);
+    champion.archiveChampion(target);
+    write('second');
+    assert.equal(champion.listArchive(target).length, 1);
+    const file = path.join(directory, 'registry.jsonl');
+    assert.deepEqual(champion.rollback(target, file), { restored: 'x/first', replaced: 'x/second' });
+    assert.equal(JSON.parse(fs.readFileSync(target, 'utf8')).name, 'first', 'rollback did not restore the archived champion');
+    assert.equal(champion.listArchive(target).length, 0, 'the restored archive must leave the stack');
+    assert.ok(fs.readdirSync(champion.historyDir(target)).some((n) => n.endsWith('_rolledback')), 'the replaced champion was not kept aside');
+    assert.deepEqual(registry.readRegistry(file).map((e) => e.verdict), ['rollback']);
+    assert.throws(() => champion.rollback(target, file), /no archived champion/);
+    const dry = spawnSync(process.execPath, [path.join(__dirname, 'ai_train.js'), '--dry-run', '--cycles', '2', '--session', path.join(directory, 's'),
+      '--models', path.dirname(target), '--registry', file], { encoding: 'utf8' });
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /cycle 1 fresh rep 101/);
+    assert.ok(!fs.existsSync(path.join(directory, 's', 'loop.json')), 'a dry run must not write loop state');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('training_loop');
+}
+
 // The scorecard refuses policies without a cadence, is deterministic, caches by player content and
 // pairs the same games for every player.
 async function testScorecard() {
@@ -272,6 +333,7 @@ async function testScorecard() {
   testPolicyCadence();
   testTrainingConfigSurface();
   testEvaluationSettingsAndGate();
+  testTrainingLoop();
   await testScorecard();
   console.log(`[test:recipe] PASS ${passed.join(' ')}`);
 })().catch((error) => {

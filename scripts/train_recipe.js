@@ -165,17 +165,21 @@ function hashModels() {
   const dir = path.join(ROOT, "models");
   if (!fs.existsSync(dir)) return "";
   // The candidate registry is a log that scorecards may append to while a run trains; only policies count.
-  return fs.readdirSync(dir).filter((file) => file !== "registry.jsonl").sort()
+  // Folders (history/, the champion archive) are not production checkpoints either.
+  return fs.readdirSync(dir).filter((file) => file !== "registry.jsonl" && fs.statSync(path.join(dir, file)).isFile()).sort()
     .map((file) => `${file}:${sha256(fs.readFileSync(path.join(dir, file)))}`).join("\n");
 }
 
-// The part of a phase config the bank games depend on: everything but the evaluation settings and the
-// training recipe, which no game code reads (the bank shape enters the key separately), so tuning the
-// evaluator or a recipe knob reuses the bank instead of replaying 48 games.
+// The part of a phase config the bank games depend on: everything but the evaluation settings, the
+// training recipe and the ai:train loop settings, which no game code reads (the bank shape enters the key
+// separately), so tuning the evaluator, a recipe knob or the loop reuses the bank instead of replaying 48 games.
 function bankKeyConfig(config) {
   const copy = JSON.parse(JSON.stringify(config));
   if (copy.ai) delete copy.ai.evaluation;
-  if (copy.ai && copy.ai.training) delete copy.ai.training.recipe;
+  if (copy.ai && copy.ai.training) {
+    delete copy.ai.training.recipe;
+    delete copy.ai.training.loop;
+  }
   return copy;
 }
 

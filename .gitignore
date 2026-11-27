@@ -8,6 +8,7 @@ maps/*/**/*.png
 maps/*/**/*.svg
 chronicles/
 saves/
+models/history/
 
 # Debug artifacts (keep curated reports explicit)
 debug/run_*/

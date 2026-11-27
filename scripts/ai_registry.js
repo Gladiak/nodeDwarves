@@ -132,7 +132,7 @@ function recordEntry(entry, file = REGISTRY_FILE) {
 // Record a gated scorecard when its evaluation is official (card.official, set by scorecard()); prints why not otherwise.
 function recordCard(card, options = {}) {
   const file = options.file || REGISTRY_FILE;
-  if (!card.official) {
+  if (!card.official && options.requireOfficial !== false) {
     console.log('[registry] not recorded: evaluation settings or config differ from ai.evaluation (smoke run)');
     return false;
   }

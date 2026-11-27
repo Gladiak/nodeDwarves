@@ -646,6 +646,19 @@ from a lack of compute.
   the game or evaluation changed, and the progress since the promotion (judged, passed, stopped, closest
   miss). The backfill recorded the 15 gated replicates E47-E54 (E48 r3 promoted; 0 of 9 passed since).
   The preflight reads the registry; `train_recipe.js` no longer counts the registry as a change to `models/`.
+- A3 built (2026-11-27), unattended night pending: `npm run ai:train` (`scripts/ai_train.js`, settings in
+  `ai.training.loop`) runs a full preflight, then cycles: quick preflight, a `fresh` run (default recipe,
+  new seed) or a `continue` run (the champion's weights and optimizer, foundation 480 episodes at
+  learning rate 1e-4 -> 5e-5, entropy 0.002, full difficulty: the gentle continuation E49 asked for, its
+  value is measured by the loop itself), the staged gate against the champion, automatic promotion with
+  the champion archived in `models/history/` (`npm run ai:rollback` restores it, also after `ai:promote`),
+  one registry line. Reps start above 100 and never repeat. It stops at its time budget (`--hours`,
+  default 8; no cycle starts that the average cycle of its kind would push past it) or after `patience`
+  (4) cycles in a row with neither a promotion nor a new best 8k lower bound against the champion
+  (initially E54 r2's -0.0010); a guardrail stop counts as such a cycle, any other failure stops the loop.
+  Resumable per `--session`; Macs stay awake (`caffeinate`); `ai:status` shows the loop state. Micro smoke
+  (2-game bank, 16 + 8 episodes, 400-tick horizons, temporary champion): fail path, continuation from a
+  champion, promotion with archive, promotion of a continuation and rollback all work end to end.
 - Method rules kept with it: check "is it correct?" before "is it better?"; judge on the real
   objective, not the training reward; know the noise before deciding (E50); replicate before
   concluding; change one thing at a time; always compare with trivial strategies (council, fixed
@@ -775,6 +788,7 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | Reward | `ai.reward.*` | population 1 per 100, deaths 2, distress 1 at 0.6, reserves 0.3 at 2 per dwarf, depth 20, landmark stage 5, prestige 0.2, drawdown 1 per 100 below the cycle peak, extinction 2,000 (T5, E46; was 20 without drawdown) |
 | Recipe | `ai.training.recipe` | `v2-base`: 10 ticks per decision, gamma 0.999, 7 workers, lever noise held 280 decisions with lever log std 0 (E47, E48; was 1 and the job-head value), policy lag 1 batch, bank 48 council games at 2,000-40,000 ticks (policy share 0.5 on chained runs); foundation 1,920 episodes x 2,800 ticks, 50% snapshot starts, entropy 0.008 -> 0.002 over 15,000 episodes; finetune 50 x 3,600 ticks (T1) |
 | Evaluation and gate | `ai.evaluation` | council at 10 ticks per decision; eval plan = 12 named scenarios (`ai.evaluation.scenarios`); horizons 8k (eval plan, 24 games, seeds from 100,000) and 20k (standard game, 32 games, seeds 101 x i); gate on 8k `rpp`: delta >= 0.005, LCB z 1.96 > 0; 20k guards `rpp`, second-half mean population, extinctions, avoidable deaths, none worse beyond 1 SE (T3, T5/E45, E51); `staged` true (20k only after a passing 8k test), `earlyStopZ` -1 for replicated runs (E51) |
+| Training loop | `ai.training.loop` | cycles `fresh`, `continue`; 8 h budget per call; patience 4 cycles without a promotion or a better 8k lower bound; reps above 100; `continue` sets: foundation 480 episodes, lr 1e-4 -> 5e-5, entropy 0.002, difficulty 1 (A3) |
 | Trainer | `ai.training.trainer` | algorithm hyperparameters only (clip, KL, GAE, value loss and clipping, normalization, 2x128, log std init) plus the 80-name feature list (T4) |
 | Scenarios | `scenarios` (top level) | 19-entry catalog: training weights and difficulty windows, overrides; the game's scenario presets reuse its overrides as test templates (T4 moved it out of `ai.training`) |
 | Steward | `ai.steward` | on; decisions every 20 ticks; all 9 governor groups restrained; safe reserve 3 per dwarf and 30 dwarves for future cautious groups |
@@ -833,7 +847,8 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-11-27 | E53 | Levers-only action space and the 960-episode checkpoint not adopted (8k level, 20k worse); `observedResources` and recipe `checkpoints` kept as options; E48 r3 stays the incumbent |
 | 2026-11-27 | E54 | Long training episodes (8,000 ticks) not adopted: 0 of 3 pass, replicates split between a cautious and a boom player, 14 of 96 20k extinctions vs 2 of 32 for E48 r3; E48 r3 stays the incumbent |
 | 2026-11-27 | A2 | Candidate registry (`models/registry.jsonl`) and `npm run ai:status` adopted; past replicate verdicts backfilled |
-| next | D4, A | Training horizon still open; since run-to-run spread dominates, build the `ai:train` loop (A3) so many runs are judged by the gate; candidate D4 knobs (episode length, growth lever ceiling, extinction weight) become loop experiments |
+| 2026-11-27 | A3 | `npm run ai:train` loop (alternating fresh and gentle continuation cycles, staged gate, automatic promotion with archive, `ai:rollback`, time budget and patience stop) adopted; validated by a micro smoke, the unattended night is its real test |
+| next | A3, D4 | First unattended `npm run ai:train` night: judge the loop on the registry (cycles completed, stops, promotions, whether continuations beat fresh runs); D4 knobs (episode length, growth lever ceiling, extinction weight) become loop experiments |
 
 ### Scorecard v1 (S0, session `experiments/runs/2026-11-24_s0`, commit a5e3998, git-ignored)
 

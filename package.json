@@ -10,6 +10,8 @@
     "ai:train:recipe": "node scripts/train_recipe.js",
     "ai:preflight": "node scripts/ai_preflight.js",
     "ai:status": "node scripts/ai_status.js",
+    "ai:train": "node scripts/ai_train.js",
+    "ai:rollback": "node scripts/ai_champion.js --rollback",
     "ai:scorecard": "node scripts/scorecard.js",
     "ai:promote": "node scripts/scorecard.js --promote",
     "sim:fingerprint": "node scripts/sim_fingerprint.js",

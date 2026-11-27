@@ -14,6 +14,7 @@ const registry = require('./ai_registry');
 
 const ROOT = path.resolve(__dirname, '..');
 const PREFLIGHT_FILE = path.join(ROOT, 'debug', 'ai_preflight_latest.json');
+const LOOP_FILE = path.join(ROOT, 'debug', 'ai_train_latest.json');
 
 function parseArgs(argv) {
   const options = { last: 12, all: false, json: false, file: registry.REGISTRY_FILE };
@@ -43,6 +44,7 @@ function explain(entry) {
   if (entry.kind === 'stopped') {
     return [`training stopped by the ${entry.rule} guardrail in ${entry.phase} after ${entry.episodes} episodes: ${entry.reason}`];
   }
+  if (entry.kind === 'rollback') return [`champion restored by ai:rollback (replaced ${entry.replaced})`];
   const { rule, gate } = entry;
   const primary = entry.horizons[rule.horizon];
   const guard = entry.horizons[rule.guardHorizon];
@@ -70,7 +72,7 @@ function explain(entry) {
 // One table row of the key numbers.
 function row(entry) {
   const verdict = entry.verdict.toUpperCase();
-  if (entry.kind === 'stopped') return `${when(entry.recordedAt)}  ${nameOf(entry).padEnd(24)} ${verdict.padEnd(9)}`;
+  if (entry.kind === 'stopped' || entry.kind === 'rollback') return `${when(entry.recordedAt)}  ${nameOf(entry).padEnd(24)} ${verdict.padEnd(9)}`;
   const primary = entry.horizons[entry.rule.horizon];
   const guard = entry.horizons[entry.rule.guardHorizon];
   const rpp = primary.vsAgainst.rpp;
@@ -91,7 +93,7 @@ function championSummary(entries) {
   const promotion = entries.find((e) => e.verdict === 'promoted' && e.policySha === sha);
   const name = promotion ? promotion.name : registry.shortName(meta.policy || 'models/policy_best.json');
   const lines = [`Champion: ${name} (promoted ${meta.promotedAt ? when(meta.promotedAt) : '?'}, judged against ${meta.against || '?'})`];
-  const measured = [...entries].reverse().find((e) => e.againstSha === sha && e.kind !== 'stopped');
+  const measured = [...entries].reverse().find((e) => e.againstSha === sha && e.horizons);
   if (measured) {
     const late = (x) => (Number.isFinite(x.latePop) ? `, ${Math.round(x.latePop)} in the second half` : '');
     const parts = Object.entries(measured.horizons).map(([h, x]) => `${h}: ${Math.round(x.against.pop)} dwarves at the end`
@@ -108,6 +110,21 @@ function preflightLine() {
   const failed = report.checks.find((c) => !c.pass);
   return `Preflight: ${report.pass ? 'PASS' : `FAIL at ${failed ? failed.name : '?'}`} (${when(report.startedAt)}, `
     + `${report.checks.map((c) => c.name).join(', ')}${report.quick ? ', quick' : ''})`;
+}
+
+// State of the latest ai:train loop (debug/ai_train_latest.json), when one ran.
+function loopLines() {
+  if (!fs.existsSync(LOOP_FILE)) return ['Training loop: never run (npm run ai:train)'];
+  const state = JSON.parse(fs.readFileSync(LOOP_FILE, 'utf8'));
+  const cycles = state.cycles || [];
+  const promoted = cycles.filter((c) => c.verdict === 'promoted').length;
+  const alive = state.status === 'running' && (() => { try { process.kill(state.pid, 0); return true; } catch (e) { return false; } })();
+  const status = state.status === 'running' && !alive ? 'interrupted (process gone)' : state.status;
+  const lines = [`Training loop: ${status}${state.stopReason ? ` (${state.stopReason})` : ''}, session ${state.session}, `
+    + `started ${when(state.startedAt)}, ${cycles.length} cycles, ${promoted} promoted`];
+  lines.push(`  no-progress streak ${state.stale}/${state.patience}; budget ${state.hours} h per call`
+    + (state.current ? `; now: cycle ${state.current.cycle} (${state.current.kind}) since ${when(state.current.startedAt)}` : ''));
+  return lines;
 }
 
 // Candidates since the champion's promotion: counts, the closest miss and the streak without a promotion.
@@ -136,6 +153,7 @@ function main() {
   console.log(`NodeDwarves training status (${shownFile}: ${entries.length} entries)\n`);
   champion.lines.forEach((l) => console.log(l));
   console.log(preflightLine());
+  loopLines().forEach((l) => console.log(l));
   console.log('');
   const shown = options.all ? entries : entries.slice(-options.last);
   if (!shown.length) console.log('No candidate judged yet: train one with npm run ai:train:recipe and judge it with npm run ai:scorecard -- --gate.');
@@ -144,7 +162,7 @@ function main() {
     console.log(`${'when'.padEnd(11)}  ${'candidate'.padEnd(24)} ${'verdict'.padEnd(9)} ${'vs'.padEnd(9)} 8k reward/tick     20k 2nd-half  extinct`);
     let previous = null;
     for (const entry of shown) {
-      const version = entry.kind === 'stopped' ? null : `${entry.sources}/${entry.settings}`;
+      const version = entry.horizons ? `${entry.sources}/${entry.settings}` : null;
       if (previous && version && version !== previous) {
         console.log(`  -- game or evaluation changed (game ${entry.sources.slice(0, 8)}): rows below are not comparable with rows above --`);
       }
@@ -155,14 +173,20 @@ function main() {
   }
   console.log('');
   progressLines(entries, champion).forEach((l) => console.log(l));
-  console.log('\nHow to read it: PASS = the gain at 8k is larger than +0.005 reward per tick and certain at 95%, and no'
-    + '\n20k guard is worse beyond one standard error; PROMOTED = a PASS copied to models/policy_best.*;'
-    + '\nSTOPPED = a training run ended by a live guardrail. Columns compare the candidate with its "vs" player.');
+  const gate = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')).ai.evaluation.gate;
+  console.log(`\nHow to read it: PASS = the gain at ${gate.horizon} is at least +${gate.minImprove} reward per tick and its lower bound`
+    + `\n(z ${gate.lcbZ}) is above zero, and no ${gate.guardHorizon} guard (${gate.guards.join(', ')}) is worse beyond ${gate.guardZ} standard`
+    + '\nerror(s); PROMOTED = a PASS copied to models/policy_best.*; STOPPED = a training run ended by a live guardrail;'
+    + '\nROLLBACK = a champion restored by ai:rollback. Columns compare the candidate with its "vs" player.');
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(`[ai:status] ${error.message}`);
-  process.exit(1);
+module.exports = { explain, row };
+
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    console.error(`[ai:status] ${error.message}`);
+    process.exit(1);
+  }
 }

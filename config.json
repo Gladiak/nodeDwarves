@@ -2028,6 +2028,22 @@
           "enabled": false
         }
       },
+      "loop": {
+        "cycle": ["fresh", "continue"],
+        "hours": 8,
+        "patience": 4,
+        "repBase": 100,
+        "sets": {
+          "fresh": {},
+          "continue": {
+            "phases.0.episodes": 480,
+            "phases.0.lr": 0.0001,
+            "phases.0.lrFinal": 0.00005,
+            "phases.0.entropyCoef": 0.002,
+            "phases.0.difficultyStart": 1
+          }
+        }
+      },
       "recipe": {
         "name": "v2-base",
         "stepTicks": 10,

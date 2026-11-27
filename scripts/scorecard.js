@@ -145,6 +145,17 @@ function playerDigest(player) {
   return crypto.createHash('sha256').update(fs.readFileSync(player.slice('policy:'.length))).digest('hex');
 }
 
+// Config text of the cache key: the file without the training recipe and the ai:train loop settings,
+// which no evaluated game reads, so tuning them keeps the cached council and incumbent games.
+function cacheConfigText(text) {
+  const config = JSON.parse(text);
+  if (config.ai && config.ai.training) {
+    delete config.ai.training.recipe;
+    delete config.ai.training.loop;
+  }
+  return JSON.stringify(config);
+}
+
 function cacheKey(player, horizon, settings, configText) {
   return crypto.createHash('sha256').update(JSON.stringify({
     sources: sourcesDigest(), config: crypto.createHash('sha256').update(configText).digest('hex'),
@@ -263,7 +274,7 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
   const settings = evaluationSettings(config, sets);
   requireV2Policy(policy);
   if (against && against !== 'council') requireV2Policy(against);
-  const context = { config, configFile: resolvedConfig, configText: fs.readFileSync(resolvedConfig, 'utf8'), workers,
+  const context = { config, configFile: resolvedConfig, configText: cacheConfigText(fs.readFileSync(resolvedConfig, 'utf8')), workers,
     cacheDir: path.resolve(ROOT, settings.cacheDir) };
   const againstPlayer = against && against !== 'council' ? `policy:${against}` : null;
   const horizons = {};
@@ -324,13 +335,12 @@ function printScorecard(card) {
   }
 }
 
-// Copy a passing candidate and its trainer state to models/policy_best.* (atomic per file).
+// Copy a passing candidate and its trainer state to models/policy_best.* (atomic per file), after
+// archiving the current champion for `npm run ai:rollback` (scripts/ai_champion.js).
 function promote(policyFile, card, target) {
-  const copy = (from, to) => {
-    const tmp = `${to}.${process.pid}.tmp`;
-    fs.copyFileSync(from, tmp);
-    fs.renameSync(tmp, to);
-  };
+  const champion = require('./ai_champion');
+  champion.archiveChampion(target);
+  const copy = champion.copyAtomic;
   const stem = target.replace(/\.json$/, '');
   fs.mkdirSync(path.dirname(target), { recursive: true });
   copy(policyFile, target);
@@ -367,7 +377,8 @@ async function main() {
   if (options.promote && !card.gate.pass) { console.log('[scorecard] gate failed: models/ unchanged'); process.exitCode = 2; }
 }
 
-module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey };
+module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey,
+  promote, isV2Policy };
 
 if (require.main === module) {
   main().catch((error) => { console.error(`[scorecard] ${error.message}`); process.exit(1); });

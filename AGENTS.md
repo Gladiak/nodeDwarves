@@ -51,7 +51,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/validate_scenarios.js`: milestone-only two-seed catalog validation, long pressure runs, checkpoint restoration and policy compatibility (promoted policy, or the test fixture while none is promoted).
 - `debug/scenario_validation_latest.json` (written by `scripts/validate_scenarios.js`): latest scenario-catalog validation.
 - `saves/`: git-ignored per-colony checkpoints and previous valid backups.
-- `models/`: the promoted v2 policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` (first v2 policy: E48 r3, 2026-11-27), and `registry.jsonl`, the append-only candidate registry (one JSON line per verdict, tracked in git).
+- `models/`: the promoted v2 policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` or `npm run ai:train` (first v2 policy: E48 r3, 2026-11-27), `history/` (git-ignored archive of previous champions for `npm run ai:rollback`) and `registry.jsonl`, the append-only candidate registry (one JSON line per verdict, tracked in git).
 - `.cache/snapshot_bank/`: git-ignored snapshot banks keyed by game config, bank shape and start policy (built by `scripts/train_recipe.js`).
 - `.cache/scorecard/`: git-ignored scorecard results per (simulation sources, config, horizon, player content), written by `scripts/scorecard.js`.
 - `src/simulation/`: simulation systems split by theme.
@@ -136,7 +136,9 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/export_map.js`: CLI map export pipeline (PNG + SVG).
 - `scripts/build_snapshot_bank.js`: mid-game snapshot bank for training starts (STRATEGY.md S4d): plays training games through `ai_server.js` (council or a policy) and saves gzip states at fixed ticks.
 - `scripts/ai_registry.js`: candidate registry (STRATEGY.md step A): official gated verdicts from `scripts/scorecard.js` and `experiments/replicates.js` and live-guardrail stops from `scripts/train_recipe.js` appended to `models/registry.jsonl`; `--backfill` records past replicate scorecards.
-- `scripts/ai_status.js`: read-only plain-language training status (`npm run ai:status`): champion and its latest numbers, last preflight, every candidate with its verdict and reasons, progress since the last promotion.
+- `scripts/ai_train.js`: autonomous training loop (STRATEGY.md step A3, `npm run ai:train`): alternating fresh and continuation cycles from `ai.training.loop`, staged gate against the champion, automatic promotion with the champion archived, time budget and patience stop, resumable state in `<session>/loop.json` and `debug/ai_train_latest.json`.
+- `scripts/ai_champion.js`: champion archive (`models/history/`, git-ignored) filled before every promotion and `npm run ai:rollback`.
+- `scripts/ai_status.js`: read-only plain-language training status (`npm run ai:status`): champion and its latest numbers, last preflight, last loop, every candidate with its verdict and reasons, progress since the last promotion.
 - `scripts/ai_preflight.js`: preflight before training (STRATEGY.md step A, `npm run ai:preflight`): config, champion, registry, trainer tests (parity, zero-update ratio, guardrails) and a two-run determinism check; report in `debug/ai_preflight_latest.json`.
 - `scripts/train_recipe.js`: single training entry point (STRATEGY.md T1, `npm run ai:train:recipe`): runs `ai.training.recipe` into a self-contained run folder (frozen phase configs, effective recipe, logs, policy), builds or reuses the cached snapshot bank (`--bank-only` stops after it), never writes `models/`.
 - `scripts/test_recipe_contracts.js`: recipe validation, recipe-only train arguments, phase configs, policy-owned cadence, v1-policy refusal, the `ai.training` key surface and scorecard contracts (included in `npm test`).
@@ -170,6 +172,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test_governor_contracts.js`: game governor action-envelope contracts (external camps, contracts, ruins, Underrealm, warriors, social) and warrior/social observation parity across JS, JSON and compact transports (included in `npm test`).
 - `benchmark_cache/headless_benchmark_baseline.json`: versioned cached headless benchmark baseline used for report diffs.
 - `debug/ai_preflight_latest.json` (written by `scripts/ai_preflight.js`): latest preflight report.
+- `debug/ai_train_latest.json` (written by `scripts/ai_train.js`): state of the latest training loop.
 - `debug/headless_benchmark_candidate.json`, `debug/headless_benchmark_diff.json`: latest canonical `4 x 8000` candidate and its cached-baseline comparison.
 - `chronicles/`: git-ignored deterministic Markdown/JSON Chronicle exports created on demand.
 - `python/bootstrap.py`: venv bootstrap with pinned torch and numpy versions (runs reproduce bit for bit only with the same versions).
@@ -192,7 +195,7 @@ This file defines how to implement new features in a consistent, stable way.
 - Avoid comments in JSON.
 - Keep ratios in [0, 1] where possible to simplify tuning.
 - `ai.training.configOverrides` and `evalOverrides` hold profile keys only (`events`, `ai`, `merchant`, `endgame`); the economy comes from the base config and scenarios (enforced by a core contract).
-- `ai.training` holds only what the v2 stack reads: `recipe`, `trainer` (algorithm hyperparameters and feature list), the two profile overrides and `randomization` (enforced by `scripts/test_recipe_contracts.js`). The scenario catalog is the top-level `scenarios` section; the eval-plan scenario names are `ai.evaluation.scenarios`.
+- `ai.training` holds only what the v2 stack reads: `recipe`, `trainer` (algorithm hyperparameters and feature list), `loop` (the `ai:train` cycle settings), the two profile overrides and `randomization` (enforced by `scripts/test_recipe_contracts.js`). The scenario catalog is the top-level `scenarios` section; the eval-plan scenario names are `ai.evaluation.scenarios`.
 - New economic effects from any system enter through `src/simulation/modifier_ledger.js` with a named factor, never as a new inline multiplier.
 - Decision chain: policy, then council (steward), then engine defaults; the engine may only add last-resort guards (today: emergency gathering), never adjust a policy's choices.
 - Before deleting config keys, trace real reads with `scripts/config_trace.js` and `scripts/audit_config.js`; a key absent from the trace may be content that never triggered.

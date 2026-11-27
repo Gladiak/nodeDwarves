@@ -158,6 +158,8 @@ npm run ai:train:recipe -- --out experiments/runs/my_run   # 🧪 recipe run, is
 npm run ai:scorecard -- --policy experiments/runs/my_run/p.json   # 📊 8k + 20k scorecard vs the council
 npm run ai:promote -- --policy experiments/runs/my_run/p.json     # 🏆 gate, then models/policy_best.json
 npm run ai:status      # 📒 champion, every judged candidate and why it passed or failed
+npm run ai:train       # 🌙 unattended loop: train, judge, promote, repeat (default 8 h budget)
+npm run ai:rollback    # ⏪ restore the previous champion
 npm run ai:play
 ```
 
@@ -169,6 +171,10 @@ recipe give identical weights. Promotion is judged against the council (or the i
 not learn, dying colonies, collapsed exploration, log-probabilities that do not read back) and write
 the reason to `guardrail_<phase>.json` in the run folder. Every verdict (pass, fail, promoted, stopped)
 is appended to `models/registry.jsonl`, and `npm run ai:status` explains it in plain words 📒.
+`npm run ai:train` runs the whole chain on its own: it alternates fresh runs and gentle continuations
+of the champion, promotes a candidate only when the gate passes (the old champion stays restorable with
+`npm run ai:rollback`), and stops at its time budget (`--hours`) or when several cycles in a row bring
+neither a promotion nor a closer miss (`--patience`). Run it again with the same `--session` to resume.
 
 🧭 Where the simulation and the AI stand, what was measured and the step plan to improve both live in
 [STRATEGY.md](STRATEGY.md), together with the measurement tools in `experiments/`.
@@ -205,7 +211,8 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `scripts/`: tests, training recipe, scorecard, benchmarks, validation, map export and cleanup tools.
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
 - `experiments/`: measurement tools for STRATEGY.md 🧪 (outputs in git-ignored `experiments/runs/`).
-- `models/`: the promoted policy, written only by `npm run ai:promote`, and the candidate registry `registry.jsonl`.
+- `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate
+  registry `registry.jsonl` and the git-ignored archive of previous champions `history/`.
 - `benchmark_cache/`: shared deterministic benchmark baseline.
 - `debug/`: current JSON validation and comparison reports.
 - `chronicles/`: generated Chronicle exports (git-ignored).
