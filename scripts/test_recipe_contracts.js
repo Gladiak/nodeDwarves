@@ -19,6 +19,7 @@ const { createGameSession, advanceGameSession } = require('../src/game_session')
 const { buildRuntime } = require('../src/runtime');
 const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey } = require('./scorecard');
 const { createTestPolicyPayload } = require('./test_policy_fixture');
+const registry = require('./ai_registry');
 
 const passed = [];
 
@@ -39,6 +40,10 @@ function testRecipeRejectsMistakes() {
   assert.throws(() => applySets(recipeWith(), ['noSuchKey=1']), /unknown recipe key/);
   assert.throws(() => applySets(recipeWith(), ['phases.0.noSuchKey=1']), /unknown recipe key/);
   assert.throws(() => validateRecipe(recipeWith(['phases.0.episodeTicks=2805'])), /multiple of stepTicks/);
+  for (const bad of ['phases.0.checkpoints=[964]', 'phases.0.checkpoints=[1920]', 'phases.0.checkpoints="960"',
+    'guardrails.klWindows=0', 'guardrails.ratioCheckEvery=-1', 'guardrails.klAbort="high"']) {
+    assert.throws(() => validateRecipe(recipeWith([bad])), /checkpoints|guardrails/, `accepted ${bad}`);
+  }
   assert.throws(() => validateRecipe(recipeWith(['phases.0.snapshotProb=1.5'])), /\[0, 1\]/);
   assert.throws(() => validateRecipe(recipeWith(['gamma=1'])), /gamma/);
   assert.throws(() => applySets(recipeWith(), ['stableTermination=true']), /unknown recipe key/);
@@ -138,7 +143,8 @@ function testTrainingConfigSurface() {
     'returnNormEpsilon', 'returnNormMaxCount', 'targetKl', 'valueClipRange', 'valueCoef', 'valueHuberDelta']);
   const count = (value) => (value && typeof value === 'object' ? Object.values(value).reduce((sum, v) => sum + count(v), 0) : 1);
   const withoutFeatures = count(training) - training.trainer.featureNames.length;
-  assert(withoutFeatures <= 110, `ai.training grew to ${withoutFeatures} values besides the feature list`);
+  // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails).
+  assert(withoutFeatures <= 120, `ai.training grew to ${withoutFeatures} values besides the feature list`);
   assert.equal(baseConfig.ai.termination, undefined, 'ai.termination was removed with stable termination');
   assert(Array.isArray(baseConfig.scenarios) && baseConfig.scenarios.length > 0, 'top-level scenario catalog missing');
   const names = new Set(baseConfig.scenarios.map((entry) => entry.name));
@@ -187,6 +193,36 @@ function testEvaluationSettingsAndGate() {
   passed.push('evaluation_gate');
 }
 
+// Candidate registry (step A): only official verdicts are written, one line per change of verdict, the
+// latest line per key wins, checkpoints and comparators are distinct keys, temporary guardrail stops are
+// skipped, and ai:status explains every entry.
+function checkRegistry(smokeCard, directory) {
+  const file = path.join(directory, 'registry.jsonl');
+  const card = { ...smokeCard, gate: gateDecision(smokeCard.horizons, smokeCard.settings.gate) };
+  assert.equal(smokeCard.official, false, 'smoke settings must not count as an official evaluation');
+  assert.equal(registry.recordCard(card, { source: 'test', file }), false, 'a smoke scorecard entered the registry');
+  assert.equal(fs.existsSync(file), false);
+  const official = { ...card, official: true };
+  assert.equal(registry.recordCard(official, { source: 'test', file }), true);
+  assert.equal(registry.recordCard(official, { source: 'test', file }), false, 'an unchanged verdict was written twice');
+  assert.equal(registry.recordCard(official, { source: 'test', file, verdict: 'promoted' }), true);
+  assert.equal(registry.recordCard(official, { source: 'test', file, checkpoint: 960 }), true);
+  let entries = registry.readRegistry(file);
+  assert.deepEqual(entries.map((e) => [e.kind, e.verdict]), [['candidate', 'promoted'], ['checkpoint', card.gate.pass ? 'pass' : 'fail']]);
+  assert.equal(fs.readFileSync(file, 'utf8').trim().split('\n').length, 3, 'the registry is append-only');
+  assert.ok(entries.every((e) => e.policySha && e.againstSha === 'council' && e.rule.horizon === '8k' && e.horizons['8k'].vsAgainst.rpp));
+  const stop = { phase: 'foundation', rule: 'kl_drift', reason: 'approx KL above 0.1 for 3 windows', episodesCompleted: 640 };
+  assert.equal(registry.recordStop(path.join(directory, 'run'), stop, { file }), false, 'a temporary run entered the registry');
+  assert.equal(registry.recordEntry(registry.entryFromStop('experiments/runs/x/y_r1', stop, { source: 'test' }), file), true);
+  entries = registry.readRegistry(file);
+  assert.deepEqual(entries.map((e) => e.verdict), ['promoted', card.gate.pass ? 'pass' : 'fail', 'stopped']);
+  assert.equal(registry.shortName('experiments/runs/2026-11-27_e54/long_r1/p.json'), 'e54/long_r1');
+  const status = spawnSync(process.execPath, [path.join(__dirname, 'ai_status.js'), '--registry', file], { encoding: 'utf8' });
+  assert.equal(status.status, 0, status.stderr);
+  for (const text of ['PROMOTED', 'STOPPED', 'kl_drift guardrail', 'How to read it']) assert.ok(status.stdout.includes(text), `ai:status lacks ${text}`);
+  passed.push('registry');
+}
+
 // The scorecard refuses policies without a cadence, is deterministic, caches by player content and
 // pairs the same games for every player.
 async function testScorecard() {
@@ -201,6 +237,7 @@ async function testScorecard() {
       `cacheDir=${JSON.stringify(path.join(directory, 'cache'))}`];
     await assert.rejects(scorecard({ policy: legacy, sets, workers: 2 }), /stepTicks/);
     const first = await scorecard({ policy: file, against: 'council', sets, workers: 2 });
+    checkRegistry(first, directory);
     const cached = fs.readdirSync(path.join(directory, 'cache')).length;
     assert.equal(cached, 4, 'expected council and policy cached on both horizons');
     const second = await scorecard({ policy: file, against: 'council', sets, workers: 2 });

@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+'use strict';
+
+// Plain-language training status (STRATEGY.md step A, `npm run ai:status`): the champion, the last
+// preflight, every judged candidate with its verdict and the reason in words, and the progress since the
+// last promotion. Read-only: it reads models/registry.jsonl (scripts/ai_registry.js), the champion's
+// meta and debug/ai_preflight_latest.json.
+//
+//   node scripts/ai_status.js [--last 12] [--all] [--json] [--registry <file>]
+
+const fs = require('fs');
+const path = require('path');
+const registry = require('./ai_registry');
+
+const ROOT = path.resolve(__dirname, '..');
+const PREFLIGHT_FILE = path.join(ROOT, 'debug', 'ai_preflight_latest.json');
+
+function parseArgs(argv) {
+  const options = { last: 12, all: false, json: false, file: registry.REGISTRY_FILE };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--last') options.last = Number(argv[++i]);
+    else if (argv[i] === '--all') options.all = true;
+    else if (argv[i] === '--json') options.json = true;
+    else if (argv[i] === '--registry') options.file = path.resolve(argv[++i]);
+    else throw new Error(`Unknown option ${argv[i]}`);
+  }
+  if (!Number.isInteger(options.last) || options.last <= 0) throw new Error('--last needs a positive integer');
+  return options;
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+// Local "MM-DD HH:MM" of an ISO time.
+function when(iso) {
+  const d = new Date(iso);
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+const signed = (x, digits) => `${x >= 0 ? '+' : ''}${x.toFixed(digits)}`;
+const nameOf = (e) => `${e.name}${e.checkpoint ? `@${e.checkpoint}` : ''}`;
+const againstName = (e) => (e.against === 'council' ? 'council' : registry.shortName(e.against).replace(/^models\/policy_best$/, 'champion'));
+
+// The reasons of a verdict in words.
+function explain(entry) {
+  if (entry.kind === 'stopped') {
+    return [`training stopped by the ${entry.rule} guardrail in ${entry.phase} after ${entry.episodes} episodes: ${entry.reason}`];
+  }
+  const { rule, gate } = entry;
+  const primary = entry.horizons[rule.horizon];
+  const guard = entry.horizons[rule.guardHorizon];
+  if (gate.pass) {
+    return [`better at ${rule.horizon} (reward per tick ${signed(primary.vsAgainst.rpp.mean, 4)}, lower bound ${signed(gate.lowerBound, 4)})`
+      + ` and not worse at ${rule.guardHorizon}`];
+  }
+  const reasons = [];
+  const delta = primary.vsAgainst.rpp.mean;
+  if (delta < rule.minImprove) reasons.push(`no clear gain at ${rule.horizon} (reward per tick ${signed(delta, 4)}, needs +${rule.minImprove})`);
+  else if (gate.lowerBound <= 0) reasons.push(`gain at ${rule.horizon} not certain yet (${signed(delta, 4)}, but it could still be zero: lower bound ${signed(gate.lowerBound, 4)})`);
+  const of = (metric) => guard && guard.vsAgainst[metric];
+  const words = {
+    rpp: () => `lower reward per tick at ${rule.guardHorizon} (${signed(of('rpp').mean, 4)})`,
+    latePop: () => `fewer dwarves in the second half at ${rule.guardHorizon} (${signed(of('latePop').mean, 1)})`,
+    pop: () => `fewer dwarves at the end at ${rule.guardHorizon} (${signed(of('pop').mean, 1)})`,
+    extinctions: () => `more extinctions at ${rule.guardHorizon} (${guard.policy.extinctions} vs ${guard.against.extinctions} of ${guard.games})`,
+    avoidable: () => `more avoidable deaths at ${rule.guardHorizon} (${signed(of('avoidable').mean, 1)} per game)`,
+  };
+  for (const metric of gate.failedGuards) reasons.push(words[metric] ? words[metric]() : `${metric} worse at ${rule.guardHorizon}`);
+  if (entry.skipped.length) reasons.push(`${entry.skipped.join(', ')} not played: the ${rule.horizon} test failed first`);
+  return reasons;
+}
+
+// One table row of the key numbers.
+function row(entry) {
+  const verdict = entry.verdict.toUpperCase();
+  if (entry.kind === 'stopped') return `${when(entry.recordedAt)}  ${nameOf(entry).padEnd(24)} ${verdict.padEnd(9)}`;
+  const primary = entry.horizons[entry.rule.horizon];
+  const guard = entry.horizons[entry.rule.guardHorizon];
+  const rpp = primary.vsAgainst.rpp;
+  // Cards before E51 have no second-half population: '-' instead.
+  const late = guard && guard.vsAgainst.latePop
+    ? `${String(Math.round(guard.policy.latePop)).padStart(4)} (${signed(guard.vsAgainst.latePop.mean, 0).padStart(4)})` : '        -  ';
+  const long = guard ? `${late}  ${String(guard.policy.extinctions).padStart(2)}/${guard.games}` : '   not played';
+  return `${when(entry.recordedAt)}  ${nameOf(entry).padEnd(24)} ${verdict.padEnd(9)} ${againstName(entry).padEnd(9)}`
+    + ` ${signed(rpp.mean, 4)} (z ${signed(rpp.z, 1).padStart(4)})  ${long}`;
+}
+
+// The champion: promotion facts and its latest measured numbers.
+function championSummary(entries) {
+  const sha = registry.playerSha(registry.CHAMPION_FILE);
+  if (!sha) return { lines: ['Champion: none yet (candidates are judged against the council)'], promotedAt: null };
+  const metaFile = registry.CHAMPION_FILE.replace(/\.json$/, '.meta.json');
+  const meta = fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, 'utf8')) : {};
+  const promotion = entries.find((e) => e.verdict === 'promoted' && e.policySha === sha);
+  const name = promotion ? promotion.name : registry.shortName(meta.policy || 'models/policy_best.json');
+  const lines = [`Champion: ${name} (promoted ${meta.promotedAt ? when(meta.promotedAt) : '?'}, judged against ${meta.against || '?'})`];
+  const measured = [...entries].reverse().find((e) => e.againstSha === sha && e.kind !== 'stopped');
+  if (measured) {
+    const late = (x) => (Number.isFinite(x.latePop) ? `, ${Math.round(x.latePop)} in the second half` : '');
+    const parts = Object.entries(measured.horizons).map(([h, x]) => `${h}: ${Math.round(x.against.pop)} dwarves at the end`
+      + `${late(x.against)}, ${x.against.extinctions}/${x.games} extinct `
+      + `(council ${Math.round(x.council.pop)}${late(x.council)}, ${x.council.extinctions}/${x.games})`);
+    lines.push(`  latest measure (${when(measured.recordedAt)}, game ${measured.sources.slice(0, 8)}):`, ...parts.map((p) => `    ${p}`));
+  }
+  return { lines, promotedAt: (promotion && promotion.recordedAt) || meta.promotedAt || null, sha };
+}
+
+function preflightLine() {
+  if (!fs.existsSync(PREFLIGHT_FILE)) return 'Preflight: never run (npm run ai:preflight)';
+  const report = JSON.parse(fs.readFileSync(PREFLIGHT_FILE, 'utf8'));
+  const failed = report.checks.find((c) => !c.pass);
+  return `Preflight: ${report.pass ? 'PASS' : `FAIL at ${failed ? failed.name : '?'}`} (${when(report.startedAt)}, `
+    + `${report.checks.map((c) => c.name).join(', ')}${report.quick ? ', quick' : ''})`;
+}
+
+// Candidates since the champion's promotion: counts, the closest miss and the streak without a promotion.
+function progressLines(entries, champion) {
+  const since = entries.filter((e) => e.kind !== 'checkpoint' && (!champion.promotedAt || e.recordedAt > champion.promotedAt));
+  const judged = since.filter((e) => e.kind === 'candidate' && e.againstSha === champion.sha);
+  const stopped = since.filter((e) => e.kind === 'stopped');
+  const passed = judged.filter((e) => e.verdict === 'pass');
+  const lines = [`Since the promotion: ${judged.length} candidates judged against the champion, ${passed.length} passed, `
+    + `${stopped.length} training runs stopped by a guardrail.`];
+  if (judged.length) {
+    const closest = judged.reduce((a, b) => (b.gate.lowerBound > a.gate.lowerBound ? b : a));
+    const best = judged.reduce((a, b) => (b.horizons[b.rule.horizon].vsAgainst.rpp.mean > a.horizons[a.rule.horizon].vsAgainst.rpp.mean ? b : a));
+    lines.push(`  closest to promotion: ${closest.name} (lower bound ${signed(closest.gate.lowerBound, 4)}; promotion needs it above 0)`);
+    lines.push(`  best ${best.rule.horizon} gain: ${best.name} (reward per tick ${signed(best.horizons[best.rule.horizon].vsAgainst.rpp.mean, 4)}; needs +${best.rule.minImprove})`);
+  }
+  return lines;
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+  const entries = registry.readRegistry(options.file).sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
+  if (options.json) { console.log(JSON.stringify(entries, null, 2)); return; }
+  const champion = championSummary(entries);
+  const shownFile = path.relative(ROOT, options.file).startsWith('..') ? options.file : path.relative(ROOT, options.file);
+  console.log(`NodeDwarves training status (${shownFile}: ${entries.length} entries)\n`);
+  champion.lines.forEach((l) => console.log(l));
+  console.log(preflightLine());
+  console.log('');
+  const shown = options.all ? entries : entries.slice(-options.last);
+  if (!shown.length) console.log('No candidate judged yet: train one with npm run ai:train:recipe and judge it with npm run ai:scorecard -- --gate.');
+  else {
+    if (shown.length < entries.length) console.log(`Last ${shown.length} of ${entries.length} entries (--all for every one):`);
+    console.log(`${'when'.padEnd(11)}  ${'candidate'.padEnd(24)} ${'verdict'.padEnd(9)} ${'vs'.padEnd(9)} 8k reward/tick     20k 2nd-half  extinct`);
+    let previous = null;
+    for (const entry of shown) {
+      const version = entry.kind === 'stopped' ? null : `${entry.sources}/${entry.settings}`;
+      if (previous && version && version !== previous) {
+        console.log(`  -- game or evaluation changed (game ${entry.sources.slice(0, 8)}): rows below are not comparable with rows above --`);
+      }
+      if (version) previous = version;
+      console.log(row(entry));
+      explain(entry).forEach((reason) => console.log(`${' '.repeat(13)}- ${reason}`));
+    }
+  }
+  console.log('');
+  progressLines(entries, champion).forEach((l) => console.log(l));
+  console.log('\nHow to read it: PASS = the gain at 8k is larger than +0.005 reward per tick and certain at 95%, and no'
+    + '\n20k guard is worse beyond one standard error; PROMOTED = a PASS copied to models/policy_best.*;'
+    + '\nSTOPPED = a training run ended by a live guardrail. Columns compare the candidate with its "vs" player.');
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(`[ai:status] ${error.message}`);
+  process.exit(1);
+}

@@ -32,6 +32,7 @@ from v2.model import (  # noqa: E402
     ActorCritic, create_stats, load_policy, load_training_state, save_policy, save_training_state,
     set_value_scale, update_return_normalization, update_stats, value_scale,
 )
+from v2.guardrails import GuardrailStop, Guardrails  # noqa: E402
 from v2.ppo import ppo_update  # noqa: E402
 from v2.rollout import weights_payload, worker_main  # noqa: E402
 
@@ -117,8 +118,11 @@ def main():
         config = json.load(handle)
     hp = read_hyperparameters(config)
 
+    # Run folders frozen before step A have no guardrails: they train exactly as they were started.
+    guard_settings = recipe.get("guardrails")
     step_ticks = int(recipe["stepTicks"])
     episodes = int(phase_recipe["episodes"])
+    checkpoints = set(int(n) for n in phase_recipe.get("checkpoints") or [])
     batch_episodes = int(phase_recipe["batchEpisodes"])
     lag = int(recipe["policyLagBatches"])
     workers = int(recipe["workers"])
@@ -139,7 +143,8 @@ def main():
     torch.manual_seed(run_seed)
 
     actions = env.action_ids(config)
-    obs_size = env.observation_size(actions, hp["feature_names"])
+    observed = env.observed_resources(config)
+    obs_size = env.observation_size(observed, hp["feature_names"])
     low = float(config["ai"].get("minWeight", 0.0))
     high = float(config["ai"].get("maxWeight", 2.0))
     model = ActorCritic(obs_size, len(actions), hp["hidden_sizes"], hp["log_std_init"])
@@ -149,7 +154,7 @@ def main():
     policy_path = os.path.join(run_dir, "p.json")
     state_path = os.path.join(run_dir, "p.state.pt")
     if os.path.exists(policy_path):
-        load_policy(policy_path, model, actions, hp["feature_names"], step_ticks, obs_stats, return_stats)
+        load_policy(policy_path, model, actions, hp["feature_names"], step_ticks, obs_stats, return_stats, observed)
         resumed_optimizer = load_training_state(state_path, optimizer)
         print(f"resumed from p.json (optimizer {'restored' if resumed_optimizer else 'fresh'})", flush=True)
     elif recipe.get("leverLogStdInit") is not None:
@@ -163,12 +168,14 @@ def main():
     snapshots = env.list_snapshots(os.path.join(env.ROOT, run["bank"]) if run.get("bank") and phase["snapshot_prob"] > 0 else None)
     scenarios = env.training_scenarios(config)
     settings = {
-        "config_path": config_path, "actions": actions, "feature_names": hp["feature_names"], "obs_size": obs_size,
+        "config_path": config_path, "actions": actions, "observed": observed, "feature_names": hp["feature_names"], "obs_size": obs_size,
         "low": low, "high": high, "hidden_sizes": hp["hidden_sizes"], "log_std_init": hp["log_std_init"],
         "obs_norm": hp["obs_norm"], "obs_clip": hp["obs_clip"], "obs_epsilon": hp["obs_epsilon"],
         "max_steps": int(phase_recipe["episodeTicks"]) // step_ticks, "step_ticks": step_ticks,
         "gamma": float(recipe["gamma"]), "gae_lambda": hp["gae_lambda"],
         "lever_noise_hold": int(recipe["leverNoiseHold"]), "full_sim": bool(phase_recipe["fullSim"]),
+        "ratio_check_every": int(guard_settings["ratioCheckEvery"]) if guard_settings else 0,
+        "ratio_tolerance": float(guard_settings["ratioTolerance"]) if guard_settings else 0.0,
     }
     print(f"phase={args.phase} episodes={episodes} batch={batch_episodes} lag={lag} workers={workers} "
           f"seed={run_seed} step_ticks={step_ticks} max_steps={settings['max_steps']} obs={obs_size} "
@@ -216,6 +223,8 @@ def main():
         entropy_coef = ent0 + (ent1 - ent0) * min(1.0, current_episode / max(1, ent_ramp))
         update_return_normalization(model, return_stats, batch["returns"])
         stats = ppo_update(model, optimizer, batch, hp, entropy_coef, return_stats)
+        if guard_settings:
+            Guardrails.check_update(stats, model)
         update_stats(obs_stats, batch["obs_raw"])
         for key in ("approx_kl", "clip_frac", "value_loss", "policy_loss", "entropy"):
             ppo_window[key] += stats[key] * stats["updates"]
@@ -230,12 +239,16 @@ def main():
         version += 1
         versions[version] = weights_payload(model, obs_stats)
 
+    guard = Guardrails(guard_settings) if guard_settings else None
+    exit_code = 0
+    completed = 0
     try:
         schedule()
-        completed = 0
         while completed < episodes:
             kind, episode, rollout, summary = result_queue.get()
             if kind == "error":
+                if "GuardrailStop" in str(rollout):
+                    raise GuardrailStop("ratio_mismatch", str(rollout).strip().splitlines()[-1])
                 raise RuntimeError(f"worker failed on episode {episode}:\n{rollout}")
             in_flight -= 1
             buffered[episode] = (rollout, summary)
@@ -248,6 +261,11 @@ def main():
                 window.append(summary)
                 if batch_count >= batch_episodes:
                     flush(completed)
+                if completed in checkpoints:
+                    checkpoint_path = os.path.join(run_dir, f"p_ep{completed}.json")
+                    save_policy(checkpoint_path, model, actions, hp["feature_names"], low, high, obs_stats, return_stats,
+                                step_ticks, observed)
+                    print(f"saved checkpoint {checkpoint_path}", flush=True)
                 lr = lr0 + (lr1 - lr0) * completed / max(1, episodes)
                 for group in optimizer.param_groups:
                     group["lr"] = lr
@@ -259,13 +277,22 @@ def main():
                     print(line, flush=True)
                     with open(metrics_path, "a", encoding="utf-8") as handle:
                         handle.write(json.dumps(record) + "\n")
+                    if guard:
+                        guard.check_window(record, completed)
                     window = []
                     ppo_window = empty_ppo_window()
             schedule()
         flush(completed)
-        save_policy(policy_path, model, actions, hp["feature_names"], low, high, obs_stats, return_stats, step_ticks)
+        save_policy(policy_path, model, actions, hp["feature_names"], low, high, obs_stats, return_stats, step_ticks, observed)
         save_training_state(state_path, optimizer, completed)
         print(f"saved {policy_path} after {completed} episodes", flush=True)
+    except GuardrailStop as stop:
+        # A tripped guardrail ends the phase with a written reason instead of a silently useless policy.
+        stopped = {"phase": args.phase, "rule": stop.rule, "reason": str(stop), "episodesCompleted": completed}
+        with open(os.path.join(run_dir, f"guardrail_{args.phase}.json"), "w", encoding="utf-8") as handle:
+            json.dump(stopped, handle, indent=2)
+        print(f"guardrail stop [{stop.rule}]: {stop}", flush=True)
+        exit_code = 3
     finally:
         for _ in processes:
             task_queue.put(None)
@@ -273,6 +300,8 @@ def main():
             process.join(timeout=10)
             if process.is_alive():
                 process.terminate()
+    if exit_code:
+        sys.exit(exit_code)
 
 
 if __name__ == "__main__":

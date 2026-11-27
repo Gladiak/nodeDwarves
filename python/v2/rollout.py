@@ -11,6 +11,7 @@ import traceback
 import torch
 
 from v2 import env
+from v2.guardrails import check_ratio
 from v2.model import ActorCritic, create_stats, import_stats, normalize
 from v2.ppo import compute_gae
 
@@ -27,7 +28,7 @@ def run_episode(server, model, obs_stats, spec, settings):
     actions_ids = settings["actions"]
     size = settings["obs_size"]
     low, high = settings["low"], settings["high"]
-    response = server.reset(spec, actions_ids, settings["feature_names"], settings["full_sim"])
+    response = server.reset(spec, actions_ids, settings["feature_names"], settings["full_sim"], settings["observed"])
     start_tick = int((response.get("info") or {}).get("tick", 0) or 0)
     hold = settings["lever_noise_hold"]
     lever_mask = torch.tensor([[1.0 if env.is_lever(a) else 0.0 for a in actions_ids]]) if hold > 1 else None
@@ -49,6 +50,11 @@ def run_episode(server, model, obs_stats, spec, settings):
                     held_noise = fresh
                 noise = lever_mask * held_noise + (1.0 - lever_mask) * fresh
             action, log_prob, value, pre_tanh = model.act(obs_tensor, low, high, noise=noise)
+            # Guardrail: the PPO update must read back exactly the log-probability the rollout stored
+            # (E48 broke this silently); checked every `ratio_check_every` decisions, RNG-free.
+            if settings["ratio_check_every"] > 0 and step % settings["ratio_check_every"] == 0:
+                check_ratio(model, obs_tensor, pre_tanh, log_prob, settings["ratio_tolerance"],
+                            f"episode {spec['episode']}, step {step}")
             action_values = action.squeeze(0).tolist()
             response = server.step(action_values, settings["step_ticks"])
             reward = float(response.get("reward", 0.0))

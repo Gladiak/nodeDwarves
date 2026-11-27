@@ -90,13 +90,16 @@ function loadPolicy(policyPath) {
   }
   const resources = raw.resources.slice();
   const featureNames = raw.featureNames.slice();
+  // Observed stockpile resources; policies saved before E53 observe exactly their job-weight heads.
+  const observedResources = Array.isArray(raw.observedResources) ? raw.observedResources.slice() : null;
   return {
     type: 'mlp',
     path: resolved,
     resources,
+    observedResources,
     featureNames,
     observationLayout: OBSERVATION_LAYOUT_FACTORED,
-    observationPlan: buildObservationPlan(resources, featureNames),
+    observationPlan: buildObservationPlan(observedResources || resources, featureNames),
     minWeight: Number(raw.minWeight ?? 0),
     maxWeight: Number(raw.maxWeight ?? 2),
     activation: raw.activation || 'tanh',
@@ -117,6 +120,10 @@ function describeUnsupportedPolicy(raw) {
   if (!Array.isArray(raw.resources) || raw.resources.length === 0) return 'no action heads';
   const v1Head = raw.resources.find((id) => id === 'festival' || String(id).startsWith('gov_'));
   if (v1Head) return `v1 action head ${v1Head}`;
+  if (raw.observedResources !== undefined && (!Array.isArray(raw.observedResources) || raw.observedResources.length === 0
+      || raw.observedResources.some((id) => typeof id !== 'string' || id.startsWith(LEVER_ACTION_PREFIX)))) {
+    return 'observedResources must list stockpile resources';
+  }
   return null;
 }
 

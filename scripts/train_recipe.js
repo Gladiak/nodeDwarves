@@ -18,6 +18,8 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const v8 = require("v8");
+const zlib = require("zlib");
 const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -97,6 +99,14 @@ function validateRecipe(recipe) {
     throw new Error("recipe.snapshotBank.ticks must list positive integer ticks");
   }
   if (!(recipe.gamma > 0 && recipe.gamma < 1)) throw new Error("recipe.gamma must be in (0, 1)");
+  // Live guardrails (STRATEGY.md step A): thresholds of the trainer's automatic stops.
+  const guard = recipe.guardrails || {};
+  const finite = (value, label) => { if (!Number.isFinite(value)) throw new Error(`recipe.guardrails.${label} must be a number`); };
+  ["klAbort", "evMin", "extinctionAbort", "leverLogStdMin", "ratioTolerance"].forEach((key) => finite(guard[key], key));
+  ["klWindows", "evAfterEpisodes", "extinctionWindows"].forEach((key) => positiveInt(guard[key], `guardrails.${key}`));
+  if (!Number.isInteger(guard.ratioCheckEvery) || guard.ratioCheckEvery < 0) {
+    throw new Error("recipe.guardrails.ratioCheckEvery must be a non-negative integer (0 = off)");
+  }
   if (!Array.isArray(recipe.phases) || recipe.phases.length === 0) throw new Error("recipe.phases is empty");
   recipe.phases.forEach((phase, index) => {
     const label = `phases.${index}`;
@@ -113,6 +123,12 @@ function validateRecipe(recipe) {
     ratio(phase.difficultyRampRatio, `${label}.difficultyRampRatio`);
     if (phase.episodeTicks % recipe.stepTicks !== 0) {
       throw new Error(`recipe.${label}.episodeTicks must be a multiple of stepTicks`);
+    }
+    // Optional mid-phase policy snapshots (p_ep<N>.json), at batch boundaries inside the phase (E53).
+    const checkpoints = phase.checkpoints === undefined ? [] : phase.checkpoints;
+    if (!Array.isArray(checkpoints) || checkpoints.some((n) => !Number.isInteger(n) || n < 1 || n >= phase.episodes
+        || n % phase.batchEpisodes !== 0)) {
+      throw new Error(`recipe.${label}.checkpoints must list episode counts below episodes and multiples of batchEpisodes`);
     }
   });
   return recipe;
@@ -148,7 +164,8 @@ function sha256(text) {
 function hashModels() {
   const dir = path.join(ROOT, "models");
   if (!fs.existsSync(dir)) return "";
-  return fs.readdirSync(dir).sort()
+  // The candidate registry is a log that scorecards may append to while a run trains; only policies count.
+  return fs.readdirSync(dir).filter((file) => file !== "registry.jsonl").sort()
     .map((file) => `${file}:${sha256(fs.readFileSync(path.join(dir, file)))}`).join("\n");
 }
 
@@ -160,6 +177,20 @@ function bankKeyConfig(config) {
   if (copy.ai) delete copy.ai.evaluation;
   if (copy.ai && copy.ai.training) delete copy.ai.training.recipe;
   return copy;
+}
+
+// A reused bank (--bank) must match the phase: snapshots carry the config they were built with, and
+// its episode tick limit wins on reset, so a bank built for 2,800-tick episodes would silently cut a
+// longer phase's snapshot episodes short (E54).
+function checkReusedBank(dir, phase) {
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.endsWith(".v8.gz")).sort() : [];
+  if (files.length === 0) throw new Error(`--bank ${dir} holds no snapshots`);
+  const snapshot = v8.deserialize(zlib.gunzipSync(fs.readFileSync(path.join(dir, files[0]))));
+  const limit = Number(snapshot && snapshot.config && snapshot.config.ai && snapshot.config.ai.maxTicks);
+  if (limit !== phase.episodeTicks) {
+    throw new Error(`--bank ${dir} was built for ${limit}-tick episodes but phase ${phase.name} plays ${phase.episodeTicks}; `
+      + "drop --bank to build a matching bank");
+  }
 }
 
 // Reuse or build the snapshot bank. The cache key is the game config (bankKeyConfig), the bank shape
@@ -216,6 +247,7 @@ function main() {
     const first = selected.findIndex(({ phase }) => phase.snapshotProb > 0);
     bank = options.bank
       || ensureSnapshotBank(recipe, phaseFiles[first].config, phaseFiles[first].payload, options.from, options.dryRun);
+    if (options.bank) checkReusedBank(options.bank, selected[first].phase);
   }
   // --bank-only builds (or finds) the cached snapshot bank ahead of a run and stops there.
   if (options.bankOnly) {
@@ -244,6 +276,12 @@ function main() {
     const result = spawnSync(PYTHON, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
     const seconds = (Date.now() - started) / 1000;
     fs.writeFileSync(path.join(options.out, `phase_${phase.name}.log`), `${result.stdout}\n${result.stderr}`);
+    const stopFile = path.join(options.out, `guardrail_${phase.name}.json`);
+    if (result.status !== 0 && fs.existsSync(stopFile)) {
+      const stop = JSON.parse(fs.readFileSync(stopFile, "utf8"));
+      require("./ai_registry").recordStop(options.out, stop);
+      throw new Error(`${phase.name} stopped by guardrail ${stop.rule}: ${stop.reason}`);
+    }
     if (result.status !== 0) throw new Error(`${phase.name} failed (exit ${result.status}); see phase_${phase.name}.log`);
     const ppo = (result.stdout.match(/ppo\[[^\]]*\]/g) || []).slice(-1)[0] || "";
     run.timing.push({ phase: phase.name, seconds, ppo });

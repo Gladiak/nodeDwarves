@@ -51,7 +51,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/validate_scenarios.js`: milestone-only two-seed catalog validation, long pressure runs, checkpoint restoration and policy compatibility (promoted policy, or the test fixture while none is promoted).
 - `debug/scenario_validation_latest.json` (written by `scripts/validate_scenarios.js`): latest scenario-catalog validation.
 - `saves/`: git-ignored per-colony checkpoints and previous valid backups.
-- `models/`: the promoted v2 policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` (first v2 policy: E48 r3, 2026-11-27).
+- `models/`: the promoted v2 policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` (first v2 policy: E48 r3, 2026-11-27), and `registry.jsonl`, the append-only candidate registry (one JSON line per verdict, tracked in git).
 - `.cache/snapshot_bank/`: git-ignored snapshot banks keyed by game config, bank shape and start policy (built by `scripts/train_recipe.js`).
 - `.cache/scorecard/`: git-ignored scorecard results per (simulation sources, config, horizon, player content), written by `scripts/scorecard.js`.
 - `src/simulation/`: simulation systems split by theme.
@@ -135,6 +135,9 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/audit_config.js`: config audit (trace-based never-read keys, section classes) the `CORE_KEYS` tuning surface and the screened `FROZEN_KEYS`.
 - `scripts/export_map.js`: CLI map export pipeline (PNG + SVG).
 - `scripts/build_snapshot_bank.js`: mid-game snapshot bank for training starts (STRATEGY.md S4d): plays training games through `ai_server.js` (council or a policy) and saves gzip states at fixed ticks.
+- `scripts/ai_registry.js`: candidate registry (STRATEGY.md step A): official gated verdicts from `scripts/scorecard.js` and `experiments/replicates.js` and live-guardrail stops from `scripts/train_recipe.js` appended to `models/registry.jsonl`; `--backfill` records past replicate scorecards.
+- `scripts/ai_status.js`: read-only plain-language training status (`npm run ai:status`): champion and its latest numbers, last preflight, every candidate with its verdict and reasons, progress since the last promotion.
+- `scripts/ai_preflight.js`: preflight before training (STRATEGY.md step A, `npm run ai:preflight`): config, champion, registry, trainer tests (parity, zero-update ratio, guardrails) and a two-run determinism check; report in `debug/ai_preflight_latest.json`.
 - `scripts/train_recipe.js`: single training entry point (STRATEGY.md T1, `npm run ai:train:recipe`): runs `ai.training.recipe` into a self-contained run folder (frozen phase configs, effective recipe, logs, policy), builds or reuses the cached snapshot bank (`--bank-only` stops after it), never writes `models/`.
 - `scripts/test_recipe_contracts.js`: recipe validation, recipe-only train arguments, phase configs, policy-owned cadence, v1-policy refusal, the `ai.training` key surface and scorecard contracts (included in `npm test`).
 - `scripts/test_policy_fixture.js`: deterministic small v2 policy (trainer file schema, seeded weights) used by contracts and validators instead of a promoted policy.
@@ -166,11 +169,12 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test_core_simulation_contracts.js`: deterministic economy, consumption, population, structure, movement, raid, save, and read-only measurement contracts (included in `npm test`).
 - `scripts/test_governor_contracts.js`: game governor action-envelope contracts (external camps, contracts, ruins, Underrealm, warriors, social) and warrior/social observation parity across JS, JSON and compact transports (included in `npm test`).
 - `benchmark_cache/headless_benchmark_baseline.json`: versioned cached headless benchmark baseline used for report diffs.
+- `debug/ai_preflight_latest.json` (written by `scripts/ai_preflight.js`): latest preflight report.
 - `debug/headless_benchmark_candidate.json`, `debug/headless_benchmark_diff.json`: latest canonical `4 x 8000` candidate and its cached-baseline comparison.
 - `chronicles/`: git-ignored deterministic Markdown/JSON Chronicle exports created on demand.
 - `python/bootstrap.py`: venv bootstrap with pinned torch and numpy versions (runs reproduce bit for bit only with the same versions).
 - `python/trainer_v2.py`: lean deterministic PPO trainer for action space v2 (STRATEGY.md T2); runs one phase of a `scripts/train_recipe.js` run folder (`--run`, `--phase`, `--rep`).
-- `python/v2/`: trainer modules: `env.py` (ai_server compact protocol, action ids, pure per-episode settings), `model.py` (actor-critic, running statistics, PopArt rescaling, policy JSON), `ppo.py` (GAE, PPO update), `rollout.py` (versioned-weight workers, lever noise hold).
+- `python/v2/`: trainer modules: `env.py` (ai_server compact protocol, action ids, pure per-episode settings), `model.py` (actor-critic, running statistics, PopArt rescaling, policy JSON), `ppo.py` (GAE, PPO update), `rollout.py` (versioned-weight workers, lever noise hold, stored log-prob read-back check), `guardrails.py` (live stop rules with thresholds from `ai.training.recipe.guardrails`, STRATEGY.md step A).
 - `python/test_trainer_v2.py`: JS/Python inference parity, policy round trip and pure episode settings (run by `scripts/test_recipe_contracts.js`).
 - `python/agent.py`: example Python agent for the `ai_server.js` JSON transport.
 - `experiments/`: measurement tools used by the `STRATEGY.md` protocol.
@@ -225,7 +229,7 @@ This file defines how to implement new features in a consistent, stable way.
 - Training must not cut game phases out: there is no early stop for settled colonies, only extinction is terminal, time limits bootstrap, and the snapshot bank covers the long game.
 - Chained runs start from a policy file (`scripts/train_recipe.js --from`, e.g. the promoted `models/policy_best.json`).
 - If observation/action shapes change, require `--fresh` training.
-- Keep the observation layout identical across `ai_server.js`, `src/ai/policy.js` and `python/v2/env.py` (shared plan in `src/ai/observation_layout.js`).
+- Keep the observation layout identical across `ai_server.js`, `src/ai/policy.js` and `python/v2/env.py` (shared plan in `src/ai/observation_layout.js`); the observed stockpile resources travel as `observedResources` in the policy file and the transport, separate from the action heads (E53).
 - Training and in-game inference must see the same observation values: share helpers between `ai_server.js` and `src/ai/observation.js` (e.g. `getObservationNodeRatio`) and re-run the `STRATEGY.md` S1 parity check after any observation change.
 - The critic predicts normalized returns with output-preserving rescaling; only true terminal states (extinction) cut bootstrap, time limits bootstrap.
 - The reward is the compact outcome reward (`src/ai/outcome_reward.js`, weights in `ai.reward`); keep it short and tied to colony outcomes. Check new terms with `experiments/challenge_probe.js` (score vs final population and avoidable deaths) before training.

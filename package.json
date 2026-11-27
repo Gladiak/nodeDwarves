@@ -8,6 +8,8 @@
     "ai:bootstrap": "python3 python/bootstrap.py",
     "ai:play": "node app.js --ai models/policy_best.json",
     "ai:train:recipe": "node scripts/train_recipe.js",
+    "ai:preflight": "node scripts/ai_preflight.js",
+    "ai:status": "node scripts/ai_status.js",
     "ai:scorecard": "node scripts/scorecard.js",
     "ai:promote": "node scripts/scorecard.js --promote",
     "sim:fingerprint": "node scripts/sim_fingerprint.js",

@@ -21,7 +21,8 @@
 // first use), the scorecard of scripts/scorecard.js on every ai.evaluation horizon (the council is
 // played once and cached), and the policy's deterministic lever choices on bank states. The summary
 // per replicate and pooled over replicates goes to <session>/<name>_summary.json, with the promotion
-// gate verdict of every replicate against the --against policy (or the council).
+// gate verdict of every replicate against the --against policy (or the council). Every verdict of an
+// official evaluation is also appended to the candidate registry (models/registry.jsonl, npm run ai:status).
 //
 // Examples (a gamma variant of the default recipe; chained runs from the promoted policy):
 //   node experiments/replicates.js --session experiments/runs/<date>_<id> --name gamma998 \
@@ -38,6 +39,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const { scorecard, paired, gateDecision } = require(path.join(ROOT, 'scripts', 'scorecard.js'));
+const registry = require(path.join(ROOT, 'scripts', 'ai_registry.js'));
 const PYTHON = path.join(ROOT, '.venv', 'bin', 'python');
 
 function parseArgs(argv) {
@@ -154,9 +156,24 @@ async function main() {
     const card = await scorecard({ policy, against: options.against || 'council', sets: options.evalSets, workers: options.workers || 7 });
     card.gate = gateDecision(card.horizons, card.settings.gate);
     fs.writeFileSync(path.join(dir, 'scorecard.json'), `${JSON.stringify(card, null, 1)}\n`);
+    registry.recordCard(card, { source: 'replicates' });
     cards.push(card);
     const runInfo = JSON.parse(fs.readFileSync(path.join(dir, 'run.json'), 'utf8'));
-    reps.push({ rep, dir, card, gate: card.gate, levers: runInfo.bank ? leverReadout(policy, path.resolve(ROOT, runInfo.bank)) : null,
+    // Mid-phase checkpoints (recipe `checkpoints`, p_ep<N>.json): same staged scorecard, to see how much
+    // of the final result the first part of training already reaches (E53).
+    const checkpoints = [];
+    for (const file of fs.readdirSync(dir).filter((f) => /^p_ep\d+\.json$/.test(f)).sort()) {
+      const ckpt = await scorecard({ policy: path.join(dir, file), against: options.against || 'council', sets: options.evalSets,
+        workers: options.workers || 7 });
+      const gate = gateDecision(ckpt.horizons, ckpt.settings.gate);
+      ckpt.gate = gate;
+      registry.recordCard(ckpt, { source: 'replicates', checkpoint: Number(file.match(/\d+/)[0]) });
+      const h = ckpt.horizons[ckpt.settings.gate.horizon];
+      checkpoints.push({ episodes: Number(file.match(/\d+/)[0]), pass: gate.pass, rppVsAgainst: round(h.vsAgainst.rpp),
+        popVsAgainst: round(h.vsAgainst.pop), reasons: gate.reasons });
+      console.log(`[replicates] r${rep} checkpoint ${file}: ${ckpt.settings.gate.horizon} rpp vs ${ckpt.against} ${h.vsAgainst.rpp.mean.toFixed(4)} (z ${h.vsAgainst.rpp.z.toFixed(2)}), gate ${gate.pass ? 'PASS' : 'FAIL'}`);
+    }
+    reps.push({ rep, dir, card, gate: card.gate, checkpoints, levers: runInfo.bank ? leverReadout(policy, path.resolve(ROOT, runInfo.bank)) : null,
       seconds: runInfo.timing.reduce((s, t) => s + t.seconds, 0) });
     // Early stop (ai.evaluation.earlyStopZ): when every replicate so far is clearly behind the comparator
     // on the gate horizon's rpp, further replicates of the same recipe are not worth their training time.
@@ -176,6 +193,7 @@ async function main() {
     stoppedEarly,
     horizons: Object.fromEntries(horizons.map((h) => [h, pool(reps, h)])),
     gate: reps.map((r) => ({ rep: r.rep, pass: r.gate.pass, lowerBound: +r.gate.lowerBound.toFixed(4), reasons: r.gate.reasons })),
+    checkpoints: reps.map((r) => ({ rep: r.rep, checkpoints: r.checkpoints })),
     levers: reps.map((r) => ({ rep: r.rep, ...r.levers })),
     trainingSeconds: reps.map((r) => Math.round(r.seconds)),
   };

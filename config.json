@@ -1958,6 +1958,7 @@
     },
     "levers": {
       "enabled": true,
+      "jobWeightHeads": true,
       "definitions": {
         "growth": { "path": "population.reproduction.growthCap.maxAnnualGrowth", "low": 0.1, "high": 0.6 },
         "reserves": { "paths": ["jobs.gatherTriggerRatio.food", "jobs.gatherTriggerRatio.water"], "low": 1.0, "high": 2.0 },
@@ -2036,6 +2037,17 @@
         "leverNoiseHold": 280,
         "leverLogStdInit": 0,
         "policyLagBatches": 1,
+        "guardrails": {
+          "klAbort": 0.1,
+          "klWindows": 3,
+          "evMin": 0.2,
+          "evAfterEpisodes": 240,
+          "extinctionAbort": 0.5,
+          "extinctionWindows": 3,
+          "leverLogStdMin": -3,
+          "ratioCheckEvery": 50,
+          "ratioTolerance": 0.001
+        },
         "snapshotBank": {
           "dir": ".cache/snapshot_bank",
           "games": 48,

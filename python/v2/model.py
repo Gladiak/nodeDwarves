@@ -239,11 +239,12 @@ def update_return_normalization(model, stats, returns):
 # Policy JSON (game inference format) and training state.
 
 # Write the policy JSON read by src/ai/policy.js; the cadence travels with the policy.
-def save_policy(path, model, actions, feature_names, low, high, obs_stats, return_stats, step_ticks):
+def save_policy(path, model, actions, feature_names, low, high, obs_stats, return_stats, step_ticks, observed):
     payload = {
         "version": POLICY_FORMAT_VERSION,
         "type": "mlp",
         "resources": list(actions),
+        "observedResources": list(observed),
         "featureNames": list(feature_names),
         "observationLayout": OBSERVATION_LAYOUT,
         "minWeight": low,
@@ -271,11 +272,15 @@ def save_policy(path, model, actions, feature_names, low, high, obs_stats, retur
 
 
 # Load a policy JSON written by save_policy into the model and statistics; refuses any mismatch.
-def load_policy(path, model, actions, feature_names, step_ticks, obs_stats, return_stats):
+def load_policy(path, model, actions, feature_names, step_ticks, obs_stats, return_stats, observed):
     with open(path, "r", encoding="utf-8") as handle:
         payload = json.load(handle)
+    # Policies saved before observedResources existed observe exactly their job-weight heads.
+    if "observedResources" not in payload:
+        payload["observedResources"] = [a for a in payload.get("resources", []) if not str(a).startswith("lever_")]
     checks = (
         ("resources", list(actions)),
+        ("observedResources", list(observed)),
         ("featureNames", list(feature_names)),
         ("observationLayout", OBSERVATION_LAYOUT),
         ("valueHead", VALUE_HEAD_NORMALIZED),

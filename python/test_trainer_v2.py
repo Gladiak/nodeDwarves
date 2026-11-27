@@ -26,7 +26,8 @@ CONFIG = json.load(open(os.path.join(ROOT, "config.json"), "r", encoding="utf-8"
 TRAINER = CONFIG["ai"]["training"]["trainer"]
 ACTIONS = env.action_ids(CONFIG)
 FEATURES = list(TRAINER["featureNames"])
-OBS = env.observation_size(ACTIONS, FEATURES)
+OBSERVED = env.observed_resources(CONFIG)
+OBS = env.observation_size(OBSERVED, FEATURES)
 HIDDEN = [int(size) for size in TRAINER["hiddenSizes"]]
 passed = []
 
@@ -39,7 +40,7 @@ def make_policy(path):
     v2m.update_stats(obs_stats, (torch.rand(64, OBS) * 3).tolist())
     ret_stats = v2m.create_stats(1, True, 5.0, 1e-8, 200000)
     v2m.update_return_normalization(policy, ret_stats, (torch.randn(64) * 30 + 200).tolist())
-    v2m.save_policy(path, policy, ACTIONS, FEATURES, 0.0, 2.0, obs_stats, ret_stats, 10)
+    v2m.save_policy(path, policy, ACTIONS, FEATURES, 0.0, 2.0, obs_stats, ret_stats, 10, OBSERVED)
     return policy, obs_stats, ret_stats
 
 
@@ -85,12 +86,12 @@ def test_round_trip(directory):
     loaded = v2m.ActorCritic(OBS, len(ACTIONS), HIDDEN, 0.0)
     obs_loaded = v2m.create_stats(OBS, True, 5.0, 1e-8)
     ret_loaded = v2m.create_stats(1, True, 5.0, 1e-8, 200000)
-    v2m.load_policy(path, loaded, ACTIONS, FEATURES, 10, obs_loaded, ret_loaded)
+    v2m.load_policy(path, loaded, ACTIONS, FEATURES, 10, obs_loaded, ret_loaded, OBSERVED)
     for key, value in policy.state_dict().items():
         assert torch.equal(value, loaded.state_dict()[key]), key
     assert obs_loaded["mean"] == obs_stats["mean"] and ret_loaded["var"] == ret_stats["var"]
     try:
-        v2m.load_policy(path, loaded, ACTIONS, FEATURES, 2, obs_loaded, ret_loaded)
+        v2m.load_policy(path, loaded, ACTIONS, FEATURES, 2, obs_loaded, ret_loaded, OBSERVED)
     except SystemExit as exc:
         assert "stepTicks" in str(exc)
     else:
@@ -124,8 +125,51 @@ def test_zero_update_ratio():
     passed.append(f"zero_update_ratio(max={worst:.1e})")
 
 
+# Guardrails trip on the failures they exist for and stay quiet on a healthy run.
+def test_guardrails():
+    from v2.guardrails import GuardrailStop, Guardrails, check_ratio
+    settings = {"klAbort": 0.1, "klWindows": 3, "evMin": 0.2, "evAfterEpisodes": 240, "extinctionAbort": 0.5,
+                "extinctionWindows": 3, "leverLogStdMin": -3}
+    healthy = {"approx_kl": 0.02, "explained_variance": 0.9, "extinction_share": 0.05, "lever_log_std": [0.0, -0.1]}
+    guard = Guardrails(settings)
+    for episode in range(40, 2000, 40):
+        guard.check_window(healthy, episode)
+
+    def trips(rule, records, episode=400):
+        guard = Guardrails(settings)
+        try:
+            for record in records:
+                guard.check_window({**healthy, **record}, episode)
+        except GuardrailStop as stop:
+            assert stop.rule == rule, f"expected {rule}, got {stop.rule}"
+            return
+        raise AssertionError(f"{rule} did not trip")
+
+    trips("kl_drift", [{"approx_kl": 0.3}] * 3)
+    trips("critic", [{"explained_variance": 0.05}])
+    trips("extinctions", [{"extinction_share": 0.8}] * 3)
+    trips("exploration", [{"lever_log_std": [0.0, -4.0]}])
+    Guardrails(settings).check_window({**healthy, "explained_variance": 0.05}, 120)  # too early to judge the critic
+    guard = Guardrails(settings)
+    for record in [{"approx_kl": 0.3}, {"approx_kl": 0.3}, {}, {"approx_kl": 0.3}]:
+        guard.check_window({**healthy, **record}, 400)  # the KL rule needs consecutive windows
+    policy = v2m.ActorCritic(OBS, len(ACTIONS), HIDDEN, 0.0)
+    with torch.no_grad():
+        obs = torch.randn(1, OBS)
+        _, log_prob, _, pre_tanh = policy.act(obs, 0.0, 2.0)
+        check_ratio(policy, obs, pre_tanh, log_prob, 1e-3, "test")
+        try:
+            check_ratio(policy, obs, pre_tanh, log_prob + 0.5, 1e-3, "test")
+        except GuardrailStop as stop:
+            assert stop.rule == "ratio_mismatch"
+        else:
+            raise AssertionError("ratio_mismatch did not trip")
+    passed.append("guardrails")
+
+
 def main():
     test_episode_specs_are_pure()
+    test_guardrails()
     test_zero_update_ratio()
     with tempfile.TemporaryDirectory() as directory:
         test_train_serve_parity(directory)

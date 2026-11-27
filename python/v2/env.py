@@ -18,24 +18,32 @@ IPC_TIMEOUT_SECONDS = 120.0
 TRUNCATION_REASONS = frozenset(("maxTicks", "stable"))
 
 
-# Action heads of action space v2: the job weights (sorted resource targets) then one head per lever.
+# Action heads of action space v2: the job weights (sorted resource targets, unless
+# ai.levers.jobWeightHeads is false: E50 found them inert) then one head per lever.
 def action_ids(config):
     levers = (config.get("ai") or {}).get("levers") or {}
     if levers.get("enabled") is not True:
         raise SystemExit("the v2 trainer needs ai.levers.enabled = true")
+    job_heads = observed_resources(config) if levers.get("jobWeightHeads", True) is not False else []
+    return job_heads + [LEVER_PREFIX + name for name in (levers.get("definitions") or {})]
+
+
+# Stockpile resources with per-resource observation features (sorted resource targets), whatever
+# the action heads are.
+def observed_resources(config):
     resources = sorted(((config.get("resources") or {}).get("targets") or {}).keys())
     if not resources:
         raise SystemExit("config has no resources.targets")
-    return resources + [LEVER_PREFIX + name for name in (levers.get("definitions") or {})]
+    return resources
 
 
 def is_lever(action_id):
     return str(action_id).startswith(LEVER_PREFIX)
 
 
-# Size of the factored observation vector the server sends for these heads and features.
-def observation_size(actions, feature_names):
-    observed = [action for action in actions if not is_lever(action)]
+# Size of the factored observation vector the server sends for these observed resources and features.
+def observation_size(resources, feature_names):
+    observed = [resource for resource in resources if not is_lever(resource)]
     per_resource = sum(1 for name in feature_names if name in PER_RESOURCE_FEATURES)
     return len(observed) * per_resource + (len(feature_names) - per_resource)
 
@@ -128,9 +136,9 @@ class Server:
             raise RuntimeError(f"ai_server error: {response['error']}")
         return response
 
-    def reset(self, spec, actions, feature_names, full_sim):
+    def reset(self, spec, actions, feature_names, full_sim, observed):
         payload = {"cmd": "reset", "seed": spec["seed"], "training": True, "difficulty": spec["difficulty"],
-                   "transport": {"mode": "compact", "resources": list(actions),
+                   "transport": {"mode": "compact", "resources": list(actions), "observedResources": list(observed),
                                  "featureNames": list(feature_names), "observationLayout": "factored"}}
         if full_sim:
             payload["eval"] = True

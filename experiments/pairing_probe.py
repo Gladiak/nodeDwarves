@@ -45,7 +45,7 @@ def rollout(task):
     holds = math.ceil(steps / s["hold"])
     noise = [[rng.gauss(0.0, s["sigma"]) for _ in s["levers"]] for _ in range(holds)]
     spec = {"episode": 0, "seed": game_seed, "difficulty": 1.0, "scenario": None, "snapshot": snapshot}
-    response = _SERVER.reset(spec, s["actions"], s["features"], False)
+    response = _SERVER.reset(spec, s["actions"], s["features"], False, s["observed"])
     total = 0.0
     played = 0
     for step in range(steps):
@@ -91,7 +91,7 @@ def main():
     files = env.list_snapshots(args.bank)
     rng = random.Random(args.seed)
     starts = sorted(rng.sample(files, min(args.starts, len(files))))
-    settings = {"config": os.path.abspath(args.config), "actions": actions, "levers": [a for a in actions if env.is_lever(a)],
+    settings = {"config": os.path.abspath(args.config), "actions": actions, "observed": env.observed_resources(config), "levers": [a for a in actions if env.is_lever(a)],
                 "features": config["ai"]["training"]["trainer"]["featureNames"], "ticks": args.ticks,
                 "hold": args.hold, "step_ticks": args.step_ticks, "sigma": args.sigma}
     tasks = []

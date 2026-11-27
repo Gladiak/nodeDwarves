@@ -545,15 +545,21 @@ function configureTransport(rawTransport, config) {
   const featureNames = rawTransport && typeof rawTransport === 'object'
     ? parseStringList(rawTransport.featureNames)
     : [];
+  // Observed stockpile resources (per-resource features); defaults to the job-weight heads, so a
+  // levers-only action space (E53) still observes every stockpile.
+  const observedResources = rawTransport && typeof rawTransport === 'object'
+    ? parseStringList(rawTransport.observedResources)
+    : [];
   const bounds = getActionClampBounds(config);
   const featureSpecs = compileFeatureSpecs(featureNames);
   transportState = {
     mode,
     resources,
+    observedResources,
     featureNames,
     featureSpecs,
     observationPlan: resources.length > 0
-      ? buildObservationPlan(resources, featureSpecs.map((spec) => spec.name))
+      ? buildObservationPlan(observedResources.length > 0 ? observedResources : resources, featureSpecs.map((spec) => spec.name))
       : null,
     actionSlots: compileActionSlots(resources),
     actionClampLow: bounds.low,

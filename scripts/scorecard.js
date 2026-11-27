@@ -20,7 +20,8 @@
 // horizons only when the candidate passes its primary test (E51), so a failing candidate costs one
 // short horizon. The incumbent is the current best policy when it is a v2 policy (has stepTicks),
 // otherwise the council. --promote copies a passing candidate (and its trainer state) to
-// models/policy_best.* and writes the scorecard as its meta.
+// models/policy_best.* and writes the scorecard as its meta. Gated verdicts of official evaluations are
+// appended to the candidate registry (scripts/ai_registry.js, models/registry.jsonl).
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -28,6 +29,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
+const registry = require('./ai_registry');
 const AVOIDABLE = ['starvation', 'raid', 'deepRaid', 'ruins', 'warriorLeague'];
 // Bump when the way games are set up or scored here changes (horizonOptions, gameOutcome): it is part
 // of every cache key, like the simulation sources and experiments/challenge_probe.js.
@@ -292,8 +294,11 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
       stop = true;
     }
   }
+  // Official = the horizons and gate rule of config.json's ai.evaluation: only those verdicts enter the registry.
+  const official = path.resolve(resolvedConfig) === path.join(ROOT, 'config.json')
+    && registry.settingsDigest(settings) === registry.settingsDigest(evaluationSettings(config));
   return { policy: label(policy), against: against ? (against === 'council' ? 'council' : label(against)) : null,
-    settings, sources: sourcesDigest(), horizons, skipped };
+    settings, sources: sourcesDigest(), horizons, skipped, official };
 }
 
 function formatPaired(p) {
@@ -351,11 +356,15 @@ async function main() {
   const out = options.out || path.join(path.dirname(options.policy), 'scorecard.json');
   fs.writeFileSync(out, `${JSON.stringify(card, null, 1)}\n`);
   console.log(`[scorecard] wrote ${label(out)}`);
-  if (options.promote) {
-    if (!card.gate.pass) { console.log('[scorecard] gate failed: models/ unchanged'); process.exitCode = 2; return; }
+  if (options.promote && card.gate.pass) {
     promote(options.policy, card, options.incumbent);
     console.log(`[scorecard] promoted ${card.policy} to ${label(options.incumbent)}`);
   }
+  if (options.gate) {
+    const promoted = options.promote && card.gate.pass;
+    registry.recordCard(card, { source: options.promote ? 'promote' : 'scorecard', verdict: promoted ? 'promoted' : null });
+  }
+  if (options.promote && !card.gate.pass) { console.log('[scorecard] gate failed: models/ unchanged'); process.exitCode = 2; }
 }
 
 module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey };
