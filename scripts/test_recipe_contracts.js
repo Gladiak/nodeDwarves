@@ -268,6 +268,14 @@ function checkRegistry(smokeCard, directory) {
   entries = registry.readRegistry(file);
   assert.deepEqual(entries.map((e) => e.verdict), ['promoted', card.gate.pass ? 'pass' : 'fail', 'stopped']);
   assert.equal(registry.shortName('experiments/runs/2026-11-27_e54/long_r1/p.json'), 'e54/long_r1');
+  // A promotion overwrites the comparator file: the line must name the champion that was beaten, read before.
+  const championFile = path.join(directory, 'champion.json');
+  fs.writeFileSync(championFile, JSON.stringify({ name: 'old' }));
+  const beaten = registry.playerSha(championFile);
+  fs.writeFileSync(championFile, JSON.stringify({ name: 'new' }));
+  const promotedEntry = registry.entryFromCard({ ...official, against: championFile }, { source: 'test', verdict: 'promoted', againstSha: beaten });
+  assert.equal(promotedEntry.againstSha, beaten, 'a promotion line names the new champion instead of the beaten one');
+  assert.notEqual(promotedEntry.key, registry.entryFromCard({ ...official, against: championFile }, { source: 'test' }).key);
   const status = spawnSync(process.execPath, [path.join(__dirname, 'ai_status.js'), '--registry', file], { encoding: 'utf8' });
   assert.equal(status.status, 0, status.stderr);
   for (const text of ['PROMOTED', 'STOPPED', 'kl_drift guardrail', 'How to read it']) assert.ok(status.stdout.includes(text), `ai:status lacks ${text}`);

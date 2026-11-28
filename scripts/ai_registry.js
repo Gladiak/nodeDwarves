@@ -79,10 +79,12 @@ function confirmSummary(card) {
 }
 
 // Registry entry for a gated scorecard (card.gate set). `verdict` is 'promoted', 'pass' or 'fail'.
-function entryFromCard(card, { source, verdict = null, checkpoint = null, recordedAt = null } = {}) {
+// `againstSha` is the comparator's content hash taken when it was judged: a promotion replaces the
+// comparator file (models/policy_best.json), so promoters pass the hash they read before promoting.
+function entryFromCard(card, { source, verdict = null, checkpoint = null, recordedAt = null, againstSha: judgedSha = null } = {}) {
   if (!card.gate) throw new Error('only gated scorecards are recorded');
   const policySha = playerSha(card.policy);
-  const againstSha = playerSha(card.against || 'council');
+  const againstSha = judgedSha || playerSha(card.against || 'council');
   const settings = settingsDigest(card.settings);
   const key = sha([policySha, againstSha, card.sources, settings, checkpoint || ''].join('|')).slice(0, 16);
   const horizons = Object.fromEntries(Object.entries(card.horizons).map(([name, h]) => [name, {

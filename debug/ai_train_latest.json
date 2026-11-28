@@ -1,13 +1,13 @@
 {
-  "session": "experiments/runs/2026-11-27_train",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-11-27_train",
-  "pid": 51051,
-  "status": "finished",
-  "stopReason": "patience: 8 cycles in a row without a promotion or a better 8k lower bound",
-  "startedAt": "2026-11-27T19:07:36.188Z",
-  "resumedAt": "2026-11-28T01:37:23.135Z",
-  "hours": 8,
-  "patience": 8,
+  "session": "experiments/runs/2026-11-28_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-11-28_train",
+  "pid": 18106,
+  "status": "failed",
+  "stopReason": "training failed in experiments/runs/2026-11-28_train/c03_fresh (exit null); see its phase logs",
+  "startedAt": "2026-11-28T11:28:18.503Z",
+  "resumedAt": null,
+  "hours": 3.5,
+  "patience": 4,
   "cycle": [
     "fresh",
     "continue"
@@ -16,262 +16,39 @@
     {
       "cycle": 1,
       "kind": "fresh",
-      "rep": 101,
-      "dir": "experiments/runs/2026-11-27_train/c01_fresh",
-      "startedAt": "2026-11-27T19:08:32.499Z",
+      "rep": 117,
+      "dir": "experiments/runs/2026-11-28_train/c01_fresh",
+      "startedAt": "2026-11-28T11:29:16.128Z",
       "verdict": "fail",
-      "lowerBound": -0.03371,
+      "lowerBound": -0.01944,
       "progress": false,
-      "rppVsAgainst": -0.02032,
+      "rppVsAgainst": -0.0056,
       "reasons": [
-        "no clear gain at 8k (reward per tick -0.0203, needs +0.005)",
+        "no clear gain at 8k (reward per tick -0.0056, needs +0.005)",
         "20k not played: the 8k test failed first"
       ],
-      "hours": 0.854
+      "hours": 0.654
     },
     {
       "cycle": 2,
       "kind": "continue",
-      "rep": 102,
-      "dir": "experiments/runs/2026-11-27_train/c02_continue",
-      "startedAt": "2026-11-27T19:59:47.667Z",
+      "rep": 118,
+      "dir": "experiments/runs/2026-11-28_train/c02_continue",
+      "startedAt": "2026-11-28T12:08:31.214Z",
       "verdict": "fail",
-      "lowerBound": -0.01771,
+      "lowerBound": -0.02583,
       "progress": false,
-      "rppVsAgainst": -0.00354,
+      "rppVsAgainst": -0.01555,
       "reasons": [
-        "no clear gain at 8k (reward per tick -0.0035, needs +0.005)",
+        "no clear gain at 8k (reward per tick -0.0155, needs +0.005)",
         "20k not played: the 8k test failed first"
       ],
-      "hours": 0.445
-    },
-    {
-      "cycle": 3,
-      "kind": "fresh",
-      "rep": 103,
-      "dir": "experiments/runs/2026-11-27_train/c03_fresh",
-      "startedAt": "2026-11-27T20:26:31.155Z",
-      "verdict": "fail",
-      "lowerBound": 0.00522,
-      "progress": true,
-      "rppVsAgainst": 0.01775,
-      "reasons": [
-        "lower reward per tick at 20k (-0.0213)",
-        "more extinctions at 20k (8 vs 2 of 32)",
-        "more avoidable deaths at 20k (+22.9 per game)"
-      ],
-      "hours": 0.976
-    },
-    {
-      "cycle": 4,
-      "kind": "continue",
-      "rep": 104,
-      "dir": "experiments/runs/2026-11-27_train/c04_continue",
-      "startedAt": "2026-11-27T21:25:05.894Z",
-      "verdict": "fail",
-      "lowerBound": -0.01025,
-      "progress": false,
-      "rppVsAgainst": 0.00953,
-      "reasons": [
-        "gain at 8k not certain yet (+0.0095, but it could still be zero: lower bound -0.0103)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.203
-    },
-    {
-      "cycle": 5,
-      "kind": "fresh",
-      "rep": 105,
-      "dir": "experiments/runs/2026-11-27_train/c05_fresh",
-      "startedAt": "2026-11-27T21:37:18.744Z",
-      "verdict": "fail",
-      "lowerBound": -0.00468,
-      "progress": false,
-      "rppVsAgainst": 0.00761,
-      "reasons": [
-        "gain at 8k not certain yet (+0.0076, but it could still be zero: lower bound -0.0047)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.623
-    },
-    {
-      "cycle": 6,
-      "kind": "continue",
-      "rep": 106,
-      "dir": "experiments/runs/2026-11-27_train/c06_continue",
-      "startedAt": "2026-11-27T22:14:44.819Z",
-      "verdict": "promoted",
-      "lowerBound": 0.00013,
-      "progress": true,
-      "rppVsAgainst": 0.015,
-      "reasons": [
-        "better at 8k (reward per tick +0.0150, lower bound +0.0001) and not worse at 20k"
-      ],
-      "hours": 0.313
-    },
-    {
-      "cycle": 7,
-      "kind": "fresh",
-      "rep": 107,
-      "dir": "experiments/runs/2026-11-27_train/c07_fresh",
-      "startedAt": "2026-11-27T22:33:33.340Z",
-      "verdict": "fail",
-      "lowerBound": -0.02069,
-      "progress": false,
-      "rppVsAgainst": -0.00399,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0040, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.644
-    },
-    {
-      "cycle": 8,
-      "kind": "continue",
-      "rep": 108,
-      "dir": "experiments/runs/2026-11-27_train/c08_continue",
-      "startedAt": "2026-11-27T23:12:15.199Z",
-      "verdict": "promoted",
-      "lowerBound": 0.00063,
-      "progress": true,
-      "rppVsAgainst": 0.01751,
-      "reasons": [
-        "better at 8k (reward per tick +0.0175, lower bound +0.0006) and not worse at 20k"
-      ],
-      "hours": 0.533
-    },
-    {
-      "cycle": 9,
-      "kind": "fresh",
-      "rep": 109,
-      "dir": "experiments/runs/2026-11-27_train/c09_fresh",
-      "startedAt": "2026-11-27T23:44:16.590Z",
-      "verdict": "fail",
-      "lowerBound": -0.03587,
-      "progress": false,
-      "rppVsAgainst": -0.02137,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0214, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.618
-    },
-    {
-      "cycle": 10,
-      "kind": "continue",
-      "rep": 110,
-      "dir": "experiments/runs/2026-11-27_train/c10_continue",
-      "startedAt": "2026-11-28T00:21:22.252Z",
-      "verdict": "fail",
-      "lowerBound": -0.02368,
-      "progress": false,
-      "rppVsAgainst": -0.00787,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0079, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.448
-    },
-    {
-      "cycle": 11,
-      "kind": "fresh",
-      "rep": 111,
-      "dir": "experiments/runs/2026-11-27_train/c11_fresh",
-      "startedAt": "2026-11-28T00:48:15.048Z",
-      "verdict": "fail",
-      "lowerBound": -0.04775,
-      "progress": false,
-      "rppVsAgainst": -0.03012,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0301, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.599
-    },
-    {
-      "cycle": 12,
-      "kind": "continue",
-      "rep": 112,
-      "dir": "experiments/runs/2026-11-27_train/c12_continue",
-      "startedAt": "2026-11-28T01:24:11.578Z",
-      "verdict": "fail",
-      "lowerBound": -0.04732,
-      "progress": false,
-      "rppVsAgainst": -0.02928,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0293, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.205
-    },
-    {
-      "cycle": 13,
-      "kind": "fresh",
-      "rep": 113,
-      "dir": "experiments/runs/2026-11-27_train/c13_fresh",
-      "startedAt": "2026-11-28T01:38:16.365Z",
-      "verdict": "fail",
-      "lowerBound": -0.05202,
-      "progress": false,
-      "rppVsAgainst": -0.03355,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0336, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.605
-    },
-    {
-      "cycle": 14,
-      "kind": "continue",
-      "rep": 114,
-      "dir": "experiments/runs/2026-11-27_train/c14_continue",
-      "startedAt": "2026-11-28T02:14:37.345Z",
-      "verdict": "fail",
-      "lowerBound": -0.03892,
-      "progress": false,
-      "rppVsAgainst": -0.02405,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0240, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.202
-    },
-    {
-      "cycle": 15,
-      "kind": "fresh",
-      "rep": 115,
-      "dir": "experiments/runs/2026-11-27_train/c15_fresh",
-      "startedAt": "2026-11-28T02:26:45.230Z",
-      "verdict": "fail",
-      "lowerBound": -0.04661,
-      "progress": false,
-      "rppVsAgainst": -0.02957,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0296, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.643
-    },
-    {
-      "cycle": 16,
-      "kind": "continue",
-      "rep": 116,
-      "dir": "experiments/runs/2026-11-27_train/c16_continue",
-      "startedAt": "2026-11-28T03:05:21.892Z",
-      "verdict": "fail",
-      "lowerBound": -0.03855,
-      "progress": false,
-      "rppVsAgainst": -0.02044,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0204, needs +0.005)",
-        "20k not played: the 8k test failed first"
-      ],
-      "hours": 0.186
+      "hours": 0.208
     }
   ],
-  "stale": 8,
+  "stale": 2,
   "current": null,
   "models": "models",
-  "resumedWith": 12,
-  "finishedAt": "2026-11-28T03:16:34.994Z"
+  "resumedWith": 0,
+  "finishedAt": "2026-11-28T12:25:12.854Z"
 }

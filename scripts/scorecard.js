@@ -480,13 +480,15 @@ async function main() {
   const out = options.out || path.join(path.dirname(options.policy), 'scorecard.json');
   fs.writeFileSync(out, `${JSON.stringify(card, null, 1)}\n`);
   console.log(`[scorecard] wrote ${label(out)}`);
+  // Comparator hash before a promotion replaces the incumbent file (the registry line names the beaten champion).
+  const againstSha = registry.playerSha(card.against || 'council');
   if (options.promote && card.gate.pass) {
     promote(options.policy, card, options.incumbent);
     console.log(`[scorecard] promoted ${card.policy} to ${label(options.incumbent)}`);
   }
   if (options.gate) {
     const promoted = options.promote && card.gate.pass;
-    registry.recordCard(card, { source: options.promote ? 'promote' : 'scorecard', verdict: promoted ? 'promoted' : null });
+    registry.recordCard(card, { source: options.promote ? 'promote' : 'scorecard', verdict: promoted ? 'promoted' : null, againstSha });
   }
   if (options.promote && !card.gate.pass) { console.log('[scorecard] gate failed: models/ unchanged'); process.exitCode = 2; }
 }

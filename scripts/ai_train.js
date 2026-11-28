@@ -235,12 +235,14 @@ async function main() {
         fs.writeFileSync(path.join(dir, 'scorecard.json'), `${JSON.stringify(card, null, 1)}\n`);
         // Smoke evaluations never replace the real champion.
         const promoted = card.gate.pass && (card.official || !defaultModels);
+        // The beaten comparator's hash, read before a promotion overwrites the champion file.
+        const againstSha = registry.playerSha(card.against);
         if (promoted) promote(result.policy, card, championFile);
         registry.recordCard(card, { source: 'ai_train', verdict: promoted ? 'promoted' : null, file: options.registry,
-          requireOfficial: options.registry === registry.REGISTRY_FILE });
+          requireOfficial: options.registry === registry.REGISTRY_FILE, againstSha });
         const progress = card.gate.pass || card.gate.lowerBound > best;
         state.stale = progress ? 0 : state.stale + 1;
-        const entry = registry.entryFromCard(card, { source: 'ai_train', verdict: promoted ? 'promoted' : null });
+        const entry = registry.entryFromCard(card, { source: 'ai_train', verdict: promoted ? 'promoted' : null, againstSha });
         Object.assign(record, { verdict: entry.verdict, lowerBound: entry.gate.lowerBound, progress,
           rppVsAgainst: entry.horizons[entry.rule.horizon].vsAgainst.rpp.mean, reasons: explain(entry) });
       }
