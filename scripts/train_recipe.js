@@ -99,6 +99,11 @@ function validateRecipe(recipe) {
     throw new Error("recipe.snapshotBank.ticks must list positive integer ticks");
   }
   if (!(recipe.gamma > 0 && recipe.gamma < 1)) throw new Error("recipe.gamma must be in (0, 1)");
+  // Training-scenario focus (STRATEGY.md A5): strength 0 = the catalog weights as they are.
+  const focus = recipe.scenarioFocus || {};
+  if (!(typeof focus.strength === "number" && focus.strength >= 0)) throw new Error("recipe.scenarioFocus.strength must be a number >= 0");
+  positiveInt(focus.games, "scenarioFocus.games");
+  positiveInt(focus.seedBase, "scenarioFocus.seedBase");
   // Live guardrails (STRATEGY.md step A): thresholds of the trainer's automatic stops.
   const guard = recipe.guardrails || {};
   const finite = (value, label) => { if (!Number.isFinite(value)) throw new Error(`recipe.guardrails.${label} must be a number`); };
@@ -221,13 +226,60 @@ function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryR
   return dir;
 }
 
+// Training-scenario focus (STRATEGY.md A5): scenario weight multipliers that give more episodes to the
+// eval-plan scenarios where the continued policy (--from) gains least over the council. The policy and the
+// council play `games` 8,000-tick eval-plan games (through the scorecard cache, so once per policy); a
+// scenario's advantage is the mean paired reward-per-tick gain there, its weakness the shortfall below the
+// mean advantage, and its multiplier 1 + strength x weakness / largest weakness (the weakest scenario gets
+// 1 + strength, scenarios at or above the mean and those outside the eval plan keep 1). Pure function of
+// the policy content, the game and the recipe, so a repeated run trains on the same weights.
+async function scenarioFocus(recipe, baseConfig, fromPolicy) {
+  const focus = recipe.scenarioFocus;
+  if (focus.strength === 0) return null;
+  if (!fromPolicy) throw new Error("recipe.scenarioFocus.strength > 0 needs --from (the policy whose weak scenarios get more episodes)");
+  const scorecard = require("./scorecard");
+  const evalHorizon = baseConfig.ai.evaluation.horizons.find((h) => h.plan === "eval");
+  const horizon = { name: "focus", plan: "eval", ticks: evalHorizon.ticks, games: focus.games, seedBase: focus.seedBase };
+  const policyGames = await scorecard.playerGames(fromPolicy, horizon, { workers: recipe.workers });
+  const councilGames = await scorecard.playerGames("council", horizon, { workers: recipe.workers });
+  return { strength: focus.strength, games: focus.games, seedBase: focus.seedBase,
+    policySha: sha256(fs.readFileSync(fromPolicy)).slice(0, 16), ...focusMultipliers(policyGames, councilGames, focus.strength) };
+}
+
+// Per-scenario advantage (mean paired reward-per-tick gain over the council) and weight multipliers.
+function focusMultipliers(policyGames, councilGames, strength) {
+  const gains = {};
+  policyGames.forEach((game, i) => {
+    const name = game.key.slice(game.key.indexOf(":") + 1);
+    (gains[name] = gains[name] || []).push(game.rpp - councilGames[i].rpp);
+  });
+  const round = (x) => Math.round(x * 1e5) / 1e5;
+  const advantage = Object.fromEntries(Object.entries(gains).map(([name, list]) => [name, round(list.reduce((a, b) => a + b, 0) / list.length)]));
+  const values = Object.values(advantage);
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  const weakness = Object.fromEntries(Object.entries(advantage).map(([name, a]) => [name, Math.max(0, mean - a)]));
+  const largest = Math.max(...Object.values(weakness));
+  const multipliers = Object.fromEntries(Object.entries(weakness).map(([name, w]) => [name,
+    round(1 + (largest > 0 ? strength * w / largest : 0))]));
+  return { advantage, multipliers };
+}
+
+// Phase config with the focus multipliers applied to the catalog weights (the bank keeps the base weights).
+function applyScenarioFocus(config, focus) {
+  if (!focus) return config;
+  const copy = JSON.parse(JSON.stringify(config));
+  copy.scenarios = (copy.scenarios || []).map((entry) => (entry && focus.multipliers[entry.name]
+    ? { ...entry, weight: Math.round(entry.weight * focus.multipliers[entry.name] * 1e5) / 1e5 } : entry));
+  return copy;
+}
+
 // Current commit, or null outside git.
 function gitCommit() {
   const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
-function main() {
+async function main() {
   const options = parseOptions(process.argv.slice(2));
   const baseConfig = JSON.parse(fs.readFileSync(path.join(ROOT, "config.json"), "utf8"));
   const recipe = validateRecipe(applySets(JSON.parse(JSON.stringify(baseConfig.ai.training.recipe)), options.sets));
@@ -258,6 +310,14 @@ function main() {
     console.log(`[recipe] snapshot bank: ${bank ? path.relative(ROOT, bank) : "none (no phase uses snapshot starts)"}`);
     return;
   }
+  // Scenario focus after the bank: the bank keeps the catalog weights (and its cache key), the trainer's
+  // frozen phase configs get the shifted ones.
+  const focus = options.dryRun ? null : await scenarioFocus(recipe, baseConfig, options.from);
+  if (focus) {
+    phaseFiles.forEach((file) => fs.writeFileSync(file.config, `${JSON.stringify(applyScenarioFocus(file.payload, focus), null, 2)}\n`));
+    const top = Object.entries(focus.multipliers).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, m]) => `${n} x${m}`).join(", ");
+    console.log(`[recipe] scenario focus (strength ${focus.strength}): ${top}`);
+  }
   if (options.from) {
     fs.copyFileSync(options.from, path.join(options.out, "p.json"));
     fs.copyFileSync(options.from.replace(/\.json$/, ".state.pt"), path.join(options.out, "p.state.pt"));
@@ -266,6 +326,7 @@ function main() {
   const run = {
     recipe, rep: options.rep, phases: selected.map(({ phase }) => phase.name), sets: options.sets,
     bank: bank && path.relative(ROOT, bank), from: options.from, commit: gitCommit(), startedAt: new Date().toISOString(), timing: [],
+    scenarioFocus: focus,
   };
   fs.writeFileSync(path.join(options.out, "recipe.json"), `${JSON.stringify(run, null, 2)}\n`);
 
@@ -299,13 +360,11 @@ function main() {
   fs.writeFileSync(path.join(options.out, "run.json"), `${JSON.stringify(run, null, 2)}\n`);
 }
 
-module.exports = { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig };
+module.exports = { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers };
 
 if (require.main === module) {
-  try {
-    main();
-  } catch (error) {
+  main().catch((error) => {
     process.stderr.write(`[recipe] ${error.message}\n`);
     process.exit(1);
-  }
+  });
 }

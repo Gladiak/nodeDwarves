@@ -2029,7 +2029,7 @@
         }
       },
       "loop": {
-        "cycle": ["fresh", "continue"],
+        "cycle": ["fresh", "continue", "focus"],
         "hours": 8,
         "patience": 4,
         "repBase": 100,
@@ -2041,6 +2041,14 @@
             "phases.0.lrFinal": 0.00005,
             "phases.0.entropyCoef": 0.002,
             "phases.0.difficultyStart": 1
+          },
+          "focus": {
+            "phases.0.episodes": 480,
+            "phases.0.lr": 0.0001,
+            "phases.0.lrFinal": 0.00005,
+            "phases.0.entropyCoef": 0.002,
+            "phases.0.difficultyStart": 1,
+            "scenarioFocus.strength": 1
           }
         }
       },
@@ -2053,6 +2061,7 @@
         "leverNoiseHold": 280,
         "leverLogStdInit": 0,
         "policyLagBatches": 1,
+        "scenarioFocus": { "strength": 0, "games": 48, "seedBase": 400001 },
         "guardrails": {
           "klAbort": 0.1,
           "klWindows": 3,
@@ -2216,6 +2225,7 @@
       "cacheDir": ".cache/scorecard",
       "staged": true,
       "earlyStopZ": -1,
+      "rotateScreen": true,
       "scenarios": [
         "baseline",
         "full_sim",
@@ -2230,9 +2240,15 @@
         "social_tension_pressure",
         "warrior_realism_pressure"
       ],
+      "tiers": {
+        "easy": ["governance_pressure", "underrealm_push", "social_tension_pressure"],
+        "medium": ["ruins_focus", "baseline", "wildlife_raid", "water_scarce", "food_scarce", "warrior_realism_pressure"],
+        "hard": ["compound_crisis", "underrealm_late_gauntlet", "full_sim"]
+      },
       "horizons": [
         { "name": "8k", "plan": "eval", "ticks": 8000, "games": 24, "seedBase": 100000 },
-        { "name": "20k", "plan": "standard", "ticks": 20000, "games": 32, "seedBase": 101 }
+        { "name": "20k", "plan": "mixed", "ticks": 20000, "games": 32, "seedBase": 101,
+          "scenarios": ["standard", "standard", "standard", "compound_crisis", "underrealm_late_gauntlet", "full_sim"] }
       ],
       "gate": { "horizon": "8k", "minImprove": 0.005, "lcbZ": 1.96, "guardHorizon": "20k", "guardZ": 1,
         "guards": ["rpp", "latePop", "extinctions", "avoidable"],

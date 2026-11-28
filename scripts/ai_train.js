@@ -63,16 +63,18 @@ function parseArgs(argv) {
 function loopSettings(config, options = {}) {
   const loop = config.ai && config.ai.training && config.ai.training.loop;
   if (!loop || typeof loop !== 'object') throw new Error('ai.training.loop is missing');
-  const kinds = ['fresh', 'continue'];
+  // Cycle kinds are the keys of loop.sets: 'fresh' trains from scratch, every other kind continues the champion.
+  if (!loop.sets || typeof loop.sets !== 'object' || Object.values(loop.sets).some((v) => !v || typeof v !== 'object' || Array.isArray(v))
+      || !loop.sets.fresh) {
+    throw new Error('ai.training.loop.sets needs a fresh object and one object of recipe path -> value per other cycle kind');
+  }
+  const kinds = Object.keys(loop.sets);
   if (!Array.isArray(loop.cycle) || !loop.cycle.length || loop.cycle.some((k) => !kinds.includes(k))) {
-    throw new Error(`ai.training.loop.cycle must list ${kinds.join(' / ')}`);
+    throw new Error(`ai.training.loop.cycle must list kinds of ai.training.loop.sets (${kinds.join(' / ')})`);
   }
   if (!(loop.hours > 0)) throw new Error('ai.training.loop.hours must be positive');
   for (const key of ['patience', 'repBase']) {
     if (!Number.isInteger(loop[key]) || loop[key] < (key === 'repBase' ? 0 : 1)) throw new Error(`ai.training.loop.${key} must be an integer`);
-  }
-  if (!loop.sets || kinds.some((k) => !loop.sets[k] || typeof loop.sets[k] !== 'object' || Array.isArray(loop.sets[k]))) {
-    throw new Error('ai.training.loop.sets needs a fresh and a continue object of recipe path -> value');
   }
   return { cycle: loop.cycle, hours: options.hours || loop.hours, patience: options.patience || loop.patience,
     repBase: loop.repBase, sets: loop.sets };
@@ -83,10 +85,13 @@ function cycleSets(settings, kind, extra = []) {
   return [...Object.entries(settings.sets[kind]).map(([key, value]) => `${key}=${JSON.stringify(value)}`), ...extra];
 }
 
+// True for cycle kinds that start from the champion's weights (every kind but 'fresh').
+const continuesChampion = (kind) => kind !== 'fresh';
+
 // Kind of cycle `n` (1-based): the configured alternation, `fresh` while there is no champion to continue.
 function cycleKind(settings, n, hasChampion) {
   const kind = settings.cycle[(n - 1) % settings.cycle.length];
-  return kind === 'continue' && !hasChampion ? 'fresh' : kind;
+  return continuesChampion(kind) && !hasChampion ? 'fresh' : kind;
 }
 
 // Next unused training rep: above repBase, every rep the loop used before (registry) and this session's.
@@ -204,7 +209,7 @@ async function main() {
       const kind = cycleKind(settings, n, hasChampion);
       const rep = nextRep(settings, entries, planned);
       planned.push({ rep });
-      console.log(`[ai:train] dry run: cycle ${n} ${kind} rep ${rep}${kind === 'continue' ? ` from ${path.relative(ROOT, championFile)}` : ''} sets ${cycleSets(settings, kind, options.sets).join(' ') || '-'}`);
+      console.log(`[ai:train] dry run: cycle ${n} ${kind} rep ${rep}${continuesChampion(kind) ? ` from ${path.relative(ROOT, championFile)}` : ''} sets ${cycleSets(settings, kind, options.sets).join(' ') || '-'}`);
     }
     console.log(`[ai:train] dry run: budget ${settings.hours} h, patience ${settings.patience}, champion ${hasChampion ? path.relative(ROOT, championFile) : 'none (council)'}`);
     return;
@@ -237,7 +242,7 @@ async function main() {
       console.log(`\n[ai:train] cycle ${n}: ${kind}, rep ${rep}, against ${hasChampion ? 'the champion' : 'the council'}`);
       if (await runNode(path.join('scripts', 'ai_preflight.js'), ['--quick']) !== 0) throw new Error('quick preflight failed before a cycle');
       const cycleStart = Date.now();
-      const result = await train(dir, rep, kind === 'continue' ? championFile : null, cycleSets(settings, kind, options.sets));
+      const result = await train(dir, rep, continuesChampion(kind) ? championFile : null, cycleSets(settings, kind, options.sets));
       const record = { cycle: n, kind, rep, dir: path.relative(ROOT, dir), startedAt: state.current.startedAt };
       const best = bestLowerBound(entries, championSha);
       if (result.stop) {

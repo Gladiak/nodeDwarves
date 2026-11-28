@@ -60,6 +60,10 @@ function runInfo(policyFile) {
 }
 
 const pick = (stats) => (stats ? Object.fromEntries(METRICS.filter((m) => m in stats).map((m) => [m, round(stats[m], digits(m))])) : null);
+// Per-tier summary of a horizon breakdown: games, reward-per-tick and population deltas, extinctions.
+const tierSummary = (h) => (h && h.breakdown ? Object.fromEntries(Object.entries(h.breakdown.byTier).map(([tier, t]) => [tier, {
+  games: t.games, rpp: round(t.rpp.mean, 5), rppSe: round(t.rpp.se, 5), pop: round(t.pop.mean, 1),
+  extinctions: [t.policy.extinctions, t.other.extinctions] }])) : null);
 const pairedSummary = (cmp) => (cmp ? Object.fromEntries(METRICS.filter((m) => cmp[m]).map((m) => [m,
   { mean: round(cmp[m].mean, digits(m)), se: round(cmp[m].se, digits(m)), z: round(cmp[m].z, 2) }])) : null);
 
@@ -71,11 +75,11 @@ function confirmSummary(card) {
     failedGuards: Object.entries(decision.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m),
     horizons: Object.fromEntries(Object.entries(card.confirm.horizons).map(([name, h]) => [name, {
       ticks: h.ticks, games: h.policy.games, seedBase: h.seedBase, policy: pick(h.policy), against: pick(h.against),
-      vsAgainst: pairedSummary(h.vsAgainst) }])),
+      vsAgainst: pairedSummary(h.vsAgainst), tiers: tierSummary(h) }])),
     pooled: card.confirm.pooled ? { horizon: card.settings.gate.guardHorizon, ticks: card.confirm.pooled.ticks,
       games: card.confirm.pooled.policy.games, fixed: card.confirm.pooled.pooled.fixed, fresh: card.confirm.pooled.pooled.fresh,
       policy: pick(card.confirm.pooled.policy), against: pick(card.confirm.pooled.against),
-      vsAgainst: pairedSummary(card.confirm.pooled.vsAgainst) } : null };
+      vsAgainst: pairedSummary(card.confirm.pooled.vsAgainst), tiers: tierSummary(card.confirm.pooled) } : null };
 }
 
 // Registry entry for a gated scorecard (card.gate set). `verdict` is 'promoted', 'pass' or 'fail'.
@@ -89,7 +93,7 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
   const key = sha([policySha, againstSha, card.sources, settings, checkpoint || ''].join('|')).slice(0, 16);
   const horizons = Object.fromEntries(Object.entries(card.horizons).map(([name, h]) => [name, {
     ticks: h.ticks, games: h.policy.games, policy: pick(h.policy), against: pick(h.against || (card.against === 'council' ? h.council : null)),
-    council: pick(h.council), vsAgainst: pairedSummary(h.vsAgainst) }]));
+    council: pick(h.council), vsAgainst: pairedSummary(h.vsAgainst), seedBase: h.seedBase || null, tiers: tierSummary(h) }]));
   return {
     v: REGISTRY_VERSION, key, recordedAt: recordedAt || new Date().toISOString(), source,
     kind: checkpoint ? 'checkpoint' : 'candidate', checkpoint,

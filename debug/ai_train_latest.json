@@ -1,12 +1,12 @@
 {
   "session": "experiments/runs/2026-11-28_train",
   "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-11-28_train",
-  "pid": 18106,
-  "status": "failed",
-  "stopReason": "training failed in experiments/runs/2026-11-28_train/c03_fresh (exit null); see its phase logs",
+  "pid": 30474,
+  "status": "finished",
+  "stopReason": "patience: 4 cycles in a row without a promotion or a better 8k lower bound",
   "startedAt": "2026-11-28T11:28:18.503Z",
-  "resumedAt": null,
-  "hours": 3.5,
+  "resumedAt": "2026-11-28T12:25:26.608Z",
+  "hours": 2.7,
   "patience": 4,
   "cycle": [
     "fresh",
@@ -21,7 +21,7 @@
       "startedAt": "2026-11-28T11:29:16.128Z",
       "verdict": "fail",
       "lowerBound": -0.01944,
-      "progress": false,
+      "progress": true,
       "rppVsAgainst": -0.0056,
       "reasons": [
         "no clear gain at 8k (reward per tick -0.0056, needs +0.005)",
@@ -44,11 +44,59 @@
         "20k not played: the 8k test failed first"
       ],
       "hours": 0.208
+    },
+    {
+      "cycle": 3,
+      "kind": "fresh",
+      "rep": 119,
+      "dir": "experiments/runs/2026-11-28_train/c03_fresh",
+      "startedAt": "2026-11-28T12:26:22.797Z",
+      "verdict": "fail",
+      "lowerBound": -0.03953,
+      "progress": false,
+      "rppVsAgainst": -0.02669,
+      "reasons": [
+        "no clear gain at 8k (reward per tick -0.0267, needs +0.005)",
+        "20k not played: the 8k test failed first"
+      ],
+      "hours": 0.657
+    },
+    {
+      "cycle": 4,
+      "kind": "continue",
+      "rep": 120,
+      "dir": "experiments/runs/2026-11-28_train/c04_continue",
+      "startedAt": "2026-11-28T13:05:50.049Z",
+      "verdict": "fail",
+      "lowerBound": -0.04003,
+      "progress": false,
+      "rppVsAgainst": -0.02259,
+      "reasons": [
+        "no clear gain at 8k (reward per tick -0.0226, needs +0.005)",
+        "20k not played: the 8k test failed first"
+      ],
+      "hours": 0.192
+    },
+    {
+      "cycle": 5,
+      "kind": "fresh",
+      "rep": 121,
+      "dir": "experiments/runs/2026-11-28_train/c05_fresh",
+      "startedAt": "2026-11-28T13:17:23.373Z",
+      "verdict": "fail",
+      "lowerBound": -0.06663,
+      "progress": false,
+      "rppVsAgainst": -0.04794,
+      "reasons": [
+        "no clear gain at 8k (reward per tick -0.0479, needs +0.005)",
+        "20k not played: the 8k test failed first"
+      ],
+      "hours": 0.633
     }
   ],
-  "stale": 2,
+  "stale": 4,
   "current": null,
   "models": "models",
-  "resumedWith": 0,
-  "finishedAt": "2026-11-28T12:25:12.854Z"
+  "resumedWith": 2,
+  "finishedAt": "2026-11-28T13:55:22.918Z"
 }

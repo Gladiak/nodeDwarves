@@ -168,7 +168,9 @@ larders, real progress). Every run-shape knob lives in `ai.training.recipe`; two
 recipe give identical weights. Promotion is judged against the council (or the incumbent) on
 8,000-tick and 20,000-tick games; a candidate that passes is replayed on fresh games of its own 🎲
 (no lucky streak on a fixed set), and only a confirmed pass lands in `models/` and drives
-`npm run ai:play`. Guardrails 🚧 stop a training phase that is broken (runaway KL, a critic that does
+`npm run ai:play`. Challengers face easy, medium and hard scenarios 🌋 (droughts, compound crises,
+the Underrealm gauntlet), the long games mix the standard world with the hard ones, and `ai:status`
+shows the score per difficulty tier; `focus` cycles train more on the champion's weakest scenarios. Guardrails 🚧 stop a training phase that is broken (runaway KL, a critic that does
 not learn, dying colonies, collapsed exploration, log-probabilities that do not read back) and write
 the reason to `guardrail_<phase>.json` in the run folder. Every verdict (pass, fail, promoted, stopped)
 is appended to `models/registry.jsonl`, and `npm run ai:status` explains it in plain words 📒.

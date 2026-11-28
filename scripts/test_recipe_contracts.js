@@ -13,11 +13,13 @@ const os = require('os');
 const path = require('path');
 const baseConfig = require('../config.json');
 const { spawnSync } = require('child_process');
-const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig } = require('./train_recipe');
+const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers } = require('./train_recipe');
 const { loadPolicy, getPolicyStepTicks } = require('../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../src/game_session');
 const { buildRuntime } = require('../src/runtime');
-const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText } = require('./scorecard');
+const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText,
+  screenSeedBase, screenHorizons, breakdown, tierOf } = require('./scorecard');
+const probe = require('../experiments/challenge_probe');
 const { createTestPolicyPayload } = require('./test_policy_fixture');
 const registry = require('./ai_registry');
 const champion = require('./ai_champion');
@@ -52,6 +54,22 @@ function testRecipeRejectsMistakes() {
   assert.throws(() => validateRecipe(recipeWith(['policyLagBatches=-1'])), /policyLagBatches/);
   assert.throws(() => validateRecipe(recipeWith(['leverLogStdInit="wide"'])), /leverLogStdInit/);
   validateRecipe(recipeWith(['leverLogStdInit=0']));
+  for (const bad of ['scenarioFocus.strength=-1', 'scenarioFocus.games=0', 'scenarioFocus.seedBase=1.5']) {
+    assert.throws(() => validateRecipe(recipeWith([bad])), /scenarioFocus/, `accepted ${bad}`);
+  }
+  // Scenario focus (A5): off by default; multipliers scale only the named catalog weights.
+  assert.equal(recipeWith().scenarioFocus.strength, 0, 'the default recipe must train on the catalog weights');
+  const focused = applyScenarioFocus(baseConfig, { multipliers: { food_scarce: 2, baseline: 1 } });
+  const weight = (config, name) => config.scenarios.find((e) => e.name === name).weight;
+  assert.equal(weight(focused, 'food_scarce'), Math.round(weight(baseConfig, 'food_scarce') * 2 * 1e5) / 1e5);
+  assert.equal(weight(focused, 'baseline'), weight(baseConfig, 'baseline'));
+  assert.equal(weight(focused, 'mid_sim'), weight(baseConfig, 'mid_sim'), 'a scenario without a multiplier changed weight');
+  assert.equal(applyScenarioFocus(baseConfig, null), baseConfig);
+  const games = (rows) => rows.map(([scenario, rpp], i) => ({ key: `${i}:${scenario}`, rpp }));
+  const focus = focusMultipliers(games([['a', 0.30], ['a', 0.30], ['b', 0.20], ['c', 0.10]]), games([['a', 0.1], ['a', 0.1], ['b', 0.1], ['c', 0.1]]), 1);
+  assert.deepEqual(focus.advantage, { a: 0.2, b: 0.1, c: 0 });
+  assert.deepEqual(focus.multipliers, { a: 1, b: 1, c: 2 }, 'the weakest scenario gets 1 + strength, those at or above the mean keep 1');
+  assert.deepEqual(focusMultipliers(games([['a', 0.2]]), games([['a', 0.1]]), 1).multipliers, { a: 1 });
   passed.push('recipe_rejects_mistakes');
 }
 
@@ -146,8 +164,9 @@ function testTrainingConfigSurface() {
     'returnNormEpsilon', 'returnNormMaxCount', 'targetKl', 'valueClipRange', 'valueCoef', 'valueHuberDelta']);
   const count = (value) => (value && typeof value === 'object' ? Object.values(value).reduce((sum, v) => sum + count(v), 0) : 1);
   const withoutFeatures = count(training) - training.trainer.featureNames.length;
-  // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails), +10 for ai.training.loop (A3).
-  assert(withoutFeatures <= 130, `ai.training grew to ${withoutFeatures} values besides the feature list`);
+  // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails), +10 for ai.training.loop (A3),
+  // +4 for the loop's cycle list and focus kind and +3 for recipe.scenarioFocus (A5).
+  assert(withoutFeatures <= 137, `ai.training grew to ${withoutFeatures} values besides the feature list`);
   assert.equal(baseConfig.ai.termination, undefined, 'ai.termination was removed with stable termination');
   assert(Array.isArray(baseConfig.scenarios) && baseConfig.scenarios.length > 0, 'top-level scenario catalog missing');
   const names = new Set(baseConfig.scenarios.map((entry) => entry.name));
@@ -159,7 +178,7 @@ function testTrainingConfigSurface() {
 // improvement with a lower bound above zero, and no 20k guard metric worse beyond guardZ SE.
 function testEvaluationSettingsAndGate() {
   const settings = evaluationSettings(baseConfig);
-  assert.deepEqual(settings.horizons.map((h) => [h.plan, h.ticks]), [['eval', 8000], ['standard', 20000]]);
+  assert.deepEqual(settings.horizons.map((h) => [h.plan, h.ticks]), [['eval', 8000], ['mixed', 20000]]);
   assert.deepEqual(settings.gate.guards, ['rpp', 'latePop', 'extinctions', 'avoidable'], 'the 20k guards are the section 6 rule on the E51 metric');
   assert.equal(settings.staged, true, 'the gate horizon is played first');
   for (const bad of ['horizons.1.name="8k"', 'horizons.0.plan="other"', 'horizons.0.ticks=0', 'gate.horizon="5k"',
@@ -190,6 +209,41 @@ function testEvaluationSettingsAndGate() {
   assert.equal(gateDecision(card(p(0.02, 0.005), { avoidable: p(23.4, 9.6) }), { ...gate, guards: ['rpp'] }).pass, true,
     'guards outside the configured list must not count');
 
+  // Scenario tiers and the mixed 20k horizon (A5): every eval scenario in one tier, 20k = standard game + hard tier.
+  assert.equal(settings.rotateScreen, true, 'the fixed games must rotate with the champion');
+  const tierNames = Object.values(settings.tiers).flat();
+  assert.deepEqual([...tierNames].sort(), [...settings.scenarios].sort(), 'tiers must cover the eval scenarios exactly');
+  const long = settings.horizons.find((h) => h.name === settings.gate.guardHorizon);
+  assert.equal(long.plan, 'mixed');
+  assert.ok(long.scenarios.includes('standard') && long.scenarios.filter((n) => n !== 'standard').every((n) => settings.tiers.hard.includes(n)),
+    'the 20k mix is the standard game plus hard-tier scenarios');
+  for (const bad of ['rotateScreen="yes"', 'tiers.easy=[]', 'tiers.standard=["baseline"]', 'tiers.extra=["baseline"]',
+    'tiers.hard=["no_such"]', 'horizons.1.scenarios=["no_such"]', 'horizons.1.scenarios=[]']) {
+    assert.throws(() => evaluationSettings(baseConfig, [bad]), undefined, `accepted ${bad}`);
+  }
+  assert.equal(tierOf('standard', settings.tiers), 'standard');
+  assert.equal(tierOf(settings.tiers.hard[0], settings.tiers), 'hard');
+  const g2 = (rows) => rows.map(([scenario, rpp], i) => ({ key: `${i}:${scenario}`, pop: rpp * 1000, latePop: rpp * 1000, extinct: false, avoidable: 0, rpp }));
+  const split = breakdown(g2([[settings.tiers.hard[0], 0.3], ['standard', 0.2], [settings.tiers.hard[0], 0.1]]),
+    g2([[settings.tiers.hard[0], 0.1], ['standard', 0.2], [settings.tiers.hard[0], 0.1]]), settings.tiers);
+  assert.deepEqual([split.byTier.hard.games, +split.byTier.hard.rpp.mean.toFixed(6), split.byTier.standard.rpp.mean], [2, 0.1, 0]);
+  assert.equal(split.byScenario[settings.tiers.hard[0]].games, 2);
+  const mixedTasks = probe.buildTasks({ plan: 'mixed', players: 'default', seedBase: 7, episodes: 5, scenarios: 'standard,standard,baseline' }, baseConfig);
+  assert.deepEqual(mixedTasks.map((t) => `${t.seed}:${t.scenario}`), ['7:standard', '8:standard', '9:standard', '10:standard', '11:baseline'],
+    'mixed plan blocks or seeds changed');
+  const rotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-rotate-'));
+  try {
+    const [c1, c2] = ['c1', 'c2'].map((name) => { const f = path.join(rotDir, `${name}.json`); fs.writeFileSync(f, name); return f; });
+    assert.equal(screenSeedBase(c1, '8k'), screenSeedBase(c1, '8k'));
+    assert.notEqual(screenSeedBase(c1, '8k'), screenSeedBase(c2, '8k'), 'two champions share their fixed games');
+    assert.ok([c1, c2].every((f) => screenSeedBase(f, '8k') > 1000000 && screenSeedBase(f, '8k') <= 1800000));
+    assert.equal(screenHorizons(settings, 'council'), settings.horizons, 'the council must keep the configured games');
+    assert.deepEqual(screenHorizons(settings, c1).map((h) => h.seedBase), settings.horizons.map((h) => screenSeedBase(c1, h.name)));
+    assert.equal(screenHorizons({ ...settings, rotateScreen: false }, c1), settings.horizons);
+  } finally {
+    fs.rmSync(rotDir, { recursive: true, force: true });
+  }
+
   // Confirmation (A4): fresh games per candidate, the same rule at confirm.lcbZ, and the screen alone never promotes.
   assert.deepEqual(settings.gate.confirm, { enabled: true, games: 48, lcbZ: 1, poolGuards: true },
     'the gate confirms on 48 fresh games at z 1 and judges the 20k guards once on all games');
@@ -204,7 +258,7 @@ function testEvaluationSettingsAndGate() {
     assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(two, '8k'), 'two candidates share confirmation games');
     assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(one, '20k'), 'two horizons share confirmation seeds');
     const fresh = confirmHorizons(one, settings);
-    assert.deepEqual(fresh.map((h) => [h.name, h.plan, h.ticks, h.games]), [['8k', 'eval', 8000, 48], ['20k', 'standard', 20000, 48]]);
+    assert.deepEqual(fresh.map((h) => [h.name, h.plan, h.ticks, h.games]), [['8k', 'eval', 8000, 48], ['20k', 'mixed', 20000, 48]]);
     assert.ok(fresh.every((h) => h.seedBase > 200000 && h.seedBase <= 1000000), 'confirmation seeds overlap the fixed gate sets');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
@@ -287,15 +341,17 @@ function checkRegistry(smokeCard, directory) {
 // restores it, and --dry-run plans without training.
 function testTrainingLoop() {
   const settings = loop.loopSettings(baseConfig);
-  assert.deepEqual(settings.cycle, ['fresh', 'continue']);
+  assert.deepEqual(settings.cycle, ['fresh', 'continue', 'focus']);
+  assert.equal(settings.sets.focus['scenarioFocus.strength'] > 0, true, 'the focus cycle must turn the scenario focus on');
   for (const [key, value] of [['cycle', ['bogus']], ['hours', 0], ['patience', 0], ['sets', { fresh: {} }]]) {
     const config = JSON.parse(JSON.stringify(baseConfig));
     config.ai.training.loop[key] = value;
     assert.throws(() => loop.loopSettings(config), new RegExp(`loop\\.${key}`), `loop.${key} ${JSON.stringify(value)} accepted`);
   }
   assert.equal(loop.loopSettings(baseConfig, { hours: 2, patience: 9 }).hours, 2);
-  assert.deepEqual([1, 2, 3].map((n) => loop.cycleKind(settings, n, true)), ['fresh', 'continue', 'fresh']);
+  assert.deepEqual([1, 2, 3, 4].map((n) => loop.cycleKind(settings, n, true)), ['fresh', 'continue', 'focus', 'fresh']);
   assert.equal(loop.cycleKind(settings, 2, false), 'fresh', 'continue needs a champion');
+  assert.equal(loop.cycleKind(settings, 3, false), 'fresh', 'focus needs a champion');
   assert.ok(loop.cycleSets(settings, 'continue', ['phases.0.episodes=16']).at(-1) === 'phases.0.episodes=16', 'command-line sets must win');
   const entries = [{ source: 'ai_train', run: { rep: 107 } }, { source: 'replicates', run: { rep: 300 } }];
   assert.equal(loop.nextRep(settings, entries, [{ rep: 108 }]), 109);

@@ -67,6 +67,8 @@ function parseArgs(argv) {
 // Effective evaluation settings: ai.evaluation plus --set overrides (JSON values).
 function evaluationSettings(config, sets = []) {
   const settings = JSON.parse(JSON.stringify((config.ai && config.ai.evaluation) || {}));
+  // Scenario catalog names, for validation only (not enumerable: never part of a digest or a card).
+  Object.defineProperty(settings, 'catalog', { value: (config.scenarios || []).map((entry) => entry && entry.name), enumerable: false });
   for (const entry of sets) {
     const index = entry.indexOf('=');
     if (index <= 0) throw new Error(`--set expects path=value, got ${entry}`);
@@ -95,7 +97,12 @@ function validateSettings(settings) {
   settings.horizons.forEach((h, i) => {
     if (!h || typeof h.name !== 'string' || names.has(h.name)) throw new Error(`ai.evaluation.horizons.${i}.name missing or duplicated`);
     names.add(h.name);
-    if (h.plan !== 'eval' && h.plan !== 'standard') throw new Error(`ai.evaluation.horizons.${i}.plan must be eval or standard`);
+    if (!['eval', 'standard', 'mixed'].includes(h.plan)) throw new Error(`ai.evaluation.horizons.${i}.plan must be eval, standard or mixed`);
+    // A mixed horizon plays the listed scenarios in blocks ('standard' = the npm start game; repeat a name to weight it).
+    if (h.plan === 'mixed' && (!Array.isArray(h.scenarios) || h.scenarios.length === 0
+        || h.scenarios.some((name) => name !== 'standard' && !settings.catalog.includes(name)))) {
+      throw new Error(`ai.evaluation.horizons.${i}.scenarios must list catalog scenarios or "standard"`);
+    }
     positive(h.ticks, `horizons.${i}.ticks`);
     positive(h.games, `horizons.${i}.games`);
     positive(h.seedBase, `horizons.${i}.seedBase`);
@@ -111,6 +118,15 @@ function validateSettings(settings) {
   if (!Number.isFinite(confirm.lcbZ) || confirm.lcbZ < 0) throw new Error('ai.evaluation.gate.confirm.lcbZ must be a number >= 0');
   if (typeof confirm.poolGuards !== 'boolean') throw new Error('ai.evaluation.gate.confirm.poolGuards must be true or false');
   if (typeof settings.staged !== 'boolean') throw new Error('ai.evaluation.staged must be true or false');
+  if (typeof settings.rotateScreen !== 'boolean') throw new Error('ai.evaluation.rotateScreen must be true or false');
+  // Difficulty tiers of the eval-plan scenarios (report only): every scenario in exactly one tier.
+  const tiers = settings.tiers;
+  const tiered = tiers && typeof tiers === 'object' && !Array.isArray(tiers) ? Object.values(tiers).flat() : null;
+  if (!tiered || Object.values(tiers).some((list) => !Array.isArray(list) || list.length === 0) || 'standard' in tiers
+      || tiered.length !== new Set(tiered).size || settings.scenarios.some((name) => !tiered.includes(name))
+      || tiered.some((name) => !settings.catalog.includes(name))) {
+    throw new Error('ai.evaluation.tiers must put every eval-plan scenario in exactly one named tier');
+  }
   if (!Number.isFinite(settings.earlyStopZ)) throw new Error('ai.evaluation.earlyStopZ must be a number');
   if (!Array.isArray(gate.guards) || gate.guards.length === 0 || gate.guards.some((m) => !(m in GUARD_DIRECTION))
       || new Set(gate.guards).size !== gate.guards.length) {
@@ -126,7 +142,55 @@ function horizonOptions(horizon, settings, configFile, workers) {
   if (horizon.plan === 'standard') {
     return { ...base, seeds: Array.from({ length: horizon.games }, (_, i) => horizon.seedBase * (i + 1)).join(','), set: [] };
   }
+  if (horizon.plan === 'mixed') {
+    return { ...base, seedBase: horizon.seedBase, episodes: horizon.games, scenarios: horizon.scenarios.join(','), set: ['endgame.enabled=true'] };
+  }
   return { ...base, seedBase: horizon.seedBase, episodes: horizon.games, set: ['endgame.enabled=true'] };
+}
+
+// Seed base of the fixed (screen) games when the comparator is a policy and rotateScreen is on: a pure
+// function of the comparator's content, so a champion never defends on the games it was selected on and
+// all challengers of one champion share its screen (and its cached games). Kept in [1000001, 1800000],
+// away from the configured sets and the confirmation range.
+function screenSeedBase(againstFile, horizonName) {
+  const content = crypto.createHash('sha256').update(fs.readFileSync(againstFile)).digest('hex');
+  const hash = crypto.createHash('sha256').update(`screen|${content}|${horizonName}`).digest('hex');
+  return 1000001 + (parseInt(hash.slice(0, 8), 16) % 800000);
+}
+
+// Fixed horizons of a scorecard: the configured ones, re-seeded from the comparator with rotateScreen.
+function screenHorizons(settings, against) {
+  if (!settings.rotateScreen || !against || against === 'council') return settings.horizons;
+  return settings.horizons.map((h) => ({ ...h, seedBase: screenSeedBase(against, h.name) }));
+}
+
+// Tier of a scenario name ('standard' is its own group).
+function tierOf(name, tiers) {
+  if (name === 'standard') return 'standard';
+  return Object.keys(tiers).find((tier) => tiers[tier].includes(name)) || 'other';
+}
+
+// Per-scenario and per-tier paired comparison of a candidate with another player over the same games.
+function breakdown(candidate, other, tiers) {
+  const groups = (keyOf) => {
+    const out = {};
+    candidate.forEach((game, i) => {
+      const key = keyOf(game.key.slice(game.key.indexOf(':') + 1));
+      (out[key] = out[key] || { a: [], b: [] }).a.push(game);
+      out[key].b.push(other[i]);
+    });
+    return Object.fromEntries(Object.entries(out).map(([key, { a, b }]) => {
+      const delta = comparison(a, b);
+      return [key, { games: a.length, policy: aggregate(a), other: aggregate(b),
+        rpp: { mean: delta.rpp.mean, se: delta.rpp.se }, pop: { mean: delta.pop.mean, se: delta.pop.se },
+        latePop: { mean: delta.latePop.mean, se: delta.latePop.se }, avoidable: { mean: delta.avoidable.mean, se: delta.avoidable.se } }];
+    }));
+  };
+  // Tiers in their configured order (easy -> hard), the standard game last.
+  const order = [...Object.keys(tiers), 'standard', 'other'];
+  const byTier = groups((name) => tierOf(name, tiers));
+  return { byTier: Object.fromEntries(Object.entries(byTier).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))),
+    byScenario: groups((name) => name) };
 }
 
 // Content hash of everything a cached result depends on: simulation and evaluator sources, the
@@ -154,7 +218,8 @@ function playerDigest(player) {
 }
 
 // Config text of the cache key: the file without the training recipe, the ai:train loop settings and
-// the evaluation's decision settings (gate rule, staging, cache folder), which no evaluated game reads,
+// the evaluation's decision and labelling settings (gate rule, staging, cache folder, tiers, screen
+// rotation, the horizon list whose entries enter the key one by one), which no evaluated game reads,
 // so tuning them keeps the cached council and incumbent games.
 function cacheConfigText(text) {
   const config = JSON.parse(text);
@@ -163,7 +228,8 @@ function cacheConfigText(text) {
     delete config.ai.training.loop;
   }
   if (config.ai && config.ai.evaluation) {
-    for (const key of ['gate', 'staged', 'earlyStopZ', 'cacheDir']) delete config.ai.evaluation[key];
+    // The horizon itself (plan, seeds, scenarios) is part of every cache key; tiers only label results.
+    for (const key of ['gate', 'staged', 'earlyStopZ', 'cacheDir', 'tiers', 'rotateScreen', 'horizons']) delete config.ai.evaluation[key];
   }
   return JSON.stringify(config);
 }
@@ -201,6 +267,18 @@ async function playHorizon(player, horizon, settings, context) {
   fs.writeFileSync(tmp, `${JSON.stringify({ player: playerDigest(player), horizon, games })}\n`);
   fs.renameSync(tmp, file);
   return games;
+}
+
+// Per-game outcomes of one player ('council' or a policy file) on one horizon, through the scorecard
+// cache (played when missing). Used by the training-scenario focus of scripts/train_recipe.js.
+async function playerGames(player, horizon, { configFile = null, workers = 7 } = {}) {
+  const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
+  const resolvedConfig = configFile || path.join(ROOT, 'config.json');
+  const config = loadConfig(resolvedConfig);
+  const settings = evaluationSettings(config);
+  const context = { config, configFile: resolvedConfig, configText: cacheConfigText(fs.readFileSync(resolvedConfig, 'utf8')), workers,
+    cacheDir: path.resolve(ROOT, settings.cacheDir) };
+  return playHorizon(player === 'council' ? 'default' : `policy:${path.resolve(player)}`, horizon, settings, context);
 }
 
 // Paired statistics of a - b over the same games.
@@ -296,11 +374,12 @@ function screenDecision(horizons, gate) {
 }
 
 // Guard horizon over the fixed and the fresh games together (paired per game, comparator = incumbent or council).
-function pooledHorizon(fixed, fresh) {
+function pooledHorizon(fixed, fresh, tiers) {
   const policy = [...fixed.outcomes.policy, ...fresh.outcomes.policy];
   const other = [...(fixed.outcomes.against || fixed.outcomes.council), ...fresh.outcomes.against];
   return { plan: fresh.plan, ticks: fresh.ticks, pooled: { fixed: fixed.outcomes.policy.length, fresh: fresh.outcomes.policy.length },
-    policy: aggregate(policy), against: aggregate(other), vsAgainst: comparison(policy, other) };
+    policy: aggregate(policy), against: aggregate(other), vsAgainst: comparison(policy, other),
+    breakdown: tiers ? breakdown(policy, other, tiers) : null };
 }
 
 // Final verdict from the screen (fixed games) and the confirmation decision (primary test with confirm.lcbZ
@@ -342,10 +421,11 @@ async function playConfirmation(policy, otherPlayer, settings, context, fixedHor
     const candidate = await playHorizon(`policy:${policy}`, { ...horizon, name: `${horizon.name}-confirm` }, settings, context);
     const other = await playHorizon(otherPlayer, { ...horizon, name: `${horizon.name}-confirm` }, settings, context);
     horizons[horizon.name] = { plan: horizon.plan, ticks: horizon.ticks, seedBase: horizon.seedBase, policy: aggregate(candidate),
-      against: aggregate(other), vsAgainst: comparison(candidate, other), outcomes: { policy: candidate, against: other } };
+      against: aggregate(other), vsAgainst: comparison(candidate, other), outcomes: { policy: candidate, against: other },
+      breakdown: breakdown(candidate, other, settings.tiers) };
   }
   const guard = rule.guardHorizon;
-  const pooled = poolsGuards(rule) && horizons[guard] ? pooledHorizon(fixedHorizons[guard], horizons[guard]) : null;
+  const pooled = poolsGuards(rule) && horizons[guard] ? pooledHorizon(fixedHorizons[guard], horizons[guard], settings.tiers) : null;
   const decision = gateDecision(pooled ? { ...horizons, [guard]: pooled } : horizons, rule);
   return { seeds, horizons, pooled, skipped, decision };
 }
@@ -367,9 +447,10 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
   const horizons = {};
   // Staged evaluation plays the gate horizon first and stops when the candidate fails its primary test.
   const staged = settings.staged && Boolean(against);
+  const fixed = screenHorizons(settings, against);
   const ordered = staged
-    ? [...settings.horizons].sort((a, b) => (b.name === settings.gate.horizon) - (a.name === settings.gate.horizon))
-    : settings.horizons;
+    ? [...fixed].sort((a, b) => (b.name === settings.gate.horizon) - (a.name === settings.gate.horizon))
+    : fixed;
   const skipped = [];
   let stop = false;
   for (const horizon of ordered) {
@@ -387,6 +468,8 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
     } else if (against === 'council') {
       entry.vsAgainst = entry.vsCouncil;
     }
+    entry.seedBase = horizon.seedBase;
+    entry.breakdown = breakdown(candidate, entry.outcomes.against || council, settings.tiers);
     horizons[horizon.name] = entry;
     if (staged && horizon.name === settings.gate.horizon && primaryTest(entry, settings.gate).reasons.length) {
       stop = true;
@@ -396,7 +479,8 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
   const official = path.resolve(resolvedConfig) === path.join(ROOT, 'config.json')
     && registry.settingsDigest(settings) === registry.settingsDigest(evaluationSettings(config));
   const card = { policy: label(policy), against: against ? (against === 'council' ? 'council' : label(against)) : null,
-    settings, sources: sourcesDigest(), horizons, skipped, official };
+    settings, sources: sourcesDigest(), horizons, skipped, official,
+    screenSeeds: fixed === settings.horizons ? null : Object.fromEntries(fixed.map((h) => [h.name, h.seedBase])) };
   if (gate) {
     if (!against || !horizons[settings.gate.horizon].vsAgainst) throw new Error('gate needs an incumbent comparison');
     const screen = screenDecision(horizons, settings.gate);
@@ -414,6 +498,13 @@ function formatPaired(p) {
   return `${p.mean >= 0 ? '+' : ''}${p.mean.toFixed(Math.abs(p.mean) < 1 ? 4 : 1)} (SE ${p.se.toFixed(Math.abs(p.se) < 1 ? 4 : 1)}, z ${p.z.toFixed(2)}, wins ${p.wins}/${p.n})`;
 }
 
+// One line of per-tier reward-per-tick deltas (candidate minus comparator) with game counts.
+function formatTiers(entry) {
+  if (!entry.breakdown) return '';
+  return Object.entries(entry.breakdown.byTier).map(([tier, t]) => `${tier} ${t.rpp.mean >= 0 ? '+' : ''}${t.rpp.mean.toFixed(4)} `
+    + `(pop ${t.pop.mean >= 0 ? '+' : ''}${t.pop.mean.toFixed(0)}, ${t.games} games)`).join(', ');
+}
+
 function printScorecard(card) {
   for (const [name, h] of Object.entries(card.horizons)) {
     console.log(`${name} (${h.plan}, ${h.ticks} ticks, ${h.policy.games} games): council pop ${h.council.pop.toFixed(1)} `
@@ -423,13 +514,16 @@ function printScorecard(card) {
       + `avoidable ${formatPaired(c.avoidable)}`;
     console.log(`  vs council: ${line(h.vsCouncil)}`);
     if (h.against) console.log(`  vs ${card.against}: ${line(h.vsAgainst)}`);
+    if (h.breakdown) console.log(`  by tier vs ${card.against || 'council'} (rpp): ${formatTiers(h)}`);
   }
+  if (card.screenSeeds) console.log(`(fixed games re-seeded from the comparator: ${Object.entries(card.screenSeeds).map(([k, v]) => `${k} ${v}`).join(', ')})`);
   if (card.skipped && card.skipped.length) console.log(`(staged: ${card.skipped.join(', ')} not played after a failed ${card.settings.gate.horizon} test)`);
   if (card.confirm) {
     for (const [name, h] of Object.entries(card.confirm.horizons)) {
       const c = h.vsAgainst;
       console.log(`confirm ${name} (${h.policy.games} fresh games, seed base ${h.seedBase}) vs ${card.against}: pop ${formatPaired(c.pop)}, `
         + `late pop ${formatPaired(c.latePop)}, rpp ${formatPaired(c.rpp)}, extinct ${formatPaired(c.extinctions)}, avoidable ${formatPaired(c.avoidable)}`);
+      if (h.breakdown) console.log(`  by tier (rpp): ${formatTiers(h)}`);
     }
     if (card.confirm.pooled) {
       const h = card.confirm.pooled;
@@ -494,7 +588,8 @@ async function main() {
 }
 
 module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey,
-  promote, isV2Policy, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText };
+  promote, isV2Policy, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText,
+  screenSeedBase, screenHorizons, breakdown, tierOf, playerGames };
 
 if (require.main === module) {
   main().catch((error) => { console.error(`[scorecard] ${error.message}`); process.exit(1); });

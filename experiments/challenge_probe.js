@@ -11,6 +11,8 @@ Two plans:
   --plan standard  the npm start game (config.json, no AI), headless benchmark seeds and layout.
   --plan eval      the eval-plan scenarios (`ai.evaluation.scenarios`) of a config (same reset as ai_server eval:
                    training + eval overrides, scenario overrides, no randomization, difficulty 1).
+  --plan mixed     --scenarios a,b,...: blocks of games per listed name, seeds seed-base + i; `standard` is the npm
+                   start game, any other name a catalog scenario played like the eval plan (repeat a name to weight it).
 
 Players: default (no action fields), const:X, random (uniform [min,max] per decision),
 neglect (food/water weights 0.05, wood/stone 2, governors on defaults), gov:X (default job weights,
@@ -121,7 +123,10 @@ function buildTasks(options, baseConfig) {
   if (options.plan === 'standard') {
     for (const seed of String(options.seeds).split(',').map(Number)) episodes.push({ seed, scenario: 'standard' });
   } else {
-    const scenarios = (baseConfig.ai.evaluation.scenarios || []).slice();
+    const scenarios = options.plan === 'mixed'
+      ? String(options.scenarios || '').split(',').map((name) => name.trim()).filter(Boolean)
+      : (baseConfig.ai.evaluation.scenarios || []).slice();
+    if (!scenarios.length) throw new Error(`plan ${options.plan} has no scenarios`);
     const perScenario = Math.floor(options.episodes / scenarios.length);
     const remainder = options.episodes % scenarios.length;
     let index = 0;
@@ -248,7 +253,8 @@ function runEpisode(task, options) {
   try {
     let config;
     let runtime;
-    if (options.plan === 'standard') {
+    // The npm start game for 'standard' tasks (standard and mixed plans), the eval reset otherwise.
+    if (task.scenario === 'standard') {
       config = JSON.parse(JSON.stringify(base));
       config.display = config.display || {};
       config.display.terrain = { ...(config.display.terrain || {}), seed: task.seed };
@@ -291,7 +297,7 @@ function runEpisode(task, options) {
       }
       watchStockpile(state, flows);
       // Eval actions carry `ticks` like ai_server step payloads; the standard game passes null.
-      const stepAction = options.plan === 'standard' && task.player === 'default'
+      const stepAction = task.scenario === 'standard' && task.player === 'default'
         ? null : { ...(action || {}), ticks: stepTicks };
       stepState(state, config, runtime, stepAction);
       const birthsNow = Number(state.birthsCount || 0);

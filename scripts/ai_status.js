@@ -91,6 +91,20 @@ function testReasons(horizons, rule, lowerBound, failedGuards, skipped, primaryA
   return reasons;
 }
 
+// Display order of tiers: easy to hard, then the standard game and anything else.
+const TIER_ORDER = ['easy', 'medium', 'hard', 'standard'];
+const tierRank = (tier) => (TIER_ORDER.includes(tier) ? TIER_ORDER.indexOf(tier) : TIER_ORDER.length);
+
+// Per-tier reward-per-tick deltas of the games that decided an entry (fresh games when confirmed).
+function tierLines(entry) {
+  if (!entry.horizons) return [];
+  const line = (where, tiers) => (tiers ? `by tier at ${where} (reward per tick vs ${againstName(entry)}): `
+    + Object.entries(tiers).sort(([a], [b]) => tierRank(a) - tierRank(b)).map(([tier, t]) => `${tier} ${signed(t.rpp, 4)}`).join(', ') : null);
+  const primary = entry.confirm && entry.confirm.horizons[entry.rule.horizon];
+  return [line(primary ? `fresh ${entry.rule.horizon}` : entry.rule.horizon, primary ? primary.tiers : entry.horizons[entry.rule.horizon].tiers),
+    entry.confirm && entry.confirm.pooled ? line(`${entry.rule.guardHorizon}, all games`, entry.confirm.pooled.tiers) : null].filter(Boolean);
+}
+
 // One table row of the key numbers.
 function row(entry) {
   const verdict = entry.verdict.toUpperCase();
@@ -191,6 +205,7 @@ function main() {
       if (version) previous = version;
       console.log(row(entry));
       explain(entry).forEach((reason) => console.log(`${' '.repeat(13)}- ${reason}`));
+      tierLines(entry).forEach((line) => console.log(`${' '.repeat(13)}  ${line}`));
     }
   }
   console.log('');
@@ -210,7 +225,7 @@ function main() {
     + '\nROLLBACK = a champion restored by ai:rollback. Columns compare the candidate with its "vs" player.');
 }
 
-module.exports = { explain, row };
+module.exports = { explain, row, tierLines };
 
 if (require.main === module) {
   try {
