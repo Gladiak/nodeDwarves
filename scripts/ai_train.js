@@ -25,7 +25,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const registry = require('./ai_registry');
@@ -125,9 +125,25 @@ function stayAwake() {
 }
 
 // Run a node script from the repository root with streamed output; returns the exit status.
+// The child script running now (preflight or training), so a stop signal can end it with the loop.
+let currentChild = null;
+
 function runNode(script, args) {
   console.log(`[ai:train] node ${script} ${args.map((a) => (path.isAbsolute(a) ? path.relative(ROOT, a) : a)).join(' ')}`);
-  return spawnSync(process.execPath, [path.join(ROOT, script), ...args], { cwd: ROOT, stdio: 'inherit' }).status;
+  // Asynchronous and in its own process group: the loop stays responsive to signals while a child runs,
+  // and stopChildren() ends the whole group (train_recipe.js, the Python trainer and its ai_server workers).
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(ROOT, script), ...args], { cwd: ROOT, stdio: 'inherit', detached: true });
+    currentChild = child;
+    child.on('error', (error) => { currentChild = null; reject(error); });
+    child.on('exit', (code) => { currentChild = null; resolve(code); });
+  });
+}
+
+// End the running child's process group (no-op when nothing runs).
+function stopChildren() {
+  if (!currentChild) return;
+  try { process.kill(-currentChild.pid, 'SIGTERM'); } catch (error) { /* already gone */ }
 }
 
 function writeState(state) {
@@ -138,13 +154,13 @@ function writeState(state) {
 }
 
 // Train one cycle; returns the run folder's policy, or a guardrail stop.
-function train(dir, rep, from, sets) {
+async function train(dir, rep, from, sets) {
   if (fs.existsSync(dir) && !fs.existsSync(path.join(dir, 'run.json'))) {
     console.log(`[ai:train] ${path.basename(dir)} was interrupted; restarting it`);
     fs.rmSync(dir, { recursive: true, force: true });
   }
   if (!fs.existsSync(path.join(dir, 'run.json'))) {
-    const status = runNode(path.join('scripts', 'train_recipe.js'), ['--out', dir, '--rep', String(rep),
+    const status = await runNode(path.join('scripts', 'train_recipe.js'), ['--out', dir, '--rep', String(rep),
       ...(from ? ['--from', from] : []), ...sets.flatMap((s) => ['--set', s])]);
     const stops = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^guardrail_.*\.json$/.test(f)) : [];
     if (status !== 0 && stops.length) return { stop: JSON.parse(fs.readFileSync(path.join(dir, stops[0]), 'utf8')) };
@@ -199,11 +215,13 @@ async function main() {
     Object.assign(state, { status, stopReason: reason, current: null, finishedAt: new Date().toISOString() });
     writeState(state);
   };
-  process.on('SIGINT', () => { finish('interrupted', 'stopped by the user (Ctrl-C)'); process.exit(130); });
-  process.on('SIGTERM', () => { finish('interrupted', 'stopped by a signal'); process.exit(143); });
+  // A stop ends the running child group too: `kill <pid>` or Ctrl-C stops the loop at once, not after the cycle.
+  const stop = (reason, code) => { stopChildren(); finish('interrupted', reason); process.exit(code); };
+  process.on('SIGINT', () => stop('stopped by the user (Ctrl-C)', 130));
+  process.on('SIGTERM', () => stop('stopped by a signal', 143));
 
   try {
-    if (runNode(path.join('scripts', 'ai_preflight.js'), []) !== 0) throw new Error('preflight failed: see debug/ai_preflight_latest.json');
+    if (await runNode(path.join('scripts', 'ai_preflight.js'), []) !== 0) throw new Error('preflight failed: see debug/ai_preflight_latest.json');
     for (;;) {
       const entries = registry.readRegistry(options.registry);
       const hasChampion = isV2Policy(championFile);
@@ -217,9 +235,9 @@ async function main() {
       state.current = { cycle: n, kind, rep, startedAt: new Date().toISOString() };
       writeState(state);
       console.log(`\n[ai:train] cycle ${n}: ${kind}, rep ${rep}, against ${hasChampion ? 'the champion' : 'the council'}`);
-      if (runNode(path.join('scripts', 'ai_preflight.js'), ['--quick']) !== 0) throw new Error('quick preflight failed before a cycle');
+      if (await runNode(path.join('scripts', 'ai_preflight.js'), ['--quick']) !== 0) throw new Error('quick preflight failed before a cycle');
       const cycleStart = Date.now();
-      const result = train(dir, rep, kind === 'continue' ? championFile : null, cycleSets(settings, kind, options.sets));
+      const result = await train(dir, rep, kind === 'continue' ? championFile : null, cycleSets(settings, kind, options.sets));
       const record = { cycle: n, kind, rep, dir: path.relative(ROOT, dir), startedAt: state.current.startedAt };
       const best = bestLowerBound(entries, championSha);
       if (result.stop) {

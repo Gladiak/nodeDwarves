@@ -658,7 +658,11 @@ from a lack of compute.
   default 8; no cycle starts that the average cycle of its kind would push past it) or after `patience`
   (4) cycles in a row with neither a promotion nor a new best 8k lower bound against the champion
   (initially E54 r2's -0.0010); a guardrail stop counts as such a cycle, any other failure stops the loop.
-  Resumable per `--session`; Macs stay awake (`caffeinate`); `ai:status` shows the loop state. Micro smoke
+  Resumable per `--session`; Macs stay awake (`caffeinate`); `ai:status` shows the loop state. Children
+  (preflight, `train_recipe.js` with the Python trainer and its `ai_server` workers) run in their own process
+  group, so `kill <pid>` or Ctrl-C stops the loop and the running training at once (fixed 2026-11-28: a
+  blocking child used to delay the stop until the training ended; checked by killing a loop mid-preflight,
+  no process left). Micro smoke
   (2-game bank, 16 + 8 episodes, 400-tick horizons, temporary champion): fail path, continuation from a
   champion, promotion with archive, promotion of a continuation and rollback all work end to end.
 - A4 done (2026-11-28): confirmation on fresh games. E56 showed that the fixed 24-game gate set, used to

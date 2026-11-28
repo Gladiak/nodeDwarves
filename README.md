@@ -175,7 +175,8 @@ is appended to `models/registry.jsonl`, and `npm run ai:status` explains it in p
 `npm run ai:train` runs the whole chain on its own: it alternates fresh runs and gentle continuations
 of the champion, promotes a candidate only when the gate passes (the old champion stays restorable with
 `npm run ai:rollback`), and stops at its time budget (`--hours`) or when several cycles in a row bring
-neither a promotion nor a closer miss (`--patience`). Run it again with the same `--session` to resume.
+neither a promotion nor a closer miss (`--patience`). Stop it any time with Ctrl-C or `kill <pid>` (the
+running training stops too) and run it again with the same `--session` to resume.
 
 🧭 Where the simulation and the AI stand, what was measured and the step plan to improve both live in
 [STRATEGY.md](STRATEGY.md), together with the measurement tools in `experiments/`.
