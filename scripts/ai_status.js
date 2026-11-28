@@ -45,27 +45,49 @@ function explain(entry) {
     return [`training stopped by the ${entry.rule} guardrail in ${entry.phase} after ${entry.episodes} episodes: ${entry.reason}`];
   }
   if (entry.kind === 'rollback') return [`champion restored by ai:rollback (replaced ${entry.replaced})`];
-  const { rule, gate } = entry;
+  const { rule, gate, confirm } = entry;
   const primary = entry.horizons[rule.horizon];
-  const guard = entry.horizons[rule.guardHorizon];
+  const screenPass = gate.screenPass === undefined ? gate.pass : gate.screenPass;
+  // Pooled guards (A4): the fixed games screen only the primary gain, the guards come with the confirmation.
+  const pooledRule = Boolean(rule.confirm && rule.confirm.enabled && rule.confirm.poolGuards);
+  const fixed = 'on the fixed games ';
+  const screenLine = `better at ${rule.horizon} ${fixed}(reward per tick ${signed(primary.vsAgainst.rpp.mean, 4)}, `
+    + `lower bound ${signed(gate.lowerBound, 4)})${pooledRule ? '' : ` and not worse at ${rule.guardHorizon}`}`;
+  const plain = (h) => h;
+  if (!screenPass) return testReasons(entry.horizons, rule, gate.lowerBound, gate.failedGuards, entry.skipped, plain, plain);
+  if (!confirm) return [gate.pass ? screenLine : `${screenLine}, but not confirmed`];
+  const fresh = confirm.horizons[rule.horizon];
+  const pooled = confirm.pooled;
+  const guardWhere = pooled ? `${rule.guardHorizon} over all ${pooled.games} games, fixed and fresh` : `fresh ${rule.guardHorizon}`;
   if (gate.pass) {
-    return [`better at ${rule.horizon} (reward per tick ${signed(primary.vsAgainst.rpp.mean, 4)}, lower bound ${signed(gate.lowerBound, 4)})`
-      + ` and not worse at ${rule.guardHorizon}`];
+    return [screenLine, `confirmed on ${fresh.games} fresh games (reward per tick ${signed(fresh.vsAgainst.rpp.mean, 4)}, `
+      + `lower bound ${signed(confirm.lowerBound, 4)} at z ${rule.confirm.lcbZ}) and not worse at ${guardWhere}`];
   }
+  const horizons = pooled ? { ...confirm.horizons, [rule.guardHorizon]: pooled } : confirm.horizons;
+  return [`${screenLine}, but:`, ...testReasons(horizons, rule, confirm.lowerBound, confirm.failedGuards, confirm.skipped,
+    (h) => `fresh ${h}`, (h) => (h === rule.guardHorizon && pooled ? guardWhere : `fresh ${h}`))];
+}
+
+// Plain-language reasons of a failed test (fixed, fresh or pooled games): primary gain, then failed guards.
+function testReasons(horizons, rule, lowerBound, failedGuards, skipped, primaryAt, guardAt) {
+  const primary = horizons[rule.horizon];
+  const guard = horizons[rule.guardHorizon];
   const reasons = [];
   const delta = primary.vsAgainst.rpp.mean;
-  if (delta < rule.minImprove) reasons.push(`no clear gain at ${rule.horizon} (reward per tick ${signed(delta, 4)}, needs +${rule.minImprove})`);
-  else if (gate.lowerBound <= 0) reasons.push(`gain at ${rule.horizon} not certain yet (${signed(delta, 4)}, but it could still be zero: lower bound ${signed(gate.lowerBound, 4)})`);
+  const at = primaryAt(rule.horizon);
+  const gat = guardAt(rule.guardHorizon);
+  if (delta < rule.minImprove) reasons.push(`no clear gain at ${at} (reward per tick ${signed(delta, 4)}, needs +${rule.minImprove})`);
+  else if (lowerBound <= 0) reasons.push(`gain at ${at} not certain yet (${signed(delta, 4)}, but it could still be zero: lower bound ${signed(lowerBound, 4)})`);
   const of = (metric) => guard && guard.vsAgainst[metric];
   const words = {
-    rpp: () => `lower reward per tick at ${rule.guardHorizon} (${signed(of('rpp').mean, 4)})`,
-    latePop: () => `fewer dwarves in the second half at ${rule.guardHorizon} (${signed(of('latePop').mean, 1)})`,
-    pop: () => `fewer dwarves at the end at ${rule.guardHorizon} (${signed(of('pop').mean, 1)})`,
-    extinctions: () => `more extinctions at ${rule.guardHorizon} (${guard.policy.extinctions} vs ${guard.against.extinctions} of ${guard.games})`,
-    avoidable: () => `more avoidable deaths at ${rule.guardHorizon} (${signed(of('avoidable').mean, 1)} per game)`,
+    rpp: () => `lower reward per tick at ${gat} (${signed(of('rpp').mean, 4)})`,
+    latePop: () => `fewer dwarves in the second half at ${gat} (${signed(of('latePop').mean, 1)})`,
+    pop: () => `fewer dwarves at the end at ${gat} (${signed(of('pop').mean, 1)})`,
+    extinctions: () => `more extinctions at ${gat} (${guard.policy.extinctions} vs ${guard.against.extinctions} of ${guard.games})`,
+    avoidable: () => `more avoidable deaths at ${gat} (${signed(of('avoidable').mean, 1)} per game)`,
   };
-  for (const metric of gate.failedGuards) reasons.push(words[metric] ? words[metric]() : `${metric} worse at ${rule.guardHorizon}`);
-  if (entry.skipped.length) reasons.push(`${entry.skipped.join(', ')} not played: the ${rule.horizon} test failed first`);
+  for (const metric of failedGuards) reasons.push(words[metric] ? words[metric]() : `${metric} worse at ${gat}`);
+  if (skipped.length) reasons.push(`${skipped.map(primaryAt).join(', ')} not played: the ${at} test failed first`);
   return reasons;
 }
 
@@ -174,9 +196,17 @@ function main() {
   console.log('');
   progressLines(entries, champion).forEach((l) => console.log(l));
   const gate = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')).ai.evaluation.gate;
+  const confirmText = gate.confirm && gate.confirm.enabled
+    ? `\nThen the ${gate.horizon} gain must hold on ${gate.confirm.games} fresh games that no other candidate was judged on (lower`
+      + `\nbound at z ${gate.confirm.lcbZ})${gate.confirm.poolGuards
+        ? `, and the ${gate.guardHorizon} guards are judged once on the fixed and ${gate.confirm.games} fresh ${gate.guardHorizon} games together`
+        : `, and the ${gate.guardHorizon} guards hold again on ${gate.confirm.games} fresh games`}.`
+    : '';
+  const guardWhere = gate.confirm && gate.confirm.enabled && gate.confirm.poolGuards ? '' : ' on the fixed games';
   console.log(`\nHow to read it: PASS = the gain at ${gate.horizon} is at least +${gate.minImprove} reward per tick and its lower bound`
-    + `\n(z ${gate.lcbZ}) is above zero, and no ${gate.guardHorizon} guard (${gate.guards.join(', ')}) is worse beyond ${gate.guardZ} standard`
-    + '\nerror(s); PROMOTED = a PASS copied to models/policy_best.*; STOPPED = a training run ended by a live guardrail;'
+    + `\n(z ${gate.lcbZ}) is above zero on the fixed games, and no ${gate.guardHorizon} guard (${gate.guards.join(', ')}) is worse`
+    + `\nbeyond ${gate.guardZ} standard error(s)${guardWhere}.${confirmText}`
+    + '\nPROMOTED = a PASS copied to models/policy_best.*; STOPPED = a training run ended by a live guardrail;'
     + '\nROLLBACK = a champion restored by ai:rollback. Columns compare the candidate with its "vs" player.');
 }
 

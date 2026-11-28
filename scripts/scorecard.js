@@ -18,8 +18,11 @@
 // extinctions and avoidable deaths (lower bound not above zero), as the section 6 protocol of
 // STRATEGY.md asks of training changes. With `staged` the gate horizon is played first and the other
 // horizons only when the candidate passes its primary test (E51), so a failing candidate costs one
-// short horizon. The incumbent is the current best policy when it is a v2 policy (has stepTicks),
-// otherwise the council. --promote copies a passing candidate (and its trainer state) to
+// short horizon. A candidate that passes on these fixed games is replayed with its comparator on
+// gate.confirm.games fresh games per gate horizon, seeded from its own content (A4, E56), and is promoted
+// only if the same rule (lower bound at confirm.lcbZ) holds there; with confirm.poolGuards the guards are
+// judged once, on the fixed and fresh guard-horizon games together (the screen is then the primary test
+// alone). The incumbent is the current best policy when it is a v2 policy (has stepTicks), otherwise the council. --promote copies a passing candidate (and its trainer state) to
 // models/policy_best.* and writes the scorecard as its meta. Gated verdicts of official evaluations are
 // appended to the candidate registry (scripts/ai_registry.js, models/registry.jsonl).
 
@@ -102,6 +105,11 @@ function validateSettings(settings) {
   for (const key of ['minImprove', 'lcbZ', 'guardZ']) {
     if (!Number.isFinite(gate[key]) || gate[key] < 0) throw new Error(`ai.evaluation.gate.${key} must be a number >= 0`);
   }
+  const confirm = gate.confirm;
+  if (!confirm || typeof confirm.enabled !== 'boolean') throw new Error('ai.evaluation.gate.confirm.enabled must be true or false');
+  positive(confirm.games, 'gate.confirm.games');
+  if (!Number.isFinite(confirm.lcbZ) || confirm.lcbZ < 0) throw new Error('ai.evaluation.gate.confirm.lcbZ must be a number >= 0');
+  if (typeof confirm.poolGuards !== 'boolean') throw new Error('ai.evaluation.gate.confirm.poolGuards must be true or false');
   if (typeof settings.staged !== 'boolean') throw new Error('ai.evaluation.staged must be true or false');
   if (!Number.isFinite(settings.earlyStopZ)) throw new Error('ai.evaluation.earlyStopZ must be a number');
   if (!Array.isArray(gate.guards) || gate.guards.length === 0 || gate.guards.some((m) => !(m in GUARD_DIRECTION))
@@ -145,13 +153,17 @@ function playerDigest(player) {
   return crypto.createHash('sha256').update(fs.readFileSync(player.slice('policy:'.length))).digest('hex');
 }
 
-// Config text of the cache key: the file without the training recipe and the ai:train loop settings,
-// which no evaluated game reads, so tuning them keeps the cached council and incumbent games.
+// Config text of the cache key: the file without the training recipe, the ai:train loop settings and
+// the evaluation's decision settings (gate rule, staging, cache folder), which no evaluated game reads,
+// so tuning them keeps the cached council and incumbent games.
 function cacheConfigText(text) {
   const config = JSON.parse(text);
   if (config.ai && config.ai.training) {
     delete config.ai.training.recipe;
     delete config.ai.training.loop;
+  }
+  if (config.ai && config.ai.evaluation) {
+    for (const key of ['gate', 'staged', 'earlyStopZ', 'cacheDir']) delete config.ai.evaluation[key];
   }
   return JSON.stringify(config);
 }
@@ -251,6 +263,56 @@ function gateDecision(horizons, gate) {
   return { pass: reasons.length === 0, lowerBound: lower, guards, reasons };
 }
 
+// Seed base of the confirmation games of one candidate on one horizon (step A4): a pure function of the
+// candidate's content, so every candidate meets games no earlier candidate was selected on, and a rerun
+// of the same candidate replays (and reads from the cache) the same games. Kept in [200001, 1000000],
+// away from the fixed gate sets (eval plan 100000+, standard plan 101 x (i + 1)).
+function confirmSeedBase(policyFile, horizonName) {
+  const content = crypto.createHash('sha256').update(fs.readFileSync(policyFile)).digest('hex');
+  const hash = crypto.createHash('sha256').update(`confirm|${content}|${horizonName}`).digest('hex');
+  return 200001 + (parseInt(hash.slice(0, 8), 16) % 800000);
+}
+
+// Confirmation horizons of a candidate: the gate and guard horizons with confirm.games fresh games each.
+function confirmHorizons(policyFile, settings) {
+  const { gate } = settings;
+  const names = [...new Set([gate.horizon, gate.guardHorizon])];
+  return names.map((name) => {
+    const horizon = settings.horizons.find((h) => h.name === name);
+    return { ...horizon, games: gate.confirm.games, seedBase: confirmSeedBase(policyFile, name) };
+  });
+}
+
+// True when the guards are judged once on the fixed and fresh guard-horizon games together (A4, E56).
+const poolsGuards = (gate) => gate.confirm.enabled && gate.confirm.poolGuards && gate.horizon !== gate.guardHorizon;
+
+// Screen on the fixed games. With pooled guards the screen is the primary test alone: the fixed
+// guard-horizon games are judged later together with the fresh ones, in a single guard test.
+function screenDecision(horizons, gate) {
+  if (!poolsGuards(gate)) return gateDecision(horizons, gate);
+  const { lower, reasons } = primaryTest(horizons[gate.horizon], gate);
+  if (!reasons.length && !horizons[gate.guardHorizon]) reasons.push(`${gate.guardHorizon} not played`);
+  return { pass: reasons.length === 0, lowerBound: lower, guards: {}, reasons };
+}
+
+// Guard horizon over the fixed and the fresh games together (paired per game, comparator = incumbent or council).
+function pooledHorizon(fixed, fresh) {
+  const policy = [...fixed.outcomes.policy, ...fresh.outcomes.policy];
+  const other = [...(fixed.outcomes.against || fixed.outcomes.council), ...fresh.outcomes.against];
+  return { plan: fresh.plan, ticks: fresh.ticks, pooled: { fixed: fixed.outcomes.policy.length, fresh: fresh.outcomes.policy.length },
+    policy: aggregate(policy), against: aggregate(other), vsAgainst: comparison(policy, other) };
+}
+
+// Final verdict from the screen (fixed games) and the confirmation decision (primary test with confirm.lcbZ
+// on fresh games; guards on fresh games, or on fixed + fresh games with poolGuards). Without a passing
+// screen or with confirmation off, the screen decides.
+function combineDecision(screen, confirmation) {
+  if (!confirmation) return { ...screen, screenPass: screen.pass, confirm: null };
+  return { pass: screen.pass && confirmation.pass, lowerBound: screen.lowerBound,
+    guards: Object.keys(screen.guards).length ? screen.guards : confirmation.guards,
+    reasons: confirmation.reasons.map((reason) => `confirm: ${reason}`), screenPass: screen.pass, confirm: confirmation };
+}
+
 // Load a policy file and require the cadence the evaluator plays it at.
 function requireV2Policy(file) {
   const policy = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -266,8 +328,33 @@ function isV2Policy(file) {
   try { requireV2Policy(file); return true; } catch (error) { return false; }
 }
 
+// Play a candidate and its comparator on the confirmation horizons (the gate horizon first; the guard
+// horizon only when the gain holds there) and decide with confirm.lcbZ, the guards on the fixed and fresh
+// games together when poolGuards is on. The council is not replayed.
+async function playConfirmation(policy, otherPlayer, settings, context, fixedHorizons) {
+  const rule = { ...settings.gate, lcbZ: settings.gate.confirm.lcbZ };
+  const horizons = {};
+  const skipped = [];
+  const seeds = {};
+  for (const horizon of confirmHorizons(policy, settings)) {
+    seeds[horizon.name] = horizon.seedBase;
+    if (Object.keys(horizons).length && primaryTest(horizons[rule.horizon], rule).reasons.length) { skipped.push(horizon.name); continue; }
+    const candidate = await playHorizon(`policy:${policy}`, { ...horizon, name: `${horizon.name}-confirm` }, settings, context);
+    const other = await playHorizon(otherPlayer, { ...horizon, name: `${horizon.name}-confirm` }, settings, context);
+    horizons[horizon.name] = { plan: horizon.plan, ticks: horizon.ticks, seedBase: horizon.seedBase, policy: aggregate(candidate),
+      against: aggregate(other), vsAgainst: comparison(candidate, other), outcomes: { policy: candidate, against: other } };
+  }
+  const guard = rule.guardHorizon;
+  const pooled = poolsGuards(rule) && horizons[guard] ? pooledHorizon(fixedHorizons[guard], horizons[guard]) : null;
+  const decision = gateDecision(pooled ? { ...horizons, [guard]: pooled } : horizons, rule);
+  return { seeds, horizons, pooled, skipped, decision };
+}
+
 // Score `policy` against the council and an optional second player on every horizon.
-async function scorecard({ policy, against = null, configFile = null, sets = [], workers = 7 }) {
+// With `gate` (an incumbent or the council in `against`) it also decides the gate: a candidate that
+// passes on the fixed games is replayed against the same comparator on fresh games of its own (A4) and
+// is promoted only if the gain holds there; card.gate holds the final verdict, card.confirm the games.
+async function scorecard({ policy, against = null, configFile = null, sets = [], workers = 7, gate = false }) {
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const resolvedConfig = configFile || path.join(ROOT, 'config.json');
   const config = loadConfig(resolvedConfig);
@@ -308,8 +395,19 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
   // Official = the horizons and gate rule of config.json's ai.evaluation: only those verdicts enter the registry.
   const official = path.resolve(resolvedConfig) === path.join(ROOT, 'config.json')
     && registry.settingsDigest(settings) === registry.settingsDigest(evaluationSettings(config));
-  return { policy: label(policy), against: against ? (against === 'council' ? 'council' : label(against)) : null,
+  const card = { policy: label(policy), against: against ? (against === 'council' ? 'council' : label(against)) : null,
     settings, sources: sourcesDigest(), horizons, skipped, official };
+  if (gate) {
+    if (!against || !horizons[settings.gate.horizon].vsAgainst) throw new Error('gate needs an incumbent comparison');
+    const screen = screenDecision(horizons, settings.gate);
+    let confirmation = null;
+    if (screen.pass && settings.gate.confirm.enabled) {
+      card.confirm = await playConfirmation(policy, againstPlayer || 'default', settings, context, horizons);
+      confirmation = card.confirm.decision;
+    }
+    card.gate = combineDecision(screen, confirmation);
+  }
+  return card;
 }
 
 function formatPaired(p) {
@@ -327,10 +425,27 @@ function printScorecard(card) {
     if (h.against) console.log(`  vs ${card.against}: ${line(h.vsAgainst)}`);
   }
   if (card.skipped && card.skipped.length) console.log(`(staged: ${card.skipped.join(', ')} not played after a failed ${card.settings.gate.horizon} test)`);
+  if (card.confirm) {
+    for (const [name, h] of Object.entries(card.confirm.horizons)) {
+      const c = h.vsAgainst;
+      console.log(`confirm ${name} (${h.policy.games} fresh games, seed base ${h.seedBase}) vs ${card.against}: pop ${formatPaired(c.pop)}, `
+        + `late pop ${formatPaired(c.latePop)}, rpp ${formatPaired(c.rpp)}, extinct ${formatPaired(c.extinctions)}, avoidable ${formatPaired(c.avoidable)}`);
+    }
+    if (card.confirm.pooled) {
+      const h = card.confirm.pooled;
+      const c = h.vsAgainst;
+      console.log(`guards ${card.settings.gate.guardHorizon} on all ${h.policy.games} games (${h.pooled.fixed} fixed + ${h.pooled.fresh} fresh): `
+        + `rpp ${formatPaired(c.rpp)}, late pop ${formatPaired(c.latePop)}, extinct ${formatPaired(c.extinctions)}, avoidable ${formatPaired(c.avoidable)}`);
+    }
+    if (card.confirm.skipped.length) console.log(`(confirm: ${card.confirm.skipped.join(', ')} not played after a failed ${card.settings.gate.horizon} confirmation)`);
+  }
   if (card.gate) {
     const guards = Object.entries(card.gate.guards).map(([m, g]) => `${m} ${g.ok ? 'ok' : 'FAIL'} ${g.bound.toFixed(4)}`).join(', ');
+    const confirmed = card.gate.confirm ? `; confirm ${card.gate.confirm.pass ? 'PASS' : 'FAIL'}, rpp lower bound ${card.gate.confirm.lowerBound.toFixed(4)}`
+      : (card.gate.screenPass && !card.settings.gate.confirm.enabled ? '; confirmation off' : '');
     console.log(`gate vs ${card.against}: ${card.gate.pass ? 'PASS' : 'FAIL'}`
-      + ` (${card.settings.gate.horizon} rpp lower bound ${card.gate.lowerBound.toFixed(4)}; ${card.settings.gate.guardHorizon} guards: ${guards})`);
+      + ` (${card.settings.gate.horizon} rpp lower bound ${card.gate.lowerBound.toFixed(4)}; ${card.settings.gate.guardHorizon} guards`
+      + `${card.confirm && card.confirm.pooled ? ' on all games' : ''}: ${guards || 'not judged'}${confirmed})`);
     for (const reason of card.gate.reasons) console.log(`  - ${reason}`);
   }
 }
@@ -348,7 +463,9 @@ function promote(policyFile, card, target) {
   if (fs.existsSync(state)) copy(state, `${stem}.state.pt`);
   else if (fs.existsSync(`${stem}.state.pt`)) fs.rmSync(`${stem}.state.pt`);
   const meta = { source: 'scorecard', promotedAt: new Date().toISOString(), policy: card.policy, against: card.against,
-    gate: card.gate, horizons: Object.fromEntries(Object.entries(card.horizons).map(([k, h]) => [k, { ...h, outcomes: undefined }])) };
+    gate: card.gate, horizons: Object.fromEntries(Object.entries(card.horizons).map(([k, h]) => [k, { ...h, outcomes: undefined }])),
+    confirm: card.confirm ? { seeds: card.confirm.seeds, skipped: card.confirm.skipped, pooled: card.confirm.pooled,
+      horizons: Object.fromEntries(Object.entries(card.confirm.horizons).map(([k, h]) => [k, { ...h, outcomes: undefined }])) } : null };
   fs.writeFileSync(`${stem}.meta.json`, `${JSON.stringify(meta, null, 2)}\n`);
 }
 
@@ -357,11 +474,8 @@ async function main() {
   let against = options.against ? (options.against === 'council' ? 'council' : path.resolve(options.against)) : null;
   if (options.gate) against = isV2Policy(options.incumbent) ? options.incumbent : 'council';
   if (against && against !== 'council' && path.resolve(against) === options.policy) throw new Error('candidate and incumbent are the same file');
-  const card = await scorecard({ policy: options.policy, against, configFile: options.config, sets: options.sets, workers: options.workers });
-  if (options.gate) {
-    if (!card.horizons[card.settings.gate.horizon].vsAgainst) throw new Error('gate needs an incumbent comparison');
-    card.gate = gateDecision(card.horizons, card.settings.gate);
-  }
+  const card = await scorecard({ policy: options.policy, against, configFile: options.config, sets: options.sets, workers: options.workers,
+    gate: options.gate });
   printScorecard(card);
   const out = options.out || path.join(path.dirname(options.policy), 'scorecard.json');
   fs.writeFileSync(out, `${JSON.stringify(card, null, 1)}\n`);
@@ -378,7 +492,7 @@ async function main() {
 }
 
 module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey,
-  promote, isV2Policy };
+  promote, isV2Policy, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText };
 
 if (require.main === module) {
   main().catch((error) => { console.error(`[scorecard] ${error.message}`); process.exit(1); });

@@ -17,7 +17,7 @@ const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyCo
 const { loadPolicy, getPolicyStepTicks } = require('../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../src/game_session');
 const { buildRuntime } = require('../src/runtime');
-const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey } = require('./scorecard');
+const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText } = require('./scorecard');
 const { createTestPolicyPayload } = require('./test_policy_fixture');
 const registry = require('./ai_registry');
 const champion = require('./ai_champion');
@@ -163,7 +163,8 @@ function testEvaluationSettingsAndGate() {
   assert.deepEqual(settings.gate.guards, ['rpp', 'latePop', 'extinctions', 'avoidable'], 'the 20k guards are the section 6 rule on the E51 metric');
   assert.equal(settings.staged, true, 'the gate horizon is played first');
   for (const bad of ['horizons.1.name="8k"', 'horizons.0.plan="other"', 'horizons.0.ticks=0', 'gate.horizon="5k"',
-    'gate.lcbZ=-1', 'councilStepTicks=0', 'gate.guards=[]', 'gate.guards=["deaths"]', 'gate.guards=["pop","pop"]', 'staged="yes"', 'earlyStopZ="low"']) {
+    'gate.lcbZ=-1', 'councilStepTicks=0', 'gate.guards=[]', 'gate.guards=["deaths"]', 'gate.guards=["pop","pop"]', 'staged="yes"', 'earlyStopZ="low"',
+    'gate.confirm.enabled="yes"', 'gate.confirm.games=0', 'gate.confirm.lcbZ=-1', 'gate.confirm=null', 'gate.confirm.poolGuards=1']) {
     assert.throws(() => evaluationSettings(baseConfig, [bad]), undefined, `accepted ${bad}`);
   }
   const gate = { horizon: 'a', guardHorizon: 'b', minImprove: 0.005, lcbZ: 1.96, guardZ: 1,
@@ -188,6 +189,53 @@ function testEvaluationSettingsAndGate() {
     'a bound of exactly zero is not worse');
   assert.equal(gateDecision(card(p(0.02, 0.005), { avoidable: p(23.4, 9.6) }), { ...gate, guards: ['rpp'] }).pass, true,
     'guards outside the configured list must not count');
+
+  // Confirmation (A4): fresh games per candidate, the same rule at confirm.lcbZ, and the screen alone never promotes.
+  assert.deepEqual(settings.gate.confirm, { enabled: true, games: 48, lcbZ: 1, poolGuards: true },
+    'the gate confirms on 48 fresh games at z 1 and judges the 20k guards once on all games');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-confirm-'));
+  try {
+    const [one, two] = ['one', 'two'].map((name, i) => {
+      const file = path.join(directory, `${name}.json`);
+      fs.writeFileSync(file, JSON.stringify({ stepTicks: 10, weights: i }));
+      return file;
+    });
+    assert.equal(confirmSeedBase(one, '8k'), confirmSeedBase(one, '8k'), 'confirmation seeds are not a pure function of the candidate');
+    assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(two, '8k'), 'two candidates share confirmation games');
+    assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(one, '20k'), 'two horizons share confirmation seeds');
+    const fresh = confirmHorizons(one, settings);
+    assert.deepEqual(fresh.map((h) => [h.name, h.plan, h.ticks, h.games]), [['8k', 'eval', 8000, 48], ['20k', 'standard', 20000, 48]]);
+    assert.ok(fresh.every((h) => h.seedBase > 200000 && h.seedBase <= 1000000), 'confirmation seeds overlap the fixed gate sets');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  const screenPass = gateDecision(card(p(0.02, 0.005), { rpp: p(0.01, 0.02) }), gate);
+  const screenFail = gateDecision(card(p(0.001, 0.005)), gate);
+  const confirmFail = gateDecision(card(p(0.004, 0.006)), { ...gate, lcbZ: 1 });
+  const confirmPass = gateDecision(card(p(0.012, 0.006), { rpp: p(0.01, 0.02) }), { ...gate, lcbZ: 1 });
+  assert.deepEqual([combineDecision(screenFail, null).pass, combineDecision(screenFail, null).confirm], [false, null]);
+  assert.equal(combineDecision(screenPass, null).pass, true, 'confirmation off: the screen decides');
+  const unconfirmed = combineDecision(screenPass, confirmFail);
+  assert.deepEqual([unconfirmed.pass, unconfirmed.screenPass, unconfirmed.lowerBound], [false, true, screenPass.lowerBound],
+    'a gain that does not hold on fresh games was promoted');
+  assert.ok(unconfirmed.reasons.length && unconfirmed.reasons.every((r) => r.startsWith('confirm: ')));
+  assert.equal(combineDecision(screenPass, confirmPass).pass, true, 'a confirmed gain was refused');
+  // Pooled guards: the screen is the primary test alone; the guard test pairs fixed and fresh games in one sample.
+  const pooledGate = { ...gate, confirm: { enabled: true, games: 2, lcbZ: 1, poolGuards: true } };
+  const badGuards = card(p(0.02, 0.005), { avoidable: p(23.4, 9.6) });
+  assert.equal(gateDecision(badGuards, pooledGate).pass, false);
+  assert.deepEqual([screenDecision(badGuards, pooledGate).pass, screenDecision(badGuards, pooledGate).guards], [true, {}],
+    'with pooled guards the fixed guard games alone must not decide');
+  assert.equal(screenDecision(badGuards, { ...pooledGate, confirm: { ...pooledGate.confirm, poolGuards: false } }).pass, false);
+  assert.equal(screenDecision({ a: { vsAgainst: { rpp: p(0.02, 0.005) } } }, pooledGate).pass, false, 'a screen without the guard games passed');
+  const g = (rows) => rows.map(([pop, extinct], i) => ({ key: `k${i}`, pop, latePop: pop, extinct, avoidable: 0, rpp: pop / 1000 }));
+  const fixedH = { outcomes: { policy: g([[10, false], [20, false]]), council: g([[10, false], [10, true]]) } };
+  const freshH = { plan: 'standard', ticks: 9, outcomes: { policy: g([[30, false]]), against: g([[0, true]]) } };
+  const pooledH = pooledHorizon(fixedH, freshH);
+  assert.deepEqual([pooledH.pooled, pooledH.policy.games, pooledH.against.extinctions, pooledH.vsAgainst.pop.mean, pooledH.vsAgainst.extinctions.n],
+    [{ fixed: 2, fresh: 1 }, 3, 2, 40 / 3, 3], 'pooled guard horizon does not pair fixed and fresh games');
+  const pooledFinal = combineDecision(screenDecision(badGuards, pooledGate), gateDecision(card(p(0.012, 0.006), { avoidable: p(1, 5) }), { ...pooledGate, lcbZ: 1 }));
+  assert.deepEqual([pooledFinal.pass, Object.keys(pooledFinal.guards).length > 0], [true, true], 'pooled verdict lost the guard results');
 
   // Paired comparison: extinction is a 1/0 per game, avoidable deaths are counts.
   const games = (rows) => rows.map(([pop, extinct, avoidable], i) => ({ key: `g${i}`, pop, latePop: pop / 2, extinct, avoidable, rpp: pop / 1000 }));
@@ -312,12 +360,41 @@ async function testScorecard() {
     const stagedCard = await scorecard({ policy: file, against: 'council', workers: 2,
       sets: [...sets.filter((s) => s !== 'staged=false'), 'staged=true', 'gate.minImprove=1000'] });
     assert.deepEqual([Object.keys(stagedCard.horizons), stagedCard.skipped], [['8k'], ['20k']], 'staged evaluation played the guard horizon');
+    // Gate with confirmation: a screen pass replays candidate and comparator on fresh games of its own
+    // (the council is not replayed), a screen failure plays nothing more.
+    // 300 ticks: long enough for the fixture to beat the council by a hair, so the screen passes and the
+    // confirmation is really played (raise the ticks if a game change makes this assertion fail).
+    const gateSets = [...sets.map((x) => x.replace(/ticks=60$/, 'ticks=300')), 'gate.minImprove=0', 'gate.lcbZ=0', 'gate.guardZ=1000',
+      'gate.confirm.games=2', 'gate.confirm.lcbZ=0'];
+    const gated = await scorecard({ policy: file, against: 'council', sets: gateSets, workers: 2, gate: true });
+    assert.equal(gated.gate.screenPass, true, 'the smoke screen must pass to exercise the confirmation');
+    {
+      assert.deepEqual(Object.keys(gated.confirm.horizons).sort(), Object.keys(gated.confirm.seeds).filter((h) => !gated.confirm.skipped.includes(h)).sort());
+      const fixedKeys = gated.horizons['8k'].outcomes.policy.map((g) => g.key);
+      const freshGames = gated.confirm.horizons['8k'].outcomes;
+      assert.equal(freshGames.policy.length, 2);
+      assert.ok(freshGames.policy.every((g) => !fixedKeys.includes(g.key)), 'confirmation replayed the fixed games');
+      assert.deepEqual(freshGames.policy.map((g) => g.key), freshGames.against.map((g) => g.key), 'confirmation players saw different games');
+      assert.equal(gated.gate.pass, gated.gate.confirm.pass);
+      assert.equal(gated.confirm.horizons['8k'].policy.games, 2);
+      if (gated.confirm.horizons['20k']) {
+        assert.deepEqual(gated.confirm.pooled.pooled, { fixed: 2, fresh: 2 }, 'the 20k guards were not judged on all games');
+        assert.ok(Object.keys(gated.gate.guards).length, 'the final verdict has no guard results');
+      }
+    }
+    const blocked = await scorecard({ policy: file, against: 'council', sets: [...gateSets.filter((x) => !x.startsWith('gate.minImprove')), 'gate.minImprove=1000'],
+      workers: 2, gate: true });
+    assert.deepEqual([blocked.gate.pass, blocked.gate.screenPass, blocked.confirm], [false, false, undefined]);
     const settings = evaluationSettings(baseConfig, sets);
     const key = (player, horizon) => cacheKey(player, horizon, settings, 'config');
     const changed = path.join(directory, 'changed.json');
     fs.writeFileSync(changed, JSON.stringify({ ...source, stepTicks: 5 }));
     assert.notEqual(key(`policy:${file}`, settings.horizons[0]), key(`policy:${changed}`, settings.horizons[0]));
     assert.notEqual(key('default', settings.horizons[0]), key('default', settings.horizons[1]));
+    // Decision settings (gate rule, staging) do not enter the cached games; the eval-plan scenarios do.
+    const text = (mutate) => { const c = JSON.parse(JSON.stringify(baseConfig)); mutate(c.ai.evaluation); return cacheConfigText(JSON.stringify(c)); };
+    assert.equal(text((e) => { e.gate.confirm.games = 7; e.gate.lcbZ = 3; e.staged = false; }), text(() => {}), 'a gate change replays cached games');
+    assert.notEqual(text((e) => { e.scenarios = e.scenarios.slice(1); }), text(() => {}), 'a scenario change kept cached games');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

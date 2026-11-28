@@ -166,7 +166,8 @@ npm run ai:play
 The trainer is PPO with a compact outcome reward 🎯 (a big, living colony, few avoidable deaths, full
 larders, real progress). Every run-shape knob lives in `ai.training.recipe`; two runs of the same
 recipe give identical weights. Promotion is judged against the council (or the incumbent) on
-8,000-tick and 20,000-tick games; only a policy that passes the gate lands in `models/` and drives
+8,000-tick and 20,000-tick games; a candidate that passes is replayed on fresh games of its own 🎲
+(no lucky streak on a fixed set), and only a confirmed pass lands in `models/` and drives
 `npm run ai:play`. Guardrails 🚧 stop a training phase that is broken (runaway KL, a critic that does
 not learn, dying colonies, collapsed exploration, log-probabilities that do not read back) and write
 the reason to `guardrail_<phase>.json` in the run folder. Every verdict (pass, fail, promoted, stopped)

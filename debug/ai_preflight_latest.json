@@ -1,11 +1,11 @@
 {
-  "startedAt": "2026-11-27T19:02:38.528Z",
+  "startedAt": "2026-11-28T03:05:21.930Z",
   "quick": true,
   "checks": [
     {
       "name": "config",
       "pass": true,
-      "seconds": 0.005,
+      "seconds": 0.006,
       "detail": "recipe v2-base, gate on 8k, guards rpp/latePop/extinctions/avoidable"
     },
     {
@@ -17,13 +17,13 @@
     {
       "name": "registry",
       "pass": true,
-      "seconds": 0.001,
-      "detail": "15 entries (15 lines)"
+      "seconds": 0,
+      "detail": "30 entries (30 lines)"
     },
     {
       "name": "trainer",
       "pass": true,
-      "seconds": 1.833,
+      "seconds": 1.798,
       "detail": "[test:trainer-v2] PASS episode_specs_pure guardrails zero_update_ratio(max=0.0e+00) train_serve_parity(max_diff=6.1e-08) policy_round_trip"
     }
   ],

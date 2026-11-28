@@ -177,7 +177,7 @@ async function main() {
     stale: (previous && previous.stale) || 0, current: null, models: path.relative(ROOT, options.models) || options.models,
   };
   state.resumedWith = state.cycles.length;
-  const { scorecard, gateDecision, promote, isV2Policy } = require('./scorecard');
+  const { scorecard, promote, isV2Policy } = require('./scorecard');
   const { explain } = require('./ai_status');
   const started = Date.now();
   if (options.dryRun) {
@@ -231,8 +231,7 @@ async function main() {
         state.stale += 1;
       } else {
         const card = await scorecard({ policy: result.policy, against: hasChampion ? championFile : 'council', sets: options.evalSets,
-          workers: config.ai.training.recipe.workers });
-        card.gate = gateDecision(card.horizons, card.settings.gate);
+          workers: config.ai.training.recipe.workers, gate: true });
         fs.writeFileSync(path.join(dir, 'scorecard.json'), `${JSON.stringify(card, null, 1)}\n`);
         // Smoke evaluations never replace the real champion.
         const promoted = card.gate.pass && (card.official || !defaultModels);

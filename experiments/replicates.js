@@ -38,7 +38,7 @@ const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const { scorecard, paired, gateDecision } = require(path.join(ROOT, 'scripts', 'scorecard.js'));
+const { scorecard, paired } = require(path.join(ROOT, 'scripts', 'scorecard.js'));
 const registry = require(path.join(ROOT, 'scripts', 'ai_registry.js'));
 const PYTHON = path.join(ROOT, '.venv', 'bin', 'python');
 
@@ -153,8 +153,8 @@ async function main() {
     }
     const policy = path.join(dir, 'p.json');
     // The council and finished replicates come from the scorecard cache on later calls.
-    const card = await scorecard({ policy, against: options.against || 'council', sets: options.evalSets, workers: options.workers || 7 });
-    card.gate = gateDecision(card.horizons, card.settings.gate);
+    const card = await scorecard({ policy, against: options.against || 'council', sets: options.evalSets, workers: options.workers || 7,
+      gate: true });
     fs.writeFileSync(path.join(dir, 'scorecard.json'), `${JSON.stringify(card, null, 1)}\n`);
     registry.recordCard(card, { source: 'replicates' });
     cards.push(card);
@@ -164,9 +164,8 @@ async function main() {
     const checkpoints = [];
     for (const file of fs.readdirSync(dir).filter((f) => /^p_ep\d+\.json$/.test(f)).sort()) {
       const ckpt = await scorecard({ policy: path.join(dir, file), against: options.against || 'council', sets: options.evalSets,
-        workers: options.workers || 7 });
-      const gate = gateDecision(ckpt.horizons, ckpt.settings.gate);
-      ckpt.gate = gate;
+        workers: options.workers || 7, gate: true });
+      const { gate } = ckpt;
       registry.recordCard(ckpt, { source: 'replicates', checkpoint: Number(file.match(/\d+/)[0]) });
       const h = ckpt.horizons[ckpt.settings.gate.horizon];
       checkpoints.push({ episodes: Number(file.match(/\d+/)[0]), pass: gate.pass, rppVsAgainst: round(h.vsAgainst.rpp),

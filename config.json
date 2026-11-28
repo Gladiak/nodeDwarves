@@ -2235,7 +2235,8 @@
         { "name": "20k", "plan": "standard", "ticks": 20000, "games": 32, "seedBase": 101 }
       ],
       "gate": { "horizon": "8k", "minImprove": 0.005, "lcbZ": 1.96, "guardHorizon": "20k", "guardZ": 1,
-        "guards": ["rpp", "latePop", "extinctions", "avoidable"] }
+        "guards": ["rpp", "latePop", "extinctions", "avoidable"],
+        "confirm": { "enabled": true, "games": 48, "lcbZ": 1, "poolGuards": true } }
     }
   },
   "scenarios": [

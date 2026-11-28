@@ -63,6 +63,21 @@ const pick = (stats) => (stats ? Object.fromEntries(METRICS.filter((m) => m in s
 const pairedSummary = (cmp) => (cmp ? Object.fromEntries(METRICS.filter((m) => cmp[m]).map((m) => [m,
   { mean: round(cmp[m].mean, digits(m)), se: round(cmp[m].se, digits(m)), z: round(cmp[m].z, 2) }])) : null);
 
+// Confirmation games of a gated scorecard (step A4): seeds, per-horizon numbers and decision; null when not played.
+function confirmSummary(card) {
+  if (!card.confirm || !card.gate.confirm) return null;
+  const decision = card.gate.confirm;
+  return { seeds: card.confirm.seeds, skipped: card.confirm.skipped, pass: decision.pass, lowerBound: round(decision.lowerBound, 5),
+    failedGuards: Object.entries(decision.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m),
+    horizons: Object.fromEntries(Object.entries(card.confirm.horizons).map(([name, h]) => [name, {
+      ticks: h.ticks, games: h.policy.games, seedBase: h.seedBase, policy: pick(h.policy), against: pick(h.against),
+      vsAgainst: pairedSummary(h.vsAgainst) }])),
+    pooled: card.confirm.pooled ? { horizon: card.settings.gate.guardHorizon, ticks: card.confirm.pooled.ticks,
+      games: card.confirm.pooled.policy.games, fixed: card.confirm.pooled.pooled.fixed, fresh: card.confirm.pooled.pooled.fresh,
+      policy: pick(card.confirm.pooled.policy), against: pick(card.confirm.pooled.against),
+      vsAgainst: pairedSummary(card.confirm.pooled.vsAgainst) } : null };
+}
+
 // Registry entry for a gated scorecard (card.gate set). `verdict` is 'promoted', 'pass' or 'fail'.
 function entryFromCard(card, { source, verdict = null, checkpoint = null, recordedAt = null } = {}) {
   if (!card.gate) throw new Error('only gated scorecards are recorded');
@@ -79,10 +94,12 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
     name: shortName(card.policy), policy: card.policy, policySha, against: card.against || 'council', againstSha,
     sources: String(card.sources).slice(0, 16), settings, run: runInfo(card.policy),
     rule: { horizon: card.settings.gate.horizon, guardHorizon: card.settings.gate.guardHorizon,
-      minImprove: card.settings.gate.minImprove, guards: card.settings.gate.guards },
+      minImprove: card.settings.gate.minImprove, guards: card.settings.gate.guards, confirm: card.settings.gate.confirm || null },
     horizons, skipped: card.skipped || [],
     gate: { pass: card.gate.pass, lowerBound: round(card.gate.lowerBound, 5),
-      failedGuards: Object.entries(card.gate.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m), reasons: card.gate.reasons },
+      failedGuards: Object.entries(card.gate.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m), reasons: card.gate.reasons,
+      screenPass: card.gate.screenPass === undefined ? card.gate.pass : card.gate.screenPass },
+    confirm: confirmSummary(card),
     verdict: verdict || (card.gate.pass ? 'pass' : 'fail'),
   };
 }
@@ -122,7 +139,7 @@ function readRegistry(file = REGISTRY_FILE) {
 // Append an entry unless the latest line with its key already says the same thing. Returns true when written.
 function recordEntry(entry, file = REGISTRY_FILE) {
   const previous = readRegistry(file).find((e) => e.key === entry.key);
-  const same = (e) => JSON.stringify([e.verdict, Object.keys(e.horizons || {})]);
+  const same = (e) => JSON.stringify([e.verdict, Object.keys(e.horizons || {}), Boolean(e.confirm)]);
   if (previous && same(previous) === same(entry)) return false;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(file, `${JSON.stringify(entry)}\n`);
