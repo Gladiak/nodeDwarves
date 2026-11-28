@@ -28,6 +28,8 @@ function parseArgs(argv) {
   }
   for (const key of ['games', 'policyShare', 'stepTicks', 'workers', 'seed']) options[key] = Number(options[key]);
   options.ticks = String(options.ticks).split(',').map(Number).filter((t) => t > 0).sort((a, b) => a - b);
+  // --scenarios a,b,...: game g plays scenario g mod n (recorded in the manifest); none = the base training game.
+  options.scenarios = options.scenarios ? String(options.scenarios).split(',').map((name) => name.trim()).filter(Boolean) : [];
   if (!options.config || !options.out) throw new Error('--config and --out are required');
   return options;
 }
@@ -66,7 +68,8 @@ async function playGame(server, options, gameIndex, manifest) {
   const seed = (options.seed * 100003 + gameIndex * 7919) >>> 0;
   const usePolicy = options.policy && unit(seed, 1) < options.policyShare;
   const difficulty = Math.round((0.3 + 0.7 * unit(seed, 2)) * 100) / 100;
-  const reset = await server.send({ cmd: 'reset', seed, training: true, difficulty });
+  const scenario = options.scenarios.length ? options.scenarios[gameIndex % options.scenarios.length] : null;
+  const reset = await server.send({ cmd: 'reset', seed, training: true, difficulty, ...(scenario ? { scenario } : {}) });
   if (reset.error) throw new Error(`reset failed: ${reset.error}`);
   let tick = Number(reset.info && reset.info.tick || 0);
   const start = tick;
@@ -79,7 +82,8 @@ async function playGame(server, options, gameIndex, manifest) {
     const file = path.join(options.out, `snap_g${String(gameIndex).padStart(3, '0')}_t${target}.v8.gz`);
     const saved = await server.send({ cmd: 'save_snapshot', path: file });
     if (saved.error) throw new Error(`save failed: ${saved.error}`);
-    manifest.push({ file: path.basename(file), game: gameIndex, seed, difficulty, player: usePolicy ? 'policy' : 'council',
+    manifest.push({ file: path.basename(file), game: gameIndex, seed, difficulty, ...(scenario ? { scenario } : {}),
+      player: usePolicy ? 'policy' : 'council',
       tick: saved.tick, population: saved.population, bytes: saved.bytes });
   }
 }

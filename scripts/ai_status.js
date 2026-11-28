@@ -54,8 +54,17 @@ function explain(entry) {
   const screenLine = `better at ${rule.horizon} ${fixed}(reward per tick ${signed(primary.vsAgainst.rpp.mean, 4)}, `
     + `lower bound ${signed(gate.lowerBound, 4)})${pooledRule ? '' : ` and not worse at ${rule.guardHorizon}`}`;
   const plain = (h) => h;
-  if (!screenPass) return testReasons(entry.horizons, rule, gate.lowerBound, gate.failedGuards, entry.skipped, plain, plain);
-  if (!confirm) return [gate.pass ? screenLine : `${screenLine}, but not confirmed`];
+  const long = entry.longPath;
+  if (gate.path === 'long' && long) {
+    return [`not clearly better at ${rule.horizon}, but clearly better at ${rule.guardHorizon}: reward per tick `
+      + `${signed(entry.horizons[rule.guardHorizon].vsAgainst.rpp.mean, 4)} on the fixed games (lower bound ${signed(long.lowerBound, 4)}), `
+      + `${signed(long.fresh20.vsAgainst.rpp.mean, 4)} on ${long.fresh20.games} fresh games (lower bound ${signed(long.confirmLowerBound, 4)})`,
+    `and not worse at ${rule.horizon} or in the other ${rule.guardHorizon} guards over all games`];
+  }
+  const longLine = long && !long.pass && long.reasons.length && long.reasons[0] !== `${rule.horizon} rpp worse beyond ${rule.guardZ} SE on the fixed games`
+    ? [`long-game path: ${long.reasons.join('; ')}`] : [];
+  if (!screenPass) return [...testReasons(entry.horizons, rule, gate.lowerBound, gate.failedGuards, entry.skipped, plain, plain), ...longLine];
+  if (!confirm) return [gate.pass ? screenLine : `${screenLine}, but not confirmed`, ...longLine];
   const fresh = confirm.horizons[rule.horizon];
   const pooled = confirm.pooled;
   const guardWhere = pooled ? `${rule.guardHorizon} over all ${pooled.games} games, fixed and fresh` : `fresh ${rule.guardHorizon}`;
@@ -65,7 +74,7 @@ function explain(entry) {
   }
   const horizons = pooled ? { ...confirm.horizons, [rule.guardHorizon]: pooled } : confirm.horizons;
   return [`${screenLine}, but:`, ...testReasons(horizons, rule, confirm.lowerBound, confirm.failedGuards, confirm.skipped,
-    (h) => `fresh ${h}`, (h) => (h === rule.guardHorizon && pooled ? guardWhere : `fresh ${h}`))];
+    (h) => `fresh ${h}`, (h) => (h === rule.guardHorizon && pooled ? guardWhere : `fresh ${h}`)), ...longLine];
 }
 
 // Plain-language reasons of a failed test (fixed, fresh or pooled games): primary gain, then failed guards.
@@ -221,6 +230,9 @@ function main() {
   console.log(`\nHow to read it: PASS = the gain at ${gate.horizon} is at least +${gate.minImprove} reward per tick and its lower bound`
     + `\n(z ${gate.lcbZ}) is above zero on the fixed games, and no ${gate.guardHorizon} guard (${gate.guards.join(', ')}) is worse`
     + `\nbeyond ${gate.guardZ} standard error(s)${guardWhere}.${confirmText}`
+    + (gate.longPath && gate.longPath.enabled
+      ? `\nLong-game path: a candidate not worse at ${gate.horizon} also passes when its ${gate.guardHorizon} gain is at least +${gate.longPath.minImprove}`
+        + `\nwith lower bound (z ${gate.longPath.lcbZ}) above zero on the fixed games, holds on fresh games and keeps every guard over all games.` : '')
     + '\nPROMOTED = a PASS copied to models/policy_best.*; STOPPED = a training run ended by a live guardrail;'
     + '\nROLLBACK = a champion restored by ai:rollback. Columns compare the candidate with its "vs" player.');
 }

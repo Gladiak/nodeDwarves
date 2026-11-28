@@ -166,6 +166,9 @@ def main():
     set_value_scale(model, *value_scale(return_stats))
 
     snapshots = env.list_snapshots(os.path.join(env.ROOT, run["bank"]) if run.get("bank") and phase["snapshot_prob"] > 0 else None)
+    # Scenario focus (A5): snapshot starts follow the focused scenario draw (the focus bank records scenarios).
+    focused = float((recipe.get("scenarioFocus") or {}).get("strength", 0)) > 0
+    snapshot_names = env.snapshot_scenarios(os.path.join(env.ROOT, run["bank"]), snapshots) if focused and snapshots else None
     scenarios = env.training_scenarios(config)
     settings = {
         "config_path": config_path, "actions": actions, "observed": observed, "feature_names": hp["feature_names"], "obs_size": obs_size,
@@ -179,7 +182,8 @@ def main():
     }
     print(f"phase={args.phase} episodes={episodes} batch={batch_episodes} lag={lag} workers={workers} "
           f"seed={run_seed} step_ticks={step_ticks} max_steps={settings['max_steps']} obs={obs_size} "
-          f"actions={len(actions)} snapshots={len(snapshots)} scenarios={len(scenarios)}", flush=True)
+          f"actions={len(actions)} snapshots={len(snapshots)} scenarios={len(scenarios)}"
+          f"{' snapshots_by_scenario=1' if snapshot_names else ''}", flush=True)
 
     ctx = mp.get_context("spawn")
     task_queue = ctx.Queue()
@@ -207,7 +211,7 @@ def main():
     def schedule():
         nonlocal next_episode, in_flight
         while in_flight < workers and next_episode <= episodes and required(next_episode) <= version:
-            spec = env.episode_spec(run_seed, next_episode, phase, scenarios, snapshots)
+            spec = env.episode_spec(run_seed, next_episode, phase, scenarios, snapshots, snapshot_names)
             v = required(next_episode)
             task_queue.put((spec, v, versions[v]))
             in_flight += 1

@@ -107,6 +107,16 @@ def test_episode_specs_are_pure():
     again = [env.episode_spec(8000, e, phase, scenarios, files) for e in reversed(range(1, 60))][::-1]
     assert first == again, "episode settings depend on call order"
     assert len({spec["scenario"] for spec in first}) > 3 and any(spec["snapshot"] for spec in first)
+    # Scenario focus (A5): with snapshot scenarios a snapshot start matches the episode's scenario; a
+    # scenario without snapshots falls back to the whole bank; without them the draw is unchanged.
+    names = [scenarios[i % 3]["name"] for i in range(10)]
+    focused = [env.episode_spec(8000, e, phase, scenarios, files, names) for e in range(1, 60)]
+    for spec in focused:
+        if spec["snapshot"] and spec["scenario"] in names:
+            assert names[files.index(spec["snapshot"])] == spec["scenario"], "snapshot start ignored the episode scenario"
+    assert [s["scenario"] for s in focused] == [s["scenario"] for s in first], "snapshot scenarios changed the scenario draw"
+    assert any(spec["snapshot"] and spec["scenario"] not in names for spec in focused), "no fallback case exercised"
+    assert [env.episode_spec(8000, e, phase, scenarios, files, None) for e in range(1, 60)] == first
     passed.append("episode_specs_pure")
 
 

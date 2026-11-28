@@ -103,6 +103,7 @@ function validateRecipe(recipe) {
   const focus = recipe.scenarioFocus || {};
   if (!(typeof focus.strength === "number" && focus.strength >= 0)) throw new Error("recipe.scenarioFocus.strength must be a number >= 0");
   positiveInt(focus.games, "scenarioFocus.games");
+  positiveInt(focus.ticks, "scenarioFocus.ticks");
   positiveInt(focus.seedBase, "scenarioFocus.seedBase");
   // Live guardrails (STRATEGY.md step A): thresholds of the trainer's automatic stops.
   const guard = recipe.guardrails || {};
@@ -205,22 +206,26 @@ function checkReusedBank(dir, phase) {
 // Reuse or build the snapshot bank. The cache key is the game config (bankKeyConfig), the bank shape
 // and the start policy: a chained run (--from) rebuilds the bank with that policy playing `policyShare`
 // of the games, so training also sees the late-game states the current policy produces itself.
-function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryRun) {
+// `scenarios` (scenario focus, A5) plays bank game g in scenario g mod n and records it, so snapshot starts
+// can follow the focused scenario weights; it is part of the key, so the default bank is untouched.
+function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryRun, scenarios = null) {
   const settings = recipe.snapshotBank;
   const policyHash = fromPolicy ? sha256(fs.readFileSync(fromPolicy)) : null;
   const share = fromPolicy ? settings.policyShare : 0;
-  const key = sha256(JSON.stringify({ config: bankKeyConfig(bankConfig), games: settings.games, ticks: settings.ticks, policyHash, share }))
-    .slice(0, 16);
+  const shape = { config: bankKeyConfig(bankConfig), games: settings.games, ticks: settings.ticks, policyHash, share };
+  const key = sha256(JSON.stringify(scenarios ? { ...shape, scenarios } : shape)).slice(0, 16);
   const dir = path.resolve(ROOT, settings.dir, key);
   if (fs.existsSync(path.join(dir, "manifest.json")) || dryRun) return dir;
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log(`[recipe] building snapshot bank ${path.relative(ROOT, dir)} (${settings.games} games, policy share ${share})`);
+  console.log(`[recipe] building snapshot bank ${path.relative(ROOT, dir)} (${settings.games} games, policy share ${share}`
+    + `${scenarios ? `, ${scenarios.length} scenarios` : ''})`);
   const args = [
     path.join(ROOT, "scripts", "build_snapshot_bank.js"),
     "--config", bankConfigPath, "--out", dir, "--games", String(settings.games),
     "--ticks", settings.ticks.join(","), "--workers", String(recipe.workers),
   ];
   if (fromPolicy && share > 0) args.push("--policy", fromPolicy, "--policy-share", String(share));
+  if (scenarios) args.push("--scenarios", scenarios.join(","));
   const result = spawnSync(process.execPath, args, { cwd: ROOT, stdio: "inherit" });
   if (result.status !== 0) throw new Error("snapshot bank build failed");
   return dir;
@@ -228,7 +233,9 @@ function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryR
 
 // Training-scenario focus (STRATEGY.md A5): scenario weight multipliers that give more episodes to the
 // eval-plan scenarios where the continued policy (--from) gains least over the council. The policy and the
-// council play `games` 8,000-tick eval-plan games (through the scorecard cache, so once per policy); a
+// council play `games` eval-plan games of `ticks` ticks (20,000: survival of the long game counts, since
+// reward per planned tick scores an extinction zero for the ticks not lived; through the scorecard cache,
+// so once per policy); a
 // scenario's advantage is the mean paired reward-per-tick gain there, its weakness the shortfall below the
 // mean advantage, and its multiplier 1 + strength x weakness / largest weakness (the weakest scenario gets
 // 1 + strength, scenarios at or above the mean and those outside the eval plan keep 1). Pure function of
@@ -238,11 +245,10 @@ async function scenarioFocus(recipe, baseConfig, fromPolicy) {
   if (focus.strength === 0) return null;
   if (!fromPolicy) throw new Error("recipe.scenarioFocus.strength > 0 needs --from (the policy whose weak scenarios get more episodes)");
   const scorecard = require("./scorecard");
-  const evalHorizon = baseConfig.ai.evaluation.horizons.find((h) => h.plan === "eval");
-  const horizon = { name: "focus", plan: "eval", ticks: evalHorizon.ticks, games: focus.games, seedBase: focus.seedBase };
+  const horizon = { name: "focus", plan: "eval", ticks: focus.ticks, games: focus.games, seedBase: focus.seedBase };
   const policyGames = await scorecard.playerGames(fromPolicy, horizon, { workers: recipe.workers });
   const councilGames = await scorecard.playerGames("council", horizon, { workers: recipe.workers });
-  return { strength: focus.strength, games: focus.games, seedBase: focus.seedBase,
+  return { strength: focus.strength, games: focus.games, ticks: focus.ticks, seedBase: focus.seedBase,
     policySha: sha256(fs.readFileSync(fromPolicy)).slice(0, 16), ...focusMultipliers(policyGames, councilGames, focus.strength) };
 }
 
@@ -301,8 +307,11 @@ async function main() {
   let bank = null;
   if (selected.some(({ phase }) => phase.snapshotProb > 0)) {
     const first = selected.findIndex(({ phase }) => phase.snapshotProb > 0);
+    // A focused run draws its snapshot starts per scenario: its bank covers every training scenario.
+    const bankScenarios = recipe.scenarioFocus.strength > 0
+      ? (baseConfig.scenarios || []).filter((entry) => entry && entry.weight > 0).map((entry) => entry.name) : null;
     bank = options.bank
-      || ensureSnapshotBank(recipe, phaseFiles[first].config, phaseFiles[first].payload, options.from, options.dryRun);
+      || ensureSnapshotBank(recipe, phaseFiles[first].config, phaseFiles[first].payload, options.from, options.dryRun, bankScenarios);
     if (options.bank) checkReusedBank(options.bank, selected[first].phase);
   }
   // --bank-only builds (or finds) the cached snapshot bank ahead of a run and stops there.
@@ -320,7 +329,11 @@ async function main() {
   }
   if (options.from) {
     fs.copyFileSync(options.from, path.join(options.out, "p.json"));
-    fs.copyFileSync(options.from.replace(/\.json$/, ".state.pt"), path.join(options.out, "p.state.pt"));
+    // A champion promoted from a checkpoint has no trainer state: the continuation then starts with a fresh
+    // optimizer (the trainer logs it) instead of failing.
+    const state = options.from.replace(/\.json$/, ".state.pt");
+    if (fs.existsSync(state)) fs.copyFileSync(state, path.join(options.out, "p.state.pt"));
+    else console.log(`[recipe] ${path.relative(ROOT, options.from)} has no trainer state: fresh optimizer`);
   }
 
   const run = {

@@ -38,9 +38,12 @@ function playerSha(file) {
   return fs.existsSync(resolved) ? sha(fs.readFileSync(resolved)).slice(0, 16) : null;
 }
 
-// Digest of the settings that decide a verdict: horizons and gate rule.
+// Digest of the settings that decide which games are played and how they are judged: horizons, gate rule,
+// eval-plan scenarios, council cadence and screen rotation. Left out: staging, early stop, cache folder and
+// tiers (labels), which change neither the games nor the verdict.
 function settingsDigest(settings) {
-  return sha(JSON.stringify({ horizons: settings.horizons, gate: settings.gate })).slice(0, 16);
+  return sha(JSON.stringify({ horizons: settings.horizons, gate: settings.gate, scenarios: settings.scenarios,
+    councilStepTicks: settings.councilStepTicks, rotateScreen: settings.rotateScreen })).slice(0, 16);
 }
 
 // Short display name: experiments/runs/2026-11-27_e54/long_r1/p.json -> e54/long_r1.
@@ -82,6 +85,19 @@ function confirmSummary(card) {
       vsAgainst: pairedSummary(card.confirm.pooled.vsAgainst), tiers: tierSummary(card.confirm.pooled) } : null };
 }
 
+// Long-game path of a gated scorecard (A6): decision, bounds and the fresh/pooled numbers; null when not tried.
+function longPathSummary(card) {
+  if (!card.longPath) return null;
+  const d = card.longPath.decision;
+  const brief = (h) => (h ? { games: h.policy.games, policy: pick(h.policy), against: pick(h.against), vsAgainst: pairedSummary(h.vsAgainst),
+    tiers: tierSummary(h) } : null);
+  return { pass: d.pass, reasons: d.reasons, lowerBound: Number.isFinite(d.lowerBound) ? round(d.lowerBound, 5) : null,
+    confirmLowerBound: Number.isFinite(d.confirmLowerBound) ? round(d.confirmLowerBound, 5) : null,
+    failedGuards: Object.entries(d.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m),
+    fresh20: brief(card.longPath.fresh[card.settings.gate.guardHorizon]), pooled8: brief(card.longPath.pooled8),
+    pooled20: brief(card.longPath.pooled20) };
+}
+
 // Registry entry for a gated scorecard (card.gate set). `verdict` is 'promoted', 'pass' or 'fail'.
 // `againstSha` is the comparator's content hash taken when it was judged: a promotion replaces the
 // comparator file (models/policy_best.json), so promoters pass the hash they read before promoting.
@@ -100,12 +116,15 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
     name: shortName(card.policy), policy: card.policy, policySha, against: card.against || 'council', againstSha,
     sources: String(card.sources).slice(0, 16), settings, run: runInfo(card.policy),
     rule: { horizon: card.settings.gate.horizon, guardHorizon: card.settings.gate.guardHorizon,
-      minImprove: card.settings.gate.minImprove, guards: card.settings.gate.guards, confirm: card.settings.gate.confirm || null },
+      minImprove: card.settings.gate.minImprove, guards: card.settings.gate.guards, confirm: card.settings.gate.confirm || null,
+      longPath: card.settings.gate.longPath || null },
     horizons, skipped: card.skipped || [],
     gate: { pass: card.gate.pass, lowerBound: round(card.gate.lowerBound, 5),
       failedGuards: Object.entries(card.gate.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m), reasons: card.gate.reasons,
-      screenPass: card.gate.screenPass === undefined ? card.gate.pass : card.gate.screenPass },
+      screenPass: card.gate.screenPass === undefined ? card.gate.pass : card.gate.screenPass, path: card.gate.path || null },
     confirm: confirmSummary(card),
+    longPath: longPathSummary(card),
+    cost: card.cost || null,
     verdict: verdict || (card.gate.pass ? 'pass' : 'fail'),
   };
 }
@@ -145,7 +164,7 @@ function readRegistry(file = REGISTRY_FILE) {
 // Append an entry unless the latest line with its key already says the same thing. Returns true when written.
 function recordEntry(entry, file = REGISTRY_FILE) {
   const previous = readRegistry(file).find((e) => e.key === entry.key);
-  const same = (e) => JSON.stringify([e.verdict, Object.keys(e.horizons || {}), Boolean(e.confirm)]);
+  const same = (e) => JSON.stringify([e.verdict, Object.keys(e.horizons || {}), Boolean(e.confirm), Boolean(e.longPath)]);
   if (previous && same(previous) === same(entry)) return false;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(file, `${JSON.stringify(entry)}\n`);

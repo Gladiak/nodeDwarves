@@ -3,13 +3,14 @@
 /*
 Offline reward screen (STRATEGY.md T5, long horizon). Measurement only: never writes models/ or config.json.
 
-1. --record: plays every player on the 20,000-tick standard horizon of the scorecard (same seeds and
+1. --record: plays every player on the 20,000-tick guard horizon of the scorecard (same seeds and
    cadence as scripts/scorecard.js) through experiments/challenge_probe.js and stores, per decision
    step, the outcome-reward signals plus the age structure (challenge_probe `recordSignals`). One gzip
    file per player in the session folder; finished players are skipped, so recording is resumable.
 2. --screen: replays candidate rewards on the recorded signals (seconds) and asks whether each
-   candidate ranks players and games the way the long-horizon goal does: final population at 20,000
-   ticks (0 after extinction). It reports, per candidate, the share of same-seed game pairs where the
+   candidate ranks players and games the way the long-horizon goal does: by default (`--goal latePop`)
+   the mean population over the second half of the 20,000 ticks (0 after extinction), the scorecard's
+   20k guard metric since E51; `--goal final` keeps the final population (0 after extinction). It reports, per candidate, the share of same-seed game pairs where the
    reward difference and the goal difference agree in sign, Kendall tau of player means, and the paired
    reward delta of the council against every policy player. Returns are measured undiscounted and
    discounted with the recipe gamma from several start ticks (what a critic sees from mid-game states),
@@ -32,7 +33,7 @@ const { getOutcomeRewardSettings } = require(path.join(ROOT, 'src', 'ai', 'outco
 
 function parseArgs(argv) {
   const options = { session: null, record: false, screen: false, players: 'default,gov:2,random,neglect',
-    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000' };
+    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop' };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '');
     if (key === 'record' || key === 'screen') { options[key] = true; continue; }
@@ -41,11 +42,15 @@ function parseArgs(argv) {
     i += 1;
   }
   for (const key of ['games', 'ticks', 'workers']) options[key] = Number(options[key]);
+  if (!['latePop', 'final'].includes(options.goal)) throw new Error('--goal must be latePop or final');
   if (!options.session || (!options.record && !options.screen)) throw new Error('--session and --record or --screen are required');
   options.session = path.resolve(options.session);
   return options;
 }
 
+// Content hash of a player (a policy file's bytes; the name for synthetic players), checked on reuse.
+const playerSha = (player) => (player.startsWith('policy:')
+  ? require('crypto').createHash('sha256').update(fs.readFileSync(path.resolve(player.slice(7)))).digest('hex').slice(0, 16) : player);
 const slug = (player) => player.replace(/^policy:/, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(-60);
 
 // Play each player once on the long horizon and store its per-decision signals.
@@ -53,17 +58,30 @@ async function record(options) {
   const configFile = path.join(ROOT, 'config.json');
   const config = loadConfig(configFile);
   const settings = evaluationSettings(config);
-  const horizon = { ...settings.horizons.find((h) => h.plan === 'standard'), ticks: options.ticks, games: options.games };
+  // The scorecard's long guard horizon, whatever its plan (the standard game, or since A5 the mixed plan).
+  const horizon = { ...settings.horizons.find((h) => h.name === settings.gate.guardHorizon), ticks: options.ticks, games: options.games };
   fs.mkdirSync(options.session, { recursive: true });
   for (const player of options.players.split(',').map((p) => p.trim()).filter(Boolean)) {
     const file = path.join(options.session, `signals_${slug(player)}.json.gz`);
-    if (fs.existsSync(file)) { console.log(`[reward-screen] ${player}: recorded already`); continue; }
+    if (fs.existsSync(file)) {
+      // Reuse only a recording of the same games: same plan, seeds, scenarios, ticks and game count.
+      const recorded = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)));
+      const stored = recorded.horizon;
+      const same = ['plan', 'ticks', 'games', 'seedBase'].every((k) => stored[k] === horizon[k])
+        && JSON.stringify(stored.scenarios || null) === JSON.stringify(horizon.scenarios || null);
+      if (!same) throw new Error(`${path.basename(file)} holds other games (${stored.plan}, ${stored.ticks} ticks, ${stored.games} games): use a new --session`);
+      // Recordings made before the hash was stored are trusted only for synthetic players (no weights).
+      const known = recorded.playerSha !== undefined ? recorded.playerSha : (player.startsWith('policy:') ? null : player);
+      if (known !== playerSha(player)) throw new Error(`${path.basename(file)} was recorded with other or unknown policy weights: use a new --session`);
+      console.log(`[reward-screen] ${player}: recorded already`);
+      continue;
+    }
     const probeOptions = { ...horizonOptions(horizon, settings, configFile, options.workers), players: player, recordSignals: true };
     const tasks = probe.buildTasks(probeOptions, config);
     const started = Date.now();
     const episodes = await probe.runPool(tasks, probeOptions);
     episodes.sort((a, b) => a.seed - b.seed);
-    const payload = { player, horizon, rewardSettings: getOutcomeRewardSettings(config), fields: episodes[0].signalFields,
+    const payload = { player, playerSha: playerSha(player), horizon, rewardSettings: getOutcomeRewardSettings(config), fields: episodes[0].signalFields,
       games: episodes.map((e) => ({ seed: e.seed, final: e.summary.final_pop, extinct: e.extinctionTick,
         score: e.summary.outcome_score, rows: e.signals })) };
     fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(payload)));
@@ -155,6 +173,15 @@ function discounted(steps, start, gamma) {
   return total;
 }
 
+// Mean population over the second half of `ticks` on the decision grid, 0 for the steps after an
+// extinction (no rows there), like the probe's mean_pop_second_half.
+function latePop(rows, ticks) {
+  const step = rows.length > 1 ? rows[1].tick - rows[0].tick : ticks;
+  const expected = Math.max(1, Math.round((ticks / 2) / step));
+  const late = rows.filter((row) => row.tick > ticks / 2 && row.tick <= ticks);
+  return late.reduce((sum, row) => sum + row.pop, 0) / expected;
+}
+
 function popAt(rows, tick) {
   let pop = rows[0].pop;
   for (const row of rows) { if (row.tick > tick) break; pop = row.pop; }
@@ -205,13 +232,16 @@ function screen(options) {
   for (const d of data) if (d.games.map((g) => g.seed).join(',') !== seeds) throw new Error(`${d.player}: different games`);
   const names = data.map((d) => d.player.replace(/^policy:.*\/([^/]+)\/p\.json$/, '$1'));
   const ticks = data[0].horizon.ticks;
-  const goal20 = Object.fromEntries(data.map((d, i) => [names[i], d.games.map((g) => (g.extinct !== null ? 0 : g.final))]));
+  const fieldIndex = (d, name) => d.fields.indexOf(name);
+  const rowsOf = (d, g) => g.rows.map((r) => ({ tick: r[fieldIndex(d, 'tick')], pop: r[fieldIndex(d, 'pop')] }));
+  const goal20 = Object.fromEntries(data.map((d, i) => [names[i], d.games.map((g) => (options.goal === 'final'
+    ? (g.extinct !== null ? 0 : g.final) : latePop(rowsOf(d, g), d.horizon.ticks)))]));
   const goal8 = {};
-  console.log(`[reward-screen] ${data.length} players x ${data[0].games.length} games, ${ticks} ticks, gamma ${gamma} per decision`);
+  console.log(`[reward-screen] ${data.length} players x ${data[0].games.length} games, ${ticks} ticks, gamma ${gamma} per decision, goal ${options.goal}`);
   console.log('players: ' + names.map((n) => `${n} (pop ${(goal20[n].reduce((a, b) => a + b, 0) / goal20[n].length).toFixed(0)}, `
     + `ext ${data[names.indexOf(n)].games.filter((g) => g.extinct !== null).length})`).join(', '));
   const council = names.indexOf('default');
-  const report = { session: options.session, gamma, starts, players: names, candidates: {} };
+  const report = { session: options.session, gamma, starts, goal: options.goal, players: names, candidates: {} };
   const header = ['candidate', 'agree20', 'tau20', ...starts.map((s) => `agr@${s / 1000}k`), 'agree8', 'council-policies (z)'];
   console.log(header.join(' | '));
   for (const [name, reward] of Object.entries(CANDIDATES)) {

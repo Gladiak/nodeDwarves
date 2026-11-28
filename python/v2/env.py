@@ -79,7 +79,10 @@ def scenario_weight(entry, difficulty):
 
 
 # Everything that defines one episode, from the run seed and the episode number only.
-def episode_spec(run_seed, episode, phase, scenarios, snapshot_files):
+# `snapshot_scenarios` (scenario focus, A5): the scenario of each snapshot file; a snapshot start then
+# draws among the snapshots of the episode's scenario (all snapshots when it has none). Without it the
+# draw is unchanged.
+def episode_spec(run_seed, episode, phase, scenarios, snapshot_files, snapshot_scenarios=None):
     progress = min(1.0, (episode - 1) / max(1, phase["difficulty_ramp"]))
     difficulty = phase["difficulty_start"] + (phase["difficulty_end"] - phase["difficulty_start"]) * progress
     difficulty = max(0.0, min(1.0, difficulty))
@@ -98,9 +101,24 @@ def episode_spec(run_seed, episode, phase, scenarios, snapshot_files):
                 break
     snapshot = None
     if snapshot_files and rng.random() < phase["snapshot_prob"]:
-        snapshot = snapshot_files[rng.randrange(len(snapshot_files))]
+        pool = snapshot_files
+        if snapshot_scenarios:
+            matching = [f for f, name in zip(snapshot_files, snapshot_scenarios) if name == scenario]
+            pool = matching or snapshot_files
+        snapshot = pool[rng.randrange(len(pool))]
     return {"episode": episode, "seed": run_seed + episode, "difficulty": difficulty,
             "scenario": scenario, "snapshot": snapshot}
+
+
+# Scenario of each snapshot file from the bank manifest (None where the bank recorded none).
+def snapshot_scenarios(bank_dir, files):
+    manifest_path = os.path.join(bank_dir, "manifest.json")
+    if not files or not os.path.exists(manifest_path):
+        return None
+    with open(manifest_path, "r", encoding="utf-8") as handle:
+        by_file = {entry["file"]: entry.get("scenario") for entry in json.load(handle)["snapshots"]}
+    names = [by_file.get(os.path.basename(f)) for f in files]
+    return names if any(names) else None
 
 
 # Sorted snapshot files of a bank directory.

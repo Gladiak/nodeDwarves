@@ -102,19 +102,37 @@ function nextRep(settings, entries, cycles) {
 }
 
 // Best 8k lower bound of a candidate judged against `championSha` since that champion was promoted.
-function bestLowerBound(entries, championSha) {
+// With `protocol` ({ settings, sources, screenSeed }) only entries judged by the same evaluation rules, on
+// the same game version and on the same fixed games count: a bound from another protocol is not comparable.
+function bestLowerBound(entries, championSha, protocol = null) {
   const promotedAt = (entries.find((e) => e.verdict === 'promoted' && e.policySha === championSha) || {}).recordedAt || '';
-  const bounds = entries.filter((e) => e.kind === 'candidate' && e.againstSha === championSha && e.recordedAt >= promotedAt)
-    .map((e) => e.gate.lowerBound);
+  const sameProtocol = (e) => !protocol || (e.settings === protocol.settings && e.sources === protocol.sources
+    && e.horizons && e.horizons[e.rule.horizon] && e.horizons[e.rule.horizon].seedBase === protocol.screenSeed);
+  const bounds = entries.filter((e) => e.kind === 'candidate' && e.againstSha === championSha && e.recordedAt >= promotedAt
+    && sameProtocol(e)).map((e) => e.gate.lowerBound);
   return bounds.length ? Math.max(...bounds) : -Infinity;
+}
+
+// Evaluation protocol a candidate of this cycle is judged by: settings digest, game version and the seed
+// base of the fixed gate-horizon games (re-seeded from the champion with rotateScreen).
+function evaluationProtocol(config, evalSets, against) {
+  const { evaluationSettings, screenHorizons, sourcesDigest } = require('./scorecard');
+  const settings = evaluationSettings(config, evalSets);
+  const screen = screenHorizons(settings, against).find((h) => h.name === settings.gate.horizon);
+  return { settings: registry.settingsDigest(settings), sources: sourcesDigest().slice(0, 16), screenSeed: screen.seedBase };
 }
 
 // Why the loop should not start another cycle (null = go on).
 function stopReason(state, settings, options, elapsedHours, kind) {
   if (options.cycles && state.cycles.length - state.resumedWith >= options.cycles) return `${options.cycles} cycles done`;
   if (state.stale >= settings.patience) return `patience: ${state.stale} cycles in a row without a promotion or a better 8k lower bound`;
-  const same = state.cycles.filter((c) => c.kind === kind && c.hours > 0);
-  const estimate = same.length ? same.reduce((s, c) => s + c.hours, 0) / same.length : 0;
+  // Estimate: this kind's average cycle so far, else the longest average of any kind (a first focus cycle
+  // after fresh and continue ones), else none: a call always starts its first cycle.
+  const average = (list) => list.reduce((s, c) => s + c.hours, 0) / list.length;
+  const done = state.cycles.filter((c) => c.hours > 0);
+  const same = done.filter((c) => c.kind === kind);
+  const kinds = [...new Set(done.map((c) => c.kind))];
+  const estimate = same.length ? average(same) : (kinds.length ? Math.max(...kinds.map((k) => average(done.filter((c) => c.kind === k)))) : 0);
   if (elapsedHours + estimate > settings.hours) return `time budget: ${elapsedHours.toFixed(2)} h used of ${settings.hours} h`;
   return null;
 }
@@ -244,7 +262,7 @@ async function main() {
       const cycleStart = Date.now();
       const result = await train(dir, rep, continuesChampion(kind) ? championFile : null, cycleSets(settings, kind, options.sets));
       const record = { cycle: n, kind, rep, dir: path.relative(ROOT, dir), startedAt: state.current.startedAt };
-      const best = bestLowerBound(entries, championSha);
+      const best = bestLowerBound(entries, championSha, evaluationProtocol(config, options.evalSets, hasChampion ? championFile : 'council'));
       if (result.stop) {
         Object.assign(record, { verdict: 'stopped', rule: result.stop.rule, reasons: [result.stop.reason] });
         // train_recipe.js records stops in the default registry itself; a custom registry gets them here.
@@ -285,7 +303,7 @@ async function main() {
   console.log(`\n[ai:train] ${state.stopReason}. ${state.cycles.length} cycles, ${promoted} promoted. Details: npm run ai:status`);
 }
 
-module.exports = { loopSettings, cycleSets, cycleKind, nextRep, bestLowerBound, stopReason };
+module.exports = { loopSettings, cycleSets, cycleKind, nextRep, bestLowerBound, stopReason, evaluationProtocol };
 
 if (require.main === module) {
   main().catch((error) => {

@@ -17,8 +17,8 @@ const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyCo
 const { loadPolicy, getPolicyStepTicks } = require('../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../src/game_session');
 const { buildRuntime } = require('../src/runtime');
-const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText,
-  screenSeedBase, screenHorizons, breakdown, tierOf } = require('./scorecard');
+const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
+  screenSeedBase, screenHorizons, breakdown, tierOf, printScorecard, mayPromote } = require('./scorecard');
 const probe = require('../experiments/challenge_probe');
 const { createTestPolicyPayload } = require('./test_policy_fixture');
 const registry = require('./ai_registry');
@@ -54,7 +54,7 @@ function testRecipeRejectsMistakes() {
   assert.throws(() => validateRecipe(recipeWith(['policyLagBatches=-1'])), /policyLagBatches/);
   assert.throws(() => validateRecipe(recipeWith(['leverLogStdInit="wide"'])), /leverLogStdInit/);
   validateRecipe(recipeWith(['leverLogStdInit=0']));
-  for (const bad of ['scenarioFocus.strength=-1', 'scenarioFocus.games=0', 'scenarioFocus.seedBase=1.5']) {
+  for (const bad of ['scenarioFocus.strength=-1', 'scenarioFocus.games=0', 'scenarioFocus.seedBase=1.5', 'scenarioFocus.ticks=0']) {
     assert.throws(() => validateRecipe(recipeWith([bad])), /scenarioFocus/, `accepted ${bad}`);
   }
   // Scenario focus (A5): off by default; multipliers scale only the named catalog weights.
@@ -71,6 +71,24 @@ function testRecipeRejectsMistakes() {
   assert.deepEqual(focus.multipliers, { a: 1, b: 1, c: 2 }, 'the weakest scenario gets 1 + strength, those at or above the mean keep 1');
   assert.deepEqual(focusMultipliers(games([['a', 0.2]]), games([['a', 0.1]]), 1).multipliers, { a: 1 });
   passed.push('recipe_rejects_mistakes');
+}
+
+// A champion promoted from a checkpoint has no trainer state: continuing it starts a fresh optimizer
+// instead of failing the next ai:train cycle.
+function testContinueWithoutTrainerState() {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-nostate-'));
+  try {
+    const from = path.join(directory, 'champion.json');
+    fs.writeFileSync(from, JSON.stringify(createTestPolicyPayload(baseConfig, { stepTicks: 10 })));
+    const run = spawnSync(process.execPath, [path.join(__dirname, 'train_recipe.js'), '--out', path.join(directory, 'run'), '--from', from,
+      '--dry-run', '--set', 'phases.0.snapshotProb=0', '--set', 'phases.1.snapshotProb=0'], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /no trainer state: fresh optimizer/);
+    assert.ok(fs.existsSync(path.join(directory, 'run', 'p.json')) && !fs.existsSync(path.join(directory, 'run', 'p.state.pt')));
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('continue_without_state');
 }
 
 function testTrainerReadsOnlyTheRunFolder() {
@@ -165,8 +183,8 @@ function testTrainingConfigSurface() {
   const count = (value) => (value && typeof value === 'object' ? Object.values(value).reduce((sum, v) => sum + count(v), 0) : 1);
   const withoutFeatures = count(training) - training.trainer.featureNames.length;
   // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails), +10 for ai.training.loop (A3),
-  // +4 for the loop's cycle list and focus kind and +3 for recipe.scenarioFocus (A5).
-  assert(withoutFeatures <= 137, `ai.training grew to ${withoutFeatures} values besides the feature list`);
+  // +4 for the loop's cycle list and focus kind and +4 for recipe.scenarioFocus (A5).
+  assert(withoutFeatures <= 138, `ai.training grew to ${withoutFeatures} values besides the feature list`);
   assert.equal(baseConfig.ai.termination, undefined, 'ai.termination was removed with stable termination');
   assert(Array.isArray(baseConfig.scenarios) && baseConfig.scenarios.length > 0, 'top-level scenario catalog missing');
   const names = new Set(baseConfig.scenarios.map((entry) => entry.name));
@@ -183,7 +201,8 @@ function testEvaluationSettingsAndGate() {
   assert.equal(settings.staged, true, 'the gate horizon is played first');
   for (const bad of ['horizons.1.name="8k"', 'horizons.0.plan="other"', 'horizons.0.ticks=0', 'gate.horizon="5k"',
     'gate.lcbZ=-1', 'councilStepTicks=0', 'gate.guards=[]', 'gate.guards=["deaths"]', 'gate.guards=["pop","pop"]', 'staged="yes"', 'earlyStopZ="low"',
-    'gate.confirm.enabled="yes"', 'gate.confirm.games=0', 'gate.confirm.lcbZ=-1', 'gate.confirm=null', 'gate.confirm.poolGuards=1']) {
+    'gate.confirm.enabled="yes"', 'gate.confirm.games=0', 'gate.confirm.lcbZ=-1', 'gate.confirm=null', 'gate.confirm.poolGuards=1',
+    'gate.longPath=null', 'gate.longPath.enabled=1', 'gate.longPath.minImprove=-1']) {
     assert.throws(() => evaluationSettings(baseConfig, [bad]), undefined, `accepted ${bad}`);
   }
   const gate = { horizon: 'a', guardHorizon: 'b', minImprove: 0.005, lcbZ: 1.96, guardZ: 1,
@@ -211,6 +230,15 @@ function testEvaluationSettingsAndGate() {
 
   // Scenario tiers and the mixed 20k horizon (A5): every eval scenario in one tier, 20k = standard game + hard tier.
   assert.equal(settings.rotateScreen, true, 'the fixed games must rotate with the champion');
+  // Official = every setting that changes the games or the verdict (rotation, council cadence, eval scenarios too).
+  const digest = registry.settingsDigest(settings);
+  for (const changed of ['rotateScreen=false', 'councilStepTicks=1', 'scenarios=["baseline","full_sim"]']) {
+    const other = evaluationSettings(baseConfig, changed.startsWith('scenarios') ? [changed, 'tiers={"hard":["baseline","full_sim"]}',
+      'horizons.1.scenarios=["standard","full_sim"]'] : [changed]);
+    assert.notEqual(registry.settingsDigest(other), digest, `${changed} still counts as an official evaluation`);
+  }
+  assert.equal(registry.settingsDigest(evaluationSettings(baseConfig, ['staged=false', 'cacheDir="x"', 'earlyStopZ=-3'])), digest,
+    'verdict-neutral settings changed the official digest');
   const tierNames = Object.values(settings.tiers).flat();
   assert.deepEqual([...tierNames].sort(), [...settings.scenarios].sort(), 'tiers must cover the eval scenarios exactly');
   const long = settings.horizons.find((h) => h.name === settings.gate.guardHorizon);
@@ -281,7 +309,8 @@ function testEvaluationSettingsAndGate() {
   assert.deepEqual([screenDecision(badGuards, pooledGate).pass, screenDecision(badGuards, pooledGate).guards], [true, {}],
     'with pooled guards the fixed guard games alone must not decide');
   assert.equal(screenDecision(badGuards, { ...pooledGate, confirm: { ...pooledGate.confirm, poolGuards: false } }).pass, false);
-  assert.equal(screenDecision({ a: { vsAgainst: { rpp: p(0.02, 0.005) } } }, pooledGate).pass, false, 'a screen without the guard games passed');
+  assert.equal(screenDecision({ a: { vsAgainst: { rpp: p(0.02, 0.005) } } }, pooledGate).pass, true,
+    'with pooled guards the guard games are played after the fresh short test, not before the screen');
   const g = (rows) => rows.map(([pop, extinct], i) => ({ key: `k${i}`, pop, latePop: pop, extinct, avoidable: 0, rpp: pop / 1000 }));
   const fixedH = { outcomes: { policy: g([[10, false], [20, false]]), council: g([[10, false], [10, true]]) } };
   const freshH = { plan: 'standard', ticks: 9, outcomes: { policy: g([[30, false]]), against: g([[0, true]]) } };
@@ -290,6 +319,35 @@ function testEvaluationSettingsAndGate() {
     [{ fixed: 2, fresh: 1 }, 3, 2, 40 / 3, 3], 'pooled guard horizon does not pair fixed and fresh games');
   const pooledFinal = combineDecision(screenDecision(badGuards, pooledGate), gateDecision(card(p(0.012, 0.006), { avoidable: p(1, 5) }), { ...pooledGate, lcbZ: 1 }));
   assert.deepEqual([pooledFinal.pass, Object.keys(pooledFinal.guards).length > 0], [true, true], 'pooled verdict lost the guard results');
+
+  // Long-game path (A6): not worse at 8k, clearly better at 20k on fixed and fresh games, guards over all games.
+  assert.deepEqual(settings.gate.longPath, { enabled: true, minImprove: 0.005, lcbZ: 1.96 });
+  const lg = { ...gate, horizon: 'a', guardHorizon: 'b', guards: ['rpp', 'latePop', 'extinctions', 'avoidable'],
+    confirm: { enabled: true, games: 2, lcbZ: 1, poolGuards: true }, longPath: { enabled: true, minImprove: 0.005, lcbZ: 1.96 } };
+  const hz = (rpp, extra = {}) => ({ vsAgainst: { rpp, latePop: p(0, 1), extinctions: p(0, 0.01), avoidable: p(0, 1), ...extra } });
+  const level8 = hz(p(-0.002, 0.008));
+  const good = { fixed8: level8, fixed20: hz(p(0.06, 0.02)), fresh20: hz(p(0.03, 0.02)), pooled8: hz(p(-0.003, 0.006)), pooled20: hz(p(0.04, 0.012)) };
+  assert.equal(longPathDecision(lg, good).pass, true, 'a clear 20k gain level at 8k was refused');
+  assert.deepEqual(longPathDecision(lg, { ...good, fixed8: hz(p(-0.03, 0.008)) }).reasons, ['a rpp worse beyond 1 SE on the fixed games']);
+  assert.equal(longPathDecision(lg, { ...good, fixed20: null }).reasons[0], 'b not played');
+  assert.equal(longPathDecision(lg, { ...good, fixed20: hz(p(0.03, 0.02)) }).pass, false, 'a 20k gain within noise passed');
+  assert.equal(longPathDecision(lg, { ...good, fresh20: null }).reasons[0], 'fresh b not played');
+  assert.equal(longPathDecision(lg, { ...good, fresh20: hz(p(0.01, 0.02)) }).pass, false, 'a 20k gain that does not hold on fresh games passed');
+  assert.equal(longPathDecision(lg, { ...good, pooled8: hz(p(-0.02, 0.006)) }).pass, false, 'an 8k regression over all games passed');
+  assert.equal(longPathDecision(lg, { ...good, pooled20: hz(p(0.04, 0.012), { extinctions: p(0.2, 0.05) }) }).pass, false,
+    'more 20k extinctions passed the long path');
+  // Stages tell the scorecard what to play next: no fresh 8k games after a failed fresh 20k test.
+  assert.equal(longPathDecision(lg, { ...good, fresh20: hz(p(0.01, 0.02)), pooled8: null, pooled20: null }).stage, 'fresh20');
+  assert.equal(longPathDecision(lg, { ...good, pooled8: null, pooled20: null }).stage, 'guards20');
+  assert.equal(longPathDecision(lg, { ...good, pooled8: null }).stage, 'guards8', 'the fresh 8k games come after the 20k guards');
+  const extinct = longPathDecision(lg, { ...good, pooled8: null, pooled20: hz(p(0.04, 0.012), { extinctions: p(0.2, 0.05) }) });
+  assert.deepEqual([extinct.pass, extinct.stage], [false, 'guards20'], 'a 20k guard failure still asked for fresh 8k games');
+  // Promotion into the real champion needs an official evaluation (the CLI follows the ai:train rule).
+  const champ = path.join(__dirname, '..', 'models', 'policy_best.json');
+  assert.equal(mayPromote({ official: false, gate: { pass: true } }, champ), false, 'a smoke evaluation could replace the champion');
+  assert.equal(mayPromote({ official: true, gate: { pass: true } }, champ), true);
+  assert.equal(mayPromote({ official: false, gate: { pass: true } }, '/tmp/x/policy_best.json'), true);
+  assert.equal(mayPromote({ official: true, gate: { pass: false } }, champ), false);
 
   // Paired comparison: extinction is a 1/0 per game, avoidable deaths are counts.
   const games = (rows) => rows.map(([pop, extinct, avoidable], i) => ({ key: `g${i}`, pop, latePop: pop / 2, extinct, avoidable, rpp: pop / 1000 }));
@@ -341,7 +399,7 @@ function checkRegistry(smokeCard, directory) {
 // restores it, and --dry-run plans without training.
 function testTrainingLoop() {
   const settings = loop.loopSettings(baseConfig);
-  assert.deepEqual(settings.cycle, ['fresh', 'continue', 'focus']);
+  assert.deepEqual(settings.cycle, ['continue', 'focus', 'continue', 'focus', 'fresh'], 'one fresh run every five cycles (A6)');
   assert.equal(settings.sets.focus['scenarioFocus.strength'] > 0, true, 'the focus cycle must turn the scenario focus on');
   for (const [key, value] of [['cycle', ['bogus']], ['hours', 0], ['patience', 0], ['sets', { fresh: {} }]]) {
     const config = JSON.parse(JSON.stringify(baseConfig));
@@ -349,9 +407,9 @@ function testTrainingLoop() {
     assert.throws(() => loop.loopSettings(config), new RegExp(`loop\\.${key}`), `loop.${key} ${JSON.stringify(value)} accepted`);
   }
   assert.equal(loop.loopSettings(baseConfig, { hours: 2, patience: 9 }).hours, 2);
-  assert.deepEqual([1, 2, 3, 4].map((n) => loop.cycleKind(settings, n, true)), ['fresh', 'continue', 'focus', 'fresh']);
-  assert.equal(loop.cycleKind(settings, 2, false), 'fresh', 'continue needs a champion');
-  assert.equal(loop.cycleKind(settings, 3, false), 'fresh', 'focus needs a champion');
+  assert.deepEqual([1, 2, 5, 6].map((n) => loop.cycleKind(settings, n, true)), ['continue', 'focus', 'fresh', 'continue']);
+  assert.equal(loop.cycleKind(settings, 1, false), 'fresh', 'continue needs a champion');
+  assert.equal(loop.cycleKind(settings, 2, false), 'fresh', 'focus needs a champion');
   assert.ok(loop.cycleSets(settings, 'continue', ['phases.0.episodes=16']).at(-1) === 'phases.0.episodes=16', 'command-line sets must win');
   const entries = [{ source: 'ai_train', run: { rep: 107 } }, { source: 'replicates', run: { rep: 300 } }];
   assert.equal(loop.nextRep(settings, entries, [{ rep: 108 }]), 109);
@@ -360,9 +418,21 @@ function testTrainingLoop() {
   const history = [judged(0.5, '1'), { verdict: 'promoted', policySha: 'c', recordedAt: '2' }, judged(-0.02, '3'), judged(-0.01, '4'), judged(9, '5', 'x')];
   assert.equal(loop.bestLowerBound(history, 'c'), -0.01, 'best lower bound counts only candidates since the promotion');
   assert.equal(loop.bestLowerBound([], 'c'), -Infinity);
+  // Same protocol only (E55-E58): a bound from other rules, another game version or other fixed games is not comparable.
+  const proto = { settings: 's1', sources: 'g1', screenSeed: 5 };
+  const judgedOn = (lowerBound, settings, sources, seedBase) => ({ kind: 'candidate', againstSha: 'c', recordedAt: '9', settings, sources,
+    rule: { horizon: '8k' }, horizons: { '8k': { seedBase } }, gate: { lowerBound } });
+  const mixed = [{ verdict: 'promoted', policySha: 'c', recordedAt: '2' }, judgedOn(0.9, 's0', 'g1', 5), judgedOn(0.8, 's1', 'g0', 5),
+    judgedOn(0.7, 's1', 'g1', 4), judgedOn(-0.03, 's1', 'g1', 5)];
+  assert.equal(loop.bestLowerBound(mixed, 'c', proto), -0.03, 'the patience bar mixed evaluation protocols');
+  const protocol = loop.evaluationProtocol(baseConfig, [], 'council');
+  assert.equal(protocol.screenSeed, evaluationSettings(baseConfig).horizons[0].seedBase);
   const state = { cycles: [{ kind: 'fresh', hours: 1 }], resumedWith: 0, stale: 0 };
   assert.equal(loop.stopReason(state, settings, {}, 0, 'fresh'), null);
   assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.5, 'fresh'), /time budget/);
+  // A kind with no cycle yet is estimated by the longest average of the others (the first call cycle always starts).
+  assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.5, 'focus'), /time budget/, 'an unknown kind started past the budget');
+  assert.equal(loop.stopReason({ ...state, cycles: [] }, settings, {}, settings.hours - 0.01, 'focus'), null);
   assert.match(loop.stopReason({ ...state, stale: settings.patience }, settings, {}, 0, 'fresh'), /patience/);
   assert.match(loop.stopReason(state, settings, { cycles: 1 }, 0, 'fresh'), /1 cycles done/);
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-loop-'));
@@ -446,6 +516,41 @@ async function testScorecard() {
         assert.ok(Object.keys(gated.gate.guards).length, 'the final verdict has no guard results');
       }
     }
+    // Staged with pooled guards: both short tests first, so a gain that fails on fresh games never plays 20k.
+    const stagedSets = [...gateSets.filter((x) => x !== 'staged=false' && !x.startsWith('gate.confirm.lcbZ')), 'staged=true', 'gate.confirm.lcbZ=1000'];
+    const shortOnly = await scorecard({ policy: file, against: 'council', sets: [...stagedSets, 'gate.longPath.enabled=false'], workers: 2, gate: true });
+    assert.deepEqual([shortOnly.gate.screenPass, shortOnly.gate.pass, Object.keys(shortOnly.horizons), shortOnly.skipped, shortOnly.confirm.skipped],
+      [true, false, ['8k'], ['20k'], ['20k']], 'a candidate failing the fresh short test played 20k games');
+    // With the long-game path the fixed 20k games are played for a candidate level at 8k, and the fresh 20k
+    // games only when the fixed 20k gain is clear (here it is not: 300-tick games).
+    const longTry = await scorecard({ policy: file, against: 'council', sets: [...stagedSets, 'gate.longPath.minImprove=1000'], workers: 2, gate: true });
+    assert.deepEqual([longTry.gate.pass, Object.keys(longTry.horizons).sort(), Object.keys(longTry.longPath.fresh), longTry.longPath.decision.pass],
+      [false, ['20k', '8k'], [], false], 'the long path played fresh 20k games without a clear fixed 20k gain');
+    assert.ok(longTry.gate.reasons.some((r) => r.startsWith('long: ')) && Number.isFinite(longTry.cost.plannedTicks));
+    // The case A6 exists for: level at 8k (the 8k screen fails), so the staged order skipped 20k; the long
+    // path must still play the fixed 20k games and reach its own 20k verdict.
+    const level = await scorecard({ policy: file, against: 'council', workers: 2, gate: true,
+      sets: [...stagedSets, 'gate.minImprove=1000', 'gate.longPath.minImprove=1000'] });
+    assert.equal(level.gate.screenPass, false);
+    assert.deepEqual([Object.keys(level.horizons).sort(), level.skipped], [['20k', '8k'], []], 'the long path never played the 20k games');
+    assert.match(level.longPath.decision.reasons[0], /^20k rpp delta/, 'the long path stopped before its 20k test');
+    // A long-path promotion prints, records and explains (synthetic pass on the real card's games).
+    const p = (mean, se) => ({ mean, se });
+    const hz = (rpp) => ({ vsAgainst: { rpp, latePop: p(0, 1), extinctions: p(0, 0.01), avoidable: p(0, 1) } });
+    const lgRule = evaluationSettings(baseConfig).gate;
+    const passing = longPathDecision(lgRule, { fixed8: { vsAgainst: { rpp: p(0, 0.01) } }, fixed20: hz(p(0.06, 0.02)), fresh20: hz(p(0.03, 0.02)),
+      pooled8: hz(p(-0.003, 0.006)), pooled20: hz(p(0.04, 0.012)) });
+    assert.equal(passing.pass, true);
+    const promotedLong = { ...level, official: true, gate: { ...level.gate, pass: true, path: 'long', guards: passing.guards, reasons: [] },
+      longPath: { decision: passing, seeds: {}, fresh: { '20k': level.horizons['20k'] }, pooled8: level.horizons['8k'], pooled20: level.horizons['20k'] } };
+    const printed = [];
+    const log = console.log;
+    console.log = (line) => printed.push(line);
+    try { printScorecard(promotedLong); } finally { console.log = log; }
+    assert.ok(printed.some((line) => /PASS \(long path\)/.test(line)), 'a long-path promotion did not print its verdict');
+    const longEntry = registry.entryFromCard(promotedLong, { source: 'test', verdict: 'promoted' });
+    assert.deepEqual([longEntry.gate.path, longEntry.longPath.pass], ['long', true]);
+    assert.match(require('./ai_status').explain(longEntry)[0], /clearly better at 20k/);
     const blocked = await scorecard({ policy: file, against: 'council', sets: [...gateSets.filter((x) => !x.startsWith('gate.minImprove')), 'gate.minImprove=1000'],
       workers: 2, gate: true });
     assert.deepEqual([blocked.gate.pass, blocked.gate.screenPass, blocked.confirm], [false, false, undefined]);
@@ -469,6 +574,7 @@ async function testScorecard() {
   testRecipeIsValid();
   testRecipeRejectsMistakes();
   testTrainerReadsOnlyTheRunFolder();
+  testContinueWithoutTrainerState();
   testTrainerNumericsAndInference();
   testPhaseConfig();
   testPolicyCadence();

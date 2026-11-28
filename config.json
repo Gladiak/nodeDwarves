@@ -2029,7 +2029,7 @@
         }
       },
       "loop": {
-        "cycle": ["fresh", "continue", "focus"],
+        "cycle": ["continue", "focus", "continue", "focus", "fresh"],
         "hours": 8,
         "patience": 4,
         "repBase": 100,
@@ -2061,7 +2061,7 @@
         "leverNoiseHold": 280,
         "leverLogStdInit": 0,
         "policyLagBatches": 1,
-        "scenarioFocus": { "strength": 0, "games": 48, "seedBase": 400001 },
+        "scenarioFocus": { "strength": 0, "games": 48, "ticks": 20000, "seedBase": 400001 },
         "guardrails": {
           "klAbort": 0.1,
           "klWindows": 3,
@@ -2252,7 +2252,8 @@
       ],
       "gate": { "horizon": "8k", "minImprove": 0.005, "lcbZ": 1.96, "guardHorizon": "20k", "guardZ": 1,
         "guards": ["rpp", "latePop", "extinctions", "avoidable"],
-        "confirm": { "enabled": true, "games": 48, "lcbZ": 1, "poolGuards": true } }
+        "confirm": { "enabled": true, "games": 48, "lcbZ": 1, "poolGuards": true },
+        "longPath": { "enabled": true, "minImprove": 0.005, "lcbZ": 1.96 } }
     }
   },
   "scenarios": [
