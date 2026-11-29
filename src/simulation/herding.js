@@ -14,6 +14,7 @@ const { registerTaskProvider } = require('./v2_tasks');
 const { recordWorkFlow } = require('./production_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
+const { getClimateIndex } = require('./climate');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -160,7 +161,7 @@ function onSeasonChange(state, settings, season) {
     const capacity = herdCapacity(state, settings, farm, occupied);
     // Growth towards capacity (logistic); overgrazing above it.
     if (season !== 'winter') {
-      herd.animals = Math.max(0, herd.animals + settings.growthPerSeason * herd.animals * (1 - herd.animals / Math.max(1, capacity)));
+      herd.animals = Math.max(0, herd.animals + settings.growthPerSeason * getClimateIndex(state) * herd.animals * (1 - herd.animals / Math.max(1, capacity)));
     }
     const grazing = herd.location === 'summer' && herd.summer ? herd.summer : farm;
     const kinds = herd.location === 'summer' ? new Set(['hill']) : HOME_KINDS;
@@ -236,7 +237,7 @@ function updateHerding(state, config, runtime) {
   }
   for (const farm of farms(state)) {
     const herd = farm.herd;
-    herd.store = Math.min(settings.storeCap, num(herd.store) + herd.animals * settings.yieldPerAnimalTick
+    herd.store = Math.min(settings.storeCap, num(herd.store) + herd.animals * settings.yieldPerAnimalTick * getClimateIndex(state)
       * (herd.location === 'summer' ? 1 : (season === 'winter' ? 0.6 : 1)));
   }
   if (Number(state.tick || 0) % settings.planInterval === 0) planFarms(state, config, runtime, settings);

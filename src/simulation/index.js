@@ -58,6 +58,7 @@ const { updateCanals } = require('./canals');
 const { updateHerding } = require('./herding');
 const { updateHunting } = require('./hunting');
 const { updatePreservation } = require('./preservation');
+const { updateClimate, getClimateNeedFactor, getClimateSettings } = require('./climate');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -87,6 +88,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('advanceStoryDirector', () => advanceStoryDirector(state, config));
   const endgameDifficulty = inStream('updateEndgameDifficulty', () => updateEndgameDifficulty(state, config));
   inStream('updateSeason', () => updateSeason(state, config));
+  inStream('updateClimate', () => updateClimate(state, config));
   inStream('updateWarriors', () => updateWarriors(state, config, resolvedAction));
   inStream('updateWeather', () => updateWeather(state, config));
   measureFlow(state, 'raids', () => inStream('updateRaidStart', () => updateRaidStart(state, config, runtime)));
@@ -119,11 +121,14 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   const seasonNeedMultiplier = getSeasonModifier(state, 'needDecay', 1);
   // Need-decay factors in their historical multiplication order (bit-identical when unbounded).
   const profileNeedMultiplier = getWorldFactor(state, 'needDecay');
+  const climateOn = getClimateSettings(config).enabled;
   const needFactors = (clanNeedMultiplier) => [
     ['housing', housingPenalty.needDecay], ['weather', weatherNeedMultiplier], ['endgame', endgameDifficulty],
     ['clan', clanNeedMultiplier], ['myths', mythNeedMultiplier], ['alchemy', alchemyNeedMultiplier],
     ['worldEvents', worldNeedMultiplier], ['festival', festivalNeedMultiplier], ['temple', templeNeedMultiplier],
     ['schism', schismNeedMultiplier], ['world', profileNeedMultiplier],
+    // Game v2 climate (V6): harsh winters raise the need pace; listed only when the system is on.
+    ...(climateOn ? [['climate', getClimateNeedFactor(state, config)]] : []),
   ];
   composeModifiers(state, config, 'needDecay', 'colony', seasonNeedMultiplier, needFactors(1),
     [['season', seasonNeedMultiplier], ...needFactors(1).filter(([name]) => name !== 'clan')]);

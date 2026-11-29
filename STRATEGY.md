@@ -813,7 +813,7 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
-    `herding`, `hunting`, `preservation`, `trade.rareFood` enabled, `resources.terrainAllowed.food` = [`food`]
+    `herding`, `hunting`, `preservation`, `climate`, `trade.rareFood` enabled, `resources.terrainAllowed.food` = [`food`]
     (pastures belong to herds), plus the later components as they are built.
     (a) Per-subsystem random streams: `src/session_random.js` derives one deterministic stream per named
     subsystem (births, deaths, weather, climate, wildlife, raids, events, disease, jobs, ...) from the
@@ -880,7 +880,8 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     the granary capacity; dwarves eat fresh food first. The meal resource is folded into provisions.
     Lever: winter reserve target (months of need held as provisions). Harvests in autumn and nothing in
     winter make this the central long-horizon decision.
-  - V6 Climate years. Each game draws a yearly climate index from a seeded AR(1) process (persistence
+  - V6 Climate years (built 2026-11-29 behind `climate.enabled`; 12 years on 2 seeds: indices 0.45-1.06 with
+    two droughts on one, 0.78-1.21 on the other, no starvation). Each game draws a yearly climate index from a seeded AR(1) process (persistence
     0.6) with rare droughts and harsh winters; it scales harvests, herd growth, pasture and water
     yields. Short weather stays. At each new year the elders' omen (true next-year index plus noise)
     enters the observation and the Colony Report, so foresight is possible but imperfect.

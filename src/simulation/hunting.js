@@ -16,6 +16,7 @@ const { recordWorkFlow } = require('./production_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
 const { getLeverSetting } = require('./levers');
+const { getClimateIndex } = require('./climate');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -208,7 +209,7 @@ function spawnRouteHerds(state, config, runtime, settings) {
   if (wildlife.lastSeasonIndex === seasonIndex) return;
   wildlife.lastSeasonIndex = seasonIndex;
   for (const route of record.routes) {
-    if (season === 'spring') route.stock = Math.min(route.capacity, route.stock * settings.regrowth);
+    if (season === 'spring') route.stock = Math.min(route.capacity, route.stock * Math.max(1, settings.regrowth * getClimateIndex(state)));
     const size = Math.floor(route.stock);
     if (size <= 0) continue;
     route.stock -= size;

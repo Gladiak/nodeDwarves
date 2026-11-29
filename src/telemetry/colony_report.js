@@ -325,6 +325,7 @@ function collectColonyFacts(state, config, context = {}) {
     },
     production: getProductionSummary(safeState),
     provisions: Number((safeState.stockpile || {}).provisions || 0),
+    climate: safeState.climate && safeState.climate.current ? safeState.climate : null,
     housingEnabled,
     beds,
     workforce: collectWorkforce(dwarves),
@@ -840,6 +841,17 @@ function buildEconomyPage(facts, config) {
     assessProduction(facts, 'food', 'Food output', 'stores will run down'),
     assessProduction(facts, 'water', 'Drink output', 'stores will run down'),
   ].filter(Boolean);
+  // Game v2 climate (V6): this year's index and the elders' omen for the next one.
+  const climate = facts.climate;
+  if (climate && climate.current) {
+    const word = (v) => (v >= 1.1 ? 'a good year' : v >= 0.9 ? 'an ordinary year' : 'a poor year');
+    productionRows.push({
+      label: 'Climate',
+      status: climate.current.index >= 0.9 ? STATUS_GOOD : climate.current.index >= 0.75 ? STATUS_WATCH : STATUS_BAD,
+      value: `x${climate.current.index.toFixed(2)}${climate.current.drought ? ' drought' : ''}`,
+      note: `This is ${word(climate.current.index)} for crops and herds; the elders foresee ${word(climate.omen)} next.`,
+    });
+  }
   if (productionRows.length > 0) {
     blocks.push({ title: 'Production', intro: 'Last year of food and drink brought in vs what the colony eats.', rows: productionRows });
   }

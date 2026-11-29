@@ -999,4 +999,31 @@ test('preservation and rare food trade: provisions within the target, spoilage b
   assert.deepEqual(core(run()), core(state), 'deterministic');
 });
 
+test('climate: yearly index bounded and persistent, omen tracks next year, harvests follow it (G1 V6)', (config) => {
+  const local = clone(config);
+  local.climate.enabled = true;
+  local.seasons.durationTicks = 20;
+  const run = () => seeded(1414, () => {
+    const state = createInitialState(local, runtime);
+    const pairs = [];
+    let lastYear = null;
+    for (let tick = 0; tick < 4000; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      if (state.climate.year !== lastYear) { pairs.push([state.climate.omen, state.climate.next.index]); lastYear = state.climate.year; }
+    }
+    return { state, pairs };
+  });
+  const { state, pairs } = run();
+  const history = state.climate.history.map((h) => h.index);
+  assert(history.length >= 10);
+  for (const v of history) assert(v >= local.climate.min - 1e-9 && v <= local.climate.max + 1e-9);
+  const corr = (a, b) => { const n = a.length; const ma = a.reduce((x, y) => x + y) / n; const mb = b.reduce((x, y) => x + y) / n;
+    let ab = 0; let aa = 0; let bb = 0; for (let i = 0; i < n; i += 1) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) ** 2; bb += (b[i] - mb) ** 2; } return ab / Math.sqrt(aa * bb); };
+  assert(corr(pairs.map((p) => p[0]), pairs.map((p) => p[1])) > 0.4, 'the omen foretells next year');
+  const { getClimateIndex } = require('../src/simulation/climate');
+  assert.equal(getClimateIndex(state), state.climate.current.index);
+  assert.equal(getClimateIndex(createInitialState(config, runtime)), 1, 'off: index 1');
+  assert.deepEqual(run().state.climate, state.climate, 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

@@ -17,6 +17,7 @@ const { composeModifiers } = require('./modifier_ledger');
 const { recordWorkFlow } = require('./production_ledger');
 const { getVillageCenter, isBuildableCell, createStructure } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
+const { getClimateIndex } = require('./climate');
 
 const STAGES = ['idle', 'sown', 'growing', 'ripe', 'stubble'];
 
@@ -337,6 +338,7 @@ registerTaskProvider({
     const quality = crop.growthTicks > 0 ? crop.growth / crop.growthTicks : 0;
     const amount = composeModifiers(state, config, 'harvestYield', 'food', settings.harvestPerField, [
       ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ['weather', quality],
+      ['climate', getClimateIndex(state)],
     ]);
     state.stockpile.food = num(state.stockpile.food) + amount;
     recordWorkFlow(state, 'food', 'field', amount);

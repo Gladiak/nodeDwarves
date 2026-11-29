@@ -3333,6 +3333,18 @@
       "avoidTerrain": ["fertile"]
     }
   },
+  "climate": {
+    "enabled": false,
+    "persistence": 0.6,
+    "noise": 0.12,
+    "droughtChance": 0.08,
+    "droughtDrop": 0.3,
+    "harshWinterChance": 0.08,
+    "harshWinterNeed": 1.15,
+    "min": 0.45,
+    "max": 1.4,
+    "omenNoise": 0.15
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false
