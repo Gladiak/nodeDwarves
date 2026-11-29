@@ -19,7 +19,7 @@ Offline reward screen (STRATEGY.md T5, long horizon). Measurement only: never wr
 Usage:
   node experiments/reward_screen.js --session experiments/runs/<session> --record
     [--players default,gov:2,random,neglect,policy:<file>,...] [--games 32] [--ticks 20000] [--workers 7]
-  node experiments/reward_screen.js --session experiments/runs/<session> --screen [--starts 0,4000,8000,12000]
+  node experiments/reward_screen.js --session experiments/runs/<session> --screen [--starts 0,4000,8000,12000] [--gamma 0.9995]
 */
 const fs = require('fs');
 const path = require('path');
@@ -33,7 +33,7 @@ const { getOutcomeRewardSettings } = require(path.join(ROOT, 'src', 'ai', 'outco
 
 function parseArgs(argv) {
   const options = { session: null, record: false, screen: false, players: 'default,gov:2,random,neglect',
-    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop' };
+    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop', gamma: null };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '');
     if (key === 'record' || key === 'screen') { options[key] = true; continue; }
@@ -82,7 +82,8 @@ async function record(options) {
     const episodes = await probe.runPool(tasks, probeOptions);
     episodes.sort((a, b) => a.seed - b.seed);
     const payload = { player, playerSha: playerSha(player), horizon, rewardSettings: getOutcomeRewardSettings(config), fields: episodes[0].signalFields,
-      games: episodes.map((e) => ({ seed: e.seed, final: e.summary.final_pop, extinct: e.extinctionTick,
+      games: episodes.map((e) => ({ seed: e.seed, scenario: e.summary.scenario, final: e.summary.final_pop, extinct: e.extinctionTick,
+        peak: e.summary.peak_pop, deaths: e.summary.deaths, births: e.summary.births,
         score: e.summary.outcome_score, rows: e.signals })) };
     fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(payload)));
     console.log(`[reward-screen] ${player}: ${episodes.length} games in ${Math.round((Date.now() - started) / 1000)}s -> ${path.basename(file)}`);
@@ -110,10 +111,11 @@ const sum = (terms) => Object.values(terms).reduce((a, b) => a + b, 0);
 // k x (running peak of the current cycle - population) / populationScale per step, so a bust after a
 // boom costs; `life` counts the population term in remaining lifetime (a dwarf with its whole life
 // ahead counts `life`, one at the maximum age 0), so an ageing cohort loses value before it dies;
-// `sqrt` makes the population term concave, shrinking what a boom adds.
-function candidate({ extinction = null, drawdown = 0, life = 0, sqrt = false, fromWeights = false } = {}) {
+// `sqrt` makes the population term concave, shrinking what a boom adds; `reserves` replaces the reserve weight.
+function candidate({ extinction = null, drawdown = 0, life = 0, sqrt = false, reserves = null, fromWeights = false } = {}) {
   return (prev, cur, ctx) => {
     const t = baseTerms(prev, cur, ctx.w);
+    if (reserves !== null) t.reserves = cur.pop > 0 ? reserves * cur.reserve : 0;
     if (extinction !== null && t.extinction) t.extinction = -extinction;
     if (life) t.population = ctx.w.population * life * (cur.lifeAhead / ctx.w.populationScale);
     else if (sqrt) t.population = ctx.w.population * Math.sqrt(cur.pop / ctx.w.populationScale);
@@ -147,6 +149,15 @@ const CANDIDATES = {
   life_2: candidate({ life: 2 }),
   life_2_ext_1000: candidate({ life: 2, extinction: 1000 }),
   life_2_drawdown_1_ext_2000: candidate({ life: 2, drawdown: 1, extinction: 2000 }),
+  drawdown_1_ext_10000: candidate({ drawdown: 1, extinction: 10000 }),
+  drawdown_2_ext_2000: candidate({ drawdown: 2, extinction: 2000 }),
+  drawdown_3_ext_2000: candidate({ drawdown: 3, extinction: 2000 }),
+  drawdown_2_ext_5000: candidate({ drawdown: 2, extinction: 5000 }),
+  drawdown_3_ext_5000: candidate({ drawdown: 3, extinction: 5000 }),
+  life_2_drawdown_2_ext_5000: candidate({ life: 2, drawdown: 2, extinction: 5000 }),
+  drawdown_0_5_ext_2000_res_1: candidate({ drawdown: 0.5, extinction: 2000, reserves: 1 }),
+  drawdown_1_ext_2000_res_1: candidate({ drawdown: 1, extinction: 2000, reserves: 1 }),
+  drawdown_1_ext_2000_res_3: candidate({ drawdown: 1, extinction: 2000, reserves: 3 }),
   sqrt: candidate({ sqrt: true }),
   sqrt_ext_1000: candidate({ sqrt: true, extinction: 1000 }),
 };
@@ -223,7 +234,9 @@ function pairAgreement(values, goals) {
 function screen(options) {
   const config = loadConfig(path.join(ROOT, 'config.json'));
   const w = getOutcomeRewardSettings(config);
-  const gamma = Number(config.ai.training.recipe.gamma);
+  // --gamma screens another discount than the recipe's (what a critic with that gamma would see).
+  const gamma = options.gamma !== null ? Number(options.gamma) : Number(config.ai.training.recipe.gamma);
+  if (!(gamma > 0 && gamma <= 1)) throw new Error('--gamma must be in (0, 1]');
   const starts = options.starts.split(',').map(Number);
   const files = fs.readdirSync(options.session).filter((f) => /^signals_.*\.json\.gz$/.test(f)).sort();
   const data = files.map((f) => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(options.session, f)))));

@@ -234,6 +234,7 @@ function updateHouseStorage(state, config) {
   }
 
   const targets = (config.resources && config.resources.targets) || {};
+  const prestore = storageConfig.prestoreBelowTarget !== false;
   for (const resource of resources) {
     const target = getStockpileTarget(state, config, resource, targets);
     const maxCap = Math.max(0, Number(capacity[resource] || 0));
@@ -258,7 +259,9 @@ function updateHouseStorage(state, config) {
       const releaseAmount = Math.min(storedAmount, target - stock);
       storedAmount -= releaseAmount;
       state.stockpile[resource] = stock + releaseAmount;
-    } else if (stock < target && storedAmount < maxCap && stock > 0) {
+    } else if (prestore && stock < target && storedAmount < maxCap && stock > 0) {
+      // Pre-storing below target alternates with the release above on every tick (E64 ping-pong);
+      // `structures.house.storage.prestoreBelowTarget` false turns it off (measured in G0b).
       const storeAmount = Math.min(maxCap - storedAmount, target - stock, stock);
       storedAmount += storeAmount;
       state.stockpile[resource] = stock - storeAmount;

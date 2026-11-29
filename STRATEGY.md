@@ -161,6 +161,12 @@ Paired by seed. "Pop" = final population; "avoidable" = deaths excluding old age
 | E57 | 11-28 | Scenario tiers: three hard scenarios stand apart for the council, and they are where the champion gains least | Session `2026-11-28_tiers`, `challenge_probe` eval plan, 96 games x 8,000 ticks (8 per scenario, seeds 500,000+), council and c08. Council reward per tick: `compound_crisis` 0.124, `underrealm_late_gauntlet` 0.135, `full_sim` 0.137 (population 95), then a cluster at 0.159-0.166 (`ruins_focus`, `baseline`, `wildlife_raid`, `water_scarce`, `food_scarce`, `warrior_realism_pressure`), then `governance_pressure` 0.168, `underrealm_push` 0.181, `social_tension_pressure` 0.190; no extinction at 8k. c08 gain over the council: `full_sim` +0.008, `compound_crisis` +0.021 (the two smallest), 0.029-0.056 elsewhere (largest `wildlife_raid` +0.056, `food_scarce` +0.052). c08 avoidable deaths per game vs council: `ruins_focus` 43.0 vs 16.1, `baseline` 39.6 vs 12.9, `water_scarce` 32.8 vs 15.5, `underrealm_push` 25.9 vs 13.0; close elsewhere | Tiers by natural breaks of the council's reward: hard = `compound_crisis`, `underrealm_late_gauntlet`, `full_sim`; easy = `governance_pressure`, `underrealm_push`, `social_tension_pressure`; medium = the other six (`ai.evaluation.tiers`, report only). The champion's weak spots are the hard tier and, in the medium tier, a large colony bought with 2-3x the council's avoidable deaths: the hard tier joins the 20k horizon and the scenario focus targets the weakest scenarios (A5) |
 | E58 | 11-28 | New challenge set: on re-seeded fixed games the champion's edge halves, and on the mixed 20k games it beats the council in the standard world but loses in the hard scenarios | Session `2026-11-28_tiers`. Rotated screen (fixed games re-seeded from c08: 8k seed base 1,366,950), official gate c01 (2026-11-28 fresh) vs c08: 8k `rpp` -0.0026 (SE 0.0087, z -0.3; -0.0056 on the old fixed games), by tier easy +0.022, medium -0.026, hard +0.020; c08 vs council there about +0.030 against +0.0545 on the old fixed games. c08 vs council on the configured games: 8k by tier easy +0.061, medium +0.076, hard +0.006; mixed 20k (32 games, 17 standard + 15 hard): population 217 vs 160 (z 1.9), second-half +36 (z 1.9), `rpp` +0.002 (z 0.1), extinctions 5 vs 2, avoidable +9.3. Per scenario at 20k: standard `rpp` +0.041 (population 291 vs 178, extinctions 2 vs 2), `compound_crisis` -0.076 (65 vs 107, extinctions 2 of 5 vs 0, avoidable 83 vs 52), `underrealm_late_gauntlet` -0.059 (avoidable 110 vs 65, 1 extinction vs 0), `full_sim` +0.009 | The old fixed games flattered the champion about twofold, and the new screen judges challengers on equal terms (c01 is level with c08 there, better in the easy and hard tiers). The mixed 20k horizon shows what the standard-only one hid: the trained policies lose the long hard games (compound crises, late Underrealm) to the council, with more extinctions and avoidable deaths. That is the target of the `focus` cycles and of the 20k guards from now on |
 | E59 | 11-28 | The champion's 20k weak spots differ from its 8k ones; the long-game path runs end to end on real policies | Focus measurement (`train_recipe.js` smoke, strength 1, 48 eval-plan games x 20,000 ticks, seeds 400,001+, c08 and council; scenario bank `014cb8a7dd3d4228`, 857 snapshots over 19 scenarios, trainer `snapshots_by_scenario=1`): c08 gain over the council per scenario at 20k (4 games each) `social_tension_pressure` -0.051, `underrealm_late_gauntlet` -0.051, `warrior_realism_pressure` -0.045, `ruins_focus` -0.038, `baseline` -0.025, `compound_crisis` -0.005, `full_sim` +0.002 ... `water_scarce` +0.067; multipliers 2.0 / 2.0 / 1.87 / 1.73 / 1.45 / 1.03, others 1. Official A6 gate, c01 (2026-11-28 fresh) vs c08 on the champion's re-seeded games: 8k `rpp` -0.0026 (screen fails, not worse: long path opens), fixed mixed 20k `rpp` +0.0195 (SE 0.022, z 0.9; hard tier +0.034, standard +0.007), second-half +15, extinctions 6 vs 8 of 32, LCB -0.023: long path FAIL at its fixed 20k stage, no fresh games played (cost: council, c01 and c08 on 32 20k games, cached for the next challengers) | At 20k the champion trails the council in half of the eval scenarios, not only the hard tier (8k picked `full_sim` and `compound_crisis`): measuring the focus on 20k changes what it trains on. The long path behaves as designed on real games: c01, level at 8k and leaning better at 20k, reaches a 20k verdict and is refused only because its gain is not yet clear |
+| E60 | 11-28 | First `ai:train` run under A6: six cycles, no promotion; the long path filters cheaply and its fresh 20k stage refused a narrow fixed-game pass | Session `experiments/runs/2026-11-28_train5h` (5 h budget, patience 4, stopped by patience after 2.13 h at 18:58), all against c08 on its re-seeded fixed games. 8k `rpp` vs c08 per cycle: continue -0.0088 / -0.0339 / +0.0014 (0.72 h for 3), focus +0.0080 / -0.0139 (0.77 h for 2; multipliers `social_tension_pressure` and `underrealm_late_gauntlet` 2.0, `warrior_realism_pressure` 1.87), fresh -0.0159 (0.62 h). Four candidates were worse at 8k beyond 1 SE and stopped there (68-79 s, 192,000 planned ticks each). c02 focus: 8k +0.0080 (SE 0.0067, LCB -0.0052; avoidable 14.5 vs 20.8; easy tier +0.039), fixed mixed 20k +0.047 (SE 0.024, LCB +0.00003; second-half +45, extinctions 3 vs 8 of 32), fresh 20k -0.0144 (SE 0.015; second-half -12, extinctions 13 vs 10 of 48): long path FAIL at the fresh stage (cost 1,391 s, 2.75 M planned ticks). c06 continue: 8k +0.0014, fixed 20k +0.021 (SE 0.022, LCB -0.022; extinctions 4 vs 8 of 32): FAIL at the fixed 20k stage (461 s) | Runs of one recipe differ by more than the gate's standard error (continue spans 0.035 in 8k `rpp`, focus 0.022), so one run per kind cannot rank fresh, continue and focus. c08 is hard to beat with the current settings: 21 challengers since its promotion, none passed. The fixed 20k games flatter challengers against c08 (8 extinctions of 32 for c08 vs 2 for the council there), and a fixed-game pass at the edge of the bound did not survive fresh games: A4/A6 confirmation worked as intended |
+| E61 | 11-28 | D4 phases 0-1: every long-game extinction is a famine at the population peak, and heavier safety terms in the reward rank players against the long-run goal | Session `experiments/runs/2026-11-28_d4` (`reward_screen.js --record`, the 32 mixed 20k games, seeds 101+: 17 standard + 15 hard; recordings now carry per-decision growth and reserves lever values and per-game scenario, deaths by cause and peak). Second-half mean population / extinctions of 32: council 188 / 2, `gov:2` 138 / 3, E48 r3 198 / 5, c02 focus 204 / 4, c06 223 / 4, c08 225 / 5. Phase 0: extinct games lose 114-205 dwarves to starvation (surviving games 8-24) for every player, council included; a reserve crisis (food or water below 0.5 per dwarf for 300 ticks after tick 4,000) begins at the population peak in every extinct game and in 76-83% of the surviving ones, which then lose 43-57% of their population; extinction follows 6,800-10,100 ticks after onset. Policies hold the growth lever at u 0.91-0.96 before the crisis and 0.84-0.91 after, and lower the reserves lever during it (c08 0.78 -> 0.60); c08's extinctions: `compound_crisis` 2/5, `underrealm_late_gauntlet` 1/5, standard 2/17, peaking earlier than its survivors (tick 7,524 vs 12,019). Phase 1, 6 players, goal second-half population, gamma 0.999 (pair agreement / Kendall tau / discounted agreement from 0, 4, 8, 12k / 8k agreement): current reward (drawdown 1, extinction 2000) 0.854 / 0.60 / 0.885, 0.894, 0.863, 0.758 / 0.875, and it scores c08 level with the council (z -0.09) despite +37 dwarves; extinction 10,000 0.852 / 0.07; drawdown 2 0.798 / 0.07, drawdown 3 0.765 / -0.07; reserves weight 1 0.850 / 0.47, 3 0.825 / 0.33; lighter drawdown 0.5 0.890 / 0.87 / 0.856, 0.863, 0.894, 0.810 / 0.871; `life_2` 0.879 / 0.87. Gamma 0.9995 changes discounted agreement by at most 0.04 and nothing undiscounted | The long-game killer is the overshoot of the game's food capacity, shared by every player; trained policies reach higher peaks (350-370 vs 260) and so crash from higher. Stronger extinction, drawdown or reserve terms would teach the smaller council's play, which is worse on the long-run goal (they invert the player ranking), so no safety-heavier reward goes to training; the lighter drawdown ranks better undiscounted but no better from the starts a critic sees (mean discounted agreement 0.851 vs 0.850), so the reward stays. A longer gamma is not a lever. The policies see food autonomy and distance to peak but barely react at the crisis; the next measurements are on the boom itself (growth lever ceiling) and on the game's carrying capacity |
+| E62 | 11-28 | D4 phase 1b: a lower growth-lever ceiling neither tames the boom nor cuts extinctions; tighter growth leans better in the hard worlds and worse in the standard one | Session `experiments/runs/2026-11-28_d4/ceiling` (c08 on the same 32 mixed 20k games as E61, `--set ai.levers.definitions.growth.high` 0.45 and 0.35 instead of 0.6; default 0.25, so c08's u about 0.8 maps to 0.55 / 0.42 / 0.33 annual growth). Second-half population / extinctions / peak / starvation per game / avoidable / `rpp`: 0.6 224.5 / 5 / 351 / 32.3 / 67.5 / 0.165; 0.45 231.1 / 5 / 360 / 41.8 / 74.3 / 0.173; 0.35 223.6 / 4 / 323 / 22.2 / 49.2 / 0.172; council 187.8 / 2 / 260 / 16.1 / 58.2 / 0.163. Paired vs 0.6: 0.45 second-half +6.5 (SE 18.3), 0.35 -0.9 (SE 18.1), extinctions +0 and -1 of 32, `rpp` +0.008 / +0.007 (SE 0.021). By tier, 0.35 vs 0.6: hard (15 games) second-half +28.1 (SE 22.8, z 1.2), extinctions 1 vs 3, starvation -34.3 (z -1.6); standard (17) -26.5 (SE 26.5), extinctions 3 vs 2. c08's mean growth u per scenario: standard 0.80, `compound_crisis` 0.69, `underrealm_late_gauntlet` 0.77, `full_sim` 0.90 | The ceiling is not the brake: at 0.45 the peak does not move (births are limited by other gates first), and at 0.35 the overall outcome is level because what the hard worlds gain the standard world loses. The right growth depends on the world, which is a state-dependent choice for the policy (already slightly lower in `compound_crisis`), not a global cap. Not adopted; the lever range stays 0.1-0.6 |
+| E63 | 11-29 | D6 study: colonies keep breeding into empty stores, and the boom cohort then ages out; stricter birth rules help the council a little and cost the trained champion a lot | Session `experiments/runs/2026-11-28_d6` (council and c08 on the 32 mixed 20k games, 250-tick samples; `challenge_probe` samples now carry `children` and the food/water source ratio, output verified identical; its stock in/out flows include storage transfers and are not a production measure). Diagnosis: births concentrate in the 4,000 ticks before the peak (council 175, c08 227; 39-70 in the 4,000 after) and the population keeps growing 1,250-4,500 ticks after reserves fall below 0.25 per dwarf; children are 2% of the colony at the peak (adult at 150 ticks); in the 4,000 ticks after the peak survivors lose 55 (council) / 89 (c08) dwarves, mostly old age (113-153 deaths) with births held down by the reserve factor, and extinct games add 57-115 starvation deaths. Variants (`--set`, paired vs the current rules; second-half population / extinctions of 32 / starvation per game / `rpp`): council: `resourcePerCapita` 3 195 (+7.5, z 0.5) / 1 vs 2 / 7.8 vs 16.1 / 0.180 vs 0.163 (z 1.0; hard tier -11.3, z -1.9); `resourcePerCapita` 4 164 (-23.4, z -1.4) / 0 / 2.3 (z -1.9) / 0.168 (hard -33.9, z -2.1); `softCap` 450 200 (+13.1) / 2 / 17.5 / 0.165, avoidable +16.3 (z 1.5). c08: `resourcePerCapita` 3 189 (-34.5, z -2.3; standard -49.6, z -3.0) / 5 vs 5; `resourcePerCapita` 4 180 (-43.5, z -2.2) / 4, avoidable -27.5 (z -1.9); `softCap` 450 181 (-42.6, z -2.1; standard -97.6, z -5.6, hard +19.8) / 6, `rpp` -0.038 (z -1.9) | The boom-and-famine cycle is a lag in the birth rule: births follow stocks, so the colony overshoots into empty stores, and the boom cohort later ages out together while low reserves hold births down. Asking more reserve per dwarf before a birth (3 instead of 2) is the only variant that helps the council without shrinking it (fewer starvations and extinctions, `rpp` +0.016, none significant at 32 games); 4 trades population for safety; a lower soft cap stops births right at a trained colony's size and lets it age out (c08 standard -98). Every variant costs c08 30-45 dwarves with no fewer extinctions: the champion is tuned to the current rules, so a game change can only be judged after retraining. No game change adopted |
+| E64 | 11-29 | G0: production ledger built; real consumption is 1.2x (food) and 1.6x (drink) the theoretical need, per-dwarf supply falls as the colony grows, break-even comes before the peak, and house storage ping-pongs | `src/simulation/production_ledger.js` (game unchanged: `sim_fingerprint --ignore production` IDENTICAL, ledger on/off contract identical, books balance with no unnamed food inflow, `npm test` PASS). Measurement: 32 mixed 20k games (council, c08, session `experiments/runs/2026-11-29_g0`) and 8 standard council games with 250-tick book snapshots. (1) Sufficiency as built (one-year average, theoretical need) is above 1 at the reserve crisis (council 1.07, c08 1.06) and leads it by >= 1,000 ticks in 0/26 and 1/24 crisis games: the G0 pass criterion fails. (2) Actual eating / theoretical need: food 1.21, drink 1.58 (beer counted by relief): a whole unit is eaten at hunger 0.31 (relief 0.37) or thirst 0.22 (relief 0.40), and relief below zero is lost. Per dwarf per 1,000 ticks: food eaten 5.6, drink 4.6 with beer and 10.7 once beer runs out (brewing 1.22 -> 0.23 from growth to decline). (3) Food supply per dwarf per 1,000 ticks, growth / pre-peak / peak / decline: 9.2 / 7.3 / 6.0 / 6.3 (merchants 1.52 -> 0.02, camps 2.12 -> 0.61, fields 3.35 -> 2.08 with at most 14, terrain and pasture 2.1 -> 3.2); food uses 7.8 / 7.3 / 6.2 / 6.1: supply meets uses before the peak while the stock-driven birth rule still sees about one unit per dwarf in store. Drink at the peak: supply 8.8 vs eaten 8.8. (4) Honest variants (need = actual uses, windows 250-800 ticks) sit at 0.7-0.9 at the crisis but lead it by a median of 250-750 ticks with 4-7 of 8 games alarmed without a crisis within 4,000 ticks; marginal supply per extra dwarf falls below consumption per dwarf 4,000-10,000 ticks before every crisis and in every game. (5) House storage ping-pong: below target, `updateHouseStorage` stores (up to the whole stock) and releases on alternate ticks (`src/simulation/resources.js` 250-264), so stock-based rules and features read a stock that flickers by up to the full house capacity every other tick (+/- 10 units at 220 in store in a traced game), and gross storage flows reach 25-200 units per dwarf per 1,000 ticks | There is no sharp early warning to build a birth rule on: colonies live near break-even for thousands of ticks while external and capped sources stop scaling with population, and the squeeze is gradual. The theoretical-need formula (also behind the `foodAutonomy` and `waterAutonomy` features) understates real consumption by a fifth to a half, and the storage ping-pong adds noise to every stock signal. Before G1 the measurements must rest on real consumption, the storage defect must be understood (and fixed as a measured game change), and the analysis widened to the mixed set and c08 (8 standard council games so far for the books) |
+| E65 | 11-29 | G0b: the effective-relief need explains real eating, the house-storage ping-pong holds colonies back by 35-54 dwarves, and food capacity is labor on wild land plus capped fields, with external sources fading to 4-18% at the peak | Session `experiments/runs/2026-11-29_g0b` (council and c08 reference on the 32 mixed 20k games, 250-tick samples with ledger books and house stores; ledger need now population x decay x pace / min(relief, threshold), meals and beer converted by effective relief; game unchanged: fingerprint IDENTICAL, `npm test` PASS). (1) Eating per dwarf-tick / effective-relief need at pace 1: council food 1.11, drink 1.07; c08 1.12, 1.07 (the rest is the need-pace multiplier; with the pace, books match within 3%, E64 games). (2) `structures.house.storage.prestoreBelowTarget` false (new switch, default true = today), paired vs today: council second-half 187 -> 241 (+53.6, z 2.9), `rpp` +0.036 (z 2.0), avoidable +18.3 (z 1.6), extinctions 2 vs 2, starvation -1.8; c08 224 -> 259 (+35.3, z 1.6), `rpp` +0.034 (z 1.3), avoidable +13.0, extinctions 6 vs 5, starvation +11.3 (z 0.5); food moved into houses 73 -> 1 unit per dwarf per 1,000 ticks. (3) Food supply per dwarf per 1,000 ticks, growth -> peak, council standard: fixed (merchants, camps, events) 2.90 -> 0.68, capped (fields, wells) 3.90 -> 2.42, labor (wild land, pasture, hunts) 1.87 -> 2.97, total 8.67 -> 6.08 vs used 7.72 -> 6.28; fixed share at growth / peak: standard 33% / 11%, `compound_crisis` 46% / 18%, `underrealm_late_gauntlet` 40% / 10%, `full_sim` 23% / 17%; c08 leans more on labor (standard peak 4.30 of 6.32, fixed 4%). Peak populations (council / c08): standard 294 / 421, `compound_crisis` 154 / 175, gauntlet 319 / 377, `full_sim` 103 / 133; hard worlds use 8-11 food per dwarf per 1,000 ticks against 6-7 in the standard world (need pace). Drink supply runs about 5% above drinking in every phase | The storage ping-pong is a real defect with a large effect (a flickering stock throttles births and work): its fix belongs to game v2 (V0c) and changes the baseline every later number is compared with. The carrying capacity today is set by wild land worked by labor plus the 14-field cap, with merchants and camps a large share only while the colony is small: the v2 economy (fields by the map, herding, lodges, rare food trade) replaces exactly these parts. Eating without waste (V0b) lowers food use by about a sixth and drink by about a third, so v2 yields are calibrated on the effective-relief need. Calibration anchors for v2: peak per-dwarf supply 6-9 food per 1,000 ticks, peak sizes 100-420 depending on the world |
 | E21 | 11-25 | Evaluation speed is not the bottleneck | 24 games x 8,000 ticks: `eval_paired.py` 61 s, in-process JS 60 s; per worker ~270 ticks/s at late-game population (3.7 ms/tick) | Keep `eval_paired.py` as the reference evaluator; noise, not speed, limits decisions |
 
 E19, 24 games x 8,000 ticks (seed base 100000):
@@ -747,10 +753,215 @@ from a lack of compute.
   stop, cache folder and tiers excluded; registry rows before it show as another evaluation). The long
   path now judges its other 20k guards before playing the fresh 8k games, and `reward_screen` reuses a
   recording only for the same policy content.
+- First run under A6 (E60, 2026-11-28): six cycles in 2.13 h, stopped by patience, no promotion. The staged
+  long path cost little where it should (four candidates worse at 8k stopped after one 8k scorecard) and
+  played the 20k games for the two level ones; its fresh 20k stage refused c02, which had passed the fixed
+  20k bound by +0.00003. Run-to-run spread inside one kind exceeds the gate's standard error, so the kinds
+  are compared on the registry over several runs, not on one session.
 - Method rules kept with it: check "is it correct?" before "is it better?"; judge on the real
   objective, not the training reward; know the noise before deciding (E50); replicate before
   concluding; change one thing at a time; always compare with trivial strategies (council, fixed
   levers, `neglect`); fix the promotion rule before seeing the numbers.
+
+### G. Game v2: a colony that lives off its land, grounded demography, a wise council (D5, D6, D9, D11, D13, D14; decision 2026-11-29)
+Goal: replace the stock-driven birth rules that cause the boom-and-famine cycle (E61, E63) with
+rules grounded in what the colony produces, give dwarves a stable workforce, give the council and
+the trained policy the signals of their own means and of the environment, then reset training once
+on the new game and freeze it so models can grow steadily. Approved direction (2026-11-29): births
+follow production (the stock factor and the growth cap go), one reset with fresh training and a game
+freeze after it, the growth lever stays as a family policy. Extended the same day into one coherent
+release, game v2 (G1): a self-sufficient food economy on the map (farming with fertility and canals,
+herding with mountain pastures, hunting lodges on herd routes, preservation), climate years, health,
+families and age stages, castes with experience, techniques, outposts and ecology.
+- Facts the plan builds on (code survey 2026-11-29). Food enters from terrain tiles (`food`, `pasture`,
+  one unit per trip, then a 40-tick tile cooldown), fields (nodes of capacity 32, +5 every 35 ticks
+  times season, weather and irrigation; at most 14, built when the stock ratio falls below 0.6, so
+  farming investment reacts to stocks as well), hunting (seasonal herds, 2-3 units per hunt, 7% death
+  risk), merchants, camp caravans and world events; no natural food nodes at start. A dwarf eats
+  about 3.8 food and 5.6 water per 800-tick year, children as much as adults. Roles (`gatherer`,
+  `builder`, `manager`, `brewmaster`) are soft: any idle adult takes any job, a role change waits 200
+  ticks, there is no skill or experience. Elders work like adults. No state counter measures
+  production: `foodAutonomy` and `waterAutonomy` are stock divided by need, and the refinement
+  telemetry counts only plain gather trips outside state. Births: base chance x stock-per-capita factor
+  (2 units) x crowding (`softCap` 620) x morale x season x myths, a yearly growth budget
+  (`growthCap.maxAnnualGrowth` 0.25, lever 0.1-0.6), a home for the couple and a birth cost.
+- G0 Production ledger (measurement, no game change). `state.production`: units delivered to the
+  stockpile per resource and source (terrain, nodes, fields, hunts, trade and caravans, events;
+  conversions such as brewing kept apart), units consumed (meals, birth cost, decay), and per resource
+  a one-year exponential average of production and of need (population x steady consumption from the
+  need decay and relief values, as `foodAutonomy` computes it) giving sufficiency S = production / need.
+  Saved with the session graph (schema migration), shown as Colony Report rows and in `challenge_probe`
+  samples. Check: the game is unchanged (`sim_fingerprint` IDENTICAL with the new block ignored, `npm
+  test`). Measurement on the E63 games (council, c08): how long before the reserve crisis and the peak S
+  falls below 1. Pass: S < 1 leads the reserve crisis by at least 1,000 ticks in most games; if it does
+  not, production is not a better birth signal than stocks and G1 is redesigned before any code.
+- G0 status (E64): built; its pass criterion failed, so no birth rule was coded on it. G0b done (E65):
+  real consumption explained by effective relief, storage ping-pong worth 35-54 dwarves, food capacity per
+  world measured (the v2 calibration anchors).
+- G1 Game v2: one coherent release (decision 2026-11-29). The components below are designed together,
+  built on one branch in the order given, each with its own ledger/telemetry, contracts and a
+  diagnosis switch (switches exist to find faults, not to tune results), then judged together against
+  the current game with the criteria fixed in G1-M before any number is seen. The current game stays
+  reproducible from its commit and through the c08 reference (G4). Map, symbols, legend, Colony Report,
+  README and AGENTS change in the same release; old saves are not migrated (saves are pinned to the
+  engine build, `src/persistence.js`).
+  Calibration anchors measured today (E64, E65): a dwarf eats 3.8 food and 5.6 drink per 800-tick year at
+  nominal relief (4.6 and 8.8 with the unit waste), early food comes 25-45% from merchants and camps,
+  fields are capped at 14, per-dwarf food supply falls from 9.2 to 6.0 per 1,000 ticks between growth and
+  the peak, and the terrain already has `fertile` tiles (low ground near water) and `hill` tiles.
+  - V0 Foundations.
+    (a) Per-subsystem random streams: `src/session_random.js` derives one deterministic stream per named
+    subsystem (births, deaths, weather, climate, wildlife, raids, events, disease, jobs, ...) from the
+    game seed, so a different decision in one system no longer reshuffles every other one; this gives
+    paired evaluations common random numbers (D14: today per-seed correlation 0.0-0.44 at 20k) and
+    isolates new systems. (b) Eating without waste: a dwarf eats the fraction of a unit that brings the
+    need back to its target, so consumption equals need (today 21% food and 58% drink is lost to whole
+    units). (c) House storage without the ping-pong (`prestoreBelowTarget` false, E65). (d) Map layers
+    as flat typed arrays in state (fertility, irrigation, elevation kept from terrain generation, forest
+    density, herd-route weight, pasture capacity), updated on intervals (every season or on change, no
+    per-tick full scans). (e) A year counter in the season state. (f) The production ledger extended to
+    every new source and use (fields, farms, mountain pastures, lodges, preserved food, spoilage).
+  - V1 Agriculture on the map. A field is a single-tile structure on `fertile` or `plain` ground; no
+    count cap. Irrigation per tile: 1 within `agriculture.irrigation.naturalDistance` (3) tiles of a
+    river or lake, falling linearly to 0 at 6, raised by canals (V2). Seasonal cycle: sowing in spring
+    (work per field), growth in summer, harvest in autumn (yield = `harvestPerField` x fertility x
+    irrigation x climate (V6) x techniques (V10)), nothing in winter. Fertility per field tile in [0.2, 1]
+    (`fertile` starts at 1, `plain` at 0.7): each harvest lowers it by `fertility.usePerHarvest` (0.12),
+    a fallow season raises it by `fertility.fallowRecovery` (0.2); crop rotation (V10) halves the loss.
+    Calibration target: at full fertility one provider feeds 3-4 dwarves, so providers are 25-35% of
+    adults; the fertile land of a map supports 150-400 dwarves depending on the seed.
+  - V2 Irrigation canals. A canal is a line of tiles dug from a river or lake (work, stone and wood per
+    tile); each canal tile raises the irrigation of tiles within 2 by 0.5 (capped at 1), so plains far
+    from water become farmland. Condition decays by 0.1 per year and builders repair it; a broken canal
+    irrigates nothing. Canals are drawn on the map, so each seed shows where the colony reshaped its land.
+  - V3 Herding. Farms: a structure on `pasture` or `plain` grass with a grazing radius (3); its herd
+    yields food continuously in proportion to herd size, the herd grows towards the grazing capacity
+    and overgrazing lowers that capacity (recovering when relieved). Mountain pastures on `hill`
+    tiles: high capacity in summer only; herders take the herd up in spring and down in autumn
+    (transhumance); a herd left up in winter loses animals.
+  - V4 Hunting lodges and herd routes. At map creation 2-4 migration corridors are computed from the
+    terrain (least-cost paths across the map through plains and valleys, seeded); herds travel them in
+    spring and autumn. Each route keeps a wild stock: next season's herds = min(capacity, what hunting
+    left x `wildlife.regrowth` (1.3)). Lodges are permanent structures next to a route; while a herd passes
+    within 4 tiles their hunters take a share set by the hunting-intensity lever. Death risk per hunt =
+    0.07 x (1 - 0.7 x experience share) (decided 2026-11-29).
+  - V5 Food preservation and the seasons of food. Food becomes fresh food (spoils: `spoilage.fresh`
+    about 0.4% per tick, half gone within a season) and provisions (smoked meat, grain, cheese: 0.02%
+    per tick). Smokehouses and granaries turn fresh food into provisions with labor and a 10% loss, up to
+    the granary capacity; dwarves eat fresh food first. The meal resource is folded into provisions.
+    Lever: winter reserve target (months of need held as provisions). Harvests in autumn and nothing in
+    winter make this the central long-horizon decision.
+  - V6 Climate years. Each game draws a yearly climate index from a seeded AR(1) process (persistence
+    0.6) with rare droughts and harsh winters; it scales harvests, herd growth, pasture and water
+    yields. Short weather stays. At each new year the elders' omen (true next-year index plus noise)
+    enters the observation and the Colony Report, so foresight is possible but imperfect.
+  - V7 Health and disease. The unused `dwarf.state.health` becomes real: hunger, thirst and cold lower
+    it, food and rest restore it. Outbreaks start with a chance per season from crowding (dwarves per bed),
+    sanitation deficit and hunger share, spread among housemates and neighbours, stop sick dwarves from
+    working and kill the weakest (children, elders, the starving). Healers (a providers' or elders' duty)
+    and sanitation works (clean wells, latrines) lower the chance and the spread. Lever: health
+    investment. This makes overcrowding and fast booms costly in a natural way.
+  - V8 Demography and families. Age stages: child (0-600 ticks, 40% consumption, no work), apprentice
+    (600-1,000, 70%, half output in the caste), adult (fertile to 5,000), elder (from 5,200, 60% output,
+    mentor). Births follow production: a couple with a home conceives with base chance x prosperity x
+    health x season x myths, where prosperity is a ramp of the colony's honest sufficiency (supply per
+    dwarf against consumption per dwarf from the ledger, including provisions in store as months of
+    need) between `sLow` and `sHigh`, never zero (E52). The stock-per-capita factor, the growth budget and
+    the soft cap leave the birth chance. The family policy lever moves `sLow`/`sHigh`. A child tends to
+    take its parents' caste (60%) when the council's quota allows.
+  - V9 Castes and experience. Providers (farming, herding, hunting, preserving, wells), builders
+    (construction, canals, wood, stone, mines, crafts, brewing), guards (defense, expeditions, ruins,
+    Warrior League) and delvers (Underrealm). A caste is set at apprenticeship from the council's or the
+    policy's quota and kept for life. Experience lowers task ticks by up to 30% on a ramp that is fast in
+    the first two years (named ledger factor `experience`); elders keep their experience and speed the
+    apprentices of their caste by 50%. The levy replaces emergency gathering: below a critical food or
+    drink sufficiency other castes give a share of their time to essentials at half efficiency.
+  - V10 Knowledge and techniques. Practice in each line (farming, herding, hunting, preserving,
+    building, healing) and scholars (elders and a share of adults set by the research lever) accumulate
+    points; techniques unlock in sequence (crop rotation, irrigation works, smoking, selective breeding,
+    better tools, sanitation, herbal healing), each a capped named factor in the modifier ledger.
+  - V11 Expansion and outposts. Villages become real outposts: settlers (at least 8) found one in a
+    fertile valley at least 15 tiles from the centre with fields, farms or lodges of its own, linked by
+    roads; dwarves belong to a settlement, and food moves between settlements by haulers along roads
+    (travel time and a small loss). Lever: expansion (hold / found when land runs short). Outposts are
+    drawn on the map.
+  - V12 Ecology. A forest-density layer: logging lowers it, it regrows slowly (`ecology.forestRegrowth`),
+    cleared land shows on the map and can become plain; herd routes lose capacity when their habitat is
+    cleared. Lever: logging intensity.
+  - V13 Merchants and camps. Food and water stay tradable but rare and costly (offered on about one visit
+    in six at three times the price); camp caravans carry food only through such deals (decided 2026-11-29).
+  - V14 A living map (requested 2026-11-29). The map shows the colony's economy and daily life, not
+    decoration. Cleared: legacy echoes of past cycles (`src/render/world_legacy.js`, `*` sites remapped
+    from earlier cycles) leave the play map for the Chronicle and an optional overlay; interaction radii
+    and district rings (landmark districts `:`, story-focus emphasis, nemesis fronts) are drawn only in an
+    overlay mode, never by default; landmarks stop growing in area (today radius 0 -> 1 -> 2, up to 25
+    tiles each and up to 5 active): stages change the glyph and detail inside a footprint of at most 3x3,
+    with at most 3 landmarks active, and the temple follows the same cap. Land use by zones: a compact
+    village core (houses, crafts, granaries, landmarks), a farmland belt on fertile plains along rivers,
+    lakes and canals (houses and workshops may not take fertile tiles), pastures and hill pastures, lodges
+    along herd routes, outposts in far valleys. Shown instead: field states (sown, growing, ripe, fallow),
+    canals, farms with grazing animals, herds moving along their routes and up to the hills in summer,
+    lodges, outposts and their roads, cleared forest, and dwarves at seasonal work (sowing, harvesting,
+    herding, hauling provisions). Glyph review (requested 2026-11-29): every map symbol is re-assigned as
+    one system before the release: one glyph family per land use (crops, water works, herding, hunting,
+    buildings, settlements, wildlife, people), no two meanings sharing a glyph or a near-identical
+    colour, terrain kept quieter than activity, medium/high-contrast colours on dark consoles, and the
+    legend and legend pages (`src/render/legend.js`, `legend_panel.js`, `scripts/test_legend_panel.js`)
+    rewritten from the same table; what is on the map is what the economy does.
+  - Action space v3 (replaces G3's action part): family policy (growth), caste quota (providers,
+    guards, delvers; builders take the rest), winter reserve target, hunting intensity, logging
+    intensity, research share, health investment, infrastructure priority (canals, granaries,
+    sanitation), expansion and ventures (group levers). Job-weight heads go (E50).
+  - Observation v3 (replaces G3's observation part): honest food and drink sufficiency and trend, supply
+    per dwarf by source class, provisions in months of need, season and ticks to winter, climate omen,
+    mean field fertility, free fertile land within reach, irrigation coverage, herd-route stocks and
+    activity, pasture use, mean health and sick share, outbreak risk, caste shares and age profile,
+    apprentice and children shares, mean experience per caste and experience retiring within a year,
+    technique progress, outposts, forest density near settlements, plus the kept core (materials,
+    raids, Underrealm, events). Every feature and head c08 reads stays computable (G4).
+  - Council v2: rule-based play of the same levers from the same signals (caste quota from needs,
+    reserve target from season and omen, hunting below the regrowth rate, logging at the regrowth rate,
+    research 3%, health investment when crowding rises, canals when fertile land runs short, an outpost
+    when free fertile land falls below a threshold), so the default game and the reference opponent are
+    strong.
+  - G1-M Measurement and acceptance (fixed 2026-11-29, before any number). Per component: contracts
+    (determinism, RNG isolation per stream, balanced ledger books, finite values, save round trip), an
+    8k council sanity run and a timing check. Calibration on the council (8k eval plan, 48 games; mixed
+    20k, 32 fixed + 48 fresh games): providers 25-40% of adults; food from merchants and camps below 15%;
+    8k population within 0.7-1.5x today's council; carrying capacity varies across seeds (coefficient of
+    variation of the 20k second-half population >= 0.2). Acceptance of v2 against today's game: council
+    20k extinctions not higher and starvation lower; population drawdown lower; skill headroom wider or
+    equal (the council's lead over `neglect` and random in `rpp` and second-half population, measured on
+    both games); paired SE of 20k outcomes lower than today (per-subsystem streams); headless tick time
+    at most 1.3x today; `npm test`, scenario validation and save continuity green. Reward screen on v2
+    before training (does the outcome reward rank players by second-half population?). Map: no legacy
+    echo or radius drawn by default, landmark footprints at most 9 tiles, every glyph unique and in the
+    legend, a visual review of 3 seeds at
+    8k and 20k ticks on the standard terminal size.
+- G3 Observation and action v3 wiring (fresh training only): the v3 features and heads of G1 in the
+  shared `observation_layout.js`, `ai_server.js` and `python/v2/env.py`, S1 parity check, trainer tests;
+  the council v2 plays the same levers.
+- G4 Reset and freeze. c08 is kept as a fixed reference in `models/reference/c08_old_game/` (tracked,
+  with `reference.json`: hash, date, scores), never a champion again; `models/policy_best.*` is removed, so the loop
+  judges fresh runs against the council (supported: no champion means fresh cycles judged vs the
+  council). Registry rows before the reset become another evaluation (new sources digest). Breakthrough
+  test, three views: (1) every new champion is scored against the c08 reference on the same games
+  (`scorecard.js --against models/reference/c08_old_game/policy.json`); G3 therefore keeps every feature
+  and head c08 reads computable (removed from the default list only), so the old model can still play
+  the new game; (2) since c08 plays rules it never learned, the fair comparison is also relative and
+  absolute: the new champion's lead over the new council against c08's lead over the old council, and
+  long-game outcomes (extinctions, second-half population, starvation) of each in its own game;
+  (3) learning speed: lead over the council per training hour and per promotion. Before
+  training: reward screen on the new game (does the outcome reward still rank players by second-half
+  population?), new snapshot bank. Campaign: 4 fresh replicates of the base recipe judged against the
+  council; the best that passes the gate becomes the champion; then `ai:train` nights with continue,
+  focus and fresh cycles. Freeze: no game, observation or action change until the loop has stopped by
+  patience twice in a row; game ideas wait in this section as parked items.
+- G5 Skill growth. `ai:status` tracks the champion's lead over the council at each promotion (fixed and
+  fresh games, per tier); the target is a lead that grows with every promotion. A plateau triggers
+  focus or curriculum changes, not game changes.
+- Order: G0 and G0b (measurement) -> G1 built on one branch in component order V0-V13, then action and
+  observation v3, council v2, calibration and G1-M acceptance -> G3 wiring -> G4 reset and freeze -> G5.
 
 ### S5. Two-level policy and chained improvement (D3, D4)
 - Cadence, snapshot starts and the 20,000-tick gate moved into S4 (S4c, S4d, S4f); what stays here
@@ -943,7 +1154,16 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-11-28 | E57, E58, A5 | Heterogeneous challenge set adopted: per-scenario and per-tier breakdowns (tiers from the council's 8k reward), a 20k horizon mixing the standard game with the hard tier, fixed games re-seeded from the champion, and `focus` cycles (training weights shifted toward the champion's weakest scenarios, strength 1) added to the loop; registry rows before it are not comparable (new evaluation digest) |
 | 2026-11-28 | A5 fixes | Review fixes before the first focus cycle: focus runs draw snapshot starts per scenario from a scenario bank, focus weakness measured at 20k, patience compares one protocol only, both short tests before any 20k game, reward screen on the guard horizon; finding: snapshot starts of every run so far were scenario-free |
 | 2026-11-28 | A6 | Long-game promotion path adopted (clear 20k gain, not worse at 8k, confirmed on fresh games, guards over all games); the loop runs one fresh cycle in five; scorecards record their cost |
-| next | A4, D4 | `ai:train` nights under the confirmed gate and the A5 challenge set (fresh, continue and focus cycles compared on the registry); the long game is the weakness to attack: on new 20k games trained policies die out 10-11 times in 48 vs 4 for the council (E56) and lose the hard scenarios at 20k (E58), so D4 knobs (extinction weight, growth lever ceiling, episode length) become loop experiments judged by the confirmed gate |
+| 2026-11-28 | E60 | First A6 run: no promotion in six cycles (c08 unbeaten by 21 challengers); the long path and fresh confirmation behave as designed (cheap 8k stops, a narrow fixed 20k pass refused on fresh games); same-kind runs vary more than the gate's SE, so fresh/continue/focus are ranked only over several sessions |
+| 2026-11-28 | E61 | D4 reward knobs not trained: heavier extinction, drawdown and reserve weights rank players against the second-half population goal, and a longer gamma changes nothing measurable; the reward stays (drawdown 1, extinction 2000, gamma 0.999). Extinctions are famines at the population peak for every player; the boom (growth lever pinned high) and the game's carrying capacity are the next D4 measurements |
+| 2026-11-28 | E62 | Growth-lever ceiling not lowered: 0.45 and 0.35 leave the long-game outcome level overall (hard worlds lean better, the standard world worse); D4's cheap knobs (reward weights, gamma, growth cap) are exhausted, and the overshoot-and-famine cycle every player shares (council included) points at the game's carrying capacity (D6) |
+| 2026-11-29 | E63 | D6: no birth-rule change adopted. The long-game cycle is births following stocks (overshoot, famine, aging-out of the boom cohort); `resourcePerCapita` 3 is the one candidate that helps the council (fewer starvations and extinctions at equal population, not significant at 32 games) but costs the current champion 35 dwarves, so it can only be judged with a policy retrained under it |
+| 2026-11-29 | G | Added to the plan: age stages (longer childhood, cheaper children, apprentices) in G1; experience as less fatigue with a cap, apprenticeship and elder mentors in G2; the matching signals in G3. Direction adopted: births follow production (stock factor and growth cap leave the birth chance), one reset with fresh training followed by a game freeze, the growth lever stays as a family policy; castes are evaluated as step G2; plan G0-G5 |
+| 2026-11-29 | E64 | G0 built (ledger, Colony Report rows, probe samples, fingerprint `--ignore`); its pass criterion fails (no >= 1,000-tick lead), so G1 is not coded yet: the analysis first moves to real consumption, the house-storage ping-pong and a wider game set; c08 kept as a fixed reference in `models/reference/c08_old_game/` |
+| 2026-11-29 | G1a | Direction added: a self-sufficient colony where farming (no count cap, fields on plains by rivers and lakes, fertility and fallow), herding (permanent farms, summer mountain pastures) and hunting (permanent lodges on persistent herd routes, herds that regrow) are the primary food sources and merchants and camps a complement; designed after the G0b capacity measurement. Decided: food and water rare and costly in trade (not removed), fertility and fallow from the start, hunting risk reduced by experience |
+| 2026-11-29 | G1 | Game v2 designed as one release (V0-V13: per-subsystem random streams, eating without waste, storage fix, map layers; farming with fertility and canals, herding with mountain pastures, hunting lodges on herd routes, preservation, climate years, health, age stages and families, castes with experience, techniques, outposts, ecology, rare and costly food trade, a living map without legacy echoes, default radii or oversized landmarks), action and observation v3, council v2, acceptance criteria G1-M fixed before any number; design approved by the user the same day, implementation starts after the G0b measurements |
+| 2026-11-29 | E65 | G0b done: ledger need uses effective relief; the house-storage pre-store switch is added (default unchanged) and its removal goes into v2 V0c; v2 calibration anchors fixed from the measured food capacity per world |
+| next | G1 V0 | Game v2 implementation starts with the foundations: per-subsystem random streams, eating without waste, storage fix, map layers, year counter, ledger extension |
 
 ### Scorecard v1 (S0, session `experiments/runs/2026-11-24_s0`, commit a5e3998, git-ignored)
 

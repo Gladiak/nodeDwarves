@@ -41,6 +41,7 @@ const { completeLandmarkStageBuild } = require('./landmarks');
 const { buildPlaceLocation, resolvePlace } = require('../place_identity');
 const { recordGatherCompletion, recordConstructionCompletion } = require('../telemetry/refinement');
 const { resolveLegacyEffects } = require('./legacy_effects');
+const { recordWorkFlow } = require('./production_ledger');
 const { getCostGuardedRoadConfig, isRoadTravelCell, isProtectedRoadGather } = require('./road_routing');
 
 // Process the dwarf's per-tick action (panic, job, or idle).
@@ -446,8 +447,11 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
         return;
       }
       consumeInputs(state.stockpile, inputs);
+      recordWorkFlow(state, 'food', 'brewing', -cost);
     }
+    const beerBefore = Number(state.stockpile.beer || 0);
     applyOutputs(state.stockpile, output, state, config);
+    recordWorkFlow(state, 'beer', 'brewing', Number(state.stockpile.beer || 0) - beerBefore);
     return;
   }
 
@@ -712,6 +716,7 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     if (actual > 0) {
       herd.remaining = Math.max(0, Number(herd.remaining || 0) - actual);
       state.stockpile.food = Number(state.stockpile.food || 0) + actual;
+      recordWorkFlow(state, 'food', 'hunt', actual);
     }
     removeJob(state, job.id);
     dwarf.job = null;
@@ -730,13 +735,16 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
   ) {
     amount *= 1 - gatherPenalty;
   }
+  let gatherSource = targetNode ? (targetNode.source === 'field' ? 'field' : 'node') : 'terrain';
   if (!targetNode && job.resource === 'food') {
     const terrainType = getTerrainTypeAt(state, targetX, targetY);
     if (terrainType === 'pasture') {
       amount = consumePastureStock(state, targetX, targetY, amount);
+      gatherSource = 'pasture';
     }
   }
   state.stockpile[job.resource] = Number(state.stockpile[job.resource] || 0) + amount;
+  recordWorkFlow(state, job.resource, gatherSource, amount);
   recordGatherCompletion(state, job.resource, amount);
   if (targetNode) {
     const resourceConfig = config.resources || {};

@@ -82,7 +82,7 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
 - 📚 Political sagas follow one bounded arc through local rituals to their witnessed outcome.
 - 🌤️ In-map Ops Snapshot shows a live weather token (`Wx:*`, e.g. `Clear`, `Rain`, `Storm`) for at-a-glance climate context.
 - 📊 In-game Colony Report (`h`): a GOOD / WATCH / BAD health check where every line says in plain words what it means, a "needs attention" list, Economy, People and Frontier pages, plus a Technical page for AI and Story Director internals.
-- 🔬 The Economy page explains what drives the colony right now: food yield x0.44 because of winter, need pace x1.07 because of schism... every economic multiplier has a name and a ceiling.
+- 🔬 The Economy page explains what drives the colony right now: food yield x0.44 because of winter, need pace x1.07 because of schism... every economic multiplier has a name and a ceiling. It also shows whether last year's food and drink output covers what the colony eats, and where it came from (fields, wild land, hunts, camps...).
 - 🤖 Deterministic PPO training in Python with JS runtime inference: one recipe, one command, one run
   folder; the policy steers job weights and five strategic levers (growth, reserves, builders,
   Underrealm share, ventures) from a lean ~80-signal colony observation.

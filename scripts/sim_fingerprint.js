@@ -10,6 +10,8 @@
 //   node scripts/sim_fingerprint.js --save debug/sim_fingerprint.json      # before a change
 //   node scripts/sim_fingerprint.js --compare debug/sim_fingerprint.json   # after: exit 1 on any difference
 //   [--seeds 101,202,303,404] [--checkpoints 1000,4000,8000]
+//   [--ignore production,...]   top-level state keys left out of the hash: a pure measurement block
+//                               (write-only, never read by the game) may be added without changing the game
 
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +25,7 @@ const { stepState } = require(path.join(ROOT, 'src', 'simulation'));
 
 // Parse --key value options.
 function parseArgs(argv) {
-  const options = { seeds: '101,202,303,404', checkpoints: '1000,4000,8000', save: null, compare: null };
+  const options = { seeds: '101,202,303,404', checkpoints: '1000,4000,8000', save: null, compare: null, ignore: '' };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i].replace(/^--/, '');
     if (!(key in options)) throw new Error(`Unknown option ${argv[i]}`);
@@ -31,6 +33,7 @@ function parseArgs(argv) {
   }
   options.seeds = options.seeds.split(',').map(Number);
   options.checkpoints = options.checkpoints.split(',').map(Number).sort((a, b) => a - b);
+  options.ignore = options.ignore.split(',').map((key) => key.trim()).filter(Boolean);
   return options;
 }
 
@@ -109,7 +112,7 @@ function hashValue(root, opaque) {
 }
 
 // Play one seeded game and fingerprint it at each checkpoint.
-function fingerprintGame(seed, checkpoints) {
+function fingerprintGame(seed, checkpoints, ignore = []) {
   const config = loadConfig();
   config.display.terrain = { ...(config.display.terrain || {}), seed };
   const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
@@ -123,7 +126,8 @@ function fingerprintGame(seed, checkpoints) {
     for (const checkpoint of checkpoints) {
       for (; tick < checkpoint; tick += 1) stepState(state, config, runtime, null);
       const probe = Math.random();
-      marks.push({ tick: checkpoint, population: state.dwarves.length, state: hashValue(state, opaque), rng: probe });
+      const hashed = ignore.length ? Object.fromEntries(Object.entries(state).filter(([key]) => !ignore.includes(key))) : state;
+      marks.push({ tick: checkpoint, population: state.dwarves.length, state: hashValue(hashed, opaque), rng: probe });
     }
     return { seed, marks };
   } finally {
@@ -134,8 +138,8 @@ function fingerprintGame(seed, checkpoints) {
 function main() {
   const options = parseArgs(process.argv.slice(2));
   const started = Date.now();
-  const games = options.seeds.map((seed) => fingerprintGame(seed, options.checkpoints));
-  const report = { seeds: options.seeds, checkpoints: options.checkpoints, games };
+  const games = options.seeds.map((seed) => fingerprintGame(seed, options.checkpoints, options.ignore));
+  const report = { seeds: options.seeds, checkpoints: options.checkpoints, ignore: options.ignore, games };
   for (const game of games) {
     console.log(`seed ${game.seed}: ${game.marks.map((m) => `t${m.tick} pop=${m.population} ${m.state} rng=${m.rng.toFixed(9)}`).join('  ')}`);
   }
@@ -147,8 +151,9 @@ function main() {
   if (options.compare) {
     const reference = JSON.parse(fs.readFileSync(path.resolve(options.compare), 'utf8'));
     if (JSON.stringify(reference.seeds) !== JSON.stringify(report.seeds)
-      || JSON.stringify(reference.checkpoints) !== JSON.stringify(report.checkpoints)) {
-      console.error('[fingerprint] reference uses other seeds or checkpoints');
+      || JSON.stringify(reference.checkpoints) !== JSON.stringify(report.checkpoints)
+      || JSON.stringify(reference.ignore || []) !== JSON.stringify(report.ignore)) {
+      console.error('[fingerprint] reference uses other seeds, checkpoints or ignored keys');
       process.exit(2);
     }
     const differences = [];

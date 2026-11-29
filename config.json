@@ -440,7 +440,9 @@
         "population_decline_watch": 0.03,
         "population_decline_bad": 0.1,
         "conflict_watch": 0.3,
-        "conflict_bad": 0.5
+        "conflict_bad": 0.5,
+        "sufficiency_watch": 1.05,
+        "sufficiency_bad": 0.95
       }
     },
     "warrior_panel": {
@@ -3808,6 +3810,16 @@
       "stone": 10
     },
     "removeDepletedNodes": false,
+    "productionLedger": {
+      "enabled": true,
+      "windowTicks": 0,
+      "resources": [
+        "food",
+        "water",
+        "beer",
+        "meal"
+      ]
+    },
     "nodeRegen": {
       "enabled": true,
       "intervalTicks": 35,
@@ -3833,6 +3845,7 @@
       "storage": {
         "enabled": true,
         "resources": ["food", "water"],
+        "prestoreBelowTarget": true,
         "capacityPerLevel": {
           "1": 2,
           "2": 3,

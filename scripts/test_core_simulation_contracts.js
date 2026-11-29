@@ -24,6 +24,8 @@ const { buildObservationPlan } = require('../src/ai/observation_layout');
 const policyModule = require('../src/ai/policy');
 const { createRefinementTracker, trackRefinementTick, getRefinementReport,
   summarizeRefinementReports } = require('../src/telemetry/refinement');
+const { getProductionSummary } = require('../src/simulation/production_ledger');
+const { buildColonyReport } = require('../src/telemetry/colony_report');
 
 const runtime = { gridWidth: 60, gridHeight: 30, playableArea: 1800,
   terminalWidth: 60, terminalHeight: 30, frameEnabled: false };
@@ -701,6 +703,41 @@ test('metric counters survive in-place cycle resets without entering save state'
   assert.equal(report.narrative.retiredEvents, retiredEvents);
   assert.equal(report.narrative.retired + state.story.sagas.order.length, report.narrative.opened);
   assert(!JSON.stringify(state).includes('completedBirths'));
+});
+
+test('production ledger balances its books and never changes the game (G0)', (config) => {
+  const run = (enabled) => seeded(303, () => {
+    const local = clone(config);
+    local.resources.productionLedger.enabled = enabled;
+    const state = createInitialState(local, runtime);
+    const start = { ...state.stockpile };
+    for (let tick = 0; tick < 600; tick += 1) stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    return { state, start, endpoint: core(state), observation: buildObservation(state, local), random: Math.random() };
+  });
+  const on = run(true); const off = run(false);
+  assert.deepEqual(on.endpoint, off.endpoint);
+  assert.deepEqual(on.observation, off.observation);
+  assert.equal(on.random, off.random);
+  assert.equal(off.state.production, undefined);
+  const ledger = on.state.production;
+  for (const resource of config.resources.productionLedger.resources) {
+    const sum = (record) => Object.values(record[resource] || {}).reduce((a, b) => a + b, 0);
+    const booked = sum(ledger.totals.produced) - sum(ledger.totals.used);
+    const actual = Number(on.state.stockpile[resource] || 0) - Number(on.start[resource] || 0);
+    assert(Math.abs(booked - actual) < 1e-6, `${resource}: booked ${booked} vs stock change ${actual}`);
+  }
+  assert.equal(ledger.totals.produced.food.other, undefined, 'every food inflow has a named source');
+  assert(ledger.totals.used.food.eating > 0 && ledger.totals.used.water.eating > 0);
+  const pop = on.state.dwarves.length;
+  const pace = on.state.modifierLedger.needDecay.colony.bounded;
+  assert(Math.abs(ledger.needPerTick.food - pop * config.needs.decayPerTick.hunger * pace
+    / Math.min(config.consumption.rawFoodRelief, config.consumption.hungerThreshold)) < 1e-12);
+  const summary = getProductionSummary(on.state);
+  assert(summary.sufficiency.food > 0 && summary.sufficiency.water > 0);
+  finite(ledger, 'production');
+  assert.deepEqual(clone(ledger), ledger, 'ledger survives a JSON save');
+  const economy = buildColonyReport('economy', on.state, config);
+  assert(JSON.stringify(economy).includes('Food output'), 'Colony Report shows the production rows');
 });
 
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

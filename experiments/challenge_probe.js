@@ -212,10 +212,13 @@ function laborMix(state, config) {
 }
 
 // Per-decision signal row for experiments/reward_screen.js (read-only, no RNG): the outcome-reward
-// signals plus the age structure, so alternative rewards can be replayed offline.
+// signals plus the age structure, so alternative rewards can be replayed offline, and the growth and
+// reserves lever values (u in [0, 1]) of the action in force, -1 when the player sets no lever.
 const SIGNAL_FIELDS = ['tick', 'pop', 'avoidableDeaths', 'distressShare', 'reserve', 'depth', 'landmarkStages',
-  'prestige', 'lifeAhead', 'fertile', 'elders', 'cycle', 'peak'];
-function signalRow(tick, signals, state, config) {
+  'prestige', 'lifeAhead', 'fertile', 'elders', 'cycle', 'peak', 'growthLever', 'reservesLever'];
+function signalRow(tick, signals, state, config, action = null) {
+  const levers = (action && action.levers) || {};
+  const lever = (name) => (Number.isFinite(Number(levers[name])) ? +Number(levers[name]).toFixed(3) : -1);
   const aging = (config.population && config.population.aging) || {};
   const maxAge = Number(aging.maxAge || Infinity);
   const adultAge = Number(aging.adultAge || 0);
@@ -232,7 +235,7 @@ function signalRow(tick, signals, state, config) {
   }
   return [tick, signals.population, signals.avoidableDeaths, signals.distressShare, signals.reserve,
     signals.depth, signals.landmarkStages, signals.prestige, +lifeAhead.toFixed(3), fertile, elders,
-    Number((state.cycleStats && state.cycleStats.count) || 0), signals.peak];
+    Number((state.cycleStats && state.cycleStats.count) || 0), signals.peak, lever('growth'), lever('reserves')];
 }
 
 // Run one episode and return its sampled trajectory.
@@ -242,6 +245,7 @@ function runEpisode(task, options) {
   const { createInitialState } = require(path.join(ROOT, 'src', 'state'));
   const { stepState } = require(path.join(ROOT, 'src', 'simulation'));
   const { computeOutcomeSignals, computeOutcomeReward } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
+  const { getResourceNodeRatio } = require(path.join(ROOT, 'src', 'simulation', 'resources'));
   const { loadPolicy, selectAction } = require(path.join(ROOT, 'src', 'ai', 'policy'));
   const policy = task.player.startsWith('policy:') ? loadPolicy(path.resolve(ROOT, task.player.slice(7))) : null;
   if (task.player.startsWith('policy:') && !policy) throw new Error(`cannot load ${task.player}`);
@@ -325,7 +329,7 @@ function runEpisode(task, options) {
         const step = computeOutcomeReward(signals, next, config);
         reward.total += step.total;
         for (const [key, value] of Object.entries(step.terms)) reward.terms[key] = (reward.terms[key] || 0) + value;
-        if (signalRows) signalRows.push(signalRow(tick, next, state, config));
+        if (signalRows) signalRows.push(signalRow(tick, next, state, config, action));
         progress.maxDepth = Math.max(progress.maxDepth, next.depth);
         progress.landmarkStages += gain(next.landmarkStages, signals.landmarkStages);
         progress.prestige += gain(next.prestige, signals.prestige);
@@ -345,7 +349,18 @@ function runEpisode(task, options) {
         const pick = (quantity, key) => (ledger[quantity] && ledger[quantity][key] ? ledger[quantity][key].multiplier : null);
         const modifiers = { gatherFood: pick('gatherYield', 'food'), gatherWater: pick('gatherYield', 'water'),
           needDecay: pick('needDecay', 'colony'), birthChance: pick('birthChance', 'colony') };
-        samples.push({ tick, pop, modifiers, resources: window, labor: laborMix(state, config),
+        // Food/water source ratio (nodes and terrain, as the simulation sees it) and children (not yet
+        // working), read-only, to tell a labor limit from a capacity limit.
+        const nodeRatio = { food: getResourceNodeRatio(state, 'food'), water: getResourceNodeRatio(state, 'water') };
+        const adultAge = Number((config.population && config.population.aging && config.population.aging.adultAge) || 0);
+        const children = (state.dwarves || []).filter((d) => Number(d.ageTicks || 0) < adultAge).length;
+        const production = state.production || null;
+        const sufficiency = production ? { food: production.sufficiency.food, water: production.sufficiency.water } : null;
+        // Cumulative ledger books (food, water, beer) and the stock held in houses, for flow analyses.
+        const bookSide = (side) => Object.fromEntries(['food', 'water', 'beer'].map((r) => [r, { ...((production && production.totals[side][r]) || {}) }]));
+        const books = production ? { produced: bookSide('produced'), used: bookSide('used'),
+          houses: { ...((state.houseStorage && state.houseStorage.stored) || {}) } } : null;
+        samples.push({ tick, pop, children, nodeRatio, sufficiency, books, modifiers, resources: window, labor: laborMix(state, config),
           deaths: { ...deaths }, births });
       }
       if (pop === 0) break;

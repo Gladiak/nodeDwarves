@@ -13,6 +13,7 @@ const { getSchismStatus } = require('../simulation/schism');
 const { getSocialDramaStatus } = require('../simulation/social_drama');
 const { getEpicConflictStatus } = require('../simulation/epic_conflicts');
 const { getLandmarkStatus } = require('../simulation/landmarks');
+const { getProductionSummary } = require('../simulation/production_ledger');
 
 const STATUS_GOOD = 'good';
 const STATUS_WATCH = 'watch';
@@ -37,6 +38,8 @@ const DEFAULT_THRESHOLDS = {
   population_decline_bad: 0.1,
   conflict_watch: 0.3,
   conflict_bad: 0.5,
+  sufficiency_watch: 1.05,
+  sufficiency_bad: 0.95,
 };
 const MAX_ATTENTION_ITEMS = 5;
 const CRITICAL_STOCK_EFFECTS = {
@@ -77,6 +80,7 @@ function resolveReportThresholds(config, alertConfig) {
   resolved.morale_watch = Math.max(resolved.morale_bad, resolved.morale_watch);
   resolved.housing_watch_ratio = Math.max(resolved.housing_bad_ratio, resolved.housing_watch_ratio);
   resolved.conflict_bad = Math.max(resolved.conflict_watch, resolved.conflict_bad);
+  resolved.sufficiency_watch = Math.max(resolved.sufficiency_bad, resolved.sufficiency_watch);
   return resolved;
 }
 
@@ -319,6 +323,7 @@ function collectColonyFacts(state, config, context = {}) {
       waterYield: describeModifiers(safeState, 'gatherYield', 'water'),
       needPace: describeModifiers(safeState, 'needDecay', 'colony'),
     },
+    production: getProductionSummary(safeState),
     housingEnabled,
     beds,
     workforce: collectWorkforce(dwarves),
@@ -477,6 +482,32 @@ function assessStock(stock, facts, config, essential) {
     return { label: stock.label, status: STATUS_GOOD, value, note: withTrend('Close to target;') };
   }
   return { label: stock.label, status: STATUS_GOOD, value, note: withTrend('Comfortable buffer;') };
+}
+
+const SOURCE_LABELS = {
+  field: 'fields', terrain: 'wild land', pasture: 'pastures', node: 'wells and nodes', hunt: 'hunts',
+  merchant: 'merchants', camps: 'camps', events: 'events', brewing: 'breweries', work: 'other work',
+};
+
+// Production against need (STRATEGY.md G0): sufficiency over the last year and the main sources.
+function assessProduction(facts, resource, label, effect) {
+  const production = facts.production;
+  if (!production) {
+    return null;
+  }
+  const t = facts.thresholds;
+  const ratio = Number(production.sufficiency[resource] || 0);
+  const sources = Object.entries(production.sources[resource] || {})
+    .sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([kind, share]) => `${SOURCE_LABELS[kind] || kind} ${pct(share)}`);
+  const from = sources.length > 0 ? ` Mostly ${sources.join(', ')}.` : '';
+  if (ratio < t.sufficiency_bad) {
+    return { label, status: STATUS_BAD, value: `${pct(ratio)} of need`, note: `Producing less than the colony needs: ${effect}.${from}` };
+  }
+  if (ratio < t.sufficiency_watch) {
+    return { label, status: STATUS_WATCH, value: `${pct(ratio)} of need`, note: `Barely covers the colony; little room for more mouths.${from}` };
+  }
+  return { label, status: STATUS_GOOD, value: `${pct(ratio)} of need`, note: `Production covers the colony with room to grow.${from}` };
 }
 
 // Evaluate average morale.
@@ -792,6 +823,13 @@ function buildEconomyPage(facts, config) {
     intro: '100% = the stock the colony aims to keep.',
     rows: ESSENTIAL_RESOURCES.map((id) => ({ ...assessStock(facts.stocks[id], facts, config, true), bar: facts.stocks[id].ratio })),
   });
+  const productionRows = [
+    assessProduction(facts, 'food', 'Food output', 'stores will run down'),
+    assessProduction(facts, 'water', 'Drink output', 'stores will run down'),
+  ].filter(Boolean);
+  if (productionRows.length > 0) {
+    blocks.push({ title: 'Production', intro: 'Last year of food and drink brought in vs what the colony eats.', rows: productionRows });
+  }
   const modifierRows = [
     describeModifierRow('Food yield', facts.modifiers.foodYield, 'Per gathering trip'),
     describeModifierRow('Water yield', facts.modifiers.waterYield, 'Per gathering trip'),

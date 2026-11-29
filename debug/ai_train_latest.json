@@ -1,22 +1,125 @@
 {
-  "session": "experiments/runs/2026-11-28_train6h",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-11-28_train6h",
-  "pid": 57797,
-  "status": "interrupted",
-  "stopReason": "stopped by a signal",
-  "startedAt": "2026-11-28T14:41:10.267Z",
+  "session": "experiments/runs/2026-11-28_train5h",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-11-28_train5h",
+  "pid": 75062,
+  "status": "finished",
+  "stopReason": "patience: 4 cycles in a row without a promotion or a better 8k lower bound",
+  "startedAt": "2026-11-28T15:50:26.666Z",
   "resumedAt": null,
-  "hours": 6,
+  "hours": 5,
   "patience": 4,
   "cycle": [
-    "fresh",
     "continue",
-    "focus"
+    "focus",
+    "continue",
+    "focus",
+    "fresh"
   ],
-  "cycles": [],
-  "stale": 0,
+  "cycles": [
+    {
+      "cycle": 1,
+      "kind": "continue",
+      "rep": 122,
+      "dir": "experiments/runs/2026-11-28_train5h/c01_continue",
+      "startedAt": "2026-11-28T15:51:26.904Z",
+      "verdict": "fail",
+      "lowerBound": -0.02482,
+      "progress": false,
+      "rppVsAgainst": -0.00876,
+      "reasons": [
+        "no clear gain at 8k (reward per tick -0.0088, needs +0.005)",
+        "20k not played: the 8k test failed first",
+        "long-game path: 8k rpp worse beyond 1 SE on the fixed games"
+      ],
+      "hours": 0.223
+    },
+    {
+      "cycle": 2,
+      "kind": "focus",
+      "rep": 123,
+      "dir": "experiments/runs/2026-11-28_train5h/c02_focus",
+      "startedAt": "2026-11-28T16:04:53.228Z",
+      "verdict": "fail",
+      "lowerBound": -0.00515,
+      "progress": true,
+      "rppVsAgainst": 0.00801,
+      "reasons": [
+        "gain at 8k not certain yet (+0.0080, but it could still be zero: lower bound -0.0052)",
+        "long-game path: fresh 20k rpp delta -0.0144 < minImprove 0.005; fresh 20k rpp lower bound -0.0295 <= 0"
+      ],
+      "hours": 0.585
+    },
+    {
+      "cycle": 3,
+      "kind": "continue",
+      "rep": 124,
+      "dir": "experiments/runs/2026-11-28_train5h/c03_continue",
+      "startedAt": "2026-11-28T16:40:00.472Z",
+      "verdict": "fail",
+      "lowerBound": -0.07108,
+      "progress": false,
+      "rppVsAgainst": -0.03392,
+      "reasons": [
+        "no clear gain at 8k (reward per tick -0.0339, needs +0.005)",
+        "20k not played: the 8k test failed first",
+        "long-game path: 8k rpp worse beyond 1 SE on the fixed games"
+      ],
+      "hours": 0.193
+    },
+    {
+      "cycle": 4,
+      "kind": "focus",
+      "rep": 125,
+      "dir": "experiments/runs/2026-11-28_train5h/c04_focus",
+      "startedAt": "2026-11-28T16:51:35.481Z",
+      "verdict": "fail",
+      "lowerBound": -0.02647,
+      "progress": false,
+      "rppVsAgainst": -0.01388,
+      "reasons": [
+        "no clear gain at 8k (reward per tick -0.0139, needs +0.005)",
+        "20k not played: the 8k test failed first",
+        "long-game path: 8k rpp worse beyond 1 SE on the fixed games"
+      ],
+      "hours": 0.189
+    },
+    {
+      "cycle": 5,
+      "kind": "fresh",
+      "rep": 126,
+      "dir": "experiments/runs/2026-11-28_train5h/c05_fresh",
+      "startedAt": "2026-11-28T17:02:59.124Z",
+      "verdict": "fail",
+      "lowerBound": -0.03552,
+      "progress": false,
+      "rppVsAgainst": -0.01587,
+      "reasons": [
+        "no clear gain at 8k (reward per tick -0.0159, needs +0.005)",
+        "20k not played: the 8k test failed first",
+        "long-game path: 8k rpp worse beyond 1 SE on the fixed games"
+      ],
+      "hours": 0.617
+    },
+    {
+      "cycle": 6,
+      "kind": "continue",
+      "rep": 127,
+      "dir": "experiments/runs/2026-11-28_train5h/c06_continue",
+      "startedAt": "2026-11-28T17:40:02.129Z",
+      "verdict": "fail",
+      "lowerBound": -0.01777,
+      "progress": false,
+      "rppVsAgainst": 0.00135,
+      "reasons": [
+        "no clear gain at 8k (reward per tick +0.0014, needs +0.005)",
+        "long-game path: 20k rpp lower bound -0.0220 <= 0"
+      ],
+      "hours": 0.304
+    }
+  ],
+  "stale": 4,
   "current": null,
   "models": "models",
   "resumedWith": 0,
-  "finishedAt": "2026-11-28T14:56:45.872Z"
+  "finishedAt": "2026-11-28T17:58:16.910Z"
 }
