@@ -148,6 +148,7 @@ This file defines how to implement new features in a consistent, stable way.
   labels, coordinates, and event/UI location lookup.
 - `src/ai/`: AI modules (policy and observation).
 - `src/ai/observation_layout.js`: shared legacy/factored observation layout plans used by the training server and in-game policy inference.
+- `src/ai/observation_v2.js`: game v2 observation features (STRATEGY.md G1, observation v3), all in [0, 1], joined to the strategic features so the training server and in-game inference compute them with the same code.
 - `src/ai/outcome_reward.js`: compact outcome-tied training reward (population, avoidable deaths, distress, reserves, progress, drawdown below the cycle population peak, extinction) used by `ai_server.js` and the evaluators.
 - `src/ai_policy.js`: thin wrapper for `src/ai/policy.js`.
 - `src/clans.js`: clan helpers and weighted clan distribution.
@@ -165,6 +166,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/ai_preflight.js`: preflight before training (STRATEGY.md step A, `npm run ai:preflight`): config, champion, registry, trainer tests (parity, zero-update ratio, guardrails) and a two-run determinism check; report in `debug/ai_preflight_latest.json`.
 - `scripts/train_recipe.js`: single training entry point (STRATEGY.md T1, `npm run ai:train:recipe`): runs `ai.training.recipe` into a self-contained run folder (frozen phase configs, effective recipe, logs, policy; with `scenarioFocus` the phase configs carry scenario weights shifted toward the `--from` policy's weak scenarios), builds or reuses the cached snapshot bank (`--bank-only` stops after it), never writes `models/`.
 - `scripts/test_recipe_contracts.js`: recipe validation, recipe-only train arguments, phase configs, policy-owned cadence, v1-policy refusal, the `ai.training` key surface and scorecard contracts (included in `npm test`).
+- `scripts/v2_profile.js`: game v2 release profile (STRATEGY.md G1): the config sets that turn v2 on (systems, biology, living map, levers v3, observation v3 feature list) for smoke runs, measurements and contracts until the release writes them into `config.json`.
 - `scripts/test_policy_fixture.js`: deterministic small v2 policy (trainer file schema, seeded weights) used by contracts and validators instead of a promoted policy.
 - `scripts/scorecard.js`: single evaluator and promotion gate (STRATEGY.md T3, `npm run ai:scorecard`, `npm run ai:promote`): plays a policy at its own cadence and the council on the `ai.evaluation` horizons (8,000-tick eval plan, 20,000-tick mix of the standard game and the hard scenario tier; fixed games re-seeded from the champion, per-scenario and per-tier breakdown) through `experiments/challenge_probe.js`, caches results by simulation sources, config, horizon and player content in `.cache/scorecard/`, and promotes to `models/policy_best.*` only when the gate passes.
 - `scripts/headless_benchmark.js`: deterministic headless benchmark CLI for long-run tuning and validation.

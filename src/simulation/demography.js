@@ -13,7 +13,7 @@
 //   colony but do not count: they are a fallback, not the wealth of the land (with them, capacity tracked
 //   population and growth only stopped when the land was full: 4,279 dwarves at 20k in a smoke run). The stock
 //   factor, the growth budget and the crowding soft cap leave the birth chance; a home and the birth
-//   cost stay. The family-policy lever moves the ramp (`population.reproduction.prosperity.shift`,
+//   cost stay. The family-policy lever moves the ramp (`demography.prosperity.shift`,
 //   negative = bolder). RNG-free.
 
 const { getLeverSetting } = require('./levers');
@@ -159,7 +159,7 @@ function computeProsperity(state, config) {
   const stores = num(state.stockpile && state.stockpile.food) + num(state.stockpile && state.stockpile.provisions);
   const storeYears = need > 0 ? stores / (need * yearTicksOf(config)) : 1;
   const capacity = need > 0 ? potential / need + settings.reserveWeight * Math.min(1, storeYears) : 2;
-  const shift = getLeverSetting(state, 'population.reproduction.prosperity.shift', 0);
+  const shift = getLeverSetting(state, 'demography.prosperity.shift', 0);
   const low = settings.sLow + shift;
   const high = Math.max(low + 0.01, settings.sHigh + shift);
   const ramp = Math.min(1, Math.max(0, (capacity - low) / (high - low)));

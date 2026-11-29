@@ -716,7 +716,10 @@ test('production ledger balances its books and never changes the game (G0)', (co
   });
   const on = run(true); const off = run(false);
   assert.deepEqual(on.endpoint, off.endpoint);
-  assert.deepEqual(on.observation, off.observation);
+  // The v3 observation reads the ledger (food sufficiency) by design; everything else is unchanged.
+  const { V2_FEATURE_NAMES } = require('../src/ai/observation_v2');
+  const withoutV2 = (obs) => ({ ...obs, strategic: Object.fromEntries(Object.entries(obs.strategic).filter(([k]) => !V2_FEATURE_NAMES.includes(k))) });
+  assert.deepEqual(withoutV2(on.observation), withoutV2(off.observation));
   assert.equal(on.random, off.random);
   assert.equal(off.state.production, undefined);
   const ledger = on.state.production;
@@ -1213,6 +1216,31 @@ test('living map: field stages and v2 glyphs drawn, overlays only on request, ev
   for (const [, label] of entries) assert(legend.toLowerCase().includes(label.split(' ')[0]), `legend lists ${label}`);
   assert.equal(livingStructureGlyph({ type: 'field', crop: { stage: 'ripe' } }, local).symbol, local.symbols.field_ripe);
   assert.equal(livingStructureGlyph({ type: 'house' }, local), null);
+});
+
+test('v2 profile: every lever path has a finite config base, v3 features are strategic and in [0, 1] (G1 levers/observation v3)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const get = (path) => path.split('.').reduce((node, key) => (node == null ? undefined : node[key]), local);
+  for (const [name, def] of Object.entries(local.ai.levers.definitions)) {
+    if (def.groups) continue;
+    for (const path of def.paths || [def.path]) assert(Number.isFinite(Number(get(path))), `lever ${name}: ${path} has a config base`);
+  }
+  const { STRATEGIC_FEATURE_NAMES, buildObservation } = require('../src/ai/observation');
+  const { V2_FEATURE_NAMES } = require('../src/ai/observation_v2');
+  for (const name of V2_FEATURE_NAMES) assert(STRATEGIC_FEATURE_NAMES.includes(name));
+  for (const name of local.ai.training.trainer.featureNames) {
+    if (name === 'shortage' || name === 'nodeScarcity') continue;
+    assert(STRATEGIC_FEATURE_NAMES.includes(name) || config.ai.training.trainer.featureNames.includes(name), `feature ${name} is computed`);
+  }
+  const small = { ...local, display: { ...local.display } };
+  const state = seeded(2121, () => {
+    const s = createInitialState(small, runtime);
+    for (let tick = 0; tick < 1200; tick += 1) stepState(s, small, runtime, { levers: { family: 0.5, providers: 0.5, winter: 0.5 } }, { suppressEndgameReset: true });
+    return s;
+  });
+  const strategic = buildObservation(state, small).strategic;
+  for (const name of V2_FEATURE_NAMES) assert(strategic[name] >= 0 && strategic[name] <= 1, `${name} in [0, 1]`);
 });
 
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

@@ -3405,6 +3405,7 @@
       "sLow": 0.95,
       "sHigh": 1.25,
       "reserveWeight": 0.5,
+      "shift": 0,
       "freeLandUse": 0.6,
       "landRefreshTicks": 100
     }

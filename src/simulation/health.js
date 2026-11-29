@@ -7,7 +7,7 @@
 // it spreads among housemates and, more weakly, through the colony; the sick stop working (jobs
 // `canWork`), the frail (children, elders, low health) may die (cause `disease`, an avoidable death),
 // and survivors stay immune for `immunityTicks`. Latrines are planned from the health-investment lever
-// (`health.investment`: dwarves per latrine between `perLatrineLow` and `perLatrineHigh`). Draws come
+// (`health.sanitation.investment`: dwarves per latrine between `perLatrineLow` and `perLatrineHigh`). Draws come
 // from the health stream.
 
 const { registerTaskProvider } = require('./v2_tasks');
@@ -58,7 +58,7 @@ function ensureHealthState(state) {
 }
 
 function perLatrine(state, settings) {
-  const investment = Math.min(1, Math.max(0, getLeverSetting(state, 'health.investment', settings.investment)));
+  const investment = Math.min(1, Math.max(0, getLeverSetting(state, 'health.sanitation.investment', settings.investment)));
   return settings.perLatrineLow + (settings.perLatrineHigh - settings.perLatrineLow) * investment;
 }
 

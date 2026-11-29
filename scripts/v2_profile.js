@@ -1,0 +1,35 @@
+// Game v2 release profile (STRATEGY.md G1): the config sets that turn the v2 game on, used by smoke runs,
+// measurements and contracts until the release writes them into config.json. `applySets` applies
+// `path=value` entries (JSON values) like challenge_probe `--set`.
+const V2_SETS = [
+  'simulation.randomStreams.enabled=true', 'simulation.mapLayers.enabled=true', 'consumption.fractionalPortions=true',
+  'structures.house.storage.prestoreBelowTarget=false', 'agriculture.enabled=true', 'canals.enabled=true', 'herding.enabled=true',
+  'hunting.enabled=true', 'preservation.enabled=true', 'climate.enabled=true', 'health.enabled=true', 'trade.rareFood.enabled=true',
+  'resources.terrainAllowed.food=["food"]', 'demography.enabled=true', 'castes.enabled=true', 'knowledge.enabled=true', 'outposts.enabled=true', 'ecology.enabled=true', 'structures.brewery.waterCostPerTick=0.3', 'structures.brewery.grainOnly=true',
+  'structures.temple_of_ancestors.stages.2.radius=1',
+  'structures.temple_of_ancestors.stages.3.radius=1',
+  'landmarks.definitions.great_hall.stages.2.radius=1',
+  'landmarks.definitions.warrior_arena.stages.2.radius=1',
+  'landmarks.definitions.legendary_forge.stages.2.radius=1',
+  'landmarks.definitions.gate_fortress.stages.2.radius=1',
+  'landmarks.definitions.ancestor_walk.stages.2.radius=1',
+  'landmarks.max_active=3',
+  'landmarks.districts.enabled=false',
+  'display.livingMap.enabled=true',
+  'ai.levers=' + JSON.stringify({"enabled": true, "jobWeightHeads": false, "definitions": {"family": {"path": "demography.prosperity.shift", "low": 0.3, "high": -0.25}, "providers": {"path": "castes.quotas.providers", "low": 0.25, "high": 0.65}, "guards": {"path": "castes.quotas.guards", "low": 0.03, "high": 0.25}, "delvers": {"path": "castes.quotas.delvers", "low": 0.02, "high": 0.25}, "reserves": {"paths": ["jobs.gatherTriggerRatio.food", "jobs.gatherTriggerRatio.water"], "low": 1, "high": 2}, "winter": {"path": "preservation.reserveYears", "low": 0.1, "high": 0.9}, "hunting": {"path": "hunting.intensity", "low": 0.02, "high": 0.5}, "logging": {"path": "ecology.logging", "low": 0, "high": 1}, "research": {"path": "knowledge.research", "low": 0, "high": 0.12}, "health": {"path": "health.sanitation.investment", "low": 0, "high": 1}, "expansion": {"path": "outposts.expansion", "low": 0, "high": 1}, "ventures": {"groups": ["ruins", "underrealm", "externalCamps"], "openAbove": 0.65}}}),
+  'ai.training.trainer.featureNames=' + JSON.stringify(["shortage", "nodeScarcity", "criticalNeeds", "idleAdults", "populationBalance", "seasonIndex", "seasonProgress", "weatherSeverity", "weatherTimeLeft", "raidActive", "raidTimeLeft", "raidExposed", "raidDefense", "housingShortage", "seasonEligible", "festivalActive", "festivalTimeLeft", "festivalEligible", "ruinsActive", "ruinsCooldown", "ruinsProgress", "ruinsArtifacts", "underrealmDepthProgress", "underrealmChampionProgress", "underrealmFrontierContested", "underrealmChampionCooldown", "underrealmReadinessScore", "underrealmReadinessGap", "underrealmReadinessBlocked", "underrealmReadinessWarning", "underrealmCombatPressure", "worldEventActive", "worldEventOfferPhase", "worldEventOfferReady", "worldEventTimeLeft", "worldEventSpawnImminence", "worldEventPressure", "contractActive", "contractReady", "contractTimeLeft", "contractFailurePressure", "contractReputation", "contractPressure", "externalCampActiveRatio", "externalCampRaiderPressure", "externalCampCaravanRisk", "externalCampMilitiaSupport", "externalCampTradeInfluence", "externalCampPressure", "schismPressure", "schismLegitimacy", "schismPhase", "schismRitualOpen", "schismClimaxActive", "schismInstability", "socialCohesion", "socialConflictPressure", "socialGrudgeLoad", "warriorEliteScore", "warriorChampionMomentum", "warriorInjuryShare", "warriorSurvivability", "childShare", "fertileShare", "elderShare", "birthsLastYear", "foodAutonomy", "waterAutonomy", "populationToPeak", "foodSufficiency", "landCapacity", "prosperity", "storeYears", "provisionsMonths", "winterNear", "climateIndex", "climateOmen", "fieldFertility", "fieldWater", "freeFarmland", "canalCoverage", "forestNear", "herdFill", "routeStock", "meanHealth", "sickShare", "outbreakActive", "providerShare", "guardShare", "delverShare", "apprenticeShare", "meanExperience", "retiringExperience", "techniqueProgress", "outposts"]), 'population.aging.adultAge=600', 'population.aging.fertileStart=1000',
+  'population.reproduction.cooldownTicks=500', 'population.reproduction.baseChance=0.003',
+];
+function applySets(config, sets) {
+  for (const entry of sets) {
+    const index = entry.indexOf('=');
+    const keys = entry.slice(0, index).split('.');
+    let value = entry.slice(index + 1);
+    try { value = JSON.parse(value); } catch (error) { /* raw */ }
+    let node = config;
+    for (const key of keys.slice(0, -1)) node = node[key] = node[key] && typeof node[key] === 'object' ? node[key] : {};
+    node[keys[keys.length - 1]] = value;
+  }
+  return config;
+}
+module.exports = { V2_SETS, applySets };

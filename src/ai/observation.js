@@ -11,8 +11,10 @@ const { getTerrainResourceRatio } = require('../simulation/terrain');
 const { isFertileAdult, getPopulationPeak } = require('../simulation/population');
 
 // Strategic feature names (STRATEGY.md S4e), all in [0, 1]: age structure and food/water autonomy.
+const { V2_FEATURE_NAMES, buildV2Features } = require('./observation_v2');
+
 const STRATEGIC_FEATURE_NAMES = ['childShare', 'fertileShare', 'elderShare', 'birthsLastYear', 'growthBudget',
-  'foodAutonomy', 'waterAutonomy', 'populationToPeak'];
+  'foodAutonomy', 'waterAutonomy', 'populationToPeak', ...V2_FEATURE_NAMES];
 
 // Age structure, growth budget and reserve autonomy shared by training and in-game inference.
 // Autonomy = stock / (population x need decay x current need-pace multiplier / relief per unit),
@@ -58,6 +60,8 @@ function buildStrategicObservation(state, config) {
     waterAutonomy: autonomy('water', 'thirst', consumption.waterRelief),
     // Population against the cycle peak, the quantity the reward's drawdown term charges (T5, E46).
     populationToPeak: population > 0 ? clamp(population / getPopulationPeak(state), 0, 1) : 0,
+    // Game v2 features (observation v3); 0 for systems that are off.
+    ...buildV2Features(state, config),
   };
 }
 

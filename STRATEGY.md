@@ -975,7 +975,12 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     colour, terrain kept quieter than activity, medium/high-contrast colours on dark consoles, and the
     legend and legend pages (`src/render/legend.js`, `legend_panel.js`, `scripts/test_legend_panel.js`)
     rewritten from the same table; what is on the map is what the economy does.
-  - Action space v3 (replaces G3's action part): family policy (growth), caste quota (providers,
+  - Action space v3 and observation v3 (built 2026-11-29 in `scripts/v2_profile.js`: 12 lever heads, family
+    `demography.prosperity.shift`, providers/guards/delvers `castes.quotas.*`, reserves, winter
+    `preservation.reserveYears`, hunting, logging, research, health `health.sanitation.investment`, expansion,
+    ventures; job-weight heads off; 95 features: the 81 of today minus clan shares and 8 low-value social,
+    warrior, festival and growth-budget features, plus 26 v2 features from `src/ai/observation_v2.js`; every
+    feature of c08 stays computable). Action space v3 (replaces G3's action part): family policy (growth), caste quota (providers,
     guards, delvers; builders take the rest), winter reserve target, hunting intensity, logging
     intensity, research share, health investment, infrastructure priority (canals, granaries,
     sanitation), expansion and ventures (group levers). Job-weight heads go (E50).

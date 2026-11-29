@@ -4,7 +4,7 @@
 // of age (it can work) and keeps it for life: providers (farming, herding, hunting, preserving, food and
 // water gathering), builders (construction, canals, sanitation, wood and stone, mines, crafts, brewing),
 // guards (defense, ruins expeditions) and delvers (Underrealm crews, mines). The caste fills the quota
-// furthest below target (lever paths `castes.providers`, `castes.guards`, `castes.delvers`; builders take
+// furthest below target (lever paths `castes.quotas.providers`, `.guards`, `.delvers`; builders take
 // the rest); a child takes a parent's caste with `inheritChance` when that caste is not over quota.
 // When food runs short (ledger food sufficiency below `levy.belowSufficiency` or stores under
 // `levy.belowMonths` of need) the levy lets any caste take provider work at `levy.efficiency` pace.
@@ -51,9 +51,9 @@ function castesEnabled(config) {
 
 // Target share of each caste (builders take what the other three leave).
 function casteTargets(state, settings) {
-  const providers = Math.min(1, Math.max(0, getLeverSetting(state, 'castes.providers', settings.quotas.providers)));
-  const guards = Math.min(1, Math.max(0, getLeverSetting(state, 'castes.guards', settings.quotas.guards)));
-  const delvers = Math.min(1, Math.max(0, getLeverSetting(state, 'castes.delvers', settings.quotas.delvers)));
+  const providers = Math.min(1, Math.max(0, getLeverSetting(state, 'castes.quotas.providers', settings.quotas.providers)));
+  const guards = Math.min(1, Math.max(0, getLeverSetting(state, 'castes.quotas.guards', settings.quotas.guards)));
+  const delvers = Math.min(1, Math.max(0, getLeverSetting(state, 'castes.quotas.delvers', settings.quotas.delvers)));
   const sum = providers + guards + delvers;
   const scale = sum > 0.95 ? 0.95 / sum : 1;
   return { providers: providers * scale, guards: guards * scale, delvers: delvers * scale, builders: Math.max(0.05, 1 - (providers + guards + delvers) * scale) };
