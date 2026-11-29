@@ -13,7 +13,6 @@ const {
   getLegacySagaHooks,
   countLegacyRecords,
 } = require('../src/simulation/world_legacy');
-const { renderWorldLegacyEchoes } = require('../src/render/world_legacy');
 const { buildTransitionPanel } = require('../src/render/transition');
 const { buildObservation } = require('../src/ai/observation');
 
@@ -120,10 +119,6 @@ function run() {
   hooks.echoes[0].label = 'mutated';
   assert.notEqual(initial.worldLegacy.echoes[0].label, 'mutated', 'saga hooks are read-only copies');
 
-  const grid = Array.from({ length: runtime.gridHeight }, () => Array(runtime.gridWidth).fill('.'));
-  const rendered = renderWorldLegacyEchoes(grid, initial, config, {});
-  assert.equal(rendered, initial.worldLegacy.echoes.length, 'all mapped echoes render');
-  assert(grid.some((row) => row.includes(config.symbols.world_legacy_echo)), 'legacy symbol is visible');
 
   const panelConfig = clone(config);
   panelConfig.display.transition_panel.height = 14;

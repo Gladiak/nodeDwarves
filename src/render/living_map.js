@@ -2,8 +2,8 @@
 
 // Living map of game v2 (STRATEGY.md G1 V14), read-only. With `display.livingMap.enabled` the map shows
 // what the economy does: field states, farm animals at home or on their summer pasture, thinned and
-// cleared forest; legacy echoes of past cycles and landmark district rings are drawn only in overlay mode
-// (key `o`, `state.ui.overlays`). Every glyph comes from `config.symbols` and is listed in the legend.
+// cleared forest; landmark district rings are drawn only in overlay mode (key `o`, `state.ui.overlays`).
+// Legacy echoes of past cycles are no longer drawn at all (decoration without gameplay, removed 2026-11-29). Every glyph comes from `config.symbols` and is listed in the legend.
 
 const { applyColor } = require('./colors');
 

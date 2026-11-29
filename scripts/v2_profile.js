@@ -13,6 +13,7 @@ const V2_SETS = [
   'landmarks.definitions.legendary_forge.stages.2.radius=1',
   'landmarks.definitions.gate_fortress.stages.2.radius=1',
   'landmarks.definitions.ancestor_walk.stages.2.radius=1',
+  'landmarks.enabled=false',
   'landmarks.max_active=3',
   'landmarks.districts.enabled=false',
   'display.livingMap.enabled=true',

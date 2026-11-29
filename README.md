@@ -45,7 +45,7 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
   names stored with the world. Events, Inspect, and telemetry share those names, with short labels
   ready for cramped terminals.
 - 🏺 Completed cycles now leave a bounded world legacy: remembered heroes and holds, memorials,
-  inherited institutions, and golden map echoes survive new terrain without copying an old world or
+  and inherited institutions survive new terrain without copying an old world or
   stacking runaway bonuses.
 - ⚑ Raider leaders and encountered Underrealm champions can become deterministic named nemeses.
   Their scars, grudges, and hero encounters remain bounded across events and qualifying cycle
@@ -139,7 +139,7 @@ npm run ai:play
 - 🔍 `i`: dwarf inspect panel
 - ⚔️ `w`: Warrior League modal
 - 📡 `h`: Colony Report (telemetry)
-- 🗺️ `o`: map overlays (legacy echoes of past cycles, landmark districts) when the v2 living map is on
+- 🗺️ `o`: landmark district overlay when the v2 living map is on
 - 🧾 `e`: Event Log modal
 - 🔁 `f`: switch Event Log filter
 - 📖 `c`: export the latest completed (or current) Chronicle as Markdown + JSON

@@ -957,7 +957,12 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     temple stages at radius 1 and 3 active landmarks and turns district rings off; glyphs: fields by stage
     ▢ ⁘ ϒ ¥ ⁚ ▱, canal ═ (the lake keeps ≈), farm ƒ with livestock m, lodge λ, granary Ħ, latrine ʘ, outpost
     hall Ŏ, cleared forest `,`, thinned forest in a darker green; key `o` shows overlays; the zoning rule that
-    keeps houses off fertile land is left to calibration). The map shows the colony's economy and daily life, not
+    keeps houses off fertile land is left to calibration). Decided with the user the same day: the legacy echoes
+    of past cycles were decoration without gameplay, so their map rendering is removed in every game
+    (`src/render/world_legacy.js`, legend entry and symbol; the legacy records stay for the Chronicle, sagas
+    and Builders' Guild effects), and landmarks (monuments with build costs and narrative but no gameplay
+    effect) are off in the v2 profile; the Temple of Ancestors stays (it has real effects), capped at 3x3;
+    the landmark code is removed in the post-release cleanup if v2 is adopted. The map shows the colony's economy and daily life, not
     decoration. Cleared: legacy echoes of past cycles (`src/render/world_legacy.js`, `*` sites remapped
     from earlier cycles) leave the play map for the Chronicle and an optional overlay; interaction radii
     and district rings (landmark districts `:`, story-focus emphasis, nemesis fronts) are drawn only in an
