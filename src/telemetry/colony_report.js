@@ -485,7 +485,7 @@ function assessStock(stock, facts, config, essential) {
 }
 
 const SOURCE_LABELS = {
-  field: 'fields', terrain: 'wild land', pasture: 'pastures', node: 'wells and nodes', hunt: 'hunts',
+  field: 'fields', farm: 'herds', lodge: 'lodges', terrain: 'wild land', pasture: 'pastures', node: 'wells and nodes', hunt: 'hunts',
   merchant: 'merchants', camps: 'camps', events: 'events', brewing: 'breweries', work: 'other work',
 };
 

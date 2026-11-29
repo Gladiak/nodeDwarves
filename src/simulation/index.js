@@ -55,6 +55,7 @@ const { beginRandomTick, inStream } = require('./random_streams');
 const { ensureMapLayers } = require('./map_layers');
 const { updateAgriculture } = require('./agriculture');
 const { updateCanals } = require('./canals');
+const { updateHerding } = require('./herding');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -97,6 +98,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('updateWildlifeStart', () => updateWildlifeStart(state, config, runtime));
   measureFlow(state, 'farming', () => inStream('updateAgriculture', () => updateAgriculture(state, config, runtime)));
   measureFlow(state, 'canals', () => inStream('updateCanals', () => updateCanals(state, config, runtime)));
+  measureFlow(state, 'herding', () => inStream('updateHerding', () => updateHerding(state, config, runtime)));
   const housingPenalty = getWinterHousingPenalty(state, config);
   const weatherNeedMultiplier = getWeatherModifier(state, config, 'needDecay', 1);
   const weatherNeedByNeed = getWeatherNeedMultipliers(state, config);

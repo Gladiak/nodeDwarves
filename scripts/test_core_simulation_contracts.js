@@ -903,4 +903,36 @@ test('canals: dug from water as connected lines, raise irrigation, wear and get 
   assert.deepEqual(core(run()), core(state), 'deterministic');
 });
 
+test('herding: farms graze within capacity bounds, produce food, herds go up and down with the seasons (G1 V3)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.herding.enabled = true;
+  local.herding.plan.buildCost = {};
+  const run = () => seeded(1111, () => {
+    const state = createInitialState(local, runtime);
+    const winterUp = [];
+    for (let tick = 0; tick < 3200; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      if (state.season.name === 'winter' && state.season.tickInSeason === 1) {
+        for (const f of state.structures.filter((s) => s.type === 'farm')) winterUp.push(f.herd.location);
+      }
+    }
+    return { state, winterUp };
+  });
+  const { state, winterUp } = run();
+  const farms = state.structures.filter((s) => s.type === 'farm');
+  assert(farms.length > 0, 'farms built');
+  assert(farms.every((f) => f.herd.animals >= 0 && Number.isFinite(f.herd.animals)));
+  assert(winterUp.every((where) => where === 'home'), 'no herd is up in the hills in winter');
+  assert(state.herding.stats.food > 0);
+  assert(Math.abs(state.production.totals.produced.food.farm - state.herding.stats.food) < 1e-6, 'herd food booked as farm production');
+  const L = state.mapLayers;
+  for (let y = 0; y < L.height; y += 1) for (let x = 0; x < L.width; x += 1) {
+    const full = local.herding.capacity[state.terrain.types[y][x]] || 0;
+    const v = L.pastureCapacity[y * L.width + x];
+    assert(v <= full + 1e-6 && v >= full * local.herding.minCapacityShare - 1e-6, `pasture capacity ${v} of ${full}`);
+  }
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

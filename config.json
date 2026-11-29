@@ -3218,6 +3218,44 @@
     "minGain": 2.5,
     "diggableTerrain": ["plain", "fertile", "pasture", "food", "forest"]
   },
+  "herding": {
+    "enabled": false,
+    "capacity": {
+      "pasture": 1,
+      "plain": 0.4,
+      "fertile": 0.4,
+      "food": 0.6,
+      "hill": 0.8
+    },
+    "farmTerrain": ["pasture", "plain"],
+    "grazeRadius": 3,
+    "animalsPerCapacity": 2,
+    "startAnimals": 4,
+    "growthPerSeason": 0.25,
+    "yieldPerAnimalTick": 0.004,
+    "storeCap": 30,
+    "tendAt": 8,
+    "tendTicks": 12,
+    "overgrazeLoss": 0.08,
+    "recovery": 0.05,
+    "minCapacityShare": 0.3,
+    "transhumance": {
+      "reach": 15,
+      "summerBonus": 1.5,
+      "driveTicks": 10,
+      "winterLoss": 0.4
+    },
+    "plan": {
+      "farmRadius": 24,
+      "share": 0.3,
+      "intervalTicks": 80,
+      "buildCost": {
+        "wood": 6
+      },
+      "buildTicks": 40,
+      "maxPlanned": 1
+    }
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false
@@ -7311,6 +7349,7 @@
     "well": "°",
     "field": ";",
     "canal": "≈",
+    "farm": "ƒ",
     "mine": "╬",
     "ruins": "∩",
     "workshop": "╦",

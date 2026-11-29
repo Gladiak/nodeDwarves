@@ -844,7 +844,9 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     tile); each canal tile raises the irrigation of tiles within 2 by 0.5 (capped at 1), so plains far
     from water become farmland. Condition decays by 0.1 per year and builders repair it; a broken canal
     irrigates nothing. Canals are drawn on the map, so each seed shows where the colony reshaped its land.
-  - V3 Herding. Farms: a structure on `pasture` or `plain` grass with a grazing radius (3); its herd
+  - V3 Herding (built 2026-11-29 behind `herding.enabled`; produce accumulates in a farm store brought in
+    by `tend` tasks; 2 seeds at 8k with V0-V2 on: 5-8 farms, 19-24% of the food, herds up and down every
+    year, no winter losses). Farms: a structure on `pasture` or `plain` grass with a grazing radius (3); its herd
     yields food continuously in proportion to herd size, the herd grows towards the grazing capacity
     and overgrazing lowers that capacity (recovering when relieved). Mountain pastures on `hill`
     tiles: high capacity in summer only; herders take the herd up in spring and down in autumn
