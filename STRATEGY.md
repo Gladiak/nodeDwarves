@@ -1085,8 +1085,35 @@ families and age stages, castes with experience, techniques, outposts and ecolog
 - G5 Skill growth. `ai:status` tracks the champion's lead over the council at each promotion (fixed and
   fresh games, per tier); the target is a lead that grows with every promotion. A plateau triggers
   focus or curriculum changes, not game changes.
+- G6 Branch learning (decided with the user 2026-11-29): learn from branches of the same instant. From one
+  game state, several rollouts share the game seed and differ only in the decision; each branch is judged against
+  the others of its group, so the outcome itself, not the critic's guess, says which choice was better. E40
+  dropped paired branches because one `Math.random` stream made every later draw differ (efficiency 1.03) and
+  old-game levers barely moved a return; v2 removes both causes: per-system random streams reseeded from
+  (seed, system, tick) give the branches the same weather, climate, raids and events (E66), and v2 levers move
+  outcomes (lifelong castes, reserves, family; c08 played in v2 thrives or collapses by its lever choices,
+  E71 comparison). Steps, each measured with the STRATEGY protocol:
+  - G6-M Measurement (no trainer change; needs the v2 snapshot bank). Branch points: bank states, ordinary and
+    critical (drought omen, water or food below two months, outbreak, raid, population drawdown); from each, K
+    rollouts with the same seed and antithetic lever values (u +/- 0.25 around the council's, one lever group
+    at a time, held one to two years, closed with the critic's value). Measured: variance of the return
+    difference paired vs unpaired and vs game noise alone, per-lever effect and the horizon at which it shows,
+    pairs needed to rank a choice. Criteria fixed before the numbers: paired variance at most half the
+    unpaired (efficiency >= 2); winter, providers, family and health effects above 2 SE with at most 16 pairs
+    from critical states; branch settings pure functions of the run seed and episode (two runs identical).
+  - G6-T Training (only if G6-M passes, after the first plain v2 training run as the baseline): a share of
+    episodes become branch groups at critical states; K branches sample lever actions from the current policy
+    (held as in `leverNoiseHold`), and the lever heads' advantage is the branch return minus the leave-one-out
+    mean of its group (group-relative baseline, as in vine rollouts and group-relative policy optimization);
+    the rest of the episode keeps GAE. Run-shape knobs (share, K, hold, horizon, state selection) in
+    `ai.training.recipe.branching`; judged by the scorecard gate against the plain baseline (same compute
+    budget), with the lead in critical scenarios reported separately.
+  - Risks: compute (K x horizon per branch point, so a share of episodes only), slow effects (castes act over
+    years: short branches bias towards quick payoffs, the critic closes the branch), over-fitting to bank
+    states (fresh confirmation games stay in the gate).
 - Order: G0 and G0b (measurement) -> G1 built on one branch in component order V0-V13, then action and
-  observation v3, council v2, calibration and G1-M acceptance -> G3 wiring -> G4 reset and freeze -> G5.
+  observation v3, council v2, calibration and G1-M acceptance -> G3 wiring -> G4 reset and freeze -> G5;
+  G6-M after the v2 bank, G6-T after the first plain v2 training run.
 
 ### S5. Two-level policy and chained improvement (D3, D4)
 - Cadence, snapshot starts and the 20,000-tick gate moved into S4 (S4c, S4d, S4f); what stays here
@@ -1293,6 +1320,7 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-11-29 | E69 | v2 work plan replaces the old job logic under castes (one hunger signal, houses first, shifts, surplus-gated builds); mixed-set extinctions 7 -> 0 |
 | 2026-11-29 | E70 | Old logic aligned with v2, births capped by real supply, finite deep veins, rivers fixed and lakes kept, wells only far from water; G1-M not accepted (famine in hard worlds, council no better than random levers) |
 | 2026-11-29 | E71 | Honest drink supply, births on the slow real supply and the future need with an absolute over-capacity limit, irrigation against droughts, council v2.1; G1-M revised with the user for learnability (the council is a fixed baseline, not a target): 8 of 9 pass |
+| 2026-11-29 | G6 | Branch learning added to the plan (decided with the user): branches of the same instant judged within their group, measured first (G6-M after the v2 bank), trained only if the measurement passes and after a plain v2 baseline (G6-T) |
 | next | G1 release decision | Population headroom over neglect z 1.53 < 2 while reward and lives separate clearly; release v2 (`scripts/release_v2.js`), G4 reset, reward screen, bank and training if accepted |
 
 ### Scorecard v1 (S0, session `experiments/runs/2026-11-24_s0`, commit a5e3998, git-ignored)
