@@ -841,4 +841,34 @@ test('map layers: built from terrain, static layers sane, off = absent (G1 V0d)'
   assert.equal(getYear(1, local), 1); assert.equal(getYear(800, local), 1); assert.equal(getYear(801, local), 2);
 });
 
+test('agriculture: fields planned on the map, seasonal work, harvest booked, fertility bounded (G1 V1)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  const run = () => seeded(808, () => {
+    const state = createInitialState(local, runtime);
+    const sowSeasons = new Set();
+    for (let tick = 0; tick < 2400; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      for (const job of state.jobs) if (job.type === 'task' && job.task === 'farm' && job.data.action === 'sow') sowSeasons.add(state.season.name);
+    }
+    return { state, sowSeasons };
+  });
+  const { state, sowSeasons } = run();
+  const fields = state.structures.filter((s) => s.type === 'field');
+  assert(fields.length > 0 && fields.every((f) => f.crop), 'fields exist and carry a crop');
+  assert(!state.nodes.some((n) => n.source === 'field'), 'no old field nodes');
+  assert.deepEqual([...sowSeasons], ['spring'], 'sowing only in spring');
+  const stats = state.agriculture.stats;
+  assert(stats.harvested > 0 && stats.harvestedFood > 0);
+  assert(Math.abs(state.production.totals.produced.food.field - stats.harvestedFood) < 1e-6, 'harvest booked as field production');
+  const L = state.mapLayers;
+  for (const f of fields) {
+    const v = L.fertility[f.y * L.width + f.x];
+    assert(v >= local.agriculture.fertility.min - 1e-9 && v <= 1 + 1e-9, `fertility ${v}`);
+    assert(local.agriculture.allowedTerrain.includes(state.terrain.types[f.y][f.x]));
+  }
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

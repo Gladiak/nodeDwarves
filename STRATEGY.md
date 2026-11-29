@@ -823,7 +823,11 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     density, herd-route weight, pasture capacity), updated on intervals (every season or on change, no
     per-tick full scans). (e) A year counter in the season state. (f) The production ledger extended to
     every new source and use (fields, farms, mountain pastures, lodges, preserved food, spoilage).
-  - V1 Agriculture on the map. A field is a single-tile structure on `fertile` or `plain` ground; no
+  - V1 Agriculture on the map (built 2026-11-29 behind `agriculture.enabled`; changes made while building:
+    a dry field yields a rain-fed 45% and irrigation lifts it to 100%, because on some maps no plain lies
+    near water; fields cost labor (a `till` task), not wood; first values 28 food per harvest, 36 sowing
+    and 48 harvest work ticks; smoke run seed 101 with V0 on: 134 fields, 57% of the food, 237 dwarves at
+    8k against 35 without farming). A field is a single-tile structure on `fertile` or `plain` ground; no
     count cap. Irrigation per tile: 1 within `agriculture.irrigation.naturalDistance` (3) tiles of a
     river or lake, falling linearly to 0 at 6, raised by canals (V2). Seasonal cycle: sowing in spring
     (work per field), growth in summer, harvest in autumn (yield = `harvestPerField` x fertility x

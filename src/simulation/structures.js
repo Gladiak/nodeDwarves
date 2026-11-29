@@ -396,6 +396,10 @@ function createWellBuildJob(state, config, runtime, reservedPositions) {
 
 // Create a field build job when food nodes are scarce.
 function createFieldBuildJob(state, config, runtime, reservedPositions) {
+  // Game v2 agriculture (V1) plans its own fields.
+  if (config && config.agriculture && config.agriculture.enabled === true && config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true) {
+    return null;
+  }
   const fieldConfig = (config.structures && config.structures.field) || {};
   const placement = getPlacementConfig(fieldConfig);
   const maxCount = Number(fieldConfig.maxCount ?? 0);
@@ -1912,6 +1916,10 @@ function createManagedWellBuildJob(state, config, runtime, reservedPositions) {
 
 // Create a field build job for manager-controlled placement.
 function createManagedFieldBuildJob(state, config, runtime, reservedPositions) {
+  // Game v2 agriculture (V1) plans its own fields.
+  if (config && config.agriculture && config.agriculture.enabled === true && config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true) {
+    return null;
+  }
   const fieldConfig = (config.structures && config.structures.field) || {};
   const placement = getPlacementConfig(fieldConfig);
   const manager = (fieldConfig && fieldConfig.manager) || {};

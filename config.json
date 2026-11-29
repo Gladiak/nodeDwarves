@@ -3169,6 +3169,36 @@
       "raidChance": [0.25, 1.75]
     }
   },
+  "agriculture": {
+    "enabled": false,
+    "allowedTerrain": ["fertile", "plain"],
+    "farmRadius": 22,
+    "irrigation": {
+      "naturalDistance": 3,
+      "maxDistance": 6,
+      "rainfedYield": 0.45
+    },
+    "harvestPerField": 28,
+    "sowTicks": 36,
+    "harvestTicks": 48,
+    "fertility": {
+      "start": {
+        "fertile": 1,
+        "plain": 0.7
+      },
+      "usePerHarvest": 0.12,
+      "fallowRecovery": 0.2,
+      "min": 0.2
+    },
+    "fallowBelow": 0.45,
+    "plan": {
+      "intervalTicks": 40,
+      "coverage": 1.1,
+      "maxPerCheck": 2,
+      "buildCost": {},
+      "buildTicks": 20
+    }
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false

@@ -1,5 +1,6 @@
 "use strict";
 
+const { assignV2Tasks } = require('./v2_tasks');
 const { getLeverSetting } = require('./levers');
 const { clamp } = require("../utils");
 const { getClanEffects } = require("../clans");
@@ -71,6 +72,12 @@ function assignJobs(state, config, runtime, action) {
       assignBreweryJobs(state, config, runtime, brewers, buildQueue);
     }
   }
+  if (idleDwarves.length === 0) {
+    return;
+  }
+
+  // Game v2 tasks (STRATEGY.md G1): seasonal farm work and the other v2 systems come first.
+  idleDwarves = assignV2Tasks(state, config, runtime, idleDwarves);
   if (idleDwarves.length === 0) {
     return;
   }

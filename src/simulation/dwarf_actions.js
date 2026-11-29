@@ -42,6 +42,8 @@ const { buildPlaceLocation, resolvePlace } = require('../place_identity');
 const { recordGatherCompletion, recordConstructionCompletion } = require('../telemetry/refinement');
 const { resolveLegacyEffects } = require('./legacy_effects');
 const { recordWorkFlow } = require('./production_ledger');
+const { processTaskJob } = require('./v2_tasks');
+const { agricultureEnabled, initFieldCrop } = require('./agriculture');
 const { getCostGuardedRoadConfig, isRoadTravelCell, isProtectedRoadGather } = require('./road_routing');
 
 // Process the dwarf's per-tick action (panic, job, or idle).
@@ -223,6 +225,11 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
       removeJob(state, job.id);
     }
     dwarf.job = null;
+    return;
+  }
+  // Game v2 tasks (sowing, harvesting, herding, ...) are walked and worked by their systems.
+  if (job.type === 'task') {
+    processTaskJob(dwarf, state, config, runtime);
     return;
   }
 
@@ -541,7 +548,9 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const structure = createStructure(state, config, type, targetX, targetY);
     state.structures.push(structure);
     recordConstructionCompletion(state);
-    if (type === 'well' || type === 'field') {
+    if (type === 'field' && agricultureEnabled(config)) {
+      initFieldCrop(structure);
+    } else if (type === 'well' || type === 'field') {
       const structureConfig = (config.structures && config.structures[type]) || {};
       const resourceId = type === 'well' ? 'water' : 'food';
       const nodeCapacity = structureConfig.nodeCapacity;
