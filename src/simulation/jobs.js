@@ -1934,6 +1934,10 @@ function selectHerdForHunt(herds, dwarf) {
 
 // Create a hunt job targeting a moving herd.
 function createHuntJob(state, config, dwarf) {
+  // Game v2 hunting (V4): hunters work from lodges instead.
+  if (config && config.hunting && config.hunting.enabled === true && config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true) {
+    return null;
+  }
   if (!state || !config || !dwarf) {
     return null;
   }

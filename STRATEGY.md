@@ -851,7 +851,12 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     and overgrazing lowers that capacity (recovering when relieved). Mountain pastures on `hill`
     tiles: high capacity in summer only; herders take the herd up in spring and down in autumn
     (transhumance); a herd left up in winter loses animals.
-  - V4 Hunting lodges and herd routes. At map creation 2-4 migration corridors are computed from the
+  - V4 Hunting lodges and herd routes (built 2026-11-29 behind `hunting.enabled`; changes made while
+    building: hunters leave when a herd approaches and wait at the lodge, herds move every 6 ticks;
+    measured: intensity 0.3 with regrowth 1.3 wiped the routes out within a few years, so the defaults
+    are sustainable (regrowth 1.5, intensity 0.15; sustainable while (1 - i)^2 x regrowth >= 1) and the
+    lever range is where overhunting is learned; lodges gave 2-6% of the food on 2 seeds at 4-12k, death
+    risk 0.05 per hunt). At map creation 2-4 migration corridors are computed from the
     terrain (least-cost paths across the map through plains and valleys, seeded); herds travel them in
     spring and autumn. Each route keeps a wild stock: next season's herds = min(capacity, what hunting
     left x `wildlife.regrowth` (1.3)). Lodges are permanent structures next to a route; while a herd passes

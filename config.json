@@ -3256,6 +3256,48 @@
       "maxPlanned": 1
     }
   },
+  "hunting": {
+    "enabled": false,
+    "routes": {
+      "count": 3,
+      "terrainCost": {
+        "plain": 1,
+        "fertile": 1,
+        "pasture": 1,
+        "food": 1,
+        "forest": 1.6,
+        "hill": 2.5,
+        "mountain": 9,
+        "stone": 9,
+        "river": 5
+      },
+      "settlementAvoid": 6,
+      "capacityBase": 30,
+      "capacityPerHabitatTile": 0.25,
+      "capacityMax": 70,
+      "regrowth": 1.5,
+      "moveEveryTicks": 6
+    },
+    "lodgeReach": 4,
+    "approachTiles": 18,
+    "huntersPerLodge": 3,
+    "huntTicks": 8,
+    "yieldMin": 2,
+    "yieldMax": 3,
+    "intensity": 0.15,
+    "risk": {
+      "deathChance": 0.05,
+      "experienceRelief": 0.7
+    },
+    "plan": {
+      "lodgeRadius": 28,
+      "buildCost": {
+        "wood": 6
+      },
+      "buildTicks": 40,
+      "lodgesPerRoute": 1
+    }
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false
@@ -7350,6 +7392,7 @@
     "field": ";",
     "canal": "≈",
     "farm": "ƒ",
+    "lodge": "λ",
     "mine": "╬",
     "ruins": "∩",
     "workshop": "╦",

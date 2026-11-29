@@ -935,4 +935,37 @@ test('herding: farms graze within capacity bounds, produce food, herds go up and
   assert.deepEqual(core(run().state), core(state), 'deterministic');
 });
 
+test('hunting: routes cross the map, herds migrate on them, lodges hunt within the intensity, stock bounded (G1 V4)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.hunting.enabled = true;
+  local.hunting.plan.buildCost = {};
+  local.hunting.plan.lodgeRadius = 80;
+  const run = () => seeded(1212, () => {
+    const state = createInitialState(local, runtime);
+    let offRoute = 0;
+    for (let tick = 0; tick < 3200; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      const byId = new Map(state.hunting.routes.map((r) => [r.id, r]));
+      for (const herd of state.wildlife.herds) {
+        const route = byId.get(herd.routeId);
+        if (!route || !route.path.some((t) => t.x === herd.x && t.y === herd.y)) offRoute += 1;
+        assert(herd.taken <= herd.initial * local.hunting.intensity + local.hunting.yieldMax, 'hunting stays within the intensity share');
+      }
+    }
+    return { state, offRoute };
+  });
+  const { state, offRoute } = run();
+  assert(state.hunting.routes.length > 0, 'routes found');
+  for (const route of state.hunting.routes) {
+    const ends = [route.path[0], route.path[route.path.length - 1]];
+    assert(ends.some((t) => t.x === 0 || t.y === 0) && ends.some((t) => t.x === state.terrain.width - 1 || t.y === state.terrain.height - 1), 'a route crosses the map');
+    assert(route.stock >= 0 && route.stock <= route.capacity + 1e-9);
+  }
+  assert.equal(offRoute, 0, 'herds stay on their routes');
+  assert(state.structures.some((s) => s.type === 'lodge'), 'lodges built');
+  assert(Math.abs((state.production.totals.produced.food.lodge || 0) - state.hunting.stats.food) < 1e-6, 'lodge food booked');
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);
