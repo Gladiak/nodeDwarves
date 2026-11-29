@@ -1055,6 +1055,10 @@ function spawnNewborn(state, config, parentA, parentB) {
   }
 
   newborn.lifeStage = newborn.ageTicks < Number(aging.adultAge || 0) ? 'child' : 'adult';
+  // Game v2 castes (V9): a child may later take a parent's caste.
+  if (config && config.castes && config.castes.enabled === true) {
+    newborn.parentCastes = [parentA && parentA.caste, parentB && parentB.caste].filter(Boolean);
+  }
   state.dwarves.push(newborn);
   state.birthsCount = Number(state.birthsCount || 0) + 1;
   emitBirthEvent(state, config, newborn, parentA, parentB);

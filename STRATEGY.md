@@ -813,7 +813,7 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
-    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `trade.rareFood` enabled,
+    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `trade.rareFood` enabled,
     `population.aging.adultAge` 600 and `fertileStart` 1000, `population.reproduction.cooldownTicks` 500 and
     `baseChance` 0.003, `resources.terrainAllowed.food` = [`food`]
     (pastures belong to herds), plus the later components as they are built.
@@ -916,7 +916,10 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     sources can yield this season (field harvest forecast, herd and pasture capacity, route stocks). The stock-per-capita factor, the growth budget and
     the soft cap leave the birth chance. The family policy lever moves `sLow`/`sHigh`. A child tends to
     take its parents' caste (60%) when the council's quota allows.
-  - V9 Castes and experience. Providers (farming, herding, hunting, preserving, wells), builders
+  - V9 Castes and experience (built 2026-11-29 behind `castes.enabled`; inheritance is deterministic from the
+    dwarf id, brewmasters keep their role for now, idle guards train; seed 101 at 10k: 53 providers, 41
+    builders, 12 guards, 12 delvers, all Underrealm crews delvers, farming experience 0.51 on average,
+    no starvation). Providers (farming, herding, hunting, preserving, wells), builders
     (construction, canals, wood, stone, mines, crafts, brewing), guards (defense, expeditions, ruins,
     Warrior League) and delvers (Underrealm). A caste is set at apprenticeship from the council's or the
     policy's quota and kept for life. Experience lowers task ticks by up to 30% on a ramp that is fast in

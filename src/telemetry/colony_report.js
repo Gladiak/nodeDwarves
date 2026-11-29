@@ -326,6 +326,7 @@ function collectColonyFacts(state, config, context = {}) {
     production: getProductionSummary(safeState),
     provisions: Number((safeState.stockpile || {}).provisions || 0),
     climate: safeState.climate && safeState.climate.current ? safeState.climate : null,
+    castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
     beds,
     workforce: collectWorkforce(dwarves),
@@ -963,6 +964,21 @@ function buildPeoplePage(facts, assessment) {
     note: festival.active ? `${Math.max(0, Number(festival.ticksLeft || 0))} ticks left; lifts morale.` : 'Festivals lift morale when stocks allow.',
   });
   blocks.push({ title: 'Mood', intro: 'How the dwarves feel.', rows: moodRows });
+  // Game v2 castes and experience (V9).
+  if (facts.castes && facts.castes.adults > 0) {
+    const c = facts.castes;
+    const share = (k) => `${Math.round((100 * c.counts[k]) / c.adults)}%`;
+    blocks.push({
+      title: 'Castes',
+      intro: 'Lifelong trades; experience makes work faster.',
+      rows: [{
+        label: 'Trades',
+        status: STATUS_INFO,
+        value: `${c.counts.providers} providers, ${c.counts.builders} builders`,
+        note: `${c.counts.guards} guards, ${c.counts.delvers} delvers (providers ${share('providers')}); ${c.elders.providers + c.elders.builders + c.elders.guards + c.elders.delvers} elders teach the young.`,
+      }],
+    });
+  }
 
   const causes = Object.entries(facts.deathsByCause || {})
     .filter(([, value]) => Number(value) > 0)

@@ -61,6 +61,7 @@ const { updatePreservation } = require('./preservation');
 const { updateClimate, getClimateNeedFactor, getClimateSettings } = require('./climate');
 const { updateHealth } = require('./health');
 const { getStageNeedFactor, getDemographySettings } = require('./demography');
+const { updateCastes } = require('./castes');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -171,6 +172,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('updateVillages', () => updateVillages(state, config, runtime));
   inStream('updateRoads', () => updateRoads(state, config, runtime));
 
+  inStream('updateCastes', () => updateCastes(state, config));
   state.lastPriorities = [];
   inStream('assignJobs', () => assignJobs(state, config, runtime, resolvedAction));
   state.lastDecisionTrace = buildDecisionTrace(state, config);

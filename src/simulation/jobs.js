@@ -1,6 +1,7 @@
 "use strict";
 
 const { assignV2Tasks } = require('./v2_tasks');
+const { castesEnabled, levyActive, taskEligibility } = require('./castes');
 const { getLeverSetting } = require('./levers');
 const { clamp } = require("../utils");
 const { getClanEffects } = require("../clans");
@@ -77,79 +78,99 @@ function assignJobs(state, config, runtime, action) {
   }
 
   // Game v2 tasks (STRATEGY.md G1): seasonal farm work and the other v2 systems come first.
-  idleDwarves = assignV2Tasks(state, config, runtime, idleDwarves);
+  idleDwarves = assignV2Tasks(state, config, runtime, idleDwarves, taskEligibility(state, config));
   if (idleDwarves.length === 0) {
     return;
   }
 
-  const managerActive =
-    roleConfig.enabled &&
-    roleConfig.managerRatio > 0 &&
-    state.dwarves.some((dwarf) => dwarf.role === "manager");
-  const prioritizeMine = shouldPrioritizeMine(state, config, runtime);
-  if (managerActive && !prioritizeMine) {
-    const managers = idleDwarves.filter((dwarf) => dwarf.role === "manager");
-    if (managers.length > 0) {
-      assignManagedStructureJobs(state, config, runtime, managers, buildQueue);
-      idleDwarves = idleDwarves.filter((dwarf) => !dwarf.job);
-      if (idleDwarves.length === 0) {
-        return;
+  // Structural jobs (managed structures, mines, builds, sawmills, tools, upgrades, armories). With
+  // game v2 castes (V9) only builders and delvers take them; the rest is unchanged.
+  const runStructural = (idleDwarves) => {
+    const managerActive =
+      roleConfig.enabled &&
+      roleConfig.managerRatio > 0 &&
+      state.dwarves.some((dwarf) => dwarf.role === "manager");
+    const prioritizeMine = shouldPrioritizeMine(state, config, runtime);
+    if (managerActive && !prioritizeMine) {
+      const managers = idleDwarves.filter((dwarf) => dwarf.role === "manager");
+      if (managers.length > 0) {
+        assignManagedStructureJobs(state, config, runtime, managers, buildQueue);
+        idleDwarves = idleDwarves.filter((dwarf) => !dwarf.job);
+        if (idleDwarves.length === 0) {
+          return null;
+        }
       }
     }
-  }
 
-  assignExtraMineJobIfNeeded(
-    state,
-    config,
-    runtime,
-    idleDwarves,
-    roleConfig,
-    mineQueue,
-    buildQueue,
-  );
-  if (idleDwarves.length === 0) {
-    return;
-  }
+    assignExtraMineJobIfNeeded(
+      state,
+      config,
+      runtime,
+      idleDwarves,
+      roleConfig,
+      mineQueue,
+      buildQueue,
+    );
+    if (idleDwarves.length === 0) {
+      return null;
+    }
 
-  assignBuildJobIfNeeded(
-    state,
-    config,
-    runtime,
-    idleDwarves,
-    roleConfig,
-    emergency,
-    managerActive,
-    prioritizeMine,
-    action,
-    buildQueue,
-  );
-  if (idleDwarves.length === 0) {
-    return;
-  }
+    assignBuildJobIfNeeded(
+      state,
+      config,
+      runtime,
+      idleDwarves,
+      roleConfig,
+      emergency,
+      managerActive,
+      prioritizeMine,
+      action,
+      buildQueue,
+    );
+    if (idleDwarves.length === 0) {
+      return null;
+    }
 
-  assignMineJobs(state, config, idleDwarves, roleConfig, emergency);
-  if (idleDwarves.length === 0) {
-    return;
-  }
+    assignMineJobs(state, config, idleDwarves, roleConfig, emergency);
+    if (idleDwarves.length === 0) {
+      return null;
+    }
 
-  assignSawmillJobs(state, config, idleDwarves, roleConfig, emergency);
-  if (idleDwarves.length === 0) {
-    return;
-  }
+    assignSawmillJobs(state, config, idleDwarves, roleConfig, emergency);
+    if (idleDwarves.length === 0) {
+      return null;
+    }
 
-  assignToolUpgradeJob(state, config, idleDwarves, roleConfig, emergency);
-  if (idleDwarves.length === 0) {
-    return;
-  }
+    assignToolUpgradeJob(state, config, idleDwarves, roleConfig, emergency);
+    if (idleDwarves.length === 0) {
+      return null;
+    }
 
-  assignStructureUpgradeJob(state, config, idleDwarves, roleConfig, emergency);
-  if (idleDwarves.length === 0) {
-    return;
-  }
+    assignStructureUpgradeJob(state, config, idleDwarves, roleConfig, emergency);
+    if (idleDwarves.length === 0) {
+      return null;
+    }
 
-  assignArmoryJobs(state, config, idleDwarves, roleConfig, emergency);
-  if (idleDwarves.length === 0) {
-    return;
+    assignArmoryJobs(state, config, idleDwarves, roleConfig, emergency);
+    if (idleDwarves.length === 0) {
+      return null;
+    }
+
+    return idleDwarves;
+  };
+  const casteOn = castesEnabled(config);
+  if (casteOn) {
+    runStructural(idleDwarves.filter((dwarf) => dwarf.caste === 'builders' || dwarf.caste === 'delvers'));
+    idleDwarves = state.dwarves.filter((dwarf) => !dwarf.job && canWork(dwarf, config));
+    if (idleDwarves.length === 0) {
+      return;
+    }
+  } else {
+    const remaining = runStructural(idleDwarves);
+    if (remaining === null) {
+      return;
+    }
+    idleDwarves = remaining;
   }
 
   const resourceConfig = config.resources || {};
@@ -204,7 +225,20 @@ function assignJobs(state, config, runtime, action) {
     }
   };
 
-  assignProportionalShortageJobs(state, shortages, orderedDwarves, createJob, commitJob);
+  if (!casteOn) {
+    assignProportionalShortageJobs(state, shortages, orderedDwarves, createJob, commitJob);
+    return;
+  }
+  // Castes (V9): providers gather food and water, builders and delvers the materials; under the levy
+  // the remaining builders and guards help with food and water too.
+  const essential = new Set(['food', 'water']);
+  const foodShortages = shortages.filter((shortage) => essential.has(shortage.resource));
+  const materialShortages = shortages.filter((shortage) => !essential.has(shortage.resource));
+  assignProportionalShortageJobs(state, foodShortages, orderedDwarves.filter((dwarf) => dwarf.caste === 'providers'), createJob, commitJob);
+  assignProportionalShortageJobs(state, materialShortages, orderedDwarves.filter((dwarf) => !dwarf.job && (dwarf.caste === 'builders' || dwarf.caste === 'delvers')), createJob, commitJob);
+  if (levyActive(state, config)) {
+    assignProportionalShortageJobs(state, foodShortages, orderedDwarves.filter((dwarf) => !dwarf.job && (dwarf.caste === 'builders' || dwarf.caste === 'guards')), createJob, commitJob);
+  }
 }
 
 // Count active jobs per produced resource (gather, hunt and craft jobs all carry `resource`).

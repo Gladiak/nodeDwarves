@@ -1507,7 +1507,8 @@ function updateCrewAssignments(state, config, action = null) {
     maxDepth,
     Number(governorDecision.depthWeightGrowth ?? crew.depthWeightGrowth ?? 0.18),
   );
-  const pool = adults.slice();
+  // Game v2 castes (V9): only delvers go below ground.
+  const pool = config && config.castes && config.castes.enabled === true ? adults.filter((dwarf) => dwarf.caste === 'delvers') : adults.slice();
   const membersByDepth = {};
   const rolesByDepth = {};
   const assignedByDepth = {};

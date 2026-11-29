@@ -1087,4 +1087,38 @@ test('demography: stage-weighted need, slower apprentices and elders, births fro
   assert.deepEqual(core(run().state), core(state), 'deterministic');
 });
 
+test('castes: lifelong castes near quota, delvers below ground, experience grows and speeds work (G1 V9)', (config) => {
+  const local = clone(config);
+  local.castes.enabled = true;
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  const run = () => seeded(1717, () => {
+    const state = createInitialState(local, runtime);
+    const firstCaste = new Map();
+    let changed = 0;
+    for (let tick = 0; tick < 2400; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      for (const d of state.dwarves) {
+        if (!d.caste) continue;
+        if (!firstCaste.has(d.id)) firstCaste.set(d.id, d.caste); else if (firstCaste.get(d.id) !== d.caste) changed += 1;
+        if (d.underrealmDuty && d.underrealmDuty.active) assert.equal(d.caste, 'delvers');
+      }
+    }
+    return { state, changed };
+  });
+  const { state, changed } = run();
+  assert.equal(changed, 0, 'castes are lifelong');
+  const c = state.castes;
+  assert(c.adults > 0 && Math.abs(c.counts.providers / c.adults - local.castes.quotas.providers) < 0.2, 'providers near quota');
+  const { getExperiencePace, gainExperience } = require('../src/simulation/castes');
+  const d = { experience: {}, ageTicks: 3000, caste: 'providers' };
+  for (let i = 0; i < 400; i += 1) gainExperience(state, local, d, 'farming', 1);
+  assert(d.experience.farming > 0.5 && d.experience.farming < 1);
+  const pace = getExperiencePace(d, local, 'farming');
+  assert(pace > 1 && pace <= 1 + local.castes.experience.maxBonus + 1e-9);
+  assert.equal(getExperiencePace(d, config, 'farming'), 1, 'off: no bonus');
+  assert(JSON.stringify(buildColonyReport('people', state, local)).includes('Castes'));
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

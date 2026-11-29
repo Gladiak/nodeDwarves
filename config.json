@@ -3391,6 +3391,25 @@
       "landRefreshTicks": 100
     }
   },
+  "castes": {
+    "enabled": false,
+    "quotas": {
+      "providers": 0.45,
+      "guards": 0.1,
+      "delvers": 0.1
+    },
+    "inheritChance": 0.6,
+    "levy": {
+      "belowSufficiency": 0.8,
+      "belowMonths": 1,
+      "efficiency": 0.5
+    },
+    "experience": {
+      "gainPerWorkTick": 0.0025,
+      "maxBonus": 0.3,
+      "mentorBoost": 1.5
+    }
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false
