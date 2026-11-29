@@ -21,7 +21,9 @@ const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'wa
 const DEFAULTS = {
   population: 1,
   populationScale: 100,
-  deaths: 2,
+  // E73 (decided with the user: every life is to be preserved): an avoidable death costs more than a new life
+  // can ever earn in the population term, so a boom cannot offset deaths.
+  deaths: 10,
   distress: 1,
   distressThreshold: 0.6,
   reserves: 0.3,

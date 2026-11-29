@@ -10,7 +10,9 @@ Offline reward screen (STRATEGY.md T5, long horizon). Measurement only: never wr
 2. --screen: replays candidate rewards on the recorded signals (seconds) and asks whether each
    candidate ranks players and games the way the long-horizon goal does: by default (`--goal latePop`)
    the mean population over the second half of the 20,000 ticks (0 after extinction), the scorecard's
-   20k guard metric since E51; `--goal final` keeps the final population (0 after extinction). It reports, per candidate, the share of same-seed game pairs where the
+   20k guard metric since E51; `--goal final` keeps the final population (0 after extinction); `--goal lives`
+   (decided with the user 2026-11-29: every life is to be preserved) is the second-half population minus
+   `--life-weight` (default 1) x the game's avoidable deaths, so a player that offsets deaths with births ranks lower. It reports, per candidate, the share of same-seed game pairs where the
    reward difference and the goal difference agree in sign, Kendall tau of player means, and the paired
    reward delta of the council against every policy player. Returns are measured undiscounted and
    discounted with the recipe gamma from several start ticks (what a critic sees from mid-game states),
@@ -33,7 +35,7 @@ const { getOutcomeRewardSettings } = require(path.join(ROOT, 'src', 'ai', 'outco
 
 function parseArgs(argv) {
   const options = { session: null, record: false, screen: false, players: 'default,gov:2,random,neglect',
-    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop', gamma: null };
+    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop', gamma: null, lifeWeight: 1 };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '');
     if (key === 'record' || key === 'screen') { options[key] = true; continue; }
@@ -41,8 +43,8 @@ function parseArgs(argv) {
     options[key] = argv[i + 1];
     i += 1;
   }
-  for (const key of ['games', 'ticks', 'workers']) options[key] = Number(options[key]);
-  if (!['latePop', 'final'].includes(options.goal)) throw new Error('--goal must be latePop or final');
+  for (const key of ['games', 'ticks', 'workers', 'lifeWeight']) options[key] = Number(options[key]);
+  if (!['latePop', 'final', 'lives'].includes(options.goal)) throw new Error('--goal must be latePop, final or lives');
   if (!options.session || (!options.record && !options.screen)) throw new Error('--session and --record or --screen are required');
   options.session = path.resolve(options.session);
   return options;
@@ -112,10 +114,12 @@ const sum = (terms) => Object.values(terms).reduce((a, b) => a + b, 0);
 // boom costs; `life` counts the population term in remaining lifetime (a dwarf with its whole life
 // ahead counts `life`, one at the maximum age 0), so an ageing cohort loses value before it dies;
 // `sqrt` makes the population term concave, shrinking what a boom adds; `reserves` replaces the reserve weight.
-function candidate({ extinction = null, drawdown = 0, life = 0, sqrt = false, reserves = null, fromWeights = false } = {}) {
+// `deaths` replaces the avoidable-death weight (a death worth more than a birth's lifetime value when large).
+function candidate({ extinction = null, drawdown = 0, life = 0, sqrt = false, reserves = null, deaths = null, fromWeights = false } = {}) {
   return (prev, cur, ctx) => {
     const t = baseTerms(prev, cur, ctx.w);
     if (reserves !== null) t.reserves = cur.pop > 0 ? reserves * cur.reserve : 0;
+    if (deaths !== null) t.deaths = -deaths * gain(cur.avoidableDeaths, prev.avoidableDeaths);
     if (extinction !== null && t.extinction) t.extinction = -extinction;
     if (life) t.population = ctx.w.population * life * (cur.lifeAhead / ctx.w.populationScale);
     else if (sqrt) t.population = ctx.w.population * Math.sqrt(cur.pop / ctx.w.populationScale);
@@ -160,6 +164,13 @@ const CANDIDATES = {
   drawdown_1_ext_2000_res_3: candidate({ drawdown: 1, extinction: 2000, reserves: 3 }),
   sqrt: candidate({ sqrt: true }),
   sqrt_ext_1000: candidate({ sqrt: true, extinction: 1000 }),
+  // Lives (2026-11-29): an avoidable death must cost more than the population term a new birth earns.
+  deaths_5_dd1_ext2000: candidate({ deaths: 5, drawdown: 1, extinction: 2000 }),
+  deaths_10_dd1_ext2000: candidate({ deaths: 10, drawdown: 1, extinction: 2000 }),
+  deaths_20_dd1_ext2000: candidate({ deaths: 20, drawdown: 1, extinction: 2000 }),
+  deaths_40_dd1_ext2000: candidate({ deaths: 40, drawdown: 1, extinction: 2000 }),
+  deaths_10_life2_dd1_ext2000: candidate({ deaths: 10, life: 2, drawdown: 1, extinction: 2000 }),
+  deaths_20_life2_dd1_ext2000: candidate({ deaths: 20, life: 2, drawdown: 1, extinction: 2000 }),
 };
 CANDIDATES.recorded.recorded = true;
 
@@ -247,8 +258,11 @@ function screen(options) {
   const ticks = data[0].horizon.ticks;
   const fieldIndex = (d, name) => d.fields.indexOf(name);
   const rowsOf = (d, g) => g.rows.map((r) => ({ tick: r[fieldIndex(d, 'tick')], pop: r[fieldIndex(d, 'pop')] }));
+  const avoidableOf = (d, g) => { const i = fieldIndex(d, 'avoidableDeaths'); const last = g.rows[g.rows.length - 1]; return i >= 0 && last ? Number(last[i]) || 0 : 0; };
   const goal20 = Object.fromEntries(data.map((d, i) => [names[i], d.games.map((g) => (options.goal === 'final'
-    ? (g.extinct !== null ? 0 : g.final) : latePop(rowsOf(d, g), d.horizon.ticks)))]));
+    ? (g.extinct !== null ? 0 : g.final)
+    : options.goal === 'lives' ? latePop(rowsOf(d, g), d.horizon.ticks) - options.lifeWeight * avoidableOf(d, g)
+      : latePop(rowsOf(d, g), d.horizon.ticks)))]));
   const goal8 = {};
   console.log(`[reward-screen] ${data.length} players x ${data[0].games.length} games, ${ticks} ticks, gamma ${gamma} per decision, goal ${options.goal}`);
   console.log('players: ' + names.map((n) => `${n} (pop ${(goal20[n].reduce((a, b) => a + b, 0) / goal20[n].length).toFixed(0)}, `

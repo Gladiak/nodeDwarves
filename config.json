@@ -1971,7 +1971,7 @@
     "reward": {
       "population": 1,
       "populationScale": 100,
-      "deaths": 2,
+      "deaths": 10,
       "distress": 1,
       "distressThreshold": 0.6,
       "reserves": 0.3,
