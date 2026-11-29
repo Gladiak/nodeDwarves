@@ -814,7 +814,8 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
     `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `knowledge`, `outposts`, `ecology`, `trade.rareFood` enabled,
-    `structures.brewery.waterCostPerTick` 0.3 and `grainOnly` true,
+    `structures.brewery.waterCostPerTick` 0.3 and `grainOnly` true, `display.livingMap` enabled with landmark
+    and temple radius capped at 1, `landmarks.max_active` 3 and districts off,
     `population.aging.adultAge` 600 and `fertileStart` 1000, `population.reproduction.cooldownTicks` 500 and
     `baseChance` 0.003, `resources.terrainAllowed.food` = [`food`]
     (pastures belong to herds), plus the later components as they are built.
@@ -952,7 +953,11 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     cleared. Lever: logging intensity.
   - V13 Merchants and camps. Food and water stay tradable but rare and costly (offered on about one visit
     in six at three times the price); camp caravans carry food only through such deals (decided 2026-11-29).
-  - V14 A living map (requested 2026-11-29). The map shows the colony's economy and daily life, not
+  - V14 A living map (built 2026-11-29 behind `display.livingMap.enabled`; the v2 profile caps landmark and
+    temple stages at radius 1 and 3 active landmarks and turns district rings off; glyphs: fields by stage
+    ▢ ⁘ ϒ ¥ ⁚ ▱, canal ═ (the lake keeps ≈), farm ƒ with livestock m, lodge λ, granary Ħ, latrine ʘ, outpost
+    hall Ŏ, cleared forest `,`, thinned forest in a darker green; key `o` shows overlays; the zoning rule that
+    keeps houses off fertile land is left to calibration). The map shows the colony's economy and daily life, not
     decoration. Cleared: legacy echoes of past cycles (`src/render/world_legacy.js`, `*` sites remapped
     from earlier cycles) leave the play map for the Chronicle and an optional overlay; interaction radii
     and district rings (landmark districts `:`, story-focus emphasis, nemesis fronts) are drawn only in an

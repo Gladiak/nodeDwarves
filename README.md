@@ -139,6 +139,7 @@ npm run ai:play
 - 🔍 `i`: dwarf inspect panel
 - ⚔️ `w`: Warrior League modal
 - 📡 `h`: Colony Report (telemetry)
+- 🗺️ `o`: map overlays (legacy echoes of past cycles, landmark districts) when the v2 living map is on
 - 🧾 `e`: Event Log modal
 - 🔁 `f`: switch Event Log filter
 - 📖 `c`: export the latest completed (or current) Chronicle as Markdown + JSON

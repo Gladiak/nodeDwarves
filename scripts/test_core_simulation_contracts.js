@@ -1192,4 +1192,27 @@ test('ecology: camps fell the forest around them, density bounded, beer from wat
   assert.deepEqual(core(run()), core(state), 'deterministic');
 });
 
+test('living map: field stages and v2 glyphs drawn, overlays only on request, every glyph unique and in the legend (G1 V14)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  local.display.livingMap = { enabled: true };
+  local.display.colors.enabled = false;
+  const { livingLegendEntries, livingStructureGlyph } = require('../src/render/living_map');
+  const { buildLegendSections } = require('../src/render/legend');
+  const entries = livingLegendEntries(local);
+  const glyphs = entries.map(([g]) => g);
+  assert.equal(new Set(glyphs).size, glyphs.length, 'living-map glyphs are unique');
+  const terrainGlyphs = Object.values(local.display.terrain.symbols);
+  const structureGlyphs = Object.entries(local.symbols).filter(([k]) => !k.startsWith('field_') && !['livestock', 'forest_cleared'].includes(k)).map(([, v]) => v);
+  for (const g of glyphs) {
+    assert(!terrainGlyphs.includes(g), `glyph ${g} not shared with terrain`);
+    assert.equal(structureGlyphs.filter((v) => v === g).length <= 1, true, `glyph ${g} has one meaning`);
+  }
+  const legend = JSON.stringify(buildLegendSections(local, { color: false }));
+  for (const [, label] of entries) assert(legend.toLowerCase().includes(label.split(' ')[0]), `legend lists ${label}`);
+  assert.equal(livingStructureGlyph({ type: 'field', crop: { stage: 'ripe' } }, local).symbol, local.symbols.field_ripe);
+  assert.equal(livingStructureGlyph({ type: 'house' }, local), null);
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

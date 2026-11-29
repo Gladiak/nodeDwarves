@@ -125,6 +125,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/render/epic_conflicts.js`: read-only active nemesis-front and siege-damage map overlays.
 - `src/render/landmarks.js`: read-only evolving landmark footprints and compact district-state overlays.
 - `src/render/world_legacy.js`: read-only rendering of remapped persistent-world legacy sites.
+- `src/render/living_map.js`: game v2 living map (STRATEGY.md G1 V14): field-stage glyphs, farm livestock, thinned and cleared forest, v2 legend entries, overlays (legacy echoes, landmark districts) only with key `o`; `display.livingMap.enabled`.
 - `src/render/map_inset_panel.js`: carved top-right in-map operations snapshot panel (tick/year/cycle, population age split, underrealm unlock info, keyboard hints).
 - `src/render/warrior_panel.js`: Warrior League analytics modal overlay (champion lineage, top-5 fighters, marks/legacy summary).
 - `src/render/event_log_panel.js`: Event Log modal overlay with scrollable real-time events,

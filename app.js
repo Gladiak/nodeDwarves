@@ -1185,6 +1185,13 @@ function handleInput(text) {
       i += 1;
       continue;
     }
+    if (char === 'o' || char === 'O') {
+      // Game v2 living map (V14): show legacy echoes and district rings on request.
+      state.ui = state.ui || {};
+      state.ui.overlays = !state.ui.overlays;
+      i += 1;
+      continue;
+    }
     if (char === 'h' || char === 'H') {
       toggleTelemetryPanel(state);
       i += 1;

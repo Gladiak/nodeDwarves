@@ -1,0 +1,80 @@
+'use strict';
+
+// Living map of game v2 (STRATEGY.md G1 V14), read-only. With `display.livingMap.enabled` the map shows
+// what the economy does: field states, farm animals at home or on their summer pasture, thinned and
+// cleared forest; legacy echoes of past cycles and landmark district rings are drawn only in overlay mode
+// (key `o`, `state.ui.overlays`). Every glyph comes from `config.symbols` and is listed in the legend.
+
+const { applyColor } = require('./colors');
+
+const FIELD_STAGES = ['idle', 'sown', 'growing', 'ripe', 'stubble', 'resting'];
+
+function isLivingMap(config) {
+  return Boolean(config && config.display && config.display.livingMap && config.display.livingMap.enabled === true);
+}
+
+function overlaysOn(state) {
+  return Boolean(state && state.ui && state.ui.overlays);
+}
+
+// Glyph and colour of a structure under the living map (fields by crop stage), or null.
+function livingStructureGlyph(structure, config) {
+  if (!structure || structure.type !== 'field' || !structure.crop) return null;
+  const symbols = config.symbols || {};
+  const stage = structure.crop.resting && structure.crop.stage === 'idle' ? 'resting' : structure.crop.stage;
+  const key = `field_${FIELD_STAGES.includes(stage) ? stage : 'idle'}`;
+  return { symbol: symbols[key] || symbols.field || ';', colorKey: key };
+}
+
+// Thinned and cleared forest tiles (game v2 ecology), drawn over the terrain before structures.
+function applyLivingTerrain(grid, state, config, colors) {
+  const layers = state && state.mapLayers;
+  if (!layers || !layers.ecologyReady || !state.terrain) return;
+  const eco = config.ecology || {};
+  const cleared = Number(eco.clearedBelow ?? 0.1);
+  const symbols = config.symbols || {};
+  const forestSymbol = (config.display && config.display.terrain && config.display.terrain.symbols && config.display.terrain.symbols.forest) || '♣';
+  for (let y = 0; y < layers.height; y += 1) {
+    for (let x = 0; x < layers.width; x += 1) {
+      if (state.terrain.types[y][x] !== 'forest' || !grid[y] || grid[y][x] === undefined) continue;
+      const density = layers.forest[y * layers.width + x];
+      if (density < cleared) grid[y][x] = applyColor(symbols.forest_cleared || ',', 'forest_cleared', colors);
+      else if (density < 0.5) grid[y][x] = applyColor(forestSymbol, 'forest_thin', colors);
+    }
+  }
+}
+
+// Farm animals: up to three glyphs around the farm, or around its summer pasture while up in the hills.
+function renderFarmAnimals(grid, state, config, colors, occupied) {
+  const symbol = (config.symbols && config.symbols.livestock) || 'm';
+  const offsets = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]];
+  for (const farm of state.structures || []) {
+    if (farm.type !== 'farm' || !farm.herd) continue;
+    const at = farm.herd.location === 'summer' && farm.herd.summer ? farm.herd.summer : farm;
+    const shown = Math.min(3, Math.ceil(Number(farm.herd.animals || 0) / 8));
+    let drawn = 0;
+    for (const [dx, dy] of offsets) {
+      if (drawn >= shown) break;
+      const x = at.x + dx; const y = at.y + dy;
+      if (!grid[y] || grid[y][x] === undefined || occupied.has(`${x},${y}`)) continue;
+      grid[y][x] = applyColor(symbol, 'livestock', colors);
+      drawn += 1;
+    }
+  }
+}
+
+// Legend entries of the living map (glyph, label, colour key).
+function livingLegendEntries(config) {
+  const s = config.symbols || {};
+  const entries = [
+    [s.field_sown, 'field sown', 'field_sown'], [s.field_growing, 'field growing', 'field_growing'],
+    [s.field_ripe, 'field ripe', 'field_ripe'], [s.field_stubble, 'field harvested', 'field_stubble'],
+    [s.field_idle, 'field idle', 'field_idle'], [s.field_resting, 'field fallow', 'field_resting'],
+    [s.canal, 'canal', 'canal'], [s.farm, 'farm', 'farm'], [s.livestock, 'livestock', 'livestock'],
+    [s.lodge, 'hunting lodge', 'lodge'], [s.granary, 'granary', 'granary'], [s.latrine, 'latrine', 'latrine'],
+    [s.outpost, 'outpost hall', 'outpost'], [s.forest_cleared, 'cleared forest', 'forest_cleared'],
+  ];
+  return entries.filter(([symbol]) => symbol);
+}
+
+module.exports = { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals, livingLegendEntries, FIELD_STAGES };

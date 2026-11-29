@@ -12,6 +12,7 @@ const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./story_focu
 const { renderWorldLegacyEchoes } = require('./world_legacy');
 const { renderEpicConflicts } = require('./epic_conflicts');
 const { renderLandmarks } = require('./landmarks');
+const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./living_map');
 const { getColorConfig, applyColor } = require('./colors');
 const { formatMapLine } = require('./format');
 const { buildInspectPanel, applyInspectPanel } = require('./inspect');
@@ -671,7 +672,11 @@ function renderFrame(state, config, runtime, options = {}) {
   let storyActorPositions = new Map();
   const activeUnderrealmDepth = getActiveUnderrealmDepth(state);
   const underrealmViewActive = activeUnderrealmDepth > 0;
+  // Game v2 living map (V14): what the economy does, overlays only on request.
+  const livingMap = isLivingMap(config);
+  const overlays = !livingMap || overlaysOn(state);
   if (!underrealmViewActive) {
+    if (livingMap) applyLivingTerrain(grid, state, config, colors);
     for (const node of state.nodes) {
       if (grid[node.y] && grid[node.y][node.x] !== undefined) {
         grid[node.y][node.x] = applyColor(node.symbol, node.id, colors);
@@ -685,6 +690,11 @@ function renderFrame(state, config, runtime, options = {}) {
         if (structure.type === 'house') {
           symbol = symbols.house || symbol;
           colorKey = 'house';
+        }
+        const living = livingMap ? livingStructureGlyph(structure, config) : null;
+        if (living) {
+          symbol = living.symbol;
+          colorKey = living.colorKey;
         }
         grid[structure.y][structure.x] = applyColor(symbol, colorKey, colors);
         structurePositions.add(`${structure.x},${structure.y}`);
@@ -700,7 +710,8 @@ function renderFrame(state, config, runtime, options = {}) {
       structurePositions.add(`${tile.x},${tile.y}`);
     }
 
-    renderLandmarks(grid, state, config, runtime, colors, structurePositions);
+    renderLandmarks(grid, state, config, runtime, colors, structurePositions, { districts: overlays });
+    if (livingMap) renderFarmAnimals(grid, state, config, colors, structurePositions);
 
     const underrealmGate = getUnderrealmGateRenderData(state, config);
     if (underrealmGate && grid[underrealmGate.y] && grid[underrealmGate.y][underrealmGate.x] !== undefined) {
@@ -712,7 +723,7 @@ function renderFrame(state, config, runtime, options = {}) {
     }
 
     renderExternalCamps(grid, state, config, colors, symbols);
-    renderWorldLegacyEchoes(grid, state, config, colors);
+    if (overlays) renderWorldLegacyEchoes(grid, state, config, colors);
     renderEpicConflicts(grid, state, config, colors);
 
     const visibleDwarves = selectPriorityVisibleDwarves(state, config);
