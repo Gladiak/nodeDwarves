@@ -1,8 +1,9 @@
 "use strict";
 
 const { assignV2Tasks } = require('./v2_tasks');
-const { castesEnabled, levyActive, taskEligibility } = require('./castes');
+const { castesEnabled, levyActive, taskEligibility, taskIsProviderWork } = require('./castes');
 const { getLeverSetting } = require('./levers');
+const { workPlanEnabled, planWork } = require('./work_plan');
 const { clamp } = require("../utils");
 const { getClanEffects } = require("../clans");
 const { getSeasonModifier } = require("./season");
@@ -42,6 +43,11 @@ const BUILD_CLASS_ORDER = ["housing", "economy", "defense", "special"];
 
 // Assign jobs to idle dwarves based on shortages and build needs.
 function assignJobs(state, config, runtime, action) {
+  // Game v2 work plan (E69): castes, one hunger signal, shifts and surplus-gated builds.
+  if (workPlanEnabled(config)) {
+    planWork(state, config, runtime, action);
+    return;
+  }
   let idleDwarves = state.dwarves.filter(
     (dwarf) => !dwarf.job && canWork(dwarf, config),
   );
@@ -67,8 +73,10 @@ function assignJobs(state, config, runtime, action) {
   const brewingPaused = shouldPauseBrewing(state, config)
     || (emergency && breweryConfig.pauseOnEmergency !== false);
   if (!brewingPaused) {
-    const brewers = idleDwarves.filter((dwarf) => dwarf.role === "brewmaster");
-    idleDwarves = idleDwarves.filter((dwarf) => dwarf.role !== "brewmaster");
+    // Game v2 castes (V9): only builders brew; other castes keep to their own work.
+    const brewsHere = (dwarf) => dwarf.role === "brewmaster" && (!castesEnabled(config) || dwarf.caste === "builders");
+    const brewers = idleDwarves.filter(brewsHere);
+    idleDwarves = idleDwarves.filter((dwarf) => !brewsHere(dwarf));
     if (brewers.length > 0) {
       assignBreweryJobs(state, config, runtime, brewers, buildQueue);
     }
@@ -77,15 +85,22 @@ function assignJobs(state, config, runtime, action) {
     return;
   }
 
-  // Game v2 tasks (STRATEGY.md G1): seasonal farm work and the other v2 systems come first.
-  idleDwarves = assignV2Tasks(state, config, runtime, idleDwarves, taskEligibility(state, config));
+  // Game v2 tasks (STRATEGY.md G1): seasonal food work comes first; v2 construction (farms, lodges,
+  // granaries, latrines, canals, wells, outposts) waits until the village's own builds (houses first) had
+  // their turn, or a few builders never raised a house and colonies could not breed (E69).
+  const v2Eligible = taskEligibility(state, config);
+  idleDwarves = assignV2Tasks(state, config, runtime, idleDwarves, v2Eligible, (task) => taskIsProviderWork(task));
   if (idleDwarves.length === 0) {
     return;
   }
+  const assignV2Construction = () => {
+    const idle = state.dwarves.filter((dwarf) => !dwarf.job && canWork(dwarf, config));
+    if (idle.length > 0) assignV2Tasks(state, config, runtime, idle, v2Eligible, (task) => !taskIsProviderWork(task));
+  };
 
   // Structural jobs (managed structures, mines, builds, sawmills, tools, upgrades, armories). With
   // game v2 castes (V9) only builders and delvers take them; the rest is unchanged.
-  const runStructural = (idleDwarves) => {
+  const runStructural = (idleDwarves, minePool = null) => {
     const managerActive =
       roleConfig.enabled &&
       roleConfig.managerRatio > 0 &&
@@ -106,7 +121,7 @@ function assignJobs(state, config, runtime, action) {
       state,
       config,
       runtime,
-      idleDwarves,
+      minePool || idleDwarves,
       roleConfig,
       mineQueue,
       buildQueue,
@@ -131,7 +146,7 @@ function assignJobs(state, config, runtime, action) {
       return null;
     }
 
-    assignMineJobs(state, config, idleDwarves, roleConfig, emergency);
+    assignMineJobs(state, config, minePool || idleDwarves, roleConfig, emergency);
     if (idleDwarves.length === 0) {
       return null;
     }
@@ -160,7 +175,9 @@ function assignJobs(state, config, runtime, action) {
   };
   const casteOn = castesEnabled(config);
   if (casteOn) {
-    runStructural(idleDwarves.filter((dwarf) => dwarf.caste === 'builders' || dwarf.caste === 'delvers'));
+    // Builders build, delvers mine (a few builders held by mines never raised a house, E69).
+    runStructural(idleDwarves.filter((dwarf) => dwarf.caste === 'builders'), idleDwarves.filter((dwarf) => dwarf.caste === 'delvers'));
+    assignV2Construction();
     idleDwarves = state.dwarves.filter((dwarf) => !dwarf.job && canWork(dwarf, config));
     if (idleDwarves.length === 0) {
       return;
@@ -168,9 +185,14 @@ function assignJobs(state, config, runtime, action) {
   } else {
     const remaining = runStructural(idleDwarves);
     if (remaining === null) {
+      assignV2Construction();
       return;
     }
-    idleDwarves = remaining;
+    assignV2Construction();
+    idleDwarves = remaining.filter((dwarf) => !dwarf.job);
+    if (idleDwarves.length === 0) {
+      return;
+    }
   }
 
   const resourceConfig = config.resources || {};
@@ -2169,6 +2191,17 @@ function getRecipeTicks(recipe, state) {
 
 module.exports = {
   assignJobs,
+  createBuildQueueState,
+  reserveBuildQueue,
+  applyClanBuildTicks,
+  getRawActionWeights,
+  assignProportionalShortageJobs,
+  assignSawmillJobs,
+  assignMineJobs,
+  assignBreweryJobs,
+  assignToolUpgradeJob,
+  assignStructureUpgradeJob,
+  assignArmoryJobs,
   canWork,
   takeIdleDwarf,
   orderIdleDwarves,

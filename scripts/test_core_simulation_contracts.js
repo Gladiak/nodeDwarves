@@ -1268,4 +1268,40 @@ test('council v2 levers fill only what the policy leaves; water works dig wells 
   assert.deepEqual(core(run()), core(s), 'deterministic');
 });
 
+test('work plan: castes keep to their lines, shifts end, houses come before surplus builds (G1 E69)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  assert.equal(local.workPlan.enabled, true, 'the v2 profile turns the work plan on');
+  const shift = local.workPlan.shiftTicks;
+  const surplusTypes = new Set(['workshop', 'mithril_forge', 'armory', 'alchemy_lab', 'temple', 'watchtower', 'brewery']);
+  const run = () => seeded(2424, () => {
+    const s = createInitialState(local, runtime);
+    let surplusBeforeHouse = 0;
+    for (let tick = 0; tick < 3000; tick += 1) {
+      stepState(s, local, runtime, null, { suppressEndgameReset: true });
+      const houses = s.structures.filter((x) => x.type === 'house').length;
+      for (const d of s.dwarves) {
+        const job = d.job;
+        if (!job) continue;
+        if (['build', 'upgrade_tools', 'upgrade_structure', 'armory', 'sawmill', 'brewery'].includes(job.type) && job.structureType !== 'mine') {
+          assert.equal(d.caste, 'builders', `${job.type} is builders' work`);
+        }
+        if (job.type === 'mine' || (job.type === 'build' && job.structureType === 'mine')) assert.equal(d.caste, 'delvers', 'mines are delvers\' work');
+        if (['mine', 'sawmill', 'brewery'].includes(job.type)) assert(job.shiftEnd <= s.tick + shift, 'shifts end');
+        if (job.type === 'build' && surplusTypes.has(job.structureType) && houses === 0) surplusBeforeHouse += 1;
+      }
+    }
+    return { s, surplusBeforeHouse };
+  });
+  const { s, surplusBeforeHouse } = run();
+  assert.equal(surplusBeforeHouse, 0, 'no surplus build before the first house');
+  assert(s.structures.some((x) => x.type === 'house'), 'houses are built');
+  assert(s.dwarves.length > 12 && s.birthsCount > 0, 'the colony breeds');
+  const offCastes = clone(config);
+  offCastes.workPlan.enabled = true;
+  const { workPlanEnabled } = require('../src/simulation/work_plan');
+  assert.equal(workPlanEnabled(offCastes), false, 'the work plan needs castes');
+  assert.deepEqual(core(run().s), core(s), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

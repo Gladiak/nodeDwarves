@@ -163,6 +163,7 @@ function gainExperience(state, config, dwarf, line, work) {
 }
 
 module.exports = {
+  taskIsProviderWork,
   CASTES, getCasteSettings, castesEnabled, updateCastes, levyActive, taskEligibility, lineOfTask, taskPace,
   getExperiencePace, gainExperience, casteTargets,
 };

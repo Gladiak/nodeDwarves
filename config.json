@@ -3410,8 +3410,23 @@
       "reserveWeight": 0.5,
       "shift": 0,
       "freeLandUse": 0.6,
-      "landRefreshTicks": 100
+      "landRefreshTicks": 100,
+      "forageCap": 0.5
     }
+  },
+  "workPlan": {
+    "enabled": false,
+    "shiftTicks": 200,
+    "safe": {
+      "sufficiency": 1.05,
+      "months": 2
+    },
+    "materialRatio": 0.6,
+    "brewing": {
+      "minGrain": 30,
+      "builderShare": 0.2
+    },
+    "guardsGather": true
   },
   "castes": {
     "enabled": false,

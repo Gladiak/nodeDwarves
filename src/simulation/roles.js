@@ -62,7 +62,9 @@ function updateBrewmasters(state, config) {
     target = Math.min(target, workersPer * maxCount);
   }
 
-  const adults = state.dwarves.filter((dwarf) => isSurfaceAdult(dwarf, config));
+  // Game v2 castes (V9): brewmasters come from the builders.
+  const casteOn = Boolean(config.castes && config.castes.enabled === true);
+  const adults = state.dwarves.filter((dwarf) => isSurfaceAdult(dwarf, config) && (!casteOn || !dwarf.caste || dwarf.caste === 'builders'));
   target = Math.min(target, adults.length);
   const cooldownTicks = getRoleConfig(config).switchCooldownTicks;
 

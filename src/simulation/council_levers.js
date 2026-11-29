@@ -25,7 +25,8 @@ function decideCouncilLevers(state, config) {
   const capacity = f.landCapacity * 3;
   const levers = {};
   levers.providers = sufficiency < 1 ? 0.75 : sufficiency > 1.4 ? 0.4 : 0.55;
-  levers.family = f.outbreakActive || f.sickShare > 0.08 || capacity < 1.05 ? 0.2 : capacity > 1.8 && f.storeYears > 0.3 ? 0.65 : 0.5;
+  // Prudence only during outbreaks: stopping births where land is short let colonies age out (E68).
+  levers.family = f.outbreakActive || f.sickShare > 0.08 ? 0.35 : capacity > 1.8 && f.storeYears > 0.3 ? 0.6 : 0.5;
   levers.winter = f.climateOmen < 0.5 ? 0.8 : f.climateOmen > 0.7 ? 0.4 : 0.55;
   levers.hunting = f.routeStock < 0.5 ? 0.2 : f.routeStock > 0.8 ? 0.55 : 0.4;
   levers.logging = f.forestNear < 0.6 ? 0.2 : f.forestNear < 0.8 ? 0.4 : 0.55;

@@ -37,6 +37,7 @@ function getDemographySettings(config) {
     reserveWeight: Math.max(0, num(prosperity.reserveWeight, 0.5)),
     freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
     landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
+    forageCap: Math.max(0, num(prosperity.forageCap, 0.5)),
   };
 }
 
@@ -148,6 +149,17 @@ function potentialFoodPerTick(state, config) {
     for (const route of state.hunting.routes) total += num(route.capacity) * intensity * 2 / yearTicks;
   }
   total += freeLandPotential(state, config);
+  // Foraging and trade feed the colony too, counted from the ledger up to `forageCap` of the need (with no
+  // cap capacity tracked population; without them the throttle bit below what the colony could feed, E68).
+  const ledger = state.production;
+  const need = num(ledger && ledger.needPerTick && ledger.needPerTick.food);
+  if (ledger && ledger.totals && ledger.ema && num(ledger.ema.weight) > 0 && need > 0) {
+    const produced = ledger.totals.produced.food || {};
+    const realised = ['terrain', 'pasture', 'node', 'merchant', 'camps', 'events'];
+    const all = Object.entries(produced).filter(([k]) => !['storage', 'other', 'cycleReset'].includes(k)).reduce((a, [, v]) => a + v, 0);
+    const share = all > 0 ? realised.reduce((a, k) => a + num(produced[k]), 0) / all : 0;
+    total += Math.min(getDemographySettings(config).forageCap * need, share * num(ledger.ema.supply.food) / num(ledger.ema.weight, 1));
+  }
   return total;
 }
 

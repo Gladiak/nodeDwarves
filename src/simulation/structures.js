@@ -103,7 +103,8 @@ function createHouseBuildJob(state, config, runtime, reservedPositions) {
     return null;
   }
 
-  const minResources = housingConfig.buildMinResources;
+  // Game v2 work plan (E69): hunger is judged by the caste levy, not by fresh-food stock ratios.
+  const minResources = config.workPlan && config.workPlan.enabled === true ? null : housingConfig.buildMinResources;
   if (minResources && typeof minResources === 'object') {
     for (const [resource, minRatioRaw] of Object.entries(minResources)) {
       const minRatio = Number(minRatioRaw);
@@ -175,7 +176,8 @@ function createHouseUpgradeJob(state, config, runtime, preferUpgrade = false, re
     return null;
   }
 
-  const minResources = housingConfig.buildMinResources;
+  // Game v2 work plan (E69): hunger is judged by the caste levy, not by fresh-food stock ratios.
+  const minResources = config.workPlan && config.workPlan.enabled === true ? null : housingConfig.buildMinResources;
   if (minResources && typeof minResources === 'object') {
     for (const [resource, minRatioRaw] of Object.entries(minResources)) {
       const minRatio = Number(minRatioRaw);

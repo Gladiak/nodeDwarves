@@ -37,7 +37,7 @@ function heldKeys(state) {
 
 // Offer the pending v2 work to idle dwarves (nearest first, highest priority first); returns the
 // dwarves still idle. `eligible(dwarf, task)` lets castes (V9) restrict who may take a task.
-function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null) {
+function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null, filter = null) {
   if (providers.size === 0 || idleDwarves.length === 0) {
     return idleDwarves;
   }
@@ -46,6 +46,7 @@ function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null) {
   for (const provider of providers.values()) {
     for (const task of provider.demand(state, config, runtime) || []) {
       if (!task || !task.key || held.has(task.key) || !task.target) continue;
+      if (filter && !filter({ ...task, provider: provider.name })) continue;
       tasks.push({ ...task, provider: provider.name });
     }
   }
