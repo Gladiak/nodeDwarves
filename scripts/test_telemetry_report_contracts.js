@@ -97,6 +97,7 @@ function validateVerdictRules(state, config) {
 
   const starving = clone(healthy);
   starving.stockpile.food = 0;
+  starving.stockpile.provisions = 0; // v2: provisions are food in store
   const starvingAssessment = assessColony(collectColonyFacts(starving, config, {}), config);
   assert.equal(starvingAssessment.overall, 'bad', 'empty food stock should make the colony BAD');
   assert.equal(starvingAssessment.attention[0].status, 'bad', 'BAD items must come first');

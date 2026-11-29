@@ -4,7 +4,7 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
+Current release: **v3.0.0 - The Living Land**: the colony now feeds itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
 
@@ -19,14 +19,22 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
 - 🎲 Twelve colony templates range from generous supplies to drought, hunger, overcrowding, raids,
   diplomacy, social strife, early Underrealm exploration, warrior injuries and overlapping crises.
 - 💾 Per-colony autosaves, manual saves and backup recovery preserve the colony, its history and its random stream.
-- ⛏️ A tight, multi-layer economy: most hands are needed just to keep food and water flowing, idle
-  dwarves go where shortages hurt most, and a colony can starve, shrink or die out after bad choices. 💀
-- 🌦️ Lean winters, weather, festivals, raids, and world events that shift priorities. Stock up before
-  the snow, or watch the larder (and the birth rate) empty out. ❄️
-- 🍺 Beer is a luxury, not a water substitute: it costs food, and breweries stop when the cellar is full.
+- 🌾 A self-sufficient land economy: fields on fertile plains by rivers and lakes (with fertility, fallow and
+  irrigation canals you can watch being dug), farms with herds that climb to hill pastures in summer, hunting
+  lodges on the herd routes, granaries that turn the harvest into provisions. Merchants sell food rarely and dearly. 💰
+- 🧑‍🌾 Lifelong castes: providers feed the colony, builders build, guards defend, delvers go below. Experience makes
+  everyone better at their line of work, elders teach apprentices, and when hunger strikes the whole hold helps out.
+- 👶 Births follow the harvests: a colony grows only once its fields and herds really feed the children it plans
+  (counted as the adults they will become), and stops when the land is full. Children eat less, apprentices learn.
+- 🏞️ Real rivers cross the map; dwarves drink from the nearest river or lake and dig wells only where water is far.
+  Nothing comes from nothing: logging camps fell the forest around them, deep ore veins run out (surface mines endure).
+- 🌦️ Climate years with droughts and harsh winters (the elders read the omen a year ahead), seasonal outbreaks in
+  crowded holds, research that unlocks techniques, and outposts founded in far valleys when the land runs short.
+  Irrigated fields ride out a drought, rain-fed ones do not. ❄️
+- 🍺 Beer is a luxury: it takes water and cultivated grain, and is brewed only when both are to spare.
 - 🗺️ Every map has its own character: richer or poorer fields and springs, milder or harsher winters, quieter or busier raiders. The same seed always gives the same world.
-- 👶 Births are paced: a colony grows at most about a quarter per year (faster while it is small), so generations do not all grow old together. Grow too fast and the springs run dry.
-- 🏛️ Without an AI, the Colony Council steers: it holds risky ventures back so labor and food stay home, announces its decrees in the Event Log, and shows its posture in the Colony Report.
+- 🏛️ Without an AI, the Colony Council steers with simple, fixed rules: more providers when the harvests run thin,
+  bigger winter reserves before a poor year, prudence in outbreaks, ventures only while food is safe.
 - 🎯 The AI is trained on what actually matters: a big, alive colony, few avoidable deaths, full larders and real progress (deeper Underrealm, landmarks, prestige). Promotion is judged over 8,000-tick games, where bad choices have time to bite.
 - 🤝 External camps, diplomacy pressure, contracts, and faction trade opportunities.
 - 🎭 Social drama + schism systems for long-horizon political and morale instability. Friendships,
@@ -52,10 +60,8 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
   transitions; surface nemeses can drive readable warning → approach → demand → breach → battle →
   aftermath sieges with guarded losses and visible recovery. Independent deep threats may still
   overlap, because a dwarven epic should occasionally produce a genuinely terrifying bad year. ☠️
-- 🏰 Five unique settlement landmarks grow through visible stages: Great Hall, Warrior Arena,
-  Legendary Forge, Gate Fortress, and Ancestor Walk. Their reserved footprints blossom into compact
-  districts, while construction, prosperity, siege damage, abandonment, and restoration remain
-  readable on the live map and exported maps.
+- 🗺️ A living map: fields change glyph from sown to ripe to fallow, herds graze around their farms, forests thin
+  where the camps cut, and the Ancestor Temple stays compact. Press `o` for overlays.
 - 👁️ When population exceeds the map cap, urgent story actors, endangered dwarves, champions, saga
   protagonists, and recent incident actors keep their place on-screen through a stable RNG-free
   priority selector.
@@ -84,8 +90,8 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
 - 📊 In-game Colony Report (`h`): a GOOD / WATCH / BAD health check where every line says in plain words what it means, a "needs attention" list, Economy, People and Frontier pages, plus a Technical page for AI and Story Director internals.
 - 🔬 The Economy page explains what drives the colony right now: food yield x0.44 because of winter, need pace x1.07 because of schism... every economic multiplier has a name and a ceiling. It also shows whether last year's food and drink output covers what the colony eats, and where it came from (fields, wild land, hunts, camps...).
 - 🤖 Deterministic PPO training in Python with JS runtime inference: one recipe, one command, one run
-  folder; the policy steers job weights and five strategic levers (growth, reserves, builders,
-  Underrealm share, ventures) from a lean ~80-signal colony observation.
+  folder; the policy steers twelve strategic levers (family policy, caste quotas, reserves, winter stores,
+  hunting, logging, research, sanitation, expansion, ventures) from a 94-signal colony observation.
 - 🧪 Deterministic benchmark tooling with a cached baseline, plus a fast in-process scorecard that pits the council, careless and trained play against each other.
 
 ## Quick Start 🚀
@@ -123,7 +129,7 @@ new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 apart), on `s` and on Ctrl+C, with the previous valid file kept as `.json.bak` and recovered
 automatically. Resume with the same game build and Node.js major version for identical replays.
 
-Run with the promoted policy 🤖 (the trained colony manager in `models/`):
+Run with the promoted policy 🤖 (the trained colony manager in `models/`, once a policy trained on v3.0 has been promoted; until then the Colony Council plays):
 
 ```bash
 npm run ai:play
@@ -139,7 +145,7 @@ npm run ai:play
 - 🔍 `i`: dwarf inspect panel
 - ⚔️ `w`: Warrior League modal
 - 📡 `h`: Colony Report (telemetry)
-- 🗺️ `o`: landmark district overlay when the v2 living map is on
+- 🗺️ `o`: map overlays (districts and other markers the living map hides by default)
 - 🧾 `e`: Event Log modal
 - 🔁 `f`: switch Event Log filter
 - 📖 `c`: export the latest completed (or current) Chronicle as Markdown + JSON

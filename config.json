@@ -298,7 +298,7 @@
   },
   "display": {
     "livingMap": {
-      "enabled": false
+      "enabled": true
     },
     "autoSize": true,
     "width": 190,
@@ -477,7 +477,7 @@
       "persistence": 0.55,
       "lacunarity": 2.1,
       "valley": {
-        "riverOverLake": false,
+        "riverOverLake": true,
         "bowlStrength": 0.24,
         "smoothingPasses": 2,
         "fantasyPreset": "natural_epic",
@@ -793,7 +793,8 @@
         "bridge": "=",
         "ford": ":"
       },
-      "riverConnectsTo": ["river", "lake"]
+      "riverConnectsTo": ["river", "lake"],
+      "wideRiverAsWater": true
     },
     "dwarves": {
       "maxVisible": 60
@@ -1419,13 +1420,13 @@
     }
   },
   "landmarks": {
-    "enabled": true,
-    "max_active": 5,
+    "enabled": false,
+    "max_active": 3,
     "restoration_ticks": 160,
     "stage_interval_ticks": 180,
     "abandonment_population": 8,
     "prosperity_stockpile_ratio": 0.75,
-    "districts": { "enabled": true, "symbol": ":" },
+    "districts": { "enabled": false, "symbol": ":" },
     "condition_symbols": { "construction": "%", "damaged": "x", "abandoned": "?", "restoration": "~" },
     "condition_color_keys": {
       "construction": "landmark_construction",
@@ -1443,7 +1444,7 @@
         "stages": [
           { "name": "Council Stone", "radius": 0, "build_ticks": 70, "build_cost": { "wood": 12, "stone": 16 } },
           { "name": "Archive Wing", "radius": 1, "build_ticks": 100, "build_cost": { "wood": 16, "stone": 20, "iron": 4 } },
-          { "name": "Cycle Hall", "radius": 2, "build_ticks": 130, "build_cost": { "wood": 20, "stone": 26, "iron": 6 } }
+          { "name": "Cycle Hall", "radius": 1, "build_ticks": 130, "build_cost": { "wood": 20, "stone": 26, "iron": 6 } }
         ]
       },
       "warrior_arena": {
@@ -1455,7 +1456,7 @@
         "stages": [
           { "name": "Training Ring", "radius": 0, "build_ticks": 75, "build_cost": { "wood": 14, "stone": 12 } },
           { "name": "Champion Stands", "radius": 1, "build_ticks": 105, "build_cost": { "wood": 18, "stone": 18, "iron": 5 } },
-          { "name": "Tournament Arena", "radius": 2, "build_ticks": 140, "build_cost": { "wood": 22, "stone": 24, "iron": 7 } }
+          { "name": "Tournament Arena", "radius": 1, "build_ticks": 140, "build_cost": { "wood": 22, "stone": 24, "iron": 7 } }
         ]
       },
       "legendary_forge": {
@@ -1467,7 +1468,7 @@
         "stages": [
           { "name": "Anvil Vault", "radius": 0, "build_ticks": 85, "build_cost": { "wood": 10, "stone": 16, "iron": 5 } },
           { "name": "Lineage Hearth", "radius": 1, "build_ticks": 115, "build_cost": { "wood": 14, "stone": 20, "iron": 7 } },
-          { "name": "Legendary Crucible", "radius": 2, "build_ticks": 150, "build_cost": { "wood": 16, "stone": 26, "iron": 9 } }
+          { "name": "Legendary Crucible", "radius": 1, "build_ticks": 150, "build_cost": { "wood": 16, "stone": 26, "iron": 9 } }
         ]
       },
       "gate_fortress": {
@@ -1479,7 +1480,7 @@
         "stages": [
           { "name": "Gatehouse", "radius": 0, "build_ticks": 80, "build_cost": { "wood": 12, "stone": 18, "iron": 4 } },
           { "name": "Bastion", "radius": 1, "build_ticks": 110, "build_cost": { "wood": 14, "stone": 24, "iron": 6 } },
-          { "name": "Fortress Ring", "radius": 2, "build_ticks": 145, "build_cost": { "wood": 18, "stone": 30, "iron": 8 } }
+          { "name": "Fortress Ring", "radius": 1, "build_ticks": 145, "build_cost": { "wood": 18, "stone": 30, "iron": 8 } }
         ]
       },
       "ancestor_walk": {
@@ -1491,7 +1492,7 @@
         "stages": [
           { "name": "Memorial Path", "radius": 0, "build_ticks": 65, "build_cost": { "wood": 8, "stone": 14 } },
           { "name": "Ancestor Stones", "radius": 1, "build_ticks": 95, "build_cost": { "wood": 10, "stone": 18, "iron": 3 } },
-          { "name": "Necropolis Walk", "radius": 2, "build_ticks": 125, "build_cost": { "wood": 12, "stone": 24, "iron": 4 } }
+          { "name": "Necropolis Walk", "radius": 1, "build_ticks": 125, "build_cost": { "wood": 12, "stone": 24, "iron": 4 } }
         ]
       }
     }
@@ -1983,24 +1984,78 @@
     },
     "levers": {
       "enabled": true,
-      "jobWeightHeads": true,
+      "jobWeightHeads": false,
       "definitions": {
-        "growth": { "path": "population.reproduction.growthCap.maxAnnualGrowth", "low": 0.1, "high": 0.6 },
-        "reserves": { "paths": ["jobs.gatherTriggerRatio.food", "jobs.gatherTriggerRatio.water"], "low": 1.0, "high": 2.0 },
-        "builders": { "path": "population.roles.builderRatio", "low": 0.05, "high": 0.4 },
-        "deep": { "path": "underrealm.crew.max_underrealm_ratio", "low": 0.05, "high": 0.5 },
-        "ventures": { "groups": ["ruins", "underrealm", "externalCamps"], "openAbove": 0.65 }
+        "family": {
+          "path": "demography.prosperity.shift",
+          "low": 0.3,
+          "high": -0.25
+        },
+        "providers": {
+          "path": "castes.quotas.providers",
+          "low": 0.25,
+          "high": 0.65
+        },
+        "guards": {
+          "path": "castes.quotas.guards",
+          "low": 0.03,
+          "high": 0.25
+        },
+        "delvers": {
+          "path": "castes.quotas.delvers",
+          "low": 0.02,
+          "high": 0.25
+        },
+        "reserves": {
+          "paths": ["jobs.gatherTriggerRatio.food", "jobs.gatherTriggerRatio.water"],
+          "low": 1,
+          "high": 2
+        },
+        "winter": {
+          "path": "preservation.reserveYears",
+          "low": 0.1,
+          "high": 0.9
+        },
+        "hunting": {
+          "path": "hunting.intensity",
+          "low": 0.02,
+          "high": 0.5
+        },
+        "logging": {
+          "path": "ecology.logging",
+          "low": 0,
+          "high": 1
+        },
+        "research": {
+          "path": "knowledge.research",
+          "low": 0,
+          "high": 0.12
+        },
+        "health": {
+          "path": "health.sanitation.investment",
+          "low": 0,
+          "high": 1
+        },
+        "expansion": {
+          "path": "outposts.expansion",
+          "low": 0,
+          "high": 1
+        },
+        "ventures": {
+          "groups": ["ruins", "underrealm", "externalCamps"],
+          "openAbove": 0.65
+        }
       }
     },
     "steward": {
       "levers": {
-        "enabled": false
+        "enabled": true
       },
       "enabled": true,
       "decisionTicks": 20,
       "safeReservePerCapita": 3,
       "safeMinPopulation": 30,
-      "neutralBiases": false,
+      "neutralBiases": true,
       "restrainedGroups": ["festivalIntent", "trade", "building", "contracts", "ruins", "underrealm", "externalCamps", "social", "warriors"],
       "cautiousGroups": []
     },
@@ -2167,7 +2222,6 @@
           "nodeScarcity",
           "criticalNeeds",
           "idleAdults",
-          "populationBalance",
           "seasonIndex",
           "seasonProgress",
           "weatherSeverity",
@@ -2180,8 +2234,6 @@
           "seasonEligible",
           "festivalActive",
           "festivalTimeLeft",
-          "festivalEligible",
-          "festivalCostRatio",
           "ruinsActive",
           "ruinsCooldown",
           "ruinsProgress",
@@ -2221,29 +2273,45 @@
           "schismInstability",
           "socialCohesion",
           "socialConflictPressure",
-          "socialMentorshipCoverage",
           "socialGrudgeLoad",
-          "socialIncidentRecency",
           "warriorEliteScore",
-          "warriorLegacyAura",
           "warriorChampionMomentum",
-          "warriorTournamentRecency",
           "warriorInjuryShare",
-          "warriorRetiredShare",
           "warriorSurvivability",
-          "warriorHeroTurnoverPressure",
-          "clanShare_abyssborn",
-          "clanShare_khorg_embers",
-          "clanShare_threshold_wardens",
-          "clanShare_deep_lantern",
           "childShare",
           "fertileShare",
           "elderShare",
           "birthsLastYear",
-          "growthBudget",
           "foodAutonomy",
           "waterAutonomy",
-          "populationToPeak"
+          "populationToPeak",
+          "foodSufficiency",
+          "landCapacity",
+          "prosperity",
+          "storeYears",
+          "provisionsMonths",
+          "winterNear",
+          "climateIndex",
+          "climateOmen",
+          "fieldFertility",
+          "fieldWater",
+          "freeFarmland",
+          "canalCoverage",
+          "forestNear",
+          "herdFill",
+          "routeStock",
+          "meanHealth",
+          "sickShare",
+          "outbreakActive",
+          "providerShare",
+          "guardShare",
+          "delverShare",
+          "apprenticeShare",
+          "meanExperience",
+          "retiringExperience",
+          "techniqueProgress",
+          "outposts",
+          "slowFoodSupply"
         ],
         "logStdInit": -0.8,
         "maxGradNorm": 0.5
@@ -3197,14 +3265,14 @@
     }
   },
   "agriculture": {
-    "enabled": false,
+    "enabled": true,
     "allowedTerrain": ["fertile", "plain"],
-    "farmRadius": 14,
+    "farmRadius": 11,
     "irrigation": {
       "naturalDistance": 3,
       "maxDistance": 6,
       "rainfedYield": 0.45,
-      "buffersWeather": false
+      "buffersWeather": true
     },
     "harvestPerField": 28,
     "sowTicks": 36,
@@ -3221,14 +3289,14 @@
     "fallowBelow": 0.45,
     "plan": {
       "intervalTicks": 40,
-      "coverage": 1.25,
+      "coverage": 1.5,
       "maxPerCheck": 2,
       "buildCost": {},
       "buildTicks": 20
     }
   },
   "canals": {
-    "enabled": false,
+    "enabled": true,
     "planIntervalTicks": 200,
     "minFields": 12,
     "dryBelow": 0.75,
@@ -3247,7 +3315,7 @@
     "diggableTerrain": ["plain", "fertile", "pasture", "food", "forest"]
   },
   "herding": {
-    "enabled": false,
+    "enabled": true,
     "capacity": {
       "pasture": 1,
       "plain": 0.4,
@@ -3274,8 +3342,8 @@
       "winterLoss": 0.4
     },
     "plan": {
-      "farmRadius": 16,
-      "share": 0.3,
+      "farmRadius": 13,
+      "share": 0.4,
       "intervalTicks": 80,
       "buildCost": {
         "wood": 6
@@ -3285,7 +3353,7 @@
     }
   },
   "hunting": {
-    "enabled": false,
+    "enabled": true,
     "routes": {
       "count": 3,
       "terrainCost": {
@@ -3331,14 +3399,14 @@
   },
   "trade": {
     "rareFood": {
-      "enabled": false,
+      "enabled": true,
       "resources": ["food", "water"],
       "offerChance": 0.17,
       "priceMultiplier": 3
     }
   },
   "preservation": {
-    "enabled": false,
+    "enabled": true,
     "spoilage": {
       "freshPerTick": 0.0015,
       "provisionsPerTick": 0.0001
@@ -3362,7 +3430,7 @@
     }
   },
   "climate": {
-    "enabled": false,
+    "enabled": true,
     "persistence": 0.6,
     "noise": 0.12,
     "droughtChance": 0.08,
@@ -3374,17 +3442,17 @@
     "omenNoise": 0.15
   },
   "health": {
-    "enabled": false,
+    "enabled": true,
     "intervalTicks": 10,
     "recovery": 0.02,
     "stressLoss": 0.05,
     "coldLoss": 0.02,
     "outbreak": {
-      "baseChance": 0.12,
+      "baseChance": 0.06,
       "minPopulation": 30,
       "seedShare": 0.03,
       "homeSpread": 0.15,
-      "colonySpread": 0.04,
+      "colonySpread": 0.02,
       "sickTicks": 100,
       "mortalityPerInterval": 0.008,
       "frailtyFactor": 2.5,
@@ -3402,7 +3470,7 @@
     }
   },
   "demography": {
-    "enabled": false,
+    "enabled": true,
     "stages": {
       "apprenticeEnd": 1000,
       "childNeed": 0.4,
@@ -3411,22 +3479,22 @@
       "elderWork": 0.6
     },
     "prosperity": {
-      "floor": 0.05,
+      "floor": 0.12,
       "sLow": 0.95,
       "sHigh": 1.25,
       "reserveWeight": 0.5,
       "shift": 0,
       "freeLandUse": 0.6,
       "landRefreshTicks": 100,
-      "forageCap": 0.5,
+      "forageCap": 0.3,
       "realized": true,
-      "realizedTicks": 1,
-      "floorFadeBelow": 0,
-      "futureNeed": false
+      "realizedTicks": 2400,
+      "floorFadeBelow": 0.8,
+      "futureNeed": true
     }
   },
   "workPlan": {
-    "enabled": false,
+    "enabled": true,
     "shiftTicks": 200,
     "safe": {
       "sufficiency": 1.05,
@@ -3442,7 +3510,7 @@
     "guardsGather": true
   },
   "castes": {
-    "enabled": false,
+    "enabled": true,
     "quotas": {
       "providers": 0.45,
       "guards": 0.1,
@@ -3461,7 +3529,7 @@
     }
   },
   "knowledge": {
-    "enabled": false,
+    "enabled": true,
     "research": 0.03,
     "pointsPerScholarTick": 0.05,
     "practicePerWorkTick": 0.01,
@@ -3477,10 +3545,10 @@
     }
   },
   "outposts": {
-    "enabled": false,
+    "enabled": true,
     "minDistance": 15,
-    "maxOutposts": 4,
-    "minPopulationPer": 70,
+    "maxOutposts": 2,
+    "minPopulationPer": 120,
     "expandBelowLow": 1.0,
     "expandBelowHigh": 1.4,
     "expansion": 0.4,
@@ -3494,7 +3562,7 @@
     "searchStep": 2
   },
   "ecology": {
-    "enabled": false,
+    "enabled": true,
     "logPerTrip": 0.05,
     "regrowthPerSeason": 0.04,
     "clearedBelow": 0.1,
@@ -3512,7 +3580,7 @@
     }
   },
   "waterWorks": {
-    "enabled": false,
+    "enabled": true,
     "coverage": 1.3,
     "planIntervalTicks": 100,
     "siteRadius": 10,
@@ -3522,14 +3590,14 @@
     },
     "buildTicks": 45,
     "maxWells": 40,
-    "minSourceDistance": 0
+    "minSourceDistance": 8
   },
   "simulation": {
     "randomStreams": {
-      "enabled": false
+      "enabled": true
     },
     "mapLayers": {
-      "enabled": false
+      "enabled": true
     },
     "maxTicks": 0,
     "modifierBounds": {
@@ -3755,7 +3823,7 @@
       "node_regen_interval": 30,
       "node_regen_ratio": 0.02,
       "veins": {
-        "enabled": false,
+        "enabled": true,
         "reserve_factor": 6,
         "new_vein_ticks": 400,
         "new_vein_richness": 0.8
@@ -4113,7 +4181,7 @@
       "stone": 0.06
     },
     "decayPerTick": {
-      "food": 0.00005,
+      "food": 0,
       "water": 0.00005,
       "beer": 0.00008,
       "wood": 0.00003,
@@ -4126,10 +4194,7 @@
       "wood": 80,
       "stone": 100
     },
-    "terrainCooldownCriticalRatio": {
-      "food": 0.45,
-      "water": 0.45
-    },
+    "terrainCooldownCriticalRatio": null,
     "labels": {
       "food": "Food",
       "water": "Water",
@@ -4167,13 +4232,13 @@
       "ember_resin": "EmberResin"
     },
     "terrainAllowed": {
-      "food": ["food", "pasture"],
+      "food": ["food"],
       "water": ["river", "lake"],
       "wood": ["forest"],
       "stone": ["mountain"]
     },
     "useTerrainTiles": true,
-    "nearestSource": false,
+    "nearestSource": true,
     "defaultNodeCapacity": 12,
     "nodeCapacity": {
       "food": 14,
@@ -4185,8 +4250,8 @@
     "productionLedger": {
       "enabled": true,
       "windowTicks": 0,
-      "externalKinds": [],
-      "honestDrink": false,
+      "externalKinds": ["merchant", "camps", "events", "contracts"],
+      "honestDrink": true,
       "resources": [
         "food",
         "water",
@@ -4218,9 +4283,9 @@
         "stone": 2
       },
       "storage": {
-        "enabled": true,
+        "enabled": false,
         "resources": ["food", "water"],
-        "prestoreBelowTarget": true,
+        "prestoreBelowTarget": false,
         "capacityPerLevel": {
           "1": 2,
           "2": 3,
@@ -4314,10 +4379,10 @@
       "count": 0,
       "capacity": 1,
       "nodeCapacity": 32,
-      "maxCount": 6,
+      "maxCount": 24,
       "buildWhenNodeRatioBelow": 0.55,
       "buildWhenStockpileRatioBelow": 0.7,
-      "skipWhenTerrainWaterWithin": 10,
+      "skipWhenTerrainWaterWithin": 0,
       "criticalStockpileRatio": 0.2,
       "buildMinRadius": 6,
       "buildOuterBuffer": 4,
@@ -5212,8 +5277,8 @@
         "beer": 0.5
       },
       "foodCostPerTick": 0.1,
-      "waterCostPerTick": 0,
-      "grainOnly": false,
+      "waterCostPerTick": 0.3,
+      "grainOnly": true,
       "pauseWhenFoodRatioBelow": 0.35,
       "stopWhenBeerReserveRatioAbove": 1.5,
       "levelMax": 20,
@@ -5441,7 +5506,7 @@
         {
           "id": 3,
           "name": "Rune Basilica",
-          "radius": 2,
+          "radius": 1,
           "buildTicks": 460,
           "buildCost": {
             "wood": 150,
@@ -5462,7 +5527,7 @@
         {
           "id": 4,
           "name": "Ancestor Crown",
-          "radius": 3,
+          "radius": 1,
           "buildTicks": 640,
           "buildCost": {
             "wood": 230,
@@ -6027,8 +6092,8 @@
       "max": 700
     },
     "aging": {
-      "adultAge": 150,
-      "fertileStart": 150,
+      "adultAge": 600,
+      "fertileStart": 1000,
       "fertileEnd": 5000,
       "oldAgeStart": 5200,
       "lifespanJitter": 0,
@@ -6257,7 +6322,7 @@
       },
       "gestationTicks": 50,
       "baseChance": 0.005,
-      "cooldownTicks": 70,
+      "cooldownTicks": 300,
       "resourcePerCapita": {
         "food": 2,
         "water": 2
@@ -7541,7 +7606,7 @@
     "hungerTarget": 0.24,
     "thirstTarget": 0.15,
     "maxUnitsPerTick": 1,
-    "fractionalPortions": false,
+    "fractionalPortions": true,
     "mealRelief": 0.5,
     "rawFoodRelief": 0.37,
     "waterRelief": 0.4,
@@ -7587,7 +7652,7 @@
       "stone": 7
     },
     "gatherYield": {
-      "food": 1,
+      "food": 0.8,
       "water": 1,
       "wood": 1.15,
       "stone": 1.15

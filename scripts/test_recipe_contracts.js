@@ -496,11 +496,17 @@ async function testScorecard() {
     assert.deepEqual([Object.keys(stagedCard.horizons), stagedCard.skipped], [['8k'], ['20k']], 'staged evaluation played the guard horizon');
     // Gate with confirmation: a screen pass replays candidate and comparator on fresh games of its own
     // (the council is not replayed), a screen failure plays nothing more.
-    // 300 ticks: long enough for the fixture to beat the council by a hair, so the screen passes and the
-    // confirmation is really played (raise the ticks if a game change makes this assertion fail).
+    // 300 ticks of the old (pre-v2) game, where this fixture beats the council by a hair, so the screen passes
+    // and the confirmation is really played; the gate mechanics do not depend on the game (v2 release, E71).
+    const { oldGameConfig } = require('./old_game_profile');
+    const oldConfig = oldGameConfig();
+    const oldConfigFile = path.join(directory, 'old_game_config.json');
+    fs.writeFileSync(oldConfigFile, JSON.stringify(oldConfig));
+    const oldPolicy = path.join(directory, 'old_game_policy.json');
+    fs.writeFileSync(oldPolicy, JSON.stringify(createTestPolicyPayload(oldConfig, { stepTicks: 10 })));
     const gateSets = [...sets.map((x) => x.replace(/ticks=60$/, 'ticks=300')), 'gate.minImprove=0', 'gate.lcbZ=0', 'gate.guardZ=1000',
       'gate.confirm.games=2', 'gate.confirm.lcbZ=0'];
-    const gated = await scorecard({ policy: file, against: 'council', sets: gateSets, workers: 2, gate: true });
+    const gated = await scorecard({ policy: oldPolicy, against: 'council', configFile: oldConfigFile, sets: gateSets, workers: 2, gate: true });
     assert.equal(gated.gate.screenPass, true, 'the smoke screen must pass to exercise the confirmation');
     {
       assert.deepEqual(Object.keys(gated.confirm.horizons).sort(), Object.keys(gated.confirm.seeds).filter((h) => !gated.confirm.skipped.includes(h)).sort());
@@ -518,18 +524,18 @@ async function testScorecard() {
     }
     // Staged with pooled guards: both short tests first, so a gain that fails on fresh games never plays 20k.
     const stagedSets = [...gateSets.filter((x) => x !== 'staged=false' && !x.startsWith('gate.confirm.lcbZ')), 'staged=true', 'gate.confirm.lcbZ=1000'];
-    const shortOnly = await scorecard({ policy: file, against: 'council', sets: [...stagedSets, 'gate.longPath.enabled=false'], workers: 2, gate: true });
+    const shortOnly = await scorecard({ policy: oldPolicy, against: 'council', configFile: oldConfigFile, sets: [...stagedSets, 'gate.longPath.enabled=false'], workers: 2, gate: true });
     assert.deepEqual([shortOnly.gate.screenPass, shortOnly.gate.pass, Object.keys(shortOnly.horizons), shortOnly.skipped, shortOnly.confirm.skipped],
       [true, false, ['8k'], ['20k'], ['20k']], 'a candidate failing the fresh short test played 20k games');
     // With the long-game path the fixed 20k games are played for a candidate level at 8k, and the fresh 20k
     // games only when the fixed 20k gain is clear (here it is not: 300-tick games).
-    const longTry = await scorecard({ policy: file, against: 'council', sets: [...stagedSets, 'gate.longPath.minImprove=1000'], workers: 2, gate: true });
+    const longTry = await scorecard({ policy: oldPolicy, against: 'council', configFile: oldConfigFile, sets: [...stagedSets, 'gate.longPath.minImprove=1000'], workers: 2, gate: true });
     assert.deepEqual([longTry.gate.pass, Object.keys(longTry.horizons).sort(), Object.keys(longTry.longPath.fresh), longTry.longPath.decision.pass],
       [false, ['20k', '8k'], [], false], 'the long path played fresh 20k games without a clear fixed 20k gain');
     assert.ok(longTry.gate.reasons.some((r) => r.startsWith('long: ')) && Number.isFinite(longTry.cost.plannedTicks));
     // The case A6 exists for: level at 8k (the 8k screen fails), so the staged order skipped 20k; the long
     // path must still play the fixed 20k games and reach its own 20k verdict.
-    const level = await scorecard({ policy: file, against: 'council', workers: 2, gate: true,
+    const level = await scorecard({ policy: oldPolicy, against: 'council', configFile: oldConfigFile, workers: 2, gate: true,
       sets: [...stagedSets, 'gate.minImprove=1000', 'gate.longPath.minImprove=1000'] });
     assert.equal(level.gate.screenPass, false);
     assert.deepEqual([Object.keys(level.horizons).sort(), level.skipped], [['20k', '8k'], []], 'the long path never played the 20k games');
@@ -551,7 +557,7 @@ async function testScorecard() {
     const longEntry = registry.entryFromCard(promotedLong, { source: 'test', verdict: 'promoted' });
     assert.deepEqual([longEntry.gate.path, longEntry.longPath.pass], ['long', true]);
     assert.match(require('./ai_status').explain(longEntry)[0], /clearly better at 20k/);
-    const blocked = await scorecard({ policy: file, against: 'council', sets: [...gateSets.filter((x) => !x.startsWith('gate.minImprove')), 'gate.minImprove=1000'],
+    const blocked = await scorecard({ policy: oldPolicy, against: 'council', configFile: oldConfigFile, sets: [...gateSets.filter((x) => !x.startsWith('gate.minImprove')), 'gate.minImprove=1000'],
       workers: 2, gate: true });
     assert.deepEqual([blocked.gate.pass, blocked.gate.screenPass, blocked.confirm], [false, false, undefined]);
     const settings = evaluationSettings(baseConfig, sets);
