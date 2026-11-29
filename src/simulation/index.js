@@ -64,6 +64,7 @@ const { getStageNeedFactor, getDemographySettings } = require('./demography');
 const { updateCastes } = require('./castes');
 const { updateKnowledge } = require('./knowledge');
 const { updateOutposts } = require('./outposts');
+const { updateEcology } = require('./ecology');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -106,6 +107,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   measureFlow(state, 'temple', () => inStream('updateTemple', () => updateTemple(state, config, runtime)));
   inStream('updateWildlifeStart', () => updateWildlifeStart(state, config, runtime));
   measureFlow(state, 'farming', () => inStream('updateAgriculture', () => updateAgriculture(state, config, runtime)));
+  inStream('updateEcology', () => updateEcology(state, config));
   measureFlow(state, 'canals', () => inStream('updateCanals', () => updateCanals(state, config, runtime)));
   measureFlow(state, 'herding', () => inStream('updateHerding', () => updateHerding(state, config, runtime)));
   measureFlow(state, 'hunting', () => inStream('updateHunting', () => updateHunting(state, config, runtime)));

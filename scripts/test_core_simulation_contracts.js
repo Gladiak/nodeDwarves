@@ -1167,4 +1167,29 @@ test('outposts: founded by decision far from settlements, never at population th
   assert.deepEqual(core(run()), core(state), 'deterministic');
 });
 
+test('ecology: camps fell the forest around them, density bounded, beer from water and grain only (G1 V12)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  local.ecology.enabled = true;
+  Object.assign(local.structures.brewery, { waterCostPerTick: 0.3, grainOnly: true });
+  const run = () => seeded(2020, () => {
+    const state = createInitialState(local, runtime);
+    for (let tick = 0; tick < 2400; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    }
+    return state;
+  });
+  const state = run();
+  const L = state.mapLayers;
+  for (let i = 0; i < L.forest.length; i += 1) assert(L.forest[i] >= 0 && L.forest[i] <= 1);
+  for (const camp of state.structures.filter((s) => s.type === 'sawmill')) {
+    assert.notEqual(state.terrain.types[camp.y][camp.x], 'forest', 'camps stand beside the forest');
+  }
+  const books = state.production.totals;
+  if ((books.produced.beer || {}).brewing > 0) assert((books.used.water || {}).brewing > 0, 'brewing uses water');
+  assert(((books.used.food || {}).brewing || 0) <= ((books.produced.food || {}).field || 0) + 1e-6, 'breweries use no more than the grain harvested');
+  assert.deepEqual(core(run()), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

@@ -1,5 +1,6 @@
 'use strict';
 
+const { planLoggingCamp } = require('./ecology');
 const { clamp } = require('../utils');
 const {
   getTerrainTypeAt,
@@ -760,6 +761,27 @@ function createBreweryBuildJob(state, config, runtime, reservedPositions) {
 // Create a sawmill build job when wood is scarce.
 function createSawmillBuildJob(state, config, runtime, reservedPositions) {
   const sawmillConfig = (config.structures && config.structures.sawmill) || {};
+  // Game v2 ecology (V12): sawmills are logging camps at the forest edge, rebuilt where forest remains.
+  if (config.ecology && config.ecology.enabled === true && state.mapLayers && state.mapLayers.ecologyReady) {
+    const reserved = new Set([...(reservedPositions || [])].map((p) => (typeof p === 'string' ? p : `${p.x},${p.y}`)));
+    const site = planLoggingCamp(state, config, getVillageCenter(state, runtime), (x, y) => isBuildableCell(state, runtime, x, y), reserved);
+    const campCost = sawmillConfig.buildCost || {};
+    if (!site || (Object.keys(campCost).length > 0 && !hasInputs(state.stockpile, campCost))) {
+      return null;
+    }
+    if (Object.keys(campCost).length > 0) {
+      consumeInputs(state.stockpile, campCost);
+    }
+    return {
+      id: `job_${state.jobCounter++}`,
+      type: 'build',
+      structureType: 'sawmill',
+      target: site,
+      workRemaining: Math.max(1, Number(sawmillConfig.buildTicks || 50)),
+      dwarfId: null,
+      cost: cloneCost(campCost),
+    };
+  }
   const maxCount = Number(sawmillConfig.maxCount ?? 0);
   const existing = (state.structures || []).filter((structure) => structure.type === 'sawmill').length;
   const queued = countQueuedBuildJobs(state, 'sawmill');

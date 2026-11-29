@@ -19,6 +19,7 @@ const { getVillageCenter, isBuildableCell, createStructure } = require('./struct
 const { hasInputs, consumeInputs } = require('./resources');
 const { getClimateIndex } = require('./climate');
 const { getTechniqueFactor } = require('./knowledge');
+const { isClearedForest } = require('./ecology');
 
 const STAGES = ['idle', 'sown', 'growing', 'ripe', 'stubble'];
 
@@ -194,7 +195,7 @@ function pickFieldSite(state, config, runtime, settings, reserved) {
         seen.add(key);
         const distance = Math.abs(x - center.x) + Math.abs(y - center.y);
         if (distance > r || distance < 3) continue;
-        if (!settings.allowedTerrain.has(state.terrain.types[y][x])) continue;
+        if (!settings.allowedTerrain.has(state.terrain.types[y][x]) && !isClearedForest(state, config, x, y)) continue;
         const value = layers.fertility[key] * waterFactor(settings, layers.irrigation[key]);
         if (value <= 0) continue;
         if (!isBuildableCell(state, runtime, x, y)) continue;
@@ -253,6 +254,7 @@ function updateAgriculture(state, config, runtime) {
     record.season = season;
     refreshIrrigation(state, config);
   }
+  record.grain = Math.min(num(record.grain), num(state.stockpile.food));
   // Growth: the mean weather factor while a crop stands decides the harvest quality.
   const weather = getWeatherModifier(state, config, 'fieldRegen', 1) * getSeasonModifier(state, 'fieldRegen', 1);
   for (const field of fields(state)) {
@@ -343,6 +345,9 @@ registerTaskProvider({
     ]);
     state.stockpile.food = num(state.stockpile.food) + amount;
     recordWorkFlow(state, 'food', 'field', amount);
+    // Cultivated grain is the only food breweries may use (V12): keep its share of the stock as a credit.
+    const record = ensureAgricultureState(state);
+    record.grain = num(record.grain) + amount;
     layers.fertility[index] = Math.max(settings.fertilityMin, layers.fertility[index]
       - settings.usePerHarvest * getTechniqueFactor(state, config, 'crop_rotation'));
     crop.stage = 'stubble';

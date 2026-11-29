@@ -3443,6 +3443,24 @@
     "planIntervalTicks": 200,
     "searchStep": 2
   },
+  "ecology": {
+    "enabled": false,
+    "logPerTrip": 0.05,
+    "regrowthPerSeason": 0.04,
+    "clearedBelow": 0.1,
+    "clearedFertility": 0.6,
+    "loggingFloorLow": 0.5,
+    "loggingFloorHigh": 0.02,
+    "logging": 0.5,
+    "habitatWeight": 0.5,
+    "sawmillReach": 5,
+    "camps": {
+      "min": 2,
+      "max": 6,
+      "minForest": 15,
+      "maxDistance": 20
+    }
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false
@@ -5118,6 +5136,8 @@
         "beer": 0.5
       },
       "foodCostPerTick": 0.1,
+      "waterCostPerTick": 0,
+      "grainOnly": false,
       "pauseWhenFoodRatioBelow": 0.35,
       "stopWhenBeerReserveRatioAbove": 1.5,
       "levelMax": 20,

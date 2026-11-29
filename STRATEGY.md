@@ -813,7 +813,8 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
-    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `knowledge`, `outposts`, `trade.rareFood` enabled,
+    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `knowledge`, `outposts`, `ecology`, `trade.rareFood` enabled,
+    `structures.brewery.waterCostPerTick` 0.3 and `grainOnly` true,
     `population.aging.adultAge` 600 and `fertileStart` 1000, `population.reproduction.cooldownTicks` 500 and
     `baseChance` 0.003, `resources.terrainAllowed.food` = [`food`]
     (pastures belong to herds), plus the later components as they are built.
@@ -940,7 +941,13 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     roads; dwarves belong to a settlement, and food moves between settlements by haulers along roads
     (travel time and a small loss). Lever: expansion (hold / found when land runs short). Outposts are
     drawn on the map.
-  - V12 Ecology. A forest-density layer: logging lowers it, it regrows slowly (`ecology.forestRegrowth`),
+  - V12 Ecology (built 2026-11-29 behind `ecology.enabled`, with the "nothing from nothing" audit requested
+    by the user: sawmills made wood from nothing, so in v2 they are logging camps at the forest edge whose
+    output fells the trees within 5 tiles (1 wood thins a tile by 0.05; a spent camp is abandoned and a new
+    one built where forest remains); breweries need water (0.3 per tick) and cultivated grain only (a credit
+    from harvests); mines stay as they are (they take from the mountain, decided with the user); armory and
+    workshop crafts, Underrealm nodes, wells and wild tiles already had inputs or natural recharge; 2 seeds
+    to 16k: 7-16 camps abandoned, forest density 0.89-0.92 on average, beer brewed from grain). A forest-density layer: logging lowers it, it regrows slowly (`ecology.forestRegrowth`),
     cleared land shows on the map and can become plain; herd routes lose capacity when their habitat is
     cleared. Lever: logging intensity.
   - V13 Merchants and camps. Food and water stay tradable but rare and costly (offered on about one visit

@@ -46,6 +46,7 @@ const { processTaskJob } = require('./v2_tasks');
 const { getWorkEfficiency } = require('./demography');
 const { getExperiencePace, gainExperience } = require('./castes');
 const { addPractice } = require('./knowledge');
+const { recordLogging, logAroundSawmill } = require('./ecology');
 const { agricultureEnabled, initFieldCrop } = require('./agriculture');
 const { getCostGuardedRoadConfig, isRoadTravelCell, isProtectedRoadGather } = require('./road_routing');
 
@@ -439,7 +440,11 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const clanEffects = getClanEffects(config, dwarf.clanId);
     const output = getSawmillOutput(state, config, targetStructure);
     const penalty = Math.max(0, Number(clanEffects.sawmill_output_penalty || 0));
-    const adjusted = applyOutputMultiplier(output, 1 - penalty);
+    let adjusted = applyOutputMultiplier(output, 1 - penalty);
+    // Game v2 ecology (V12): the wood comes from the forest around the sawmill.
+    if (adjusted && config.ecology && config.ecology.enabled === true && adjusted.wood) {
+      adjusted = applyOutputMultiplier(adjusted, logAroundSawmill(state, config, targetStructure.x, targetStructure.y, adjusted.wood, targetStructure));
+    }
     if (adjusted) {
       applyOutputs(state.stockpile, adjusted, state, config);
     }
@@ -451,13 +456,25 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
       return;
     }
     const cost = getBreweryFoodCost(state, config, targetStructure);
-    if (cost > 0) {
-      const inputs = { food: cost };
+    // Game v2 (V12): beer needs water and cultivated grain (the harvest credit), never other food.
+    const breweryConfig = (config.structures && config.structures.brewery) || {};
+    const waterCost = Math.max(0, Number(breweryConfig.waterCostPerTick || 0));
+    const grainOnly = breweryConfig.grainOnly === true;
+    if (cost > 0 || waterCost > 0) {
+      const inputs = {};
+      if (cost > 0) inputs.food = cost;
+      if (waterCost > 0) inputs.water = waterCost;
       if (!hasInputs(state.stockpile, inputs)) {
         return;
       }
+      const agri = state.agriculture;
+      if (grainOnly && cost > 0 && !(agri && Math.min(Number(agri.grain || 0), Number(state.stockpile.food || 0)) >= cost)) {
+        return;
+      }
       consumeInputs(state.stockpile, inputs);
-      recordWorkFlow(state, 'food', 'brewing', -cost);
+      if (cost > 0) recordWorkFlow(state, 'food', 'brewing', -cost);
+      if (waterCost > 0) recordWorkFlow(state, 'water', 'brewing', -waterCost);
+      if (grainOnly && cost > 0) agri.grain = Math.max(0, Number(agri.grain) - cost);
     }
     const beerBefore = Number(state.stockpile.beer || 0);
     applyOutputs(state.stockpile, output, state, config);
@@ -778,6 +795,10 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const cooldownTicks = getTerrainCooldownTicks(config, job.resource);
     if (cooldownTicks > 0) {
       applyTerrainCooldown(state, targetX, targetY, cooldownTicks);
+    }
+    // Game v2 ecology (V12): wood trips thin the forest.
+    if (job.resource === 'wood') {
+      recordLogging(state, config, targetX, targetY);
     }
   }
   removeJob(state, job.id);
