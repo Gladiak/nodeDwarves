@@ -1121,4 +1121,28 @@ test('castes: lifelong castes near quota, delvers below ground, experience grows
   assert.deepEqual(core(run().state), core(state), 'deterministic');
 });
 
+test('knowledge: practice and scholars unlock techniques whose factors apply, scholars do not work (G1 V10)', (config) => {
+  const local = clone(config);
+  local.knowledge.enabled = true;
+  local.knowledge.research = 0.2;
+  local.knowledge.pointsPerScholarTick = 1;
+  const run = () => seeded(1818, () => {
+    const state = createInitialState(local, runtime);
+    let scholarsWorking = 0;
+    for (let tick = 0; tick < 1500; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      for (const d of state.dwarves) if (d.scholar && d.job) scholarsWorking += 1;
+    }
+    return { state, scholarsWorking };
+  });
+  const { state, scholarsWorking } = run();
+  assert.equal(scholarsWorking, 0, 'scholars hold no job');
+  const { getTechniqueFactor } = require('../src/simulation/knowledge');
+  const unlocked = Object.keys(state.knowledge.unlocked);
+  assert(unlocked.length > 0, 'techniques unlocked');
+  for (const name of unlocked) assert.equal(getTechniqueFactor(state, local, name), local.knowledge.techniques[name].factor);
+  assert.equal(getTechniqueFactor(state, config, unlocked[0]), 1, 'off: no effect');
+  assert.deepEqual(run().state.knowledge, state.knowledge, 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

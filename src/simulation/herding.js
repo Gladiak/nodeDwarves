@@ -15,6 +15,7 @@ const { recordWorkFlow } = require('./production_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
 const { getClimateIndex } = require('./climate');
+const { getTechniqueFactor } = require('./knowledge');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -238,6 +239,7 @@ function updateHerding(state, config, runtime) {
   for (const farm of farms(state)) {
     const herd = farm.herd;
     herd.store = Math.min(settings.storeCap, num(herd.store) + herd.animals * settings.yieldPerAnimalTick * getClimateIndex(state)
+      * getTechniqueFactor(state, config, 'selective_breeding')
       * (herd.location === 'summer' ? 1 : (season === 'winter' ? 0.6 : 1)));
   }
   if (Number(state.tick || 0) % settings.planInterval === 0) planFarms(state, config, runtime, settings);

@@ -26,6 +26,8 @@ This file defines how to implement new features in a consistent, stable way.
 - Keep the project structure below, README's Project layout and the files on disk aligned whenever
   files or folders are added, renamed, moved or removed.
 - Always write documentation in English.
+- Commits and git commands carry no AI attribution: no `Co-Authored-By` trailer, "generated with" note or tool
+  reference in commit messages, tags or PR texts; the author is the repository owner.
 - Reports to the user: every technical analysis or step report (experiment results, verdicts, measurements,
   changes made) ends with a short plain-language summary (a few sentences, no jargon, in the user's
   language) that says what happened, what it means and what comes next.
@@ -96,6 +98,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/simulation/health.js`: game v2 health and disease (STRATEGY.md G1 V7): per-dwarf health from hunger, thirst and cold, seasonal outbreaks from crowding, sanitation deficit and hunger, spread among housemates, sick dwarves off work, `disease` deaths (avoidable), immunity, latrines planned from the `health.investment` lever path; `health.enabled`.
 - `src/simulation/demography.js`: game v2 demography (STRATEGY.md G1 V8): age-stage need shares and work pace, stage-weighted need population, birth prosperity from land food capacity (fields, free farmable land, herds, sustainable hunting) and stores, family-policy shift lever path; `demography.enabled`.
 - `src/simulation/castes.js`: game v2 castes and experience (STRATEGY.md G1 V9): lifelong castes assigned at coming of age from quotas (`castes.*` lever paths) with inheritance, caste-restricted v2 tasks and job pools (jobs.js), delvers below ground, guards on expeditions, the food levy, experience per line of work (named `experience` factor) with elder mentors; `castes.enabled`.
+- `src/simulation/knowledge.js`: game v2 knowledge and techniques (STRATEGY.md G1 V10): practice points from work and research by scholars (`knowledge.research` lever path, scholars leave other work), techniques unlocked by line cost, capped named factors read by agriculture, canals, preservation, herding, hunting, health and v2 tasks; `knowledge.enabled`.
 - `src/simulation/production_ledger.js`: production ledger (STRATEGY.md G0): per-tick books of food, water, beer and meal by source and use, one-year supply average and food/drink sufficiency (supply / need), read-only, in `state.production` and the Colony Report.
 - `src/simulation/modifier_ledger.js`: named, bounded multiplier stacks for gather yield, need decay, birth chance and raid chance (STRATEGY.md R3), with the latest breakdown in `state.modifierLedger` for the Colony Report.
 - `src/simulation/levers.js`: strategic levers of action space v2 (STRATEGY.md S4b): `lever_<name>` heads map u in [0, 1] to low/default/high settings read at their config paths, or open council-restrained groups.

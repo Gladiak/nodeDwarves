@@ -3410,6 +3410,22 @@
       "mentorBoost": 1.5
     }
   },
+  "knowledge": {
+    "enabled": false,
+    "research": 0.03,
+    "pointsPerScholarTick": 0.05,
+    "practicePerWorkTick": 0.01,
+    "techniques": {
+      "crop_rotation": { "line": "farming", "cost": 400, "factor": 0.5 },
+      "irrigation_works": { "line": "building", "cost": 500, "factor": 1.4 },
+      "smoking": { "line": "preserving", "cost": 400, "factor": 0.5 },
+      "selective_breeding": { "line": "herding", "cost": 500, "factor": 1.25 },
+      "better_tools": { "line": "building", "cost": 700, "factor": 1.1 },
+      "sanitation": { "line": "healing", "cost": 500, "factor": 0.6 },
+      "herbal_healing": { "line": "healing", "cost": 650, "factor": 0.6 },
+      "tracking": { "line": "hunting", "cost": 400, "factor": 0.6 }
+    }
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false

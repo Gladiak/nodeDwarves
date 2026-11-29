@@ -14,6 +14,7 @@ const { recordWorkFlow } = require('./production_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
 const { getLeverSetting } = require('./levers');
+const { getTechniqueFactor } = require('./knowledge');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -89,7 +90,7 @@ function updatePreservation(state, config, runtime) {
   const record = ensurePreservationState(state);
   const stock = state.stockpile;
   const freshLoss = num(stock.food) * settings.freshSpoil;
-  const provisionLoss = num(stock.provisions) * settings.provisionSpoil;
+  const provisionLoss = num(stock.provisions) * settings.provisionSpoil * getTechniqueFactor(state, config, 'smoking');
   stock.food = Math.max(0, num(stock.food) - freshLoss);
   if (stock.provisions !== undefined) stock.provisions = Math.max(0, num(stock.provisions) - provisionLoss);
   record.stats.spoiledFresh += freshLoss;
@@ -155,7 +156,7 @@ registerTaskProvider({
     const room = Math.max(0, target - num(state.stockpile.provisions));
     const amount = Math.min(settings.batch, Math.max(0, num(state.stockpile.food) - working), room / Math.max(1e-9, 1 - settings.loss));
     if (amount <= 0) return;
-    const made = amount * (1 - settings.loss);
+    const made = amount * (1 - settings.loss * getTechniqueFactor(state, config, 'smoking'));
     state.stockpile.food = num(state.stockpile.food) - amount;
     state.stockpile.provisions = num(state.stockpile.provisions) + made;
     recordWorkFlow(state, 'food', 'preserving', -amount);

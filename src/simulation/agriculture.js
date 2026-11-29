@@ -18,6 +18,7 @@ const { recordWorkFlow } = require('./production_ledger');
 const { getVillageCenter, isBuildableCell, createStructure } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
 const { getClimateIndex } = require('./climate');
+const { getTechniqueFactor } = require('./knowledge');
 
 const STAGES = ['idle', 'sown', 'growing', 'ripe', 'stubble'];
 
@@ -90,7 +91,7 @@ function refreshIrrigation(state, config) {
   if (!layers) return;
   const canalConfig = (config && config.canals) || {};
   const radius = Math.max(0, Math.floor(num(canalConfig.radius, 2)));
-  const boost = Math.max(0, num(canalConfig.boost, 0.5));
+  const boost = Math.max(0, num(canalConfig.boost, 0.5)) * getTechniqueFactor(state, config, 'irrigation_works');
   const extra = new Float32Array(layers.width * layers.height);
   for (const canal of state.structures || []) {
     if (!canal || canal.type !== 'canal' || !(num(canal.condition) > 0)) continue;
@@ -342,7 +343,8 @@ registerTaskProvider({
     ]);
     state.stockpile.food = num(state.stockpile.food) + amount;
     recordWorkFlow(state, 'food', 'field', amount);
-    layers.fertility[index] = Math.max(settings.fertilityMin, layers.fertility[index] - settings.usePerHarvest);
+    layers.fertility[index] = Math.max(settings.fertilityMin, layers.fertility[index]
+      - settings.usePerHarvest * getTechniqueFactor(state, config, 'crop_rotation'));
     crop.stage = 'stubble';
     crop.harvestedThisYear = true;
     stats.harvested += 1;

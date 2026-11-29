@@ -813,7 +813,7 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
-    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `trade.rareFood` enabled,
+    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `knowledge`, `trade.rareFood` enabled,
     `population.aging.adultAge` 600 and `fertileStart` 1000, `population.reproduction.cooldownTicks` 500 and
     `baseChance` 0.003, `resources.terrainAllowed.food` = [`food`]
     (pastures belong to herds), plus the later components as they are built.
@@ -926,7 +926,9 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     the first two years (named ledger factor `experience`); elders keep their experience and speed the
     apprentices of their caste by 50%. The levy replaces emergency gathering: below a critical food or
     drink sufficiency other castes give a share of their time to essentials at half efficiency.
-  - V10 Knowledge and techniques. Practice in each line (farming, herding, hunting, preserving,
+  - V10 Knowledge and techniques (built 2026-11-29 behind `knowledge.enabled`; healing practice comes from
+    recoveries; 2 seeds to 16k: 5-7 of 8 techniques unlocked between 8k and 16k, crop rotation first).
+    Practice in each line (farming, herding, hunting, preserving,
     building, healing) and scholars (elders and a share of adults set by the research lever) accumulate
     points; techniques unlock in sequence (crop rotation, irrigation works, smoking, selective breeding,
     better tools, sanitation, herbal healing), each a capped named factor in the modifier ledger.

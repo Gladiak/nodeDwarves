@@ -14,6 +14,7 @@ const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
 const { getLeverSetting } = require('./levers');
+const { getTechniqueFactor, addPractice } = require('./knowledge');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -111,7 +112,8 @@ function updateHealth(state, config, runtime) {
     const population = state.dwarves.length;
     if (population >= settings.minPopulation) {
       const hungry = state.dwarves.filter((d) => num(d.needs && d.needs.hunger) >= 0.6 || num(d.needs && d.needs.thirst) >= 0.6).length / population;
-      const chance = Math.min(1, settings.baseChance * Math.max(0.5, crowding(state)) * (1 + sanitationDeficit(state, settings)) * (1 + 2 * hungry));
+      const chance = Math.min(1, settings.baseChance * Math.max(0.5, crowding(state)) * (1 + sanitationDeficit(state, settings)) * (1 + 2 * hungry)
+        * getTechniqueFactor(state, config, 'sanitation'));
       if (Math.random() < chance) {
         record.stats.outbreaks += 1;
         record.outbreak = { startedTick: tick };
@@ -142,7 +144,7 @@ function updateHealth(state, config, runtime) {
       : current + settings.recovery;
     if (dwarf.state) dwarf.state.health = Math.min(1, Math.max(0, next));
     if (dwarf.sick) {
-      if (Math.random() < settings.mortality * (isFrail(dwarf) ? settings.frailtyFactor : 1)) {
+      if (Math.random() < settings.mortality * (isFrail(dwarf) ? settings.frailtyFactor : 1) * getTechniqueFactor(state, config, 'herbal_healing')) {
         killByDisease(state, dwarf, record);
         continue;
       }
@@ -150,6 +152,7 @@ function updateHealth(state, config, runtime) {
         delete dwarf.sick;
         dwarf.immuneUntil = tick + settings.immunityTicks;
         record.stats.recovered += 1;
+        addPractice(state, config, 'healing', 5);
       }
       continue;
     }

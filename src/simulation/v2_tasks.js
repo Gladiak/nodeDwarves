@@ -15,6 +15,7 @@
 const { moveWithDetour } = require('./movement');
 const { getWorkEfficiency } = require('./demography');
 const { taskPace, gainExperience, lineOfTask } = require('./castes');
+const { getTechniqueFactor, addPractice } = require('./knowledge');
 
 const providers = new Map();
 
@@ -109,9 +110,12 @@ function processTaskJob(dwarf, state, config, runtime) {
     return;
   }
   const base = typeof provider.workRate === 'function' ? Math.max(0, Number(provider.workRate(state, config, job, dwarf)) || 0) : 1;
-  const rate = base * getWorkEfficiency(dwarf, config) * taskPace(dwarf, config, job);
+  const rate = base * getWorkEfficiency(dwarf, config) * taskPace(dwarf, config, job) * getTechniqueFactor(state, config, 'better_tools');
   job.workRemaining -= rate;
-  if (base > 0) gainExperience(state, config, dwarf, lineOfTask(job), base);
+  if (base > 0) {
+    gainExperience(state, config, dwarf, lineOfTask(job), base);
+    addPractice(state, config, lineOfTask(job), base);
+  }
   if (job.workRemaining > 0) {
     return;
   }

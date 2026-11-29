@@ -45,6 +45,7 @@ const { recordWorkFlow } = require('./production_ledger');
 const { processTaskJob } = require('./v2_tasks');
 const { getWorkEfficiency } = require('./demography');
 const { getExperiencePace, gainExperience } = require('./castes');
+const { addPractice } = require('./knowledge');
 const { agricultureEnabled, initFieldCrop } = require('./agriculture');
 const { getCostGuardedRoadConfig, isRoadTravelCell, isProtectedRoadGather } = require('./road_routing');
 
@@ -468,7 +469,10 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     ? (legacyEffects || resolveLegacyEffects(state, config)).constructionSpeed : 0;
   job.workRemaining -= (1 + constructionSpeed) * getWorkEfficiency(dwarf, config)
     * (job.type === 'build' ? getExperiencePace(dwarf, config, 'building') : 1);
-  if (job.type === 'build') gainExperience(state, config, dwarf, 'building', 1);
+  if (job.type === 'build') {
+    gainExperience(state, config, dwarf, 'building', 1);
+    addPractice(state, config, 'building', 1);
+  }
   if (job.workRemaining > 0) {
     return;
   }
