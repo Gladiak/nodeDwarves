@@ -34,7 +34,10 @@ function getHuntingSettings(config) {
     capacityHabitat: Math.max(0, num(routes.capacityPerHabitatTile, 0.25)),
     capacityMax: Math.max(1, num(routes.capacityMax, 50)),
     regrowth: Math.max(1, num(routes.regrowth, 1.3)),
-    moveEvery: Math.max(1, Math.floor(num(routes.moveEveryTicks, 3))),
+    crossingShare: Math.min(1, Math.max(0.1, num(routes.crossingSeasonShare, 0.8))),
+    restTicks: Math.max(0, Math.floor(num(routes.restTicks, 30))),
+    restSpots: Math.max(0, Math.floor(num(routes.restSpots, 4))),
+    restSpacing: Math.max(1, Math.floor(num(routes.restSpacing, 12))),
     lodgeReach: Math.max(1, num(raw.lodgeReach, 4)),
     approach: Math.max(0, num(raw.approachTiles, 18)),
     huntersPerLodge: Math.max(1, Math.floor(num(raw.huntersPerLodge, 2))),
@@ -129,6 +132,22 @@ function cheapestCrossing(state, settings, costAt, horizontal) {
   return null;
 }
 
+// Resting places along a route: tiles within 2 of water or next to a forest, where herds stop to drink
+// and graze; at most `restSpots`, at least `restSpacing` tiles apart (path indices).
+function findRestSpots(state, settings, path) {
+  const layers = state.mapLayers;
+  const rests = [];
+  for (let i = 1; i < path.length - 1 && rests.length < settings.restSpots; i += 1) {
+    if (rests.length && i - rests[rests.length - 1] < settings.restSpacing) continue;
+    const { x, y } = path[i];
+    const nearWater = layers.waterDistance[y * layers.width + x] <= 2;
+    const nearForest = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
+      .some(([nx, ny]) => state.terrain.types[ny] && state.terrain.types[ny][nx] === 'forest');
+    if (nearWater || nearForest) rests.push(i);
+  }
+  return rests;
+}
+
 // Compute the routes of the current terrain: alternating west-east and north-south crossings, each
 // later one pushed away from the earlier ones; capacity from the habitat (forest, pasture) along it.
 function buildRoutes(state, runtime, settings) {
@@ -164,7 +183,7 @@ function buildRoutes(state, runtime, settings) {
       }
     }
     const capacity = Math.min(settings.capacityMax, settings.capacityBase + habitat * settings.capacityHabitat / path.length * 10);
-    routes.push({ id: `route_${n + 1}`, path, capacity, stock: capacity });
+    routes.push({ id: `route_${n + 1}`, path, capacity, stock: capacity, rests: findRestSpots(state, settings, path) });
     for (const tile of path) layers.routeWeight[tile.y * width + tile.x] = 1;
   }
   return routes;
@@ -202,7 +221,12 @@ function spawnRouteHerds(state, config, runtime, settings) {
       targetX: (forward ? path[path.length - 1] : path[0]).x,
       targetY: (forward ? path[path.length - 1] : path[0]).y,
       remaining: size, initial: size, taken: 0,
-      ttl: path.length * settings.moveEvery + 40,
+      // Speed so the whole route, rests included, takes `crossingSeasonShare` of a season.
+      speed: path.length / Math.max(path.length, settings.crossingShare * num(config.seasons && config.seasons.durationTicks, 200)
+        - settings.restTicks * (route.rests || []).length),
+      progress: 0,
+      ttl: num(config.seasons && config.seasons.durationTicks, 200) * 2,
+      restRemaining: 0, rested: [],
       routeId: route.id, pathIndex: forward ? 0 : path.length - 1, direction: forward ? 1 : -1,
       seasonName: season,
       offsets: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy: -1 }],
@@ -221,7 +245,23 @@ function moveRouteHerds(state, settings) {
     const route = herd && byId.get(herd.routeId);
     if (!route) continue;
     if (herd.remaining <= 0) continue;
-    if (Number(state.tick || 0) % settings.moveEvery === 0) herd.pathIndex += herd.direction;
+    // A herd at one of its route's resting places stays there for `restTicks` (drinking, grazing).
+    if (num(herd.restRemaining) > 0) {
+      herd.restRemaining -= 1;
+      next.push(herd);
+      continue;
+    }
+    herd.progress = num(herd.progress) + num(herd.speed, 1);
+    while (herd.progress >= 1 && !(num(herd.restRemaining) > 0)) {
+      herd.progress -= 1;
+      herd.pathIndex += herd.direction;
+      if ((route.rests || []).includes(herd.pathIndex) && !(herd.rested || []).includes(herd.pathIndex)) {
+        herd.rested = [...(herd.rested || []), herd.pathIndex];
+        herd.restRemaining = settings.restTicks;
+        herd.progress = 0;
+      }
+      if (herd.pathIndex < 0 || herd.pathIndex >= route.path.length) break;
+    }
     if (herd.pathIndex < 0 || herd.pathIndex >= route.path.length) {
       route.stock = Math.min(route.capacity, route.stock + herd.remaining);
       record.stats.arrived += herd.remaining;
@@ -247,7 +287,10 @@ function planLodges(state, runtime, settings) {
     if (onRoute >= settings.lodgesPerRoute) continue;
     let best = null;
     let bestDistance = Infinity;
-    for (const tile of route.path) {
+    // Lodges go by the resting places when one is in reach, otherwise anywhere along the route.
+    const restTiles = (route.rests || []).map((i) => route.path[i]);
+    const reachable = restTiles.some((t) => Math.abs(t.x - center.x) + Math.abs(t.y - center.y) <= settings.lodgeRadius);
+    for (const tile of reachable ? restTiles : route.path) {
       for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
         const x = tile.x + dx; const y = tile.y + dy;
         if (Math.abs(dx) + Math.abs(dy) < 1 || Math.abs(dx) + Math.abs(dy) > 2) continue;

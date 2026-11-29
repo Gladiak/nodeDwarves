@@ -3276,7 +3276,10 @@
       "capacityPerHabitatTile": 0.25,
       "capacityMax": 70,
       "regrowth": 1.5,
-      "moveEveryTicks": 6
+      "crossingSeasonShare": 0.8,
+      "restTicks": 30,
+      "restSpots": 4,
+      "restSpacing": 12
     },
     "lodgeReach": 4,
     "approachTiles": 18,
