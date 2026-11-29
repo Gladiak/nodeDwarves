@@ -157,7 +157,7 @@ function createValleyTerrain(runtime, settings, seed, config) {
     for (let x = 0; x < width; x += 1) {
       const key = `${x},${y}`;
       if (waterSet.has(key)) {
-        baseTypes[y][x] = lakeSet.has(key) ? "lake" : "river";
+        baseTypes[y][x] = valley.riverOverLake && riverSet.has(key) ? "river" : lakeSet.has(key) ? "lake" : "river";
         continue;
       }
       const reliefFactor = macroRelief ? macroRelief[y][x] : 0;
@@ -2937,6 +2937,8 @@ function normalizeValleySettings(raw, defaults) {
     riverValleyDropAdjacent,
     lakeDepth,
     lakeThreshold,
+    // Game v2 (E70): a river's course stays river where it widens into a pond (ponds overwrote rivers: 2-12 river tiles a map).
+    riverOverLake: raw.riverOverLake === true,
     lakePatch: {
       radiusMin: lakePatchRadiusMin,
       radiusMax: lakePatchRadiusMax,

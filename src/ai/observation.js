@@ -48,7 +48,10 @@ function buildStrategicObservation(state, config) {
   const autonomy = (resource, need, relief) => {
     const perTick = population * Number(decay[need] || 0) * pace / Math.max(1e-6, Number(relief || 1));
     if (!(perTick > 0)) return 1;
-    return clamp(Number((state.stockpile || {})[resource] || 0) / (perTick * yearTicks), 0, 1);
+    // Game v2 preservation (E70): provisions are food in store.
+    const stored = Number((state.stockpile || {})[resource] || 0)
+      + (resource === 'food' && config.preservation && config.preservation.enabled === true ? Number((state.stockpile || {}).provisions || 0) : 0);
+    return clamp(stored / (perTick * yearTicks), 0, 1);
   };
   return {
     childShare: share(children),
@@ -75,7 +78,8 @@ function buildObservation(state, config) {
     if (target <= 0) {
       continue;
     }
-    const current = Number(state.stockpile[resource] || 0);
+    const current = Number(state.stockpile[resource] || 0)
+      + (resource === 'food' && config.preservation && config.preservation.enabled === true ? Number(state.stockpile.provisions || 0) : 0);
     stockpileRatio[resource] = clamp(current / target, 0, 1);
   }
 

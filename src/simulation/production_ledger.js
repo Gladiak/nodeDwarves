@@ -40,6 +40,8 @@ function getProductionLedgerSettings(config) {
     enabled: raw.enabled !== false,
     windowTicks: window > 0 ? window : yearTicks,
     resources: Array.isArray(raw.resources) && raw.resources.length ? raw.resources.map(String) : DEFAULT_RESOURCES,
+    // Game v2 (E69): food bought or given from outside is not the colony's own supply.
+    externalKinds: new Set(Array.isArray(raw.externalKinds) ? raw.externalKinds.map(String) : []),
   };
 }
 
@@ -156,7 +158,7 @@ function endProductionTick(state, config) {
     if (!totals.used[resource]) totals.used[resource] = {};
     for (const [kind, value] of Object.entries(produced)) totals.produced[resource][kind] = num(totals.produced[resource][kind]) + value;
     for (const [kind, value] of Object.entries(used)) totals.used[resource][kind] = num(totals.used[resource][kind]) + value;
-    supply[resource] = Object.entries(produced).filter(([kind]) => !NON_SUPPLY_KINDS.has(kind)).reduce((a, [, v]) => a + v, 0);
+    supply[resource] = Object.entries(produced).filter(([kind]) => !NON_SUPPLY_KINDS.has(kind) && !settings.externalKinds.has(kind)).reduce((a, [, v]) => a + v, 0);
     if (resource === 'food') supply[resource] -= num(used.brewing) + num(used.preserving);
   });
   // Bias-corrected exponential average of the supply per tick over the window.

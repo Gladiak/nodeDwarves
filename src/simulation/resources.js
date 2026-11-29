@@ -157,7 +157,11 @@ function getStockpileRatio(state, config, resourceId) {
   if (target <= 0) {
     return 1;
   }
-  const current = Number(state.stockpile[resourceId] || 0);
+  let current = Number(state.stockpile[resourceId] || 0);
+  // Game v2 preservation (E69): provisions are food in store for every stock-ratio rule.
+  if (resourceId === 'food' && config && config.preservation && config.preservation.enabled === true) {
+    current += Number(state.stockpile.provisions || 0);
+  }
   return clamp(current / target, 0, 1);
 }
 
@@ -380,6 +384,15 @@ function createGatherJob(resourceId, state, config, dwarf) {
     }
     target = { x: node.x, y: node.y };
     nodeId = node.nodeId;
+    // Game v2 water (E70): a well is used only when no ready natural source (a river tile) is as close.
+    if (resources.nearestSource === true && useTerrainTiles && anchor) {
+      const natural = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown: shouldIgnoreTerrainCooldown(state, config, resourceId) });
+      const nodeDistance = Math.abs(node.x - anchor.x) + Math.abs(node.y - anchor.y);
+      if (natural && Math.abs(natural.x - anchor.x) + Math.abs(natural.y - anchor.y) <= nodeDistance) {
+        target = { x: natural.x, y: natural.y };
+        nodeId = null;
+      }
+    }
   } else if (useTerrainTiles) {
     const ignoreCooldown = shouldIgnoreTerrainCooldown(state, config, resourceId);
     const terrainTarget = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown });
@@ -515,6 +528,24 @@ function getGatherYield(config, resourceId, node, state) {
   }
   const remaining = Math.max(0, Number(node.remaining || 0));
   return Math.min(scaledYield, remaining);
+}
+
+// Game v2 food work (E70): the colony bonuses of gathering (myths, world events, festivals, schism, tools,
+// forge, beer, contracts, temple) applied to harvests, herd produce and hunts too, so beer and feasts reward
+// the real economy; season, weather and the world profile stay out (the v2 systems model them already).
+// Bounded by `simulation.modifierBounds.foodWork`.
+function getFoodWorkMultiplier(state, config) {
+  return composeModifiers(state, config, 'foodWork', 'food', 1, [
+    ['myths', getMythMultiplier(state, config, 'gatherYield', 1)],
+    ['worldEvents', getWorldEventModifier(state, 'gatherYield', 1)],
+    ['festival', getFestivalModifier(state, 'gatherYield', 1)],
+    ['schism', getSchismModifier(state, 'gatherYield', 1)],
+    ['tools', getToolMultiplier(state, config, 'food')],
+    ['forge', getForgeMultiplier(state, config)],
+    ['beer', getBeerProductionMultiplier(state, config, 'food')],
+    ['contracts', 1 + getContractProductionBonus(state)],
+    ['temple', getTempleOutputMultiplier(state, config, 'food')],
+  ]);
 }
 
 // Compute tool multiplier for gathering outputs.
@@ -676,6 +707,7 @@ function getRuinsOutputMultiplier(state, config, resource) {
 }
 
 module.exports = {
+  getFoodWorkMultiplier,
   regenerateNodes,
   getResourceNodeRatio,
   getStockpileTarget,

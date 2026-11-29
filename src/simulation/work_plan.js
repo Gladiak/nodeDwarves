@@ -40,6 +40,9 @@ function getWorkPlanSettings(config) {
     enabled: raw.enabled === true,
     shiftTicks: Math.max(1, Math.floor(num(raw.shiftTicks, 200))),
     safeSufficiency: Math.max(0, num(safe.sufficiency, 1.05)),
+    // Drink supply is a one-year average that lags a fast-growing colony; stores in months guard the rest.
+    safeWaterSufficiency: Math.max(0, num(safe.waterSufficiency, 0.9)),
+    stationBelowRatio: Math.max(0, num(raw.stationBelowRatio, 1)),
     safeMonths: Math.max(0, num(safe.months, 2)),
     materialRatio: Math.max(0, num(raw.materialRatio, 0.6)),
     minGrain: Math.max(0, num(brewing.minGrain, 30)),
@@ -64,9 +67,9 @@ function storeMonths(state, kind) {
 // Food and water are safe enough to spend work and materials on surplus.
 function colonySafe(state, config, settings) {
   const ledger = state.production;
-  const sufficiency = ledger && ledger.sufficiency
-    ? Math.min(num(ledger.sufficiency.food, 0), num(ledger.sufficiency.water, 0)) : 0;
-  return sufficiency >= settings.safeSufficiency
+  const food = ledger && ledger.sufficiency ? num(ledger.sufficiency.food, 0) : 0;
+  const water = ledger && ledger.sufficiency ? num(ledger.sufficiency.water, 0) : 0;
+  return food >= settings.safeSufficiency && water >= settings.safeWaterSufficiency
     && Math.min(storeMonths(state, 'food'), storeMonths(state, 'water')) >= settings.safeMonths;
 }
 
@@ -163,7 +166,8 @@ function planWork(state, config, runtime, action) {
     if (builders.length && queueOpen() && !state.jobs.some((job) => job.type === 'build' && job.structureType === 'sawmill')) {
       commitBuild(createSawmillBuildJob(state, config, runtime, reserved), builders);
     }
-    if (builders.length) J.assignSawmillJobs(state, config, builders, { enabled: false }, false);
+    // Stations work only while the colony needs their output.
+    if (builders.length && getStockpileRatio(state, config, 'wood') < settings.stationBelowRatio) J.assignSawmillJobs(state, config, builders, { enabled: false }, false);
     builders = builders.filter((dwarf) => !dwarf.job);
   }
 
@@ -173,7 +177,7 @@ function planWork(state, config, runtime, action) {
     const mines = (state.structures || []).filter((s) => s.type === 'mine').length;
     const mineQueued = state.jobs.some((job) => job.type === 'build' && job.structureType === 'mine');
     if (!mineQueued && (mines === 0 || spare) && queueOpen()) commitBuild(createMineBuildJob(state, config, runtime, reserved), delvers);
-    if (delvers.length) J.assignMineJobs(state, config, delvers, { enabled: false }, false);
+    if (delvers.length && getStockpileRatio(state, config, 'stone') < settings.stationBelowRatio) J.assignMineJobs(state, config, delvers, { enabled: false }, false);
     delvers = delvers.filter((dwarf) => !dwarf.job);
   }
 

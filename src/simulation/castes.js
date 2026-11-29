@@ -162,7 +162,17 @@ function gainExperience(state, config, dwarf, line, work) {
   dwarf.experience[line] = current + (1 - current) * Math.min(1, rate);
 }
 
+// Game v2 work plan (E70): the caste is the dwarf's role (the old builder/gatherer/manager/brewmaster
+// labels are no longer assigned), so names, titles and Underrealm crews read the caste.
+const CASTE_ROLES = { providers: 'provider', builders: 'builder', guards: 'guard', delvers: 'delver' };
+function syncCasteRoles(state) {
+  for (const dwarf of state.dwarves) {
+    if (dwarf.caste && CASTE_ROLES[dwarf.caste]) dwarf.role = CASTE_ROLES[dwarf.caste];
+  }
+}
+
 module.exports = {
+  syncCasteRoles,
   taskIsProviderWork,
   CASTES, getCasteSettings, castesEnabled, updateCastes, levyActive, taskEligibility, lineOfTask, taskPace,
   getExperiencePace, gainExperience, casteTargets,

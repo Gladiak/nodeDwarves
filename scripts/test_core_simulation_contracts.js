@@ -1304,4 +1304,52 @@ test('work plan: castes keep to their lines, shifts end, houses come before surp
   assert.deepEqual(core(run().s), core(s), 'deterministic');
 });
 
+test('v2 alignment: real rivers, provisions in store, births capped by real supply, finite deep veins (G1 E70)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const count = (cfg, type) => seeded(101, () => createInitialState(cfg, runtime)).terrain.types.flat().filter((t) => t === type).length;
+  assert(count(local, 'river') > 3 * count(config, 'river'), 'v2 rivers keep their course through ponds');
+  // Provisions are food in store for stock-ratio rules under preservation.
+  const state = seeded(2525, () => createInitialState(local, runtime));
+  state.stockpile.food = 0;
+  state.stockpile.provisions = 0;
+  const empty = resources.getStockpileRatio(state, local, 'food');
+  state.stockpile.provisions = 40;
+  assert(resources.getStockpileRatio(state, local, 'food') > empty, 'provisions count as food in store');
+  assert.equal(resources.getStockpileRatio(state, config, 'food'), empty, 'without preservation they do not');
+  // Births follow the real supply: capacity never exceeds the realized food term.
+  const grown = seeded(2626, () => {
+    const s = createInitialState(local, runtime);
+    for (let tick = 0; tick < 1600; tick += 1) stepState(s, local, runtime, null, { suppressEndgameReset: true });
+    return s;
+  });
+  assert(grown.demography && Number.isFinite(grown.demography.realizedFood), 'realized food term recorded');
+  assert(grown.demography.capacity <= grown.demography.realizedFood + 1e-9, 'capacity capped by real supply');
+  // Deep veins: the face refills only from a finite reserve; a spent vein reopens only while the layer is worked.
+  const { regenLayerNodes, getUnderrealmEconomyConfig } = require('../src/simulation/underrealm');
+  const economy = getUnderrealmEconomyConfig(local);
+  assert.equal(economy.veins.enabled, true);
+  const layer = { economy: { nodes: [{ resource: 'iron', capacity: 10, remaining: 0 }], lastWorkedTick: -1e9 } };
+  const fake = { tick: 0 };
+  let delivered = 0;
+  for (let i = 1; i <= 400; i += 1) {
+    fake.tick = i * economy.nodeRegenInterval;
+    const before = layer.economy.nodes[0].remaining;
+    regenLayerNodes(fake, layer, economy);
+    delivered += layer.economy.nodes[0].remaining - before;
+    layer.economy.nodes[0].remaining = 0;
+  }
+  assert(delivered <= 10 * economy.veins.reserveFactor + 1e-9, 'no ore beyond the vein reserve');
+  assert.equal(layer.economy.nodes[0].generation, undefined, 'an unworked spent vein is not replaced');
+  layer.economy.lastWorkedTick = fake.tick + economy.nodeRegenInterval;
+  for (let i = 0; i < Math.ceil(economy.veins.newVeinTicks / economy.nodeRegenInterval) + 1; i += 1) {
+    fake.tick += economy.nodeRegenInterval;
+    layer.economy.lastWorkedTick = fake.tick;
+    regenLayerNodes(fake, layer, economy);
+  }
+  assert.equal(layer.economy.nodes[0].generation, 1, 'worked layers find the next vein');
+  assert(layer.economy.nodes[0].richness < 1, 'each new vein is poorer');
+  assert.equal(getUnderrealmEconomyConfig(config).veins.enabled, false, 'off in the default game');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

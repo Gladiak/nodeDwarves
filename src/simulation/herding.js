@@ -13,7 +13,7 @@
 const { registerTaskProvider } = require('./v2_tasks');
 const { recordWorkFlow } = require('./production_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
-const { hasInputs, consumeInputs } = require('./resources');
+const { hasInputs, consumeInputs, getFoodWorkMultiplier } = require('./resources');
 const { getClimateIndex } = require('./climate');
 const { getTechniqueFactor } = require('./knowledge');
 
@@ -314,9 +314,10 @@ registerTaskProvider({
       if (herd.location === 'summer') { herd.location = 'home'; record.stats.drivenDown += 1; }
       return;
     }
-    const amount = num(herd.store);
-    if (amount <= 0) return;
+    const stored = num(herd.store);
+    if (stored <= 0) return;
     herd.store = 0;
+    const amount = stored * getFoodWorkMultiplier(state, config);
     state.stockpile.food = num(state.stockpile.food) + amount;
     recordWorkFlow(state, 'food', 'farm', amount);
     record.stats.tended += 1;

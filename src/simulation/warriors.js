@@ -2555,6 +2555,8 @@ function isWarriorLeagueAdult(dwarf) {
     dwarf
     && String(dwarf.lifeStage || '') === 'adult'
     && dwarf.expedition !== true
+    // Game v2 castes (E70): the Warrior League is the guards' (dwarves get a caste only with castes on).
+    && (!dwarf.caste || dwarf.caste === 'guards')
     && (!warrior || warrior.retired !== true)
     && (!warrior || !hasWarriorActiveInjury(warrior))
   );
@@ -3311,7 +3313,8 @@ function buildWarriorTrainingCandidates(state, config, warriors, runtime, tick) 
   const windowTicks = Math.max(1, Math.floor(Number(training.rotationWindowTicks || 1)));
   const dwarves = Array.isArray(state && state.dwarves) ? state.dwarves : [];
   return dwarves
-    .filter((dwarf) => dwarf && String(dwarf.lifeStage || '') === 'adult' && dwarf.expedition !== true)
+    .filter((dwarf) => dwarf && String(dwarf.lifeStage || '') === 'adult' && dwarf.expedition !== true
+      && (!dwarf.caste || dwarf.caste === 'guards'))
     .map((dwarf) => ({
       dwarf,
       warrior: ensureDwarfWarriorState(dwarf, config),

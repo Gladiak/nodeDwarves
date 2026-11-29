@@ -23,6 +23,7 @@ function getWaterWorksSettings(config) {
     buildCost: raw.buildCost || { wood: 12, stone: 10 },
     buildTicks: Math.max(1, num(raw.buildTicks, 45)),
     maxWells: Math.max(0, Math.floor(num(raw.maxWells, 40))),
+    minSourceDistance: Math.max(0, Math.floor(num(raw.minSourceDistance, 0))),
   };
 }
 
@@ -55,6 +56,8 @@ function updateWaterWorks(state, config, runtime) {
         const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
         if (!type || type === 'fertile' || type === 'river' || type === 'lake') continue;
         if (!isBuildableCell(state, runtime, x, y)) continue;
+        // A well only where the natural sources (rivers) are too far to fetch from (E70).
+        if (settings.minSourceDistance > 0 && naturalSourceWithin(state, config, x, y, settings.minSourceDistance)) continue;
         // Spread wells: prefer tiles away from other wells, then close to the centre.
         const near = (state.structures || []).filter((s) => s.type === 'well' && Math.abs(s.x - x) + Math.abs(s.y - y) < 4).length;
         const score = near * 100 + distance;
@@ -63,6 +66,20 @@ function updateWaterWorks(state, config, runtime) {
     }
   }
   record.planned = best;
+}
+
+// Whether a natural drinking source (a `resources.terrainAllowed.water` tile) lies within `radius` steps.
+function naturalSourceWithin(state, config, x0, y0, radius) {
+  const allowed = config.resources && config.resources.terrainAllowed && config.resources.terrainAllowed.water;
+  const sources = new Set(Array.isArray(allowed) ? allowed : ['river', 'lake']);
+  for (let y = y0 - radius; y <= y0 + radius; y += 1) {
+    const row = state.terrain.types[y];
+    if (!row) continue;
+    for (let x = x0 - radius; x <= x0 + radius; x += 1) {
+      if (Math.abs(x - x0) + Math.abs(y - y0) <= radius && sources.has(row[x])) return true;
+    }
+  }
+  return false;
 }
 
 registerTaskProvider({

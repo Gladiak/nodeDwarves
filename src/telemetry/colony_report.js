@@ -156,7 +156,11 @@ function averageDwarfValue(state, selector) {
 
 // Resolve current stock, target and ratio for one resource (ratio null when no target).
 function resolveStock(state, config, resourceId) {
-  const current = Math.max(0, Number(state && state.stockpile ? state.stockpile[resourceId] || 0 : 0));
+  let current = Math.max(0, Number(state && state.stockpile ? state.stockpile[resourceId] || 0 : 0));
+  // Game v2 preservation (E70): provisions in the granaries are food in store.
+  if (resourceId === 'food' && config && config.preservation && config.preservation.enabled === true && state && state.stockpile) {
+    current += Math.max(0, Number(state.stockpile.provisions || 0));
+  }
   const target = Math.max(0, Number(getStockpileTarget(state, config, resourceId) || 0));
   return {
     id: resourceId,
@@ -737,7 +741,9 @@ function assessColony(facts, config) {
   if (attention.length === 0) {
     attention.push({
       status: STATUS_GOOD,
-      text: 'Nothing urgent. Spare effort goes into upgrades, landmarks and the Underrealm.',
+      text: config && config.landmarks && config.landmarks.enabled === false
+        ? 'Nothing urgent. Spare effort goes into upgrades and the Underrealm.'
+        : 'Nothing urgent. Spare effort goes into upgrades, landmarks and the Underrealm.',
     });
   }
   return { overall, summary, vitals, extras, attention: attention.slice(0, MAX_ATTENTION_ITEMS) };

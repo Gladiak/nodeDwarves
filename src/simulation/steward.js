@@ -36,6 +36,7 @@ function getStewardSettings(config) {
     safeMinPopulation: Math.max(0, Number(raw.safeMinPopulation ?? 30)),
     cautiousGroups: pick(raw.cautiousGroups, GROUPS),
     restrainedGroups: pick(raw.restrainedGroups, []),
+    neutralBiases: raw.neutralBiases === true,
   };
 }
 
@@ -56,14 +57,16 @@ function judgePosture(state, settings) {
 }
 
 // Build the action groups set to their minimum: every field of each listed group at 0.
-function buildMinimumGroups(groups) {
+function buildMinimumGroups(groups, neutralBiases = false) {
   const action = {};
+  // Signed biases map 0 to -1; with `neutralBiases` (game v2, E70) restraint holds them at their default (0.5).
+  const restrained = (field) => (neutralBiases && field.endsWith('Bias') ? 0.5 : 0);
   for (const group of groups) {
     if (group === 'festivalIntent') {
       action.festivalIntent = 0;
       continue;
     }
-    action[group] = Object.fromEntries(GROUP_FIELDS[group].map((field) => [field, 0]));
+    action[group] = Object.fromEntries(GROUP_FIELDS[group].map((field) => [field, restrained(field)]));
   }
   return action;
 }
@@ -129,7 +132,7 @@ function applyStewardGroups(state, config, action, settings) {
   }
   const source = action && typeof action === 'object' ? action : {};
   const merged = { ...source };
-  for (const [group, value] of Object.entries(buildMinimumGroups(groups))) {
+  for (const [group, value] of Object.entries(buildMinimumGroups(groups, settings.neutralBiases))) {
     if (!Object.prototype.hasOwnProperty.call(source, group)) {
       merged[group] = value;
     }

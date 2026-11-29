@@ -61,7 +61,8 @@ const { updatePreservation } = require('./preservation');
 const { updateClimate, getClimateNeedFactor, getClimateSettings } = require('./climate');
 const { updateHealth } = require('./health');
 const { getStageNeedFactor, getDemographySettings } = require('./demography');
-const { updateCastes } = require('./castes');
+const { updateCastes, syncCasteRoles } = require('./castes');
+const { workPlanEnabled } = require('./work_plan');
 const { updateKnowledge } = require('./knowledge');
 const { updateOutposts } = require('./outposts');
 const { updateEcology } = require('./ecology');
@@ -165,8 +166,13 @@ function stepStateInner(state, config, runtime, action, options = {}) {
 
   inStream('handleDeaths', () => handleDeaths(state, config));
   inStream('updateHealth', () => updateHealth(state, config, runtime));
-  inStream('updateBrewmasters', () => updateBrewmasters(state, config));
-  inStream('updateRoles', () => updateRoles(state, config));
+  if (workPlanEnabled(config)) {
+    // Game v2 work plan (E70): castes replace the old roles.
+    syncCasteRoles(state);
+  } else {
+    inStream('updateBrewmasters', () => updateBrewmasters(state, config));
+    inStream('updateRoles', () => updateRoles(state, config));
+  }
   measureFlow(state, 'underrealm', () => inStream('updateUnderrealm', () => updateUnderrealm(state, config, resolvedAction)));
   measureFlow(state, 'ruins', () => inStream('updateRuins', () => updateRuins(state, config, runtime, resolvedAction)));
   measureFlow(state, 'sieges', () => inStream('updateEpicConflicts', () => updateEpicConflicts(state, config)));

@@ -14,7 +14,9 @@
 //   population and growth only stopped when the land was full: 4,279 dwarves at 20k in a smoke run). The stock
 //   factor, the growth budget and the crowding soft cap leave the birth chance; a home and the birth
 //   cost stay. The family-policy lever moves the ramp (`demography.prosperity.shift`,
-//   negative = bolder). RNG-free.
+//   negative = bolder). With `prosperity.realized` (E70) the capacity is also capped by what the colony really
+//   produces (ledger sufficiency plus the same store term), so births follow harvests, not land that could be farmed.
+//   Foraging and trade enter the potential only up to `forageCap` x the need (E69). RNG-free.
 
 const { getLeverSetting } = require('./levers');
 
@@ -35,6 +37,7 @@ function getDemographySettings(config) {
     sLow: num(prosperity.sLow, 0.95),
     sHigh: num(prosperity.sHigh, 1.25),
     reserveWeight: Math.max(0, num(prosperity.reserveWeight, 0.5)),
+    realized: prosperity.realized === true,
     freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
     landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
     forageCap: Math.max(0, num(prosperity.forageCap, 0.5)),
@@ -177,6 +180,9 @@ function potentialWaterPerTick(state, config) {
     ? state.villages.map((v) => v.center).filter(Boolean)
     : [state.villageCenter].filter(Boolean);
   const seen = new Set();
+  // Natural drinking sources are the terrain types water may be fetched from (v2: rivers only, E70).
+  const allowed = config.resources && config.resources.terrainAllowed && config.resources.terrainAllowed.water;
+  const sources = new Set(Array.isArray(allowed) ? allowed : ['river', 'lake']);
   let tiles = 0;
   for (const c of centers) {
     for (let y = Math.max(0, c.y - reach); y <= Math.min(layers.height - 1, c.y + reach); y += 1) {
@@ -184,8 +190,7 @@ function potentialWaterPerTick(state, config) {
         const index = y * layers.width + x;
         if (seen.has(index) || Math.abs(x - c.x) + Math.abs(y - c.y) > reach) continue;
         seen.add(index);
-        const type = state.terrain.types[y][x];
-        if (type === 'river' || type === 'lake') tiles += 1;
+        if (sources.has(state.terrain.types[y][x])) tiles += 1;
       }
     }
   }
@@ -216,13 +221,19 @@ function computeProsperity(state, config) {
   const water = potentialWaterPerTick(state, config);
   const waterStoreYears = needWater > 0 ? num(state.stockpile && state.stockpile.water) / (needWater * yearTicksOf(config)) : 1;
   const waterCapacity = needWater > 0 ? water / needWater + settings.reserveWeight * Math.min(1, waterStoreYears) : 2;
-  const capacity = Math.min(foodCapacity, waterCapacity);
+  // Births follow what the colony really produces too (E70): the ledger's one-year supply over the need, plus the
+  // same store term. Land that could be farmed is not food yet, so a colony grows only after its harvests do.
+  const ledger = state.production && state.production.sufficiency;
+  const realizedFood = settings.realized && ledger && need > 0 ? num(ledger.food) + settings.reserveWeight * Math.min(1, storeYears) : Infinity;
+  const realizedWater = settings.realized && ledger && needWater > 0 ? num(ledger.water) + settings.reserveWeight * Math.min(1, waterStoreYears) : Infinity;
+  const capacity = Math.min(foodCapacity, waterCapacity, realizedFood, realizedWater);
   const shift = getLeverSetting(state, 'demography.prosperity.shift', 0);
   const low = settings.sLow + shift;
   const high = Math.max(low + 0.01, settings.sHigh + shift);
   const ramp = Math.min(1, Math.max(0, (capacity - low) / (high - low)));
   const prosperity = settings.floor + (1 - settings.floor) * ramp;
-  state.demography = { capacity, potential, need, storeYears, prosperity, foodCapacity, waterCapacity };
+  state.demography = { capacity, potential, need, storeYears, prosperity, foodCapacity, waterCapacity,
+    realizedFood: Number.isFinite(realizedFood) ? realizedFood : null, realizedWater: Number.isFinite(realizedWater) ? realizedWater : null };
   return prosperity;
 }
 

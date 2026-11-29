@@ -794,7 +794,12 @@ function attemptConceptions(state, config, reproduction) {
     }
 
     const birthCost = reproduction.birthCost || {};
-    if (!hasInputs(state.stockpile, birthCost)) {
+    // Game v2 preservation (E69): a birth may be paid from provisions when fresh food runs short.
+    const provisionsPay = Boolean(config.preservation && config.preservation.enabled === true && Number(birthCost.food || 0) > 0);
+    const affordable = provisionsPay
+      ? hasInputs({ ...state.stockpile, food: Number(state.stockpile.food || 0) + Number(state.stockpile.provisions || 0) }, birthCost)
+      : hasInputs(state.stockpile, birthCost);
+    if (!affordable) {
       stats.blockedNoResources = Number(stats.blockedNoResources || 0) + 1;
       continue;
     }
@@ -814,7 +819,13 @@ function attemptConceptions(state, config, reproduction) {
     if (growthBudget) {
       growthBudget.budget -= 1;
     }
-    consumeInputs(state.stockpile, birthCost);
+    if (provisionsPay && Number(state.stockpile.food || 0) < Number(birthCost.food)) {
+      const fromProvisions = Number(birthCost.food) - Number(state.stockpile.food || 0);
+      state.stockpile.provisions = Math.max(0, Number(state.stockpile.provisions || 0) - fromProvisions);
+      consumeInputs(state.stockpile, { ...birthCost, food: Number(state.stockpile.food || 0) });
+    } else {
+      consumeInputs(state.stockpile, birthCost);
+    }
     const carrier = Math.random() < 0.5 ? a : b;
     const dueTick = state.tick + Math.max(1, Number(reproduction.gestationTicks ?? 80));
     carrier.pregnancy = { dueTick, partnerId: carrier === a ? b.id : a.id };

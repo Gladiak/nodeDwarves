@@ -436,6 +436,12 @@ function getUnderrealmEconomyConfig(config) {
     tickInterval: Math.max(1, Math.floor(Number(economy.tick_interval ?? 6))),
     nodeRegenInterval: Math.max(1, Math.floor(Number(economy.node_regen_interval ?? 30))),
     nodeRegenRatio: clamp(Number(economy.node_regen_ratio ?? 0.02), 0, 1),
+    veins: {
+      enabled: (economy.veins || {}).enabled === true,
+      reserveFactor: Math.max(0, Number((economy.veins || {}).reserve_factor ?? 6)),
+      newVeinTicks: Math.max(1, Math.floor(Number((economy.veins || {}).new_vein_ticks ?? 400))),
+      newVeinRichness: clamp(Number((economy.veins || {}).new_vein_richness ?? 0.8), 0, 1),
+    },
     gatherEfficiencyPerHauler: clamp(Number(economy.gather_efficiency_per_hauler ?? 0.35), 0, 2),
     depthOutputBonus: Math.max(0, Number(economy.depth_output_bonus ?? 0.08)),
     rareDropGuardBonus: Math.max(0, Number(economy.rare_drop_guard_bonus ?? 0.02)),
@@ -2704,6 +2710,7 @@ function updateLayerGathering(state, config, layer, economyConfig) {
       continue;
     }
     node.remaining = Math.max(0, Number(node.remaining || 0) - extracted);
+    if (economyConfig.veins.enabled) layer.economy.lastWorkedTick = Number(state.tick || 0);
     addStockpileResource(state.stockpile, node.resource, extracted);
     addNestedValue(layer.economy.totalGathered, node.resource, extracted);
     addNestedValue(state.underrealm.economy.totalGathered, node.resource, extracted);
@@ -2828,9 +2835,16 @@ function applyLayerProspectionDrops(state, config, layer, miners, guards) {
   runDropRoll(shrineConfig.prospection.magmaDrop, 'magma', 'ember resin tapped');
 }
 
-// Regenerate depleted node capacity over time.
+// Regenerate depleted node capacity over time. With `economy.veins.enabled` (game v2, E70) the working face
+// refills only from the vein behind it: each vein holds `reserve_factor` x its face capacity (times its
+// richness), the refill draws that reserve down, and a spent vein stays empty until the crews of a worked
+// layer find the next one (`new_vein_ticks` of work), each poorer by `new_vein_richness`. No ore from nothing.
 function regenLayerNodes(state, layer, economyConfig) {
   if (state.tick % economyConfig.nodeRegenInterval !== 0) {
+    return;
+  }
+  if (economyConfig.veins.enabled) {
+    regenLayerVeins(state, layer, economyConfig);
     return;
   }
   for (const node of layer.economy.nodes || []) {
@@ -2841,6 +2855,40 @@ function regenLayerNodes(state, layer, economyConfig) {
     }
     const regen = Math.max(1, Math.floor(capacity * economyConfig.nodeRegenRatio));
     node.remaining = Math.min(capacity, remaining + regen);
+  }
+}
+
+function regenLayerVeins(state, layer, economyConfig) {
+  const veins = economyConfig.veins;
+  const worked = Number(state.tick || 0) - Number(layer.economy.lastWorkedTick ?? -Infinity) <= economyConfig.nodeRegenInterval;
+  for (const node of layer.economy.nodes || []) {
+    const capacity = Math.max(0, Number(node.capacity || 0));
+    if (!Number.isFinite(Number(node.reserve))) {
+      node.richness = Number.isFinite(Number(node.richness)) ? Number(node.richness) : 1;
+      node.reserve = Math.floor(capacity * veins.reserveFactor * node.richness);
+    }
+    const remaining = Math.max(0, Number(node.remaining || 0));
+    if (remaining < capacity && node.reserve > 0) {
+      const refill = Math.min(node.reserve, capacity - remaining, Math.max(1, Math.floor(capacity * economyConfig.nodeRegenRatio)));
+      node.remaining = remaining + refill;
+      node.reserve -= refill;
+      continue;
+    }
+    if (remaining > 0 || node.reserve > 0 || !worked) {
+      continue;
+    }
+    // A spent vein: the crews prospect for the next one while they work this layer.
+    node.prospect = Number(node.prospect || 0) + economyConfig.nodeRegenInterval;
+    if (node.prospect < veins.newVeinTicks) {
+      continue;
+    }
+    node.prospect = 0;
+    node.generation = Number(node.generation || 0) + 1;
+    node.richness = Number(node.richness || 1) * veins.newVeinRichness;
+    node.reserve = Math.floor(capacity * veins.reserveFactor * node.richness);
+    const opened = Math.min(capacity, node.reserve);
+    node.remaining = opened;
+    node.reserve -= opened;
   }
 }
 
@@ -3498,4 +3546,4 @@ function emitUnderrealmMilestone(
   });
 }
 
-module.exports = { updateUnderrealm };
+module.exports = { updateUnderrealm, regenLayerNodes, getUnderrealmEconomyConfig };

@@ -5,7 +5,7 @@
 // rules on the same signals the policy observes (observation v3): more providers when food production
 // falls short, a larger winter reserve before a poor year foretold, lighter hunting as wild routes thin,
 // lighter logging as forests thin, prudent families during outbreaks or when the land is full, more
-// sanitation when crowded or sick, research while food is safe. Decision chain: policy values first,
+// sanitation when crowded or sick, research while food is safe, ventures only while food is safe. Decision chain: policy values first,
 // council values fill the rest, engine defaults (u = 0.5) otherwise. RNG-free; the last decision lives in
 // `state.councilLevers` for saves and reports.
 
@@ -35,6 +35,8 @@ function decideCouncilLevers(state, config) {
   levers.guards = (state.raid && state.raid.active) ? 0.65 : 0.45;
   levers.delvers = sufficiency < 1 ? 0.3 : 0.5;
   levers.expansion = capacity < 1.15 && f.storeYears > 0.2 ? 0.7 : 0.4;
+  // Ventures (ruins, Underrealm, camps) open only while food is safe and no outbreak runs (E70).
+  levers.ventures = sufficiency >= 1.1 && f.storeYears > 0.25 && !f.outbreakActive ? 0.7 : 0.4;
   for (const key of Object.keys(levers)) levers[key] = clamp01(levers[key]);
   return levers;
 }

@@ -14,7 +14,7 @@
 const { registerTaskProvider } = require('./v2_tasks');
 const { recordWorkFlow } = require('./production_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
-const { hasInputs, consumeInputs } = require('./resources');
+const { hasInputs, consumeInputs, getFoodWorkMultiplier } = require('./resources');
 const { getLeverSetting } = require('./levers');
 const { getClimateIndex } = require('./climate');
 const { getRouteHabitatFactor } = require('./ecology');
@@ -407,7 +407,9 @@ registerTaskProvider({
       record.stats.deaths += 1;
       return;
     }
-    const amount = Math.min(herd.remaining, settings.yieldMin + Math.floor(Math.random() * (settings.yieldMax - settings.yieldMin + 1)));
+    const raw = settings.yieldMin + Math.floor(Math.random() * (settings.yieldMax - settings.yieldMin + 1));
+    // Colony bonuses help hunters take more of the passing herd, never more than it holds.
+    const amount = Math.min(herd.remaining, Math.round(raw * getFoodWorkMultiplier(state, config)));
     if (amount <= 0) return;
     herd.remaining -= amount;
     herd.taken += amount;

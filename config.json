@@ -477,6 +477,7 @@
       "persistence": 0.55,
       "lacunarity": 2.1,
       "valley": {
+        "riverOverLake": false,
         "bowlStrength": 0.24,
         "smoothingPasses": 2,
         "fantasyPreset": "natural_epic",
@@ -1548,6 +1549,10 @@
     "minTick": 520,
     "minSeasonsBetween": 1,
     "defenseAdults": 24,
+    "castes": {
+      "otherShare": 0.25,
+      "defenseAdults": 8
+    },
     "defenseMax": 0.6,
     "deathRate": {
       "min": 0.23,
@@ -1995,6 +2000,7 @@
       "decisionTicks": 20,
       "safeReservePerCapita": 3,
       "safeMinPopulation": 30,
+      "neutralBiases": false,
       "restrainedGroups": ["festivalIntent", "trade", "building", "contracts", "ruins", "underrealm", "externalCamps", "social", "warriors"],
       "cautiousGroups": []
     },
@@ -3411,7 +3417,8 @@
       "shift": 0,
       "freeLandUse": 0.6,
       "landRefreshTicks": 100,
-      "forageCap": 0.5
+      "forageCap": 0.5,
+      "realized": true
     }
   },
   "workPlan": {
@@ -3419,9 +3426,11 @@
     "shiftTicks": 200,
     "safe": {
       "sufficiency": 1.05,
+      "waterSufficiency": 0.9,
       "months": 2
     },
     "materialRatio": 0.6,
+    "stationBelowRatio": 1,
     "brewing": {
       "minGrain": 30,
       "builderShare": 0.2
@@ -3508,7 +3517,8 @@
       "stone": 10
     },
     "buildTicks": 45,
-    "maxWells": 40
+    "maxWells": 40,
+    "minSourceDistance": 0
   },
   "simulation": {
     "randomStreams": {
@@ -3526,6 +3536,10 @@
       "needDecay": {
         "min": 0.8,
         "max": 1.4
+      },
+      "foodWork": {
+        "min": 0.5,
+        "max": 1.5
       }
     }
   },
@@ -3736,6 +3750,12 @@
       "tick_interval": 6,
       "node_regen_interval": 30,
       "node_regen_ratio": 0.02,
+      "veins": {
+        "enabled": false,
+        "reserve_factor": 6,
+        "new_vein_ticks": 400,
+        "new_vein_richness": 0.8
+      },
       "gather_efficiency_per_hauler": 0.35,
       "depth_output_bonus": 0.08,
       "rare_drop_guard_bonus": 0.02,
@@ -4149,6 +4169,7 @@
       "stone": ["mountain"]
     },
     "useTerrainTiles": true,
+    "nearestSource": false,
     "defaultNodeCapacity": 12,
     "nodeCapacity": {
       "food": 14,
@@ -4160,6 +4181,7 @@
     "productionLedger": {
       "enabled": true,
       "windowTicks": 0,
+      "externalKinds": [],
       "resources": [
         "food",
         "water",
