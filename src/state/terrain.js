@@ -614,7 +614,7 @@ function createValleyTerrain(runtime, settings, seed, config) {
   applyRuntimeInsetMask(walkable, runtime);
   const spawnable = buildSpawnableMap(walkable);
 
-  return {
+  const terrain = {
     width,
     height,
     seed,
@@ -624,6 +624,13 @@ function createValleyTerrain(runtime, settings, seed, config) {
     walkableTypes: settings.walkable,
     symbols: settings.symbols,
   };
+  // Game v2 map layers (V0d) keep the carved heightfield as the elevation layer.
+  if (config && config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true) {
+    const elevation = new Float32Array(width * height);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) elevation[y * width + x] = carved[y][x];
+    terrain.elevation = elevation;
+  }
+  return terrain;
 }
 
 // Carve runtime map inset cells out of walkable/spawnable simulation space.

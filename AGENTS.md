@@ -83,6 +83,8 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/simulation/underrealm.js`: underrealm crew assignment, deep economy, exploration unlocks, and hostile deep raids.
 - `src/simulation/world_events.js`: world event lifecycle, timed opportunities, and temporary world modifiers.
 - `src/simulation/external_camps.js`: long-lived external faction camps with trade, militia support, and raider pressure.
+- `src/simulation/random_streams.js`: per-subsystem random streams (STRATEGY.md G1 V0a): each system of a tick draws from its own stream reseeded from (game seed, system, tick), only the seed is saved; `simulation.randomStreams.enabled` (off = Math.random untouched).
+- `src/simulation/map_layers.js`: game v2 map layers (STRATEGY.md G1 V0d): flat typed arrays in `state.mapLayers` (elevation, water distance, and the fertility, irrigation, forest, herd-route and pasture layers of later components), rebuilt when the terrain changes; `getYear`; `simulation.mapLayers.enabled`.
 - `src/simulation/production_ledger.js`: production ledger (STRATEGY.md G0): per-tick books of food, water, beer and meal by source and use, one-year supply average and food/drink sufficiency (supply / need), read-only, in `state.production` and the Colony Report.
 - `src/simulation/modifier_ledger.js`: named, bounded multiplier stacks for gather yield, need decay, birth chance and raid chance (STRATEGY.md R3), with the latest breakdown in `state.modifierLedger` for the Colony Report.
 - `src/simulation/levers.js`: strategic levers of action space v2 (STRATEGY.md S4b): `lever_<name>` heads map u in [0, 1] to low/default/high settings read at their config paths, or open council-restrained groups.

@@ -51,38 +51,48 @@ const { resolveLegacyEffects } = require('./legacy_effects');
 const { clamp } = require('../utils');
 const { withTickConfigScope } = require('./tick_config_cache');
 const { beginProductionTick, measureFlow, endProductionTick } = require('./production_ledger');
+const { beginRandomTick, inStream } = require('./random_streams');
+const { ensureMapLayers } = require('./map_layers');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
 // Advance the simulation by one tick inside a per-tick config-normalizer cache scope.
+// With `simulation.randomStreams` each system of the tick draws from its own stream (G1 V0a).
 function stepState(state, config, runtime, action, options = {}) {
-  return withTickConfigScope(() => stepStateInner(state, config, runtime, action, options));
+  const closeRandomTick = beginRandomTick(state, config, Number((state && state.tick) || 0) + 1);
+  try {
+    return withTickConfigScope(() => stepStateInner(state, config, runtime, action, options));
+  } finally {
+    closeRandomTick();
+  }
 }
 
 // Advance the simulation by one tick.
 function stepStateInner(state, config, runtime, action, options = {}) {
   // Production ledger (G0): books every food/water/beer/meal change of this tick by kind, read-only.
   beginProductionTick(state, config);
+  // Game v2 map layers (V0d): rebuilt only when the terrain was replaced.
+  ensureMapLayers(state, config);
   ensureSettlementFoundingEvent(state, config);
   applyLevers(state, config, action);
   const resolvedAction = normalizeActionEnvelope(applySteward(state, config, action));
   state.lastGovernorSignals = buildGovernorSignals(config, resolvedAction);
   state.lastConfig = config;
   state.tick += 1;
-  advanceStoryDirector(state, config);
-  const endgameDifficulty = updateEndgameDifficulty(state, config);
-  updateSeason(state, config);
-  updateWarriors(state, config, resolvedAction);
-  updateWeather(state, config);
-  measureFlow(state, 'raids', () => updateRaidStart(state, config, runtime));
-  measureFlow(state, 'events', () => updateWorldEvents(state, config, runtime, resolvedAction));
-  measureFlow(state, 'camps', () => updateExternalCamps(state, config, runtime, resolvedAction));
-  measureFlow(state, 'schism', () => updateSchism(state, config));
-  measureFlow(state, 'festivals', () => updateFestivals(state, config, runtime, resolvedAction));
-  measureFlow(state, 'contracts', () => updateContracts(state, config, resolvedAction));
-  measureFlow(state, 'alchemy', () => updateAlchemy(state, config));
-  measureFlow(state, 'temple', () => updateTemple(state, config, runtime));
-  updateWildlifeStart(state, config, runtime);
+  inStream('advanceStoryDirector', () => advanceStoryDirector(state, config));
+  const endgameDifficulty = inStream('updateEndgameDifficulty', () => updateEndgameDifficulty(state, config));
+  inStream('updateSeason', () => updateSeason(state, config));
+  inStream('updateWarriors', () => updateWarriors(state, config, resolvedAction));
+  inStream('updateWeather', () => updateWeather(state, config));
+  measureFlow(state, 'raids', () => inStream('updateRaidStart', () => updateRaidStart(state, config, runtime)));
+  measureFlow(state, 'events', () => inStream('updateWorldEvents', () => updateWorldEvents(state, config, runtime, resolvedAction)));
+  measureFlow(state, 'camps', () => inStream('updateExternalCamps', () => updateExternalCamps(state, config, runtime, resolvedAction)));
+  measureFlow(state, 'schism', () => inStream('updateSchism', () => updateSchism(state, config)));
+  measureFlow(state, 'festivals', () => inStream('updateFestivals', () => updateFestivals(state, config, runtime, resolvedAction)));
+  measureFlow(state, 'contracts', () => inStream('updateContracts', () => updateContracts(state, config, resolvedAction)));
+  measureFlow(state, 'alchemy', () => inStream('updateAlchemy', () => updateAlchemy(state, config)));
+  measureFlow(state, 'temple', () => inStream('updateTemple', () => updateTemple(state, config, runtime)));
+  inStream('updateWildlifeStart', () => updateWildlifeStart(state, config, runtime));
   const housingPenalty = getWinterHousingPenalty(state, config);
   const weatherNeedMultiplier = getWeatherModifier(state, config, 'needDecay', 1);
   const weatherNeedByNeed = getWeatherNeedMultipliers(state, config);
@@ -108,7 +118,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   composeModifiers(state, config, 'needDecay', 'colony', seasonNeedMultiplier, needFactors(1),
     [['season', seasonNeedMultiplier], ...needFactors(1).filter(([name]) => name !== 'clan')]);
 
-  measureFlow(state, 'eating', () => { for (const dwarf of state.dwarves) {
+  measureFlow(state, 'eating', () => inStream('needs', () => { for (const dwarf of state.dwarves) {
     const clanEffects = getClanEffects(config, dwarf.clanId);
     const stormColdBonus = Math.max(0, Number(clanEffects.storm_cold_need_decay_bonus || 0));
     const clanNeedMultiplier = stormColdActive && stormColdBonus > 0
@@ -123,45 +133,45 @@ function stepStateInner(state, config, runtime, action, options = {}) {
     );
     consumeResources(dwarf, state, config);
     updateDerivedState(dwarf);
-  } });
+  } }));
 
-  handleDeaths(state, config);
-  updateBrewmasters(state, config);
-  updateRoles(state, config);
-  measureFlow(state, 'underrealm', () => updateUnderrealm(state, config, resolvedAction));
-  measureFlow(state, 'ruins', () => updateRuins(state, config, runtime, resolvedAction));
-  measureFlow(state, 'sieges', () => updateEpicConflicts(state, config));
-  updateLandmarks(state, config, runtime);
-  assignHousing(state, config);
-  updateRelationships(state, config);
-  updateSocialDrama(state, config, resolvedAction);
-  cohouseCouples(state, config);
-  measureFlow(state, 'births', () => handleReproduction(state, config));
-  updateVillages(state, config, runtime);
-  updateRoads(state, config, runtime);
+  inStream('handleDeaths', () => handleDeaths(state, config));
+  inStream('updateBrewmasters', () => updateBrewmasters(state, config));
+  inStream('updateRoles', () => updateRoles(state, config));
+  measureFlow(state, 'underrealm', () => inStream('updateUnderrealm', () => updateUnderrealm(state, config, resolvedAction)));
+  measureFlow(state, 'ruins', () => inStream('updateRuins', () => updateRuins(state, config, runtime, resolvedAction)));
+  measureFlow(state, 'sieges', () => inStream('updateEpicConflicts', () => updateEpicConflicts(state, config)));
+  inStream('updateLandmarks', () => updateLandmarks(state, config, runtime));
+  inStream('assignHousing', () => assignHousing(state, config));
+  inStream('updateRelationships', () => updateRelationships(state, config));
+  inStream('updateSocialDrama', () => updateSocialDrama(state, config, resolvedAction));
+  inStream('cohouseCouples', () => cohouseCouples(state, config));
+  measureFlow(state, 'births', () => inStream('handleReproduction', () => handleReproduction(state, config)));
+  inStream('updateVillages', () => updateVillages(state, config, runtime));
+  inStream('updateRoads', () => updateRoads(state, config, runtime));
 
   state.lastPriorities = [];
-  assignJobs(state, config, runtime, resolvedAction);
+  inStream('assignJobs', () => assignJobs(state, config, runtime, resolvedAction));
   state.lastDecisionTrace = buildDecisionTrace(state, config);
 
   const legacyEffects = resolveLegacyEffects(state, config);
-  measureFlow(state, 'work', () => {
+  measureFlow(state, 'work', () => inStream('work', () => {
     for (const dwarf of state.dwarves) {
       processDwarfAction(dwarf, state, config, runtime, legacyEffects);
     }
-  });
+  }));
 
-  measureFlow(state, 'merchant', () => updateMerchant(state, config, runtime, resolvedAction));
-  measureFlow(state, 'decay', () => applyStockpileDecay(state, config));
-  tickTerrainCooldowns(state);
-  measureFlow(state, 'storage', () => updateHouseStorage(state, config));
-  regenerateNodes(state, config);
-  measureFlow(state, 'raids', () => updateRaidTick(state, config, runtime));
-  measureFlow(state, 'wildlife', () => updateWildlifeTick(state, config, runtime));
-  updatePastureBirths(state, config);
-  updateMyths(state, config);
+  measureFlow(state, 'merchant', () => inStream('updateMerchant', () => updateMerchant(state, config, runtime, resolvedAction)));
+  measureFlow(state, 'decay', () => inStream('applyStockpileDecay', () => applyStockpileDecay(state, config)));
+  inStream('tickTerrainCooldowns', () => tickTerrainCooldowns(state));
+  measureFlow(state, 'storage', () => inStream('updateHouseStorage', () => updateHouseStorage(state, config)));
+  inStream('regenerateNodes', () => regenerateNodes(state, config));
+  measureFlow(state, 'raids', () => inStream('updateRaidTick', () => updateRaidTick(state, config, runtime)));
+  measureFlow(state, 'wildlife', () => inStream('updateWildlifeTick', () => updateWildlifeTick(state, config, runtime)));
+  inStream('updatePastureBirths', () => updatePastureBirths(state, config));
+  inStream('updateMyths', () => updateMyths(state, config));
   if (!options.suppressEndgameReset) {
-    measureFlow(state, 'cycleReset', () => maybeHandleEndgameReset(state, config, runtime));
+    measureFlow(state, 'cycleReset', () => inStream('maybeHandleEndgameReset', () => maybeHandleEndgameReset(state, config, runtime)));
   }
   trackPopulationPeak(state);
   endProductionTick(state, config);

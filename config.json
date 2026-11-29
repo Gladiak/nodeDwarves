@@ -3170,6 +3170,12 @@
     }
   },
   "simulation": {
+    "randomStreams": {
+      "enabled": false
+    },
+    "mapLayers": {
+      "enabled": false
+    },
     "maxTicks": 0,
     "modifierBounds": {
       "gatherYield": {
@@ -7164,6 +7170,7 @@
     "hungerTarget": 0.24,
     "thirstTarget": 0.15,
     "maxUnitsPerTick": 1,
+    "fractionalPortions": false,
     "mealRelief": 0.5,
     "rawFoodRelief": 0.37,
     "waterRelief": 0.4,

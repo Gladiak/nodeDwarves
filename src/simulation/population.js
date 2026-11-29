@@ -1063,8 +1063,8 @@ function averageValue(dwarves, selector) {
 }
 
 // Remove only the available portion within the remaining consumption budget.
-function consumePortion(stockpile, resource, remainingUnits) {
-  const portion = Math.min(1, remainingUnits, Math.max(0, Number(stockpile[resource] || 0)));
+function consumePortion(stockpile, resource, remainingUnits, wanted = 1) {
+  const portion = Math.min(1, remainingUnits, wanted, Math.max(0, Number(stockpile[resource] || 0)));
   stockpile[resource] = Math.max(0, Number(stockpile[resource] || 0) - portion);
   return portion;
 }
@@ -1092,6 +1092,11 @@ function consumeResources(dwarf, state, config) {
   const beerReserveBase = Math.max(0, Number(consumption.beerReserveBase ?? 0));
   const beerReservePerCapita = Math.max(0, Number(consumption.beerReservePerCapita ?? 0));
   const beerMinReserveRatio = clamp(Number(consumption.beerMinReserveRatio ?? 0), 0, 1);
+  // Eating without waste (STRATEGY.md G1 V0b): with `consumption.fractionalPortions` a dwarf takes the
+  // fraction of a unit that brings the need back to its target instead of a whole unit whose relief
+  // below zero is lost (E64: 21% of food and 58% of drink).
+  const fractional = consumption.fractionalPortions === true;
+  const want = (need, target, relief) => (fractional ? Math.max(0, (need - target) / Math.max(1e-6, relief)) : 1);
   const population = Array.isArray(state && state.dwarves) ? state.dwarves.length : 0;
   const beerReserveTarget = beerReserveBase + beerReservePerCapita * population;
   let moraleBoost = Number(dwarf.state.moraleBoostBeer);
@@ -1106,11 +1111,11 @@ function consumeResources(dwarf, state, config) {
     while (units < maxUnitsPerTick && hunger > hungerTarget) {
       let portion = 0;
       if (Number(stockpile.meal || 0) > 0) {
-        portion = consumePortion(stockpile, 'meal', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'meal', maxUnitsPerTick - units, want(hunger, hungerTarget, mealRelief));
         hunger = clamp(hunger - mealRelief * portion, 0, 1);
         dwarf.needs.hunger = hunger;
       } else if (Number(stockpile.food || 0) > 0) {
-        portion = consumePortion(stockpile, 'food', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'food', maxUnitsPerTick - units, want(hunger, hungerTarget, rawFoodRelief));
         hunger = clamp(hunger - rawFoodRelief * portion, 0, 1);
         dwarf.needs.hunger = hunger;
       } else {
@@ -1131,18 +1136,18 @@ function consumeResources(dwarf, state, config) {
         : 1;
       const preferBeer = beerMinReserveRatio <= 0 || beerRatio >= beerMinReserveRatio;
       if (preferBeer && Number(stockpile.beer || 0) > 0) {
-        portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units, want(thirst, thirstTarget, beerRelief));
         thirst = clamp(thirst - beerRelief * portion, 0, 1);
         dwarf.needs.thirst = thirst;
         if (beerMoraleGain > 0 && beerMoraleMax > 0) {
           moraleBoost = Math.min(beerMoraleMax, moraleBoost + beerMoraleGain * portion);
         }
       } else if (Number(stockpile.water || 0) > 0) {
-        portion = consumePortion(stockpile, 'water', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'water', maxUnitsPerTick - units, want(thirst, thirstTarget, waterRelief));
         thirst = clamp(thirst - waterRelief * portion, 0, 1);
         dwarf.needs.thirst = thirst;
       } else if (Number(stockpile.beer || 0) > 0) {
-        portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units, want(thirst, thirstTarget, beerRelief));
         thirst = clamp(thirst - beerRelief * portion, 0, 1);
         dwarf.needs.thirst = thirst;
         if (beerMoraleGain > 0 && beerMoraleMax > 0) {

@@ -740,4 +740,105 @@ test('production ledger balances its books and never changes the game (G0)', (co
   assert(JSON.stringify(economy).includes('Food output'), 'Colony Report shows the production rows');
 });
 
+test('random streams: deterministic, resumable, isolated per system, off = untouched (G1 V0a)', (config) => {
+  const v8 = require('v8');
+  const local = clone(config);
+  local.simulation.randomStreams = { enabled: true };
+  const play = (state, cfg, from, to) => { for (let tick = from; tick < to; tick += 1) stepState(state, cfg, runtime, null, { suppressEndgameReset: true }); };
+  const run = () => seeded(404, () => {
+    const state = createInitialState(local, runtime);
+    play(state, local, 0, 300);
+    return { endpoint: core(state), outer: Math.random() };
+  });
+  const a = run(); const b = run();
+  assert.deepEqual(a.endpoint, b.endpoint, 'same seed, same game');
+  // Resume: a saved copy at tick 150 continues exactly like the uninterrupted game.
+  const resumed = seeded(404, () => {
+    const state = createInitialState(local, runtime);
+    play(state, local, 0, 150);
+    const copy = v8.deserialize(v8.serialize({ ...state, lastConfig: null }));
+    copy.lastConfig = local;
+    play(copy, local, 150, 300);
+    return core(copy);
+  });
+  assert.deepEqual(resumed, a.endpoint, 'resume draws what the uninterrupted game draws');
+  // The ticks draw only from the streams: the caller's generator is consumed once (the stream seed).
+  const outerDraws = seeded(404, () => {
+    let draws = 0; const inner = Math.random;
+    Math.random = () => { draws += 1; return inner(); };
+    const state = createInitialState(local, runtime);
+    const atCreate = draws;
+    play(state, local, 0, 50);
+    return draws - atCreate;
+  });
+  assert.equal(outerDraws, 1, 'only the stream seed comes from the caller');
+  // Isolation: different decisions (levers -> jobs, births, roles) leave the weather stream untouched,
+  // while the colony itself diverges.
+  const weather = (action) => seeded(505, () => {
+    const state = createInitialState(local, runtime);
+    const types = [];
+    for (let tick = 0; tick < 1200; tick += 1) {
+      stepState(state, local, runtime, action, { suppressEndgameReset: true });
+      types.push(state.weather && state.weather.type);
+    }
+    return { types: types.join(','), endpoint: JSON.stringify(core(state)) };
+  });
+  const bold = weather({ levers: { growth: 1, builders: 1, reserves: 0 } });
+  const prudent = weather({ levers: { growth: 0, builders: 0, reserves: 1 } });
+  assert.notEqual(bold.endpoint, prudent.endpoint, 'the decisions change the colony');
+  assert.equal(bold.types, prudent.types, 'the weather does not depend on the decisions');
+  // Off: the stepState wrapper leaves Math.random untouched.
+  const before = Math.random;
+  stepState(createInitialState(config, runtime), config, runtime, null, { suppressEndgameReset: true });
+  assert.equal(Math.random, before);
+});
+
+test('fractional portions: eating matches the nominal need, off = whole units (G1 V0b)', (config) => {
+  const eaten = (fractional) => seeded(606, () => {
+    const local = clone(config);
+    local.consumption.fractionalPortions = fractional;
+    const state = createInitialState(local, runtime);
+    let need = 0;
+    for (let tick = 0; tick < 1500; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      need += state.dwarves.length * local.needs.decayPerTick.hunger * state.modifierLedger.needDecay.colony.bounded
+        / local.consumption.rawFoodRelief;
+    }
+    return state.production.totals.used.food.eating / need;
+  });
+  const whole = eaten(false); const fraction = eaten(true);
+  assert(whole > 1.1, `whole units waste relief (${whole})`);
+  // Shortages can keep eating below the need; fractional portions never exceed it and drop the waste.
+  assert(fraction <= 1.06 && fraction < whole - 0.1, `fractional portions eat at most the need (${fraction} vs ${whole})`);
+});
+
+test('map layers: built from terrain, static layers sane, off = absent (G1 V0d)', (config) => {
+  const { getLayerValue, getYear } = require('../src/simulation/map_layers');
+  const off = createInitialState(config, runtime);
+  assert.equal(off.mapLayers, undefined);
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  const state = seeded(707, () => createInitialState(local, runtime));
+  const layers = state.mapLayers;
+  const size = state.terrain.width * state.terrain.height;
+  for (const name of ['elevation', 'waterDistance', 'fertility', 'irrigation', 'forest', 'routeWeight', 'pastureCapacity']) {
+    assert.equal(layers[name].length, size, name);
+  }
+  let water = 0; let elevated = 0;
+  for (let y = 0; y < state.terrain.height; y += 1) for (let x = 0; x < state.terrain.width; x += 1) {
+    const type = state.terrain.types[y][x];
+    const d = getLayerValue(state, 'waterDistance', x, y);
+    if (type === 'river' || type === 'lake') { water += 1; assert.equal(d, 0); } else assert(d >= 1, `${type} at ${x},${y}`);
+    if (getLayerValue(state, 'elevation', x, y) > 0) elevated += 1;
+  }
+  assert(water > 0 && elevated > size / 2, 'water tiles at distance 0, elevation kept');
+  const meanElevation = (type) => { let sum = 0; let n = 0; for (let y = 0; y < state.terrain.height; y += 1) for (let x = 0; x < state.terrain.width; x += 1) if (state.terrain.types[y][x] === type) { sum += getLayerValue(state, 'elevation', x, y); n += 1; } return n ? sum / n : null; };
+  const mountain = meanElevation('mountain'); const fertile = meanElevation('fertile');
+  if (mountain !== null && fertile !== null) assert(mountain > fertile, 'mountains stand above fertile lowland');
+  const before = layers;
+  seeded(707, () => stepState(state, local, runtime, null, { suppressEndgameReset: true }));
+  assert.equal(state.mapLayers, before, 'layers are not rebuilt while the terrain stays');
+  assert.equal(getYear(1, local), 1); assert.equal(getYear(800, local), 1); assert.equal(getYear(801, local), 2);
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

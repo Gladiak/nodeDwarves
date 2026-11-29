@@ -14,6 +14,7 @@ const { createEpicConflictState } = require('../simulation/epic_conflicts');
 const { createLandmarkState } = require('../simulation/landmarks');
 const { createWorldProfile } = require('../simulation/world_profile');
 const { bootstrapPlaceRegistry, createPlaceRegistry } = require('../place_identity');
+const { ensureMapLayers } = require('../simulation/map_layers');
 const {
   createTerrain,
   getTerrainSpawnPredicate,
@@ -1962,6 +1963,7 @@ function createInitialState(config, runtime) {
     },
   };
   bootstrapPlaceRegistry(state, config);
+  ensureMapLayers(state, config);
   return state;
 }
 

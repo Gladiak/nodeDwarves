@@ -167,8 +167,10 @@ function endProductionTick(state, config) {
   const average = (resource) => (ledger.ema.weight > 0 ? num(ledger.ema.supply[resource]) / ledger.ema.weight : 0);
   const consumption = (config && config.consumption) || {};
   const relief = (key, fallback) => Math.max(1e-6, num(consumption[key] ?? fallback) || fallback);
-  const hungerAt = relief('hungerThreshold', 0.6);
-  const thirstAt = relief('thirstThreshold', 0.6);
+  // Whole units relieve at most the threshold; fractional portions (V0b) relieve their full value.
+  const fractional = consumption.fractionalPortions === true;
+  const hungerAt = fractional ? Infinity : relief('hungerThreshold', 0.6);
+  const thirstAt = fractional ? Infinity : relief('thirstThreshold', 0.6);
   const foodRelief = Math.min(relief('rawFoodRelief', 0.35), hungerAt);
   const waterRelief = Math.min(relief('waterRelief', 0.35), thirstAt);
   ledger.supplyPerTick = {
