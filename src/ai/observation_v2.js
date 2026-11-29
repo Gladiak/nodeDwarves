@@ -12,6 +12,8 @@ const V2_FEATURE_NAMES = [
   'climateIndex', 'climateOmen', 'fieldFertility', 'fieldWater', 'freeFarmland', 'canalCoverage', 'forestNear',
   'herdFill', 'routeStock', 'meanHealth', 'sickShare', 'outbreakActive', 'providerShare', 'guardShare',
   'delverShare', 'apprenticeShare', 'meanExperience', 'retiringExperience', 'techniqueProgress', 'outposts',
+  // E71: the slow (three-year) real food supply per future eater that births and the council read.
+  'slowFoodSupply',
 ];
 
 const clamp01 = (value) => Math.min(1, Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0));
@@ -36,6 +38,7 @@ function buildV2Features(state, config) {
     out.landCapacity = clamp01(num(demo.capacity) / 3);
     out.prosperity = clamp01(demo.prosperity);
     out.storeYears = clamp01(demo.storeYears);
+    if (Number.isFinite(Number(demo.slowSupply))) out.slowFoodSupply = clamp01(num(demo.slowSupply) / Math.max(1, num(demo.future, 1)) / 2);
   }
   if (need > 0) out.provisionsMonths = clamp01(num(state.stockpile && state.stockpile.provisions) / (need * yearTicks / 12) / 12);
   const season = state.season || {};

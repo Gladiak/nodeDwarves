@@ -3203,7 +3203,8 @@
     "irrigation": {
       "naturalDistance": 3,
       "maxDistance": 6,
-      "rainfedYield": 0.45
+      "rainfedYield": 0.45,
+      "buffersWeather": false
     },
     "harvestPerField": 28,
     "sowTicks": 36,
@@ -3418,7 +3419,10 @@
       "freeLandUse": 0.6,
       "landRefreshTicks": 100,
       "forageCap": 0.5,
-      "realized": true
+      "realized": true,
+      "realizedTicks": 1,
+      "floorFadeBelow": 0,
+      "futureNeed": false
     }
   },
   "workPlan": {
@@ -3426,13 +3430,13 @@
     "shiftTicks": 200,
     "safe": {
       "sufficiency": 1.05,
-      "waterSufficiency": 0.9,
       "months": 2
     },
     "materialRatio": 0.6,
     "stationBelowRatio": 1,
     "brewing": {
       "minGrain": 30,
+      "minWaterCapacity": 1.2,
       "builderShare": 0.2
     },
     "guardsGather": true
@@ -4182,6 +4186,7 @@
       "enabled": true,
       "windowTicks": 0,
       "externalKinds": [],
+      "honestDrink": false,
       "resources": [
         "food",
         "water",

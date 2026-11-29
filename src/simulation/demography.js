@@ -38,6 +38,12 @@ function getDemographySettings(config) {
     sHigh: num(prosperity.sHigh, 1.25),
     reserveWeight: Math.max(0, num(prosperity.reserveWeight, 0.5)),
     realized: prosperity.realized === true,
+    // E71: births read a slow (`realizedTicks`) average of the real supply, and the floor fades out once the
+    // colony is over its capacity (zero at `floorFadeBelow`).
+    realizedTicks: Math.max(1, num(prosperity.realizedTicks, 1)),
+    floorFadeBelow: Math.min(1, Math.max(0, num(prosperity.floorFadeBelow, 0))),
+    // E71: births are planned on the future need, every child counted as the adult it becomes.
+    futureNeed: prosperity.futureNeed === true,
     freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
     landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
     forageCap: Math.max(0, num(prosperity.forageCap, 0.5)),
@@ -224,20 +230,55 @@ function computeProsperity(state, config) {
   // Births follow what the colony really produces too (E70): the ledger's one-year supply over the need, plus the
   // same store term. Land that could be farmed is not food yet, so a colony grows only after its harvests do.
   const ledger = state.production && state.production.sufficiency;
-  const realizedFood = settings.realized && ledger && need > 0 ? num(ledger.food) + settings.reserveWeight * Math.min(1, storeYears) : Infinity;
-  const realizedWater = settings.realized && ledger && needWater > 0 ? num(ledger.water) + settings.reserveWeight * Math.min(1, waterStoreYears) : Infinity;
-  const capacity = Math.min(foodCapacity, waterCapacity, realizedFood, realizedWater);
+  // Stores carry a colony through a bad year; they add to the realized term only once harvests meet the need (E71).
+  let realizedSupply = settings.realized && ledger && need > 0 ? num(ledger.food) : Infinity;
+  if (Number.isFinite(realizedSupply) && settings.realizedTicks > 1) {
+    const tick = Number(state.tick || 0);
+    const prev = state.demography && Number.isFinite(state.demography.slowSupply) ? state.demography : null;
+    if (!prev) {
+      realizedSupply = Math.max(realizedSupply, 0);
+    } else {
+      const dt = Math.max(0, tick - num(prev.slowTick));
+      const keep = Math.pow(1 - 1 / settings.realizedTicks, dt);
+      realizedSupply = prev.slowSupply * keep + realizedSupply * (1 - keep);
+    }
+  }
+  const slowSupply = realizedSupply;
+  // Children eat a share today and a whole portion tomorrow: production terms are judged against the head count.
+  const future = settings.futureNeed && state.dwarves && state.dwarves.length > 0
+    ? Math.max(1, state.dwarves.length / Math.max(1e-9, getNeedPopulation(state, config))) : 1;
+  realizedSupply /= future;
+  const realizedFood = realizedSupply < 1 ? realizedSupply : realizedSupply + settings.reserveWeight * Math.min(1, storeYears);
+  // Water is fetched on demand, so its measured supply follows consumption, not capacity: water keeps the land term.
+  const capacity = Math.min(
+    future > 1 ? (foodCapacity - settings.reserveWeight * Math.min(1, storeYears)) / future + settings.reserveWeight * Math.min(1, storeYears) : foodCapacity,
+    future > 1 ? (waterCapacity - settings.reserveWeight * Math.min(1, waterStoreYears)) / future + settings.reserveWeight * Math.min(1, waterStoreYears) : waterCapacity,
+    realizedFood,
+  );
   const shift = getLeverSetting(state, 'demography.prosperity.shift', 0);
-  const low = settings.sLow + shift;
+  // The family lever moves the ramp, but never below the over-capacity limit (`floorFadeBelow`): the lever chooses
+  // how close to the limit a colony grows, it cannot lift the limit (E71 review).
+  const low = settings.floorFadeBelow > 0 ? Math.max(settings.floorFadeBelow, settings.sLow + shift) : settings.sLow + shift;
   const high = Math.max(low + 0.01, settings.sHigh + shift);
   const ramp = Math.min(1, Math.max(0, (capacity - low) / (high - low)));
-  const prosperity = settings.floor + (1 - settings.floor) * ramp;
+  const floorShare = settings.floorFadeBelow > 0 && capacity < settings.sLow
+    ? Math.min(1, Math.max(0, (capacity - settings.floorFadeBelow) / Math.max(1e-6, settings.sLow - settings.floorFadeBelow))) : 1;
+  const prosperity = settings.floor * floorShare + (1 - settings.floor) * ramp;
   state.demography = { capacity, potential, need, storeYears, prosperity, foodCapacity, waterCapacity,
-    realizedFood: Number.isFinite(realizedFood) ? realizedFood : null, realizedWater: Number.isFinite(realizedWater) ? realizedWater : null };
+    slowSupply: Number.isFinite(slowSupply) ? slowSupply : null, slowTick: Number(state.tick || 0), future,
+    realizedFood: Number.isFinite(realizedFood) ? realizedFood : null };
   return prosperity;
 }
 
+// Refresh the demography record every tick (slow real supply, capacity, prosperity), so the council and the
+// observation never read a stale value while no couple can breed (E71 review). RNG-free.
+function updateDemography(state, config) {
+  if (!demographyEnabled(config)) return;
+  computeProsperity(state, config);
+}
+
 module.exports = {
+  updateDemography,
   getDemographySettings, demographyEnabled, getStageNeedFactor, getWorkEfficiency, getNeedPopulation, computeProsperity,
   potentialWaterPerTick,
 };

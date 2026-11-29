@@ -38,6 +38,8 @@ function getAgricultureSettings(config) {
     naturalDistance: Math.max(0, num(irrigation.naturalDistance, 3)),
     maxDistance: Math.max(1, num(irrigation.maxDistance, 6)),
     rainfed: Math.min(1, Math.max(0, num(irrigation.rainfedYield, 0.45))),
+    // E71: rivers, lakes and canals do not dry up, so weather and climate hit only the rain-fed share of a field.
+    buffersWeather: irrigation.buffersWeather === true,
     harvestPerField: Math.max(0, num(raw.harvestPerField, 14)),
     sowTicks: Math.max(1, num(raw.sowTicks, 24)),
     harvestTicks: Math.max(1, num(raw.harvestTicks, 32)),
@@ -339,9 +341,13 @@ registerTaskProvider({
     const layers = state.mapLayers;
     const index = layerIndex(layers, field.x, field.y);
     const quality = crop.growthTicks > 0 ? crop.growth / crop.growthTicks : 0;
+    const irrigated = Math.min(1, Math.max(0, layers.irrigation[index]));
+    const sky = settings.buffersWeather
+      ? [['weather', irrigated + (1 - irrigated) * quality * getClimateIndex(state)]]
+      : [['weather', quality], ['climate', getClimateIndex(state)]];
     const amount = composeModifiers(state, config, 'harvestYield', 'food', settings.harvestPerField, [
-      ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ['weather', quality],
-      ['climate', getClimateIndex(state)], ['colony', getFoodWorkMultiplier(state, config)],
+      ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ...sky,
+      ['colony', getFoodWorkMultiplier(state, config)],
     ]);
     state.stockpile.food = num(state.stockpile.food) + amount;
     recordWorkFlow(state, 'food', 'field', amount);

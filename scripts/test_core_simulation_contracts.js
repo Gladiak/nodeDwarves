@@ -1325,6 +1325,20 @@ test('v2 alignment: real rivers, provisions in store, births capped by real supp
   });
   assert(grown.demography && Number.isFinite(grown.demography.realizedFood), 'realized food term recorded');
   assert(grown.demography.capacity <= grown.demography.realizedFood + 1e-9, 'capacity capped by real supply');
+  assert.equal(grown.demography.slowTick, grown.tick, 'the demography record is refreshed every tick, couples or not');
+  // Over capacity, no family-lever setting brings births back (the limit is absolute).
+  const { computeProsperity } = require('../src/simulation/demography');
+  const crowded = JSON.parse(JSON.stringify(grown));
+  crowded.production.needPerTick.food *= 6;
+  crowded.production.needPerTick.water *= 6;
+  for (const shift of [0.3, 0, -0.25]) {
+    crowded.levers = { values: {}, settings: { 'demography.prosperity.shift': shift }, openGroups: [] };
+    const prosperity = computeProsperity(crowded, local);
+    if (crowded.demography.capacity <= local.demography.prosperity.floorFadeBelow) {
+      assert.equal(prosperity, 0, `no births over capacity at shift ${shift}`);
+    }
+  }
+  assert(crowded.demography.capacity <= local.demography.prosperity.floorFadeBelow, 'the crowded case is over capacity');
   // Deep veins: the face refills only from a finite reserve; a spent vein reopens only while the layer is worked.
   const { regenLayerNodes, getUnderrealmEconomyConfig } = require('../src/simulation/underrealm');
   const economy = getUnderrealmEconomyConfig(local);

@@ -103,7 +103,8 @@ function updateCastes(state, config) {
 function levyActive(state, config, settings = getCasteSettings(config)) {
   if (!settings.enabled) return false;
   const ledger = state.production;
-  const sufficiency = ledger && ledger.sufficiency ? Math.min(num(ledger.sufficiency.food, 1), num(ledger.sufficiency.water, 1)) : 1;
+  // Water is fetched on demand, so its measured supply follows consumption: water is judged by months in store (E71).
+  const sufficiency = ledger && ledger.sufficiency ? num(ledger.sufficiency.food, 1) : 1;
   const need = ledger && ledger.needPerTick ? num(ledger.needPerTick.food) : 0;
   const needWater = ledger && ledger.needPerTick ? num(ledger.needPerTick.water) : 0;
   const stores = num(state.stockpile.food) + num(state.stockpile.provisions);

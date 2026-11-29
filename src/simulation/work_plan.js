@@ -40,12 +40,11 @@ function getWorkPlanSettings(config) {
     enabled: raw.enabled === true,
     shiftTicks: Math.max(1, Math.floor(num(raw.shiftTicks, 200))),
     safeSufficiency: Math.max(0, num(safe.sufficiency, 1.05)),
-    // Drink supply is a one-year average that lags a fast-growing colony; stores in months guard the rest.
-    safeWaterSufficiency: Math.max(0, num(safe.waterSufficiency, 0.9)),
     stationBelowRatio: Math.max(0, num(raw.stationBelowRatio, 1)),
     safeMonths: Math.max(0, num(safe.months, 2)),
     materialRatio: Math.max(0, num(raw.materialRatio, 0.6)),
     minGrain: Math.max(0, num(brewing.minGrain, 30)),
+    minWaterCapacity: Math.max(0, num(brewing.minWaterCapacity, 1.2)),
     brewerShare: Math.min(1, Math.max(0, num(brewing.builderShare, 0.2))),
     guardsGather: raw.guardsGather !== false,
   };
@@ -67,9 +66,9 @@ function storeMonths(state, kind) {
 // Food and water are safe enough to spend work and materials on surplus.
 function colonySafe(state, config, settings) {
   const ledger = state.production;
+  // Water is fetched on demand (its measured supply follows consumption), so it is judged by months in store (E71).
   const food = ledger && ledger.sufficiency ? num(ledger.sufficiency.food, 0) : 0;
-  const water = ledger && ledger.sufficiency ? num(ledger.sufficiency.water, 0) : 0;
-  return food >= settings.safeSufficiency && water >= settings.safeWaterSufficiency
+  return food >= settings.safeSufficiency
     && Math.min(storeMonths(state, 'food'), storeMonths(state, 'water')) >= settings.safeMonths;
 }
 
@@ -94,7 +93,8 @@ function updateShifts(state, config, settings) {
     if (!job || !SHIFT_TYPES.has(job.type)) continue;
     if (!Number.isFinite(job.shiftEnd)) { job.shiftEnd = tick + settings.shiftTicks; continue; }
     let over = tick >= job.shiftEnd;
-    if (!over && job.type === 'brewery') over = grain <= 0;
+    // A brewery shift ends when the grain is gone or water runs low in store (E71).
+    if (!over && job.type === 'brewery') over = grain <= 0 || storeMonths(state, 'water') < settings.safeMonths;
     if (!over && job.type === 'sawmill' && config.ecology && config.ecology.enabled === true) {
       ecology = ecology || require('./ecology');
       const camp = (state.structures || []).find((s) => s.id === job.structureId);
@@ -184,7 +184,10 @@ function planWork(state, config, runtime, action) {
   // 4. Surplus: brewing on harvest grain, then the colony's comforts and upgrades.
   if (safe && builders.length) {
     const grain = num(state.agriculture && state.agriculture.grain);
-    if (grain >= settings.minGrain) {
+    // Beer takes water: brew only while the land's water capacity is well above the colony's need (E71).
+    const needWater = num(state.production && state.production.needPerTick && state.production.needPerTick.water);
+    const waterSpare = !(needWater > 0) || require('./demography').potentialWaterPerTick(state, config) >= needWater * settings.minWaterCapacity;
+    if (grain >= settings.minGrain && waterSpare) {
       const breweries = (state.structures || []).filter((s) => s.type === 'brewery').length;
       const brewQueued = state.jobs.some((job) => job.type === 'build' && job.structureType === 'brewery');
       if (spare && !brewQueued && queueOpen() && (breweries === 0 || grain >= settings.minGrain * 3 * breweries)) {

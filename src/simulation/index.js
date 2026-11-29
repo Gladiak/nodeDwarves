@@ -60,7 +60,7 @@ const { updateHunting } = require('./hunting');
 const { updatePreservation } = require('./preservation');
 const { updateClimate, getClimateNeedFactor, getClimateSettings } = require('./climate');
 const { updateHealth } = require('./health');
-const { getStageNeedFactor, getDemographySettings } = require('./demography');
+const { getStageNeedFactor, getDemographySettings, updateDemography } = require('./demography');
 const { updateCastes, syncCasteRoles } = require('./castes');
 const { workPlanEnabled } = require('./work_plan');
 const { updateKnowledge } = require('./knowledge');
@@ -181,6 +181,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('updateRelationships', () => updateRelationships(state, config));
   inStream('updateSocialDrama', () => updateSocialDrama(state, config, resolvedAction));
   inStream('cohouseCouples', () => cohouseCouples(state, config));
+  updateDemography(state, config);
   measureFlow(state, 'births', () => inStream('handleReproduction', () => handleReproduction(state, config)));
   inStream('updateVillages', () => updateVillages(state, config, runtime));
   inStream('updateRoads', () => updateRoads(state, config, runtime));

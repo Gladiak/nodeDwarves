@@ -42,6 +42,9 @@ function getProductionLedgerSettings(config) {
     resources: Array.isArray(raw.resources) && raw.resources.length ? raw.resources.map(String) : DEFAULT_RESOURCES,
     // Game v2 (E69): food bought or given from outside is not the colony's own supply.
     externalKinds: new Set(Array.isArray(raw.externalKinds) ? raw.externalKinds.map(String) : []),
+    // Game v2 (E71): dwarves drink their water and beer on top, so beer is not water supply, and the water a
+    // brewery takes is not there to drink.
+    honestDrink: raw.honestDrink === true,
   };
 }
 
@@ -160,6 +163,7 @@ function endProductionTick(state, config) {
     for (const [kind, value] of Object.entries(used)) totals.used[resource][kind] = num(totals.used[resource][kind]) + value;
     supply[resource] = Object.entries(produced).filter(([kind]) => !NON_SUPPLY_KINDS.has(kind) && !settings.externalKinds.has(kind)).reduce((a, [, v]) => a + v, 0);
     if (resource === 'food') supply[resource] -= num(used.brewing) + num(used.preserving);
+    if (resource === 'water' && settings.honestDrink) supply[resource] -= num(used.brewing);
   });
   // Bias-corrected exponential average of the supply per tick over the window.
   const alpha = 1 / Math.max(1, settings.windowTicks);
@@ -179,7 +183,7 @@ function endProductionTick(state, config) {
   const waterRelief = Math.min(relief('waterRelief', 0.35), thirstAt);
   ledger.supplyPerTick = {
     food: average('food') + average('provisions') + average('meal') * Math.min(relief('mealRelief', 0.5), hungerAt) / foodRelief,
-    water: average('water') + average('beer') * Math.min(relief('beerRelief', 0.5), thirstAt) / waterRelief,
+    water: average('water') + (settings.honestDrink ? 0 : average('beer') * Math.min(relief('beerRelief', 0.5), thirstAt) / waterRelief),
   };
   // Stage-weighted population (V8: children and apprentices eat a share; the head count otherwise).
   const population = getNeedPopulation(state, config);
