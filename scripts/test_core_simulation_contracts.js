@@ -1145,4 +1145,26 @@ test('knowledge: practice and scholars unlock techniques whose factors apply, sc
   assert.deepEqual(run().state.knowledge, state.knowledge, 'deterministic');
 });
 
+test('outposts: founded by decision far from settlements, never at population thresholds (G1 V11)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  Object.assign(local.outposts, { enabled: true, minPopulationPer: 5, expandBelowLow: 99, expandBelowHigh: 99, hallCost: {}, planIntervalTicks: 50, minDistance: 12 });
+  const run = () => seeded(1919, () => {
+    const state = createInitialState(local, runtime);
+    for (let tick = 0; tick < 2400; tick += 1) stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    return state;
+  });
+  const state = run();
+  const outposts = state.structures.filter((s) => s.type === 'outpost');
+  assert(outposts.length > 0, 'an outpost was founded');
+  assert.equal(state.villages.length, 1 + state.outposts.stats.founded, 'settlements come only from outposts');
+  for (const o of outposts) assert(state.villages.some((v) => v.center.x === o.x && v.center.y === o.y), 'an outpost hall marks each new settlement');
+  const centers = state.villages.map((v) => v.center);
+  for (let i = 0; i < centers.length; i += 1) for (let j = i + 1; j < centers.length; j += 1) {
+    assert(Math.abs(centers[i].x - centers[j].x) + Math.abs(centers[i].y - centers[j].y) >= 12, 'settlements keep their distance');
+  }
+  assert.deepEqual(core(run()), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

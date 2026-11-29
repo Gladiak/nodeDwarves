@@ -3426,6 +3426,23 @@
       "tracking": { "line": "hunting", "cost": 400, "factor": 0.6 }
     }
   },
+  "outposts": {
+    "enabled": false,
+    "minDistance": 15,
+    "maxOutposts": 4,
+    "minPopulationPer": 70,
+    "expandBelowLow": 1.0,
+    "expandBelowHigh": 1.4,
+    "expansion": 0.4,
+    "founders": 8,
+    "hallCost": {
+      "wood": 20,
+      "stone": 10
+    },
+    "hallTicks": 120,
+    "planIntervalTicks": 200,
+    "searchStep": 2
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false
@@ -7524,6 +7541,7 @@
     "lodge": "λ",
     "granary": "Ħ",
     "latrine": "ʘ",
+    "outpost": "Ŏ",
     "mine": "╬",
     "ruins": "∩",
     "workshop": "╦",

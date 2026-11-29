@@ -813,7 +813,7 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
-    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `knowledge`, `trade.rareFood` enabled,
+    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `knowledge`, `outposts`, `trade.rareFood` enabled,
     `population.aging.adultAge` 600 and `fertileStart` 1000, `population.reproduction.cooldownTicks` 500 and
     `baseChance` 0.003, `resources.terrainAllowed.food` = [`food`]
     (pastures belong to herds), plus the later components as they are built.
@@ -932,7 +932,10 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     building, healing) and scholars (elders and a share of adults set by the research lever) accumulate
     points; techniques unlock in sequence (crop rotation, irrigation works, smoking, selective breeding,
     better tools, sanitation, herbal healing), each a capped named factor in the modifier ledger.
-  - V11 Expansion and outposts. Villages become real outposts: settlers (at least 8) found one in a
+  - V11 Expansion and outposts (built 2026-11-29 behind `outposts.enabled`; settlement membership and food
+    hauling between settlements are left out of v2, the stockpile stays shared; 2 seeds at 20k: 1 and 2
+    outposts founded, colonies of 774 and 863 dwarves: colony size is the main calibration item).
+    Villages become real outposts: settlers (at least 8) found one in a
     fertile valley at least 15 tiles from the centre with fields, farms or lodges of its own, linked by
     roads; dwarves belong to a settlement, and food moves between settlements by haulers along roads
     (travel time and a small loss). Lever: expansion (hold / found when land runs short). Outposts are

@@ -63,6 +63,7 @@ const { updateHealth } = require('./health');
 const { getStageNeedFactor, getDemographySettings } = require('./demography');
 const { updateCastes } = require('./castes');
 const { updateKnowledge } = require('./knowledge');
+const { updateOutposts } = require('./outposts');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -174,6 +175,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('updateRoads', () => updateRoads(state, config, runtime));
 
   inStream('updateKnowledge', () => updateKnowledge(state, config));
+  inStream('updateOutposts', () => updateOutposts(state, config, runtime));
   inStream('updateCastes', () => updateCastes(state, config));
   state.lastPriorities = [];
   inStream('assignJobs', () => assignJobs(state, config, runtime, resolvedAction));
