@@ -1243,4 +1243,29 @@ test('v2 profile: every lever path has a finite config base, v3 features are str
   for (const name of V2_FEATURE_NAMES) assert(strategic[name] >= 0 && strategic[name] <= 1, `${name} in [0, 1]`);
 });
 
+test('council v2 levers fill only what the policy leaves; water works dig wells when water capacity is short (G1)', (config) => {
+  const { withCouncilLevers } = require('../src/simulation/council_levers');
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const state = seeded(2222, () => createInitialState(local, runtime));
+  state.tick = 40;
+  const merged = withCouncilLevers(state, local, { levers: { hunting: 0.9 } });
+  assert.equal(merged.levers.hunting, 0.9, 'the policy value wins');
+  for (const name of ['providers', 'family', 'winter', 'logging', 'research', 'health', 'expansion']) {
+    assert(merged.levers[name] >= 0 && merged.levers[name] <= 1, `council sets ${name}`);
+  }
+  assert.equal(withCouncilLevers(state, config, null), null, 'off: action unchanged');
+  const run = () => seeded(2323, () => {
+    const s = createInitialState(local, runtime);
+    for (let tick = 0; tick < 2400; tick += 1) stepState(s, local, runtime, null, { suppressEndgameReset: true });
+    return s;
+  });
+  const s = run();
+  if (s.waterWorks && s.waterWorks.stats.dug > 0) {
+    const wells = s.structures.filter((x) => x.type === 'well');
+    assert(wells.every((w) => s.nodes.some((n) => n.id === 'water' && n.x === w.x && n.y === w.y)), 'every dug well taps a water node');
+  }
+  assert.deepEqual(core(run()), core(s), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

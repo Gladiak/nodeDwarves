@@ -813,7 +813,7 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
-    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `knowledge`, `outposts`, `ecology`, `trade.rareFood` enabled,
+    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `castes`, `knowledge`, `outposts`, `ecology`, `waterWorks`, `trade.rareFood` enabled, `ai.steward.levers` on,
     `structures.brewery.waterCostPerTick` 0.3 and `grainOnly` true, `display.livingMap` enabled with landmark
     and temple radius capped at 1, `landmarks.max_active` 3 and districts off,
     `population.aging.adultAge` 600 and `fertileStart` 1000, `population.reproduction.cooldownTicks` 500 and
@@ -996,7 +996,12 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     apprentice and children shares, mean experience per caste and experience retiring within a year,
     technique progress, outposts, forest density near settlements, plus the kept core (materials,
     raids, Underrealm, events). Every feature and head c08 reads stays computable (G4).
-  - Council v2: rule-based play of the same levers from the same signals (caste quota from needs,
+  - Council v2 (built 2026-11-29: `src/simulation/council_levers.js` behind `ai.steward.levers.enabled`). Found
+    while building it: a colony of 505 outgrew its water and lost 430 dwarves to thirst in one winter with
+    food in store, so the birth capacity is now min(food, water) (water = river and lake tiles in reach at
+    their trip cooldown, lean-season yield, plus well recharge), the levy also answers water shortage, and
+    water works (`src/simulation/water_works.js`) dig wells from water capacity instead of stock; 2 seeds at
+    20k: 523 and 563 dwarves, births throttled at capacity 1.0, no starvation or thirst deaths. Rule-based play of the same levers from the same signals (caste quota from needs,
     reserve target from season and omen, hunting below the regrowth rate, logging at the regrowth rate,
     research 3%, health investment when crowding rises, canals when fertile land runs short, an outpost
     when free fertile land falls below a threshold), so the default game and the reference opponent are

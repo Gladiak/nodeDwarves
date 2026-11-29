@@ -65,6 +65,8 @@ const { updateCastes } = require('./castes');
 const { updateKnowledge } = require('./knowledge');
 const { updateOutposts } = require('./outposts');
 const { updateEcology } = require('./ecology');
+const { withCouncilLevers } = require('./council_levers');
+const { updateWaterWorks } = require('./water_works');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -86,7 +88,8 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   // Game v2 map layers (V0d): rebuilt only when the terrain was replaced.
   ensureMapLayers(state, config);
   ensureSettlementFoundingEvent(state, config);
-  applyLevers(state, config, action);
+  // Game v2 council (G1): lever heads no policy sets come from the council's rules.
+  applyLevers(state, config, withCouncilLevers(state, config, action));
   const resolvedAction = normalizeActionEnvelope(applySteward(state, config, action));
   state.lastGovernorSignals = buildGovernorSignals(config, resolvedAction);
   state.lastConfig = config;
@@ -178,6 +181,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
 
   inStream('updateKnowledge', () => updateKnowledge(state, config));
   inStream('updateOutposts', () => updateOutposts(state, config, runtime));
+  inStream('updateWaterWorks', () => updateWaterWorks(state, config, runtime));
   inStream('updateCastes', () => updateCastes(state, config));
   state.lastPriorities = [];
   inStream('assignJobs', () => assignJobs(state, config, runtime, resolvedAction));

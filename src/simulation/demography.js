@@ -151,6 +151,46 @@ function potentialFoodPerTick(state, config) {
   return total;
 }
 
+// Water a colony can draw per tick: river and lake tiles within reach of a settlement (one trip per tile
+// cooldown) plus the recharge of its wells (cached with the free-land value).
+function potentialWaterPerTick(state, config) {
+  const layers = state.mapLayers;
+  if (!layers || !state.terrain) return Infinity;
+  const tick = Number(state.tick || 0);
+  const cache = state.demographyWater;
+  const refresh = getDemographySettings(config).landRefresh;
+  if (cache && tick - cache.tick < refresh && cache.key === layers.terrainKey) return cache.value;
+  const reach = Math.max(2, num(config.agriculture && config.agriculture.farmRadius, 14)) + 4;
+  const centers = Array.isArray(state.villages) && state.villages.length
+    ? state.villages.map((v) => v.center).filter(Boolean)
+    : [state.villageCenter].filter(Boolean);
+  const seen = new Set();
+  let tiles = 0;
+  for (const c of centers) {
+    for (let y = Math.max(0, c.y - reach); y <= Math.min(layers.height - 1, c.y + reach); y += 1) {
+      for (let x = Math.max(0, c.x - reach); x <= Math.min(layers.width - 1, c.x + reach); x += 1) {
+        const index = y * layers.width + x;
+        if (seen.has(index) || Math.abs(x - c.x) + Math.abs(y - c.y) > reach) continue;
+        seen.add(index);
+        const type = state.terrain.types[y][x];
+        if (type === 'river' || type === 'lake') tiles += 1;
+      }
+    }
+  }
+  const resources = config.resources || {};
+  const cooldown = Math.max(1, num(resources.terrainCooldownTicks && (resources.terrainCooldownTicks.water ?? resources.terrainCooldownTicks.default), 55));
+  const yieldPerTrip = num(config.jobs && config.jobs.gatherYield && config.jobs.gatherYield.water, 1);
+  const regen = resources.nodeRegen || {};
+  const perNode = num(regen.amount, 5) / Math.max(1, num(regen.intervalTicks, 35));
+  const wells = (state.nodes || []).filter((node) => node.id === 'water').length;
+  // Winter yields and regen fall (season modifiers): count the lean season, not the average.
+  const lean = Math.min(...Object.values((config.seasons && config.seasons.modifiers) || { s: { gatherYield: 1 } })
+    .map((m) => num(m.gatherYield, 1)));
+  const value = (tiles * yieldPerTrip / cooldown + wells * perNode) * Math.max(0.1, lean);
+  state.demographyWater = { tick, key: layers.terrainKey, value };
+  return value;
+}
+
 // Prosperity factor of the birth chance and its inputs (kept in state for telemetry).
 function computeProsperity(state, config) {
   const settings = getDemographySettings(config);
@@ -158,16 +198,23 @@ function computeProsperity(state, config) {
   const potential = potentialFoodPerTick(state, config);
   const stores = num(state.stockpile && state.stockpile.food) + num(state.stockpile && state.stockpile.provisions);
   const storeYears = need > 0 ? stores / (need * yearTicksOf(config)) : 1;
-  const capacity = need > 0 ? potential / need + settings.reserveWeight * Math.min(1, storeYears) : 2;
+  const foodCapacity = need > 0 ? potential / need + settings.reserveWeight * Math.min(1, storeYears) : 2;
+  // Water limits too (a colony that outgrew its water died of thirst with full food stores at 20k).
+  const needWater = num(state.production && state.production.needPerTick && state.production.needPerTick.water);
+  const water = potentialWaterPerTick(state, config);
+  const waterStoreYears = needWater > 0 ? num(state.stockpile && state.stockpile.water) / (needWater * yearTicksOf(config)) : 1;
+  const waterCapacity = needWater > 0 ? water / needWater + settings.reserveWeight * Math.min(1, waterStoreYears) : 2;
+  const capacity = Math.min(foodCapacity, waterCapacity);
   const shift = getLeverSetting(state, 'demography.prosperity.shift', 0);
   const low = settings.sLow + shift;
   const high = Math.max(low + 0.01, settings.sHigh + shift);
   const ramp = Math.min(1, Math.max(0, (capacity - low) / (high - low)));
   const prosperity = settings.floor + (1 - settings.floor) * ramp;
-  state.demography = { capacity, potential, need, storeYears, prosperity };
+  state.demography = { capacity, potential, need, storeYears, prosperity, foodCapacity, waterCapacity };
   return prosperity;
 }
 
 module.exports = {
   getDemographySettings, demographyEnabled, getStageNeedFactor, getWorkEfficiency, getNeedPopulation, computeProsperity,
+  potentialWaterPerTick,
 };

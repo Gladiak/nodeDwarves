@@ -1,0 +1,97 @@
+'use strict';
+
+// Water works (STRATEGY.md G1, water capacity). With `waterWorks.enabled` (needs map layers and
+// demography), wells are planned from the colony's water capacity instead of its water stock: when the
+// water it can draw (river and lake tiles within reach at their trip cooldown, plus well recharge;
+// demography `potentialWaterPerTick`) falls below `coverage` x the water need, builders dig a well near the
+// village core (off fertile land) as a v2 task; the well taps the aquifer (a water node with the usual
+// recharge). The old stock-triggered well paths stay as they are. RNG-free.
+
+const { registerTaskProvider } = require('./v2_tasks');
+const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
+const { hasInputs, consumeInputs, createResourceNode } = require('./resources');
+
+const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
+
+function getWaterWorksSettings(config) {
+  const raw = (config && config.waterWorks) || {};
+  return {
+    enabled: raw.enabled === true,
+    coverage: Math.max(0, num(raw.coverage, 1.3)),
+    planInterval: Math.max(1, Math.floor(num(raw.planIntervalTicks, 100))),
+    siteRadius: Math.max(2, Math.floor(num(raw.siteRadius, 10))),
+    buildCost: raw.buildCost || { wood: 12, stone: 10 },
+    buildTicks: Math.max(1, num(raw.buildTicks, 45)),
+    maxWells: Math.max(0, Math.floor(num(raw.maxWells, 40))),
+  };
+}
+
+function ensureWaterWorksState(state) {
+  if (!state.waterWorks || typeof state.waterWorks !== 'object') state.waterWorks = { planned: null, stats: { dug: 0 } };
+  return state.waterWorks;
+}
+
+function updateWaterWorks(state, config, runtime) {
+  const settings = getWaterWorksSettings(config);
+  if (!settings.enabled || Number(state.tick || 0) % settings.planInterval !== 0) return;
+  const record = ensureWaterWorksState(state);
+  if (record.planned && !isBuildableCell(state, runtime, record.planned.x, record.planned.y)) record.planned = null;
+  if (record.planned) return;
+  const { potentialWaterPerTick } = require('./demography');
+  const need = num(state.production && state.production.needPerTick && state.production.needPerTick.water);
+  if (!(need > 0)) return;
+  const wells = (state.structures || []).filter((s) => s.type === 'well').length;
+  if (wells >= settings.maxWells) return;
+  if (potentialWaterPerTick(state, config) >= need * settings.coverage) return;
+  const centers = Array.isArray(state.villages) && state.villages.length
+    ? state.villages.map((v) => v.center).filter(Boolean) : [getVillageCenter(state, runtime)].filter(Boolean);
+  let best = null;
+  let bestScore = Infinity;
+  for (const c of centers) {
+    for (let y = c.y - settings.siteRadius; y <= c.y + settings.siteRadius; y += 1) {
+      for (let x = c.x - settings.siteRadius; x <= c.x + settings.siteRadius; x += 1) {
+        const distance = Math.abs(x - c.x) + Math.abs(y - c.y);
+        if (distance > settings.siteRadius || distance < 2) continue;
+        const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
+        if (!type || type === 'fertile' || type === 'river' || type === 'lake') continue;
+        if (!isBuildableCell(state, runtime, x, y)) continue;
+        // Spread wells: prefer tiles away from other wells, then close to the centre.
+        const near = (state.structures || []).filter((s) => s.type === 'well' && Math.abs(s.x - x) + Math.abs(s.y - y) < 4).length;
+        const score = near * 100 + distance;
+        if (score < bestScore) { bestScore = score; best = { x, y }; }
+      }
+    }
+  }
+  record.planned = best;
+}
+
+registerTaskProvider({
+  name: 'water',
+  demand(state, config) {
+    const settings = getWaterWorksSettings(config);
+    const site = settings.enabled ? ensureWaterWorksState(state).planned : null;
+    if (!site || (Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost))) return [];
+    return [{ key: `well:${site.x},${site.y}`, target: site, workTicks: settings.buildTicks, priority: 2, data: { action: 'build', site } }];
+  },
+  resolve(state, config, job) {
+    const site = ensureWaterWorksState(state).planned;
+    return site && site.x === job.data.site.x && site.y === job.data.site.y ? site : null;
+  },
+  complete(state, config, job) {
+    const settings = getWaterWorksSettings(config);
+    const record = ensureWaterWorksState(state);
+    const { site } = job.data;
+    record.planned = null;
+    if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) return;
+    if (Object.keys(settings.buildCost).length) {
+      if (!hasInputs(state.stockpile, settings.buildCost)) return;
+      consumeInputs(state.stockpile, settings.buildCost);
+    }
+    state.structures.push(createStructure(state, config, 'well', site.x, site.y));
+    const wellConfig = (config.structures && config.structures.well) || {};
+    state.nodes.push(createResourceNode(state, config, 'water', site.x, site.y, wellConfig.nodeCapacity, 'well'));
+    record.stats.dug += 1;
+  },
+});
+
+module.exports = { getWaterWorksSettings, updateWaterWorks };
