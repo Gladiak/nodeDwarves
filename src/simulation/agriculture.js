@@ -80,6 +80,35 @@ function waterFactor(settings, irrigation) {
   return settings.rainfed + (1 - settings.rainfed) * Math.min(1, Math.max(0, irrigation));
 }
 
+// Irrigation of every tile: the natural irrigation from the distance to water, raised by working canal
+// tiles (V2): each adds `boost` x condition to tiles within `radius`, capped at 1. Called when canals
+// change and at each season start; a full pass over the layer (a few thousand tiles).
+function refreshIrrigation(state, config) {
+  const settings = getAgricultureSettings(config);
+  const layers = state.mapLayers;
+  if (!layers) return;
+  const canalConfig = (config && config.canals) || {};
+  const radius = Math.max(0, Math.floor(num(canalConfig.radius, 2)));
+  const boost = Math.max(0, num(canalConfig.boost, 0.5));
+  const extra = new Float32Array(layers.width * layers.height);
+  for (const canal of state.structures || []) {
+    if (!canal || canal.type !== 'canal' || !(num(canal.condition) > 0)) continue;
+    const gain = boost * Math.min(1, num(canal.condition));
+    for (let dy = -radius; dy <= radius; dy += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        if (Math.abs(dx) + Math.abs(dy) > radius) continue;
+        const x = canal.x + dx; const y = canal.y + dy;
+        if (x < 0 || y < 0 || x >= layers.width || y >= layers.height) continue;
+        const index = y * layers.width + x;
+        extra[index] = Math.max(extra[index], gain);
+      }
+    }
+  }
+  for (let index = 0; index < extra.length; index += 1) {
+    layers.irrigation[index] = Math.min(1, baseIrrigation(settings, layers.waterDistance[index]) + extra[index]);
+  }
+}
+
 // Fill the fertility and irrigation layers the first time the layers exist for this terrain.
 function initAgricultureLayers(state, settings) {
   const layers = state.mapLayers;
@@ -220,6 +249,7 @@ function updateAgriculture(state, config, runtime) {
   if (season && season !== record.season) {
     onSeasonChange(state, settings, season);
     record.season = season;
+    refreshIrrigation(state, config);
   }
   // Growth: the mean weather factor while a crop stands decides the harvest quality.
   const weather = getWeatherModifier(state, config, 'fieldRegen', 1) * getSeasonModifier(state, 'fieldRegen', 1);
@@ -318,4 +348,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getAgricultureSettings, agricultureEnabled, updateAgriculture, initFieldCrop, STAGES };
+module.exports = { getAgricultureSettings, agricultureEnabled, updateAgriculture, initFieldCrop, refreshIrrigation, waterFactor, fields, STAGES };

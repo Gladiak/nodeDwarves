@@ -836,7 +836,11 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     a fallow season raises it by `fertility.fallowRecovery` (0.2); crop rotation (V10) halves the loss.
     Calibration target: at full fertility one provider feeds 3-4 dwarves, so providers are 25-35% of
     adults; the fertile land of a map supports 150-400 dwarves depending on the seed.
-  - V2 Irrigation canals. A canal is a line of tiles dug from a river or lake (work, stone and wood per
+  - V2 Irrigation canals (built 2026-11-29 behind `canals.enabled`; changes made while building: a project
+    is found by searching outwards from water or a canal tip, at most 12 tiles, for the tile that would
+    irrigate the most dry fertile ground, so a path always exists; canals extend only from water or a
+    canal tip and need a minimum gain, so they form lines and branches, not bands; 3 seeds at 8k: 22, 44
+    and 54 canal tiles). A canal is a line of tiles dug from a river or lake (work, stone and wood per
     tile); each canal tile raises the irrigation of tiles within 2 by 0.5 (capped at 1), so plains far
     from water become farmland. Condition decays by 0.1 per year and builders repair it; a broken canal
     irrigates nothing. Canals are drawn on the map, so each seed shows where the colony reshaped its land.

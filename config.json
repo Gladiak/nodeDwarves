@@ -3199,6 +3199,25 @@
       "buildTicks": 20
     }
   },
+  "canals": {
+    "enabled": false,
+    "planIntervalTicks": 200,
+    "minFields": 12,
+    "dryBelow": 0.75,
+    "maxLength": 12,
+    "maxTiles": 80,
+    "digTicks": 30,
+    "digCost": {
+      "stone": 1
+    },
+    "radius": 2,
+    "boost": 0.5,
+    "decayPerYear": 0.1,
+    "repairBelow": 0.6,
+    "repairTicks": 15,
+    "minGain": 2.5,
+    "diggableTerrain": ["plain", "fertile", "pasture", "food", "forest"]
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false
@@ -7291,6 +7310,7 @@
     "house": "Ω",
     "well": "°",
     "field": ";",
+    "canal": "≈",
     "mine": "╬",
     "ruins": "∩",
     "workshop": "╦",

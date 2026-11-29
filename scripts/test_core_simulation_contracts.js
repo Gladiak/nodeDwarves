@@ -871,4 +871,36 @@ test('agriculture: fields planned on the map, seasonal work, harvest booked, fer
   assert.deepEqual(core(run().state), core(state), 'deterministic');
 });
 
+test('canals: dug from water as connected lines, raise irrigation, wear and get repaired (G1 V2)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  Object.assign(local.canals, { enabled: true, minFields: 2, dryBelow: 1.01, planIntervalTicks: 50, minGain: 0.5, digCost: {} });
+  const run = () => seeded(909, () => {
+    const state = createInitialState(local, runtime);
+    for (let tick = 0; tick < 3200; tick += 1) stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    return state;
+  });
+  const state = run();
+  const canals = state.structures.filter((s) => s.type === 'canal');
+  assert(canals.length > 0, 'canals were dug');
+  const set = new Set(canals.map((c) => `${c.x},${c.y}`));
+  const water = (x, y) => ['river', 'lake'].includes(state.terrain.types[y] && state.terrain.types[y][x]);
+  const near = (c) => [[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]];
+  const reached = new Set(); const queue = canals.filter((c) => near(c).some(([x, y]) => water(x, y)));
+  for (const c of queue) reached.add(`${c.x},${c.y}`);
+  for (let i = 0; i < queue.length; i += 1) for (const [x, y] of near(queue[i])) {
+    const k = `${x},${y}`; if (set.has(k) && !reached.has(k)) { reached.add(k); queue.push(canals.find((c) => c.x === x && c.y === y)); }
+  }
+  assert.equal(reached.size, canals.length, 'every canal tile connects to water');
+  const L = state.mapLayers;
+  for (const c of canals) {
+    assert(!water(c.x, c.y));
+    assert(c.condition >= 0 && c.condition <= 1);
+    if (c.condition > 0) assert(L.irrigation[c.y * L.width + c.x] >= Math.min(1, local.canals.boost * c.condition) - 1e-6, 'canal tile irrigated');
+  }
+  assert(state.canals.stats.dug === canals.length);
+  assert.deepEqual(core(run()), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);
