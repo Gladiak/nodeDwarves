@@ -13,6 +13,7 @@
 // again. Providers are RNG-free unless they draw inside their own stream (random_streams).
 
 const { moveWithDetour } = require('./movement');
+const { getWorkEfficiency } = require('./demography');
 
 const providers = new Map();
 
@@ -106,7 +107,8 @@ function processTaskJob(dwarf, state, config, runtime) {
     moveWithDetour(dwarf, target.x, target.y, runtime, state, config, `task:${job.id}`);
     return;
   }
-  const rate = typeof provider.workRate === 'function' ? Math.max(0, Number(provider.workRate(state, config, job, dwarf)) || 0) : 1;
+  const base = typeof provider.workRate === 'function' ? Math.max(0, Number(provider.workRate(state, config, job, dwarf)) || 0) : 1;
+  const rate = base * getWorkEfficiency(dwarf, config);
   job.workRemaining -= rate;
   if (job.workRemaining > 0) {
     return;

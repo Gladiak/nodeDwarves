@@ -813,7 +813,9 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
-    `herding`, `hunting`, `preservation`, `climate`, `health`, `trade.rareFood` enabled, `resources.terrainAllowed.food` = [`food`]
+    `herding`, `hunting`, `preservation`, `climate`, `health`, `demography`, `trade.rareFood` enabled,
+    `population.aging.adultAge` 600 and `fertileStart` 1000, `population.reproduction.cooldownTicks` 500 and
+    `baseChance` 0.003, `resources.terrainAllowed.food` = [`food`]
     (pastures belong to herds), plus the later components as they are built.
     (a) Per-subsystem random streams: `src/session_random.js` derives one deterministic stream per named
     subsystem (births, deaths, weather, climate, wildlife, raids, events, disease, jobs, ...) from the
@@ -894,7 +896,15 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     working and kill the weakest (children, elders, the starving). Healers (a providers' or elders' duty)
     and sanitation works (clean wells, latrines) lower the chance and the spread. Lever: health
     investment. This makes overcrowding and fast booms costly in a natural way.
-  - V8 Demography and families. Age stages: child (0-600 ticks, 40% consumption, no work), apprentice
+  - V8 Demography and families (built 2026-11-29 behind `demography.enabled`; v2 profile adds
+    `population.aging.adultAge` 600, `fertileStart` 1000, `reproduction.cooldownTicks` 500, `baseChance`
+    0.003. Changes made while building: with foraging and trade in the capacity and the old biology the
+    colony reached 4,279 dwarves at 20k (capacity tracked population, the field planner kept it at 125%
+    of need), so capacity now counts the land (existing fields, `freeLandUse` 0.6 of the free farmable
+    land within reach, herds, sustainable hunting) and not foraging or trade, and the farming reach is 14
+    tiles per settlement; 2 seeds at 20k: 524 and 679 dwarves, no starvation, births throttled when the
+    land filled and resumed when new villages opened land; foraging still 30-57%: a calibration item;
+    caste inheritance comes with V9). Age stages: child (0-600 ticks, 40% consumption, no work), apprentice
     (600-1,000, 70%, half output in the caste), adult (fertile to 5,000), elder (from 5,200, 60% output,
     mentor). Births follow production: a couple with a home conceives with base chance x prosperity x
     health x season x myths, where prosperity is a ramp between `sLow` and `sHigh`, never zero (E52), of

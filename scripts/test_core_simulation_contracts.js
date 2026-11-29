@@ -1054,4 +1054,37 @@ test('health: bounded health, the sick do not work, outbreaks kill some and immu
   assert.deepEqual(core(run().state), core(state), 'deterministic');
 });
 
+test('demography: stage-weighted need, slower apprentices and elders, births from land capacity (G1 V8)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  local.demography.enabled = true;
+  local.population.aging.adultAge = 600;
+  local.population.aging.fertileStart = 1000;
+  const { getStageNeedFactor, getWorkEfficiency, getNeedPopulation, getDemographySettings } = require('../src/simulation/demography');
+  const d = getDemographySettings(local);
+  assert.equal(getStageNeedFactor({ ageTicks: 100 }, local), d.childNeed);
+  assert.equal(getStageNeedFactor({ ageTicks: 800 }, local), d.apprenticeNeed);
+  assert.equal(getStageNeedFactor({ ageTicks: 2000 }, local), 1);
+  assert.equal(getWorkEfficiency({ ageTicks: 800 }, local), d.apprenticeWork);
+  assert.equal(getWorkEfficiency({ ageTicks: 6000, lifeStage: 'elder' }, local), d.elderWork);
+  assert.equal(getWorkEfficiency({ ageTicks: 800 }, config), 1, 'off: full pace');
+  const run = () => seeded(1616, () => {
+    const state = createInitialState(local, runtime);
+    const prosperity = [];
+    for (let tick = 0; tick < 3000; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      if (state.demography) prosperity.push(state.demography.prosperity);
+    }
+    return { state, prosperity };
+  });
+  const { state, prosperity } = run();
+  assert(prosperity.length > 0 && prosperity.every((p) => p >= d.floor - 1e-9 && p <= 1 + 1e-9), 'prosperity within [floor, 1]');
+  assert(state.birthsCount > 0, 'births happen');
+  assert.equal(state.growthCap, undefined, 'no growth budget under demography');
+  const kids = state.dwarves.filter((x) => x.ageTicks < 1000).length;
+  if (kids > 0) assert(getNeedPopulation(state, local) < state.dwarves.length, 'children and apprentices eat a share');
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

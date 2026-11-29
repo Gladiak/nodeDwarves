@@ -43,6 +43,7 @@ const { recordGatherCompletion, recordConstructionCompletion } = require('../tel
 const { resolveLegacyEffects } = require('./legacy_effects');
 const { recordWorkFlow } = require('./production_ledger');
 const { processTaskJob } = require('./v2_tasks');
+const { getWorkEfficiency } = require('./demography');
 const { agricultureEnabled, initFieldCrop } = require('./agriculture');
 const { getCostGuardedRoadConfig, isRoadTravelCell, isProtectedRoadGather } = require('./road_routing');
 
@@ -464,7 +465,7 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
 
   const constructionSpeed = job.type === 'build'
     ? (legacyEffects || resolveLegacyEffects(state, config)).constructionSpeed : 0;
-  job.workRemaining -= 1 + constructionSpeed;
+  job.workRemaining -= (1 + constructionSpeed) * getWorkEfficiency(dwarf, config);
   if (job.workRemaining > 0) {
     return;
   }

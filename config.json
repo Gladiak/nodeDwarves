@@ -3172,7 +3172,7 @@
   "agriculture": {
     "enabled": false,
     "allowedTerrain": ["fertile", "plain"],
-    "farmRadius": 22,
+    "farmRadius": 14,
     "irrigation": {
       "naturalDistance": 3,
       "maxDistance": 6,
@@ -3246,7 +3246,7 @@
       "winterLoss": 0.4
     },
     "plan": {
-      "farmRadius": 24,
+      "farmRadius": 16,
       "share": 0.3,
       "intervalTicks": 80,
       "buildCost": {
@@ -3371,6 +3371,24 @@
       },
       "buildTicks": 15,
       "siteRadius": 12
+    }
+  },
+  "demography": {
+    "enabled": false,
+    "stages": {
+      "apprenticeEnd": 1000,
+      "childNeed": 0.4,
+      "apprenticeNeed": 0.7,
+      "apprenticeWork": 0.5,
+      "elderWork": 0.6
+    },
+    "prosperity": {
+      "floor": 0.05,
+      "sLow": 0.95,
+      "sHigh": 1.25,
+      "reserveWeight": 0.5,
+      "freeLandUse": 0.6,
+      "landRefreshTicks": 100
     }
   },
   "simulation": {

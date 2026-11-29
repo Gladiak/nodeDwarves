@@ -60,6 +60,7 @@ const { updateHunting } = require('./hunting');
 const { updatePreservation } = require('./preservation');
 const { updateClimate, getClimateNeedFactor, getClimateSettings } = require('./climate');
 const { updateHealth } = require('./health');
+const { getStageNeedFactor, getDemographySettings } = require('./demography');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -123,6 +124,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   // Need-decay factors in their historical multiplication order (bit-identical when unbounded).
   const profileNeedMultiplier = getWorldFactor(state, 'needDecay');
   const climateOn = getClimateSettings(config).enabled;
+  const demographySettings = getDemographySettings(config);
   const needFactors = (clanNeedMultiplier) => [
     ['housing', housingPenalty.needDecay], ['weather', weatherNeedMultiplier], ['endgame', endgameDifficulty],
     ['clan', clanNeedMultiplier], ['myths', mythNeedMultiplier], ['alchemy', alchemyNeedMultiplier],
@@ -144,7 +146,9 @@ function stepStateInner(state, config, runtime, action, options = {}) {
     applyNeedDecay(
       dwarf,
       config.needs.decayPerTick || {},
-      composeModifiers(null, config, 'needDecay', null, seasonNeedMultiplier, needFactors(clanNeedMultiplier)),
+      // Game v2 demography (V8): children and apprentices eat a share (factor 1 when off).
+      composeModifiers(null, config, 'needDecay', null, seasonNeedMultiplier, needFactors(clanNeedMultiplier))
+        * getStageNeedFactor(dwarf, config, demographySettings),
       weatherNeedByNeed,
     );
     consumeResources(dwarf, state, config);

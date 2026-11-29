@@ -1,6 +1,7 @@
 'use strict';
 
 const { getLeverSetting } = require('./levers');
+const { demographyEnabled, computeProsperity } = require('./demography');
 const { composeModifiers } = require('./modifier_ledger');
 const { clamp } = require('../utils');
 const { getSeasonModifier } = require('./season');
@@ -716,7 +717,9 @@ function attemptConceptions(state, config, reproduction) {
     return;
   }
 
-  const growthBudget = accrueGrowthBudget(state, config, reproduction);
+  // Game v2 demography (V8): births follow the food capacity; no growth budget.
+  const demography = demographyEnabled(config);
+  const growthBudget = demography ? null : accrueGrowthBudget(state, config, reproduction);
   const couples = collectCouples(state);
   stats.ticks = Number(stats.ticks || 0) + 1;
   stats.couples = Number(stats.couples || 0) + couples.length;
@@ -742,16 +745,21 @@ function attemptConceptions(state, config, reproduction) {
     }
   }
 
-  const resourceFactor = getResourceFactor(state, reproduction);
-  const crowdingFactor = getCrowdingFactor(state, reproduction);
+  const resourceFactor = demography ? 1 : getResourceFactor(state, reproduction);
+  const crowdingFactor = demography ? 1 : getCrowdingFactor(state, reproduction);
   const moraleFactor = getMoraleFactor(state, reproduction);
   const seasonFactor = getSeasonModifier(state, 'reproductionChance', 1);
   const mythFactor = getMythMultiplier(state, config, 'reproductionChance', 1);
   const chance = clamp(
-    composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
-      ['reserves', resourceFactor], ['crowding', crowdingFactor], ['morale', moraleFactor],
-      ['season', seasonFactor], ['myths', mythFactor],
-    ]),
+    demography
+      ? composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
+        ['prosperity', computeProsperity(state, config)], ['morale', moraleFactor],
+        ['season', seasonFactor], ['myths', mythFactor],
+      ])
+      : composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
+        ['reserves', resourceFactor], ['crowding', crowdingFactor], ['morale', moraleFactor],
+        ['season', seasonFactor], ['myths', mythFactor],
+      ]),
     0,
     1,
   );

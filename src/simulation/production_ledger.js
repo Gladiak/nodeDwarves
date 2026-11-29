@@ -17,6 +17,8 @@
 //   food (hunger):  food in + meals in x eff(meal) / eff(food) - food converted (brewing)
 //   water (thirst): water in + beer in x eff(beer) / eff(water)
 
+const { getNeedPopulation } = require('./demography');
+
 const DEFAULT_RESOURCES = ['food', 'water', 'beer', 'meal'];
 // Kinds that move stock without producing it for the colony: excluded from the supply average.
 const NON_SUPPLY_KINDS = new Set(['storage', 'other', 'cycleReset']);
@@ -177,7 +179,8 @@ function endProductionTick(state, config) {
     food: average('food') + average('provisions') + average('meal') * Math.min(relief('mealRelief', 0.5), hungerAt) / foodRelief,
     water: average('water') + average('beer') * Math.min(relief('beerRelief', 0.5), thirstAt) / waterRelief,
   };
-  const population = Array.isArray(state.dwarves) ? state.dwarves.length : 0;
+  // Stage-weighted population (V8: children and apprentices eat a share; the head count otherwise).
+  const population = getNeedPopulation(state, config);
   const decay = (config && config.needs && config.needs.decayPerTick) || {};
   const paceRecord = state.modifierLedger && state.modifierLedger.needDecay && state.modifierLedger.needDecay.colony;
   const pace = paceRecord && Number.isFinite(Number(paceRecord.bounded)) ? Number(paceRecord.bounded) : 1;

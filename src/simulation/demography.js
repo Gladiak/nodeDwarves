@@ -1,0 +1,173 @@
+'use strict';
+
+// Demography (STRATEGY.md G1 V8). With `demography.enabled`:
+// - Age stages: children (below `aging.adultAge`, set to the end of childhood in the v2 profile) eat a
+//   `childNeed` share, apprentices (up to `apprenticeEnd`) eat `apprenticeNeed` and work at
+//   `apprenticeWork` pace, elders work at `elderWork` pace (`getWorkEfficiency`, used by v2 tasks and
+//   construction) and keep their experience (V9).
+// - Births follow the colony's food capacity, not its stocks: prosperity is a ramp, between `sLow` and
+//   `sHigh` and never below `floor` (E52), of the land's food capacity per tick over the colony's food
+//   need, plus `reserveWeight` x the years of food in store. Land capacity = existing fields (fertility,
+//   water, climate) + the free farmable land within reach (`freeLandUse` of its potential, refreshed every
+//   `landRefreshTicks`) + herds + the sustainable take of the herd routes. Foraging and trade feed the
+//   colony but do not count: they are a fallback, not the wealth of the land (with them, capacity tracked
+//   population and growth only stopped when the land was full: 4,279 dwarves at 20k in a smoke run). The stock
+//   factor, the growth budget and the crowding soft cap leave the birth chance; a home and the birth
+//   cost stay. The family-policy lever moves the ramp (`population.reproduction.prosperity.shift`,
+//   negative = bolder). RNG-free.
+
+const { getLeverSetting } = require('./levers');
+
+const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
+
+function getDemographySettings(config) {
+  const raw = (config && config.demography) || {};
+  const stages = raw.stages || {};
+  const prosperity = raw.prosperity || {};
+  return {
+    enabled: raw.enabled === true,
+    apprenticeEnd: Math.max(0, num(stages.apprenticeEnd, 1000)),
+    childNeed: Math.max(0, num(stages.childNeed, 0.4)),
+    apprenticeNeed: Math.max(0, num(stages.apprenticeNeed, 0.7)),
+    apprenticeWork: Math.max(0, num(stages.apprenticeWork, 0.5)),
+    elderWork: Math.max(0, num(stages.elderWork, 0.6)),
+    floor: Math.min(1, Math.max(0, num(prosperity.floor, 0.05))),
+    sLow: num(prosperity.sLow, 0.95),
+    sHigh: num(prosperity.sHigh, 1.25),
+    reserveWeight: Math.max(0, num(prosperity.reserveWeight, 0.5)),
+    freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
+    landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
+  };
+}
+
+function demographyEnabled(config) {
+  return getDemographySettings(config).enabled;
+}
+
+function ageOf(dwarf) {
+  return num(dwarf && dwarf.ageTicks);
+}
+
+function isChild(dwarf, config) {
+  const adultAge = num(config && config.population && config.population.aging && config.population.aging.adultAge, 150);
+  return ageOf(dwarf) < adultAge;
+}
+
+// Need-decay share of one dwarf by age stage (1 when demography is off).
+function getStageNeedFactor(dwarf, config, settings = getDemographySettings(config)) {
+  if (!settings.enabled) return 1;
+  if (isChild(dwarf, config)) return settings.childNeed;
+  if (ageOf(dwarf) < settings.apprenticeEnd) return settings.apprenticeNeed;
+  return 1;
+}
+
+// Work pace of one dwarf by age stage (apprentices and elders slower; 1 when demography is off).
+function getWorkEfficiency(dwarf, config, settings = getDemographySettings(config)) {
+  if (!settings.enabled) return 1;
+  if (dwarf && dwarf.lifeStage === 'elder') return settings.elderWork;
+  if (ageOf(dwarf) < settings.apprenticeEnd) return settings.apprenticeWork;
+  return 1;
+}
+
+// Population weighted by stage need (the ledger's need base).
+function getNeedPopulation(state, config) {
+  const settings = getDemographySettings(config);
+  const dwarves = (state && state.dwarves) || [];
+  if (!settings.enabled) return dwarves.length;
+  let total = 0;
+  for (const dwarf of dwarves) total += getStageNeedFactor(dwarf, config, settings);
+  return total;
+}
+
+function yearTicksOf(config) {
+  const seasons = (config && config.seasons) || {};
+  return Math.max(1, num(seasons.durationTicks, 200) * Math.max(1, Array.isArray(seasons.order) ? seasons.order.length : 4));
+}
+
+// Food per tick the free farmable land within reach could add (cached for `landRefreshTicks`).
+function freeLandPotential(state, config) {
+  const settings = getDemographySettings(config);
+  const agri = config.agriculture || {};
+  const layers = state.mapLayers;
+  if (agri.enabled !== true || !layers) return 0;
+  const tick = Number(state.tick || 0);
+  const cache = state.demographyLand;
+  if (cache && tick - cache.tick < settings.landRefresh && cache.key === layers.terrainKey) return cache.value;
+  const allowed = new Set(Array.isArray(agri.allowedTerrain) ? agri.allowedTerrain : ['fertile', 'plain']);
+  const rainfed = Math.min(1, Math.max(0, num(agri.irrigation && agri.irrigation.rainfedYield, 0.45)));
+  const reach = Math.max(2, num(agri.farmRadius, 22));
+  const occupied = new Set((state.structures || []).map((s) => `${s.x},${s.y}`));
+  const centers = Array.isArray(state.villages) && state.villages.length
+    ? state.villages.map((v) => v.center).filter(Boolean)
+    : [state.villageCenter].filter(Boolean);
+  if (!centers.length && state.dwarves.length) centers.push({ x: Math.round(state.dwarves.reduce((q, d) => q + d.x, 0) / state.dwarves.length), y: Math.round(state.dwarves.reduce((q, d) => q + d.y, 0) / state.dwarves.length) });
+  const seen = new Set();
+  let sum = 0;
+  for (const c of centers) {
+    for (let y = Math.max(0, c.y - reach); y <= Math.min(layers.height - 1, c.y + reach); y += 1) {
+      for (let x = Math.max(0, c.x - reach); x <= Math.min(layers.width - 1, c.x + reach); x += 1) {
+        const index = y * layers.width + x;
+        if (seen.has(index) || Math.abs(x - c.x) + Math.abs(y - c.y) > reach) continue;
+        seen.add(index);
+        if (!allowed.has(state.terrain.types[y][x]) || occupied.has(`${x},${y}`)) continue;
+        sum += layers.fertility[index] * (rainfed + (1 - rainfed) * Math.min(1, Math.max(0, layers.irrigation[index])));
+      }
+    }
+  }
+  const climate = state.climate && state.climate.current ? num(state.climate.current.index, 1) : 1;
+  const value = sum * settings.freeLandUse * num(agri.harvestPerField, 14) * climate / yearTicksOf(config);
+  state.demographyLand = { tick, key: layers.terrainKey, value };
+  return value;
+}
+
+// Land food capacity per tick (see header).
+function potentialFoodPerTick(state, config) {
+  const yearTicks = yearTicksOf(config);
+  const climate = state.climate && state.climate.current ? num(state.climate.current.index, 1) : 1;
+  let total = 0;
+  const agri = config.agriculture || {};
+  const layers = state.mapLayers;
+  if (agri.enabled === true && layers) {
+    const rainfed = Math.min(1, Math.max(0, num(agri.irrigation && agri.irrigation.rainfedYield, 0.45)));
+    for (const field of state.structures || []) {
+      if (field.type !== 'field' || !field.crop || field.crop.resting) continue;
+      const index = field.y * layers.width + field.x;
+      const water = rainfed + (1 - rainfed) * Math.min(1, Math.max(0, layers.irrigation[index]));
+      total += num(agri.harvestPerField, 14) * layers.fertility[index] * water * climate / yearTicks;
+    }
+  }
+  const herding = config.herding || {};
+  if (herding.enabled === true) {
+    for (const farm of state.structures || []) {
+      if (farm.type === 'farm' && farm.herd) total += num(farm.herd.animals) * num(herding.yieldPerAnimalTick, 0.004) * climate;
+    }
+  }
+  const hunting = config.hunting || {};
+  if (hunting.enabled === true && state.hunting && Array.isArray(state.hunting.routes)) {
+    const intensity = Math.min(1, Math.max(0, getLeverSetting(state, 'hunting.intensity', num(hunting.intensity, 0.15))));
+    for (const route of state.hunting.routes) total += num(route.capacity) * intensity * 2 / yearTicks;
+  }
+  total += freeLandPotential(state, config);
+  return total;
+}
+
+// Prosperity factor of the birth chance and its inputs (kept in state for telemetry).
+function computeProsperity(state, config) {
+  const settings = getDemographySettings(config);
+  const need = num(state.production && state.production.needPerTick && state.production.needPerTick.food);
+  const potential = potentialFoodPerTick(state, config);
+  const stores = num(state.stockpile && state.stockpile.food) + num(state.stockpile && state.stockpile.provisions);
+  const storeYears = need > 0 ? stores / (need * yearTicksOf(config)) : 1;
+  const capacity = need > 0 ? potential / need + settings.reserveWeight * Math.min(1, storeYears) : 2;
+  const shift = getLeverSetting(state, 'population.reproduction.prosperity.shift', 0);
+  const low = settings.sLow + shift;
+  const high = Math.max(low + 0.01, settings.sHigh + shift);
+  const ramp = Math.min(1, Math.max(0, (capacity - low) / (high - low)));
+  const prosperity = settings.floor + (1 - settings.floor) * ramp;
+  state.demography = { capacity, potential, need, storeYears, prosperity };
+  return prosperity;
+}
+
+module.exports = {
+  getDemographySettings, demographyEnabled, getStageNeedFactor, getWorkEfficiency, getNeedPopulation, computeProsperity,
+};
