@@ -155,7 +155,7 @@ function endProductionTick(state, config) {
     for (const [kind, value] of Object.entries(produced)) totals.produced[resource][kind] = num(totals.produced[resource][kind]) + value;
     for (const [kind, value] of Object.entries(used)) totals.used[resource][kind] = num(totals.used[resource][kind]) + value;
     supply[resource] = Object.entries(produced).filter(([kind]) => !NON_SUPPLY_KINDS.has(kind)).reduce((a, [, v]) => a + v, 0);
-    if (resource === 'food') supply[resource] -= num(used.brewing);
+    if (resource === 'food') supply[resource] -= num(used.brewing) + num(used.preserving);
   });
   // Bias-corrected exponential average of the supply per tick over the window.
   const alpha = 1 / Math.max(1, settings.windowTicks);
@@ -174,7 +174,7 @@ function endProductionTick(state, config) {
   const foodRelief = Math.min(relief('rawFoodRelief', 0.35), hungerAt);
   const waterRelief = Math.min(relief('waterRelief', 0.35), thirstAt);
   ledger.supplyPerTick = {
-    food: average('food') + average('meal') * Math.min(relief('mealRelief', 0.5), hungerAt) / foodRelief,
+    food: average('food') + average('provisions') + average('meal') * Math.min(relief('mealRelief', 0.5), hungerAt) / foodRelief,
     water: average('water') + average('beer') * Math.min(relief('beerRelief', 0.5), thirstAt) / waterRelief,
   };
   const population = Array.isArray(state.dwarves) ? state.dwarves.length : 0;

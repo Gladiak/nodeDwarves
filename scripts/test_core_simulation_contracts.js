@@ -968,4 +968,35 @@ test('hunting: routes cross the map, herds migrate on them, lodges hunt within t
   assert.deepEqual(core(run().state), core(state), 'deterministic');
 });
 
+test('preservation and rare food trade: provisions within the target, spoilage booked, trade throttled (G1 V5, V13)', (config) => {
+  const local = clone(config);
+  local.preservation.enabled = true;
+  local.preservation.plan.buildCost = {};
+  local.trade.rareFood.enabled = true;
+  const run = () => seeded(1313, () => {
+    const state = createInitialState(local, runtime);
+    for (let tick = 0; tick < 2400; tick += 1) stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    return state;
+  });
+  const state = run();
+  const granaries = state.structures.filter((s) => s.type === 'granary');
+  assert(granaries.length > 0, 'granaries built');
+  const cap = granaries.length * local.preservation.granaryCapacity;
+  assert((state.stockpile.provisions || 0) <= cap + 1e-6, 'provisions within granary capacity');
+  assert(state.preservation.stats.preserved > 0 && state.preservation.stats.spoiledFresh > 0);
+  const books = state.production.totals;
+  assert(Math.abs((books.used.food.spoilage || 0) - state.preservation.stats.spoiledFresh) < 1e-6, 'fresh spoilage booked');
+  assert(Math.abs((books.produced.provisions.preserving || 0) - state.preservation.stats.preserved) < 1e-6, 'provisions booked');
+  const economy = buildColonyReport('economy', state, local);
+  assert(JSON.stringify(economy).includes('Provisions'));
+  const { getRareFoodRule, isRareFoodWithheld, rareFoodPrice } = require('../src/simulation/food_trade');
+  const rule = getRareFoodRule(local);
+  assert.equal(rareFoodPrice(rule, 'food'), local.trade.rareFood.priceMultiplier);
+  assert.equal(rareFoodPrice(rule, 'wood'), 1);
+  const withheld = seeded(1, () => Array.from({ length: 600 }, () => isRareFoodWithheld(rule, 'food')).filter(Boolean).length / 600);
+  assert(Math.abs(withheld - (1 - local.trade.rareFood.offerChance)) < 0.06, `food withheld ${withheld}`);
+  assert.equal(isRareFoodWithheld(getRareFoodRule(config), 'food'), false, 'off: never withheld');
+  assert.deepEqual(core(run()), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

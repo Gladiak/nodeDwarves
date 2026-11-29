@@ -812,6 +812,9 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   the peak, and the terrain already has `fertile` tiles (low ground near water) and `hill` tiles.
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
+    v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
+    `herding`, `hunting`, `preservation`, `trade.rareFood` enabled, `resources.terrainAllowed.food` = [`food`]
+    (pastures belong to herds), plus the later components as they are built.
     (a) Per-subsystem random streams: `src/session_random.js` derives one deterministic stream per named
     subsystem (births, deaths, weather, climate, wildlife, raids, events, disease, jobs, ...) from the
     game seed, so a different decision in one system no longer reshuffles every other one; this gives
@@ -866,7 +869,12 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     left x `wildlife.regrowth` (1.3)). Lodges are permanent structures next to a route; while a herd passes
     within 4 tiles their hunters take a share set by the hunting-intensity lever. Death risk per hunt =
     0.07 x (1 - 0.7 x experience share) (decided 2026-11-29).
-  - V5 Food preservation and the seasons of food. Food becomes fresh food (spoils: `spoilage.fresh`
+  - V5 Food preservation and the seasons of food (built 2026-11-29 behind `preservation.enabled`, with V13
+    behind `trade.rareFood.enabled`; changes made while building: fresh food spoils 0.15% per tick (0.4%
+    lost far more than was preserved and pushed dwarves to forage), provisions 0.01%, the field planner
+    covers 125% of the need; measured on 2 seeds to 12k with V0-V5 and V13 on: no starvation, provisions
+    0.36 years of need, merchants and camps 1-3% of the food instead of 15-40%, foraging still 35-43%:
+    a calibration item). Food becomes fresh food (spoils: `spoilage.fresh`
     about 0.4% per tick, half gone within a season) and provisions (smoked meat, grain, cheese: 0.02%
     per tick). Smokehouses and granaries turn fresh food into provisions with labor and a 10% loss, up to
     the granary capacity; dwarves eat fresh food first. The meal resource is folded into provisions.

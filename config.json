@@ -3193,7 +3193,7 @@
     "fallowBelow": 0.45,
     "plan": {
       "intervalTicks": 40,
-      "coverage": 1.1,
+      "coverage": 1.25,
       "maxPerCheck": 2,
       "buildCost": {},
       "buildTicks": 20
@@ -3299,6 +3299,38 @@
       },
       "buildTicks": 40,
       "lodgesPerRoute": 1
+    }
+  },
+  "trade": {
+    "rareFood": {
+      "enabled": false,
+      "resources": ["food", "water"],
+      "offerChance": 0.17,
+      "priceMultiplier": 3
+    }
+  },
+  "preservation": {
+    "enabled": false,
+    "spoilage": {
+      "freshPerTick": 0.0015,
+      "provisionsPerTick": 0.0001
+    },
+    "granaryCapacity": 150,
+    "batch": 10,
+    "loss": 0.1,
+    "preserveTicks": 12,
+    "reserveYears": 0.35,
+    "workingReserveYears": 0.06,
+    "workersPerGranary": 2,
+    "plan": {
+      "intervalTicks": 100,
+      "buildCost": {
+        "wood": 8,
+        "stone": 4
+      },
+      "buildTicks": 50,
+      "siteRadius": 10,
+      "avoidTerrain": ["fertile"]
     }
   },
   "simulation": {
@@ -3955,7 +3987,8 @@
         "food",
         "water",
         "beer",
-        "meal"
+        "meal",
+        "provisions"
       ]
     },
     "nodeRegen": {
@@ -7396,6 +7429,7 @@
     "canal": "≈",
     "farm": "ƒ",
     "lodge": "λ",
+    "granary": "Ħ",
     "mine": "╬",
     "ruins": "∩",
     "workshop": "╦",

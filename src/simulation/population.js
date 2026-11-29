@@ -1118,6 +1118,11 @@ function consumeResources(dwarf, state, config) {
         portion = consumePortion(stockpile, 'food', maxUnitsPerTick - units, want(hunger, hungerTarget, rawFoodRelief));
         hunger = clamp(hunger - rawFoodRelief * portion, 0, 1);
         dwarf.needs.hunger = hunger;
+      } else if (Number(stockpile.provisions || 0) > 0) {
+        // Game v2 provisions (V5) are eaten once fresh food runs out; same relief as raw food.
+        portion = consumePortion(stockpile, 'provisions', maxUnitsPerTick - units, want(hunger, hungerTarget, rawFoodRelief));
+        hunger = clamp(hunger - rawFoodRelief * portion, 0, 1);
+        dwarf.needs.hunger = hunger;
       } else {
         break;
       }

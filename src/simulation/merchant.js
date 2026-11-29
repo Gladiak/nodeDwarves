@@ -1,5 +1,6 @@
 'use strict';
 
+const { getRareFoodRule, isRareFoodWithheld, rareFoodPrice } = require('./food_trade');
 const { clamp } = require('../utils');
 const { randomBetween } = require('./random');
 const {
@@ -317,7 +318,12 @@ function findMerchantTradeOption(state, config, action) {
   }
 
   needs.sort((a, b) => a.ratio - b.ratio);
-  const need = needs[0];
+  // Game v2 (V13): food and water are offered only now and then, at a higher price.
+  const rareFood = getRareFoodRule(config);
+  const need = needs.find((entry) => !isRareFoodWithheld(rareFood, entry.resource));
+  if (!need) {
+    return null;
+  }
 
   const extras = [];
   for (const [resource, targetValue] of Object.entries(targets)) {
@@ -354,7 +360,7 @@ function findMerchantTradeOption(state, config, action) {
   }
 
   const giveAmount = Math.max(1, Math.floor((extra.current - extra.target) * rate));
-  const receiveAmount = Math.max(1, Math.floor(giveAmount / rate));
+  const receiveAmount = Math.max(1, Math.floor(giveAmount / rate / rareFoodPrice(rareFood, need.resource)));
   if (giveAmount <= 0 || receiveAmount <= 0) {
     return null;
   }

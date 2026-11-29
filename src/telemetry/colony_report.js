@@ -324,6 +324,7 @@ function collectColonyFacts(state, config, context = {}) {
       needPace: describeModifiers(safeState, 'needDecay', 'colony'),
     },
     production: getProductionSummary(safeState),
+    provisions: Number((safeState.stockpile || {}).provisions || 0),
     housingEnabled,
     beds,
     workforce: collectWorkforce(dwarves),
@@ -823,6 +824,18 @@ function buildEconomyPage(facts, config) {
     intro: '100% = the stock the colony aims to keep.',
     rows: ESSENTIAL_RESOURCES.map((id) => ({ ...assessStock(facts.stocks[id], facts, config, true), bar: facts.stocks[id].ratio })),
   });
+  // Game v2 provisions (V5): preserved food in store, in months of the colony's food need.
+  if (config && config.preservation && config.preservation.enabled === true && facts.production) {
+    const stock = Math.max(0, Number(facts.provisions || 0));
+    const monthly = Number(facts.production.needPerTick.food || 0) * resolveYearTicks(config) / 12;
+    const months = monthly > 0 ? stock / monthly : 0;
+    blocks[blocks.length - 1].rows.push({
+      label: 'Provisions',
+      status: months >= 3 ? STATUS_GOOD : months >= 1 ? STATUS_WATCH : STATUS_BAD,
+      value: `${compact(stock)} (${months.toFixed(1)} months)`,
+      note: months >= 3 ? 'Smoked and dried food set aside for winter and bad years.' : 'Little food set aside: a hard winter would bite.',
+    });
+  }
   const productionRows = [
     assessProduction(facts, 'food', 'Food output', 'stores will run down'),
     assessProduction(facts, 'water', 'Drink output', 'stores will run down'),
