@@ -16,7 +16,7 @@
 
 const { getPopulationPeak } = require('../simulation/population');
 
-const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague'];
+const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease'];
 
 const DEFAULTS = {
   population: 1,

@@ -1026,4 +1026,32 @@ test('climate: yearly index bounded and persistent, omen tracks next year, harve
   assert.deepEqual(run().state.climate, state.climate, 'deterministic');
 });
 
+test('health: bounded health, the sick do not work, outbreaks kill some and immunise the rest (G1 V7)', (config) => {
+  const local = clone(config);
+  local.health.enabled = true;
+  Object.assign(local.health.outbreak, { baseChance: 1, minPopulation: 5 });
+  local.health.sanitation.buildCost = {};
+  const run = () => seeded(1515, () => {
+    const state = createInitialState(local, runtime);
+    let sickWorking = 0;
+    for (let tick = 0; tick < 2400; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      for (const d of state.dwarves) {
+        if (d.sick && d.job) sickWorking += 1;
+        assert(d.state.health >= 0 && d.state.health <= 1);
+      }
+    }
+    return { state, sickWorking };
+  });
+  const { state, sickWorking } = run();
+  assert.equal(sickWorking, 0, 'the sick hold no job');
+  const stats = state.health.stats;
+  assert(stats.outbreaks > 0 && stats.infected > 0);
+  assert.equal(stats.deaths, state.deathsByCause.disease || 0, 'disease deaths counted');
+  assert(state.structures.some((s) => s.type === 'latrine'), 'latrines built');
+  const { AVOIDABLE_CAUSES } = require('../src/ai/outcome_reward');
+  assert(AVOIDABLE_CAUSES.includes('disease'), 'disease is an avoidable death');
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

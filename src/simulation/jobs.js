@@ -259,7 +259,8 @@ function canWork(dwarf, config) {
     && dwarf.underrealmDuty.active !== false
     && Number(dwarf.underrealmDuty.depth || 0) > 0,
   );
-  return isAdult(dwarf, config) && !dwarf.expedition && !underrealmDutyActive;
+  // Game v2 health (V7): the sick do not work.
+  return isAdult(dwarf, config) && !dwarf.expedition && !underrealmDutyActive && !dwarf.sick;
 }
 
 // Release persistent structure jobs when emergency gather should take priority.

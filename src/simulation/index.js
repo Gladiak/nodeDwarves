@@ -59,6 +59,7 @@ const { updateHerding } = require('./herding');
 const { updateHunting } = require('./hunting');
 const { updatePreservation } = require('./preservation');
 const { updateClimate, getClimateNeedFactor, getClimateSettings } = require('./climate');
+const { updateHealth } = require('./health');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -151,6 +152,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   } }));
 
   inStream('handleDeaths', () => handleDeaths(state, config));
+  inStream('updateHealth', () => updateHealth(state, config, runtime));
   inStream('updateBrewmasters', () => updateBrewmasters(state, config));
   inStream('updateRoles', () => updateRoles(state, config));
   measureFlow(state, 'underrealm', () => inStream('updateUnderrealm', () => updateUnderrealm(state, config, resolvedAction)));

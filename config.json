@@ -3345,6 +3345,34 @@
     "max": 1.4,
     "omenNoise": 0.15
   },
+  "health": {
+    "enabled": false,
+    "intervalTicks": 10,
+    "recovery": 0.02,
+    "stressLoss": 0.05,
+    "coldLoss": 0.02,
+    "outbreak": {
+      "baseChance": 0.12,
+      "minPopulation": 30,
+      "seedShare": 0.03,
+      "homeSpread": 0.15,
+      "colonySpread": 0.04,
+      "sickTicks": 100,
+      "mortalityPerInterval": 0.008,
+      "frailtyFactor": 2.5,
+      "immunityTicks": 600
+    },
+    "sanitation": {
+      "perLatrineLow": 30,
+      "perLatrineHigh": 10,
+      "investment": 0.5,
+      "buildCost": {
+        "wood": 2
+      },
+      "buildTicks": 15,
+      "siteRadius": 12
+    }
+  },
   "simulation": {
     "randomStreams": {
       "enabled": false
@@ -7442,6 +7470,7 @@
     "farm": "ƒ",
     "lodge": "λ",
     "granary": "Ħ",
+    "latrine": "ʘ",
     "mine": "╬",
     "ruins": "∩",
     "workshop": "╦",

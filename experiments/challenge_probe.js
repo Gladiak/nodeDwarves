@@ -412,7 +412,7 @@ function summarize(episode) {
     };
   }
   const laborShare = (f) => mean(half, (s) => (s.labor.adults ? f(s.labor) / s.labor.adults : 0));
-  const avoidable = ['starvation', 'raid', 'deepRaid', 'ruins', 'warriorLeague']
+  const avoidable = ['starvation', 'raid', 'deepRaid', 'ruins', 'warriorLeague', 'disease']
     .reduce((a, k) => a + Number(episode.deaths[k] || 0), 0);
   const pops = samples.map((s) => s.pop);
   // Mean population over the second half of the planned horizon on the sampling grid, 0 after an

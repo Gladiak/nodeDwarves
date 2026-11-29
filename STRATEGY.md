@@ -813,7 +813,7 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   - V0 Foundations (built 2026-11-29, E66; switches off until the v2 release: `simulation.randomStreams`,
     `consumption.fractionalPortions`, `structures.house.storage.prestoreBelowTarget` false, `simulation.mapLayers`).
     v2 release profile (flipped together at the release): the V0 switches above, `agriculture`, `canals`,
-    `herding`, `hunting`, `preservation`, `climate`, `trade.rareFood` enabled, `resources.terrainAllowed.food` = [`food`]
+    `herding`, `hunting`, `preservation`, `climate`, `health`, `trade.rareFood` enabled, `resources.terrainAllowed.food` = [`food`]
     (pastures belong to herds), plus the later components as they are built.
     (a) Per-subsystem random streams: `src/session_random.js` derives one deterministic stream per named
     subsystem (births, deaths, weather, climate, wildlife, raids, events, disease, jobs, ...) from the
@@ -885,7 +885,10 @@ families and age stages, castes with experience, techniques, outposts and ecolog
     0.6) with rare droughts and harsh winters; it scales harvests, herd growth, pasture and water
     yields. Short weather stays. At each new year the elders' omen (true next-year index plus noise)
     enters the observation and the Colony Report, so foresight is possible but imperfect.
-  - V7 Health and disease. The unused `dwarf.state.health` becomes real: hunger, thirst and cold lower
+  - V7 Health and disease (built 2026-11-29 behind `health.enabled`; healers are left to V9 castes, the
+    investment lever drives latrines; 2 seeds to 12k: 5-6 outbreaks, about 10% of the infected died,
+    40-57 disease deaths, large outbreaks in big colonies: a calibration item; `disease` joins the
+    avoidable deaths of the reward and the probe). The unused `dwarf.state.health` becomes real: hunger, thirst and cold lower
     it, food and rest restore it. Outbreaks start with a chance per season from crowding (dwarves per bed),
     sanitation deficit and hunger share, spread among housemates and neighbours, stop sick dwarves from
     working and kill the weakest (children, elders, the starving). Healers (a providers' or elders' duty)
