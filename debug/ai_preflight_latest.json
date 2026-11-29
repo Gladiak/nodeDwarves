@@ -1,30 +1,36 @@
 {
-  "startedAt": "2026-11-28T17:40:02.165Z",
-  "quick": true,
+  "startedAt": "2026-11-29T18:52:43.004Z",
+  "quick": false,
   "checks": [
     {
       "name": "config",
       "pass": true,
-      "seconds": 0.006,
+      "seconds": 0.013,
       "detail": "recipe v2-base, gate on 8k, guards rpp/latePop/extinctions/avoidable"
     },
     {
       "name": "incumbent",
       "pass": true,
-      "seconds": 0.015,
-      "detail": "9 heads, 81 features, 10 ticks per decision"
+      "seconds": 0,
+      "detail": "no champion yet: candidates are gated against the council"
     },
     {
       "name": "registry",
       "pass": true,
-      "seconds": 0.001,
-      "detail": "45 entries (45 lines)"
+      "seconds": 0.002,
+      "detail": "46 entries (46 lines)"
     },
     {
       "name": "trainer",
       "pass": true,
-      "seconds": 1.59,
-      "detail": "[test:trainer-v2] PASS episode_specs_pure guardrails zero_update_ratio(max=0.0e+00) train_serve_parity(max_diff=1.1e-07) policy_round_trip"
+      "seconds": 1.907,
+      "detail": "[test:trainer-v2] PASS episode_specs_pure guardrails zero_update_ratio(max=0.0e+00) train_serve_parity(max_diff=5.2e-08) policy_round_trip"
+    },
+    {
+      "name": "determinism",
+      "pass": true,
+      "seconds": 45.596,
+      "detail": "two micro trainings gave identical weights"
     }
   ],
   "pass": true
