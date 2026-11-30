@@ -184,7 +184,9 @@ function loopLines() {
   const lines = [`Training loop: ${status}${state.stopReason ? ` (${state.stopReason})` : ''}, session ${state.session}, `
     + `started ${when(state.startedAt)}, ${cycles.length} cycles, ${promoted} promoted`];
   lines.push(`  no-progress streak ${state.stale}/${state.patience}; budget ${state.hours} h per call`
-    + (state.current ? `; now: cycle ${state.current.cycle} (${state.current.kind}) since ${when(state.current.startedAt)}` : ''));
+    + (state.current ? `; now: cycle ${state.current.cycle} (${state.current.kind}) since ${when(state.current.startedAt)}`
+      + `${state.current.stage ? `, ${state.current.stage}` : ''}` : ''));
+  if (state.logFile) lines.push(`  full log: ${state.logFile}`);
   return lines;
 }
 

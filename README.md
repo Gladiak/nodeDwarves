@@ -167,7 +167,8 @@ npm run ai:train:recipe -- --out experiments/runs/my_run   # 🧪 recipe run, is
 npm run ai:scorecard -- --policy experiments/runs/my_run/p.json   # 📊 20k + 8k scorecard vs the council
 npm run ai:promote -- --policy experiments/runs/my_run/p.json     # 🏆 gate, then models/policy_best.json
 npm run ai:status      # 📒 champion, every judged candidate and why it passed or failed
-npm run ai:train       # 🌙 unattended loop: train, judge, promote, repeat (default 8 h budget)
+npm run ai:train:plan -- --hours 3   # 🗓️ which cycles fit in 3 hours (nothing is trained)
+npm run ai:train -- --hours 3        # 🌙 unattended loop for 3 hours: train, judge, promote, repeat
 npm run ai:rollback    # ⏪ restore the previous champion
 npm run ai:play
 ```
@@ -185,11 +186,19 @@ Guardrails 🚧 stop a training phase that is broken (runaway KL, a critic that 
 not learn, dying colonies, collapsed exploration, log-probabilities that do not read back) and write
 the reason to `guardrail_<phase>.json` in the run folder. Every verdict (pass, fail, promoted, stopped)
 is appended to `models/registry.jsonl`, and `npm run ai:status` explains it in plain words 📒.
-`npm run ai:train` runs the whole chain on its own: it alternates fresh runs and gentle continuations
-of the champion, promotes a candidate only when the gate passes (the old champion stays restorable with
-`npm run ai:rollback`), and stops at its time budget (`--hours`) or when several cycles in a row bring
-neither a promotion nor a closer miss (`--patience`). Stop it any time with Ctrl-C or `kill <pid>` (the
-running training stops too) and run it again with the same `--session` to resume.
+`npm run ai:train -- --hours 3` runs the whole chain on its own: it turns the hours you give it into a
+plan of cycles that fit ⏱️ (continuations of the champion, cycles focused on its weak scenarios, now and then
+a fresh run), promotes a candidate only when the gate passes (the old champion stays restorable with
+`npm run ai:rollback`), and stops when the next cycle would not fit or when several cycles in a row bring
+neither a promotion nor a closer miss (`--patience`). The console stays quiet 🤫: the plan, a health line
+at each stage and every 15 minutes (where the cycle is, whether training looks sound, time left) and one
+verdict per cycle, 🟢 green when a new champion is promoted and 🟠 orange when the champion stays. The full
+output goes to `train.log` in the session folder (`--verbose` streams it too). Stop it any time with Ctrl-C
+or `kill <pid>` (the running training stops too) and run it again with the same `--session` to resume.
+
+📘 The full training guide, with the daily routine, annotated console output, the theory and the best
+practices, is [TRAINING.md](TRAINING.md). Worker counts adapt to the chip by themselves 🖥️ (Apple M4 and M4 Pro
+measured).
 
 🧭 Where the simulation and the AI stand, what was measured and the step plan to improve both live in
 [STRATEGY.md](STRATEGY.md), together with the measurement tools in `experiments/`.
@@ -211,6 +220,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 ## Documentation 📚
 
 - [STRATEGY.md](STRATEGY.md): state of the art, evidence, measurement protocol and step plan.
+- [TRAINING.md](TRAINING.md): how to train the AI: routine, commands, reading the console, theory.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
 

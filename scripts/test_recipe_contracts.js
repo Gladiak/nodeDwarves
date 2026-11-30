@@ -26,6 +26,8 @@ const { createTestPolicyPayload } = require('./test_policy_fixture');
 const registry = require('./ai_registry');
 const champion = require('./ai_champion');
 const loop = require('./ai_train');
+const report = require('./ai_train_report');
+const hardware = require('./hardware');
 
 const passed = [];
 
@@ -55,6 +57,8 @@ function testRecipeRejectsMistakes() {
   assert.throws(() => applySets(recipeWith(), ['stableTermination=true']), /unknown recipe key/);
   assert.throws(() => validateRecipe(recipeWith(['policyLagBatches=-1'])), /policyLagBatches/);
   assert.throws(() => validateRecipe(recipeWith(['leverLogStdInit="wide"'])), /leverLogStdInit/);
+  assert.throws(() => validateRecipe(recipeWith(['workers="fast"'])), /workers/);
+  assert.throws(() => validateRecipe(recipeWith(['autoWorkers.efficiencyShare=2'])), /efficiencyShare/);
   validateRecipe(recipeWith(['leverLogStdInit=0']));
   for (const bad of ['scenarioFocus.strength=-1', 'scenarioFocus.games=0', 'scenarioFocus.seedBase=1.5', 'scenarioFocus.ticks=0']) {
     assert.throws(() => validateRecipe(recipeWith([bad])), /scenarioFocus/, `accepted ${bad}`);
@@ -409,8 +413,9 @@ function testTrainingConfigSurface() {
   const count = (value) => (value && typeof value === 'object' ? Object.values(value).reduce((sum, v) => sum + count(v), 0) : 1);
   const withoutFeatures = count(training) - training.trainer.featureNames.length;
   // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails), +10 for ai.training.loop (A3),
-  // +4 for the loop's cycle list and focus kind and +4 for recipe.scenarioFocus (A5).
-  assert(withoutFeatures <= 138, `ai.training grew to ${withoutFeatures} values besides the feature list`);
+  // +4 for the loop's cycle list and focus kind, +4 for recipe.scenarioFocus (A5), +8 for the loop's cycle
+  // estimates and console report (loop.estimate, loop.report, A7) and +6 for recipe.autoWorkers (A8).
+  assert(withoutFeatures <= 152, `ai.training grew to ${withoutFeatures} values besides the feature list`);
   assert.equal(baseConfig.ai.termination, undefined, 'ai.termination was removed with stable termination');
   assert(Array.isArray(baseConfig.scenarios) && baseConfig.scenarios.length > 0, 'top-level scenario catalog missing');
   const names = new Set(baseConfig.scenarios.map((entry) => entry.name));
@@ -691,14 +696,15 @@ function testTrainingLoop() {
   const protocol = loop.evaluationProtocol(baseConfig, [], 'council');
   const gateSettings = evaluationSettings(baseConfig);
   assert.equal(protocol.screenSeed, gateSettings.horizons.find((h) => h.name === gateSettings.gate.horizon).seedBase);
+  // A cycle starts only if its estimate ends within the budget.
   const state = { cycles: [{ kind: 'fresh', hours: 1 }], resumedWith: 0, stale: 0 };
-  assert.equal(loop.stopReason(state, settings, {}, 0, 'fresh'), null);
-  assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.5, 'fresh'), /time budget/);
-  // A kind with no cycle yet is estimated by the longest average of the others (the first call cycle always starts).
-  assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.5, 'focus'), /time budget/, 'an unknown kind started past the budget');
-  assert.equal(loop.stopReason({ ...state, cycles: [] }, settings, {}, settings.hours - 0.01, 'focus'), null);
-  assert.match(loop.stopReason({ ...state, stale: settings.patience }, settings, {}, 0, 'fresh'), /patience/);
-  assert.match(loop.stopReason(state, settings, { cycles: 1 }, 0, 'fresh'), /1 cycles done/);
+  assert.equal(loop.stopReason(state, settings, {}, 0, 1), null);
+  assert.equal(loop.stopReason(state, settings, {}, settings.hours - 1, 1), null, 'a cycle that ends exactly at the budget must start');
+  assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.5, 1), /time budget/);
+  assert.match(loop.stopReason({ ...state, stale: settings.patience }, settings, {}, 0, 0), /patience/);
+  assert.match(loop.stopReason(state, settings, { cycles: 1 }, 0, 0), /1 cycles done/);
+  assert.equal(loop.measuredPace([{ trainingSeconds: 100, episodes: 10 }, { trainingSeconds: 300, episodes: 30 }, { hours: 1 }]), 10);
+  assert.equal(loop.measuredPace([]), null);
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-loop-'));
   try {
     const target = path.join(directory, 'models', 'policy_best.json');
@@ -722,12 +728,111 @@ function testTrainingLoop() {
     const dry = spawnSync(process.execPath, [path.join(__dirname, 'ai_train.js'), '--dry-run', '--cycles', '2', '--session', path.join(directory, 's'),
       '--models', path.dirname(target), '--registry', file], { encoding: 'utf8' });
     assert.equal(dry.status, 0, dry.stderr);
-    assert.match(dry.stdout, /cycle 1 fresh rep 101/);
+    assert.match(dry.stdout, /cycle 1 fresh ~.*trains from scratch.*\(rep 101\)/);
+    const short = spawnSync(process.execPath, [path.join(__dirname, 'ai_train.js'), '--dry-run', '0.1', '--session', path.join(directory, 's'),
+      '--models', path.dirname(target), '--registry', file], { encoding: 'utf8' });
+    assert.match(short.stdout, /not enough for one cycle/, 'a budget below one cycle must plan none');
     assert.ok(!fs.existsSync(path.join(directory, 's', 'loop.json')), 'a dry run must not write loop state');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
   passed.push('training_loop');
+}
+
+// The loop's console report (scripts/ai_train_report.js): the budget plan, the health verdict of a
+// trainer log window, the coloured verdicts (colour only on a terminal) and the stage of a run folder.
+function testTrainReport() {
+  assert.equal(report.duration(0), 'under 1 min');
+  assert.equal(report.duration(0.5), '30 min');
+  assert.equal(report.duration(1.6), '1 h 36 min');
+  assert.equal(report.duration(2), '2 h');
+  const estimate = { secondsPerEpisode: 4, evaluationHours: 0.5, focusHours: 0.25, bankHours: 1 };
+  assert.equal(report.cycleHours(estimate, { episodes: 900 }), 1.5);
+  assert.equal(report.cycleHours(estimate, { episodes: 900, secondsPerEpisode: 8, focus: true, bank: true }), 3.75, 'pace, focus and bank');
+  const kinds = ['continue', 'focus', 'fresh'];
+  const plan = report.planCycles({ hours: 3, firstCycle: 1, kindOf: (n) => kinds[(n - 1) % 3],
+    estimateFor: (kind) => ({ continue: 1, focus: 1.5, fresh: 3 }[kind]) });
+  assert.deepEqual(plan.map((p) => p.kind), ['continue', 'focus'], 'the plan must keep the loop order and stop at the first cycle that does not fit');
+  assert.equal(report.planCycles({ hours: 0.5, firstCycle: 4, kindOf: () => 'continue', estimateFor: () => 1 }).length, 0);
+  assert.equal(report.planCycles({ hours: 10, firstCycle: 1, kindOf: () => 'continue', estimateFor: () => ({ hours: 1, buildsBank: true }), maxCycles: 2 })
+    .map((p) => `${p.cycle}:${p.buildsBank}`).join(','), '1:true,2:true');
+  const watch = { kl: 0.05, valueFit: 0.5, colonyLoss: 0.25 };
+  const window = { episode: 300, approx_kl: 0.02, explained_variance: 0.9, extinction_share: 0 };
+  assert.equal(report.trainingHealth(window, watch, 240).level, 'ok');
+  assert.equal(report.trainingHealth(null, watch, 240).level, 'ok');
+  assert.match(report.trainingHealth({ ...window, approx_kl: 0.08 }, watch, 240).notes.join(), /large policy updates/);
+  assert.match(report.trainingHealth({ ...window, explained_variance: 0.1 }, watch, 240).notes.join(), /critic/);
+  assert.equal(report.trainingHealth({ ...window, episode: 100, explained_variance: 0.1 }, watch, 240).level, 'ok', 'value fit is judged only after evAfterEpisodes');
+  assert.match(report.trainingHealth({ ...window, extinction_share: 0.5 }, watch, 240).notes.join(), /colonies lost/);
+  assert.ok(!report.colorsEnabled({ isTTY: false }, {}), 'no colour outside a terminal');
+  assert.ok(!report.colorsEnabled({ isTTY: true }, { NO_COLOR: '1' }), 'NO_COLOR must turn colours off');
+  assert.ok(report.colorsEnabled({ isTTY: true }, {}));
+  const vs = (rpp) => ({ rpp: { mean: rpp }, latePop: { mean: 3 }, avoidable: { mean: -2 } });
+  const entry = { against: 'models/policy_best.json', rule: { horizon: '20k' }, horizons: { '20k': { vsAgainst: vs(0.01) } } };
+  const explain = () => ['because'];
+  const now = new Date(2026, 0, 1, 9, 5);
+  const promoted = report.verdictLines({ now, record: { cycle: 2, kind: 'focus', hours: 1.5, verdict: 'promoted' }, entry, explain,
+    championName: 'run/c02' }, true);
+  assert.ok(promoted[0].includes('\x1b[32m') && /PROMOTED/.test(promoted[0]) && /run\/c02 is the new champion/.test(promoted[0]), 'promotion must be green');
+  const failed = report.verdictLines({ now, record: { cycle: 1, kind: 'continue', hours: 1, verdict: 'fail' }, entry, explain }, true);
+  assert.ok(failed[0].includes('\x1b[38;5;208m') && /NOT PROMOTED/.test(failed[0]), 'a failed candidate must be orange');
+  assert.ok(failed.some((l) => /reward per tick \+0\.0100/.test(l)) && failed.at(-1).trim() === 'because');
+  const plain = report.verdictLines({ now, record: { cycle: 1, kind: 'continue', hours: 1, verdict: 'fail' }, entry, explain }, false);
+  assert.ok(!plain.join('').includes('\x1b'), 'no escape codes without colour');
+  const stopped = report.verdictLines({ now, record: { cycle: 3, kind: 'fresh', hours: 0.2, verdict: 'stopped', rule: 'kl_drift', reasons: ['why'] } }, false);
+  assert.match(stopped[0], /STOPPED.*kl_drift/);
+  const line = report.healthLine({ now, cycle: 1, planned: 2, kind: 'continue', health: report.trainingHealth(window, watch, 240),
+    stage: { name: 'training', phase: 'foundation', done: 120, total: 480 }, cycleLeft: 0.5, budgetLeft: 2 }, false);
+  assert.equal(line, '[09:05] cycle 1/2 continue | training foundation 25% (120/480 episodes) | health OK (update size 0.020, value fit 0.90, '
+    + 'colonies lost 0%) | cycle ~30 min left, budget 2 h left');
+  // Stage of a run folder: bank lines, then the live metrics of the current phase.
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-stage-'));
+  try {
+    assert.equal(loop.trainingStage(directory, { building: true, done: 3, total: 48 }, true).name, 'bank');
+    assert.equal(loop.trainingStage(directory, { building: false }, true).name, 'focus');
+    fs.writeFileSync(path.join(directory, 'recipe.json'), JSON.stringify({ recipe: { phases: [{ name: 'foundation', episodes: 480 }, { name: 'finetune', episodes: 50 }] } }));
+    assert.deepEqual(loop.trainingStage(directory, {}, false), { name: 'training', phase: 'foundation', done: 0, total: 480, record: null, later: 50 });
+    fs.writeFileSync(path.join(directory, 'metrics_foundation.jsonl'), `${JSON.stringify({ episode: 10 })}\n${JSON.stringify({ episode: 20 })}\n`);
+    assert.equal(loop.trainingStage(directory, {}, false).done, 20);
+    fs.writeFileSync(path.join(directory, 'metrics_finetune.jsonl'), `${JSON.stringify({ episode: 10 })}\n`);
+    const finetune = loop.trainingStage(directory, {}, false);
+    assert.deepEqual([finetune.phase, finetune.done, finetune.later], ['finetune', 10, 0]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('train_report');
+}
+
+// Hardware auto-sensing (scripts/hardware.js, A8): worker counts per chip, fixed counts kept, memory and
+// max caps, and a run folder whose frozen recipe holds this machine's training count (the trainer reads a number).
+function testHardware() {
+  const settings = baseConfig.ai.training.recipe.autoWorkers;
+  const chip = (performanceCores, efficiencyCores, memoryGB) => ({ chip: 'test', performanceCores, efficiencyCores, memoryGB });
+  assert.deepEqual(hardware.autoWorkers(chip(4, 6, 16), settings), { training: 6, evaluation: 7 }, 'M4');
+  assert.deepEqual(hardware.autoWorkers(chip(8, 4, 24), settings), { training: 9, evaluation: 10 }, 'M4 Pro 12-core');
+  assert.deepEqual(hardware.autoWorkers(chip(10, 4, 48), settings), { training: 11, evaluation: 12 }, 'M4 Pro 14-core');
+  assert.equal(hardware.autoWorkers(chip(10, 4, 8), settings).evaluation, 4, 'memory must cap the count');
+  assert.equal(hardware.autoWorkers(chip(64, 0, 512), settings).training, settings.max, 'max must cap the count');
+  assert.equal(hardware.autoWorkers(chip(1, 0, 2), settings).training, 1, 'at least one worker');
+  assert.equal(hardware.resolveWorkers(5, 'training', settings), 5, 'a fixed count is kept');
+  assert.equal(hardware.resolveWorkers('auto', 'evaluation', settings, chip(8, 4, 24)), 10);
+  assert.throws(() => hardware.resolveWorkers('many', 'training', settings), /positive integer or "auto"/);
+  assert.throws(() => hardware.resolveWorkers('auto', 'bank', settings, chip(8, 4, 24)), /purpose/);
+  assert.throws(() => hardware.validateAutoWorkers({ ...settings, max: 0 }), /max/);
+  const profile = hardware.detectHardware();
+  assert.ok(profile.performanceCores >= 1 && profile.memoryGB > 0, 'chip detection');
+  assert.match(hardware.describe(baseConfig.ai.training.recipe), /training workers, \d+ evaluation workers \(auto\)/);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-hw-'));
+  try {
+    const out = path.join(directory, 'run');
+    const dry = spawnSync(process.execPath, [path.join(__dirname, 'train_recipe.js'), '--out', out, '--dry-run', '--phases', 'finetune'], { encoding: 'utf8' });
+    assert.equal(dry.status, 0, dry.stderr);
+    const frozen = JSON.parse(fs.readFileSync(path.join(out, 'recipe.json'), 'utf8')).recipe.workers;
+    assert.equal(frozen, hardware.recipeWorkers(baseConfig.ai.training.recipe).training, 'the run folder must freeze this machine\'s training count');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('hardware');
 }
 
 // The scorecard refuses policies without a cadence, is deterministic, caches by player content and
@@ -891,6 +996,8 @@ async function testScorecard() {
   testTrainingConfigSurface();
   testEvaluationSettingsAndGate();
   testTrainingLoop();
+  testTrainReport();
+  testHardware();
   await testScorecard();
   console.log(`[test:recipe] PASS ${passed.join(' ')}`);
 })().catch((error) => {

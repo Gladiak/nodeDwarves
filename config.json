@@ -2231,6 +2231,20 @@
         "hours": 8,
         "patience": 4,
         "repBase": 100,
+        "estimate": {
+          "secondsPerEpisode": 4.8,
+          "evaluationHours": 0.4,
+          "focusHours": 0.4,
+          "bankHours": 0.5
+        },
+        "report": {
+          "everyMinutes": 15,
+          "watch": {
+            "kl": 0.05,
+            "valueFit": 0.5,
+            "colonyLoss": 0.25
+          }
+        },
         "sets": {
           "fresh": {},
           "continue": {
@@ -2254,7 +2268,15 @@
         "name": "v2-base",
         "stepTicks": 10,
         "gamma": 0.9995,
-        "workers": 7,
+        "workers": "auto",
+        "autoWorkers": {
+          "efficiencyShare": 0.5,
+          "trainingReserve": 1,
+          "evaluationReserve": 0,
+          "memoryPerWorkerGB": 1,
+          "systemMemoryGB": 4,
+          "max": 16
+        },
         "seedBase": 7000,
         "leverNoiseHold": 280,
         "leverLogStdInit": 0,

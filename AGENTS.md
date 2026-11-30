@@ -16,9 +16,11 @@ This file defines how to implement new features in a consistent, stable way.
 - Validate every substantial change with dedicated short-run and long-run checks, and include explicit model non-regression tests before considering the change complete.
 - Prefer reliability over speed: there is no rush to finish runs quickly when quality evidence is still missing.
 - When implementation details are unclear, ask for clarifications before coding changes.
-- The repository keeps exactly three Markdown files: `README.md` (product overview, quick start,
-  controls, essential commands; technical but playful, with emojis), `AGENTS.md` (these rules) and
-  `STRATEGY.md` (state of the art, evidence, measurement protocol, step plan and decision log).
+- The repository keeps exactly four Markdown files: `README.md` (product overview, quick start,
+  controls, essential commands; technical but playful, with emojis), `AGENTS.md` (these rules),
+  `STRATEGY.md` (state of the art, evidence, measurement protocol, step plan and decision log) and
+  `TRAINING.md` (the training guide: routine, commands, console output and how to read it, hardware,
+  theory and best practices; keep it aligned with `ai:train`'s output and the `ai.training` settings).
   Do not add other Markdown files, manuals, workbooks or completion reports; scripts write JSON reports.
 - Every simulation, reward, action/observation or training-recipe change is measured with the
   `STRATEGY.md` protocol and recorded there (evidence row + decision log) in the same change set.
@@ -40,6 +42,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `README.md`: product overview, quick start, controls and essential commands.
 - `AGENTS.md`: contributor and agent guidelines.
 - `STRATEGY.md`: state of the art, evidence, measurement protocol, step plan and decision log.
+- `TRAINING.md`: training guide: routine, npm commands, annotated console output, hardware auto-sensing, theory and best practices.
 - `scripts/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
 - `scripts/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
 - `scripts/test_legend_panel.js`: complete surface/deep symbol visibility, responsive pagination, color bounds and real arrow-dispatch contracts (included in `npm test`).
@@ -165,7 +168,9 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/export_map.js`: CLI map export pipeline (PNG + SVG).
 - `scripts/build_snapshot_bank.js`: mid-game snapshot bank for training starts (STRATEGY.md S4d): plays games through `ai_server.js` (council or a policy; `--plan gate`, the default of `ai.training.recipe.snapshotBank.plan` since E83, plays the gate horizon's games at full difficulty with the endgame on, `--plan training` randomized training resets; with `--scenarios` game g plays scenario g mod n, recorded in the manifest) and saves gzip states at fixed ticks.
 - `scripts/ai_registry.js`: candidate registry (STRATEGY.md step A): official gated verdicts from `scripts/scorecard.js` and `experiments/replicates.js` and live-guardrail stops from `scripts/train_recipe.js` appended to `models/registry.jsonl`; `--backfill` records past replicate scorecards.
-- `scripts/ai_train.js`: autonomous training loop (STRATEGY.md step A3, `npm run ai:train`): alternating fresh and continuation cycles from `ai.training.loop`, staged gate against the champion, automatic promotion with the champion archived, time budget and patience stop, resumable state in `<session>/loop.json` and `debug/ai_train_latest.json`.
+- `scripts/ai_train.js`: autonomous training loop (STRATEGY.md step A3, `npm run ai:train -- --hours <h>`): alternating fresh and continuation cycles from `ai.training.loop`, the hour budget sized into a cycle plan from `ai.training.loop.estimate` (cached snapshot banks known in advance, measured pace once a cycle ran; `--dry-run` shows the plan), staged gate against the champion, automatic promotion with the champion archived, patience stop, a short console report (health lines and coloured verdicts) with the full output in `<session>/train.log`, resumable state in `<session>/loop.json` and `debug/ai_train_latest.json`.
+- `scripts/hardware.js`: hardware auto-sensing (STRATEGY.md A8): chip, performance/efficiency cores and memory (macOS `sysctl hw.perflevel0/1`), and the training and evaluation worker counts of `"workers": "auto"` from `ai.training.recipe.autoWorkers` (speed only, never results); used by `train_recipe.js`, `scorecard.js` and `ai_train.js`.
+- `scripts/ai_train_report.js`: console report helpers of the loop: cycle estimates and budget plan, training health of the trainer's latest log window against `ai.training.loop.report.watch`, health line and green/orange verdict lines (colour only on a terminal, never with `NO_COLOR`).
 - `scripts/ai_champion.js`: champion archive (`models/history/`, git-ignored) filled before every promotion and `npm run ai:rollback`.
 - `scripts/ai_status.js`: read-only plain-language training status (`npm run ai:status`): champion and its latest numbers, last preflight, last loop, every candidate with its verdict and reasons, progress since the last promotion.
 - `scripts/ai_preflight.js`: preflight before training (STRATEGY.md step A, `npm run ai:preflight`): config, champion, registry, trainer tests (parity, zero-update ratio, guardrails) and a two-run determinism check; report in `debug/ai_preflight_latest.json`.
