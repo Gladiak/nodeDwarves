@@ -223,6 +223,17 @@ function bankSourcesDigest() {
   return bankSourceHash;
 }
 
+// Cache key and folder of the bank a run needs (game config and code, plan, shape, start policy, scenarios).
+function bankLocation(recipe, bankConfig, fromPolicy, scenarios = null) {
+  const settings = recipe.snapshotBank;
+  const policyHash = fromPolicy ? sha256(fs.readFileSync(fromPolicy)) : null;
+  const share = fromPolicy ? settings.policyShare : 0;
+  const shape = { config: bankKeyConfig(bankConfig), sources: bankSourcesDigest(), plan: settings.plan, games: settings.games,
+    ticks: settings.ticks, policyHash, share };
+  const key = sha256(JSON.stringify(scenarios ? { ...shape, scenarios } : shape)).slice(0, 16);
+  return { key, dir: path.resolve(ROOT, settings.dir, key), share };
+}
+
 // Reuse or build the snapshot bank. The cache key is the game config (bankKeyConfig), the game code
 // (bankSourcesDigest), the bank shape and the start policy: a chained run (--from) rebuilds the bank with that policy playing `policyShare`
 // of the games, so training also sees the late-game states the current policy produces itself.
@@ -231,11 +242,7 @@ function bankSourcesDigest() {
 function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryRun, scenarios = null) {
   const settings = recipe.snapshotBank;
   const plan = settings.plan;
-  const policyHash = fromPolicy ? sha256(fs.readFileSync(fromPolicy)) : null;
-  const share = fromPolicy ? settings.policyShare : 0;
-  const shape = { config: bankKeyConfig(bankConfig), sources: bankSourcesDigest(), plan, games: settings.games, ticks: settings.ticks, policyHash, share };
-  const key = sha256(JSON.stringify(scenarios ? { ...shape, scenarios } : shape)).slice(0, 16);
-  const dir = path.resolve(ROOT, settings.dir, key);
+  const { dir, share } = bankLocation(recipe, bankConfig, fromPolicy, scenarios);
   if (fs.existsSync(path.join(dir, "manifest.json")) || dryRun) return dir;
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`[recipe] building snapshot bank ${path.relative(ROOT, dir)} (${plan} plan, ${settings.games} games, policy share ${share}`
@@ -361,7 +368,15 @@ async function main() {
       ? writeGateBankConfig(phaseFiles[first].payload, selected[first].phase, options.out) : { config: phaseFiles[first].config, payload: phaseFiles[first].payload };
     bank = options.bank
       || ensureSnapshotBank(recipe, bankFile.config, bankFile.payload, options.from, options.dryRun, bankScenarios);
-    if (options.bank) checkReusedBank(options.bank, selected[first].phase);
+    if (options.bank) {
+      checkReusedBank(options.bank, selected[first].phase);
+      // A bank given by hand must be the very bank this run would build (E83): its folder name is its cache key.
+      const expected = bankLocation(recipe, bankFile.payload, options.from, bankScenarios).key;
+      if (path.basename(path.resolve(options.bank)) !== expected) {
+        throw new Error(`--bank ${options.bank} is not the bank of this run (expected key ${expected}: game config, code, plan, `
+          + "shape, start policy or scenarios differ); drop --bank to build or reuse the matching one");
+      }
+    }
   }
   // --bank-only builds (or finds) the cached snapshot bank ahead of a run and stops there.
   if (options.bankOnly) {

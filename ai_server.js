@@ -205,6 +205,7 @@ rl.on('line', (line) => {
       difficulty: payload.difficulty,
       randomize: payload.randomize,
       scenario: payload.scenario,
+      mapSize: payload.mapSize,
     });
     applyEpisodeTickLimit(payload.tickLimit);
     configureTransport(payload.transport, activeConfig);
@@ -253,6 +254,13 @@ function buildRuntimeForConfig(config) {
 function resetState(options = {}) {
   const scenario = buildScenarioConfig(baseConfig, options);
   activeConfig = scenario.config;
+  // Optional fixed terminal size ({ width, height }): the scorecard's standard game plays at
+  // `ai.evaluation.standardSize`, and a gate bank's standard games match it (E83).
+  const size = options.mapSize;
+  if (size && Number.isInteger(size.width) && Number.isInteger(size.height)) {
+    if (activeConfig === baseConfig) activeConfig = JSON.parse(JSON.stringify(baseConfig));
+    activeConfig.display = { ...(activeConfig.display || {}), autoSize: false, width: size.width, height: size.height };
+  }
   scenarioMeta = scenario.meta;
   runtime = buildRuntimeForConfig(activeConfig);
   state = createInitialState(activeConfig, runtime);

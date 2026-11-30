@@ -87,6 +87,12 @@ function mergeDeep(target, source) {
 }
 
 // Mirror of ai_server buildScenarioConfig for eval resets (randomize false, difficulty 1).
+// Terminal size of the standard game in evaluations (default 120 x 40).
+function standardSize(config) {
+  const size = (config && config.ai && config.ai.evaluation && config.ai.evaluation.standardSize) || {};
+  return { width: Number.isInteger(size.width) ? size.width : 120, height: Number.isInteger(size.height) ? size.height : 40 };
+}
+
 function buildEvalConfig(base, scenarioName) {
   const config = JSON.parse(JSON.stringify(base));
   const training = (base.ai && base.ai.training) || {};
@@ -278,8 +284,10 @@ function runEpisode(task, options) {
       config.display = config.display || {};
       config.display.terrain = { ...(config.display.terrain || {}), seed: task.seed };
       applySets(config, options.set);
-      const display = { ...config.display, autoSize: false, width: 120, height: 40 };
-      runtime = buildRuntime(display, { columns: 120, rows: 40 });
+      // The standard game's terminal size (`ai.evaluation.standardSize`, shared with gate banks, E83).
+      const size = standardSize(base);
+      const display = { ...config.display, autoSize: false, width: size.width, height: size.height };
+      runtime = buildRuntime(display, { columns: size.width, rows: size.height });
     } else {
       config = buildEvalConfig(base, task.scenario);
       applySets(config, options.set);
@@ -542,7 +550,7 @@ async function main() {
 }
 
 // Episode runner shared with scripts/scorecard.js (the single evaluator, STRATEGY.md T3).
-module.exports = { buildTasks, runPool, summarize };
+module.exports = { buildTasks, runPool, summarize, standardSize };
 
 if (isMainThread) {
   if (require.main === module) main().catch((error) => { console.error(error); process.exit(1); });

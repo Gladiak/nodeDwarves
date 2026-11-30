@@ -80,7 +80,7 @@ async function playGame(server, options, gameIndex, manifest) {
   const scenario = options.scenarios.length ? options.scenarios[gameIndex % options.scenarios.length] : null;
   let request;
   if (!gate) request = { cmd: 'reset', seed, training: true, difficulty, ...(scenario ? { scenario } : {}) };
-  else if (scenario === 'standard') request = { cmd: 'reset', seed, training: false, difficulty };
+  else if (scenario === 'standard') request = { cmd: 'reset', seed, training: false, difficulty, mapSize: options.standardSize };
   else request = { cmd: 'reset', seed, training: true, eval: true, randomize: false, difficulty, scenario };
   const reset = await server.send(request);
   if (reset.error) throw new Error(`reset failed: ${reset.error}`);
@@ -103,6 +103,8 @@ async function playGame(server, options, gameIndex, manifest) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  // The scorecard's standard-game size, read from the game config (gate banks, E83).
+  options.standardSize = require(path.join(ROOT, 'experiments', 'challenge_probe.js')).standardSize(JSON.parse(fs.readFileSync(path.resolve(options.config), 'utf8')));
   fs.mkdirSync(options.out, { recursive: true });
   const manifest = [];
   let next = 0;

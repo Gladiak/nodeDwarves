@@ -2435,6 +2435,10 @@
     "evaluation": {
       "councilStepTicks": 10,
       "rewardEveryTicks": 10,
+      "standardSize": {
+        "width": 120,
+        "height": 40
+      },
       "cacheDir": ".cache/scorecard",
       "staged": true,
       "earlyStopZ": -1,

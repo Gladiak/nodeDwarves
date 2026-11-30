@@ -270,6 +270,18 @@ function testGateBank() {
     assert.equal(payload.ai.training.evalOverrides.endgame.enabled, true);
     assert.equal(payload.ai.maxTicks, phase.episodeTicks);
     assert.equal(phaseConfig.ai.training.configOverrides.endgame.enabled, false, 'fresh training starts keep the endgame off');
+    // Standard bank games share the scorecard's standard-game size.
+    assert.deepEqual(probe.standardSize(baseConfig), baseConfig.ai.evaluation.standardSize);
+    // A bank given by hand must be this run's bank (E83): a folder with a matching episode length but another key is refused.
+    const zlib = require('zlib');
+    const v8 = require('v8');
+    const stale = path.join(directory, 'stalebank');
+    fs.mkdirSync(stale);
+    fs.writeFileSync(path.join(stale, 'snap_g000_t2000.v8.gz'), zlib.gzipSync(v8.serialize({ version: 1, config: phaseConfig, state: {} })));
+    const run = spawnSync(process.execPath, [path.join(__dirname, 'train_recipe.js'), '--out', path.join(directory, 'run'), '--dry-run', '--bank', stale],
+      { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+    assert.notEqual(run.status, 0, 'a stale --bank was accepted');
+    assert.match(run.stderr + run.stdout, /is not the bank of this run/);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
