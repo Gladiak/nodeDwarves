@@ -10,7 +10,7 @@ const { loadConfig } = require('./src/config');
 const { buildRuntime } = require('./src/runtime');
 const { createInitialState } = require('./src/state');
 const { stepState } = require('./src/simulation');
-const { buildObservation: buildAiObservation, getObservationNodeRatio, STRATEGIC_FEATURE_NAMES } = require('./src/ai/observation');
+const { buildObservation: buildAiObservation, getObservationNodeRatio, getObservedStockRatios, STRATEGIC_FEATURE_NAMES } = require('./src/ai/observation');
 const {
   OBSERVATION_LAYOUT_FACTORED,
   buildObservationPlan,
@@ -1617,27 +1617,11 @@ function compactSeasonFeatures(season) {
 
 // Function: computeMetrics.
 function computeMetrics(state, config) {
-  const targets = (config.resources && config.resources.targets) || {};
-  const ratios = {};
-  let ratioSum = 0;
-  let ratioCount = 0;
-  let minRatio = 1;
-
-  for (const [resource, targetValue] of Object.entries(targets)) {
-    const target = Number(targetValue || 0);
-    if (target <= 0) {
-      continue;
-    }
-    const current = Number(state.stockpile[resource] || 0);
-    const ratio = clamp(current / target, 0, 1);
-    ratios[resource] = ratio;
-    ratioSum += ratio;
-    ratioCount += 1;
-    minRatio = Math.min(minRatio, ratio);
-  }
-
-  const stockpileAvg = ratioCount > 0 ? ratioSum / ratioCount : 1;
-  const stockpileMin = ratioCount > 0 ? minRatio : 1;
+  // The same stock ratios in-game inference observes (population-scaled targets, provisions as food, E82).
+  const ratios = getObservedStockRatios(state, config);
+  const ratioValues = Object.values(ratios);
+  const stockpileAvg = ratioValues.length > 0 ? ratioValues.reduce((sum, value) => sum + value, 0) / ratioValues.length : 1;
+  const stockpileMin = ratioValues.length > 0 ? Math.min(...ratioValues) : 1;
 
   const population = countLifeStages(state.dwarves);
   const needsAvg = averageNeeds(state.dwarves);

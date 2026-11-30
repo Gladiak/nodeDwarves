@@ -68,20 +68,29 @@ function buildStrategicObservation(state, config) {
   };
 }
 
-// Build a full observation object from the current state.
-function buildObservation(state, config) {
+// Stock in store against its target, in [0, 1], per resource: the population-scaled target
+// (getStockpileTarget) and, with preservation on, provisions counted as food. Shared by in-game inference
+// and ai_server.js so training and play observe the same shortages (STRATEGY.md E82).
+function getObservedStockRatios(state, config) {
   const targets = (config.resources && (config.resources.targets || config.resources.stockpile)) || {};
-  const stockpileRatio = {};
-
-  for (const [resource, targetValue] of Object.entries(targets)) {
+  const stockpile = (state && state.stockpile) || {};
+  const provisionsAsFood = Boolean(config.preservation && config.preservation.enabled === true);
+  const ratios = {};
+  for (const resource of Object.keys(targets)) {
     const target = getStockpileTarget(state, config, resource, targets);
     if (target <= 0) {
       continue;
     }
-    const current = Number(state.stockpile[resource] || 0)
-      + (resource === 'food' && config.preservation && config.preservation.enabled === true ? Number(state.stockpile.provisions || 0) : 0);
-    stockpileRatio[resource] = clamp(current / target, 0, 1);
+    const current = Number(stockpile[resource] || 0)
+      + (resource === 'food' && provisionsAsFood ? Number(stockpile.provisions || 0) : 0);
+    ratios[resource] = clamp(current / target, 0, 1);
   }
+  return ratios;
+}
+
+// Build a full observation object from the current state.
+function buildObservation(state, config) {
+  const stockpileRatio = getObservedStockRatios(state, config);
 
   const housingStats = getHousingStats(state, config);
   const raidObservation = getRaidObservation(state, config, housingStats);
@@ -1252,5 +1261,5 @@ function getObservationNodeRatio(state, config) {
   return ratios;
 }
 
-module.exports = { buildObservation, buildFeatures, getObservationNodeRatio, buildStrategicObservation,
+module.exports = { buildObservation, buildFeatures, getObservationNodeRatio, getObservedStockRatios, buildStrategicObservation,
   STRATEGIC_FEATURE_NAMES };

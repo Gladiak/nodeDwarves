@@ -116,6 +116,65 @@ function testTrainerNumericsAndInference() {
   passed.push(result.stdout.trim().replace('[test:trainer-v2] PASS ', 'trainer_v2:'));
 }
 
+// Train/serve observation parity on the full vector (E82): the same states, saved as snapshots, through
+// ai_server.js (what the trainer sees) and through in-game inference (policyForward), must give identical
+// raw vectors. The Python parity check feeds both sides the JS vector, so only this check sees a feature
+// computed differently by the server. One state carries provisions, the case E82 found.
+function testFullObservationParity() {
+  const v8 = require('v8');
+  const zlib = require('zlib');
+  const { loadConfig } = require('../src/config');
+  const { createInitialState } = require('../src/state');
+  const { stepState } = require('../src/simulation');
+  const { policyForward } = require('../src/ai/policy');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-parity-'));
+  const previousRandom = Math.random;
+  try {
+    const config = loadConfig(path.join(__dirname, '..', 'config.json'));
+    config.display = { ...config.display, autoSize: false, width: 120, height: 40, terrain: { ...config.display.terrain, seed: 202 } };
+    const payload = createTestPolicyPayload(config);
+    payload.observedResources = payload.resources.filter((id) => !id.startsWith('lever_'));
+    const policyFile = path.join(directory, 'policy.json');
+    fs.writeFileSync(policyFile, JSON.stringify(payload));
+    const policy = loadPolicy(policyFile);
+    let seed = 7;
+    Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+    const state = createInitialState(config, runtime);
+    const expected = [];
+    const commands = [];
+    const save = (name) => {
+      const file = path.join(directory, `${name}.v8.gz`);
+      fs.writeFileSync(file, zlib.gzipSync(v8.serialize({ version: 1, config, scenarioMeta: null, state })));
+      expected.push({ name, vector: policyForward(state, config, policy).rawInput });
+      commands.push(JSON.stringify({ cmd: 'reset', seed: 1, snapshot: file, transport: { mode: 'compact', resources: payload.resources,
+        observedResources: payload.observedResources, featureNames: payload.featureNames, observationLayout: 'factored' } }));
+    };
+    for (let tick = 1; tick <= 3000; tick += 1) {
+      stepState(state, config, runtime, null);
+      if (tick % 500 === 0) save(`tick${tick}`);
+    }
+    Math.random = previousRandom;
+    state.stockpile.provisions = Number(state.stockpile.food || 0) * 3 + 50;
+    save('provisions');
+    commands.push(JSON.stringify({ cmd: 'close' }));
+    const server = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai_server.js'), '--config', path.join(__dirname, '..', 'config.json')],
+      { cwd: path.join(__dirname, '..'), input: `${commands.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+    const vectors = server.stdout.trim().split('\n').map((line) => JSON.parse(line)).filter((response) => response.obsVector);
+    assert.equal(vectors.length, expected.length, `ai_server answered ${vectors.length} of ${expected.length} resets: ${server.stderr}`);
+    expected.forEach(({ name, vector }, index) => {
+      const served = vectors[index].obsVector;
+      assert.equal(served.length, vector.length, `${name}: vector sizes differ`);
+      served.forEach((value, k) => assert.ok(Math.abs(value - vector[k]) < 1e-12,
+        `${name}: observation ${k} is ${value} in training and ${vector[k]} in play`));
+    });
+  } finally {
+    Math.random = previousRandom;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('full_observation_parity');
+}
+
 function testPhaseConfig() {
   const recipe = validateRecipe(recipeWith());
   const phase = recipe.phases[0];
@@ -651,6 +710,7 @@ async function testScorecard() {
   testTrainerReadsOnlyTheRunFolder();
   testContinueWithoutTrainerState();
   testTrainerNumericsAndInference();
+  testFullObservationParity();
   testPhaseConfig();
   testPolicyCadence();
   testTrainingConfigSurface();
