@@ -398,11 +398,15 @@ function testEvaluationSettingsAndGate() {
   assert.equal(settings.rotateScreen, true, 'the fixed games must rotate with the champion');
   // Official = every setting that changes the games or the verdict (rotation, council cadence, eval scenarios too).
   const digest = registry.settingsDigest(settings);
-  for (const changed of ['rotateScreen=false', 'councilStepTicks=1', 'scenarios=["baseline","full_sim"]']) {
+  for (const changed of ['rotateScreen=false', 'councilStepTicks=1', 'rewardEveryTicks=5', 'scenarios=["baseline","full_sim"]']) {
     const other = evaluationSettings(baseConfig, changed.startsWith('scenarios') ? [changed, 'tiers={"hard":["baseline","full_sim"]}',
       'horizons.1.scenarios=["standard","full_sim"]'] : [changed]);
     assert.notEqual(registry.settingsDigest(other), digest, `${changed} still counts as an official evaluation`);
   }
+  // A different score grid set on the command line never reads games cached on the official grid (E83).
+  const configText = cacheConfigText(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+  assert.notEqual(cacheKey('default', settings.horizons[0], evaluationSettings(baseConfig, ['rewardEveryTicks=5']), configText),
+    cacheKey('default', settings.horizons[0], settings, configText), 'a --set score grid reused the official cache');
   assert.equal(registry.settingsDigest(evaluationSettings(baseConfig, ['staged=false', 'cacheDir="x"', 'earlyStopZ=-3'])), digest,
     'verdict-neutral settings changed the official digest');
   const tierNames = Object.values(settings.tiers).flat();

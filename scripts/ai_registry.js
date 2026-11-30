@@ -39,11 +39,11 @@ function playerSha(file) {
 }
 
 // Digest of the settings that decide which games are played and how they are judged: horizons, gate rule,
-// eval-plan scenarios, council cadence and screen rotation. Left out: staging, early stop, cache folder and
+// eval-plan scenarios, council cadence, score grid and screen rotation. Left out: staging, early stop, cache folder and
 // tiers (labels), which change neither the games nor the verdict.
 function settingsDigest(settings) {
   return sha(JSON.stringify({ horizons: settings.horizons, gate: settings.gate, scenarios: settings.scenarios,
-    councilStepTicks: settings.councilStepTicks, rotateScreen: settings.rotateScreen })).slice(0, 16);
+    councilStepTicks: settings.councilStepTicks, rewardEveryTicks: settings.rewardEveryTicks, rotateScreen: settings.rotateScreen })).slice(0, 16);
 }
 
 // Short display name: experiments/runs/2026-11-27_e54/long_r1/p.json -> e54/long_r1.

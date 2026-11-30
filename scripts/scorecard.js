@@ -260,7 +260,9 @@ function cacheConfigText(text) {
 function cacheKey(player, horizon, settings, configText) {
   return crypto.createHash('sha256').update(JSON.stringify({
     sources: sourcesDigest(), config: crypto.createHash('sha256').update(configText).digest('hex'),
-    horizon, councilStepTicks: settings.councilStepTicks, player: playerDigest(player),
+    // The evaluation settings games are played or scored with enter the key as the run uses them (--set
+    // included), not as the file holds them, so an experimental setting never reads official games (E83).
+    horizon, councilStepTicks: settings.councilStepTicks, rewardEveryTicks: settings.rewardEveryTicks, player: playerDigest(player),
   })).digest('hex').slice(0, 32);
 }
 
