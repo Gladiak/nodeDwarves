@@ -84,20 +84,20 @@ async function playGame(server, options, gameIndex, manifest) {
   else request = { cmd: 'reset', seed, training: true, eval: true, randomize: false, difficulty, scenario };
   const reset = await server.send(request);
   if (reset.error) throw new Error(`reset failed: ${reset.error}`);
-  let tick = Number(reset.info && reset.info.tick || 0);
-  const start = tick;
+  // Ticks played (not the state tick, which restarts at 0 after an endgame cycle transition, E83).
+  let played = 0;
   for (const target of options.ticks) {
-    const step = await server.send({ cmd: 'autostep', ticks: start + target - tick,
+    const step = await server.send({ cmd: 'autostep', ticks: target - played,
       policy: usePolicy ? path.resolve(options.policy) : null, stepTicks: options.stepTicks });
     if (step.error) throw new Error(`autostep failed: ${step.error}`);
-    tick = step.tick;
+    played += Number(step.played || 0);
     if (step.population === 0) break;
     const file = path.join(options.out, `snap_g${String(gameIndex).padStart(3, '0')}_t${target}.v8.gz`);
     const saved = await server.send({ cmd: 'save_snapshot', path: file });
     if (saved.error) throw new Error(`save failed: ${saved.error}`);
     manifest.push({ file: path.basename(file), game: gameIndex, seed, difficulty, ...(scenario ? { scenario } : {}),
       player: usePolicy ? 'policy' : 'council',
-      tick: saved.tick, population: saved.population, bytes: saved.bytes });
+      tick: saved.tick, played, population: saved.population, bytes: saved.bytes });
   }
 }
 

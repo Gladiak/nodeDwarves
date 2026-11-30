@@ -18,7 +18,7 @@ const {
 } = require('./src/ai/observation_layout');
 const { getFestivalObservation } = require('./src/simulation/festivals');
 const { clamp } = require('./src/utils');
-const { computeOutcomeSignals, computeOutcomeReward } = require('./src/ai/outcome_reward');
+const { computeOutcomeSignals, computeOutcomeReward, avoidableDeathCount, rebaseForEndedCycles } = require('./src/ai/outcome_reward');
 
 const baseConfigPath = resolveConfigPath(process.argv.slice(2));
 const baseConfig = loadConfig(baseConfigPath || undefined);
@@ -139,6 +139,10 @@ let state = null;
 let prevMetrics = null;
 let activeConfig = baseConfig;
 let scenarioMeta = null;
+// Ticks played in the current episode and its optional extended limit, kept here rather than in the state:
+// an endgame cycle transition rebuilds the state from tick 0 (E83).
+let episodeTicksPlayed = 0;
+let episodeTickLimit = 0;
 let transportState = createTransportState();
 
 resetState();
@@ -216,11 +220,9 @@ rl.on('line', (line) => {
     const stepAction = { ...action };
     delete stepAction.debug;
     const ticks = getStepTicks(stepAction, activeConfig);
-    for (let i = 0; i < ticks; i += 1) {
-      stepState(state, activeConfig, runtime, stepAction);
-    }
+    const endedCycleDeaths = playTicks(ticks, () => stepAction);
     const metrics = computeMetrics(state, activeConfig);
-    const reward = computeReward(prevMetrics, metrics, activeConfig, stepAction);
+    const reward = computeReward(prevMetrics, metrics, activeConfig, endedCycleDeaths);
     prevMetrics = metrics;
     const doneStatus = getDoneStatus(state, activeConfig);
     writeResponse(buildResponse(reward, doneStatus.done, doneStatus.reason, forceDebug, metrics));
@@ -260,6 +262,8 @@ function resetState(options = {}) {
   // Episode tick limits count ticks played in this episode, whatever tick it starts at (random
   // season start, scenario start or snapshot).
   state.episodeStartTick = Number(state.tick || 0);
+  episodeTicksPlayed = 0;
+  episodeTickLimit = 0;
   prevMetrics = computeMetrics(state, activeConfig);
 }
 
@@ -285,6 +289,8 @@ function resetFromSnapshot(filePath, reseed = false) {
     state.randomStreams = { ...state.randomStreams, seed: Math.floor(Math.random() * 4294967296) >>> 0 };
   }
   state.episodeStartTick = Number(state.tick || 0);
+  episodeTicksPlayed = 0;
+  episodeTickLimit = 0;
   prevMetrics = computeMetrics(state, activeConfig);
 }
 
@@ -328,14 +334,31 @@ function autoStep(payload) {
   }
   const cadence = trained || requested || 2;
   let action = null;
-  for (let index = 0; index < ticks && state.dwarves.length > 0; index += 1) {
+  const before = episodeTicksPlayed;
+  playTicks(ticks, (index) => {
     if (policyPath && index % cadence === 0) {
       action = normalizePolicyAction(selectAction(state, activeConfig, autoPolicy.policy));
     }
-    stepState(state, activeConfig, runtime, action);
-  }
+    return action;
+  }, true);
   prevMetrics = computeMetrics(state, activeConfig);
-  return { ok: true, tick: state.tick, population: state.dwarves.length };
+  return { ok: true, tick: state.tick, played: episodeTicksPlayed - before, population: state.dwarves.length };
+}
+
+// Play `ticks` ticks with the action `actionAt(index)` (optionally stopping at extinction), counting the
+// episode's played ticks. Returns the summed final avoidable-death count of every cycle that ended on the way
+// (an endgame transition replaces the state and its death counters, E83).
+function playTicks(ticks, actionAt, stopAtExtinction = false) {
+  let endedCycleDeaths = 0;
+  for (let index = 0; index < ticks; index += 1) {
+    if (stopAtExtinction && state.dwarves.length === 0) break;
+    const cycle = state.cycleStats ? Number(state.cycleStats.count || 0) : 0;
+    const causes = state.deathsByCause;
+    stepState(state, activeConfig, runtime, actionAt(index));
+    episodeTicksPlayed += 1;
+    if ((state.cycleStats ? Number(state.cycleStats.count || 0) : 0) !== cycle) endedCycleDeaths += avoidableDeathCount(causes);
+  }
+  return endedCycleDeaths;
 }
 
 // Optional per-episode tick limit from the reset payload (long-horizon evaluation, STRATEGY.md S4f).
@@ -343,7 +366,7 @@ function autoStep(payload) {
 function applyEpisodeTickLimit(raw) {
   const limit = Number(raw);
   if (state && Number.isFinite(limit) && limit > 0) {
-    state.episodeTickLimit = Math.floor(limit);
+    episodeTickLimit = Math.floor(limit);
   }
 }
 
@@ -1760,8 +1783,9 @@ function computeMetrics(state, config) {
 }
 
 // Reward for one decision step: the compact outcome reward (src/ai/outcome_reward.js).
-function computeReward(prevMetrics, metrics, config) {
-  const previous = prevMetrics && prevMetrics.outcomeSignals ? prevMetrics.outcomeSignals : metrics.outcomeSignals;
+function computeReward(prevMetrics, metrics, config, endedCycleDeaths = 0) {
+  const previous = rebaseForEndedCycles(prevMetrics && prevMetrics.outcomeSignals ? prevMetrics.outcomeSignals : metrics.outcomeSignals,
+    endedCycleDeaths);
   return computeOutcomeReward(previous, metrics.outcomeSignals, config).total;
 }
 
@@ -1781,12 +1805,11 @@ function getDoneStatus(state, config) {
   const aiConfig = config.ai || {};
   const maxTicks = Number(aiConfig.maxTicks || 0);
   const simMaxTicks = Number(config.simulation && config.simulation.maxTicks || 0);
-  const limit = Math.max(maxTicks > 0 ? maxTicks : simMaxTicks, Number(state.episodeTickLimit || 0));
+  const limit = Math.max(maxTicks > 0 ? maxTicks : simMaxTicks, episodeTickLimit);
   if (state.dwarves.length === 0) {
     return { done: true, reason: 'extinction' };
   }
-  const startTick = Number(state.episodeStartTick || 0);
-  if (limit > 0 && state.tick - startTick >= limit) {
+  if (limit > 0 && episodeTicksPlayed >= limit) {
     return { done: true, reason: 'maxTicks' };
   }
 

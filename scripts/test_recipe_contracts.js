@@ -276,6 +276,59 @@ function testGateBank() {
   passed.push('gate_bank');
 }
 
+// Endgame cycle transitions (E83): the state restarts at tick 0 and its death counters at zero, but the
+// server still ends the episode after its tick limit counted in played ticks, and the deaths term keeps the
+// ended cycle's deaths after the previous step.
+function testCycleTransition() {
+  const v8 = require('v8');
+  const zlib = require('zlib');
+  const { loadConfig } = require('../src/config');
+  const { createInitialState } = require('../src/state');
+  const { stepState } = require('../src/simulation');
+  const { computeOutcomeReward, rebaseForEndedCycles } = require('../src/ai/outcome_reward');
+  // Reward arithmetic: 10 deaths seen at the previous step, the cycle ended at 13, the new one has 2: 5 deaths.
+  const signals = { population: 30, avoidableDeaths: 10, distressShare: 0, reserve: 1, depth: 0, landmarkStages: 0, prestige: 0, peak: 30 };
+  const deathsTerm = (previous) => computeOutcomeReward(previous, { ...signals, avoidableDeaths: 2 }, baseConfig).terms.deaths;
+  assert.equal(deathsTerm(rebaseForEndedCycles(signals, 13)), -baseConfig.ai.reward.deaths * 5, 'deaths lost at a cycle transition');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-cycle-'));
+  const previousRandom = Math.random;
+  try {
+    const config = loadConfig(path.join(__dirname, '..', 'config.json'));
+    config.display = { ...config.display, autoSize: false, width: 120, height: 40, terrain: { ...config.display.terrain, seed: 404 } };
+    config.endgame.enabled = true;
+    config.ai.maxTicks = 50;
+    config.endgame.minTicksAfterArtifacts = 5;
+    let seed = 5;
+    Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+    const state = createInitialState(config, runtime);
+    for (let tick = 0; tick < 600; tick += 1) stepState(state, config, runtime, null);
+    Math.random = previousRandom;
+    // Every artifact found long enough ago: the cycle closes within the first ticks of the episode.
+    state.ruins.artifactsFound = Object.fromEntries(Object.keys(config.ruins.artifacts.pool).map((id) => [id, true]));
+    state.endgameArtifactsTick = state.tick;
+    const snapshot = path.join(directory, 'closing.v8.gz');
+    fs.writeFileSync(snapshot, zlib.gzipSync(v8.serialize({ version: 1, config, scenarioMeta: null, state })));
+    const payload = createTestPolicyPayload(config);
+    const transport = { mode: 'compact', resources: payload.resources, featureNames: payload.featureNames, observationLayout: 'factored',
+      observedResources: payload.resources.filter((id) => !id.startsWith('lever_')) };
+    const commands = [JSON.stringify({ cmd: 'reset', seed: 9, snapshot, transport })];
+    for (let i = 0; i < 6; i += 1) commands.push(JSON.stringify({ cmd: 'step', actionValues: payload.resources.map(() => 0), ticks: 10 }));
+    commands.push(JSON.stringify({ cmd: 'close' }));
+    const server = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai_server.js'), '--config', path.join(__dirname, '..', 'config.json')],
+      { cwd: path.join(__dirname, '..'), input: `${commands.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+    const responses = server.stdout.trim().split('\n').map((line) => JSON.parse(line)).filter((response) => response.info);
+    assert.equal(responses.length, 7, `ai_server answered ${responses.length} of 7: ${server.stderr}`);
+    assert.ok(responses[1].info.tick < state.tick, 'the forced cycle transition did not happen');
+    assert.deepEqual(responses.slice(1).map((response) => response.done), [false, false, false, false, true, true],
+      'the episode must end after its 50-tick limit in played ticks, across the cycle transition');
+  } finally {
+    Math.random = previousRandom;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('cycle_transition');
+}
+
 function testPhaseConfig() {
   const recipe = validateRecipe(recipeWith());
   const phase = recipe.phases[0];
@@ -819,6 +872,7 @@ async function testScorecard() {
   testAvoidableDeathDefinition();
   testSnapshotFutures();
   await testScoreGrid();
+  testCycleTransition();
   testPhaseConfig();
   testGateBank();
   testPolicyCadence();

@@ -256,7 +256,7 @@ function runEpisode(task, options) {
   const { buildRuntime } = require(path.join(ROOT, 'src', 'runtime'));
   const { createInitialState } = require(path.join(ROOT, 'src', 'state'));
   const { stepState } = require(path.join(ROOT, 'src', 'simulation'));
-  const { computeOutcomeSignals, computeOutcomeReward } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
+  const { computeOutcomeSignals, computeOutcomeReward, avoidableDeathCount, rebaseForEndedCycles } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
   const { getResourceNodeRatio } = require(path.join(ROOT, 'src', 'simulation', 'resources'));
   const { loadPolicy, selectAction } = require(path.join(ROOT, 'src', 'ai', 'policy'));
   const policy = task.player.startsWith('policy:') ? loadPolicy(path.resolve(ROOT, task.player.slice(7))) : null;
@@ -310,6 +310,9 @@ function runEpisode(task, options) {
     const narrative = { total: 0, notable: 0, byCategory: {} };
     const NOTABLE = new Set(['notable', 'major', 'critical', 'legendary']);
     let lastEventId = null;
+    // Final avoidable deaths of cycles that ended since the last score step (an endgame transition replaces
+    // the state and its death counters; E83).
+    let endedCycleDeaths = 0;
     for (let tick = 1; tick <= options.ticks; tick += 1) {
       if ((tick - 1) % stepTicks === 0) {
         action = policy ? selectAction(state, config, policy) : buildAction(task.player, config, actionRng);
@@ -318,7 +321,18 @@ function runEpisode(task, options) {
       // Eval actions carry `ticks` like ai_server step payloads; the standard game passes null.
       const stepAction = task.scenario === 'standard' && task.player === 'default'
         ? null : { ...(action || {}), ticks: stepTicks };
+      const cycleBefore = state.cycleStats ? Number(state.cycleStats.count || 0) : 0;
+      const causesBefore = state.deathsByCause || {};
       stepState(state, config, runtime, stepAction);
+      if ((state.cycleStats ? Number(state.cycleStats.count || 0) : 0) !== cycleBefore) {
+        // The ended cycle's deaths since the last tick, then the new cycle's counters from zero.
+        for (const [cause, count] of Object.entries(causesBefore)) {
+          const delta = Number(count) - Number(lastDeaths[cause] || 0);
+          if (delta > 0) deaths[cause] = (deaths[cause] || 0) + delta;
+        }
+        endedCycleDeaths += avoidableDeathCount(causesBefore);
+        lastDeaths = {};
+      }
       const birthsNow = Number(state.birthsCount || 0);
       births += birthsNow >= lastBirths ? birthsNow - lastBirths : birthsNow;
       lastBirths = birthsNow;
@@ -341,7 +355,8 @@ function runEpisode(task, options) {
       if (pop === 0 && extinctionTick === null) extinctionTick = tick;
       if (tick % rewardEvery === 0 || pop === 0) {
         const next = computeOutcomeSignals(state, config);
-        const step = computeOutcomeReward(signals, next, config);
+        const step = computeOutcomeReward(rebaseForEndedCycles(signals, endedCycleDeaths), next, config);
+        endedCycleDeaths = 0;
         reward.total += step.total;
         for (const [key, value] of Object.entries(step.terms)) reward.terms[key] = (reward.terms[key] || 0) + value;
         if (signalRows) signalRows.push(signalRow(tick, next, state, config, action));
