@@ -384,6 +384,7 @@ async function main() {
       console.log(`  ${planEntry(p)} (rep ${rep})`);
     }
     const total = plan.reduce((s, p) => s + p.hours, 0);
+    console.log(`Machine: ${require('./hardware').describe(config.ai.training.recipe)}`);
     console.log(plan.length ? `  ${plan.length} cycles, about ${report.duration(total)}; patience ${settings.patience} cycles without progress`
       : `  ${report.duration(settings.hours)} is not enough for one cycle`);
     return;
@@ -411,6 +412,7 @@ async function main() {
     + `${isV2Policy(championFile) ? championName(championFile) : 'none yet: candidates face the council'}`, 'bold', color));
   say('Plan (estimates; a cycle starts only if it fits the time left):');
   plan.forEach((p) => say(`  ${planEntry(p)}`));
+  say(report.paint(`Machine: ${require('./hardware').describe(config.ai.training.recipe)}`, 'dim', color));
   say(report.paint(`Full log: ${rel(path.join(sessionDir, 'train.log'))}  |  stop: Ctrl-C  |  resume: ${resumeHint}`, 'dim', color));
 
   stayAwake(say);
@@ -517,7 +519,7 @@ async function main() {
       } else {
         progress.evaluating = true;
         const card = await scorecard({ policy: result.policy, against: hasChampion ? championFile : 'council', sets: options.evalSets,
-          workers: config.ai.training.recipe.workers, gate: true });
+          workers: require('./hardware').resolveWorkers(config.ai.training.recipe.workers, 'evaluation', config.ai.training.recipe.autoWorkers), gate: true });
         progress.evaluating = false;
         fs.writeFileSync(path.join(dir, 'scorecard.json'), `${JSON.stringify(card, null, 1)}\n`);
         // Smoke evaluations never replace the real champion.

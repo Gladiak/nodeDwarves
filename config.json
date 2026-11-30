@@ -2268,7 +2268,15 @@
         "name": "v2-base",
         "stepTicks": 10,
         "gamma": 0.9995,
-        "workers": 7,
+        "workers": "auto",
+        "autoWorkers": {
+          "efficiencyShare": 0.5,
+          "trainingReserve": 1,
+          "evaluationReserve": 0,
+          "memoryPerWorkerGB": 1,
+          "systemMemoryGB": 4,
+          "max": 16
+        },
         "seedBase": 7000,
         "leverNoiseHold": 280,
         "leverLogStdInit": 0,

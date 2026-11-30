@@ -16,6 +16,7 @@
 //   node scripts/train_recipe.js --out /tmp/smoke --phases foundation --set phases.0.episodes=16
 
 const fs = require("fs");
+const { resolveWorkers } = require("./hardware");
 const path = require("path");
 const crypto = require("crypto");
 const v8 = require("v8");
@@ -81,7 +82,8 @@ function validateRecipe(recipe) {
     if (typeof value !== "number" || value < 0 || value > 1) throw new Error(`recipe.${label} must be in [0, 1]`);
   };
   positiveInt(recipe.stepTicks, "stepTicks");
-  positiveInt(recipe.workers, "workers");
+  if (recipe.workers !== "auto") positiveInt(recipe.workers, "workers");
+  require("./hardware").validateAutoWorkers(recipe.autoWorkers);
   positiveInt(recipe.leverNoiseHold, "leverNoiseHold");
   if (!Number.isInteger(recipe.policyLagBatches) || recipe.policyLagBatches < 0) {
     throw new Error("recipe.policyLagBatches must be a non-negative integer");
@@ -250,7 +252,7 @@ function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryR
   const args = [
     path.join(ROOT, "scripts", "build_snapshot_bank.js"),
     "--config", bankConfigPath, "--out", dir, "--games", String(settings.games),
-    "--ticks", settings.ticks.join(","), "--workers", String(recipe.workers), "--plan", plan,
+    "--ticks", settings.ticks.join(","), "--workers", String(resolveWorkers(recipe.workers, "evaluation", recipe.autoWorkers)), "--plan", plan,
   ];
   if (fromPolicy && share > 0) args.push("--policy", fromPolicy, "--policy-share", String(share));
   if (scenarios) args.push("--scenarios", scenarios.join(","));
@@ -274,8 +276,9 @@ async function scenarioFocus(recipe, baseConfig, fromPolicy) {
   if (!fromPolicy) throw new Error("recipe.scenarioFocus.strength > 0 needs --from (the policy whose weak scenarios get more episodes)");
   const scorecard = require("./scorecard");
   const horizon = { name: "focus", plan: "eval", ticks: focus.ticks, games: focus.games, seedBase: focus.seedBase };
-  const policyGames = await scorecard.playerGames(fromPolicy, horizon, { workers: recipe.workers });
-  const councilGames = await scorecard.playerGames("council", horizon, { workers: recipe.workers });
+  const workers = resolveWorkers(recipe.workers, "evaluation", recipe.autoWorkers);
+  const policyGames = await scorecard.playerGames(fromPolicy, horizon, { workers });
+  const councilGames = await scorecard.playerGames("council", horizon, { workers });
   return { strength: focus.strength, games: focus.games, ticks: focus.ticks, seedBase: focus.seedBase,
     policySha: sha256(fs.readFileSync(fromPolicy)).slice(0, 16), ...focusMultipliers(policyGames, councilGames, focus.strength) };
 }
@@ -424,8 +427,12 @@ async function main() {
     else console.log(`[recipe] ${path.relative(ROOT, options.from)} has no trainer state: fresh optimizer`);
   }
 
+  // The trainer reads a worker count: "auto" becomes this machine's training count (speed only, E85).
+  const hardware = require("./hardware");
+  const frozenRecipe = { ...recipe, workers: resolveWorkers(recipe.workers, "training", recipe.autoWorkers) };
+  console.log(`[recipe] hardware: ${hardware.describe(recipe)}`);
   const run = {
-    recipe, rep: options.rep, phases: selected.map(({ phase }) => phase.name), sets: options.sets,
+    recipe: frozenRecipe, rep: options.rep, phases: selected.map(({ phase }) => phase.name), sets: options.sets,
     bank: bank && path.relative(ROOT, bank), from: options.from, commit: gitCommit(), startedAt: new Date().toISOString(), timing: [],
     scenarioFocus: focus,
   };

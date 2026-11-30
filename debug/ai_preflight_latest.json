@@ -1,6 +1,6 @@
 {
-  "startedAt": "2026-11-30T19:51:38.517Z",
-  "quick": true,
+  "startedAt": "2026-11-30T22:13:24.662Z",
+  "quick": false,
   "checks": [
     {
       "name": "config",
@@ -11,20 +11,26 @@
     {
       "name": "incumbent",
       "pass": true,
-      "seconds": 0.007,
+      "seconds": 0.006,
       "detail": "12 heads, 94 features, 10 ticks per decision"
     },
     {
       "name": "registry",
       "pass": true,
       "seconds": 0.001,
-      "detail": "58 entries (58 lines)"
+      "detail": "59 entries (59 lines)"
     },
     {
       "name": "trainer",
       "pass": true,
-      "seconds": 1.996,
-      "detail": "[test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) train_serve_parity(max_diff=5.3e-08) policy_round_trip"
+      "seconds": 1.893,
+      "detail": "[test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) train_serve_parity(max_diff=6.8e-08) policy_round_trip"
+    },
+    {
+      "name": "determinism",
+      "pass": true,
+      "seconds": 149.461,
+      "detail": "two micro trainings gave identical weights"
     }
   ],
   "pass": true

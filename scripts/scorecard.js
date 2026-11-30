@@ -7,7 +7,7 @@
 // `councilStepTicks`. Results are cached per (simulation sources, config, horizon, player content), so
 // the council and an unchanged incumbent are played once per game version.
 //
-//   node scripts/scorecard.js --policy <file> [--against <file>|council] [--out <file>] [--workers 7]
+//   node scripts/scorecard.js --policy <file> [--against <file>|council] [--out <file>] [--workers <n>, default: auto from the chip]
 //   node scripts/scorecard.js --policy <file> --gate [--promote]      (gate vs models/policy_best.json)
 //   options for smoke tests: --config <file>, --set <ai.evaluation path>=<json> (e.g. horizons.0.ticks=400)
 //
@@ -47,7 +47,7 @@ const GUARD_DIRECTION = { rpp: 1, pop: 1, latePop: 1, extinctions: -1, avoidable
 const label = (file) => (path.relative(ROOT, file).startsWith('..') ? file : path.relative(ROOT, file));
 
 function parseArgs(argv) {
-  const options = { policy: null, against: null, out: null, workers: 7, gate: false, promote: false,
+  const options = { policy: null, against: null, out: null, workers: null, gate: false, promote: false,
     config: null, sets: [], incumbent: path.join(ROOT, 'models', 'policy_best.json') };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -298,12 +298,19 @@ async function playHorizon(player, horizon, settings, context) {
 
 // Per-game outcomes of one player ('council' or a policy file) on one horizon, through the scorecard
 // cache (played when missing). Used by the training-scenario focus of scripts/train_recipe.js.
-async function playerGames(player, horizon, { configFile = null, workers = 7 } = {}) {
+// Evaluation workers of this machine: `ai.training.recipe.workers` of config.json ("auto": from the chip,
+// scripts/hardware.js; a number as given). Worker counts change speed only, never results.
+function evaluationWorkers() {
+  const recipe = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')).ai.training.recipe;
+  return require('./hardware').resolveWorkers(recipe.workers, 'evaluation', recipe.autoWorkers);
+}
+
+async function playerGames(player, horizon, { configFile = null, workers = null } = {}) {
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const resolvedConfig = configFile || path.join(ROOT, 'config.json');
   const config = loadConfig(resolvedConfig);
   const settings = evaluationSettings(config);
-  const context = { config, configFile: resolvedConfig, configText: cacheConfigText(fs.readFileSync(resolvedConfig, 'utf8')), workers,
+  const context = { config, configFile: resolvedConfig, configText: cacheConfigText(fs.readFileSync(resolvedConfig, 'utf8')), workers: workers || evaluationWorkers(),
     cacheDir: path.resolve(ROOT, settings.cacheDir) };
   return playHorizon(player === 'council' ? 'default' : `policy:${path.resolve(player)}`, horizon, settings, context);
 }
@@ -552,14 +559,14 @@ function longPathDecision(gate, { fixed8, fixed20, fresh20, pooled8, pooled20 })
 // With `gate` (an incumbent or the council in `against`) it also decides the gate: a candidate that
 // passes on the fixed games is replayed against the same comparator on fresh games of its own (A4) and
 // is promoted only if the gain holds there; card.gate holds the final verdict, card.confirm the games.
-async function scorecard({ policy, against = null, configFile = null, sets = [], workers = 7, gate = false }) {
+async function scorecard({ policy, against = null, configFile = null, sets = [], workers = null, gate = false }) {
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const resolvedConfig = configFile || path.join(ROOT, 'config.json');
   const config = loadConfig(resolvedConfig);
   const settings = evaluationSettings(config, sets);
   requireV2Policy(policy);
   if (against && against !== 'council') requireV2Policy(against);
-  const context = { config, configFile: resolvedConfig, configText: cacheConfigText(fs.readFileSync(resolvedConfig, 'utf8')), workers,
+  const context = { config, configFile: resolvedConfig, configText: cacheConfigText(fs.readFileSync(resolvedConfig, 'utf8')), workers: workers || evaluationWorkers(),
     cacheDir: path.resolve(ROOT, settings.cacheDir), cost: { plannedTicks: 0 } };
   const started = Date.now();
   const againstPlayer = against && against !== 'council' ? `policy:${against}` : null;

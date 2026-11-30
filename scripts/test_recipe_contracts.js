@@ -27,6 +27,7 @@ const registry = require('./ai_registry');
 const champion = require('./ai_champion');
 const loop = require('./ai_train');
 const report = require('./ai_train_report');
+const hardware = require('./hardware');
 
 const passed = [];
 
@@ -56,6 +57,8 @@ function testRecipeRejectsMistakes() {
   assert.throws(() => applySets(recipeWith(), ['stableTermination=true']), /unknown recipe key/);
   assert.throws(() => validateRecipe(recipeWith(['policyLagBatches=-1'])), /policyLagBatches/);
   assert.throws(() => validateRecipe(recipeWith(['leverLogStdInit="wide"'])), /leverLogStdInit/);
+  assert.throws(() => validateRecipe(recipeWith(['workers="fast"'])), /workers/);
+  assert.throws(() => validateRecipe(recipeWith(['autoWorkers.efficiencyShare=2'])), /efficiencyShare/);
   validateRecipe(recipeWith(['leverLogStdInit=0']));
   for (const bad of ['scenarioFocus.strength=-1', 'scenarioFocus.games=0', 'scenarioFocus.seedBase=1.5', 'scenarioFocus.ticks=0']) {
     assert.throws(() => validateRecipe(recipeWith([bad])), /scenarioFocus/, `accepted ${bad}`);
@@ -410,9 +413,9 @@ function testTrainingConfigSurface() {
   const count = (value) => (value && typeof value === 'object' ? Object.values(value).reduce((sum, v) => sum + count(v), 0) : 1);
   const withoutFeatures = count(training) - training.trainer.featureNames.length;
   // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails), +10 for ai.training.loop (A3),
-  // +4 for the loop's cycle list and focus kind, +4 for recipe.scenarioFocus (A5) and +8 for the loop's cycle
-  // estimates and console report (loop.estimate, loop.report).
-  assert(withoutFeatures <= 146, `ai.training grew to ${withoutFeatures} values besides the feature list`);
+  // +4 for the loop's cycle list and focus kind, +4 for recipe.scenarioFocus (A5), +8 for the loop's cycle
+  // estimates and console report (loop.estimate, loop.report, A7) and +6 for recipe.autoWorkers (A8).
+  assert(withoutFeatures <= 152, `ai.training grew to ${withoutFeatures} values besides the feature list`);
   assert.equal(baseConfig.ai.termination, undefined, 'ai.termination was removed with stable termination');
   assert(Array.isArray(baseConfig.scenarios) && baseConfig.scenarios.length > 0, 'top-level scenario catalog missing');
   const names = new Set(baseConfig.scenarios.map((entry) => entry.name));
@@ -800,6 +803,38 @@ function testTrainReport() {
   passed.push('train_report');
 }
 
+// Hardware auto-sensing (scripts/hardware.js, A8): worker counts per chip, fixed counts kept, memory and
+// max caps, and a run folder whose frozen recipe holds this machine's training count (the trainer reads a number).
+function testHardware() {
+  const settings = baseConfig.ai.training.recipe.autoWorkers;
+  const chip = (performanceCores, efficiencyCores, memoryGB) => ({ chip: 'test', performanceCores, efficiencyCores, memoryGB });
+  assert.deepEqual(hardware.autoWorkers(chip(4, 6, 16), settings), { training: 6, evaluation: 7 }, 'M4');
+  assert.deepEqual(hardware.autoWorkers(chip(8, 4, 24), settings), { training: 9, evaluation: 10 }, 'M4 Pro 12-core');
+  assert.deepEqual(hardware.autoWorkers(chip(10, 4, 48), settings), { training: 11, evaluation: 12 }, 'M4 Pro 14-core');
+  assert.equal(hardware.autoWorkers(chip(10, 4, 8), settings).evaluation, 4, 'memory must cap the count');
+  assert.equal(hardware.autoWorkers(chip(64, 0, 512), settings).training, settings.max, 'max must cap the count');
+  assert.equal(hardware.autoWorkers(chip(1, 0, 2), settings).training, 1, 'at least one worker');
+  assert.equal(hardware.resolveWorkers(5, 'training', settings), 5, 'a fixed count is kept');
+  assert.equal(hardware.resolveWorkers('auto', 'evaluation', settings, chip(8, 4, 24)), 10);
+  assert.throws(() => hardware.resolveWorkers('many', 'training', settings), /positive integer or "auto"/);
+  assert.throws(() => hardware.resolveWorkers('auto', 'bank', settings, chip(8, 4, 24)), /purpose/);
+  assert.throws(() => hardware.validateAutoWorkers({ ...settings, max: 0 }), /max/);
+  const profile = hardware.detectHardware();
+  assert.ok(profile.performanceCores >= 1 && profile.memoryGB > 0, 'chip detection');
+  assert.match(hardware.describe(baseConfig.ai.training.recipe), /training workers, \d+ evaluation workers \(auto\)/);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-hw-'));
+  try {
+    const out = path.join(directory, 'run');
+    const dry = spawnSync(process.execPath, [path.join(__dirname, 'train_recipe.js'), '--out', out, '--dry-run', '--phases', 'finetune'], { encoding: 'utf8' });
+    assert.equal(dry.status, 0, dry.stderr);
+    const frozen = JSON.parse(fs.readFileSync(path.join(out, 'recipe.json'), 'utf8')).recipe.workers;
+    assert.equal(frozen, hardware.recipeWorkers(baseConfig.ai.training.recipe).training, 'the run folder must freeze this machine\'s training count');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('hardware');
+}
+
 // The scorecard refuses policies without a cadence, is deterministic, caches by player content and
 // pairs the same games for every player.
 async function testScorecard() {
@@ -962,6 +997,7 @@ async function testScorecard() {
   testEvaluationSettingsAndGate();
   testTrainingLoop();
   testTrainReport();
+  testHardware();
   await testScorecard();
   console.log(`[test:recipe] PASS ${passed.join(' ')}`);
 })().catch((error) => {

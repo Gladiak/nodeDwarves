@@ -196,6 +196,10 @@ verdict per cycle, 🟢 green when a new champion is promoted and 🟠 orange wh
 output goes to `train.log` in the session folder (`--verbose` streams it too). Stop it any time with Ctrl-C
 or `kill <pid>` (the running training stops too) and run it again with the same `--session` to resume.
 
+📘 The full training guide, with the daily routine, annotated console output, the theory and the best
+practices, is [TRAINING.md](TRAINING.md). Worker counts adapt to the chip by themselves 🖥️ (Apple M4 and M4 Pro
+measured).
+
 🧭 Where the simulation and the AI stand, what was measured and the step plan to improve both live in
 [STRATEGY.md](STRATEGY.md), together with the measurement tools in `experiments/`.
 
@@ -216,6 +220,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 ## Documentation 📚
 
 - [STRATEGY.md](STRATEGY.md): state of the art, evidence, measurement protocol and step plan.
+- [TRAINING.md](TRAINING.md): how to train the AI: routine, commands, reading the console, theory.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
 
