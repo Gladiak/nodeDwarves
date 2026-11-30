@@ -173,7 +173,7 @@ rl.on('line', (line) => {
   if (cmd === 'reset' && payload.snapshot) {
     applySeed(payload.seed);
     try {
-      resetFromSnapshot(String(payload.snapshot));
+      resetFromSnapshot(String(payload.snapshot), payload.seed !== undefined && payload.seed !== null);
     } catch (error) {
       writeResponse({ error: 'snapshot_load_failed', message: String(error && error.message || error) });
       return;
@@ -268,8 +268,11 @@ function resetState(options = {}) {
 // episode from there (the tick limit counts from the snapshot tick).
 const SNAPSHOT_VERSION = 1;
 
-// Load a snapshot written by save_snapshot and make it the current episode.
-function resetFromSnapshot(filePath) {
+// Load a snapshot written by save_snapshot and make it the current episode. With an episode seed
+// (`reseed`), the saved random-stream seed is drawn anew from the seeded generator, so the episode seed
+// decides the future of the game: two seeds give two futures, the same seed the same one (E82). Without
+// it the snapshot's own future replays.
+function resetFromSnapshot(filePath, reseed = false) {
   const snapshot = v8.deserialize(zlib.gunzipSync(fs.readFileSync(filePath)));
   if (!snapshot || snapshot.version !== SNAPSHOT_VERSION || !snapshot.state || !snapshot.config) {
     throw new Error(`unsupported snapshot ${filePath}`);
@@ -278,6 +281,9 @@ function resetFromSnapshot(filePath) {
   scenarioMeta = snapshot.scenarioMeta || null;
   runtime = buildRuntimeForConfig(activeConfig);
   state = snapshot.state;
+  if (reseed && state.randomStreams && typeof state.randomStreams === 'object') {
+    state.randomStreams = { ...state.randomStreams, seed: Math.floor(Math.random() * 4294967296) >>> 0 };
+  }
   state.episodeStartTick = Number(state.tick || 0);
   prevMetrics = computeMetrics(state, activeConfig);
 }

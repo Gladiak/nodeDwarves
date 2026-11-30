@@ -189,6 +189,54 @@ function testAvoidableDeathDefinition() {
   passed.push('avoidable_definition');
 }
 
+// Snapshot futures (E82): resetting from one snapshot with the same episode seed replays the same future,
+// another seed gives another future (the saved random-stream seed is drawn from the episode seed).
+function testSnapshotFutures() {
+  const v8 = require('v8');
+  const zlib = require('zlib');
+  const { loadConfig } = require('../src/config');
+  const { createInitialState } = require('../src/state');
+  const { stepState } = require('../src/simulation');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-futures-'));
+  const previousRandom = Math.random;
+  try {
+    const config = loadConfig(path.join(__dirname, '..', 'config.json'));
+    config.display = { ...config.display, autoSize: false, width: 120, height: 40, terrain: { ...config.display.terrain, seed: 303 } };
+    let seed = 11;
+    Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+    const state = createInitialState(config, runtime);
+    for (let tick = 0; tick < 1500; tick += 1) stepState(state, config, runtime, null);
+    Math.random = previousRandom;
+    const snapshot = path.join(directory, 'start.v8.gz');
+    fs.writeFileSync(snapshot, zlib.gzipSync(v8.serialize({ version: 1, config, scenarioMeta: null, state })));
+    const payload = createTestPolicyPayload(config);
+    const transport = { mode: 'compact', resources: payload.resources, featureNames: payload.featureNames, observationLayout: 'factored',
+      observedResources: payload.resources.filter((id) => !id.startsWith('lever_')) };
+    const commands = [];
+    const ends = [];
+    for (const [index, episodeSeed] of [[0, 500001], [1, 500001], [2, 500002]]) {
+      const end = path.join(directory, `end${index}.v8.gz`);
+      ends.push(end);
+      commands.push(JSON.stringify({ cmd: 'reset', seed: episodeSeed, snapshot, transport }));
+      commands.push(JSON.stringify({ cmd: 'step', actionValues: payload.resources.map(() => 0), ticks: 400 }));
+      commands.push(JSON.stringify({ cmd: 'save_snapshot', path: end }));
+    }
+    commands.push(JSON.stringify({ cmd: 'close' }));
+    const server = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai_server.js'), '--config', path.join(__dirname, '..', 'config.json')],
+      { cwd: path.join(__dirname, '..'), input: `${commands.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+    assert.ok(ends.every((file) => fs.existsSync(file)), `ai_server did not save the three futures: ${server.stderr}`);
+    // Structural comparison: v8 byte streams follow property insertion order, which may differ for equal states.
+    const [a, b, c] = ends.map((file) => v8.deserialize(zlib.gunzipSync(fs.readFileSync(file))).state);
+    assert.deepStrictEqual(a, b, 'the same episode seed must replay the same future from a snapshot');
+    assert.notDeepStrictEqual(a.dwarves, c.dwarves, 'two episode seeds from one snapshot gave the same future');
+  } finally {
+    Math.random = previousRandom;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('snapshot_futures');
+}
+
 function testPhaseConfig() {
   const recipe = validateRecipe(recipeWith());
   const phase = recipe.phases[0];
@@ -726,6 +774,7 @@ async function testScorecard() {
   testTrainerNumericsAndInference();
   testFullObservationParity();
   testAvoidableDeathDefinition();
+  testSnapshotFutures();
   testPhaseConfig();
   testPolicyCadence();
   testTrainingConfigSurface();
