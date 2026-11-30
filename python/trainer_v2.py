@@ -81,9 +81,10 @@ def format_window(episode, window, lr, entropy_coef, ppo, log_std, actions, eps_
     if ppo["updates"]:
         u = ppo["updates"]
         ev = ppo["ev_sum"] / ppo["ev_n"] if ppo["ev_n"] else 0.0
+        nkl = ppo["norm_kl_sum"] / ppo["norm_kl_n"] if ppo["norm_kl_n"] else 0.0
         ppo_label = (f" ppo[kl={ppo['approx_kl'] / u:.4f} clip={ppo['clip_frac'] / u:.3f} "
                      f"v={ppo['value_loss'] / u:.4f} pg={ppo['policy_loss'] / u:.4f} "
-                     f"ent={ppo['entropy'] / u:.4f} ev={ev:.3f} stop={ppo['early_stops']}]")
+                     f"ent={ppo['entropy'] / u:.4f} ev={ev:.3f} stop={ppo['early_stops']} nkl={nkl:.4f}]")
     line = (f"episode={episode} reward={mean('reward'):.2f} steps={mean('steps'):.1f} ticks={mean('ticks'):.0f} "
             f"pop={mean('population'):.1f} snap={snap:.2f} ext={ext:.2f} eps_pm={eps_per_min:.1f} "
             f"lr={lr:.6f} ent_coef={entropy_coef:.5f}{ppo_label} lever_log_std={levers}")
@@ -94,12 +95,33 @@ def format_window(episode, window, lr, entropy_coef, ppo, log_std, actions, eps_
         record.update({key: ppo[key] / ppo["updates"]
                        for key in ("approx_kl", "clip_frac", "value_loss", "policy_loss", "entropy")})
         record["explained_variance"] = ppo["ev_sum"] / ppo["ev_n"] if ppo["ev_n"] else None
+        record["norm_shift_kl"] = ppo["norm_kl_sum"] / ppo["norm_kl_n"] if ppo["norm_kl_n"] else None
     return line, record
 
 
 def empty_ppo_window():
     return {"approx_kl": 0.0, "clip_frac": 0.0, "value_loss": 0.0, "policy_loss": 0.0, "entropy": 0.0,
-            "updates": 0, "ev_sum": 0.0, "ev_n": 0, "early_stops": 0}
+            "updates": 0, "ev_sum": 0.0, "ev_n": 0, "early_stops": 0, "norm_kl_sum": 0.0, "norm_kl_n": 0}
+
+
+# Policy shift caused by the observation-statistics update alone (E83 diagnostic, RNG-free, no training effect):
+# mean KL between the updated policy on the batch inputs as the workers normalized them (old statistics) and on
+# the same raw inputs normalized with the new statistics, which the next rollouts and the saved policy use. PPO's
+# approx_kl cannot see this shift, because it compares old and new weights on the stored normalized inputs.
+def normalization_shift_kl(model, obs_old, obs_raw, stats):
+    if not stats["enabled"] or not obs_raw:
+        return 0.0
+    with torch.no_grad():
+        old = torch.as_tensor(obs_old, dtype=torch.float32)
+        raw = torch.as_tensor(obs_raw, dtype=torch.float64)
+        mean = torch.as_tensor(stats["mean"], dtype=torch.float64)
+        scale = torch.sqrt(torch.clamp(torch.as_tensor(stats["var"], dtype=torch.float64), min=1e-12) + stats["epsilon"])
+        new = (raw - mean) / scale
+        if stats["clip"] > 0.0:
+            new = torch.clamp(new, -stats["clip"], stats["clip"])
+        delta = model.policy(new.to(torch.float32)) - model.policy(old)
+        variance = torch.exp(2.0 * model.log_std)
+        return float(((delta * delta) / (2.0 * variance)).sum(-1).mean())
 
 
 def main():
@@ -230,6 +252,8 @@ def main():
         if guard_settings:
             Guardrails.check_update(stats, model)
         update_stats(obs_stats, batch["obs_raw"])
+        ppo_window["norm_kl_sum"] += normalization_shift_kl(model, batch["obs"], batch["obs_raw"], obs_stats)
+        ppo_window["norm_kl_n"] += 1
         for key in ("approx_kl", "clip_frac", "value_loss", "policy_loss", "entropy"):
             ppo_window[key] += stats[key] * stats["updates"]
         ppo_window["updates"] += stats["updates"]
