@@ -179,7 +179,7 @@ rl.on('line', (line) => {
       return;
     }
     configureTransport(payload.transport, activeConfig);
-    writeResponse(buildResponse(0, false));
+    writeResponse(buildResponse(0, false, null, false, prevMetrics));
     return;
   }
 
@@ -204,7 +204,7 @@ rl.on('line', (line) => {
     });
     applyEpisodeTickLimit(payload.tickLimit);
     configureTransport(payload.transport, activeConfig);
-    writeResponse(buildResponse(0, false));
+    writeResponse(buildResponse(0, false, null, false, prevMetrics));
     return;
   }
 
@@ -223,7 +223,7 @@ rl.on('line', (line) => {
     const reward = computeReward(prevMetrics, metrics, activeConfig, stepAction);
     prevMetrics = metrics;
     const doneStatus = getDoneStatus(state, activeConfig);
-    writeResponse(buildResponse(reward, doneStatus.done, doneStatus.reason, forceDebug));
+    writeResponse(buildResponse(reward, doneStatus.done, doneStatus.reason, forceDebug, metrics));
     return;
   }
 
@@ -643,9 +643,9 @@ function decodeCompactActionPayload(actionValues, sourcePayload) {
   return action;
 }
 
-// Function: buildResponse.
-function buildResponse(reward, done, doneReason, forceDebug) {
-  const metrics = computeMetrics(state, activeConfig);
+// Build the response for the current state. `metrics` are the metrics of this very state, computed once
+// by the caller for the reward and reused here (computeMetrics is pure: same state, same metrics).
+function buildResponse(reward, done, doneReason, forceDebug, metrics = computeMetrics(state, activeConfig)) {
   const compactTransport = isCompactTransport();
   const obs = compactTransport ? null : buildObservation(state, activeConfig, metrics);
   const debugPayload = getDebugPayload(state, activeConfig, metrics, done, forceDebug);
