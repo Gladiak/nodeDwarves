@@ -148,7 +148,9 @@ def main():
     batch_episodes = int(phase_recipe["batchEpisodes"])
     lag = int(recipe["policyLagBatches"])
     workers = int(recipe["workers"])
-    run_seed = int(recipe["seedBase"]) + args.rep * 1000 + phase_index * 101
+    # Run seed of (recipe seed base, replicate, phase): variants of one replicate share it (paired A/B), other
+    # replicates and phases get independent episode seeds (E83).
+    run_seed = env.derive_seed(int(recipe["seedBase"]), "rep", args.rep, "phase", phase_index)
     phase = {
         "difficulty_start": float(phase_recipe["difficultyStart"]),
         "difficulty_end": float(phase_recipe["difficultyEnd"]),
