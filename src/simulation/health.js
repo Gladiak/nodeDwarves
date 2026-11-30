@@ -7,8 +7,9 @@
 // it spreads among housemates and, more weakly, through the colony; the sick stop working (jobs
 // `canWork`), the frail (children, elders, low health) may die (cause `disease`, an avoidable death),
 // and survivors stay immune for `immunityTicks`. Latrines are planned from the health-investment lever
-// (`health.sanitation.investment`: dwarves per latrine between `perLatrineLow` and `perLatrineHigh`). Draws come
-// from the health stream.
+// (`health.sanitation.investment`: planned dwarves per latrine between `perLatrineLow` and `perLatrineHigh`);
+// a built latrine always serves `capacityPerLatrine` dwarves, so raising the lever adds latrines and never
+// shrinks the ones standing (E82). Draws come from the health stream.
 
 const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
@@ -39,6 +40,7 @@ function getHealthSettings(config) {
     immunityTicks: Math.max(0, num(outbreak.immunityTicks, 600)),
     perLatrineLow: Math.max(1, num(sanitation.perLatrineLow, 30)),
     perLatrineHigh: Math.max(1, num(sanitation.perLatrineHigh, 10)),
+    capacityPerLatrine: Math.max(1, num(sanitation.capacityPerLatrine, 20)),
     investment: Math.min(1, Math.max(0, num(sanitation.investment, 0.5))),
     buildCost: sanitation.buildCost || { wood: 2 },
     buildTicks: Math.max(1, num(sanitation.buildTicks, 15)),
@@ -96,14 +98,15 @@ function ensureHealthState(state) {
   return state.health;
 }
 
+// Planned dwarves per latrine from the investment lever (planning only).
 function perLatrine(state, settings) {
   const investment = Math.min(1, Math.max(0, getLeverSetting(state, 'health.sanitation.investment', settings.investment)));
   return settings.perLatrineLow + (settings.perLatrineHigh - settings.perLatrineLow) * investment;
 }
 
-// Sanitation deficit in [0, 2]: how far the population outgrows its latrines.
+// Sanitation deficit in [0, 2]: how far the population outgrows its latrines (fixed capacity per latrine).
 function sanitationDeficit(state, settings) {
-  const capacity = latrines(state).length * perLatrine(state, settings);
+  const capacity = latrines(state).length * settings.capacityPerLatrine;
   const population = state.dwarves.length;
   if (population <= 0) return 0;
   return Math.min(2, Math.max(0, population / Math.max(1, capacity) - 1));

@@ -25,6 +25,7 @@ Example:
 */
 const fs = require('fs');
 const path = require('path');
+const { AVOIDABLE_CAUSES } = require('../src/ai/outcome_reward');
 const os = require('os');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 // Optional config-read tracing for the config audit (scripts/config_trace.js); inert by default.
@@ -86,6 +87,12 @@ function mergeDeep(target, source) {
 }
 
 // Mirror of ai_server buildScenarioConfig for eval resets (randomize false, difficulty 1).
+// Terminal size of the standard game in evaluations (default 120 x 40).
+function standardSize(config) {
+  const size = (config && config.ai && config.ai.evaluation && config.ai.evaluation.standardSize) || {};
+  return { width: Number.isInteger(size.width) ? size.width : 120, height: Number.isInteger(size.height) ? size.height : 40 };
+}
+
 function buildEvalConfig(base, scenarioName) {
   const config = JSON.parse(JSON.stringify(base));
   const training = (base.ai && base.ai.training) || {};
@@ -255,13 +262,16 @@ function runEpisode(task, options) {
   const { buildRuntime } = require(path.join(ROOT, 'src', 'runtime'));
   const { createInitialState } = require(path.join(ROOT, 'src', 'state'));
   const { stepState } = require(path.join(ROOT, 'src', 'simulation'));
-  const { computeOutcomeSignals, computeOutcomeReward } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
+  const { computeOutcomeSignals, computeOutcomeReward, avoidableDeathCount, rebaseForEndedCycles } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
   const { getResourceNodeRatio } = require(path.join(ROOT, 'src', 'simulation', 'resources'));
   const { loadPolicy, selectAction } = require(path.join(ROOT, 'src', 'ai', 'policy'));
   const policy = task.player.startsWith('policy:') ? loadPolicy(path.resolve(ROOT, task.player.slice(7))) : null;
   if (task.player.startsWith('policy:') && !policy) throw new Error(`cannot load ${task.player}`);
   // A trained policy decides at the cadence it was trained at; other players use --step-ticks.
   const stepTicks = policy && policy.stepTicks ? policy.stepTicks : options.stepTicks;
+  // Outcome-score grid: `rewardEvery` ticks for every player (the scorecard sets it), so a player's decision
+  // cadence cannot change how often population and reserves are summed; per decision step when unset (E83).
+  const rewardEvery = Math.max(1, Math.floor(Number(options.rewardEvery || stepTicks)));
   const base = loadConfig(options.config ? path.resolve(ROOT, options.config) : undefined);
   const previousRandom = Math.random;
   Math.random = mulberry32(task.seed);
@@ -274,8 +284,10 @@ function runEpisode(task, options) {
       config.display = config.display || {};
       config.display.terrain = { ...(config.display.terrain || {}), seed: task.seed };
       applySets(config, options.set);
-      const display = { ...config.display, autoSize: false, width: 120, height: 40 };
-      runtime = buildRuntime(display, { columns: 120, rows: 40 });
+      // The standard game's terminal size (`ai.evaluation.standardSize`, shared with gate banks, E83).
+      const size = standardSize(base);
+      const display = { ...config.display, autoSize: false, width: size.width, height: size.height };
+      runtime = buildRuntime(display, { columns: size.width, rows: size.height });
     } else {
       config = buildEvalConfig(base, task.scenario);
       applySets(config, options.set);
@@ -295,7 +307,7 @@ function runEpisode(task, options) {
     let action = null;
     const startPop = (state.dwarves || []).length;
     let extinctionTick = null;
-    // Outcome reward (src/ai/outcome_reward.js), accumulated per decision step like ai_server.
+    // Outcome reward (src/ai/outcome_reward.js), accumulated on the score grid (`rewardEvery`).
     let signals = computeOutcomeSignals(state, config);
     const reward = { total: 0, terms: {} };
     const signalRows = options.recordSignals ? [signalRow(0, signals, state, config)] : null;
@@ -306,6 +318,9 @@ function runEpisode(task, options) {
     const narrative = { total: 0, notable: 0, byCategory: {} };
     const NOTABLE = new Set(['notable', 'major', 'critical', 'legendary']);
     let lastEventId = null;
+    // Final avoidable deaths of cycles that ended since the last score step (an endgame transition replaces
+    // the state and its death counters; E83).
+    let endedCycleDeaths = 0;
     for (let tick = 1; tick <= options.ticks; tick += 1) {
       if ((tick - 1) % stepTicks === 0) {
         action = policy ? selectAction(state, config, policy) : buildAction(task.player, config, actionRng);
@@ -314,7 +329,18 @@ function runEpisode(task, options) {
       // Eval actions carry `ticks` like ai_server step payloads; the standard game passes null.
       const stepAction = task.scenario === 'standard' && task.player === 'default'
         ? null : { ...(action || {}), ticks: stepTicks };
+      const cycleBefore = state.cycleStats ? Number(state.cycleStats.count || 0) : 0;
+      const causesBefore = state.deathsByCause || {};
       stepState(state, config, runtime, stepAction);
+      if ((state.cycleStats ? Number(state.cycleStats.count || 0) : 0) !== cycleBefore) {
+        // The ended cycle's deaths since the last tick, then the new cycle's counters from zero.
+        for (const [cause, count] of Object.entries(causesBefore)) {
+          const delta = Number(count) - Number(lastDeaths[cause] || 0);
+          if (delta > 0) deaths[cause] = (deaths[cause] || 0) + delta;
+        }
+        endedCycleDeaths += avoidableDeathCount(causesBefore);
+        lastDeaths = {};
+      }
       const birthsNow = Number(state.birthsCount || 0);
       births += birthsNow >= lastBirths ? birthsNow - lastBirths : birthsNow;
       lastBirths = birthsNow;
@@ -335,9 +361,10 @@ function runEpisode(task, options) {
       if (log.length > 0 && log[0]) lastEventId = log[0].id;
       const pop = (state.dwarves || []).length;
       if (pop === 0 && extinctionTick === null) extinctionTick = tick;
-      if (tick % stepTicks === 0 || pop === 0) {
+      if (tick % rewardEvery === 0 || pop === 0) {
         const next = computeOutcomeSignals(state, config);
-        const step = computeOutcomeReward(signals, next, config);
+        const step = computeOutcomeReward(rebaseForEndedCycles(signals, endedCycleDeaths), next, config);
+        endedCycleDeaths = 0;
         reward.total += step.total;
         for (const [key, value] of Object.entries(step.terms)) reward.terms[key] = (reward.terms[key] || 0) + value;
         if (signalRows) signalRows.push(signalRow(tick, next, state, config, action));
@@ -423,8 +450,8 @@ function summarize(episode) {
     };
   }
   const laborShare = (f) => mean(half, (s) => (s.labor.adults ? f(s.labor) / s.labor.adults : 0));
-  const avoidable = ['starvation', 'raid', 'deepRaid', 'ruins', 'warriorLeague', 'disease']
-    .reduce((a, k) => a + Number(episode.deaths[k] || 0), 0);
+  // The reward's avoidable causes (src/ai/outcome_reward.js), the single definition (E82).
+  const avoidable = AVOIDABLE_CAUSES.reduce((a, k) => a + Number(episode.deaths[k] || 0), 0);
   const pops = samples.map((s) => s.pop);
   // Mean population over the second half of the planned horizon on the sampling grid, 0 after an
   // extinction: a time average is far less noisy than the final snapshot of an oscillating colony (E50).
@@ -523,7 +550,7 @@ async function main() {
 }
 
 // Episode runner shared with scripts/scorecard.js (the single evaluator, STRATEGY.md T3).
-module.exports = { buildTasks, runPool, summarize };
+module.exports = { buildTasks, runPool, summarize, standardSize };
 
 if (isMainThread) {
   if (require.main === module) main().catch((error) => { console.error(error); process.exit(1); });

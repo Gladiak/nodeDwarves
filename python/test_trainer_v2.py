@@ -177,8 +177,23 @@ def test_guardrails():
     passed.append("guardrails")
 
 
+# Episode seeds (E83): replicates and phases never share a game seed (foundation 1,920 + finetune 50 episodes
+# of three replicates), and one replicate's seeds are the same in every variant (paired A/B).
+def test_seed_independence():
+    phase = {"difficulty_start": 1.0, "difficulty_end": 1.0, "difficulty_ramp": 1, "snapshot_prob": 0.0}
+    seeds = []
+    for rep in (1, 2, 3):
+        for phase_index, episodes in ((0, 1920), (1, 50)):
+            run_seed = env.derive_seed(7000, "rep", rep, "phase", phase_index)
+            seeds += [env.episode_spec(run_seed, e, phase, [], [])["seed"] for e in range(1, episodes + 1)]
+    assert len(set(seeds)) == len(seeds), f"{len(seeds) - len(set(seeds))} game seeds shared between replicates or phases"
+    assert env.derive_seed(7000, "rep", 2, "phase", 0) == env.derive_seed(7000, "rep", 2, "phase", 0)
+    passed.append("seed_independence")
+
+
 def main():
     test_episode_specs_are_pure()
+    test_seed_independence()
     test_guardrails()
     test_zero_update_ratio()
     with tempfile.TemporaryDirectory() as directory:

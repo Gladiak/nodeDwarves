@@ -63,8 +63,7 @@ function computeOutcomeSignals(state, config) {
       distressed += 1;
     }
   }
-  const causes = (state && state.deathsByCause) || {};
-  const avoidableDeaths = AVOIDABLE_CAUSES.reduce((sum, cause) => sum + Math.max(0, num(causes[cause])), 0);
+  const avoidableDeaths = avoidableDeathCount(state && state.deathsByCause);
   const stockpile = (state && state.stockpile) || {};
   let reserve = 1;
   if (settings.reservePerCapita > 0 && population > 0) {
@@ -84,6 +83,20 @@ function computeOutcomeSignals(state, config) {
       && state.landmarks.stats.stagesBuilt)),
     prestige: Math.max(0, num(state && state.prestige && state.prestige.total)),
   };
+}
+
+// Avoidable deaths in a deaths-by-cause record (one cycle's counters).
+function avoidableDeathCount(causes) {
+  const record = causes || {};
+  return AVOIDABLE_CAUSES.reduce((sum, cause) => sum + Math.max(0, num(record[cause])), 0);
+}
+
+// Previous-step signals re-based for a step in which cycles ended (E83): `endedCycleDeaths` is the final
+// avoidable-death count of each cycle that closed since the previous step (summed), so the deaths term
+// charges the old cycle's deaths after the previous step plus the new cycle's deaths, none lost at the reset.
+function rebaseForEndedCycles(previous, endedCycleDeaths) {
+  if (!previous || !(endedCycleDeaths > 0)) return previous;
+  return { ...previous, avoidableDeaths: previous.avoidableDeaths - endedCycleDeaths };
 }
 
 // Positive progress since the previous step; counters that reset (new cycle) count from zero.
@@ -114,6 +127,8 @@ function computeOutcomeReward(previous, current, config) {
 
 module.exports = {
   AVOIDABLE_CAUSES,
+  avoidableDeathCount,
+  rebaseForEndedCycles,
   getOutcomeRewardSettings,
   computeOutcomeSignals,
   computeOutcomeReward,

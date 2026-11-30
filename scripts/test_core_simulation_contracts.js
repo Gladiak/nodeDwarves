@@ -1058,6 +1058,16 @@ test('health: bounded health, the sick do not work, outbreaks kill some and immu
   assert.deepEqual(core(run().state), core(state), 'deterministic');
 });
 
+test('health: the investment lever plans latrines and never shrinks the built ones (E82)', (config) => {
+  const { getHealthSettings, sanitationDeficit } = require('../src/simulation/health');
+  const settings = getHealthSettings(config);
+  const colony = (investment) => ({ dwarves: new Array(100).fill({}), structures: new Array(4).fill({ type: 'latrine' }),
+    levers: { settings: { 'health.sanitation.investment': investment } } });
+  const low = sanitationDeficit(colony(0), settings);
+  assert.equal(sanitationDeficit(colony(1), settings), low, 'raising the lever changed the capacity of standing latrines');
+  assert.equal(low, Math.min(2, Math.max(0, 100 / (4 * settings.capacityPerLatrine) - 1)));
+});
+
 test('demography: stage-weighted need, slower apprentices and elders, births from land capacity (G1 V8)', (config) => {
   const local = clone(config);
   local.simulation.mapLayers = { enabled: true };
@@ -1303,6 +1313,38 @@ test('work plan: castes keep to their lines, shifts end, houses come before surp
   const { workPlanEnabled } = require('../src/simulation/work_plan');
   assert.equal(workPlanEnabled(offCastes), false, 'the work plan needs castes');
   assert.deepEqual(core(run().s), core(s), 'deterministic');
+});
+
+test('work plan: under the levy builders still dig a planned well and raise a planned latrine (E82)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const { planWork } = require('../src/simulation/work_plan');
+  const { levyActive } = require('../src/simulation/castes');
+  const { isBuildableCell, getVillageCenter } = require('../src/simulation/structures');
+  seeded(2525, () => {
+    const s = createInitialState(local, runtime);
+    for (let tick = 0; tick < 1200; tick += 1) stepState(s, local, runtime, null, { suppressEndgameReset: true });
+    const builders = s.dwarves.filter((d) => d.caste === 'builders');
+    assert(builders.length > 0, 'the colony has builders');
+    // A water crisis: no water in store (the levy), materials for a well, a planned site, builders free.
+    s.stockpile.water = 0;
+    s.stockpile.wood = 500;
+    s.stockpile.stone = 500;
+    assert(levyActive(s, local), 'no water in store must call the levy');
+    const center = getVillageCenter(s, runtime);
+    let site = null;
+    for (let r = 2; r < 12 && !site; r += 1) for (let dy = -r; dy <= r && !site; dy += 1) for (let dx = -r; dx <= r; dx += 1) {
+      if (isBuildableCell(s, runtime, center.x + dx, center.y + dy)) { site = { x: center.x + dx, y: center.y + dy }; break; }
+    }
+    s.waterWorks = { ...(s.waterWorks || {}), planned: site };
+    for (const d of builders) {
+      if (d.job) s.jobs = s.jobs.filter((job) => job !== d.job);
+      d.job = null;
+      d.sick = false;
+    }
+    planWork(s, local, runtime, null);
+    assert(builders.some((d) => d.job && d.job.type === 'task' && d.job.task === 'water'), 'the levy blocked the planned well');
+  });
 });
 
 test('v2 alignment: real rivers, provisions in store, births capped by real supply, finite deep veins (G1 E70)', (config) => {

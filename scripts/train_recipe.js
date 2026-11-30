@@ -94,6 +94,7 @@ function validateRecipe(recipe) {
     throw new Error("recipe.snapshotBank.games must be a positive integer");
   }
   ratio(recipe.snapshotBank.policyShare, "snapshotBank.policyShare");
+  if (!["gate", "training"].includes(recipe.snapshotBank.plan)) throw new Error("recipe.snapshotBank.plan must be gate or training");
   const bankTicks = recipe.snapshotBank && recipe.snapshotBank.ticks;
   if (!Array.isArray(bankTicks) || bankTicks.length === 0 || bankTicks.some((tick) => !Number.isInteger(tick) || tick < 1)) {
     throw new Error("recipe.snapshotBank.ticks must list positive integer ticks");
@@ -203,26 +204,53 @@ function checkReusedBank(dir, phase) {
   }
 }
 
-// Reuse or build the snapshot bank. The cache key is the game config (bankKeyConfig), the bank shape
-// and the start policy: a chained run (--from) rebuilds the bank with that policy playing `policyShare`
+// Digest of the code that plays bank games (the simulation, ai_server.js and the bank builder): a code
+// change gives a new bank even when the config is unchanged (E82).
+let bankSourceHash = null;
+function bankSourcesDigest() {
+  if (bankSourceHash) return bankSourceHash;
+  const hash = crypto.createHash("sha256");
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".js")) hash.update(path.relative(ROOT, full)).update(fs.readFileSync(full));
+    }
+  };
+  walk(path.join(ROOT, "src"));
+  for (const file of ["ai_server.js", path.join("scripts", "build_snapshot_bank.js")]) hash.update(file).update(fs.readFileSync(path.join(ROOT, file)));
+  bankSourceHash = hash.digest("hex");
+  return bankSourceHash;
+}
+
+// Cache key and folder of the bank a run needs (game config and code, plan, shape, start policy, scenarios).
+function bankLocation(recipe, bankConfig, fromPolicy, scenarios = null) {
+  const settings = recipe.snapshotBank;
+  const policyHash = fromPolicy ? sha256(fs.readFileSync(fromPolicy)) : null;
+  const share = fromPolicy ? settings.policyShare : 0;
+  const shape = { config: bankKeyConfig(bankConfig), sources: bankSourcesDigest(), plan: settings.plan, games: settings.games,
+    ticks: settings.ticks, policyHash, share };
+  const key = sha256(JSON.stringify(scenarios ? { ...shape, scenarios } : shape)).slice(0, 16);
+  return { key, dir: path.resolve(ROOT, settings.dir, key), share };
+}
+
+// Reuse or build the snapshot bank. The cache key is the game config (bankKeyConfig), the game code
+// (bankSourcesDigest), the bank shape and the start policy: a chained run (--from) rebuilds the bank with that policy playing `policyShare`
 // of the games, so training also sees the late-game states the current policy produces itself.
 // `scenarios` (scenario focus, A5) plays bank game g in scenario g mod n and records it, so snapshot starts
 // can follow the focused scenario weights; it is part of the key, so the default bank is untouched.
 function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryRun, scenarios = null) {
   const settings = recipe.snapshotBank;
-  const policyHash = fromPolicy ? sha256(fs.readFileSync(fromPolicy)) : null;
-  const share = fromPolicy ? settings.policyShare : 0;
-  const shape = { config: bankKeyConfig(bankConfig), games: settings.games, ticks: settings.ticks, policyHash, share };
-  const key = sha256(JSON.stringify(scenarios ? { ...shape, scenarios } : shape)).slice(0, 16);
-  const dir = path.resolve(ROOT, settings.dir, key);
+  const plan = settings.plan;
+  const { dir, share } = bankLocation(recipe, bankConfig, fromPolicy, scenarios);
   if (fs.existsSync(path.join(dir, "manifest.json")) || dryRun) return dir;
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log(`[recipe] building snapshot bank ${path.relative(ROOT, dir)} (${settings.games} games, policy share ${share}`
+  console.log(`[recipe] building snapshot bank ${path.relative(ROOT, dir)} (${plan} plan, ${settings.games} games, policy share ${share}`
     + `${scenarios ? `, ${scenarios.length} scenarios` : ''})`);
   const args = [
     path.join(ROOT, "scripts", "build_snapshot_bank.js"),
     "--config", bankConfigPath, "--out", dir, "--games", String(settings.games),
-    "--ticks", settings.ticks.join(","), "--workers", String(recipe.workers),
+    "--ticks", settings.ticks.join(","), "--workers", String(recipe.workers), "--plan", plan,
   ];
   if (fromPolicy && share > 0) args.push("--policy", fromPolicy, "--policy-share", String(share));
   if (scenarios) args.push("--scenarios", scenarios.join(","));
@@ -279,6 +307,30 @@ function applyScenarioFocus(config, focus) {
   return copy;
 }
 
+// Scenario list of the scorecard's gate horizon (`standard` = the npm start game), cycled over bank games.
+function gateScenarios(baseConfig) {
+  const evaluation = baseConfig.ai.evaluation;
+  const horizon = (evaluation.horizons || []).find((entry) => entry.name === evaluation.gate.horizon);
+  if (!horizon) throw new Error(`ai.evaluation has no gate horizon ${evaluation.gate.horizon}`);
+  if (horizon.plan === "standard") return ["standard"];
+  if (horizon.plan === "mixed") return horizon.scenarios.slice();
+  return evaluation.scenarios.slice();
+}
+
+// Bank game config of a gate bank: the phase config with the endgame on (the gate horizon plays it, E83)
+// and the episode tick limit also on the plain game, written next to the phase configs.
+function writeGateBankConfig(phaseConfig, phase, out) {
+  const config = JSON.parse(JSON.stringify(phaseConfig));
+  config.endgame = { ...(config.endgame || {}), enabled: true };
+  config.ai.maxTicks = phase.episodeTicks;
+  for (const key of ["configOverrides", "evalOverrides"]) {
+    config.ai.training[key].endgame = { ...(config.ai.training[key].endgame || {}), enabled: true };
+  }
+  const file = path.join(out, "config_bank.json");
+  fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+  return { config: file, payload: config };
+}
+
 // Current commit, or null outside git.
 function gitCommit() {
   const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
@@ -308,11 +360,23 @@ async function main() {
   if (selected.some(({ phase }) => phase.snapshotProb > 0)) {
     const first = selected.findIndex(({ phase }) => phase.snapshotProb > 0);
     // A focused run draws its snapshot starts per scenario: its bank covers every training scenario.
+    // Otherwise a gate bank plays the games of the gate horizon (E83).
     const bankScenarios = recipe.scenarioFocus.strength > 0
-      ? (baseConfig.scenarios || []).filter((entry) => entry && entry.weight > 0).map((entry) => entry.name) : null;
+      ? (baseConfig.scenarios || []).filter((entry) => entry && entry.weight > 0).map((entry) => entry.name)
+      : recipe.snapshotBank.plan === "gate" ? gateScenarios(baseConfig) : null;
+    const bankFile = recipe.snapshotBank.plan === "gate"
+      ? writeGateBankConfig(phaseFiles[first].payload, selected[first].phase, options.out) : { config: phaseFiles[first].config, payload: phaseFiles[first].payload };
     bank = options.bank
-      || ensureSnapshotBank(recipe, phaseFiles[first].config, phaseFiles[first].payload, options.from, options.dryRun, bankScenarios);
-    if (options.bank) checkReusedBank(options.bank, selected[first].phase);
+      || ensureSnapshotBank(recipe, bankFile.config, bankFile.payload, options.from, options.dryRun, bankScenarios);
+    if (options.bank) {
+      checkReusedBank(options.bank, selected[first].phase);
+      // A bank given by hand must be the very bank this run would build (E83): its folder name is its cache key.
+      const expected = bankLocation(recipe, bankFile.payload, options.from, bankScenarios).key;
+      if (path.basename(path.resolve(options.bank)) !== expected) {
+        throw new Error(`--bank ${options.bank} is not the bank of this run (expected key ${expected}: game config, code, plan, `
+          + "shape, start policy or scenarios differ); drop --bank to build or reuse the matching one");
+      }
+    }
   }
   // --bank-only builds (or finds) the cached snapshot bank ahead of a run and stops there.
   if (options.bankOnly) {
@@ -373,7 +437,8 @@ async function main() {
   fs.writeFileSync(path.join(options.out, "run.json"), `${JSON.stringify(run, null, 2)}\n`);
 }
 
-module.exports = { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers };
+module.exports = { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
+  gateScenarios, writeGateBankConfig };
 
 if (require.main === module) {
   main().catch((error) => {

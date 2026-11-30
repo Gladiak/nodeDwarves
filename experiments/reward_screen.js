@@ -3,9 +3,9 @@
 /*
 Offline reward screen (STRATEGY.md T5, long horizon). Measurement only: never writes models/ or config.json.
 
-1. --record: plays every player on the 20,000-tick guard horizon of the scorecard (same seeds and
-   cadence as scripts/scorecard.js) through experiments/challenge_probe.js and stores, per decision
-   step, the outcome-reward signals plus the age structure (challenge_probe `recordSignals`). One gzip
+1. --record: plays every player on the 20,000-tick gate horizon of the scorecard (same seeds and
+   score grid as scripts/scorecard.js) through experiments/challenge_probe.js and stores, per score-grid
+   step (`ai.evaluation.rewardEveryTicks`), the outcome-reward signals plus the age structure (challenge_probe `recordSignals`). One gzip
    file per player in the session folder; finished players are skipped, so recording is resumable.
 2. --screen: replays candidate rewards on the recorded signals (seconds) and asks whether each
    candidate ranks players and games the way the long-horizon goal does: by default (`--goal latePop`)
@@ -60,8 +60,9 @@ async function record(options) {
   const configFile = path.join(ROOT, 'config.json');
   const config = loadConfig(configFile);
   const settings = evaluationSettings(config);
-  // The scorecard's long guard horizon, whatever its plan (the standard game, or since A5 the mixed plan).
-  const horizon = { ...settings.horizons.find((h) => h.name === settings.gate.guardHorizon), ticks: options.ticks, games: options.games };
+  // The scorecard's gate horizon (since E78 the 20,000-tick mix of the standard game and the hard tier, E83),
+  // so candidate rewards are ranked on the games that decide promotion.
+  const horizon = { ...settings.horizons.find((h) => h.name === settings.gate.horizon), ticks: options.ticks, games: options.games };
   fs.mkdirSync(options.session, { recursive: true });
   for (const player of options.players.split(',').map((p) => p.trim()).filter(Boolean)) {
     const file = path.join(options.session, `signals_${slug(player)}.json.gz`);

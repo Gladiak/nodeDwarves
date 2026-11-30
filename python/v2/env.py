@@ -3,6 +3,7 @@ the same JS code the game uses (src/ai/observation.js); no observation code live
 Episode settings (seed, difficulty, scenario, snapshot) are pure functions of the run seed and the
 episode number, so a run does not depend on worker timing."""
 
+import hashlib
 import json
 import os
 import random
@@ -48,6 +49,13 @@ def observation_size(resources, feature_names):
     return len(observed) * per_resource + (len(feature_names) - per_resource)
 
 
+# Independent positive seed from labelled parts (E83): a hash, so seeds of different replicates, phases and
+# episodes never overlap by construction (the old additive seeds shared 920 game seeds between replicates).
+def derive_seed(*parts):
+    digest = hashlib.sha256(":".join(str(part) for part in parts).encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") % (SEED_MODULUS - 1) + 1
+
+
 # Deterministic positive seed mixing (same arithmetic as the old trainer).
 def mix_seed(seed, salt):
     base = int(seed) % SEED_MODULUS or 1
@@ -86,7 +94,7 @@ def episode_spec(run_seed, episode, phase, scenarios, snapshot_files, snapshot_s
     progress = min(1.0, (episode - 1) / max(1, phase["difficulty_ramp"]))
     difficulty = phase["difficulty_start"] + (phase["difficulty_end"] - phase["difficulty_start"]) * progress
     difficulty = max(0.0, min(1.0, difficulty))
-    rng = random.Random(mix_seed(run_seed, 1_000_003 + episode))
+    rng = random.Random(derive_seed(run_seed, "spec", episode))
     scenario = None
     weights = [scenario_weight(entry, difficulty) for entry in scenarios]
     total = sum(weights)
@@ -106,7 +114,7 @@ def episode_spec(run_seed, episode, phase, scenarios, snapshot_files, snapshot_s
             matching = [f for f, name in zip(snapshot_files, snapshot_scenarios) if name == scenario]
             pool = matching or snapshot_files
         snapshot = pool[rng.randrange(len(pool))]
-    return {"episode": episode, "seed": run_seed + episode, "difficulty": difficulty,
+    return {"episode": episode, "seed": derive_seed(run_seed, "game", episode), "difficulty": difficulty,
             "scenario": scenario, "snapshot": snapshot}
 
 

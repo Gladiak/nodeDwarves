@@ -2273,6 +2273,7 @@
         },
         "snapshotBank": {
           "dir": ".cache/snapshot_bank",
+        "plan": "gate",
           "games": 48,
           "policyShare": 0.5,
           "ticks": [2000, 4000, 6000, 8000, 10000, 12000, 14000, 16000, 18000, 20000, 22000, 24000, 26000, 28000, 30000, 32000, 34000, 36000, 38000, 40000]
@@ -2433,6 +2434,11 @@
     },
     "evaluation": {
       "councilStepTicks": 10,
+      "rewardEveryTicks": 10,
+      "standardSize": {
+        "width": 120,
+        "height": 40
+      },
       "cacheDir": ".cache/scorecard",
       "staged": true,
       "earlyStopZ": -1,
@@ -3582,6 +3588,7 @@
     "sanitation": {
       "perLatrineLow": 30,
       "perLatrineHigh": 10,
+      "capacityPerLatrine": 20,
       "investment": 0.5,
       "buildCost": {
         "wood": 2
@@ -3623,6 +3630,10 @@
     },
     "materialRatio": 0.6,
     "stationBelowRatio": 1,
+    "levyWorks": [
+      "water",
+      "sanitation"
+    ],
     "brewing": {
       "minGrain": 30,
       "minWaterCapacity": 1.2,

@@ -4,7 +4,8 @@
 // job assignment (roles, emergency gather, stock-ratio build gates, the building governor, endless
 // stations): the caste decides the line of work and one signal decides how safe the colony is.
 // - Hunger: the caste levy (ledger sufficiency or months of food, provisions included, and water). Under
-//   the levy builders and guards help providers; builders only raise the very first house.
+//   the levy builders and guards help providers; builders only raise the very first house and the planned
+//   wells and latrines (`levyWorks`).
 // - Order: provider tasks (providers, levy helpers); builders raise houses for the people to come, then
 //   v2 construction (farms, lodges, granaries, latrines, canals, wells, outposts), then logging camps and
 //   their shifts; delvers build their first mine and work the mines in shifts.
@@ -47,6 +48,8 @@ function getWorkPlanSettings(config) {
     minWaterCapacity: Math.max(0, num(brewing.minWaterCapacity, 1.2)),
     brewerShare: Math.min(1, Math.max(0, num(brewing.builderShare, 0.2))),
     guardsGather: raw.guardsGather !== false,
+    // v2 construction builders still take under the levy (wells, latrines: the works that end it, E82).
+    levyWorks: new Set(Array.isArray(raw.levyWorks) ? raw.levyWorks.map(String) : ['water', 'sanitation']),
   };
 }
 
@@ -158,6 +161,12 @@ function planWork(state, config, runtime, action) {
       if (!commitBuild(job, builders)) break;
       wanted -= 1;
     }
+  }
+  // Under the levy builders still dig a planned well and raise a planned latrine (`levyWorks`, E82): a
+  // water shortage or an outbreak must not block the very works that end it.
+  if (levy && builders.length && settings.levyWorks.size) {
+    assignV2Tasks(state, config, runtime, builders, eligible, (task) => settings.levyWorks.has(task.provider) && !taskIsProviderWork(task));
+    builders = builders.filter((dwarf) => !dwarf.job);
   }
   if (!levy && builders.length) {
     assignV2Tasks(state, config, runtime, builders, eligible, (task) => !taskIsProviderWork(task));

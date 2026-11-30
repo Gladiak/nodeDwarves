@@ -13,11 +13,12 @@ const os = require('os');
 const path = require('path');
 const baseConfig = require('../config.json');
 const { spawnSync } = require('child_process');
-const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers } = require('./train_recipe');
+const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
+  gateScenarios, writeGateBankConfig } = require('./train_recipe');
 const { loadPolicy, getPolicyStepTicks } = require('../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../src/game_session');
 const { buildRuntime } = require('../src/runtime');
-const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
+const { horizonOptions, scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
   notWorseTest, councilFloorDecision, baselineDecision,
   screenSeedBase, screenHorizons, breakdown, tierOf, printScorecard, mayPromote } = require('./scorecard');
 const probe = require('../experiments/challenge_probe');
@@ -114,6 +115,230 @@ function testTrainerNumericsAndInference() {
     { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
   assert.equal(result.status, 0, `python/test_trainer_v2.py failed:\n${result.stdout}\n${result.stderr}`);
   passed.push(result.stdout.trim().replace('[test:trainer-v2] PASS ', 'trainer_v2:'));
+}
+
+// Train/serve observation parity on the full vector (E82): the same states, saved as snapshots, through
+// ai_server.js (what the trainer sees) and through in-game inference (policyForward), must give identical
+// raw vectors. The Python parity check feeds both sides the JS vector, so only this check sees a feature
+// computed differently by the server. One state carries provisions, the case E82 found.
+function testFullObservationParity() {
+  const v8 = require('v8');
+  const zlib = require('zlib');
+  const { loadConfig } = require('../src/config');
+  const { createInitialState } = require('../src/state');
+  const { stepState } = require('../src/simulation');
+  const { policyForward } = require('../src/ai/policy');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-parity-'));
+  const previousRandom = Math.random;
+  try {
+    const config = loadConfig(path.join(__dirname, '..', 'config.json'));
+    config.display = { ...config.display, autoSize: false, width: 120, height: 40, terrain: { ...config.display.terrain, seed: 202 } };
+    const payload = createTestPolicyPayload(config);
+    payload.observedResources = payload.resources.filter((id) => !id.startsWith('lever_'));
+    const policyFile = path.join(directory, 'policy.json');
+    fs.writeFileSync(policyFile, JSON.stringify(payload));
+    const policy = loadPolicy(policyFile);
+    let seed = 7;
+    Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+    const state = createInitialState(config, runtime);
+    const expected = [];
+    const commands = [];
+    const save = (name) => {
+      const file = path.join(directory, `${name}.v8.gz`);
+      fs.writeFileSync(file, zlib.gzipSync(v8.serialize({ version: 1, config, scenarioMeta: null, state })));
+      expected.push({ name, vector: policyForward(state, config, policy).rawInput });
+      commands.push(JSON.stringify({ cmd: 'reset', seed: 1, snapshot: file, transport: { mode: 'compact', resources: payload.resources,
+        observedResources: payload.observedResources, featureNames: payload.featureNames, observationLayout: 'factored' } }));
+    };
+    for (let tick = 1; tick <= 3000; tick += 1) {
+      stepState(state, config, runtime, null);
+      if (tick % 500 === 0) save(`tick${tick}`);
+    }
+    Math.random = previousRandom;
+    state.stockpile.provisions = Number(state.stockpile.food || 0) * 3 + 50;
+    save('provisions');
+    commands.push(JSON.stringify({ cmd: 'close' }));
+    const server = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai_server.js'), '--config', path.join(__dirname, '..', 'config.json')],
+      { cwd: path.join(__dirname, '..'), input: `${commands.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+    const vectors = server.stdout.trim().split('\n').map((line) => JSON.parse(line)).filter((response) => response.obsVector);
+    assert.equal(vectors.length, expected.length, `ai_server answered ${vectors.length} of ${expected.length} resets: ${server.stderr}`);
+    expected.forEach(({ name, vector }, index) => {
+      const served = vectors[index].obsVector;
+      assert.equal(served.length, vector.length, `${name}: vector sizes differ`);
+      served.forEach((value, k) => assert.ok(Math.abs(value - vector[k]) < 1e-12,
+        `${name}: observation ${k} is ${value} in training and ${vector[k]} in play`));
+    });
+  } finally {
+    Math.random = previousRandom;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('full_observation_parity');
+}
+
+// One avoidable-death definition (E82): the gate's per-game count equals the reward's, hunt and disease included.
+function testAvoidableDeathDefinition() {
+  const { gameOutcome } = require('./scorecard');
+  const { computeOutcomeSignals } = require('../src/ai/outcome_reward');
+  const deaths = { starvation: 1, raid: 2, disease: 3, hunt: 2, oldAge: 7, childbirth: 1 };
+  const reward = computeOutcomeSignals({ dwarves: [], deathsByCause: deaths, stockpile: {} }, baseConfig).avoidableDeaths;
+  const gate = gameOutcome({ seed: 1, scenario: 'standard', final_pop: 0, mean_pop_second_half: 0, extinction_tick: null, deaths, outcome_score: 0 }).avoidable;
+  assert.equal(reward, 8, 'the reward must count hunt and disease deaths as avoidable');
+  assert.equal(gate, reward, 'the scorecard counts avoidable deaths differently from the reward');
+  const probeSource = fs.readFileSync(path.join(__dirname, '..', 'experiments', 'challenge_probe.js'), 'utf8');
+  assert.ok(/AVOIDABLE_CAUSES\.reduce/.test(probeSource), 'the probe summary must use the reward\'s avoidable causes');
+  passed.push('avoidable_definition');
+}
+
+// Snapshot futures (E82): resetting from one snapshot with the same episode seed replays the same future,
+// another seed gives another future (the saved random-stream seed is drawn from the episode seed).
+function testSnapshotFutures() {
+  const v8 = require('v8');
+  const zlib = require('zlib');
+  const { loadConfig } = require('../src/config');
+  const { createInitialState } = require('../src/state');
+  const { stepState } = require('../src/simulation');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-futures-'));
+  const previousRandom = Math.random;
+  try {
+    const config = loadConfig(path.join(__dirname, '..', 'config.json'));
+    config.display = { ...config.display, autoSize: false, width: 120, height: 40, terrain: { ...config.display.terrain, seed: 303 } };
+    let seed = 11;
+    Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+    const state = createInitialState(config, runtime);
+    for (let tick = 0; tick < 1500; tick += 1) stepState(state, config, runtime, null);
+    Math.random = previousRandom;
+    const snapshot = path.join(directory, 'start.v8.gz');
+    fs.writeFileSync(snapshot, zlib.gzipSync(v8.serialize({ version: 1, config, scenarioMeta: null, state })));
+    const payload = createTestPolicyPayload(config);
+    const transport = { mode: 'compact', resources: payload.resources, featureNames: payload.featureNames, observationLayout: 'factored',
+      observedResources: payload.resources.filter((id) => !id.startsWith('lever_')) };
+    const commands = [];
+    const ends = [];
+    for (const [index, episodeSeed] of [[0, 500001], [1, 500001], [2, 500002]]) {
+      const end = path.join(directory, `end${index}.v8.gz`);
+      ends.push(end);
+      commands.push(JSON.stringify({ cmd: 'reset', seed: episodeSeed, snapshot, transport }));
+      commands.push(JSON.stringify({ cmd: 'step', actionValues: payload.resources.map(() => 0), ticks: 400 }));
+      commands.push(JSON.stringify({ cmd: 'save_snapshot', path: end }));
+    }
+    commands.push(JSON.stringify({ cmd: 'close' }));
+    const server = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai_server.js'), '--config', path.join(__dirname, '..', 'config.json')],
+      { cwd: path.join(__dirname, '..'), input: `${commands.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+    assert.ok(ends.every((file) => fs.existsSync(file)), `ai_server did not save the three futures: ${server.stderr}`);
+    // Structural comparison: v8 byte streams follow property insertion order, which may differ for equal states.
+    const [a, b, c] = ends.map((file) => v8.deserialize(zlib.gunzipSync(fs.readFileSync(file))).state);
+    assert.deepStrictEqual(a, b, 'the same episode seed must replay the same future from a snapshot');
+    assert.notDeepStrictEqual(a.dwarves, c.dwarves, 'two episode seeds from one snapshot gave the same future');
+  } finally {
+    Math.random = previousRandom;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('snapshot_futures');
+}
+
+// Score grid (E83): the scorecard sums the outcome score every `rewardEveryTicks` for every player, so a
+// player deciding every 5 ticks is scored on the same 10-tick grid as one deciding every 10.
+async function testScoreGrid() {
+  const settings = evaluationSettings(baseConfig);
+  const options = horizonOptions(settings.horizons[0], settings, path.join(__dirname, '..', 'config.json'), 1);
+  assert.equal(options.rewardEvery, settings.rewardEveryTicks, 'the scorecard must pass its score grid to the probe');
+  const run = { plan: 'standard', seeds: '101', players: 'default', ticks: 100, sampleEvery: 50, workers: 1, stepTicks: 5,
+    rewardEvery: 10, recordSignals: true, quiet: true, config: null, set: [] };
+  const [episode] = await probe.runPool(probe.buildTasks(run, baseConfig), run);
+  assert.equal(episode.signals.length, 1 + 100 / 10, 'the score must be summed on the 10-tick grid, not per 5-tick decision');
+  passed.push('score_grid');
+}
+
+// Gate bank (E83): the snapshot bank plays the gate horizon's games (its scenario list, full difficulty,
+// endgame on), while fresh training starts keep the endgame off.
+function testGateBank() {
+  const recipe = recipeWith();
+  assert.equal(recipe.snapshotBank.plan, 'gate', 'the default bank follows the gate');
+  assert.throws(() => validateRecipe(recipeWith(['snapshotBank.plan="x"'])), /snapshotBank.plan/);
+  const evaluation = baseConfig.ai.evaluation;
+  const horizon = evaluation.horizons.find((entry) => entry.name === evaluation.gate.horizon);
+  assert.deepEqual(gateScenarios(baseConfig), horizon.plan === 'mixed' ? horizon.scenarios : ['standard']);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-gatebank-'));
+  try {
+    const phase = recipe.phases[0];
+    const phaseConfig = buildPhaseConfig(baseConfig, recipe, phase);
+    const { payload } = writeGateBankConfig(phaseConfig, phase, directory);
+    assert.equal(payload.endgame.enabled, true);
+    assert.equal(payload.ai.training.configOverrides.endgame.enabled, true);
+    assert.equal(payload.ai.training.evalOverrides.endgame.enabled, true);
+    assert.equal(payload.ai.maxTicks, phase.episodeTicks);
+    assert.equal(phaseConfig.ai.training.configOverrides.endgame.enabled, false, 'fresh training starts keep the endgame off');
+    // Standard bank games share the scorecard's standard-game size.
+    assert.deepEqual(probe.standardSize(baseConfig), baseConfig.ai.evaluation.standardSize);
+    // A bank given by hand must be this run's bank (E83): a folder with a matching episode length but another key is refused.
+    const zlib = require('zlib');
+    const v8 = require('v8');
+    const stale = path.join(directory, 'stalebank');
+    fs.mkdirSync(stale);
+    fs.writeFileSync(path.join(stale, 'snap_g000_t2000.v8.gz'), zlib.gzipSync(v8.serialize({ version: 1, config: phaseConfig, state: {} })));
+    const run = spawnSync(process.execPath, [path.join(__dirname, 'train_recipe.js'), '--out', path.join(directory, 'run'), '--dry-run', '--bank', stale],
+      { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+    assert.notEqual(run.status, 0, 'a stale --bank was accepted');
+    assert.match(run.stderr + run.stdout, /is not the bank of this run/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('gate_bank');
+}
+
+// Endgame cycle transitions (E83): the state restarts at tick 0 and its death counters at zero, but the
+// server still ends the episode after its tick limit counted in played ticks, and the deaths term keeps the
+// ended cycle's deaths after the previous step.
+function testCycleTransition() {
+  const v8 = require('v8');
+  const zlib = require('zlib');
+  const { loadConfig } = require('../src/config');
+  const { createInitialState } = require('../src/state');
+  const { stepState } = require('../src/simulation');
+  const { computeOutcomeReward, rebaseForEndedCycles } = require('../src/ai/outcome_reward');
+  // Reward arithmetic: 10 deaths seen at the previous step, the cycle ended at 13, the new one has 2: 5 deaths.
+  const signals = { population: 30, avoidableDeaths: 10, distressShare: 0, reserve: 1, depth: 0, landmarkStages: 0, prestige: 0, peak: 30 };
+  const deathsTerm = (previous) => computeOutcomeReward(previous, { ...signals, avoidableDeaths: 2 }, baseConfig).terms.deaths;
+  assert.equal(deathsTerm(rebaseForEndedCycles(signals, 13)), -baseConfig.ai.reward.deaths * 5, 'deaths lost at a cycle transition');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-cycle-'));
+  const previousRandom = Math.random;
+  try {
+    const config = loadConfig(path.join(__dirname, '..', 'config.json'));
+    config.display = { ...config.display, autoSize: false, width: 120, height: 40, terrain: { ...config.display.terrain, seed: 404 } };
+    config.endgame.enabled = true;
+    config.ai.maxTicks = 50;
+    config.endgame.minTicksAfterArtifacts = 5;
+    let seed = 5;
+    Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+    const state = createInitialState(config, runtime);
+    for (let tick = 0; tick < 600; tick += 1) stepState(state, config, runtime, null);
+    Math.random = previousRandom;
+    // Every artifact found long enough ago: the cycle closes within the first ticks of the episode.
+    state.ruins.artifactsFound = Object.fromEntries(Object.keys(config.ruins.artifacts.pool).map((id) => [id, true]));
+    state.endgameArtifactsTick = state.tick;
+    const snapshot = path.join(directory, 'closing.v8.gz');
+    fs.writeFileSync(snapshot, zlib.gzipSync(v8.serialize({ version: 1, config, scenarioMeta: null, state })));
+    const payload = createTestPolicyPayload(config);
+    const transport = { mode: 'compact', resources: payload.resources, featureNames: payload.featureNames, observationLayout: 'factored',
+      observedResources: payload.resources.filter((id) => !id.startsWith('lever_')) };
+    const commands = [JSON.stringify({ cmd: 'reset', seed: 9, snapshot, transport })];
+    for (let i = 0; i < 6; i += 1) commands.push(JSON.stringify({ cmd: 'step', actionValues: payload.resources.map(() => 0), ticks: 10 }));
+    commands.push(JSON.stringify({ cmd: 'close' }));
+    const server = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai_server.js'), '--config', path.join(__dirname, '..', 'config.json')],
+      { cwd: path.join(__dirname, '..'), input: `${commands.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+    const responses = server.stdout.trim().split('\n').map((line) => JSON.parse(line)).filter((response) => response.info);
+    assert.equal(responses.length, 7, `ai_server answered ${responses.length} of 7: ${server.stderr}`);
+    assert.ok(responses[1].info.tick < state.tick, 'the forced cycle transition did not happen');
+    assert.deepEqual(responses.slice(1).map((response) => response.done), [false, false, false, false, true, true],
+      'the episode must end after its 50-tick limit in played ticks, across the cycle transition');
+  } finally {
+    Math.random = previousRandom;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('cycle_transition');
 }
 
 function testPhaseConfig() {
@@ -238,11 +463,15 @@ function testEvaluationSettingsAndGate() {
   assert.equal(settings.rotateScreen, true, 'the fixed games must rotate with the champion');
   // Official = every setting that changes the games or the verdict (rotation, council cadence, eval scenarios too).
   const digest = registry.settingsDigest(settings);
-  for (const changed of ['rotateScreen=false', 'councilStepTicks=1', 'scenarios=["baseline","full_sim"]']) {
+  for (const changed of ['rotateScreen=false', 'councilStepTicks=1', 'rewardEveryTicks=5', 'scenarios=["baseline","full_sim"]']) {
     const other = evaluationSettings(baseConfig, changed.startsWith('scenarios') ? [changed, 'tiers={"hard":["baseline","full_sim"]}',
       'horizons.1.scenarios=["standard","full_sim"]'] : [changed]);
     assert.notEqual(registry.settingsDigest(other), digest, `${changed} still counts as an official evaluation`);
   }
+  // A different score grid set on the command line never reads games cached on the official grid (E83).
+  const configText = cacheConfigText(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+  assert.notEqual(cacheKey('default', settings.horizons[0], evaluationSettings(baseConfig, ['rewardEveryTicks=5']), configText),
+    cacheKey('default', settings.horizons[0], settings, configText), 'a --set score grid reused the official cache');
   assert.equal(registry.settingsDigest(evaluationSettings(baseConfig, ['staged=false', 'cacheDir="x"', 'earlyStopZ=-3'])), digest,
     'verdict-neutral settings changed the official digest');
   const tierNames = Object.values(settings.tiers).flat();
@@ -651,7 +880,13 @@ async function testScorecard() {
   testTrainerReadsOnlyTheRunFolder();
   testContinueWithoutTrainerState();
   testTrainerNumericsAndInference();
+  testFullObservationParity();
+  testAvoidableDeathDefinition();
+  testSnapshotFutures();
+  await testScoreGrid();
+  testCycleTransition();
   testPhaseConfig();
+  testGateBank();
   testPolicyCadence();
   testTrainingConfigSurface();
   testEvaluationSettingsAndGate();

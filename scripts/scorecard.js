@@ -36,10 +36,11 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
 const registry = require('./ai_registry');
-const AVOIDABLE = ['starvation', 'raid', 'deepRaid', 'ruins', 'warriorLeague'];
+// Avoidable deaths: the reward's causes, hunt and disease included (one definition, E82).
+const { AVOIDABLE_CAUSES: AVOIDABLE } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
 // Bump when the way games are set up or scored here changes (horizonOptions, gameOutcome): it is part
 // of every cache key, like the simulation sources and experiments/challenge_probe.js.
-const EVALUATION_VERSION = 2;
+const EVALUATION_VERSION = 3;
 // Repository-relative label for files inside the repository, absolute otherwise.
 // Guard metrics of the gate and their direction: +1 = higher is better, -1 = lower is better.
 const GUARD_DIRECTION = { rpp: 1, pop: 1, latePop: 1, extinctions: -1, avoidable: -1 };
@@ -92,6 +93,7 @@ function validateSettings(settings) {
     if (!Number.isInteger(value) || value <= 0) throw new Error(`ai.evaluation.${name} must be a positive integer`);
   };
   positive(settings.councilStepTicks, 'councilStepTicks');
+  positive(settings.rewardEveryTicks, 'rewardEveryTicks');
   if (!Array.isArray(settings.scenarios) || settings.scenarios.length === 0 || settings.scenarios.some((name) => typeof name !== 'string')) {
     throw new Error('ai.evaluation.scenarios must list the eval-plan scenario names');
   }
@@ -157,7 +159,8 @@ function validateSettings(settings) {
 // Probe options for one horizon. The eval plan plays the real game (endgame on); the standard plan
 // uses seeds seedBase * (i + 1) like the headless benchmark series.
 function horizonOptions(horizon, settings, configFile, workers) {
-  const base = { ticks: horizon.ticks, sampleEvery: 250, workers, stepTicks: settings.councilStepTicks,
+  // The score is summed on one fixed grid (`rewardEveryTicks`) for every player, whatever its decision cadence.
+  const base = { ticks: horizon.ticks, sampleEvery: 250, workers, stepTicks: settings.councilStepTicks, rewardEvery: settings.rewardEveryTicks,
     config: configFile, quiet: true, plan: horizon.plan };
   if (horizon.plan === 'standard') {
     return { ...base, seeds: Array.from({ length: horizon.games }, (_, i) => horizon.seedBase * (i + 1)).join(','), set: [] };
@@ -257,7 +260,9 @@ function cacheConfigText(text) {
 function cacheKey(player, horizon, settings, configText) {
   return crypto.createHash('sha256').update(JSON.stringify({
     sources: sourcesDigest(), config: crypto.createHash('sha256').update(configText).digest('hex'),
-    horizon, councilStepTicks: settings.councilStepTicks, player: playerDigest(player),
+    // The evaluation settings games are played or scored with enter the key as the run uses them (--set
+    // included), not as the file holds them, so an experimental setting never reads official games (E83).
+    horizon, councilStepTicks: settings.councilStepTicks, rewardEveryTicks: settings.rewardEveryTicks, player: playerDigest(player),
   })).digest('hex').slice(0, 32);
 }
 
@@ -817,7 +822,7 @@ async function main() {
 module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey,
   promote, isV2Policy, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
   notWorseTest, councilFloorDecision, baselineDecision,
-  screenSeedBase, screenHorizons, breakdown, tierOf, playerGames, sourcesDigest, printScorecard, mayPromote };
+  screenSeedBase, screenHorizons, breakdown, tierOf, playerGames, sourcesDigest, printScorecard, mayPromote, gameOutcome };
 
 if (require.main === module) {
   main().catch((error) => { console.error(`[scorecard] ${error.message}`); process.exit(1); });
