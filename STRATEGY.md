@@ -63,24 +63,31 @@ relative to default. It measures how much of the outcome decisions control and m
 
 - PPO, 2x128 MLP, JSON weights for JS inference (`src/ai/policy.js`).
 - Reward (`src/ai/outcome_reward.js`, weights in `ai.reward`): population per 100 dwarves every step,
-  -2 per avoidable death (starvation, raids, deep raids, ruins, hunts, Warrior League; not old age),
+  -10 per avoidable death (starvation, raids, deep raids, ruins, hunts, Warrior League, disease; not old
+  age; -2 until E73, so a birth no longer offsets a death),
   -1 x share of dwarves with hunger or thirst >= 0.6, +0.3 x food/water reserve per dwarf (2 units =
   full), +20 per Underrealm depth, +5 per landmark stage, +0.2 per prestige point, -1 per 100 dwarves
   below the population peak of the current cycle every step (drawdown), -2,000 on extinction (T5, E46:
   until then -20 and no drawdown, which made the reward the area under the population curve).
 - Recipe `v2-base` (`ai.training.recipe`, section 7), run by `scripts/train_recipe.js` and the lean
   deterministic trainer `python/trainer_v2.py`: 9 heads (4 job weights, 5 levers), decisions every
-  10 ticks, gamma 0.999, foundation 1,920 episodes of 2,800 ticks (half from a 2,000-40,000-tick
-  snapshot bank), finetune 50 episodes, 7 workers, ~35 min of foundation on an M4 Pro (E42). The old
+  10 ticks, gamma 0.9995, foundation 1,920 episodes of 8,000 ticks (half from a 2,000-40,000-tick
+  snapshot bank), finetune 50 episodes of 8,000 ticks, 7 workers, ~2 h of foundation on an M4 Pro (the
+  long horizon of E75-E78; until then gamma 0.999 and 2,800-tick episodes, ~35 min, E42). The old
   stack (`train.py`, wrapper profiles, continuous training, regression harness, v1 heads and the
   per-resource observation layout) was deleted in T4.
-- Promotion gate (`scripts/scorecard.js --promote`, settings in `ai.evaluation`, T3): 24 eval-plan
-  games x 8,000 ticks, `rpp` score (reward per planned tick, so an early extinction scores zero for
-  the ticks it did not live), paired delta >= 0.005 with lower confidence bound (z 1.96) > 0, and on
-  32 standard games x 20,000 ticks no guard metric worse beyond one SE: `rpp` and mean population over
-  the second half (`latePop`, upper bound >= 0), extinctions and avoidable deaths (lower bound <= 0)
-  (T5, E45, E51). Evaluation is staged: the 20k games are played only for a candidate that passes the
-  8k test (E51). The incumbent is the best v2 policy, or the council while `models/` holds none.
+- Promotion gate (`scripts/scorecard.js --promote`, settings in `ai.evaluation`, T3, judged on the long
+  game since E78): 32 games x 20,000 ticks (standard game plus the hard tier, endgame on), `rpp` score
+  (reward per planned tick, so an early extinction scores zero for the ticks it did not live), paired
+  delta >= 0.005 with lower confidence bound (z 1) > 0 on the fixed games and again (z 1) on 48 fresh
+  candidate-specific games, two independent tests at about the error rate of one z 1.96 test; on the 24
+  eval-plan games x 8,000 ticks (fixed and 48 fresh together) no more extinctions or avoidable deaths
+  beyond one SE, while slower early growth is allowed (E77). Against a champion the candidate must also
+  be no worse than the council at 20k on the fixed games (council floor: `rpp`, second-half population,
+  extinctions, avoidable deaths at one SE); while no champion exists, a candidate not worse than the
+  council on those four over the fixed and fresh 20k games together, and within the 8k guards, becomes
+  the first champion (baseline path). Until E78 the gate horizon was 8k with the 20k games as guards
+  (T5, E45, E51, A4, A6). The incumbent is the best v2 policy, or the council while `models/` holds none.
 - `models/` was empty from T4 (the v1 policies were trained on the old, easy game and no longer
   load) until T5 promoted the first v2 policy, E48 r3 (2026-11-27), so `npm run ai:play` runs again.
 
@@ -1242,10 +1249,10 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | Growth cap | `population.reproduction.growthCap` | on; 25% a year, at least 20 births a year, burst 2 (E29) |
 | World variety | `variety.ranges` | on; food 0.7-1.3, water 0.8-1.2, winter 0.5-1.5, needs 0.9-1.1, raids 0.25-1.75 (E31) |
 | Lifespan jitter | `population.aging.lifespanJitter` | 0 (E30, not adopted) |
-| Reward | `ai.reward.*` | population 1 per 100, deaths 2, distress 1 at 0.6, reserves 0.3 at 2 per dwarf, depth 20, landmark stage 5, prestige 0.2, drawdown 1 per 100 below the cycle peak, extinction 2,000 (T5, E46; was 20 without drawdown) |
-| Recipe | `ai.training.recipe` | `v2-base`: 10 ticks per decision, gamma 0.999, 7 workers, lever noise held 280 decisions with lever log std 0 (E47, E48; was 1 and the job-head value), policy lag 1 batch, bank 48 council games at 2,000-40,000 ticks (policy share 0.5 on chained runs); foundation 1,920 episodes x 2,800 ticks, 50% snapshot starts, entropy 0.008 -> 0.002 over 15,000 episodes; finetune 50 x 3,600 ticks (T1) |
-| Evaluation and gate | `ai.evaluation` | council at 10 ticks per decision; eval plan = 12 named scenarios (`ai.evaluation.scenarios`); horizons 8k (eval plan, 24 games, seeds from 100,000) and 20k (`mixed`: the standard game for half the games plus the hard tier `compound_crisis`, `underrealm_late_gauntlet`, `full_sim`; 32 games, seeds from 101; was the standard game alone until A5); `tiers` easy / medium / hard of the eval scenarios from the council's 8k reward per tick (E57, report only); `rotateScreen` on: against a policy the fixed games are re-seeded from its content (A5); `gate.longPath`: also promote a candidate not worse at 8k whose 20k gain is >= 0.005 with LCB z 1.96 on the fixed games and z 1 on 48 fresh games, keeping every guard over all games (A6); gate on 8k `rpp`: delta >= 0.005, LCB z 1.96 > 0; 20k guards `rpp`, second-half mean population, extinctions, avoidable deaths, none worse beyond 1 SE (T3, T5/E45, E51); `staged` true (20k only after a passing 8k test), `earlyStopZ` -1 for replicated runs (E51); `gate.confirm`: a pass is replayed on 48 fresh games per horizon (seeds from the candidate's content), the 8k gain must hold there with LCB z 1 and the 20k guards are judged once on the fixed and fresh games together (`poolGuards`, 80 games) (A4, E56) |
-| Training loop | `ai.training.loop` | cycles `continue`, `focus`, `continue`, `focus`, `fresh` (A6; `focus` = a continuation with `scenarioFocus.strength` 1, A5); 8 h budget per call; patience 4 cycles without a promotion or a better 8k lower bound; reps above 100; `continue` sets: foundation 480 episodes, lr 1e-4 -> 5e-5, entropy 0.002, difficulty 1 (A3) |
+| Reward | `ai.reward.*` | population 1 per 100, deaths 10 (E73; was 2), distress 1 at 0.6, reserves 0.3 at 2 per dwarf, depth 20, landmark stage 5, prestige 0.2, drawdown 1 per 100 below the cycle peak, extinction 2,000 (T5, E46; was 20 without drawdown) |
+| Recipe | `ai.training.recipe` | `v2-base`: 10 ticks per decision, gamma 0.9995 (E78; was 0.999), 7 workers, lever noise held 280 decisions with lever log std 0 (E47, E48; was 1 and the job-head value), policy lag 1 batch, bank 48 council games at 2,000-40,000 ticks (policy share 0.5 on chained runs); foundation 1,920 episodes x 8,000 ticks (E78; was 2,800), 50% snapshot starts, entropy 0.008 -> 0.002 over 15,000 episodes; finetune 50 x 8,000 ticks (was 3,600) (T1) |
+| Evaluation and gate | `ai.evaluation` | council at 10 ticks per decision; eval plan = 12 named scenarios (`ai.evaluation.scenarios`); horizons 8k (eval plan, 24 games, seeds from 100,000) and 20k (`mixed`: the standard game for half the games plus the hard tier `compound_crisis`, `underrealm_late_gauntlet`, `full_sim`; 32 games, seeds from 101; was the standard game alone until A5); `tiers` easy / medium / hard of the eval scenarios from the council's 8k reward per tick (E57, report only); `rotateScreen` on: against a policy the fixed games are re-seeded from its content (A5); gate on 20k `rpp` since E78: delta >= 0.005, LCB z 1 > 0 on the fixed games; 8k guards extinctions and avoidable deaths, none worse beyond 1 SE (was: gate on 8k `rpp` with LCB z 1.96 and 20k guards `rpp`, second-half population, extinctions, avoidable deaths, T3, T5/E45, E51); `staged` true (the gate horizon first), `earlyStopZ` -1 for replicated runs (E51); `gate.confirm`: a pass is replayed on 48 fresh games per horizon (seeds from the candidate's content), the 20k gain must hold there with LCB z 1 and the 8k guards are judged once on the fixed and fresh games together (`poolGuards`, 72 games) (A4, E56); `gate.councilFloor` (E78): against a champion, `rpp`, second-half population, extinctions and avoidable deaths not worse than the council beyond 1 SE at 20k on the fixed games; `gate.baseline` (E78): with no champion, the same four not worse than the council beyond 1 SE over the fixed and fresh 20k games together, plus the 8k guards, promote the first champion; `gate.longPath` off since E78 (A6: a candidate not worse at 8k with a clear 20k gain) |
+| Training loop | `ai.training.loop` | cycles `continue`, `focus`, `continue`, `focus`, `fresh` (A6; `focus` = a continuation with `scenarioFocus.strength` 1, A5); 8 h budget per call; patience 4 cycles without a promotion or a better gate lower bound; reps above 100; `continue` sets: foundation 480 episodes, lr 1e-4 -> 5e-5, entropy 0.002, difficulty 1 (A3) |
 | Scenario focus | `ai.training.recipe.scenarioFocus` | strength 0 by default (catalog weights); with strength s the continued policy and the council play 48 8k eval-plan games (seeds from 400,001) and each eval scenario's weight is multiplied by 1 + s x its shortfall below the mean advantage over the council / the largest shortfall (A5) |
 | Trainer | `ai.training.trainer` | algorithm hyperparameters only (clip, KL, GAE, value loss and clipping, normalization, 2x128, log std init) plus the 80-name feature list (T4) |
 | Scenarios | `scenarios` (top level) | 19-entry catalog: training weights and difficulty windows, overrides; the game's scenario presets reuse its overrides as test templates (T4 moved it out of `ai.training`) |

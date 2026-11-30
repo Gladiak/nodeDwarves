@@ -98,6 +98,17 @@ function longPathSummary(card) {
     pooled20: brief(card.longPath.pooled20) };
 }
 
+// Baseline path of a gated scorecard (E78): decision and the pooled numbers; null when not tried.
+function baselineSummary(card) {
+  if (!card.baseline) return null;
+  const d = card.baseline.decision;
+  const brief = (h) => (h ? { games: h.policy.games, fixed: h.pooled.fixed, fresh: h.pooled.fresh, policy: pick(h.policy), against: pick(h.against),
+    vsAgainst: pairedSummary(h.vsAgainst), tiers: tierSummary(h) } : null);
+  return { pass: d.pass, reasons: d.reasons, stage: d.stage, seeds: card.baseline.seeds,
+    failedGuards: Object.entries(d.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m),
+    primary: brief(card.baseline.pooledPrimary), guard: brief(card.baseline.pooledGuard) };
+}
+
 // Registry entry for a gated scorecard (card.gate set). `verdict` is 'promoted', 'pass' or 'fail'.
 // `againstSha` is the comparator's content hash taken when it was judged: a promotion replaces the
 // comparator file (models/policy_best.json), so promoters pass the hash they read before promoting.
@@ -117,13 +128,17 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
     sources: String(card.sources).slice(0, 16), settings, run: runInfo(card.policy),
     rule: { horizon: card.settings.gate.horizon, guardHorizon: card.settings.gate.guardHorizon,
       minImprove: card.settings.gate.minImprove, guards: card.settings.gate.guards, confirm: card.settings.gate.confirm || null,
-      longPath: card.settings.gate.longPath || null },
+      longPath: card.settings.gate.longPath || null, councilFloor: card.settings.gate.councilFloor || null,
+      baseline: card.settings.gate.baseline || null },
     horizons, skipped: card.skipped || [],
     gate: { pass: card.gate.pass, lowerBound: round(card.gate.lowerBound, 5),
       failedGuards: Object.entries(card.gate.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m), reasons: card.gate.reasons,
       screenPass: card.gate.screenPass === undefined ? card.gate.pass : card.gate.screenPass, path: card.gate.path || null },
     confirm: confirmSummary(card),
     longPath: longPathSummary(card),
+    councilFloor: card.councilFloor ? { pass: card.councilFloor.pass,
+      failed: Object.entries(card.councilFloor.guards).filter(([, g]) => !g.ok).map(([m]) => m.split(':').pop()) } : null,
+    baseline: baselineSummary(card),
     cost: card.cost || null,
     verdict: verdict || (card.gate.pass ? 'pass' : 'fail'),
   };

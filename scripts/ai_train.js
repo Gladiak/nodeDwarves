@@ -13,7 +13,7 @@
 // a new seed each time) and `continue` (the champion's weights and optimizer, with the gentler `sets`);
 // `hours` is the time budget of one call (no cycle starts that the average cycle of its kind would push
 // past it); `patience` stops the loop after that many cycles in a row with neither a promotion nor a new
-// best 8k lower bound against the champion; `repBase` keeps the loop's training seeds apart from the
+// best gate lower bound against the champion; `repBase` keeps the loop's training seeds apart from the
 // hand-run replicates (each cycle takes the next unused rep number in the registry).
 //
 // One cycle: quick preflight, scripts/train_recipe.js into <session>/c<NN>_<kind>, the staged scorecard
@@ -101,7 +101,7 @@ function nextRep(settings, entries, cycles) {
   return Math.max(settings.repBase, ...used) + 1;
 }
 
-// Best 8k lower bound of a candidate judged against `championSha` since that champion was promoted.
+// Best gate lower bound of a candidate judged against `championSha` since that champion was promoted.
 // With `protocol` ({ settings, sources, screenSeed }) only entries judged by the same evaluation rules, on
 // the same game version and on the same fixed games count: a bound from another protocol is not comparable.
 function bestLowerBound(entries, championSha, protocol = null) {
@@ -125,7 +125,7 @@ function evaluationProtocol(config, evalSets, against) {
 // Why the loop should not start another cycle (null = go on).
 function stopReason(state, settings, options, elapsedHours, kind) {
   if (options.cycles && state.cycles.length - state.resumedWith >= options.cycles) return `${options.cycles} cycles done`;
-  if (state.stale >= settings.patience) return `patience: ${state.stale} cycles in a row without a promotion or a better 8k lower bound`;
+  if (state.stale >= settings.patience) return `patience: ${state.stale} cycles in a row without a promotion or a better gate lower bound`;
   // Estimate: this kind's average cycle so far, else the longest average of any kind (a first focus cycle
   // after fresh and continue ones), else none: a call always starts its first cycle.
   const average = (list) => list.reduce((s, c) => s + c.hours, 0) / list.length;

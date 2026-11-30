@@ -22,7 +22,10 @@
 // gate.confirm.games fresh games per gate horizon, seeded from its own content (A4, E56), and is promoted
 // only if the same rule (lower bound at confirm.lcbZ) holds there; with confirm.poolGuards the guards are
 // judged once, on the fixed and fresh guard-horizon games together (the screen is then the primary test
-// alone). The incumbent is the current best policy when it is a v2 policy (has stepTicks), otherwise the council. --promote copies a passing candidate (and its trainer state) to
+// alone). Against a champion the candidate must also not be worse than the council on the fixed gate-horizon
+// games (gate.councilFloor); while no champion exists, a candidate not clearly better than the council may
+// become the first champion when it is not worse on the fixed and fresh games together (gate.baseline, E78).
+// The incumbent is the current best policy when it is a v2 policy (has stepTicks), otherwise the council. --promote copies a passing candidate (and its trainer state) to
 // models/policy_best.* and writes the scorecard as its meta. Gated verdicts of official evaluations are
 // appended to the candidate registry (scripts/ai_registry.js, models/registry.jsonl).
 
@@ -123,6 +126,17 @@ function validateSettings(settings) {
     if (!Number.isFinite(long[key]) || long[key] < 0) throw new Error(`ai.evaluation.gate.longPath.${key} must be a number >= 0`);
   }
   if (long.enabled && !confirm.enabled) throw new Error('ai.evaluation.gate.longPath needs gate.confirm (its gain is confirmed on fresh games)');
+  // Council floor and baseline promotion (E78): non-inferiority rules over listed metrics at z standard errors.
+  for (const name of ['councilFloor', 'baseline']) {
+    const rule = gate[name];
+    if (!rule || typeof rule.enabled !== 'boolean') throw new Error(`ai.evaluation.gate.${name}.enabled must be true or false`);
+    if (!Number.isFinite(rule.z) || rule.z < 0) throw new Error(`ai.evaluation.gate.${name}.z must be a number >= 0`);
+    if (!Array.isArray(rule.metrics) || rule.metrics.length === 0 || rule.metrics.some((m) => !(m in GUARD_DIRECTION))
+        || new Set(rule.metrics).size !== rule.metrics.length) {
+      throw new Error(`ai.evaluation.gate.${name}.metrics must list distinct metrics among ${Object.keys(GUARD_DIRECTION).join(', ')}`);
+    }
+  }
+  if (gate.baseline.enabled && !confirm.enabled) throw new Error('ai.evaluation.gate.baseline needs gate.confirm (it is judged on fixed and fresh games)');
   if (typeof settings.staged !== 'boolean') throw new Error('ai.evaluation.staged must be true or false');
   if (typeof settings.rotateScreen !== 'boolean') throw new Error('ai.evaluation.rotateScreen must be true or false');
   // Difficulty tiers of the eval-plan scenarios (report only): every scenario in exactly one tier.
@@ -349,6 +363,49 @@ function gateDecision(horizons, gate) {
   return { pass: reasons.length === 0, lowerBound: lower, guards, reasons };
 }
 
+// Non-inferiority test of a paired comparison (E78): every listed metric must keep its most favourable
+// bound at z standard errors on the right side (upper bound not below zero for higher-is-better metrics,
+// lower bound not above zero for lower-is-better ones). Results are keyed `<where>:<metric>`.
+function notWorseTest(cmp, metrics, z, where) {
+  const guards = {};
+  const reasons = [];
+  for (const metric of metrics) {
+    const delta = cmp[metric];
+    const direction = GUARD_DIRECTION[metric];
+    const bound = Math.round((delta.mean + direction * z * delta.se) * 1e9) / 1e9;
+    const ok = direction > 0 ? bound >= 0 : bound <= 0;
+    guards[`${where}:${metric}`] = { mean: delta.mean, se: delta.se, bound, ok };
+    if (!ok) {
+      reasons.push(`${where} ${metric} worse beyond ${z} SE: delta ${delta.mean.toFixed(4)}, `
+        + `${direction > 0 ? 'upper' : 'lower'} bound ${bound.toFixed(4)} ${direction > 0 ? '< 0' : '> 0'}`);
+    }
+  }
+  return { pass: reasons.length === 0, guards, reasons };
+}
+
+// Council floor (E78): a candidate judged against a champion must also be no worse than the council on
+// the fixed gate-horizon games (always played, the council from the cache), so champions cannot drift
+// below the hand-written rules one noisy step at a time. Null when the rule is off.
+function councilFloorDecision(gate, entry) {
+  if (!gate.councilFloor.enabled) return null;
+  return notWorseTest(entry.vsCouncil, gate.councilFloor.metrics, gate.councilFloor.z, `${gate.horizon} vs council`);
+}
+
+// Baseline promotion (E78): while the council is the comparator (no champion yet), a candidate that is not
+// clearly better may still become the first champion when it is not worse than the council on the gate
+// horizon over the fixed and fresh games together (`baseline.metrics` at `baseline.z`) and keeps the
+// guard-horizon guards over the fixed and fresh guard games together. `stage` names what is missing or
+// decided: primary (fresh gate games), guards. Pure on its inputs (null = not played).
+function baselineDecision(gate, { pooledPrimary, pooledGuard }) {
+  const base = gate.baseline;
+  if (!pooledPrimary) return { pass: false, reasons: [`fresh ${gate.horizon} not played`], stage: 'primary', guards: {} };
+  const primary = notWorseTest(pooledPrimary.vsAgainst, base.metrics, base.z, gate.horizon);
+  if (!primary.pass || gate.guardHorizon === gate.horizon) return { ...primary, stage: 'primary' };
+  if (!pooledGuard) return { pass: false, reasons: [`fresh ${gate.guardHorizon} not played`], stage: 'guards', guards: primary.guards };
+  const guard = notWorseTest(pooledGuard.vsAgainst, gate.guards, gate.guardZ, gate.guardHorizon);
+  return { pass: guard.pass, reasons: guard.reasons, stage: 'guards', guards: { ...primary.guards, ...guard.guards } };
+}
+
 // Seed base of the confirmation games of one candidate on one horizon (step A4): a pure function of the
 // candidate's content, so every candidate meets games no earlier candidate was selected on, and a rerun
 // of the same candidate replays (and reads from the cache) the same games. Kept in [200001, 1000000],
@@ -561,6 +618,12 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
     const other = againstPlayer || 'default';
     const store = { seeds: {}, horizons: {} };
     const screen = screenDecision(horizons, g);
+    // Against a champion the candidate must also stay above the council floor on the fixed games.
+    card.councilFloor = againstPlayer ? councilFloorDecision(g, horizons[g.horizon]) : null;
+    if (card.councilFloor && !card.councilFloor.pass) {
+      screen.pass = false;
+      screen.reasons.push(...card.councilFloor.reasons.map((reason) => `council floor: ${reason}`));
+    }
     let confirmation = null;
     if (screen.pass && g.confirm.enabled) {
       card.confirm = await playConfirmation(policy, other, settings, context, horizons, ensureFixed, store);
@@ -595,6 +658,20 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
         pooled8: inputs.pooled8, pooled20: inputs.pooled20 };
       if (long.pass) card.gate = { ...card.gate, pass: true, path: 'long', guards: long.guards, reasons: [] };
       else card.gate.reasons = [...card.gate.reasons, ...long.reasons.map((reason) => `long: ${reason}`)];
+    }
+    if (!card.gate.pass && g.baseline.enabled && !againstPlayer) {
+      // Baseline path (no champion yet): fresh gate-horizon games first, the guard games only if they hold.
+      const pooledPrimary = pooledHorizon(horizons[g.horizon], await playFresh(policy, other, settings, context, store, g.horizon), settings.tiers);
+      let pooledGuard = null;
+      let base = baselineDecision(g, { pooledPrimary, pooledGuard });
+      if (base.stage === 'guards' && !base.pass && g.guardHorizon !== g.horizon) {
+        await ensureFixed(g.guardHorizon);
+        pooledGuard = pooledHorizon(horizons[g.guardHorizon], await playFresh(policy, other, settings, context, store, g.guardHorizon), settings.tiers);
+        base = baselineDecision(g, { pooledPrimary, pooledGuard });
+      }
+      card.baseline = { decision: base, seeds: { ...store.seeds }, pooledPrimary, pooledGuard };
+      if (base.pass) card.gate = { ...card.gate, pass: true, path: 'baseline', guards: base.guards, reasons: [] };
+      else card.gate.reasons = [...card.gate.reasons, ...base.reasons.map((reason) => `baseline: ${reason}`)];
     }
     skipped.push(...deferred);
   }
@@ -652,6 +729,20 @@ function printScorecard(card) {
       + `${Number.isFinite(d.lowerBound) ? `, fixed ${card.settings.gate.guardHorizon} rpp lower bound ${d.lowerBound.toFixed(4)}` : ''}`
       + `${Number.isFinite(d.confirmLowerBound) ? `, fresh ${d.confirmLowerBound.toFixed(4)}` : ''}`);
   }
+  if (card.councilFloor) {
+    console.log(`council floor (${card.settings.gate.horizon}, fixed games): ${card.councilFloor.pass ? 'ok' : 'FAIL'} `
+      + Object.entries(card.councilFloor.guards).map(([m, g]) => `${m.split(':').pop()} ${g.ok ? 'ok' : 'FAIL'} ${g.bound.toFixed(4)}`).join(', '));
+  }
+  if (card.baseline) {
+    const d = card.baseline.decision;
+    for (const [what, h] of [[card.settings.gate.horizon, card.baseline.pooledPrimary], [card.settings.gate.guardHorizon, card.baseline.pooledGuard]]) {
+      if (!h) continue;
+      const c = h.vsAgainst;
+      console.log(`baseline ${what} on all ${h.policy.games} games (${h.pooled.fixed} fixed + ${h.pooled.fresh} fresh) vs ${card.against}: `
+        + `rpp ${formatPaired(c.rpp)}, late pop ${formatPaired(c.latePop)}, extinct ${formatPaired(c.extinctions)}, avoidable ${formatPaired(c.avoidable)}`);
+    }
+    console.log(`baseline path (not worse than the council, no champion yet): ${d.pass ? 'PASS' : 'FAIL'}`);
+  }
   if (card.gate) {
     const guards = Object.entries(card.gate.guards || {})
       .map(([m, g]) => `${m} ${g.ok ? 'ok' : 'FAIL'}${Number.isFinite(g.bound) ? ` ${g.bound.toFixed(4)}` : ''}`).join(', ');
@@ -689,7 +780,10 @@ function promote(policyFile, card, target) {
       horizons: Object.fromEntries(Object.entries(card.confirm.horizons).map(([k, h]) => [k, { ...h, outcomes: undefined }])) } : null,
     longPath: card.longPath ? { decision: card.longPath.decision, seeds: card.longPath.seeds, pooled8: card.longPath.pooled8,
       pooled20: card.longPath.pooled20,
-      fresh: Object.fromEntries(Object.entries(card.longPath.fresh).map(([k, h]) => [k, { ...h, outcomes: undefined }])) } : null };
+      fresh: Object.fromEntries(Object.entries(card.longPath.fresh).map(([k, h]) => [k, { ...h, outcomes: undefined }])) } : null,
+    councilFloor: card.councilFloor || null,
+    baseline: card.baseline ? { decision: card.baseline.decision, seeds: card.baseline.seeds, pooledPrimary: card.baseline.pooledPrimary,
+      pooledGuard: card.baseline.pooledGuard } : null };
   fs.writeFileSync(`${stem}.meta.json`, `${JSON.stringify(meta, null, 2)}\n`);
 }
 
@@ -722,6 +816,7 @@ async function main() {
 
 module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey,
   promote, isV2Policy, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
+  notWorseTest, councilFloorDecision, baselineDecision,
   screenSeedBase, screenHorizons, breakdown, tierOf, playerGames, sourcesDigest, printScorecard, mayPromote };
 
 if (require.main === module) {

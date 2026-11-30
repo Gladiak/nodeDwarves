@@ -61,10 +61,25 @@ function explain(entry) {
       + `${signed(long.fresh20.vsAgainst.rpp.mean, 4)} on ${long.fresh20.games} fresh games (lower bound ${signed(long.confirmLowerBound, 4)})`,
     `and not worse at ${rule.horizon} or in the other ${rule.guardHorizon} guards over all games`];
   }
+  // Baseline path (E78): the first champion, level with the council over all games.
+  const baseline = entry.baseline;
+  if (gate.path === 'baseline' && baseline) {
+    const d = baseline.primary.vsAgainst;
+    return [`not clearly better than the council at ${rule.horizon}, but not worse than the council over all ${baseline.primary.games} games `
+      + `(${baseline.primary.fixed} fixed + ${baseline.primary.fresh} fresh): reward per tick ${signed(d.rpp.mean, 4)}, `
+      + `second-half population ${signed(d.latePop.mean, 1)}, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`,
+    `${baseline.guard ? `and no more extinctions or avoidable deaths at ${rule.guardHorizon} over all ${baseline.guard.games} games; ` : ''}`
+      + 'it becomes the base champion every later candidate must beat'];
+  }
+  const floorLine = entry.councilFloor && !entry.councilFloor.pass
+    ? [`below the council floor at ${rule.horizon} on the fixed games (${entry.councilFloor.failed.join(', ')} worse than the council)`] : [];
+  const baselineLine = baseline && !baseline.pass ? [`baseline path: ${baseline.reasons.join('; ')}`] : [];
   const longLine = long && !long.pass && long.reasons.length && long.reasons[0] !== `${rule.horizon} rpp worse beyond ${rule.guardZ} SE on the fixed games`
     ? [`long-game path: ${long.reasons.join('; ')}`] : [];
-  if (!screenPass) return [...testReasons(entry.horizons, rule, gate.lowerBound, gate.failedGuards, entry.skipped, plain, plain), ...longLine];
-  if (!confirm) return [gate.pass ? screenLine : `${screenLine}, but not confirmed`, ...longLine];
+  if (!screenPass) {
+    return [...testReasons(entry.horizons, rule, gate.lowerBound, gate.failedGuards, entry.skipped, plain, plain), ...floorLine, ...longLine, ...baselineLine];
+  }
+  if (!confirm) return [gate.pass ? screenLine : `${screenLine}, but not confirmed`, ...longLine, ...baselineLine];
   const fresh = confirm.horizons[rule.horizon];
   const pooled = confirm.pooled;
   const guardWhere = pooled ? `${rule.guardHorizon} over all ${pooled.games} games, fixed and fresh` : `fresh ${rule.guardHorizon}`;
@@ -74,7 +89,7 @@ function explain(entry) {
   }
   const horizons = pooled ? { ...confirm.horizons, [rule.guardHorizon]: pooled } : confirm.horizons;
   return [`${screenLine}, but:`, ...testReasons(horizons, rule, confirm.lowerBound, confirm.failedGuards, confirm.skipped,
-    (h) => `fresh ${h}`, (h) => (h === rule.guardHorizon && pooled ? guardWhere : `fresh ${h}`)), ...longLine];
+    (h) => `fresh ${h}`, (h) => (h === rule.guardHorizon && pooled ? guardWhere : `fresh ${h}`)), ...longLine, ...baselineLine];
 }
 
 // Plain-language reasons of a failed test (fixed, fresh or pooled games): primary gain, then failed guards.
@@ -119,7 +134,8 @@ function row(entry) {
   const verdict = entry.verdict.toUpperCase();
   if (entry.kind === 'stopped' || entry.kind === 'rollback') return `${when(entry.recordedAt)}  ${nameOf(entry).padEnd(24)} ${verdict.padEnd(9)}`;
   const primary = entry.horizons[entry.rule.horizon];
-  const guard = entry.horizons[entry.rule.guardHorizon];
+  // Population and extinctions from the longest horizon played (the gate horizon since E78).
+  const guard = Object.values(entry.horizons).reduce((a, h) => (!a || h.ticks > a.ticks ? h : a), null);
   const rpp = primary.vsAgainst.rpp;
   // Cards before E51 have no second-half population: '-' instead.
   const late = guard && guard.vsAgainst.latePop
@@ -204,7 +220,7 @@ function main() {
   if (!shown.length) console.log('No candidate judged yet: train one with npm run ai:train:recipe and judge it with npm run ai:scorecard -- --gate.');
   else {
     if (shown.length < entries.length) console.log(`Last ${shown.length} of ${entries.length} entries (--all for every one):`);
-    console.log(`${'when'.padEnd(11)}  ${'candidate'.padEnd(24)} ${'verdict'.padEnd(9)} ${'vs'.padEnd(9)} 8k reward/tick     20k 2nd-half  extinct`);
+    console.log(`${'when'.padEnd(11)}  ${'candidate'.padEnd(24)} ${'verdict'.padEnd(9)} ${'vs'.padEnd(9)} gate reward/tick   long 2nd-half extinct`);
     let previous = null;
     for (const entry of shown) {
       const version = entry.horizons ? `${entry.sources}/${entry.settings}` : null;
@@ -233,6 +249,12 @@ function main() {
     + (gate.longPath && gate.longPath.enabled
       ? `\nLong-game path: a candidate not worse at ${gate.horizon} also passes when its ${gate.guardHorizon} gain is at least +${gate.longPath.minImprove}`
         + `\nwith lower bound (z ${gate.longPath.lcbZ}) above zero on the fixed games, holds on fresh games and keeps every guard over all games.` : '')
+    + (gate.councilFloor && gate.councilFloor.enabled
+      ? `\nCouncil floor: against a champion the candidate must also be no worse than the council at ${gate.horizon} (${gate.councilFloor.metrics.join(', ')},`
+        + `\nz ${gate.councilFloor.z}) on the fixed games.` : '')
+    + (gate.baseline && gate.baseline.enabled
+      ? `\nBaseline path: while there is no champion, a candidate not worse than the council at ${gate.horizon} (${gate.baseline.metrics.join(', ')},`
+        + `\nz ${gate.baseline.z}) over the fixed and fresh games, and within the ${gate.guardHorizon} guards, becomes the first champion.` : '')
     + '\nPROMOTED = a PASS copied to models/policy_best.*; STOPPED = a training run ended by a live guardrail;'
     + '\nROLLBACK = a champion restored by ai:rollback. Columns compare the candidate with its "vs" player.');
 }

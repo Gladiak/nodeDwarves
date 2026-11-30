@@ -2139,7 +2139,7 @@
       "recipe": {
         "name": "v2-base",
         "stepTicks": 10,
-        "gamma": 0.999,
+        "gamma": 0.9995,
         "workers": 7,
         "seedBase": 7000,
         "leverNoiseHold": 280,
@@ -2167,7 +2167,7 @@
           {
             "name": "foundation",
             "episodes": 1920,
-            "episodeTicks": 2800,
+            "episodeTicks": 8000,
             "snapshotProb": 0.5,
             "fullSim": false,
             "difficultyStart": 0.12,
@@ -2185,7 +2185,7 @@
           {
             "name": "finetune",
             "episodes": 50,
-            "episodeTicks": 3600,
+            "episodeTicks": 8000,
             "snapshotProb": 0,
             "fullSim": true,
             "difficultyStart": 1,
@@ -2347,10 +2347,12 @@
         { "name": "20k", "plan": "mixed", "ticks": 20000, "games": 32, "seedBase": 101,
           "scenarios": ["standard", "standard", "standard", "compound_crisis", "underrealm_late_gauntlet", "full_sim"] }
       ],
-      "gate": { "horizon": "8k", "minImprove": 0.005, "lcbZ": 1.96, "guardHorizon": "20k", "guardZ": 1,
-        "guards": ["rpp", "latePop", "extinctions", "avoidable"],
+      "gate": { "horizon": "20k", "minImprove": 0.005, "lcbZ": 1, "guardHorizon": "8k", "guardZ": 1,
+        "guards": ["extinctions", "avoidable"],
         "confirm": { "enabled": true, "games": 48, "lcbZ": 1, "poolGuards": true },
-        "longPath": { "enabled": true, "minImprove": 0.005, "lcbZ": 1.96 } }
+        "longPath": { "enabled": false, "minImprove": 0.005, "lcbZ": 1.96 },
+        "councilFloor": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidable"] },
+        "baseline": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidable"] } }
     }
   },
   "scenarios": [
