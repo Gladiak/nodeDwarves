@@ -263,6 +263,9 @@ function runEpisode(task, options) {
   if (task.player.startsWith('policy:') && !policy) throw new Error(`cannot load ${task.player}`);
   // A trained policy decides at the cadence it was trained at; other players use --step-ticks.
   const stepTicks = policy && policy.stepTicks ? policy.stepTicks : options.stepTicks;
+  // Outcome-score grid: `rewardEvery` ticks for every player (the scorecard sets it), so a player's decision
+  // cadence cannot change how often population and reserves are summed; per decision step when unset (E83).
+  const rewardEvery = Math.max(1, Math.floor(Number(options.rewardEvery || stepTicks)));
   const base = loadConfig(options.config ? path.resolve(ROOT, options.config) : undefined);
   const previousRandom = Math.random;
   Math.random = mulberry32(task.seed);
@@ -296,7 +299,7 @@ function runEpisode(task, options) {
     let action = null;
     const startPop = (state.dwarves || []).length;
     let extinctionTick = null;
-    // Outcome reward (src/ai/outcome_reward.js), accumulated per decision step like ai_server.
+    // Outcome reward (src/ai/outcome_reward.js), accumulated on the score grid (`rewardEvery`).
     let signals = computeOutcomeSignals(state, config);
     const reward = { total: 0, terms: {} };
     const signalRows = options.recordSignals ? [signalRow(0, signals, state, config)] : null;
@@ -336,7 +339,7 @@ function runEpisode(task, options) {
       if (log.length > 0 && log[0]) lastEventId = log[0].id;
       const pop = (state.dwarves || []).length;
       if (pop === 0 && extinctionTick === null) extinctionTick = tick;
-      if (tick % stepTicks === 0 || pop === 0) {
+      if (tick % rewardEvery === 0 || pop === 0) {
         const next = computeOutcomeSignals(state, config);
         const step = computeOutcomeReward(signals, next, config);
         reward.total += step.total;

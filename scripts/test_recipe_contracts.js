@@ -17,7 +17,7 @@ const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyCo
 const { loadPolicy, getPolicyStepTicks } = require('../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../src/game_session');
 const { buildRuntime } = require('../src/runtime');
-const { scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
+const { horizonOptions, scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
   notWorseTest, councilFloorDecision, baselineDecision,
   screenSeedBase, screenHorizons, breakdown, tierOf, printScorecard, mayPromote } = require('./scorecard');
 const probe = require('../experiments/challenge_probe');
@@ -235,6 +235,19 @@ function testSnapshotFutures() {
     fs.rmSync(directory, { recursive: true, force: true });
   }
   passed.push('snapshot_futures');
+}
+
+// Score grid (E83): the scorecard sums the outcome score every `rewardEveryTicks` for every player, so a
+// player deciding every 5 ticks is scored on the same 10-tick grid as one deciding every 10.
+async function testScoreGrid() {
+  const settings = evaluationSettings(baseConfig);
+  const options = horizonOptions(settings.horizons[0], settings, path.join(__dirname, '..', 'config.json'), 1);
+  assert.equal(options.rewardEvery, settings.rewardEveryTicks, 'the scorecard must pass its score grid to the probe');
+  const run = { plan: 'standard', seeds: '101', players: 'default', ticks: 100, sampleEvery: 50, workers: 1, stepTicks: 5,
+    rewardEvery: 10, recordSignals: true, quiet: true, config: null, set: [] };
+  const [episode] = await probe.runPool(probe.buildTasks(run, baseConfig), run);
+  assert.equal(episode.signals.length, 1 + 100 / 10, 'the score must be summed on the 10-tick grid, not per 5-tick decision');
+  passed.push('score_grid');
 }
 
 function testPhaseConfig() {
@@ -775,6 +788,7 @@ async function testScorecard() {
   testFullObservationParity();
   testAvoidableDeathDefinition();
   testSnapshotFutures();
+  await testScoreGrid();
   testPhaseConfig();
   testPolicyCadence();
   testTrainingConfigSurface();

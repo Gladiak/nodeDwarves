@@ -2433,6 +2433,7 @@
     },
     "evaluation": {
       "councilStepTicks": 10,
+      "rewardEveryTicks": 10,
       "cacheDir": ".cache/scorecard",
       "staged": true,
       "earlyStopZ": -1,

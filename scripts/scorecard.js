@@ -93,6 +93,7 @@ function validateSettings(settings) {
     if (!Number.isInteger(value) || value <= 0) throw new Error(`ai.evaluation.${name} must be a positive integer`);
   };
   positive(settings.councilStepTicks, 'councilStepTicks');
+  positive(settings.rewardEveryTicks, 'rewardEveryTicks');
   if (!Array.isArray(settings.scenarios) || settings.scenarios.length === 0 || settings.scenarios.some((name) => typeof name !== 'string')) {
     throw new Error('ai.evaluation.scenarios must list the eval-plan scenario names');
   }
@@ -158,7 +159,8 @@ function validateSettings(settings) {
 // Probe options for one horizon. The eval plan plays the real game (endgame on); the standard plan
 // uses seeds seedBase * (i + 1) like the headless benchmark series.
 function horizonOptions(horizon, settings, configFile, workers) {
-  const base = { ticks: horizon.ticks, sampleEvery: 250, workers, stepTicks: settings.councilStepTicks,
+  // The score is summed on one fixed grid (`rewardEveryTicks`) for every player, whatever its decision cadence.
+  const base = { ticks: horizon.ticks, sampleEvery: 250, workers, stepTicks: settings.councilStepTicks, rewardEvery: settings.rewardEveryTicks,
     config: configFile, quiet: true, plan: horizon.plan };
   if (horizon.plan === 'standard') {
     return { ...base, seeds: Array.from({ length: horizon.games }, (_, i) => horizon.seedBase * (i + 1)).join(','), set: [] };
