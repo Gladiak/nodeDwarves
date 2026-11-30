@@ -1,12 +1,12 @@
 {
-  "session": "experiments/runs/2026-11-28_train5h",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-11-28_train5h",
-  "pid": 75062,
-  "status": "finished",
-  "stopReason": "patience: 4 cycles in a row without a promotion or a better 8k lower bound",
-  "startedAt": "2026-11-28T15:50:26.666Z",
+  "session": "experiments/runs/2026-12-01_relief_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-01_relief_train",
+  "pid": 62487,
+  "status": "interrupted",
+  "stopReason": "stopped by a signal",
+  "startedAt": "2026-11-30T10:52:12.735Z",
   "resumedAt": null,
-  "hours": 5,
+  "hours": 8,
   "patience": 4,
   "cycle": [
     "continue",
@@ -19,107 +19,40 @@
     {
       "cycle": 1,
       "kind": "continue",
-      "rep": 122,
-      "dir": "experiments/runs/2026-11-28_train5h/c01_continue",
-      "startedAt": "2026-11-28T15:51:26.904Z",
+      "rep": 128,
+      "dir": "experiments/runs/2026-12-01_relief_train/c01_continue",
+      "startedAt": "2026-11-30T10:54:17.018Z",
       "verdict": "fail",
-      "lowerBound": -0.02482,
-      "progress": false,
-      "rppVsAgainst": -0.00876,
+      "lowerBound": 0.01792,
+      "progress": true,
+      "rppVsAgainst": 0.03476,
       "reasons": [
-        "no clear gain at 8k (reward per tick -0.0088, needs +0.005)",
-        "20k not played: the 8k test failed first",
-        "long-game path: 8k rpp worse beyond 1 SE on the fixed games"
+        "8k not played: the 20k test failed first",
+        "below the council floor at 20k on the fixed games (latePop worse than the council)"
       ],
-      "hours": 0.223
+      "hours": 1.606
     },
     {
       "cycle": 2,
       "kind": "focus",
-      "rep": 123,
-      "dir": "experiments/runs/2026-11-28_train5h/c02_focus",
-      "startedAt": "2026-11-28T16:04:53.228Z",
+      "rep": 129,
+      "dir": "experiments/runs/2026-12-01_relief_train/c02_focus",
+      "startedAt": "2026-11-30T12:30:41.085Z",
       "verdict": "fail",
-      "lowerBound": -0.00515,
-      "progress": true,
-      "rppVsAgainst": 0.00801,
-      "reasons": [
-        "gain at 8k not certain yet (+0.0080, but it could still be zero: lower bound -0.0052)",
-        "long-game path: fresh 20k rpp delta -0.0144 < minImprove 0.005; fresh 20k rpp lower bound -0.0295 <= 0"
-      ],
-      "hours": 0.585
-    },
-    {
-      "cycle": 3,
-      "kind": "continue",
-      "rep": 124,
-      "dir": "experiments/runs/2026-11-28_train5h/c03_continue",
-      "startedAt": "2026-11-28T16:40:00.472Z",
-      "verdict": "fail",
-      "lowerBound": -0.07108,
+      "lowerBound": -0.01451,
       "progress": false,
-      "rppVsAgainst": -0.03392,
+      "rppVsAgainst": 0.00449,
       "reasons": [
-        "no clear gain at 8k (reward per tick -0.0339, needs +0.005)",
-        "20k not played: the 8k test failed first",
-        "long-game path: 8k rpp worse beyond 1 SE on the fixed games"
+        "no clear gain at 20k (reward per tick +0.0045, needs +0.005)",
+        "8k not played: the 20k test failed first",
+        "below the council floor at 20k on the fixed games (rpp, avoidable worse than the council)"
       ],
-      "hours": 0.193
-    },
-    {
-      "cycle": 4,
-      "kind": "focus",
-      "rep": 125,
-      "dir": "experiments/runs/2026-11-28_train5h/c04_focus",
-      "startedAt": "2026-11-28T16:51:35.481Z",
-      "verdict": "fail",
-      "lowerBound": -0.02647,
-      "progress": false,
-      "rppVsAgainst": -0.01388,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0139, needs +0.005)",
-        "20k not played: the 8k test failed first",
-        "long-game path: 8k rpp worse beyond 1 SE on the fixed games"
-      ],
-      "hours": 0.189
-    },
-    {
-      "cycle": 5,
-      "kind": "fresh",
-      "rep": 126,
-      "dir": "experiments/runs/2026-11-28_train5h/c05_fresh",
-      "startedAt": "2026-11-28T17:02:59.124Z",
-      "verdict": "fail",
-      "lowerBound": -0.03552,
-      "progress": false,
-      "rppVsAgainst": -0.01587,
-      "reasons": [
-        "no clear gain at 8k (reward per tick -0.0159, needs +0.005)",
-        "20k not played: the 8k test failed first",
-        "long-game path: 8k rpp worse beyond 1 SE on the fixed games"
-      ],
-      "hours": 0.617
-    },
-    {
-      "cycle": 6,
-      "kind": "continue",
-      "rep": 127,
-      "dir": "experiments/runs/2026-11-28_train5h/c06_continue",
-      "startedAt": "2026-11-28T17:40:02.129Z",
-      "verdict": "fail",
-      "lowerBound": -0.01777,
-      "progress": false,
-      "rppVsAgainst": 0.00135,
-      "reasons": [
-        "no clear gain at 8k (reward per tick +0.0014, needs +0.005)",
-        "long-game path: 20k rpp lower bound -0.0220 <= 0"
-      ],
-      "hours": 0.304
+      "hours": 1.835
     }
   ],
-  "stale": 4,
+  "stale": 1,
   "current": null,
   "models": "models",
   "resumedWith": 0,
-  "finishedAt": "2026-11-28T17:58:16.910Z"
+  "finishedAt": "2026-11-30T14:43:05.231Z"
 }
