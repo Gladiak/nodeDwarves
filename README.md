@@ -129,7 +129,7 @@ new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 apart), on `s` and on Ctrl+C, with the previous valid file kept as `.json.bak` and recovered
 automatically. Resume with the same game build and Node.js major version for identical replays.
 
-Run with the promoted policy 🤖 (the trained colony manager in `models/`, once a policy trained on v3.0 has been promoted; until then the Colony Council plays):
+Run with the promoted policy 🤖 (the trained colony manager in `models/`: a patient planner that grows the colony slowly in its first years, keeps the larders full and spares lives, then builds bigger colonies than the Colony Council in the long run):
 
 ```bash
 npm run ai:play
@@ -162,7 +162,7 @@ Bootstrap once, then train and play:
 npm run ai:bootstrap
 npm run ai:preflight   # ✅ is the training chain correct? (~1 min, before any long run)
 npm run ai:train:recipe -- --out experiments/runs/my_run   # 🧪 recipe run, isolated from models/
-npm run ai:scorecard -- --policy experiments/runs/my_run/p.json   # 📊 8k + 20k scorecard vs the council
+npm run ai:scorecard -- --policy experiments/runs/my_run/p.json   # 📊 20k + 8k scorecard vs the council
 npm run ai:promote -- --policy experiments/runs/my_run/p.json     # 🏆 gate, then models/policy_best.json
 npm run ai:status      # 📒 champion, every judged candidate and why it passed or failed
 npm run ai:train       # 🌙 unattended loop: train, judge, promote, repeat (default 8 h budget)
@@ -172,14 +172,14 @@ npm run ai:play
 
 The trainer is PPO with a compact outcome reward 🎯 (a big, living colony, few avoidable deaths, full
 larders, real progress). Every run-shape knob lives in `ai.training.recipe`; two runs of the same
-recipe give identical weights. Promotion is judged against the council (or the incumbent) on
-8,000-tick and 20,000-tick games; a candidate that passes is replayed on fresh games of its own 🎲
-(no lucky streak on a fixed set), and only a confirmed pass lands in `models/` and drives
-`npm run ai:play`. Challengers face easy, medium and hard scenarios 🌋 (droughts, compound crises,
+recipe give identical weights. Promotion is judged on the long game ⏳: a challenger must earn more
+over 20,000-tick games than the champion (or the council), and over 8,000 ticks it may grow more slowly
+but may never lose more dwarves or colonies 🛡️; a candidate that passes is replayed on fresh games of its
+own 🎲 (no lucky streak on a fixed set), every champion must stay at least as good as the council, and
+only a confirmed pass lands in `models/` and drives `npm run ai:play`. Challengers face easy, medium and hard scenarios 🌋 (droughts, compound crises,
 the Underrealm gauntlet), the long games mix the standard world with the hard ones, and `ai:status`
 shows the score per difficulty tier; `focus` cycles train more on the champion's weakest scenarios.
-A challenger can also win the title by surviving the long games clearly better ⏳ while staying level in
-the short ones. Guardrails 🚧 stop a training phase that is broken (runaway KL, a critic that does
+Guardrails 🚧 stop a training phase that is broken (runaway KL, a critic that does
 not learn, dying colonies, collapsed exploration, log-probabilities that do not read back) and write
 the reason to `guardrail_<phase>.json` in the run folder. Every verdict (pass, fail, promoted, stopped)
 is appended to `models/registry.jsonl`, and `npm run ai:status` explains it in plain words 📒.
