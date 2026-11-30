@@ -36,10 +36,11 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
 const registry = require('./ai_registry');
-const AVOIDABLE = ['starvation', 'raid', 'deepRaid', 'ruins', 'warriorLeague'];
+// Avoidable deaths: the reward's causes, hunt and disease included (one definition, E82).
+const { AVOIDABLE_CAUSES: AVOIDABLE } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
 // Bump when the way games are set up or scored here changes (horizonOptions, gameOutcome): it is part
 // of every cache key, like the simulation sources and experiments/challenge_probe.js.
-const EVALUATION_VERSION = 2;
+const EVALUATION_VERSION = 3;
 // Repository-relative label for files inside the repository, absolute otherwise.
 // Guard metrics of the gate and their direction: +1 = higher is better, -1 = lower is better.
 const GUARD_DIRECTION = { rpp: 1, pop: 1, latePop: 1, extinctions: -1, avoidable: -1 };
@@ -817,7 +818,7 @@ async function main() {
 module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey,
   promote, isV2Policy, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
   notWorseTest, councilFloorDecision, baselineDecision,
-  screenSeedBase, screenHorizons, breakdown, tierOf, playerGames, sourcesDigest, printScorecard, mayPromote };
+  screenSeedBase, screenHorizons, breakdown, tierOf, playerGames, sourcesDigest, printScorecard, mayPromote, gameOutcome };
 
 if (require.main === module) {
   main().catch((error) => { console.error(`[scorecard] ${error.message}`); process.exit(1); });

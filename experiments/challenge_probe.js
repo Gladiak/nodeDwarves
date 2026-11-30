@@ -25,6 +25,7 @@ Example:
 */
 const fs = require('fs');
 const path = require('path');
+const { AVOIDABLE_CAUSES } = require('../src/ai/outcome_reward');
 const os = require('os');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 // Optional config-read tracing for the config audit (scripts/config_trace.js); inert by default.
@@ -423,8 +424,8 @@ function summarize(episode) {
     };
   }
   const laborShare = (f) => mean(half, (s) => (s.labor.adults ? f(s.labor) / s.labor.adults : 0));
-  const avoidable = ['starvation', 'raid', 'deepRaid', 'ruins', 'warriorLeague', 'disease']
-    .reduce((a, k) => a + Number(episode.deaths[k] || 0), 0);
+  // The reward's avoidable causes (src/ai/outcome_reward.js), the single definition (E82).
+  const avoidable = AVOIDABLE_CAUSES.reduce((a, k) => a + Number(episode.deaths[k] || 0), 0);
   const pops = samples.map((s) => s.pop);
   // Mean population over the second half of the planned horizon on the sampling grid, 0 after an
   // extinction: a time average is far less noisy than the final snapshot of an oscillating colony (E50).

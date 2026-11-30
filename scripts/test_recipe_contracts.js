@@ -175,6 +175,20 @@ function testFullObservationParity() {
   passed.push('full_observation_parity');
 }
 
+// One avoidable-death definition (E82): the gate's per-game count equals the reward's, hunt and disease included.
+function testAvoidableDeathDefinition() {
+  const { gameOutcome } = require('./scorecard');
+  const { computeOutcomeSignals } = require('../src/ai/outcome_reward');
+  const deaths = { starvation: 1, raid: 2, disease: 3, hunt: 2, oldAge: 7, childbirth: 1 };
+  const reward = computeOutcomeSignals({ dwarves: [], deathsByCause: deaths, stockpile: {} }, baseConfig).avoidableDeaths;
+  const gate = gameOutcome({ seed: 1, scenario: 'standard', final_pop: 0, mean_pop_second_half: 0, extinction_tick: null, deaths, outcome_score: 0 }).avoidable;
+  assert.equal(reward, 8, 'the reward must count hunt and disease deaths as avoidable');
+  assert.equal(gate, reward, 'the scorecard counts avoidable deaths differently from the reward');
+  const probeSource = fs.readFileSync(path.join(__dirname, '..', 'experiments', 'challenge_probe.js'), 'utf8');
+  assert.ok(/AVOIDABLE_CAUSES\.reduce/.test(probeSource), 'the probe summary must use the reward\'s avoidable causes');
+  passed.push('avoidable_definition');
+}
+
 function testPhaseConfig() {
   const recipe = validateRecipe(recipeWith());
   const phase = recipe.phases[0];
@@ -711,6 +725,7 @@ async function testScorecard() {
   testContinueWithoutTrainerState();
   testTrainerNumericsAndInference();
   testFullObservationParity();
+  testAvoidableDeathDefinition();
   testPhaseConfig();
   testPolicyCadence();
   testTrainingConfigSurface();
