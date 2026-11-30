@@ -1,12 +1,12 @@
 {
-  "session": "experiments/runs/2026-12-01_relief_train",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-01_relief_train",
-  "pid": 62487,
-  "status": "interrupted",
-  "stopReason": "stopped by a signal",
-  "startedAt": "2026-11-30T10:52:12.735Z",
+  "session": "experiments/runs/2026-11-30_fixed_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-11-30_fixed_train",
+  "pid": 40125,
+  "status": "finished",
+  "stopReason": "2 cycles done",
+  "startedAt": "2026-11-30T18:52:54.885Z",
   "resumedAt": null,
-  "hours": 8,
+  "hours": 3,
   "patience": 4,
   "cycle": [
     "continue",
@@ -19,40 +19,39 @@
     {
       "cycle": 1,
       "kind": "continue",
-      "rep": 128,
-      "dir": "experiments/runs/2026-12-01_relief_train/c01_continue",
-      "startedAt": "2026-11-30T10:54:17.018Z",
+      "rep": 130,
+      "dir": "experiments/runs/2026-11-30_fixed_train/c01_continue",
+      "startedAt": "2026-11-30T18:55:12.450Z",
       "verdict": "fail",
-      "lowerBound": 0.01792,
+      "lowerBound": 0.0034,
       "progress": true,
-      "rppVsAgainst": 0.03476,
+      "rppVsAgainst": 0.01886,
       "reasons": [
         "8k not played: the 20k test failed first",
-        "below the council floor at 20k on the fixed games (latePop worse than the council)"
+        "below the council floor at 20k on the fixed games (rpp, avoidable worse than the council)"
       ],
-      "hours": 1.606
+      "hours": 0.94
     },
     {
       "cycle": 2,
       "kind": "focus",
-      "rep": 129,
-      "dir": "experiments/runs/2026-12-01_relief_train/c02_focus",
-      "startedAt": "2026-11-30T12:30:41.085Z",
-      "verdict": "fail",
-      "lowerBound": -0.01451,
-      "progress": false,
-      "rppVsAgainst": 0.00449,
+      "rep": 131,
+      "dir": "experiments/runs/2026-11-30_fixed_train/c02_focus",
+      "startedAt": "2026-11-30T19:51:38.480Z",
+      "verdict": "promoted",
+      "lowerBound": 0.009,
+      "progress": true,
+      "rppVsAgainst": 0.02572,
       "reasons": [
-        "no clear gain at 20k (reward per tick +0.0045, needs +0.005)",
-        "8k not played: the 20k test failed first",
-        "below the council floor at 20k on the fixed games (rpp, avoidable worse than the council)"
+        "better at 20k on the fixed games (reward per tick +0.0257, lower bound +0.0090)",
+        "confirmed on 48 fresh games (reward per tick +0.0372, lower bound +0.0232 at z 1) and not worse at 8k over all 72 games, fixed and fresh"
       ],
-      "hours": 1.835
+      "hours": 1.627
     }
   ],
-  "stale": 1,
+  "stale": 0,
   "current": null,
   "models": "models",
   "resumedWith": 0,
-  "finishedAt": "2026-11-30T14:43:05.231Z"
+  "finishedAt": "2026-11-30T21:29:15.990Z"
 }
