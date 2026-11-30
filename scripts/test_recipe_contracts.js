@@ -13,7 +13,8 @@ const os = require('os');
 const path = require('path');
 const baseConfig = require('../config.json');
 const { spawnSync } = require('child_process');
-const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers } = require('./train_recipe');
+const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
+  gateScenarios, writeGateBankConfig } = require('./train_recipe');
 const { loadPolicy, getPolicyStepTicks } = require('../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../src/game_session');
 const { buildRuntime } = require('../src/runtime');
@@ -248,6 +249,31 @@ async function testScoreGrid() {
   const [episode] = await probe.runPool(probe.buildTasks(run, baseConfig), run);
   assert.equal(episode.signals.length, 1 + 100 / 10, 'the score must be summed on the 10-tick grid, not per 5-tick decision');
   passed.push('score_grid');
+}
+
+// Gate bank (E83): the snapshot bank plays the gate horizon's games (its scenario list, full difficulty,
+// endgame on), while fresh training starts keep the endgame off.
+function testGateBank() {
+  const recipe = recipeWith();
+  assert.equal(recipe.snapshotBank.plan, 'gate', 'the default bank follows the gate');
+  assert.throws(() => validateRecipe(recipeWith(['snapshotBank.plan="x"'])), /snapshotBank.plan/);
+  const evaluation = baseConfig.ai.evaluation;
+  const horizon = evaluation.horizons.find((entry) => entry.name === evaluation.gate.horizon);
+  assert.deepEqual(gateScenarios(baseConfig), horizon.plan === 'mixed' ? horizon.scenarios : ['standard']);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-gatebank-'));
+  try {
+    const phase = recipe.phases[0];
+    const phaseConfig = buildPhaseConfig(baseConfig, recipe, phase);
+    const { payload } = writeGateBankConfig(phaseConfig, phase, directory);
+    assert.equal(payload.endgame.enabled, true);
+    assert.equal(payload.ai.training.configOverrides.endgame.enabled, true);
+    assert.equal(payload.ai.training.evalOverrides.endgame.enabled, true);
+    assert.equal(payload.ai.maxTicks, phase.episodeTicks);
+    assert.equal(phaseConfig.ai.training.configOverrides.endgame.enabled, false, 'fresh training starts keep the endgame off');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  passed.push('gate_bank');
 }
 
 function testPhaseConfig() {
@@ -790,6 +816,7 @@ async function testScorecard() {
   testSnapshotFutures();
   await testScoreGrid();
   testPhaseConfig();
+  testGateBank();
   testPolicyCadence();
   testTrainingConfigSurface();
   testEvaluationSettingsAndGate();

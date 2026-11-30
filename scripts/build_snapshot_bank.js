@@ -10,6 +10,12 @@
 //   node scripts/build_snapshot_bank.js --config <session config> --out <dir>
 //     [--games 24] [--ticks 2000,4000,6000,8000,10000,12000,14000,16000] [--policy <file>]
 //     [--policy-share 0.5] [--step-ticks <n>, default: the policy's own cadence] [--workers 7] [--seed 1]
+//     [--plan training|gate] [--scenarios a,b,...]
+//
+// Plans: `training` plays training resets (randomized, difficulty drawn in [0.3, 1]); `gate` plays the games
+// of the scorecard's gate horizon (E83): `standard` is the npm start game (no profile overrides), any other
+// name its scenario on the evaluation reset (training and eval overrides, no randomization), both at full
+// difficulty; the endgame follows the --config file (train_recipe.js turns it on for a gate bank).
 
 const fs = require('fs');
 const path = require('path');
@@ -19,7 +25,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 function parseArgs(argv) {
   const options = { games: 24, ticks: '2000,4000,6000,8000,10000,12000,14000,16000', policy: null,
-    policyShare: 0.5, stepTicks: 0, workers: 7, seed: 1 };
+    policyShare: 0.5, stepTicks: 0, workers: 7, seed: 1, plan: 'training' };
   // stepTicks 0 = each policy decides at its own trained cadence (policy JSON `stepTicks`).
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '').replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -31,6 +37,8 @@ function parseArgs(argv) {
   // --scenarios a,b,...: game g plays scenario g mod n (recorded in the manifest); none = the base training game.
   options.scenarios = options.scenarios ? String(options.scenarios).split(',').map((name) => name.trim()).filter(Boolean) : [];
   if (!options.config || !options.out) throw new Error('--config and --out are required');
+  if (!['training', 'gate'].includes(options.plan)) throw new Error('--plan must be training or gate');
+  if (options.plan === 'gate' && options.scenarios.length === 0) throw new Error('--plan gate needs --scenarios');
   return options;
 }
 
@@ -67,9 +75,14 @@ function unit(seed, salt) {
 async function playGame(server, options, gameIndex, manifest) {
   const seed = (options.seed * 100003 + gameIndex * 7919) >>> 0;
   const usePolicy = options.policy && unit(seed, 1) < options.policyShare;
-  const difficulty = Math.round((0.3 + 0.7 * unit(seed, 2)) * 100) / 100;
+  const gate = options.plan === 'gate';
+  const difficulty = gate ? 1 : Math.round((0.3 + 0.7 * unit(seed, 2)) * 100) / 100;
   const scenario = options.scenarios.length ? options.scenarios[gameIndex % options.scenarios.length] : null;
-  const reset = await server.send({ cmd: 'reset', seed, training: true, difficulty, ...(scenario ? { scenario } : {}) });
+  let request;
+  if (!gate) request = { cmd: 'reset', seed, training: true, difficulty, ...(scenario ? { scenario } : {}) };
+  else if (scenario === 'standard') request = { cmd: 'reset', seed, training: false, difficulty };
+  else request = { cmd: 'reset', seed, training: true, eval: true, randomize: false, difficulty, scenario };
+  const reset = await server.send(request);
   if (reset.error) throw new Error(`reset failed: ${reset.error}`);
   let tick = Number(reset.info && reset.info.tick || 0);
   const start = tick;
