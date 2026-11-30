@@ -4,7 +4,7 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
+Current release: **v3.0.0 - The Living Land**: the colony now feeds itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
 
@@ -19,8 +19,23 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
 - 🎲 Twelve colony templates range from generous supplies to drought, hunger, overcrowding, raids,
   diplomacy, social strife, early Underrealm exploration, warrior injuries and overlapping crises.
 - 💾 Per-colony autosaves, manual saves and backup recovery preserve the colony, its history and its random stream.
-- ⛏️ Multi-layer economy with gathering, structures, shortages, and recovery loops.
-- 🌦️ Seasons, weather, festivals, raids, and world events that shift priorities.
+- 🌾 A self-sufficient land economy: fields on fertile plains by rivers and lakes (with fertility, fallow and
+  irrigation canals you can watch being dug), farms with herds that climb to hill pastures in summer, hunting
+  lodges on the herd routes, granaries that turn the harvest into provisions. Merchants sell food rarely and dearly. 💰
+- 🧑‍🌾 Lifelong castes: providers feed the colony, builders build, guards defend, delvers go below. Experience makes
+  everyone better at their line of work, elders teach apprentices, and when hunger strikes the whole hold helps out.
+- 👶 Births follow the harvests: a colony grows only once its fields and herds really feed the children it plans
+  (counted as the adults they will become), and stops when the land is full. Children eat less, apprentices learn.
+- 🏞️ Real rivers cross the map; dwarves drink from the nearest river or lake and dig wells only where water is far.
+  Nothing comes from nothing: logging camps fell the forest around them, deep ore veins run out (surface mines endure).
+- 🌦️ Climate years with droughts and harsh winters (the elders read the omen a year ahead), seasonal outbreaks in
+  crowded holds, research that unlocks techniques, and outposts founded in far valleys when the land runs short.
+  Irrigated fields ride out a drought, rain-fed ones do not. ❄️
+- 🍺 Beer is a luxury: it takes water and cultivated grain, and is brewed only when both are to spare.
+- 🗺️ Every map has its own character: richer or poorer fields and springs, milder or harsher winters, quieter or busier raiders. The same seed always gives the same world.
+- 🏛️ Without an AI, the Colony Council steers with simple, fixed rules: more providers when the harvests run thin,
+  bigger winter reserves before a poor year, prudence in outbreaks, ventures only while food is safe.
+- 🎯 The AI is trained on what actually matters: a big, alive colony, few avoidable deaths, full larders and real progress (deeper Underrealm, landmarks, prestige). Promotion is judged over 8,000-tick games, where bad choices have time to bite.
 - 🤝 External camps, diplomacy pressure, contracts, and faction trade opportunities.
 - 🎭 Social drama + schism systems for long-horizon political and morale instability. Friendships,
   mentorships, rivalries, and grudges leave slow, bounded memories that shape mood and colony climate.
@@ -38,17 +53,15 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
   names stored with the world. Events, Inspect, and telemetry share those names, with short labels
   ready for cramped terminals.
 - 🏺 Completed cycles now leave a bounded world legacy: remembered heroes and holds, memorials,
-  inherited institutions, and golden map echoes survive new terrain without copying an old world or
+  and inherited institutions survive new terrain without copying an old world or
   stacking runaway bonuses.
 - ⚑ Raider leaders and encountered Underrealm champions can become deterministic named nemeses.
   Their scars, grudges, and hero encounters remain bounded across events and qualifying cycle
   transitions; surface nemeses can drive readable warning → approach → demand → breach → battle →
   aftermath sieges with guarded losses and visible recovery. Independent deep threats may still
   overlap, because a dwarven epic should occasionally produce a genuinely terrifying bad year. ☠️
-- 🏰 Five unique settlement landmarks grow through visible stages: Great Hall, Warrior Arena,
-  Legendary Forge, Gate Fortress, and Ancestor Walk. Their reserved footprints blossom into compact
-  districts, while construction, prosperity, siege damage, abandonment, and restoration remain
-  readable on the live map and exported maps.
+- 🗺️ A living map: fields change glyph from sown to ripe to fallow, herds graze around their farms, forests thin
+  where the camps cut, and the Ancestor Temple stays compact. Press `o` for overlays.
 - 👁️ When population exceeds the map cap, urgent story actors, endangered dwarves, champions, saga
   protagonists, and recent incident actors keep their place on-screen through a stable RNG-free
   priority selector.
@@ -56,11 +69,11 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
   consequences, saga continuity, and visible map layer. Cooldowns and interruption budgets keep the
   spotlight readable while critical events can preempt weaker focus—with every decision explained.
   Related facts become stable sagas with explicit lifecycles and compact chapters derived only from
-  events that actually happened. The Data Center and headless reports expose the current focus,
+  events that actually happened. The Colony Report's Technical page and headless reports expose the current focus,
   current saga, cooldowns, selection reasons, priority coverage, suppression counts, and saga
   outcomes.
 - 🎞️ A restrained story-focus overlay highlights involved dwarves and critical locations.
-  Follow event and saga context in the Event Log and Data Center.
+  Follow event and saga context in the Event Log and the Colony Report.
 - ⏱️ Explicit controls from `0.5x` through batched `100x`, plus exact single-step, support both close
   observation and rapid endgame trials. Critical beats temporarily slow the visible loop, legendary
   beats briefly hold it, and every accelerated tick still runs the full simulation, AI cadence, and
@@ -74,9 +87,12 @@ Current release: **v2.5.0 - Saved Holds and Scenario Challenges**. 🍺🗺️
 - 🏛️ Witnessed construction can found an inherited Builders' Guild, giving later colonies a small, fading boost to their works.
 - 📚 Political sagas follow one bounded arc through local rituals to their witnessed outcome.
 - 🌤️ In-map Ops Snapshot shows a live weather token (`Wx:*`, e.g. `Clear`, `Rain`, `Storm`) for at-a-glance climate context.
-- 📊 In-game Data Center (`h`) with dashboard, deep economy views, Story Director visibility, and AI explainability.
-- 🤖 PPO training pipeline in Python with JS runtime inference (`models/*.json`).
-- 🧪 Deterministic benchmark/regression tooling with cached baseline comparison and milestone measurements for colony habits, travel, and saga coherence.
+- 📊 In-game Colony Report (`h`): a GOOD / WATCH / BAD health check where every line says in plain words what it means, a "needs attention" list, Economy, People and Frontier pages, plus a Technical page for AI and Story Director internals.
+- 🔬 The Economy page explains what drives the colony right now: food yield x0.44 because of winter, need pace x1.07 because of schism... every economic multiplier has a name and a ceiling. It also shows whether last year's food and drink output covers what the colony eats, and where it came from (fields, wild land, hunts, camps...).
+- 🤖 Deterministic PPO training in Python with JS runtime inference: one recipe, one command, one run
+  folder; the policy steers twelve strategic levers (family policy, caste quotas, reserves, winter stores,
+  hunting, logging, research, sanitation, expansion, ventures) from a 94-signal colony observation.
+- 🧪 Deterministic benchmark tooling with a cached baseline, plus a fast in-process scorecard that pits the council, careless and trained play against each other.
 
 ## Quick Start 🚀
 
@@ -90,10 +106,30 @@ Try the free colony or choose among eleven themed presets, from Green Valley's g
 to The Long Emergency's overlapping crises. Each preset shows its focus and difficulty in the menu.
 Press `s` to save; autosave and a final save on Ctrl+C keep each colony in `saves/`.
 
-Skip the menu with `npm start -- --new`, `--scenario green_valley`, or `--resume`.
-See the [manual](MANUAL.md) for reproducible seeds and save compatibility.
+Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`, `--resume`,
+`--load saves/COLONY_ID.json` or `--config /path/to/config.json`. `--seed` and `--scenario` start a
+new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
-Run with the best trained policy (if available):
+| Scenario | Difficulty | Focus |
+| --- | --- | --- |
+| `free` | Standard | Unrestricted colony, random seed |
+| `green_valley` | Gentle | Double founding supplies |
+| `lean_provisions` | Challenging | Reduced reserves |
+| `dry_stone` | Challenging | Thirst, drought and water gathering |
+| `hungry_hills` | Challenging | Hunger, cold and leaner harvests |
+| `crowded_hearth` | Challenging | Twenty settlers and costlier housing |
+| `raider_frontier` | Hard | Earlier raids and heavier looting |
+| `border_council` | Hard | Camps, diplomacy and political pressure |
+| `divided_halls` | Hard | Rivalries, grudges and cohesion |
+| `below_the_gate` | Hard | Earlier Deep Gate and a faster mining frontier |
+| `arena_of_stone` | Hard | Larger tournaments, injuries and training |
+| `compound_crisis` | Expert | The Long Emergency: overlapping crises |
+
+💾 Saves live in `saves/`: one checkpoint per colony, autosaved every 600 ticks (and at least 30 s
+apart), on `s` and on Ctrl+C, with the previous valid file kept as `.json.bak` and recovered
+automatically. Resume with the same game build and Node.js major version for identical replays.
+
+Run with the promoted policy 🤖 (the trained colony manager in `models/`: a patient planner that grows the colony slowly in its first years, keeps the larders full and spares lives, then builds bigger colonies than the Colony Council in the long run):
 
 ```bash
 npm run ai:play
@@ -108,7 +144,8 @@ npm run ai:play
 - 🗺️ `l`: legend; arrow keys browse pages when needed
 - 🔍 `i`: dwarf inspect panel
 - ⚔️ `w`: Warrior League modal
-- 📡 `h`: telemetry Data Center
+- 📡 `h`: Colony Report (telemetry)
+- 🗺️ `o`: map overlays (districts and other markers the living map hides by default)
 - 🧾 `e`: Event Log modal
 - 🔁 `f`: switch Event Log filter
 - 📖 `c`: export the latest completed (or current) Chronicle as Markdown + JSON
@@ -119,90 +156,86 @@ npm run ai:play
 
 ## AI Training (Optional) 🤖
 
-Bootstrap once, then train/play:
+Bootstrap once, then train and play:
 
 ```bash
 npm run ai:bootstrap
-npm run ai:train
+npm run ai:preflight   # ✅ is the training chain correct? (~1 min, before any long run)
+npm run ai:train:recipe -- --out experiments/runs/my_run   # 🧪 recipe run, isolated from models/
+npm run ai:scorecard -- --policy experiments/runs/my_run/p.json   # 📊 20k + 8k scorecard vs the council
+npm run ai:promote -- --policy experiments/runs/my_run/p.json     # 🏆 gate, then models/policy_best.json
+npm run ai:status      # 📒 champion, every judged candidate and why it passed or failed
+npm run ai:train       # 🌙 unattended loop: train, judge, promote, repeat (default 8 h budget)
+npm run ai:rollback    # ⏪ restore the previous champion
 npm run ai:play
 ```
 
-Quality-oriented loop and acceptance gate:
+The trainer is PPO with a compact outcome reward 🎯 (a big, living colony, few avoidable deaths, full
+larders, real progress). Every run-shape knob lives in `ai.training.recipe`; two runs of the same
+recipe give identical weights. Promotion is judged on the long game ⏳: a challenger must earn more
+over 20,000-tick games than the champion (or the council), and over 8,000 ticks it may grow more slowly
+but may never lose more dwarves or colonies 🛡️; a candidate that passes is replayed on fresh games of its
+own 🎲 (no lucky streak on a fixed set), every champion must stay at least as good as the council, and
+only a confirmed pass lands in `models/` and drives `npm run ai:play`. Challengers face easy, medium and hard scenarios 🌋 (droughts, compound crises,
+the Underrealm gauntlet), the long games mix the standard world with the hard ones, and `ai:status`
+shows the score per difficulty tier; `focus` cycles train more on the champion's weakest scenarios.
+Guardrails 🚧 stop a training phase that is broken (runaway KL, a critic that does
+not learn, dying colonies, collapsed exploration, log-probabilities that do not read back) and write
+the reason to `guardrail_<phase>.json` in the run folder. Every verdict (pass, fail, promoted, stopped)
+is appended to `models/registry.jsonl`, and `npm run ai:status` explains it in plain words 📒.
+`npm run ai:train` runs the whole chain on its own: it alternates fresh runs and gentle continuations
+of the champion, promotes a candidate only when the gate passes (the old champion stays restorable with
+`npm run ai:rollback`), and stops at its time budget (`--hours`) or when several cycles in a row bring
+neither a promotion nor a closer miss (`--patience`). Stop it any time with Ctrl-C or `kill <pid>` (the
+running training stops too) and run it again with the same `--session` to resume.
+
+🧭 Where the simulation and the AI stand, what was measured and the step plan to improve both live in
+[STRATEGY.md](STRATEGY.md), together with the measurement tools in `experiments/`.
+
+## Checks & Benchmarks ⚖️
 
 ```bash
-npm run ai:train:m4
-npm run ai:train -- quality
-npm run ai:validate
-npm run audit:narrative-producers
-npm run test:narrative
-npm test
-```
-
-`audit:narrative-producers` reports direct legacy-only event writers. `test:narrative` runs the fast
-structured-event contract gate in isolation. `npm test` runs the audit plus narrative and
-training/validation contract suites.
-
-CI bundles identify their run and commit, keep fresh evidence, and show skipped phases explicitly.
-
-`ai:train:m4` is the direct shortcut for the `m4-balanced` profile. The generic
-`ai:train` command accepts the wrapper profile after `--`: `fast` (default), `quality`,
-`quality-mixed`, `m4-balanced`, `full`, `endgame`, or `benchmark`. The
-`m4-balanced` profile is the sustainable speed/quality preset for a 10-core,
-16 GB Apple M4: quality-mixed foundation/finetune, a dedicated 20,000-tick
-endgame specialization phase, `5→4→3` workers, sparse intermediate evaluation,
-and one guarded final canonical check. Add `--fresh` after the profile when
-observation or action contracts change.
-
-For training profiles, validation and everyday operations, see [MANUAL.md](MANUAL.md).
-
-## Balance & Benchmark Workflow ⚖️
-
-Keep tuning deterministic and comparable:
-
-```bash
-npm run bench:ensure-baseline
+npm test                                   # every contract suite (or node scripts/<suite>.js)
 npm run bench:candidate -- --set path=value
-npm run bench:diff
-```
-
-Long-running and weekly checks:
-
-```bash
-npm run ai:train:continuous
-npm run ai:validate
-npm run ai:validate:weekly
+npm run bench:diff                         # refreshes the cached baseline when the profile changed
 npm run debug:clean
+node scripts/audit_config.js --trace <trace.jsonl>   # config audit (see STRATEGY.md, step R)
 ```
+
+Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs resumed worlds) and
+`node scripts/validate_scenarios.js [--only <id>]` (every preset, two seeds). Reports are JSON in
+`debug/`.
 
 ## Documentation 📚
 
-- [MANUAL.md](MANUAL.md): concise user and operator guide.
-- [AGENTS.md](AGENTS.md): contributor and agent guidelines.
+- [STRATEGY.md](STRATEGY.md): state of the art, evidence, measurement protocol and step plan.
+- [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
 
 ## Project Layout (High Level) 🧱
 
 - `app.js`: terminal application entrypoint.
-- `config.json`: gameplay, rendering and training settings.
+- `config.json`: gameplay, scenario catalog, rendering and training settings.
 - `src/simulation/`: colony economy, population, stories, roads and world systems.
 - `src/state/`: state creation and terrain generation.
 - `src/game_session.js`, `src/session_random.js`, `src/persistence.js`: resumable sessions and save storage.
 - `src/render/`, `src/runtime/`, `src/telemetry/`: terminal views, controls and diagnostics.
-- `src/ai/` and `ai_server.js`: policy inference and training bridge.
-- `scripts/`: benchmarks, validation, map export, CI artifacts and cleanup tools.
-- `python/`: PPO training and regression rollout tools.
-- `models/`: runtime policies and resumable training metadata.
-- `regression/baselines/`: durable model-quality reference profiles.
+- `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
+- `scripts/`: tests, training recipe, scorecard, benchmarks, validation, map export and cleanup tools.
+- `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
+- `experiments/`: measurement tools for STRATEGY.md 🧪 (outputs in git-ignored `experiments/runs/`).
+- `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate
+  registry `registry.jsonl` and the git-ignored archive of previous champions `history/`.
 - `benchmark_cache/`: shared deterministic benchmark baseline.
-- `debug/`: current operational validation and comparison reports.
+- `debug/`: current JSON validation and comparison reports.
 - `chronicles/`: generated Chronicle exports (git-ignored).
-- `saves/`: local colony checkpoints and previous-generation backups (git-ignored).
-- `.github/workflows/quality_gates.yml`: extended and weekly quality checks.
+- `saves/`: local colony checkpoints and backups (git-ignored).
+- `.cache/`: local snapshot banks and scorecard results, rebuilt on demand (git-ignored).
 
 ## Contributing 🤝
 
 PRs are welcome for simulation design, AI quality, and terminal UX.
-Start with `AGENTS.md` + `MANUAL.md` for implementation standards and workflows.
+Start with `AGENTS.md` for standards and `STRATEGY.md` for the current plan and how to measure a change.
 
 ## License 📄
 

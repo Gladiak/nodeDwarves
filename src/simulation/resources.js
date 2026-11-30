@@ -1,5 +1,7 @@
 'use strict';
 
+const { composeModifiers } = require('./modifier_ledger');
+const { getWorldYieldFactor } = require('./world_profile');
 const { clamp } = require('../utils');
 const { getClanEffects } = require('../clans');
 const { getSeasonModifier } = require('./season');
@@ -127,11 +129,26 @@ function shouldPauseBrewing(state, config) {
     return false;
   }
   const threshold = clamp(Number(breweryConfig.pauseWhenFoodRatioBelow ?? 0), 0, 1);
-  if (threshold <= 0) {
+  if (threshold > 0 && getStockpileRatio(state, config, 'food') < threshold) {
+    return true;
+  }
+  return isBeerReserveFull(state, config, breweryConfig);
+}
+
+// Check whether beer stocks exceed the configured multiple of the drinking reserve target.
+function isBeerReserveFull(state, config, breweryConfig) {
+  const stopRatio = Math.max(0, Number(breweryConfig.stopWhenBeerReserveRatioAbove ?? 0));
+  if (stopRatio <= 0) {
     return false;
   }
-  const ratio = getStockpileRatio(state, config, 'food');
-  return ratio < threshold;
+  const consumption = config.consumption || {};
+  const population = Array.isArray(state && state.dwarves) ? state.dwarves.length : 0;
+  const reserveTarget = Math.max(0, Number(consumption.beerReserveBase ?? 0))
+    + Math.max(0, Number(consumption.beerReservePerCapita ?? 0)) * population;
+  if (reserveTarget <= 0) {
+    return false;
+  }
+  return Number(state.stockpile.beer || 0) >= reserveTarget * stopRatio;
 }
 
 // Compute the current stockpile ratio against the configured target.
@@ -140,7 +157,11 @@ function getStockpileRatio(state, config, resourceId) {
   if (target <= 0) {
     return 1;
   }
-  const current = Number(state.stockpile[resourceId] || 0);
+  let current = Number(state.stockpile[resourceId] || 0);
+  // Game v2 preservation (E69): provisions are food in store for every stock-ratio rule.
+  if (resourceId === 'food' && config && config.preservation && config.preservation.enabled === true) {
+    current += Number(state.stockpile.provisions || 0);
+  }
   return clamp(current / target, 0, 1);
 }
 
@@ -217,6 +238,7 @@ function updateHouseStorage(state, config) {
   }
 
   const targets = (config.resources && config.resources.targets) || {};
+  const prestore = storageConfig.prestoreBelowTarget !== false;
   for (const resource of resources) {
     const target = getStockpileTarget(state, config, resource, targets);
     const maxCap = Math.max(0, Number(capacity[resource] || 0));
@@ -241,7 +263,9 @@ function updateHouseStorage(state, config) {
       const releaseAmount = Math.min(storedAmount, target - stock);
       storedAmount -= releaseAmount;
       state.stockpile[resource] = stock + releaseAmount;
-    } else if (stock < target && storedAmount < maxCap && stock > 0) {
+    } else if (prestore && stock < target && storedAmount < maxCap && stock > 0) {
+      // Pre-storing below target alternates with the release above on every tick (E64 ping-pong);
+      // `structures.house.storage.prestoreBelowTarget` false turns it off (measured in G0b).
       const storeAmount = Math.min(maxCap - storedAmount, target - stock, stock);
       storedAmount += storeAmount;
       state.stockpile[resource] = stock - storeAmount;
@@ -360,6 +384,15 @@ function createGatherJob(resourceId, state, config, dwarf) {
     }
     target = { x: node.x, y: node.y };
     nodeId = node.nodeId;
+    // Game v2 water (E70): a well is used only when no ready natural source (a river tile) is as close.
+    if (resources.nearestSource === true && useTerrainTiles && anchor) {
+      const natural = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown: shouldIgnoreTerrainCooldown(state, config, resourceId) });
+      const nodeDistance = Math.abs(node.x - anchor.x) + Math.abs(node.y - anchor.y);
+      if (natural && Math.abs(natural.x - anchor.x) + Math.abs(natural.y - anchor.y) <= nodeDistance) {
+        target = { x: natural.x, y: natural.y };
+        nodeId = null;
+      }
+    }
   } else if (useTerrainTiles) {
     const ignoreCooldown = shouldIgnoreTerrainCooldown(state, config, resourceId);
     const terrainTarget = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown });
@@ -465,35 +498,54 @@ function getGatherYield(config, resourceId, node, state) {
   const jobs = config.jobs || {};
   const specific = jobs.gatherYield && jobs.gatherYield[resourceId];
   const value = specific !== undefined ? specific : jobs.defaultGatherYield;
-  const baseYield = Math.max(1, Number(value || 1));
-  const multiplier = getSeasonModifier(state, 'gatherYield', 1)
-    * getWeatherModifier(state, config, 'gatherYield', 1)
-    * getMythMultiplier(state, config, 'gatherYield', 1)
-    * getWorldEventModifier(state, 'gatherYield', 1)
-    * getFestivalModifier(state, 'gatherYield', 1)
-    * getSchismModifier(state, 'gatherYield', 1);
-  const toolMultiplier = getToolMultiplier(state, config, resourceId);
-  const forgeMultiplier = getForgeMultiplier(state, config);
-  const beerMultiplier = getBeerProductionMultiplier(state, config, resourceId);
-  const contractMultiplier = 1 + getContractProductionBonus(state);
-  const templeMultiplier = getTempleOutputMultiplier(state, config, resourceId);
-  const scaledYield = Math.max(
-    1,
-    Math.round(
-      baseYield
-      * multiplier
-      * toolMultiplier
-      * forgeMultiplier
-      * beerMultiplier
-      * contractMultiplier
-      * templeMultiplier,
-    ),
-  );
+  const baseYield = Math.max(0, Number(value ?? 1));
+  const season = getSeasonModifier(state, 'gatherYield', 1);
+  const weather = getWeatherModifier(state, config, 'gatherYield', 1);
+  const myths = getMythMultiplier(state, config, 'gatherYield', 1);
+  const worldEvents = getWorldEventModifier(state, 'gatherYield', 1);
+  const festival = getFestivalModifier(state, 'gatherYield', 1);
+  const schism = getSchismModifier(state, 'gatherYield', 1);
+  const environment = season * weather * myths * worldEvents * festival * schism;
+  const tools = getToolMultiplier(state, config, resourceId);
+  const forge = getForgeMultiplier(state, config);
+  const beer = getBeerProductionMultiplier(state, config, resourceId);
+  const contracts = 1 + getContractProductionBonus(state);
+  const temple = getTempleOutputMultiplier(state, config, resourceId);
+  const world = getWorldYieldFactor(state, resourceId);
+  // Same multiplication order as before the ledger, so yields stay bit-identical when unbounded.
+  const product = composeModifiers(state, config, 'gatherYield', resourceId, baseYield, [
+    ['environment', environment], ['tools', tools], ['forge', forge], ['beer', beer],
+    ['contracts', contracts], ['temple', temple], ['world', world],
+  ], [
+    ['season', season], ['weather', weather], ['myths', myths], ['worldEvents', worldEvents],
+    ['festival', festival], ['schism', schism], ['tools', tools], ['forge', forge], ['beer', beer],
+    ['contracts', contracts], ['temple', temple], ['world', world],
+  ]);
+  // Yields are fractional so seasons, weather and bonuses scale every trip proportionally.
+  const scaledYield = Math.max(0, Math.round(product * 1000) / 1000);
   if (!node) {
     return scaledYield;
   }
   const remaining = Math.max(0, Number(node.remaining || 0));
   return Math.min(scaledYield, remaining);
+}
+
+// Game v2 food work (E70): the colony bonuses of gathering (myths, world events, festivals, schism, tools,
+// forge, beer, contracts, temple) applied to harvests, herd produce and hunts too, so beer and feasts reward
+// the real economy; season, weather and the world profile stay out (the v2 systems model them already).
+// Bounded by `simulation.modifierBounds.foodWork`.
+function getFoodWorkMultiplier(state, config) {
+  return composeModifiers(state, config, 'foodWork', 'food', 1, [
+    ['myths', getMythMultiplier(state, config, 'gatherYield', 1)],
+    ['worldEvents', getWorldEventModifier(state, 'gatherYield', 1)],
+    ['festival', getFestivalModifier(state, 'gatherYield', 1)],
+    ['schism', getSchismModifier(state, 'gatherYield', 1)],
+    ['tools', getToolMultiplier(state, config, 'food')],
+    ['forge', getForgeMultiplier(state, config)],
+    ['beer', getBeerProductionMultiplier(state, config, 'food')],
+    ['contracts', 1 + getContractProductionBonus(state)],
+    ['temple', getTempleOutputMultiplier(state, config, 'food')],
+  ]);
 }
 
 // Compute tool multiplier for gathering outputs.
@@ -655,6 +707,7 @@ function getRuinsOutputMultiplier(state, config, resource) {
 }
 
 module.exports = {
+  getFoodWorkMultiplier,
   regenerateNodes,
   getResourceNodeRatio,
   getStockpileTarget,

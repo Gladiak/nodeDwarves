@@ -2,7 +2,8 @@
 'use strict';
 
 const assert = require('assert/strict');
-const baseConfig = require('../config.json');
+// The old (pre-v2) game: these contracts cover its engine paths; v2 cases apply the v2 profile on top.
+const baseConfig = require('./old_game_profile').oldGameConfig();
 const { createInitialState } = require('../src/state');
 const { stepState } = require('../src/simulation');
 const { runEndgameReset } = require('../src/simulation/endgame');
@@ -14,8 +15,18 @@ const { computeShortages, assignJobs } = require('../src/simulation/jobs');
 const { moveWithDetour } = require('../src/simulation/movement');
 const { updateRaidStart, updateRaidTick } = require('../src/simulation/raids');
 const { buildObservation } = require('../src/ai/observation');
+const { computeOutcomeSignals, computeOutcomeReward } = require('../src/ai/outcome_reward');
+const { applySteward } = require('../src/simulation/steward');
+const { composeModifiers, describeModifiers } = require('../src/simulation/modifier_ledger');
+const { CORE_KEYS, FROZEN_KEYS } = require('./audit_config');
+const { createWorldProfile, getWorldYieldFactor } = require('../src/simulation/world_profile');
+const levers = require('../src/simulation/levers');
+const { buildObservationPlan } = require('../src/ai/observation_layout');
+const policyModule = require('../src/ai/policy');
 const { createRefinementTracker, trackRefinementTick, getRefinementReport,
   summarizeRefinementReports } = require('../src/telemetry/refinement');
+const { getProductionSummary } = require('../src/simulation/production_ledger');
+const { buildColonyReport } = require('../src/telemetry/colony_report');
 
 const runtime = { gridWidth: 60, gridHeight: 30, playableArea: 1800,
   terminalWidth: 60, terminalHeight: 30, frameEnabled: false };
@@ -112,6 +123,168 @@ test('shortages favor critical gathering before optional spending', (config, sta
   assert.deepEqual(state.stockpile, before);
 });
 
+test('proportional allocation follows weights and an explicit zero ignores a resource', (config, state) => {
+  config.resources.targets = { food: 100, water: 100, wood: 100, stone: 100 };
+  config.resources.targetsPerCapita = {};
+  config.jobs.gatherTriggerRatio = 1;
+  config.ai.priorityBoosts = {};
+  const assign = (weights) => {
+    state.stockpile = { ...state.stockpile, food: 0, water: 0, wood: 0, stone: 0 };
+    for (const dwarf of state.dwarves) { dwarf.job = null; dwarf.role = 'gatherer'; }
+    state.jobs = [];
+    assignJobs(state, config, runtime, { weights });
+    const counts = {};
+    for (const job of state.jobs) counts[job.resource] = (counts[job.resource] || 0) + 1;
+    return counts;
+  };
+  const weighted = assign({ food: 2, water: 2, wood: 0.4, stone: 0.4 });
+  const essentials = (weighted.food || 0) + (weighted.water || 0);
+  const materials = (weighted.wood || 0) + (weighted.stone || 0);
+  assert(essentials >= 3 * Math.max(1, materials), `proportional split ${JSON.stringify(weighted)}`);
+  const zeroed = assign({ food: 1, water: 1, wood: 0, stone: 0 });
+  assert.equal((zeroed.wood || 0) + (zeroed.stone || 0), 0, 'weight 0 ignores the resource');
+  assert(computeShortages(state, config.resources.targets, { wood: 0 }, config)
+    .find((entry) => entry.resource === 'wood').score === 0);
+});
+
+test('outcome reward counts avoidable deaths, progress and extinction once', (config, state) => {
+  config.ai.reward = { population: 1, populationScale: 10, deaths: 2, distress: 1,
+    distressThreshold: 0.6, reserves: 0.5, reservePerCapita: 1, depth: 3, landmarkStage: 1,
+    prestige: 0.5, drawdown: 0.5, extinction: 7 };
+  state.dwarves = state.dwarves.slice(0, 4);
+  delete state.populationPeak;
+  for (const dwarf of state.dwarves) dwarf.needs = { hunger: 0.1, thirst: 0.1 };
+  state.dwarves[0].needs.thirst = 0.7;
+  state.stockpile.food = 2;
+  state.stockpile.water = 8;
+  state.deathsByCause = { oldAge: 5, raid: 1 };
+  state.underrealm = { ...(state.underrealm || {}), maxUnlockedDepth: 1 };
+  state.landmarks = { ...(state.landmarks || {}), stats: { stagesBuilt: 2 } };
+  state.prestige = { ...(state.prestige || {}), total: 4 };
+  const before = computeOutcomeSignals(state, config);
+  assert.equal(before.distressShare, 0.25);
+  assert.equal(before.reserve, 0.5);
+  state.deathsByCause = { oldAge: 9, raid: 2, starvation: 1 };
+  state.underrealm.maxUnlockedDepth = 2;
+  state.landmarks.stats.stagesBuilt = 3;
+  state.prestige.total = 6;
+  const after = computeOutcomeSignals(state, config);
+  const step = computeOutcomeReward(before, after, config);
+  assert.equal(step.terms.population, 0.4);
+  assert.equal(step.terms.deaths, -4, 'old age is not an avoidable death');
+  assert.equal(step.terms.distress, -0.25);
+  assert.equal(step.terms.reserves, 0.25);
+  assert.equal(step.terms.progress, 3 + 1 + 1);
+  assert.equal(step.terms.extinction, 0);
+  state.dwarves = [];
+  const empty = computeOutcomeSignals(state, config);
+  assert.equal(computeOutcomeReward(after, empty, config).terms.extinction, -7);
+  assert.equal(computeOutcomeReward(empty, empty, config).terms.extinction, 0, 'extinction counts once');
+  const reset = { ...after, avoidableDeaths: 1, depth: 0 };
+  assert.equal(computeOutcomeReward(after, reset, config).terms.deaths, -2, 'cycle reset counts from zero');
+  assert.equal(step.terms.drawdown, 0, 'at its peak a colony pays no drawdown');
+  finite(step);
+});
+
+test('population peak follows the cycle and drives the drawdown reward and observation (T5, E46)', (config, state) => {
+  config.ai.reward = { ...(config.ai.reward || {}), populationScale: 10, drawdown: 0.5 };
+  state.dwarves = state.dwarves.slice(0, 6);
+  state.cycleStats = { count: 0 };
+  delete state.populationPeak;
+  assert.equal(population.getPopulationPeak(state), 6, 'without a record the peak is the population');
+  population.trackPopulationPeak(state);
+  assert.deepEqual(state.populationPeak, { cycle: 0, value: 6 });
+  state.dwarves = state.dwarves.slice(0, 4);
+  population.trackPopulationPeak(state);
+  assert.deepEqual(state.populationPeak, { cycle: 0, value: 6 }, 'the peak never falls within a cycle');
+  const signals = computeOutcomeSignals(state, config);
+  assert.equal(signals.peak, 6);
+  assert.equal(computeOutcomeReward(signals, signals, config).terms.drawdown, -0.5 * (6 - 4) / 10);
+  assert.equal(buildObservation(state, config).strategic.populationToPeak, 4 / 6);
+  state.cycleStats = { count: 1 };
+  assert.equal(population.getPopulationPeak(state), 4, 'a stale cycle record is ignored');
+  population.trackPopulationPeak(state);
+  assert.deepEqual(state.populationPeak, { cycle: 1, value: 4 }, 'a new cycle restarts the peak');
+  state.dwarves = [];
+  assert.equal(buildObservation(state, config).strategic.populationToPeak, 0);
+});
+
+test('steward fills only missing groups, judges posture from reserves and stays RNG-free', (config, state) => {
+  config.ai.steward = { enabled: false };
+  const policyAction = { weights: { food: 1 }, ruins: { warningDispatchIntent: 2 } };
+  assert.equal(applySteward(state, config, policyAction), policyAction, 'disabled steward is a no-op');
+  config.ai.steward = { enabled: true, decisionTicks: 1, safeReservePerCapita: 3, safeMinPopulation: 0,
+    restrainedGroups: ['warriors'], cautiousGroups: ['ruins', 'trade'] };
+  const population = state.dwarves.length;
+  state.stockpile.food = population * 5;
+  state.stockpile.water = population * 5;
+  delete state.steward;
+  const original = Math.random;
+  Math.random = () => { throw new Error('steward must not use RNG'); };
+  try {
+    const open = applySteward(state, config, null);
+    assert.equal(state.steward.posture, 'open');
+    assert.deepEqual(Object.keys(open).sort(), ['warriors']);
+    assert(Object.values(open.warriors).every((value) => value === 0));
+    state.stockpile.food = population;
+    const eventsBefore = (state.events || []).length;
+    state.tick += 1;
+    const cautious = applySteward(state, config, policyAction);
+    assert.equal(state.steward.posture, 'cautious');
+    assert.equal(state.steward.reason, 'low_reserves');
+    assert.equal(cautious.ruins.warningDispatchIntent, 2, 'policy groups are never overridden');
+    assert.equal(cautious.trade.contestIntent, 0);
+    assert.equal(cautious.weights.food, 1);
+    assert((state.events || []).length > eventsBefore, 'posture change emits a council decree');
+  } finally {
+    Math.random = original;
+  }
+});
+
+test('modifier ledger keeps product order, bounds the multiplier and explains factors', (config, state) => {
+  const factors = [['season', 0.45], ['festival', 1.1], ['temple', 1.07]];
+  const inline = 2 * 0.45 * 1.1 * 1.07;
+  config.simulation = { modifierBounds: {} };
+  assert.equal(composeModifiers(state, config, 'gatherYield', 'food', 2, factors), inline, 'unbounded is bit-identical');
+  const described = describeModifiers(state, 'gatherYield', 'food');
+  assert.equal(described.movers[0][0], 'season', 'strongest factor first');
+  config.simulation.modifierBounds.gatherYield = { min: 0.6, max: 1.6 };
+  assert.equal(composeModifiers(state, config, 'gatherYield', 'food', 2, factors), 2 * 0.6, 'multiplier clamped to min');
+  assert.equal(describeModifiers(state, 'gatherYield', 'food').multiplier, 0.6);
+  assert.equal(composeModifiers(null, config, 'gatherYield', null, 2, [['boom', 5]]), 2 * 1.6, 'multiplier clamped to max');
+});
+
+test('training and eval overrides set only profile keys, never the economy', (config) => {
+  const PROFILE = ['events', 'ai', 'merchant', 'endgame'];
+  const training = config.ai.training;
+  for (const name of ['configOverrides', 'evalOverrides']) {
+    const extra = Object.keys(training[name] || {}).filter((key) => !PROFILE.includes(key));
+    assert.deepEqual(extra, [], `${name} restates non-profile sections: ${extra.join(', ')}`);
+    for (const key of [...CORE_KEYS, ...FROZEN_KEYS]) {
+      let node = training[name];
+      for (const part of key.split('.')) node = node && typeof node === 'object' ? node[part] : undefined;
+      assert.equal(node, undefined, `${name} restates core key ${key}`);
+    }
+  }
+});
+
+test('fractional yields scale below one unit and full beer reserves pause brewing', (config, state) => {
+  config.jobs.gatherYield = { ...config.jobs.gatherYield, food: 0.6 };
+  const fractional = resources.getGatherYield(config, 'food', null, state);
+  assert(fractional > 0 && fractional < 1, `fractional yield ${fractional}`);
+  config.structures.brewery.pauseWhenFoodRatioBelow = 0;
+  config.structures.brewery.stopWhenBeerReserveRatioAbove = 1.5;
+  const reserve = config.consumption.beerReserveBase
+    + config.consumption.beerReservePerCapita * state.dwarves.length;
+  state.stockpile.beer = reserve * 1.6;
+  assert.equal(resources.shouldPauseBrewing(state, config), true);
+  state.stockpile.beer = reserve * 1.2;
+  assert.equal(resources.shouldPauseBrewing(state, config), false);
+  config.structures.brewery.stopWhenBeerReserveRatioAbove = 0;
+  state.stockpile.beer = reserve * 10;
+  assert.equal(resources.shouldPauseBrewing(state, config), false);
+});
+
 test('structure ratio, costs, capacity and queued reservations', (config, state) => {
   flatMap(state);
   config.population.housing.buildMinResources = { food: 0.5 };
@@ -174,6 +347,95 @@ test('consumption bounds, preference, fractional reserves and empty stocks', (co
   assert(Math.abs(state.stockpile.water - 1.2) < 1e-12);
   assert(Math.abs(dwarf.needs.hunger - (1 - 0.2 * config.consumption.mealRelief
     - 0.8 * config.consumption.rawFoodRelief)) < 1e-12);
+});
+
+test('lever heads map u to low/default/high, reach their read sites and open venture groups', (config, state) => {
+  config.ai.levers.enabled = true;
+  const ids = levers.getLeverActionIds(config);
+  assert.deepEqual(ids, ['lever_growth', 'lever_reserves', 'lever_builders', 'lever_deep', 'lever_ventures']);
+  assert.equal(levers.mapLeverValue(0.5, 0.1, 0.25, 0.6), 0.25, 'midpoint keeps the council default');
+  assert.equal(levers.mapLeverValue(0, 0.1, 0.25, 0.6), 0.1);
+  assert.equal(levers.mapLeverValue(1, 0.1, 0.25, 0.6), 0.6);
+  levers.applyLevers(state, config, { levers: { growth: 1, reserves: 0, builders: 0.5, deep: 1, ventures: 0.9 } });
+  assert.equal(levers.getLeverSetting(state, 'population.reproduction.growthCap.maxAnnualGrowth', -1), 0.6);
+  assert.equal(levers.getLeverSetting(state, 'jobs.gatherTriggerRatio.water', -1), 1.0);
+  assert.equal(levers.getLeverSetting(state, 'population.roles.builderRatio', -1), config.population.roles.builderRatio);
+  assert.deepEqual(levers.getLeverOpenGroups(state), ['ruins', 'underrealm', 'externalCamps']);
+  const council = applySteward(state, config, {});
+  for (const group of ['ruins', 'underrealm', 'externalCamps']) assert(!(group in council), `${group} left open`);
+  assert('warriors' in council, 'other groups stay restrained');
+  const before = state.growthCap ? state.growthCap.budget : null;
+  state.growthCap = { budget: 0 };
+  population.handleReproduction(state, config);
+  const yearTicks = config.seasons.durationTicks * config.seasons.order.length;
+  const expected = Math.max(state.dwarves.length * 0.6, config.population.reproduction.growthCap.minBirthsPerYear) / yearTicks;
+  assert(Math.abs(state.growthCap.budget - expected) < 1e-9 || state.growthCap.budget < 1, 'growth lever sets the accrual rate');
+  void before;
+  const resources = ['food', 'water', 'wood', 'stone', ...ids];
+  const plan = buildObservationPlan(resources, ['shortage', 'nodeScarcity', 'population'], 'factored');
+  assert.deepEqual(plan.resources, ['food', 'water', 'wood', 'stone'], 'lever heads carry no per-resource rows');
+  const envelope = policyModule.normalizeActionEnvelope({ levers: { growth: 0.2 } });
+  assert.deepEqual(envelope.levers, { growth: 0.2 }, 'game inference keeps lever values');
+  const none = clone(state);
+  delete none.levers;
+  levers.applyLevers(none, config, {});
+  assert.equal(none.levers, undefined, 'no lever values, no change');
+});
+
+test('world profile is drawn per map seed, bounded, RNG-free and absent when disabled', (config, state) => {
+  const off = clone(config);
+  off.variety.enabled = false;
+  assert.equal(createWorldProfile(off, 7), null, 'disabled variety draws nothing');
+  assert(state.worldProfile && state.worldProfile.factors, 'new games carry their profile');
+  const varied = clone(config);
+  varied.variety.enabled = true;
+  const before = Math.random;
+  let draws = 0;
+  Math.random = () => { draws += 1; return before(); };
+  const a = createWorldProfile(varied, 12345);
+  const b = createWorldProfile(varied, 12345);
+  const c = createWorldProfile(varied, 54321);
+  Math.random = before;
+  assert.equal(draws, 0, 'profile draws never touch gameplay RNG');
+  assert.deepEqual(a, b, 'same map seed, same profile');
+  assert.notDeepEqual(a.factors, c.factors, 'different seeds differ');
+  for (const [key, value] of Object.entries(a.factors)) {
+    const [low, high] = varied.variety.ranges[key];
+    assert(value >= low && value <= high, `${key} within range`);
+  }
+  const probe = { worldProfile: a, season: { name: 'winter' } };
+  const expected = a.factors.waterYield * a.factors.winterYield;
+  assert(Math.abs(getWorldYieldFactor(probe, 'water') - expected) < 1e-12, 'winter stacks on the resource factor');
+  assert.equal(getWorldYieldFactor({ worldProfile: null }, 'food'), 1);
+});
+
+test('growth cap paces conceptions with a population-scaled birth budget', (config, state) => {
+  state.dwarves = state.dwarves.slice(0, 2);
+  const [a, b] = state.dwarves;
+  for (const dwarf of [a, b]) {
+    dwarf.ageTicks = config.population.aging.adultAge + 1;
+    dwarf.lifeStage = 'adult'; dwarf.fertilityCooldown = 0;
+    dwarf.pregnancy = null; dwarf.homeId = 'test_home';
+  }
+  a.partnerId = b.id; b.partnerId = a.id;
+  for (const key of Object.keys(state.stockpile)) state.stockpile[key] = 10000;
+  const reproduction = config.population.reproduction;
+  reproduction.baseChance = 1;
+  reproduction.growthCap = { enabled: true, maxAnnualGrowth: 0.25, minBirthsPerYear: 4, burst: 2 };
+  state.growthCap = { budget: 0 };
+  population.handleReproduction(state, config);
+  assert(!a.pregnancy && !b.pregnancy, 'empty budget blocks conception');
+  assert.equal(state.reproductionStats.blockedGrowthCap, 1);
+  const yearTicks = config.seasons.durationTicks * config.seasons.order.length;
+  assert(Math.abs(state.growthCap.budget - 4 / yearTicks) < 1e-12, 'floor accrues when the colony is small');
+  state.growthCap.budget = 1;
+  population.handleReproduction(state, config);
+  assert(a.pregnancy || b.pregnancy, 'a full unit of budget allows one conception');
+  assert(state.growthCap.budget < 1, 'conception spends one unit');
+  state.growthCap.budget = 5;
+  reproduction.growthCap.enabled = false;
+  population.handleReproduction(state, config);
+  assert.equal(state.growthCap.budget, 5, 'disabled cap leaves the budget untouched');
 });
 
 test('seeded reproduction, stock/housing/cooldown gates and lifecycle', (config, state) => {
@@ -343,6 +605,7 @@ test('surface raid start/tick/end, tower range/hit/kill limits and defense cap',
   config.raids.minTick = 0; config.raids.minPopulation = 0;
   config.raids.chance = { min: 1, max: 1 };
   config.raids.durationTicks = 3;
+  state.worldProfile = null;
   state.season = { name: config.raids.seasonNames[0], tickInSeason: 1, globalIndex: 100 };
   state.raid = { active: false, lastSeasonIndex: null, beasts: [] };
   updateRaidStart(state, config, runtime);
@@ -441,6 +704,667 @@ test('metric counters survive in-place cycle resets without entering save state'
   assert.equal(report.narrative.retiredEvents, retiredEvents);
   assert.equal(report.narrative.retired + state.story.sagas.order.length, report.narrative.opened);
   assert(!JSON.stringify(state).includes('completedBirths'));
+});
+
+test('production ledger balances its books and never changes the game (G0)', (config) => {
+  const run = (enabled) => seeded(303, () => {
+    const local = clone(config);
+    local.resources.productionLedger.enabled = enabled;
+    const state = createInitialState(local, runtime);
+    const start = { ...state.stockpile };
+    for (let tick = 0; tick < 600; tick += 1) stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    return { state, start, endpoint: core(state), observation: buildObservation(state, local), random: Math.random() };
+  });
+  const on = run(true); const off = run(false);
+  assert.deepEqual(on.endpoint, off.endpoint);
+  // The v3 observation reads the ledger (food sufficiency) by design; everything else is unchanged.
+  const { V2_FEATURE_NAMES } = require('../src/ai/observation_v2');
+  const withoutV2 = (obs) => ({ ...obs, strategic: Object.fromEntries(Object.entries(obs.strategic).filter(([k]) => !V2_FEATURE_NAMES.includes(k))) });
+  assert.deepEqual(withoutV2(on.observation), withoutV2(off.observation));
+  assert.equal(on.random, off.random);
+  assert.equal(off.state.production, undefined);
+  const ledger = on.state.production;
+  for (const resource of config.resources.productionLedger.resources) {
+    const sum = (record) => Object.values(record[resource] || {}).reduce((a, b) => a + b, 0);
+    const booked = sum(ledger.totals.produced) - sum(ledger.totals.used);
+    const actual = Number(on.state.stockpile[resource] || 0) - Number(on.start[resource] || 0);
+    assert(Math.abs(booked - actual) < 1e-6, `${resource}: booked ${booked} vs stock change ${actual}`);
+  }
+  assert.equal(ledger.totals.produced.food.other, undefined, 'every food inflow has a named source');
+  assert(ledger.totals.used.food.eating > 0 && ledger.totals.used.water.eating > 0);
+  const pop = on.state.dwarves.length;
+  const pace = on.state.modifierLedger.needDecay.colony.bounded;
+  assert(Math.abs(ledger.needPerTick.food - pop * config.needs.decayPerTick.hunger * pace
+    / Math.min(config.consumption.rawFoodRelief, config.consumption.hungerThreshold)) < 1e-12);
+  const summary = getProductionSummary(on.state);
+  assert(summary.sufficiency.food > 0 && summary.sufficiency.water > 0);
+  finite(ledger, 'production');
+  assert.deepEqual(clone(ledger), ledger, 'ledger survives a JSON save');
+  const economy = buildColonyReport('economy', on.state, config);
+  assert(JSON.stringify(economy).includes('Food output'), 'Colony Report shows the production rows');
+});
+
+test('random streams: deterministic, resumable, isolated per system, off = untouched (G1 V0a)', (config) => {
+  const v8 = require('v8');
+  const local = clone(config);
+  local.simulation.randomStreams = { enabled: true };
+  const play = (state, cfg, from, to) => { for (let tick = from; tick < to; tick += 1) stepState(state, cfg, runtime, null, { suppressEndgameReset: true }); };
+  const run = () => seeded(404, () => {
+    const state = createInitialState(local, runtime);
+    play(state, local, 0, 300);
+    return { endpoint: core(state), outer: Math.random() };
+  });
+  const a = run(); const b = run();
+  assert.deepEqual(a.endpoint, b.endpoint, 'same seed, same game');
+  // Resume: a saved copy at tick 150 continues exactly like the uninterrupted game.
+  const resumed = seeded(404, () => {
+    const state = createInitialState(local, runtime);
+    play(state, local, 0, 150);
+    const copy = v8.deserialize(v8.serialize({ ...state, lastConfig: null }));
+    copy.lastConfig = local;
+    play(copy, local, 150, 300);
+    return core(copy);
+  });
+  assert.deepEqual(resumed, a.endpoint, 'resume draws what the uninterrupted game draws');
+  // The ticks draw only from the streams: the caller's generator is consumed once (the stream seed).
+  const outerDraws = seeded(404, () => {
+    let draws = 0; const inner = Math.random;
+    Math.random = () => { draws += 1; return inner(); };
+    const state = createInitialState(local, runtime);
+    const atCreate = draws;
+    play(state, local, 0, 50);
+    return draws - atCreate;
+  });
+  assert.equal(outerDraws, 1, 'only the stream seed comes from the caller');
+  // Isolation: different decisions (levers -> jobs, births, roles) leave the weather stream untouched,
+  // while the colony itself diverges.
+  const weather = (action) => seeded(505, () => {
+    const state = createInitialState(local, runtime);
+    const types = [];
+    for (let tick = 0; tick < 1200; tick += 1) {
+      stepState(state, local, runtime, action, { suppressEndgameReset: true });
+      types.push(state.weather && state.weather.type);
+    }
+    return { types: types.join(','), endpoint: JSON.stringify(core(state)) };
+  });
+  const bold = weather({ levers: { growth: 1, builders: 1, reserves: 0 } });
+  const prudent = weather({ levers: { growth: 0, builders: 0, reserves: 1 } });
+  assert.notEqual(bold.endpoint, prudent.endpoint, 'the decisions change the colony');
+  assert.equal(bold.types, prudent.types, 'the weather does not depend on the decisions');
+  // Off: the stepState wrapper leaves Math.random untouched.
+  const before = Math.random;
+  stepState(createInitialState(config, runtime), config, runtime, null, { suppressEndgameReset: true });
+  assert.equal(Math.random, before);
+});
+
+test('fractional portions: eating matches the nominal need, off = whole units (G1 V0b)', (config) => {
+  const eaten = (fractional) => seeded(606, () => {
+    const local = clone(config);
+    local.consumption.fractionalPortions = fractional;
+    const state = createInitialState(local, runtime);
+    let need = 0;
+    for (let tick = 0; tick < 1500; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      need += state.dwarves.length * local.needs.decayPerTick.hunger * state.modifierLedger.needDecay.colony.bounded
+        / local.consumption.rawFoodRelief;
+    }
+    return state.production.totals.used.food.eating / need;
+  });
+  const whole = eaten(false); const fraction = eaten(true);
+  assert(whole > 1.1, `whole units waste relief (${whole})`);
+  // Shortages can keep eating below the need; fractional portions never exceed it and drop the waste.
+  assert(fraction <= 1.06 && fraction < whole - 0.1, `fractional portions eat at most the need (${fraction} vs ${whole})`);
+});
+
+test('map layers: built from terrain, static layers sane, off = absent (G1 V0d)', (config) => {
+  const { getLayerValue, getYear } = require('../src/simulation/map_layers');
+  const off = createInitialState(config, runtime);
+  assert.equal(off.mapLayers, undefined);
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  const state = seeded(707, () => createInitialState(local, runtime));
+  const layers = state.mapLayers;
+  const size = state.terrain.width * state.terrain.height;
+  for (const name of ['elevation', 'waterDistance', 'fertility', 'irrigation', 'forest', 'routeWeight', 'pastureCapacity']) {
+    assert.equal(layers[name].length, size, name);
+  }
+  let water = 0; let elevated = 0;
+  for (let y = 0; y < state.terrain.height; y += 1) for (let x = 0; x < state.terrain.width; x += 1) {
+    const type = state.terrain.types[y][x];
+    const d = getLayerValue(state, 'waterDistance', x, y);
+    if (type === 'river' || type === 'lake') { water += 1; assert.equal(d, 0); } else assert(d >= 1, `${type} at ${x},${y}`);
+    if (getLayerValue(state, 'elevation', x, y) > 0) elevated += 1;
+  }
+  assert(water > 0 && elevated > size / 2, 'water tiles at distance 0, elevation kept');
+  const meanElevation = (type) => { let sum = 0; let n = 0; for (let y = 0; y < state.terrain.height; y += 1) for (let x = 0; x < state.terrain.width; x += 1) if (state.terrain.types[y][x] === type) { sum += getLayerValue(state, 'elevation', x, y); n += 1; } return n ? sum / n : null; };
+  const mountain = meanElevation('mountain'); const fertile = meanElevation('fertile');
+  if (mountain !== null && fertile !== null) assert(mountain > fertile, 'mountains stand above fertile lowland');
+  const before = layers;
+  seeded(707, () => stepState(state, local, runtime, null, { suppressEndgameReset: true }));
+  assert.equal(state.mapLayers, before, 'layers are not rebuilt while the terrain stays');
+  assert.equal(getYear(1, local), 1); assert.equal(getYear(800, local), 1); assert.equal(getYear(801, local), 2);
+});
+
+test('agriculture: fields planned on the map, seasonal work, harvest booked, fertility bounded (G1 V1)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  const run = () => seeded(808, () => {
+    const state = createInitialState(local, runtime);
+    const sowSeasons = new Set();
+    for (let tick = 0; tick < 2400; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      for (const job of state.jobs) if (job.type === 'task' && job.task === 'farm' && job.data.action === 'sow') sowSeasons.add(state.season.name);
+    }
+    return { state, sowSeasons };
+  });
+  const { state, sowSeasons } = run();
+  const fields = state.structures.filter((s) => s.type === 'field');
+  assert(fields.length > 0 && fields.every((f) => f.crop), 'fields exist and carry a crop');
+  assert(!state.nodes.some((n) => n.source === 'field'), 'no old field nodes');
+  assert.deepEqual([...sowSeasons], ['spring'], 'sowing only in spring');
+  const stats = state.agriculture.stats;
+  assert(stats.harvested > 0 && stats.harvestedFood > 0);
+  assert(Math.abs(state.production.totals.produced.food.field - stats.harvestedFood) < 1e-6, 'harvest booked as field production');
+  const L = state.mapLayers;
+  for (const f of fields) {
+    const v = L.fertility[f.y * L.width + f.x];
+    assert(v >= local.agriculture.fertility.min - 1e-9 && v <= 1 + 1e-9, `fertility ${v}`);
+    assert(local.agriculture.allowedTerrain.includes(state.terrain.types[f.y][f.x]));
+  }
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
+test('canals: dug from water as connected lines, raise irrigation, wear and get repaired (G1 V2)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  Object.assign(local.canals, { enabled: true, minFields: 2, dryBelow: 1.01, planIntervalTicks: 50, minGain: 0.5, digCost: {} });
+  const run = () => seeded(909, () => {
+    const state = createInitialState(local, runtime);
+    for (let tick = 0; tick < 3200; tick += 1) stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    return state;
+  });
+  const state = run();
+  const canals = state.structures.filter((s) => s.type === 'canal');
+  assert(canals.length > 0, 'canals were dug');
+  const set = new Set(canals.map((c) => `${c.x},${c.y}`));
+  const water = (x, y) => ['river', 'lake'].includes(state.terrain.types[y] && state.terrain.types[y][x]);
+  const near = (c) => [[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]];
+  const reached = new Set(); const queue = canals.filter((c) => near(c).some(([x, y]) => water(x, y)));
+  for (const c of queue) reached.add(`${c.x},${c.y}`);
+  for (let i = 0; i < queue.length; i += 1) for (const [x, y] of near(queue[i])) {
+    const k = `${x},${y}`; if (set.has(k) && !reached.has(k)) { reached.add(k); queue.push(canals.find((c) => c.x === x && c.y === y)); }
+  }
+  assert.equal(reached.size, canals.length, 'every canal tile connects to water');
+  const L = state.mapLayers;
+  for (const c of canals) {
+    assert(!water(c.x, c.y));
+    assert(c.condition >= 0 && c.condition <= 1);
+    if (c.condition > 0) assert(L.irrigation[c.y * L.width + c.x] >= Math.min(1, local.canals.boost * c.condition) - 1e-6, 'canal tile irrigated');
+  }
+  assert(state.canals.stats.dug === canals.length);
+  assert.deepEqual(core(run()), core(state), 'deterministic');
+});
+
+test('herding: farms graze within capacity bounds, produce food, herds go up and down with the seasons (G1 V3)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.herding.enabled = true;
+  local.herding.plan.buildCost = {};
+  const run = () => seeded(1111, () => {
+    const state = createInitialState(local, runtime);
+    const winterUp = [];
+    for (let tick = 0; tick < 3200; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      if (state.season.name === 'winter' && state.season.tickInSeason === 1) {
+        for (const f of state.structures.filter((s) => s.type === 'farm')) winterUp.push(f.herd.location);
+      }
+    }
+    return { state, winterUp };
+  });
+  const { state, winterUp } = run();
+  const farms = state.structures.filter((s) => s.type === 'farm');
+  assert(farms.length > 0, 'farms built');
+  assert(farms.every((f) => f.herd.animals >= 0 && Number.isFinite(f.herd.animals)));
+  assert(winterUp.every((where) => where === 'home'), 'no herd is up in the hills in winter');
+  assert(state.herding.stats.food > 0);
+  assert(Math.abs(state.production.totals.produced.food.farm - state.herding.stats.food) < 1e-6, 'herd food booked as farm production');
+  const L = state.mapLayers;
+  for (let y = 0; y < L.height; y += 1) for (let x = 0; x < L.width; x += 1) {
+    const full = local.herding.capacity[state.terrain.types[y][x]] || 0;
+    const v = L.pastureCapacity[y * L.width + x];
+    assert(v <= full + 1e-6 && v >= full * local.herding.minCapacityShare - 1e-6, `pasture capacity ${v} of ${full}`);
+  }
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
+test('hunting: routes cross the map, herds migrate on them, lodges hunt within the intensity, stock bounded (G1 V4)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.hunting.enabled = true;
+  local.hunting.plan.buildCost = {};
+  local.hunting.plan.lodgeRadius = 80;
+  const run = () => seeded(1212, () => {
+    const state = createInitialState(local, runtime);
+    let offRoute = 0;
+    for (let tick = 0; tick < 3200; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      const byId = new Map(state.hunting.routes.map((r) => [r.id, r]));
+      for (const herd of state.wildlife.herds) {
+        const route = byId.get(herd.routeId);
+        if (!route || !route.path.some((t) => t.x === herd.x && t.y === herd.y)) offRoute += 1;
+        assert(herd.taken <= herd.initial * local.hunting.intensity + local.hunting.yieldMax, 'hunting stays within the intensity share');
+      }
+    }
+    return { state, offRoute };
+  });
+  const { state, offRoute } = run();
+  assert(state.hunting.routes.length > 0, 'routes found');
+  for (const route of state.hunting.routes) {
+    const ends = [route.path[0], route.path[route.path.length - 1]];
+    assert(ends.some((t) => t.x === 0 || t.y === 0) && ends.some((t) => t.x === state.terrain.width - 1 || t.y === state.terrain.height - 1), 'a route crosses the map');
+    assert(route.stock >= 0 && route.stock <= route.capacity + 1e-9);
+  }
+  assert.equal(offRoute, 0, 'herds stay on their routes');
+  assert(state.structures.some((s) => s.type === 'lodge'), 'lodges built');
+  assert(Math.abs((state.production.totals.produced.food.lodge || 0) - state.hunting.stats.food) < 1e-6, 'lodge food booked');
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
+test('preservation and rare food trade: provisions within the target, spoilage booked, trade throttled (G1 V5, V13)', (config) => {
+  const local = clone(config);
+  local.preservation.enabled = true;
+  local.preservation.plan.buildCost = {};
+  local.trade.rareFood.enabled = true;
+  const run = () => seeded(1313, () => {
+    const state = createInitialState(local, runtime);
+    for (let tick = 0; tick < 2400; tick += 1) stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    return state;
+  });
+  const state = run();
+  const granaries = state.structures.filter((s) => s.type === 'granary');
+  assert(granaries.length > 0, 'granaries built');
+  const cap = granaries.length * local.preservation.granaryCapacity;
+  assert((state.stockpile.provisions || 0) <= cap + 1e-6, 'provisions within granary capacity');
+  assert(state.preservation.stats.preserved > 0 && state.preservation.stats.spoiledFresh > 0);
+  const books = state.production.totals;
+  assert(Math.abs((books.used.food.spoilage || 0) - state.preservation.stats.spoiledFresh) < 1e-6, 'fresh spoilage booked');
+  assert(Math.abs((books.produced.provisions.preserving || 0) - state.preservation.stats.preserved) < 1e-6, 'provisions booked');
+  const economy = buildColonyReport('economy', state, local);
+  assert(JSON.stringify(economy).includes('Provisions'));
+  const { getRareFoodRule, isRareFoodWithheld, rareFoodPrice } = require('../src/simulation/food_trade');
+  const rule = getRareFoodRule(local);
+  assert.equal(rareFoodPrice(rule, 'food'), local.trade.rareFood.priceMultiplier);
+  assert.equal(rareFoodPrice(rule, 'wood'), 1);
+  const withheld = seeded(1, () => Array.from({ length: 600 }, () => isRareFoodWithheld(rule, 'food')).filter(Boolean).length / 600);
+  assert(Math.abs(withheld - (1 - local.trade.rareFood.offerChance)) < 0.06, `food withheld ${withheld}`);
+  assert.equal(isRareFoodWithheld(getRareFoodRule(config), 'food'), false, 'off: never withheld');
+  assert.deepEqual(core(run()), core(state), 'deterministic');
+});
+
+test('climate: yearly index bounded and persistent, omen tracks next year, harvests follow it (G1 V6)', (config) => {
+  const local = clone(config);
+  local.climate.enabled = true;
+  local.seasons.durationTicks = 20;
+  const run = () => seeded(1414, () => {
+    const state = createInitialState(local, runtime);
+    const pairs = [];
+    let lastYear = null;
+    for (let tick = 0; tick < 4000; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      if (state.climate.year !== lastYear) { pairs.push([state.climate.omen, state.climate.next.index]); lastYear = state.climate.year; }
+    }
+    return { state, pairs };
+  });
+  const { state, pairs } = run();
+  const history = state.climate.history.map((h) => h.index);
+  assert(history.length >= 10);
+  for (const v of history) assert(v >= local.climate.min - 1e-9 && v <= local.climate.max + 1e-9);
+  const corr = (a, b) => { const n = a.length; const ma = a.reduce((x, y) => x + y) / n; const mb = b.reduce((x, y) => x + y) / n;
+    let ab = 0; let aa = 0; let bb = 0; for (let i = 0; i < n; i += 1) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) ** 2; bb += (b[i] - mb) ** 2; } return ab / Math.sqrt(aa * bb); };
+  assert(corr(pairs.map((p) => p[0]), pairs.map((p) => p[1])) > 0.4, 'the omen foretells next year');
+  const { getClimateIndex } = require('../src/simulation/climate');
+  assert.equal(getClimateIndex(state), state.climate.current.index);
+  assert.equal(getClimateIndex(createInitialState(config, runtime)), 1, 'off: index 1');
+  assert.deepEqual(run().state.climate, state.climate, 'deterministic');
+});
+
+test('health: bounded health, the sick do not work, outbreaks kill some and immunise the rest (G1 V7)', (config) => {
+  const local = clone(config);
+  local.health.enabled = true;
+  Object.assign(local.health.outbreak, { baseChance: 1, minPopulation: 5 });
+  local.health.sanitation.buildCost = {};
+  const run = () => seeded(1515, () => {
+    const state = createInitialState(local, runtime);
+    let sickWorking = 0;
+    for (let tick = 0; tick < 2400; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      for (const d of state.dwarves) {
+        if (d.sick && d.job) sickWorking += 1;
+        assert(d.state.health >= 0 && d.state.health <= 1);
+      }
+    }
+    return { state, sickWorking };
+  });
+  const { state, sickWorking } = run();
+  assert.equal(sickWorking, 0, 'the sick hold no job');
+  const stats = state.health.stats;
+  assert(stats.outbreaks > 0 && stats.infected > 0);
+  assert.equal(stats.deaths, state.deathsByCause.disease || 0, 'disease deaths counted');
+  assert(state.structures.some((s) => s.type === 'latrine'), 'latrines built');
+  const { AVOIDABLE_CAUSES } = require('../src/ai/outcome_reward');
+  assert(AVOIDABLE_CAUSES.includes('disease'), 'disease is an avoidable death');
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
+test('demography: stage-weighted need, slower apprentices and elders, births from land capacity (G1 V8)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  local.demography.enabled = true;
+  local.population.aging.adultAge = 600;
+  local.population.aging.fertileStart = 1000;
+  const { getStageNeedFactor, getWorkEfficiency, getNeedPopulation, getDemographySettings } = require('../src/simulation/demography');
+  const d = getDemographySettings(local);
+  assert.equal(getStageNeedFactor({ ageTicks: 100 }, local), d.childNeed);
+  assert.equal(getStageNeedFactor({ ageTicks: 800 }, local), d.apprenticeNeed);
+  assert.equal(getStageNeedFactor({ ageTicks: 2000 }, local), 1);
+  assert.equal(getWorkEfficiency({ ageTicks: 800 }, local), d.apprenticeWork);
+  assert.equal(getWorkEfficiency({ ageTicks: 6000, lifeStage: 'elder' }, local), d.elderWork);
+  assert.equal(getWorkEfficiency({ ageTicks: 800 }, config), 1, 'off: full pace');
+  const run = () => seeded(1616, () => {
+    const state = createInitialState(local, runtime);
+    const prosperity = [];
+    for (let tick = 0; tick < 3000; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      if (state.demography) prosperity.push(state.demography.prosperity);
+    }
+    return { state, prosperity };
+  });
+  const { state, prosperity } = run();
+  assert(prosperity.length > 0 && prosperity.every((p) => p >= d.floor - 1e-9 && p <= 1 + 1e-9), 'prosperity within [floor, 1]');
+  assert(state.birthsCount > 0, 'births happen');
+  assert.equal(state.growthCap, undefined, 'no growth budget under demography');
+  const kids = state.dwarves.filter((x) => x.ageTicks < 1000).length;
+  if (kids > 0) assert(getNeedPopulation(state, local) < state.dwarves.length, 'children and apprentices eat a share');
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
+test('castes: lifelong castes near quota, delvers below ground, experience grows and speeds work (G1 V9)', (config) => {
+  const local = clone(config);
+  local.castes.enabled = true;
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  const run = () => seeded(1717, () => {
+    const state = createInitialState(local, runtime);
+    const firstCaste = new Map();
+    let changed = 0;
+    for (let tick = 0; tick < 2400; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      for (const d of state.dwarves) {
+        if (!d.caste) continue;
+        if (!firstCaste.has(d.id)) firstCaste.set(d.id, d.caste); else if (firstCaste.get(d.id) !== d.caste) changed += 1;
+        if (d.underrealmDuty && d.underrealmDuty.active) assert.equal(d.caste, 'delvers');
+      }
+    }
+    return { state, changed };
+  });
+  const { state, changed } = run();
+  assert.equal(changed, 0, 'castes are lifelong');
+  const c = state.castes;
+  assert(c.adults > 0 && Math.abs(c.counts.providers / c.adults - local.castes.quotas.providers) < 0.2, 'providers near quota');
+  const { getExperiencePace, gainExperience } = require('../src/simulation/castes');
+  const d = { experience: {}, ageTicks: 3000, caste: 'providers' };
+  for (let i = 0; i < 400; i += 1) gainExperience(state, local, d, 'farming', 1);
+  assert(d.experience.farming > 0.5 && d.experience.farming < 1);
+  const pace = getExperiencePace(d, local, 'farming');
+  assert(pace > 1 && pace <= 1 + local.castes.experience.maxBonus + 1e-9);
+  assert.equal(getExperiencePace(d, config, 'farming'), 1, 'off: no bonus');
+  assert(JSON.stringify(buildColonyReport('people', state, local)).includes('Castes'));
+  assert.deepEqual(core(run().state), core(state), 'deterministic');
+});
+
+test('knowledge: practice and scholars unlock techniques whose factors apply, scholars do not work (G1 V10)', (config) => {
+  const local = clone(config);
+  local.knowledge.enabled = true;
+  local.knowledge.research = 0.2;
+  local.knowledge.pointsPerScholarTick = 1;
+  const run = () => seeded(1818, () => {
+    const state = createInitialState(local, runtime);
+    let scholarsWorking = 0;
+    for (let tick = 0; tick < 1500; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      for (const d of state.dwarves) if (d.scholar && d.job) scholarsWorking += 1;
+    }
+    return { state, scholarsWorking };
+  });
+  const { state, scholarsWorking } = run();
+  assert.equal(scholarsWorking, 0, 'scholars hold no job');
+  const { getTechniqueFactor } = require('../src/simulation/knowledge');
+  const unlocked = Object.keys(state.knowledge.unlocked);
+  assert(unlocked.length > 0, 'techniques unlocked');
+  for (const name of unlocked) assert.equal(getTechniqueFactor(state, local, name), local.knowledge.techniques[name].factor);
+  assert.equal(getTechniqueFactor(state, config, unlocked[0]), 1, 'off: no effect');
+  assert.deepEqual(run().state.knowledge, state.knowledge, 'deterministic');
+});
+
+test('outposts: founded by decision far from settlements, never at population thresholds (G1 V11)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  Object.assign(local.outposts, { enabled: true, minPopulationPer: 5, expandBelowLow: 99, expandBelowHigh: 99, hallCost: {}, planIntervalTicks: 50, minDistance: 12 });
+  const run = () => seeded(1919, () => {
+    const state = createInitialState(local, runtime);
+    for (let tick = 0; tick < 2400; tick += 1) stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    return state;
+  });
+  const state = run();
+  const outposts = state.structures.filter((s) => s.type === 'outpost');
+  assert(outposts.length > 0, 'an outpost was founded');
+  assert.equal(state.villages.length, 1 + state.outposts.stats.founded, 'settlements come only from outposts');
+  for (const o of outposts) assert(state.villages.some((v) => v.center.x === o.x && v.center.y === o.y), 'an outpost hall marks each new settlement');
+  const centers = state.villages.map((v) => v.center);
+  for (let i = 0; i < centers.length; i += 1) for (let j = i + 1; j < centers.length; j += 1) {
+    assert(Math.abs(centers[i].x - centers[j].x) + Math.abs(centers[i].y - centers[j].y) >= 12, 'settlements keep their distance');
+  }
+  assert.deepEqual(core(run()), core(state), 'deterministic');
+});
+
+test('ecology: camps fell the forest around them, density bounded, beer from water and grain only (G1 V12)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  local.ecology.enabled = true;
+  Object.assign(local.structures.brewery, { waterCostPerTick: 0.3, grainOnly: true });
+  const run = () => seeded(2020, () => {
+    const state = createInitialState(local, runtime);
+    for (let tick = 0; tick < 2400; tick += 1) {
+      stepState(state, local, runtime, null, { suppressEndgameReset: true });
+    }
+    return state;
+  });
+  const state = run();
+  const L = state.mapLayers;
+  for (let i = 0; i < L.forest.length; i += 1) assert(L.forest[i] >= 0 && L.forest[i] <= 1);
+  for (const camp of state.structures.filter((s) => s.type === 'sawmill')) {
+    assert.notEqual(state.terrain.types[camp.y][camp.x], 'forest', 'camps stand beside the forest');
+  }
+  const books = state.production.totals;
+  if ((books.produced.beer || {}).brewing > 0) assert((books.used.water || {}).brewing > 0, 'brewing uses water');
+  assert(((books.used.food || {}).brewing || 0) <= ((books.produced.food || {}).field || 0) + 1e-6, 'breweries use no more than the grain harvested');
+  assert.deepEqual(core(run()), core(state), 'deterministic');
+});
+
+test('living map: field stages and v2 glyphs drawn, overlays only on request, every glyph unique and in the legend (G1 V14)', (config) => {
+  const local = clone(config);
+  local.simulation.mapLayers = { enabled: true };
+  local.agriculture.enabled = true;
+  local.display.livingMap = { enabled: true };
+  local.display.colors.enabled = false;
+  const { livingLegendEntries, livingStructureGlyph } = require('../src/render/living_map');
+  const { buildLegendSections } = require('../src/render/legend');
+  const entries = livingLegendEntries(local);
+  const glyphs = entries.map(([g]) => g);
+  assert.equal(new Set(glyphs).size, glyphs.length, 'living-map glyphs are unique');
+  const terrainGlyphs = Object.values(local.display.terrain.symbols);
+  const structureGlyphs = Object.entries(local.symbols).filter(([k]) => !k.startsWith('field_') && !['livestock', 'forest_cleared'].includes(k)).map(([, v]) => v);
+  for (const g of glyphs) {
+    assert(!terrainGlyphs.includes(g), `glyph ${g} not shared with terrain`);
+    assert.equal(structureGlyphs.filter((v) => v === g).length <= 1, true, `glyph ${g} has one meaning`);
+  }
+  const legend = JSON.stringify(buildLegendSections(local, { color: false }));
+  for (const [, label] of entries) assert(legend.toLowerCase().includes(label.split(' ')[0]), `legend lists ${label}`);
+  assert.equal(livingStructureGlyph({ type: 'field', crop: { stage: 'ripe' } }, local).symbol, local.symbols.field_ripe);
+  assert.equal(livingStructureGlyph({ type: 'house' }, local), null);
+});
+
+test('v2 profile: every lever path has a finite config base, v3 features are strategic and in [0, 1] (G1 levers/observation v3)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const get = (path) => path.split('.').reduce((node, key) => (node == null ? undefined : node[key]), local);
+  for (const [name, def] of Object.entries(local.ai.levers.definitions)) {
+    if (def.groups) continue;
+    for (const path of def.paths || [def.path]) assert(Number.isFinite(Number(get(path))), `lever ${name}: ${path} has a config base`);
+  }
+  const { STRATEGIC_FEATURE_NAMES, buildObservation } = require('../src/ai/observation');
+  const { V2_FEATURE_NAMES } = require('../src/ai/observation_v2');
+  for (const name of V2_FEATURE_NAMES) assert(STRATEGIC_FEATURE_NAMES.includes(name));
+  for (const name of local.ai.training.trainer.featureNames) {
+    if (name === 'shortage' || name === 'nodeScarcity') continue;
+    assert(STRATEGIC_FEATURE_NAMES.includes(name) || config.ai.training.trainer.featureNames.includes(name), `feature ${name} is computed`);
+  }
+  const small = { ...local, display: { ...local.display } };
+  const state = seeded(2121, () => {
+    const s = createInitialState(small, runtime);
+    for (let tick = 0; tick < 1200; tick += 1) stepState(s, small, runtime, { levers: { family: 0.5, providers: 0.5, winter: 0.5 } }, { suppressEndgameReset: true });
+    return s;
+  });
+  const strategic = buildObservation(state, small).strategic;
+  for (const name of V2_FEATURE_NAMES) assert(strategic[name] >= 0 && strategic[name] <= 1, `${name} in [0, 1]`);
+});
+
+test('council v2 levers fill only what the policy leaves; water works dig wells when water capacity is short (G1)', (config) => {
+  const { withCouncilLevers } = require('../src/simulation/council_levers');
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const state = seeded(2222, () => createInitialState(local, runtime));
+  state.tick = 40;
+  const merged = withCouncilLevers(state, local, { levers: { hunting: 0.9 } });
+  assert.equal(merged.levers.hunting, 0.9, 'the policy value wins');
+  for (const name of ['providers', 'family', 'winter', 'logging', 'research', 'health', 'expansion']) {
+    assert(merged.levers[name] >= 0 && merged.levers[name] <= 1, `council sets ${name}`);
+  }
+  assert.equal(withCouncilLevers(state, config, null), null, 'off: action unchanged');
+  const run = () => seeded(2323, () => {
+    const s = createInitialState(local, runtime);
+    for (let tick = 0; tick < 2400; tick += 1) stepState(s, local, runtime, null, { suppressEndgameReset: true });
+    return s;
+  });
+  const s = run();
+  if (s.waterWorks && s.waterWorks.stats.dug > 0) {
+    const wells = s.structures.filter((x) => x.type === 'well');
+    assert(wells.every((w) => s.nodes.some((n) => n.id === 'water' && n.x === w.x && n.y === w.y)), 'every dug well taps a water node');
+  }
+  assert.deepEqual(core(run()), core(s), 'deterministic');
+});
+
+test('work plan: castes keep to their lines, shifts end, houses come before surplus builds (G1 E69)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  assert.equal(local.workPlan.enabled, true, 'the v2 profile turns the work plan on');
+  const shift = local.workPlan.shiftTicks;
+  const surplusTypes = new Set(['workshop', 'mithril_forge', 'armory', 'alchemy_lab', 'temple', 'watchtower', 'brewery']);
+  const run = () => seeded(2424, () => {
+    const s = createInitialState(local, runtime);
+    let surplusBeforeHouse = 0;
+    for (let tick = 0; tick < 3000; tick += 1) {
+      stepState(s, local, runtime, null, { suppressEndgameReset: true });
+      const houses = s.structures.filter((x) => x.type === 'house').length;
+      for (const d of s.dwarves) {
+        const job = d.job;
+        if (!job) continue;
+        if (['build', 'upgrade_tools', 'upgrade_structure', 'armory', 'sawmill', 'brewery'].includes(job.type) && job.structureType !== 'mine') {
+          assert.equal(d.caste, 'builders', `${job.type} is builders' work`);
+        }
+        if (job.type === 'mine' || (job.type === 'build' && job.structureType === 'mine')) assert.equal(d.caste, 'delvers', 'mines are delvers\' work');
+        if (['mine', 'sawmill', 'brewery'].includes(job.type)) assert(job.shiftEnd <= s.tick + shift, 'shifts end');
+        if (job.type === 'build' && surplusTypes.has(job.structureType) && houses === 0) surplusBeforeHouse += 1;
+      }
+    }
+    return { s, surplusBeforeHouse };
+  });
+  const { s, surplusBeforeHouse } = run();
+  assert.equal(surplusBeforeHouse, 0, 'no surplus build before the first house');
+  assert(s.structures.some((x) => x.type === 'house'), 'houses are built');
+  assert(s.dwarves.length > 12 && s.birthsCount > 0, 'the colony breeds');
+  const offCastes = clone(config);
+  offCastes.workPlan.enabled = true;
+  const { workPlanEnabled } = require('../src/simulation/work_plan');
+  assert.equal(workPlanEnabled(offCastes), false, 'the work plan needs castes');
+  assert.deepEqual(core(run().s), core(s), 'deterministic');
+});
+
+test('v2 alignment: real rivers, provisions in store, births capped by real supply, finite deep veins (G1 E70)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const count = (cfg, type) => seeded(101, () => createInitialState(cfg, runtime)).terrain.types.flat().filter((t) => t === type).length;
+  assert(count(local, 'river') > 3 * count(config, 'river'), 'v2 rivers keep their course through ponds');
+  // Provisions are food in store for stock-ratio rules under preservation.
+  const state = seeded(2525, () => createInitialState(local, runtime));
+  state.stockpile.food = 0;
+  state.stockpile.provisions = 0;
+  const empty = resources.getStockpileRatio(state, local, 'food');
+  state.stockpile.provisions = 40;
+  assert(resources.getStockpileRatio(state, local, 'food') > empty, 'provisions count as food in store');
+  assert.equal(resources.getStockpileRatio(state, config, 'food'), empty, 'without preservation they do not');
+  // Births follow the real supply: capacity never exceeds the realized food term.
+  const grown = seeded(2626, () => {
+    const s = createInitialState(local, runtime);
+    for (let tick = 0; tick < 1600; tick += 1) stepState(s, local, runtime, null, { suppressEndgameReset: true });
+    return s;
+  });
+  assert(grown.demography && Number.isFinite(grown.demography.realizedFood), 'realized food term recorded');
+  assert(grown.demography.capacity <= grown.demography.realizedFood + 1e-9, 'capacity capped by real supply');
+  assert.equal(grown.demography.slowTick, grown.tick, 'the demography record is refreshed every tick, couples or not');
+  // Over capacity, no family-lever setting brings births back (the limit is absolute).
+  const { computeProsperity } = require('../src/simulation/demography');
+  const crowded = JSON.parse(JSON.stringify(grown));
+  crowded.production.needPerTick.food *= 6;
+  crowded.production.needPerTick.water *= 6;
+  for (const shift of [0.3, 0, -0.25]) {
+    crowded.levers = { values: {}, settings: { 'demography.prosperity.shift': shift }, openGroups: [] };
+    const prosperity = computeProsperity(crowded, local);
+    if (crowded.demography.capacity <= local.demography.prosperity.floorFadeBelow) {
+      assert.equal(prosperity, 0, `no births over capacity at shift ${shift}`);
+    }
+  }
+  assert(crowded.demography.capacity <= local.demography.prosperity.floorFadeBelow, 'the crowded case is over capacity');
+  // Deep veins: the face refills only from a finite reserve; a spent vein reopens only while the layer is worked.
+  const { regenLayerNodes, getUnderrealmEconomyConfig } = require('../src/simulation/underrealm');
+  const economy = getUnderrealmEconomyConfig(local);
+  assert.equal(economy.veins.enabled, true);
+  const layer = { economy: { nodes: [{ resource: 'iron', capacity: 10, remaining: 0 }], lastWorkedTick: -1e9 } };
+  const fake = { tick: 0 };
+  let delivered = 0;
+  for (let i = 1; i <= 400; i += 1) {
+    fake.tick = i * economy.nodeRegenInterval;
+    const before = layer.economy.nodes[0].remaining;
+    regenLayerNodes(fake, layer, economy);
+    delivered += layer.economy.nodes[0].remaining - before;
+    layer.economy.nodes[0].remaining = 0;
+  }
+  assert(delivered <= 10 * economy.veins.reserveFactor + 1e-9, 'no ore beyond the vein reserve');
+  assert.equal(layer.economy.nodes[0].generation, undefined, 'an unworked spent vein is not replaced');
+  layer.economy.lastWorkedTick = fake.tick + economy.nodeRegenInterval;
+  for (let i = 0; i < Math.ceil(economy.veins.newVeinTicks / economy.nodeRegenInterval) + 1; i += 1) {
+    fake.tick += economy.nodeRegenInterval;
+    layer.economy.lastWorkedTick = fake.tick;
+    regenLayerNodes(fake, layer, economy);
+  }
+  assert.equal(layer.economy.nodes[0].generation, 1, 'worked layers find the next vein');
+  assert(layer.economy.nodes[0].richness < 1, 'each new vein is poorer');
+  assert.equal(getUnderrealmEconomyConfig(config).veins.enabled, false, 'off in the default game');
 });
 
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

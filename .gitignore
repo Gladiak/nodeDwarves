@@ -8,6 +8,7 @@ maps/*/**/*.png
 maps/*/**/*.svg
 chronicles/
 saves/
+models/history/
 
 # Debug artifacts (keep curated reports explicit)
 debug/run_*/
@@ -17,3 +18,9 @@ debug/*.log
 debug/regression_report_*.txt
 debug/ci_artifacts/
 debug/ci_pre_debug_files.json
+
+# Deterministic promotion-eval cache
+.cache/
+
+# Measurement and experiment sessions (local outputs)
+experiments/runs/

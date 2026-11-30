@@ -1,5 +1,6 @@
 'use strict';
 
+const { getRareFoodRule, isRareFoodWithheld, rareFoodPrice } = require('./food_trade');
 const { clamp } = require('../utils');
 const {
   buildResourceConsequences,
@@ -664,11 +665,11 @@ function dispatchTradeCaravan(state, config, runtime, externalConfig, externalSt
   const villageCenter = getCampVillageCenter(state, runtime);
   const payloadRange = caravanConfig.payloadAmountRange || { min: 6, max: 12 };
   const targetAmount = Math.max(1, Math.round(Number(deal.receiveAmount || 0) * Number(caravanConfig.payloadMultiplierFromDeal || 0)));
-  const payloadAmount = clamp(
+  const payloadAmount = Math.max(1, Math.round(clamp(
     targetAmount,
     Math.max(1, Number(payloadRange.min || 1)),
     Math.max(1, Number(payloadRange.max || payloadRange.min || 1)),
-  );
+  ) / rareFoodPrice(getRareFoodRule(config), deal.receiveResource)));
   if (payloadAmount <= 0) {
     return null;
   }
@@ -712,7 +713,12 @@ function resolveTradeCampDeal(state, config, tradeConfig, camp) {
     ? tradeConfig.allowReceiveResources
     : targetResourceIds;
 
-  const need = pickNeedResource(state, config, receivePool);
+  let need = pickNeedResource(state, config, receivePool);
+  // Game v2 (V13): food and water are offered only now and then, at a higher price.
+  const rareFood = getRareFoodRule(config);
+  if (need && isRareFoodWithheld(rareFood, need.resourceId)) {
+    need = pickNeedResource(state, config, receivePool.filter((id) => !rareFood.resources.has(id)));
+  }
   if (!need) {
     return null;
   }
@@ -741,7 +747,7 @@ function resolveTradeCampDeal(state, config, tradeConfig, camp) {
   const giveSurplus = clamp(give.ratio - 1, 0, 1);
   const reputation = clamp(getFactionReputation(state, camp.factionId), -1, 1);
   const price = clamp(1 + needScarcity * 0.35 - giveSurplus * 0.2 - reputation * 0.15, 0.75, 1.45);
-  const receiveAmount = Math.max(1, Math.round(giveAmount * price));
+  const receiveAmount = Math.max(1, Math.round(giveAmount * price / rareFoodPrice(rareFood, need.resourceId)));
 
   return {
     giveResource: give.resourceId,

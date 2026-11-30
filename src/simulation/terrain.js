@@ -136,8 +136,24 @@ function getTerrainCooldownTicks(config, resourceId) {
   return Math.max(0, Math.floor(Number(fallback || 0)));
 }
 
+const terrainCooldownKeyRows = [];
+
+// Build (and memoize for integer coordinates) the cooldown map key for a tile.
 function getTerrainCooldownKey(x, y) {
-  return `${x},${y}`;
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x > 4095 || y > 4095) {
+    return `${x},${y}`;
+  }
+  let row = terrainCooldownKeyRows[y];
+  if (!row) {
+    row = [];
+    terrainCooldownKeyRows[y] = row;
+  }
+  let key = row[x];
+  if (key === undefined) {
+    key = `${x},${y}`;
+    row[x] = key;
+  }
+  return key;
 }
 
 function isPastureDepleted(state, x, y) {
@@ -231,6 +247,15 @@ function addTerrainResourcesToSet(nodeResources, state, resources) {
   }
 }
 
+// Game v2 ecology (V12): a forest tile thinned below the logging floor yields no wood.
+function isForestBelowFloor(state, config, resourceId, type, x, y) {
+  if (resourceId !== 'wood' || type !== 'forest') return false;
+  const eco = config && config.ecology;
+  const layers = state && state.mapLayers;
+  if (!eco || eco.enabled !== true || !layers || !layers.ecologyReady || !state.ecology) return false;
+  return layers.forest[y * layers.width + x] < Number(state.ecology.minLog || 0);
+}
+
 // Pick a terrain tile that yields the requested resource.
 function pickTerrainResourceTarget(state, config, resourceId, anchor, options) {
   const resources = config.resources || {};
@@ -254,6 +279,9 @@ function pickTerrainResourceTarget(state, config, resourceId, anchor, options) {
       return;
     }
     if (resourceId === 'food' && type === 'pasture' && isPastureDepleted(state, pos.x, pos.y)) {
+      return;
+    }
+    if (isForestBelowFloor(state, config, resourceId, type, pos.x, pos.y)) {
       return;
     }
     samples.push(pos);
@@ -318,6 +346,9 @@ function isTerrainResourceTile(state, config, resourceId, x, y, options) {
   }
   const ignoreCooldown = options && options.ignoreCooldown === true;
   if (!ignoreCooldown && isTerrainTileOnCooldown(state, x, y)) {
+    return false;
+  }
+  if (isForestBelowFloor(state, config, resourceId, type, x, y)) {
     return false;
   }
   return allowed.includes(type);

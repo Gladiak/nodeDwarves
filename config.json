@@ -297,6 +297,9 @@
     "max_save_bytes": 67108864
   },
   "display": {
+    "livingMap": {
+      "enabled": true
+    },
     "autoSize": true,
     "width": 190,
     "height": 60,
@@ -432,6 +435,17 @@
       "dashboard": {
         "history_points": 32,
         "snapshot_interval_ticks": 120
+      },
+      "status_thresholds": {
+        "runway_watch_ticks": 800,
+        "housing_watch_ratio": 1.0,
+        "housing_bad_ratio": 0.8,
+        "population_decline_watch": 0.03,
+        "population_decline_bad": 0.1,
+        "conflict_watch": 0.3,
+        "conflict_bad": 0.5,
+        "sufficiency_watch": 1.05,
+        "sufficiency_bad": 0.95
       }
     },
     "warrior_panel": {
@@ -463,6 +477,7 @@
       "persistence": 0.55,
       "lacunarity": 2.1,
       "valley": {
+        "riverOverLake": true,
         "bowlStrength": 0.24,
         "smoothingPasses": 2,
         "fantasyPreset": "natural_epic",
@@ -778,7 +793,8 @@
         "bridge": "=",
         "ford": ":"
       },
-      "riverConnectsTo": ["river", "lake"]
+      "riverConnectsTo": ["river", "lake"],
+      "wideRiverAsWater": true
     },
     "dwarves": {
       "maxVisible": 60
@@ -837,6 +853,21 @@
         "terrain_mountain_high": "\u001b[97m",
         "terrain_hill": "\u001b[38;5;187m",
         "terrain_hill_pronounced": "\u001b[38;5;179m",
+        "field_idle": "\u001b[38;5;137m",
+        "field_sown": "\u001b[38;5;143m",
+        "field_growing": "\u001b[38;5;70m",
+        "field_ripe": "\u001b[38;5;220m",
+        "field_stubble": "\u001b[38;5;180m",
+        "field_resting": "\u001b[38;5;101m",
+        "canal": "\u001b[38;5;39m",
+        "farm": "\u001b[38;5;173m",
+        "livestock": "\u001b[38;5;255m",
+        "lodge": "\u001b[38;5;130m",
+        "granary": "\u001b[38;5;214m",
+        "latrine": "\u001b[38;5;245m",
+        "outpost": "\u001b[38;5;226m",
+        "forest_cleared": "\u001b[38;5;94m",
+        "forest_thin": "\u001b[38;5;64m",
         "terrain_plain": "\u001b[32m",
         "terrain_fertile": "\u001b[92m",
         "terrain_pasture": "\u001b[38;2;195;176;145m",
@@ -894,11 +925,7 @@
         "external_camp_trade": "\u001b[38;2;244;196;98m",
         "external_camp_militia": "\u001b[38;2;122;175;212m",
         "external_camp_raider": "\u001b[38;2;224;95;95m",
-        "external_camp_outline": "\u001b[38;2;161;130;103m",
         "external_camp_caravan": "\u001b[38;2;255;226;122m",
-        "external_camp_influence_trade": "\u001b[38;2;184;147;76m",
-        "external_camp_influence_militia": "\u001b[38;2;98;148;188m",
-        "external_camp_influence_raider": "\u001b[38;2;176;82;82m",
         "hud_header": "\u001b[96m",
         "house": "\u001b[90m",
         "mine": "\u001b[37m",
@@ -1100,6 +1127,7 @@
         "myth.awakened": "major",
         "myth.tradition_formed": "major",
         "alchemy.backlash_started": "major",
+        "council.posture_changed": "notable",
         "alchemy.backlash_losses": "major",
         "festival.started": "notable",
         "weather.changed": "ambient",
@@ -1392,13 +1420,13 @@
     }
   },
   "landmarks": {
-    "enabled": true,
-    "max_active": 5,
+    "enabled": false,
+    "max_active": 3,
     "restoration_ticks": 160,
     "stage_interval_ticks": 180,
     "abandonment_population": 8,
     "prosperity_stockpile_ratio": 0.75,
-    "districts": { "enabled": true, "symbol": ":" },
+    "districts": { "enabled": false, "symbol": ":" },
     "condition_symbols": { "construction": "%", "damaged": "x", "abandoned": "?", "restoration": "~" },
     "condition_color_keys": {
       "construction": "landmark_construction",
@@ -1416,7 +1444,7 @@
         "stages": [
           { "name": "Council Stone", "radius": 0, "build_ticks": 70, "build_cost": { "wood": 12, "stone": 16 } },
           { "name": "Archive Wing", "radius": 1, "build_ticks": 100, "build_cost": { "wood": 16, "stone": 20, "iron": 4 } },
-          { "name": "Cycle Hall", "radius": 2, "build_ticks": 130, "build_cost": { "wood": 20, "stone": 26, "iron": 6 } }
+          { "name": "Cycle Hall", "radius": 1, "build_ticks": 130, "build_cost": { "wood": 20, "stone": 26, "iron": 6 } }
         ]
       },
       "warrior_arena": {
@@ -1428,7 +1456,7 @@
         "stages": [
           { "name": "Training Ring", "radius": 0, "build_ticks": 75, "build_cost": { "wood": 14, "stone": 12 } },
           { "name": "Champion Stands", "radius": 1, "build_ticks": 105, "build_cost": { "wood": 18, "stone": 18, "iron": 5 } },
-          { "name": "Tournament Arena", "radius": 2, "build_ticks": 140, "build_cost": { "wood": 22, "stone": 24, "iron": 7 } }
+          { "name": "Tournament Arena", "radius": 1, "build_ticks": 140, "build_cost": { "wood": 22, "stone": 24, "iron": 7 } }
         ]
       },
       "legendary_forge": {
@@ -1440,7 +1468,7 @@
         "stages": [
           { "name": "Anvil Vault", "radius": 0, "build_ticks": 85, "build_cost": { "wood": 10, "stone": 16, "iron": 5 } },
           { "name": "Lineage Hearth", "radius": 1, "build_ticks": 115, "build_cost": { "wood": 14, "stone": 20, "iron": 7 } },
-          { "name": "Legendary Crucible", "radius": 2, "build_ticks": 150, "build_cost": { "wood": 16, "stone": 26, "iron": 9 } }
+          { "name": "Legendary Crucible", "radius": 1, "build_ticks": 150, "build_cost": { "wood": 16, "stone": 26, "iron": 9 } }
         ]
       },
       "gate_fortress": {
@@ -1452,7 +1480,7 @@
         "stages": [
           { "name": "Gatehouse", "radius": 0, "build_ticks": 80, "build_cost": { "wood": 12, "stone": 18, "iron": 4 } },
           { "name": "Bastion", "radius": 1, "build_ticks": 110, "build_cost": { "wood": 14, "stone": 24, "iron": 6 } },
-          { "name": "Fortress Ring", "radius": 2, "build_ticks": 145, "build_cost": { "wood": 18, "stone": 30, "iron": 8 } }
+          { "name": "Fortress Ring", "radius": 1, "build_ticks": 145, "build_cost": { "wood": 18, "stone": 30, "iron": 8 } }
         ]
       },
       "ancestor_walk": {
@@ -1464,7 +1492,7 @@
         "stages": [
           { "name": "Memorial Path", "radius": 0, "build_ticks": 65, "build_cost": { "wood": 8, "stone": 14 } },
           { "name": "Ancestor Stones", "radius": 1, "build_ticks": 95, "build_cost": { "wood": 10, "stone": 18, "iron": 3 } },
-          { "name": "Necropolis Walk", "radius": 2, "build_ticks": 125, "build_cost": { "wood": 12, "stone": 24, "iron": 4 } }
+          { "name": "Necropolis Walk", "radius": 1, "build_ticks": 125, "build_cost": { "wood": 12, "stone": 24, "iron": 4 } }
         ]
       }
     }
@@ -1522,6 +1550,10 @@
     "minTick": 520,
     "minSeasonsBetween": 1,
     "defenseAdults": 24,
+    "castes": {
+      "otherShare": 0.25,
+      "defenseAdults": 8
+    },
     "defenseMax": 0.6,
     "deathRate": {
       "min": 0.23,
@@ -1846,7 +1878,7 @@
     "criticalNeedThreshold": 0.3,
     "runtime": {
       "enabled": false,
-      "policyPath": "models/policy.json"
+      "policyPath": "models/policy_best.json"
     },
     "defaultWeights": {
       "food": 2,
@@ -1937,77 +1969,95 @@
       }
     },
     "reward": {
-      "stockpileAvg": 0.3,
-      "stockpileMin": 1.78,
-      "waterStockpile": 2,
-      "waterLowThreshold": 0.8,
-      "waterLowPenalty": 1.5,
-      "waterLowExponent": 2,
-      "stockpilePopGate": true,
-      "survival": 2.28,
-      "populationDelta": 1.2,
-      "populationBalance": 3.5,
-      "criticalNeeds": 3.3,
-      "idleAdults": 0.6,
-      "stockpileAvgDelta": 2.2,
-      "stockpileMinDelta": 3.5,
-      "populationBalanceDelta": 1.4,
-      "criticalNeedsDelta": 1.6,
-      "idleAdultsDelta": 0.5,
-      "raidExposure": 1,
-      "raidExposureEligible": 0.8,
-      "raidDeaths": 2,
-      "raidLoot": 1.5,
-      "raidPrepShelter": 0.9,
-      "raidPrepDefense": 0.45,
-      "ruinsSuccess": 1.2,
-      "ruinsArtifact": 2.5,
-      "ruinsFailure": 1,
-      "ruinsRoomClear": 0.6,
-      "underrealmDepthDelta": 4.5,
-      "underrealmChampionDelta": 5,
-      "underrealmReadinessDelta": 1.6,
-      "underrealmCombatPressure": 0.42,
-      "underrealmPressureDelta": 1.3,
-      "mythsSeverity": 0.15,
-      "mythsSeverityDelta": 0.9,
-      "mythsActive": 0.05,
-      "mythsActiveDelta": 0.35,
-      "festival_active": 0.2,
-      "festival_start": 2,
-      "festival_intent": 0.8,
-      "diplomacyCompletion": 0.9,
-      "diplomacyFailure": 1.1,
-      "diplomacyExpiration": 0.85,
-      "diplomacyPressure": 0.4,
-      "diplomacyPressureDelta": 1,
-      "diplomacyLegitimacyDelta": 0.65,
-      "socialCohesion": 0.3,
-      "socialCohesionDelta": 1.05,
-      "socialConflictPressure": 0.62,
-      "socialConflictPressureDelta": 1.2,
-      "socialMentorshipCoverage": 0.24,
-      "socialMentorshipCoverageDelta": 0.9,
-      "socialGrudgeLoad": 0.56,
-      "socialGrudgeLoadDelta": 1.1,
-      "socialIncidentRecency": 0.16,
-      "warriorEliteScore": 0.35,
-      "warriorEliteScoreDelta": 1.35,
-      "warriorChampionMomentum": 0.3,
-      "warriorChampionMomentumDelta": 1.15,
-      "warriorSurvivability": 0.85,
-      "warriorSurvivabilityDelta": 1.6,
-      "warriorInjuryShare": 0.4,
-      "warriorInjuryShareDelta": 1,
-      "warriorRetiredShare": 0.32,
-      "warriorRetiredShareDelta": 0.82,
-      "warriorHeroTurnoverPressure": 0.62,
-      "warriorHeroLoss": 3,
-      "deltaClip": 0.08,
-      "eventClip": 8.5,
-      "totalClip": 22,
-      "death": 6.5,
-      "extinction": 320
+      "population": 1,
+      "populationScale": 100,
+      "deaths": 10,
+      "distress": 1,
+      "distressThreshold": 0.6,
+      "reserves": 0.3,
+      "reservePerCapita": 2,
+      "depth": 20,
+      "landmarkStage": 5,
+      "prestige": 0.2,
+      "drawdown": 1,
+      "extinction": 2000
+    },
+    "levers": {
+      "enabled": true,
+      "jobWeightHeads": false,
+      "definitions": {
+        "family": {
+          "path": "demography.prosperity.shift",
+          "low": 0.3,
+          "high": -0.25
+        },
+        "providers": {
+          "path": "castes.quotas.providers",
+          "low": 0.25,
+          "high": 0.65
+        },
+        "guards": {
+          "path": "castes.quotas.guards",
+          "low": 0.03,
+          "high": 0.25
+        },
+        "delvers": {
+          "path": "castes.quotas.delvers",
+          "low": 0.02,
+          "high": 0.25
+        },
+        "reserves": {
+          "paths": ["jobs.gatherTriggerRatio.food", "jobs.gatherTriggerRatio.water"],
+          "low": 1,
+          "high": 2
+        },
+        "winter": {
+          "path": "preservation.reserveYears",
+          "low": 0.1,
+          "high": 0.9
+        },
+        "hunting": {
+          "path": "hunting.intensity",
+          "low": 0.02,
+          "high": 0.5
+        },
+        "logging": {
+          "path": "ecology.logging",
+          "low": 0,
+          "high": 1
+        },
+        "research": {
+          "path": "knowledge.research",
+          "low": 0,
+          "high": 0.12
+        },
+        "health": {
+          "path": "health.sanitation.investment",
+          "low": 0,
+          "high": 1
+        },
+        "expansion": {
+          "path": "outposts.expansion",
+          "low": 0,
+          "high": 1
+        },
+        "ventures": {
+          "groups": ["ruins", "underrealm", "externalCamps"],
+          "openAbove": 0.65
+        }
+      }
+    },
+    "steward": {
+      "levers": {
+        "enabled": true
+      },
+      "enabled": true,
+      "decisionTicks": 20,
+      "safeReservePerCapita": 3,
+      "safeMinPopulation": 30,
+      "neutralBiases": true,
+      "restrainedGroups": ["festivalIntent", "trade", "building", "contracts", "ruins", "underrealm", "externalCamps", "social", "warriors"],
+      "cautiousGroups": []
     },
     "priorityBoosts": {
       "water": {
@@ -2017,90 +2067,7 @@
         "exponent": 1.5
       }
     },
-    "termination": {
-      "enabled": false,
-      "minTicks": 0,
-      "stableTicks": 0,
-      "minStockpileAvg": 0.7,
-      "minStockpileMin": 0.55,
-      "maxCriticalNeeds": 0.05,
-      "maxIdleAdults": 0.2,
-      "minPopulationBalance": 0.6,
-      "stockpileEps": 0.01,
-      "resourceEps": 0.01,
-      "progressEps": 0.01,
-      "allowDuringRaid": true,
-      "maxUnderrealmCombatPressure": 1,
-      "maxMythsSeverity": 1,
-      "resources": []
-    },
     "training": {
-      "enabled": true,
-      "difficultyStart": 0.12,
-      "difficultyEnd": 1,
-      "difficultyRampEpisodes": 8000,
-      "terminationProfile": {
-        "enabled": true,
-        "minTicks": 2200,
-        "stableTicks": 520,
-        "minStockpileAvg": 0.74,
-        "minStockpileMin": 0.58,
-        "maxCriticalNeeds": 0.06,
-        "maxIdleAdults": 0.24,
-        "minPopulationBalance": 0.55,
-        "stockpileEps": 0.007,
-        "resourceEps": 0.009,
-        "progressEps": 0.006,
-        "allowDuringRaid": false,
-        "maxUnderrealmCombatPressure": 0.72,
-        "maxMythsSeverity": 0.68,
-        "resources": ["food", "water", "wood", "stone"]
-      },
-      "scenarioSampling": {
-        "mode": "adaptive",
-        "updateEvery": 72,
-        "emaAlpha": 0.2,
-        "boost": 1.1,
-        "exponent": 1.2,
-        "minWeightRatio": 0.6,
-        "maxWeightRatio": 1.8,
-        "difficultyPhases": [
-          {
-            "name": "early",
-            "maxDifficulty": 0.34,
-            "updateEvery": 88,
-            "boost": 0.9,
-            "exponent": 1
-          },
-          {
-            "name": "mid",
-            "minDifficulty": 0.34,
-            "maxDifficulty": 0.72,
-            "updateEvery": 72,
-            "boost": 1.15,
-            "exponent": 1.2
-          },
-          {
-            "name": "late",
-            "minDifficulty": 0.72,
-            "updateEvery": 48,
-            "boost": 1.35,
-            "exponent": 1.3
-          }
-        ]
-      },
-      "deepChecks": {
-        "seedPackRotation": {
-          "defaultMode": "weekly",
-          "packs": {
-            "pack_alpha": [12345, 22222, 33333, 44444],
-            "pack_beta": [13579, 24680, 11223, 33445],
-            "pack_gamma": [31415, 27182, 16180, 14142],
-            "pack_delta": [42424, 51515, 60606, 70707]
-          },
-          "weeklyOrder": ["pack_alpha", "pack_beta", "pack_gamma", "pack_delta"]
-        }
-      },
       "randomization": {
         "stockpileScale": [0.92, 1.05],
         "stockpileFloor": {
@@ -2121,137 +2088,294 @@
         "events": {
           "maxEntries": 3
         },
-        "dwarves": {
-          "count": 20
-        },
         "ai": {
-          "maxTicks": 7000,
-          "termination": {
-            "enabled": false
-          }
+          "maxTicks": 7000
         },
         "merchant": {
           "enabled": false
         },
         "endgame": {
           "enabled": false
-        },
-        "needs": {
-          "decayPerTick": {
-            "hunger": 0.0022,
-            "thirst": 0.0033
-          }
-        },
-        "consumption": {
-          "hungerThreshold": 0.33,
-          "thirstThreshold": 0.28,
-          "hungerTarget": 0.33,
-          "thirstTarget": 0.23,
-          "rawFoodRelief": 0.33,
-          "waterRelief": 0.33
-        },
-        "jobs": {
-          "gatherYield": {
-            "food": 2.3,
-            "water": 2.3,
-            "wood": 1.15,
-            "stone": 1.15
-          }
-        },
-        "resources": {
-          "stockpile": {
-            "food": 100,
-            "water": 100,
-            "wood": 20,
-            "stone": 17
-          },
-          "targets": {
-            "food": 140,
-            "water": 140,
-            "wood": 24,
-            "stone": 20
-          },
-          "nodeCapacity": {
-            "food": 12,
-            "water": 16,
-            "wood": 8,
-            "stone": 8
-          },
-          "nodes": {
-            "food": 60,
-            "water": 48,
-            "wood": 28,
-            "stone": 20
-          },
-          "nodeRegen": {
-            "intervalTicks": 40,
-            "amount": 3
-          }
-        },
-        "population": {
-          "relationships": {
-            "interactionsPerTick": 1
-          },
-          "reproduction": {
-            "softCap": 32,
-            "baseChance": 0.018,
-            "cooldownTicks": 35
-          }
-        },
-        "structures": {
-          "well": {
-            "maxCount": 3
-          },
-          "field": {
-            "maxCount": 4
-          },
-          "armory": {
-            "kitTicks": 18,
-            "kitOutput": 2,
-            "kitCost": {
-              "iron": 1,
-              "wood": 1
-            }
-          }
-        },
-        "ruins": {
-          "expedition": {
-            "minIdleAdults": 2,
-            "minPopulation": 8,
-            "cooldownTicks": 20,
-            "failureCooldownTicks": 40,
-            "partySizeMin": 2,
-            "partySizeMax": 6,
-            "minStockpileRatio": {
-              "food": 0.45,
-              "water": 0.45,
-              "wood": 0.4,
-              "stone": 0.4
-            }
-          },
-          "mithrilReinforcement": {
-            "minRoom": 3
-          }
         }
       },
       "evalOverrides": {
         "events": {
           "maxEntries": 5
         },
-        "dwarves": {
-          "count": 20
-        },
         "ai": {
-          "maxTicks": 7000,
-          "termination": {
-            "enabled": false
-          }
+          "maxTicks": 7000
         },
         "merchant": {
           "enabled": true
         },
         "endgame": {
           "enabled": false
+        }
+      },
+      "loop": {
+        "cycle": ["continue", "focus", "continue", "focus", "fresh"],
+        "hours": 8,
+        "patience": 4,
+        "repBase": 100,
+        "sets": {
+          "fresh": {},
+          "continue": {
+            "phases.0.episodes": 480,
+            "phases.0.lr": 0.0001,
+            "phases.0.lrFinal": 0.00005,
+            "phases.0.entropyCoef": 0.002,
+            "phases.0.difficultyStart": 1
+          },
+          "focus": {
+            "phases.0.episodes": 480,
+            "phases.0.lr": 0.0001,
+            "phases.0.lrFinal": 0.00005,
+            "phases.0.entropyCoef": 0.002,
+            "phases.0.difficultyStart": 1,
+            "scenarioFocus.strength": 1
+          }
+        }
+      },
+      "recipe": {
+        "name": "v2-base",
+        "stepTicks": 10,
+        "gamma": 0.9995,
+        "workers": 7,
+        "seedBase": 7000,
+        "leverNoiseHold": 280,
+        "leverLogStdInit": 0,
+        "policyLagBatches": 1,
+        "scenarioFocus": { "strength": 0, "games": 48, "ticks": 20000, "seedBase": 400001 },
+        "guardrails": {
+          "klAbort": 0.1,
+          "klWindows": 3,
+          "evMin": 0.2,
+          "evAfterEpisodes": 240,
+          "extinctionAbort": 0.5,
+          "extinctionWindows": 3,
+          "leverLogStdMin": -3,
+          "ratioCheckEvery": 50,
+          "ratioTolerance": 0.001
+        },
+        "snapshotBank": {
+          "dir": ".cache/snapshot_bank",
+          "games": 48,
+          "policyShare": 0.5,
+          "ticks": [2000, 4000, 6000, 8000, 10000, 12000, 14000, 16000, 18000, 20000, 22000, 24000, 26000, 28000, 30000, 32000, 34000, 36000, 38000, 40000]
+        },
+        "phases": [
+          {
+            "name": "foundation",
+            "episodes": 1920,
+            "episodeTicks": 8000,
+            "snapshotProb": 0.5,
+            "fullSim": false,
+            "difficultyStart": 0.12,
+            "difficultyEnd": 1,
+            "difficultyRampRatio": 0.75,
+            "epochs": 3,
+            "batchEpisodes": 8,
+            "miniBatchSize": 1024,
+            "lr": 0.00025,
+            "lrFinal": 0.0001,
+            "entropyCoef": 0.008,
+            "entropyCoefFinal": 0.002,
+            "entropyRampEpisodes": 15000
+          },
+          {
+            "name": "finetune",
+            "episodes": 50,
+            "episodeTicks": 8000,
+            "snapshotProb": 0,
+            "fullSim": true,
+            "difficultyStart": 1,
+            "difficultyEnd": 1,
+            "difficultyRampRatio": 0,
+            "epochs": 3,
+            "batchEpisodes": 8,
+            "miniBatchSize": 1024,
+            "lr": 0.00012,
+            "lrFinal": 0.00006,
+            "entropyCoef": 0.002,
+            "entropyCoefFinal": 0.001,
+            "entropyRampEpisodes": 50
+          }
+        ]
+      },
+      "trainer": {
+        "gaeLambda": 0.97,
+        "clipRange": 0.2,
+        "targetKl": 0.03,
+        "valueCoef": 0.5,
+        "valueClipRange": 0.2,
+        "valueHuberDelta": 1,
+        "obsNorm": true,
+        "obsNormClip": 5,
+        "obsNormEpsilon": 1e-8,
+        "returnNorm": true,
+        "returnNormClip": 5,
+        "returnNormEpsilon": 1e-8,
+        "returnNormMaxCount": 200000,
+        "hiddenSizes": [128, 128],
+        "featureNames": [
+          "shortage",
+          "nodeScarcity",
+          "criticalNeeds",
+          "idleAdults",
+          "seasonIndex",
+          "seasonProgress",
+          "weatherSeverity",
+          "weatherTimeLeft",
+          "raidActive",
+          "raidTimeLeft",
+          "raidExposed",
+          "raidDefense",
+          "housingShortage",
+          "seasonEligible",
+          "festivalActive",
+          "festivalTimeLeft",
+          "ruinsActive",
+          "ruinsCooldown",
+          "ruinsProgress",
+          "ruinsArtifacts",
+          "underrealmDepthProgress",
+          "underrealmChampionProgress",
+          "underrealmFrontierContested",
+          "underrealmChampionCooldown",
+          "underrealmReadinessScore",
+          "underrealmReadinessGap",
+          "underrealmReadinessBlocked",
+          "underrealmReadinessWarning",
+          "underrealmCombatPressure",
+          "worldEventActive",
+          "worldEventOfferPhase",
+          "worldEventOfferReady",
+          "worldEventTimeLeft",
+          "worldEventSpawnImminence",
+          "worldEventPressure",
+          "contractActive",
+          "contractReady",
+          "contractTimeLeft",
+          "contractFailurePressure",
+          "contractReputation",
+          "contractPressure",
+          "externalCampActiveRatio",
+          "externalCampRaiderPressure",
+          "externalCampCaravanRisk",
+          "externalCampMilitiaSupport",
+          "externalCampTradeInfluence",
+          "externalCampPressure",
+          "schismPressure",
+          "schismLegitimacy",
+          "schismPhase",
+          "schismRitualOpen",
+          "schismClimaxActive",
+          "schismInstability",
+          "socialCohesion",
+          "socialConflictPressure",
+          "socialGrudgeLoad",
+          "warriorEliteScore",
+          "warriorChampionMomentum",
+          "warriorInjuryShare",
+          "warriorSurvivability",
+          "childShare",
+          "fertileShare",
+          "elderShare",
+          "birthsLastYear",
+          "foodAutonomy",
+          "waterAutonomy",
+          "populationToPeak",
+          "foodSufficiency",
+          "landCapacity",
+          "prosperity",
+          "storeYears",
+          "provisionsMonths",
+          "winterNear",
+          "climateIndex",
+          "climateOmen",
+          "fieldFertility",
+          "fieldWater",
+          "freeFarmland",
+          "canalCoverage",
+          "forestNear",
+          "herdFill",
+          "routeStock",
+          "meanHealth",
+          "sickShare",
+          "outbreakActive",
+          "providerShare",
+          "guardShare",
+          "delverShare",
+          "apprenticeShare",
+          "meanExperience",
+          "retiringExperience",
+          "techniqueProgress",
+          "outposts",
+          "slowFoodSupply"
+        ],
+        "logStdInit": -0.8,
+        "maxGradNorm": 0.5
+      }
+    },
+    "evaluation": {
+      "councilStepTicks": 10,
+      "cacheDir": ".cache/scorecard",
+      "staged": true,
+      "earlyStopZ": -1,
+      "rotateScreen": true,
+      "scenarios": [
+        "baseline",
+        "full_sim",
+        "wildlife_raid",
+        "water_scarce",
+        "food_scarce",
+        "ruins_focus",
+        "underrealm_push",
+        "underrealm_late_gauntlet",
+        "compound_crisis",
+        "governance_pressure",
+        "social_tension_pressure",
+        "warrior_realism_pressure"
+      ],
+      "tiers": {
+        "easy": ["governance_pressure", "underrealm_push", "social_tension_pressure"],
+        "medium": ["ruins_focus", "baseline", "wildlife_raid", "water_scarce", "food_scarce", "warrior_realism_pressure"],
+        "hard": ["compound_crisis", "underrealm_late_gauntlet", "full_sim"]
+      },
+      "horizons": [
+        { "name": "8k", "plan": "eval", "ticks": 8000, "games": 24, "seedBase": 100000 },
+        { "name": "20k", "plan": "mixed", "ticks": 20000, "games": 32, "seedBase": 101,
+          "scenarios": ["standard", "standard", "standard", "compound_crisis", "underrealm_late_gauntlet", "full_sim"] }
+      ],
+      "gate": { "horizon": "20k", "minImprove": 0.005, "lcbZ": 1, "guardHorizon": "8k", "guardZ": 1,
+        "guards": ["extinctions", "avoidable"],
+        "confirm": { "enabled": true, "games": 48, "lcbZ": 1, "poolGuards": true },
+        "longPath": { "enabled": false, "minImprove": 0.005, "lcbZ": 1.96 },
+        "councilFloor": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidable"] },
+        "baseline": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidable"] } }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "baseline",
+      "weight": 0.15
+    },
+    {
+      "name": "full_sim",
+      "weight": 0.1,
+      "difficultyMin": 0.6,
+      "difficultyMax": 1,
+      "difficultyMinMultiplier": 0,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "events": {
+          "maxEntries": 5
+        },
+        "dwarves": {
+          "count": 20
+        },
+        "merchant": {
+          "enabled": true
         },
         "needs": {
           "decayPerTick": {
@@ -2316,1068 +2440,1182 @@
             "maxCount": 8
           }
         }
-      },
-      "scenarios": [
-        {
-          "name": "baseline",
-          "weight": 0.15
+      }
+    },
+    {
+      "name": "mid_sim",
+      "weight": 0.1,
+      "difficultyMin": 0.2,
+      "difficultyMax": 0.8,
+      "difficultyMinMultiplier": 0,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "events": {
+          "maxEntries": 4
         },
-        {
-          "name": "full_sim",
-          "weight": 0.1,
-          "difficultyMin": 0.6,
-          "difficultyMax": 1,
-          "difficultyMinMultiplier": 0,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "events": {
-              "maxEntries": 5
-            },
-            "dwarves": {
-              "count": 20
-            },
-            "merchant": {
-              "enabled": true
-            },
-            "needs": {
-              "decayPerTick": {
-                "hunger": 0.002,
-                "thirst": 0.003
-              }
-            },
-            "consumption": {
-              "hungerThreshold": 0.3,
-              "thirstThreshold": 0.25,
-              "hungerTarget": 0.3,
-              "thirstTarget": 0.2,
-              "rawFoodRelief": 0.35,
-              "waterRelief": 0.35
-            },
-            "resources": {
-              "stockpile": {
-                "food": 100,
-                "water": 100,
-                "wood": 20,
-                "stone": 17
-              },
-              "targets": {
-                "food": 140,
-                "water": 140,
-                "wood": 24,
-                "stone": 20
-              },
-              "nodeCapacity": {
-                "food": 12,
-                "water": 16,
-                "wood": 8,
-                "stone": 8
-              },
-              "nodes": {
-                "food": 60,
-                "water": 48,
-                "wood": 28,
-                "stone": 20
-              },
-              "nodeRegen": {
-                "intervalTicks": 40,
-                "amount": 3
-              }
-            },
-            "population": {
-              "relationships": {
-                "interactionsPerTick": 4,
-                "idleInteractionMultiplier": 1.5
-              },
-              "reproduction": {
-                "softCap": 48,
-                "baseChance": 0.018,
-                "cooldownTicks": 35
-              }
-            },
-            "structures": {
-              "well": {
-                "maxCount": 6
-              },
-              "field": {
-                "maxCount": 8
-              }
+        "dwarves": {
+          "count": 20
+        },
+        "merchant": {
+          "enabled": true
+        },
+        "needs": {
+          "decayPerTick": {
+            "hunger": 0.0021,
+            "thirst": 0.0031
+          }
+        },
+        "consumption": {
+          "hungerThreshold": 0.32,
+          "thirstThreshold": 0.27,
+          "hungerTarget": 0.32,
+          "thirstTarget": 0.22,
+          "rawFoodRelief": 0.34,
+          "waterRelief": 0.34
+        },
+        "resources": {
+          "stockpile": {
+            "food": 100,
+            "water": 100,
+            "wood": 20,
+            "stone": 17
+          },
+          "targets": {
+            "food": 140,
+            "water": 140,
+            "wood": 24,
+            "stone": 20
+          },
+          "nodeCapacity": {
+            "food": 12,
+            "water": 16,
+            "wood": 8,
+            "stone": 8
+          },
+          "nodes": {
+            "food": 60,
+            "water": 48,
+            "wood": 28,
+            "stone": 20
+          },
+          "nodeRegen": {
+            "intervalTicks": 40,
+            "amount": 3
+          }
+        },
+        "population": {
+          "relationships": {
+            "interactionsPerTick": 2,
+            "idleInteractionMultiplier": 1.3
+          },
+          "reproduction": {
+            "softCap": 40,
+            "baseChance": 0.018,
+            "cooldownTicks": 35
+          }
+        },
+        "structures": {
+          "well": {
+            "maxCount": 4
+          },
+          "field": {
+            "maxCount": 6
+          }
+        }
+      }
+    },
+    {
+      "name": "wildlife_raid",
+      "weight": 0.18,
+      "difficultyMin": 0,
+      "difficultyMax": 1,
+      "difficultyMinMultiplier": 0.5,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "raids": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "name": "ruins_focus",
+      "weight": 0.14,
+      "overrides": {
+        "dwarves": {
+          "count": 22
+        },
+        "structures": {
+          "armory": {
+            "kitTicks": 14,
+            "kitOutput": 2,
+            "kitMax": 40,
+            "buildMinResources": {
+              "food": 0.6,
+              "water": 0.6,
+              "wood": 0.55,
+              "stone": 0.55
             }
           }
         },
-        {
-          "name": "mid_sim",
-          "weight": 0.1,
-          "difficultyMin": 0.2,
-          "difficultyMax": 0.8,
-          "difficultyMinMultiplier": 0,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "events": {
-              "maxEntries": 4
+        "ruins": {
+          "expedition": {
+            "minIdleAdults": 2,
+            "minPopulation": 8,
+            "cooldownTicks": 12,
+            "failureCooldownTicks": 24,
+            "partySizeMin": 2,
+            "partySizeMax": 6,
+            "minStockpileRatio": {
+              "food": 0.4,
+              "water": 0.4,
+              "wood": 0.35,
+              "stone": 0.35
             },
-            "dwarves": {
-              "count": 20
-            },
-            "merchant": {
-              "enabled": true
-            },
-            "needs": {
-              "decayPerTick": {
-                "hunger": 0.0021,
-                "thirst": 0.0031
-              }
-            },
-            "consumption": {
-              "hungerThreshold": 0.32,
-              "thirstThreshold": 0.27,
-              "hungerTarget": 0.32,
-              "thirstTarget": 0.22,
-              "rawFoodRelief": 0.34,
-              "waterRelief": 0.34
-            },
-            "resources": {
-              "stockpile": {
-                "food": 100,
-                "water": 100,
-                "wood": 20,
-                "stone": 17
+            "failureLossMin": 1,
+            "failureLossMax": 2
+          },
+          "rooms": [
+            {
+              "id": "entry",
+              "name": "Fractured Entrance",
+              "expeditionTicks": 90,
+              "partySize": 3,
+              "cost": {
+                "food": 5,
+                "water": 5,
+                "wood": 2,
+                "stone": 2
               },
-              "targets": {
-                "food": 140,
-                "water": 140,
-                "wood": 24,
-                "stone": 20
-              },
-              "nodeCapacity": {
-                "food": 12,
-                "water": 16,
-                "wood": 8,
-                "stone": 8
-              },
-              "nodes": {
-                "food": 60,
-                "water": 48,
-                "wood": 28,
-                "stone": 20
-              },
-              "nodeRegen": {
-                "intervalTicks": 40,
-                "amount": 3
-              }
+              "hazardChance": 0.1,
+              "guardianChance": 0,
+              "guardianPower": 0,
+              "artifactChance": 0.08,
+              "artifactRolls": 1
             },
-            "population": {
-              "relationships": {
-                "interactionsPerTick": 2,
-                "idleInteractionMultiplier": 1.3
+            {
+              "id": "runes",
+              "name": "Rune Hall",
+              "expeditionTicks": 130,
+              "partySize": 4,
+              "cost": {
+                "food": 7,
+                "water": 7,
+                "wood": 3,
+                "stone": 3
               },
-              "reproduction": {
-                "softCap": 40,
-                "baseChance": 0.018,
-                "cooldownTicks": 35
-              }
+              "hazardChance": 0.18,
+              "guardianChance": 0.1,
+              "guardianPower": 3,
+              "artifactChance": 0.18,
+              "artifactRolls": 1
             },
-            "structures": {
-              "well": {
-                "maxCount": 4
+            {
+              "id": "forge",
+              "name": "Ancient Forge",
+              "expeditionTicks": 180,
+              "partySize": 5,
+              "cost": {
+                "food": 9,
+                "water": 9,
+                "wood": 4,
+                "stone": 4,
+                "iron": 2
               },
-              "field": {
-                "maxCount": 6
-              }
+              "hazardChance": 0.28,
+              "guardianChance": 0.35,
+              "guardianPower": 5,
+              "artifactChance": 0.3,
+              "artifactRolls": 1
+            },
+            {
+              "id": "archive",
+              "name": "Masters' Archive",
+              "expeditionTicks": 240,
+              "partySize": 6,
+              "cost": {
+                "food": 11,
+                "water": 11,
+                "wood": 4,
+                "stone": 5,
+                "iron": 3
+              },
+              "hazardChance": 0.4,
+              "guardianChance": 0.55,
+              "guardianPower": 7,
+              "artifactChance": 0.4,
+              "artifactRolls": 1
+            },
+            {
+              "id": "sanctum",
+              "name": "Stone King's Sanctum",
+              "expeditionTicks": 320,
+              "partySize": 7,
+              "cost": {
+                "food": 13,
+                "water": 13,
+                "wood": 5,
+                "stone": 6,
+                "iron": 4
+              },
+              "hazardChance": 0.55,
+              "guardianChance": 0.75,
+              "guardianPower": 9,
+              "artifactChance": 0.5,
+              "artifactRolls": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "underrealm_push",
+      "weight": 0.12,
+      "difficultyMin": 0.45,
+      "difficultyMax": 1,
+      "difficultyMinMultiplier": 0.25,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "dwarves": {
+          "count": 22
+        },
+        "structures": {
+          "armory": {
+            "kitTicks": 16,
+            "kitOutput": 2,
+            "kitMax": 42
+          }
+        },
+        "ruins": {
+          "expedition": {
+            "cooldownTicks": 10,
+            "failureCooldownTicks": 20,
+            "minStockpileRatio": {
+              "food": 0.38,
+              "water": 0.38,
+              "wood": 0.33,
+              "stone": 0.33
             }
           }
         },
-        {
-          "name": "wildlife_raid",
-          "weight": 0.18,
-          "difficultyMin": 0,
-          "difficultyMax": 1,
-          "difficultyMinMultiplier": 0.5,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "raids": {
-              "enabled": true
+        "raids": {
+          "deathRate": {
+            "min": 0.14,
+            "max": 0.26
+          }
+        },
+        "wildlife": {
+          "hunt": {
+            "risk": {
+              "death_chance": 0.05
             }
           }
         },
-        {
-          "name": "ruins_focus",
-          "weight": 0.14,
-          "overrides": {
-            "dwarves": {
-              "count": 22
+        "underrealm": {
+          "discovery": {
+            "min_tick": 70,
+            "max_tick": 180,
+            "population_min_for_timer": 14,
+            "population_max_for_timer": 24
+          },
+          "progression": {
+            "min_frontier_miners": 1,
+            "build_ticks_base": 150,
+            "build_ticks_per_depth": 96,
+            "stockpile_cost_base": {
+              "stone": 28,
+              "iron": 10
             },
-            "structures": {
-              "armory": {
-                "kitTicks": 14,
-                "kitOutput": 2,
-                "kitMax": 40,
-                "buildMinResources": {
-                  "food": 0.6,
-                  "water": 0.6,
-                  "wood": 0.55,
-                  "stone": 0.55
-                }
-              }
+            "stockpile_cost_per_depth": {
+              "stone": 18,
+              "iron": 8
             },
-            "ruins": {
-              "expedition": {
-                "minIdleAdults": 2,
-                "minPopulation": 8,
-                "cooldownTicks": 12,
-                "failureCooldownTicks": 24,
-                "partySizeMin": 2,
-                "partySizeMax": 6,
-                "minStockpileRatio": {
-                  "food": 0.4,
-                  "water": 0.4,
-                  "wood": 0.35,
-                  "stone": 0.35
-                },
-                "failureLossMin": 1,
-                "failureLossMax": 2
-              },
-              "rooms": [
-                {
-                  "id": "entry",
-                  "name": "Fractured Entrance",
-                  "expeditionTicks": 90,
-                  "partySize": 3,
-                  "cost": {
-                    "food": 5,
-                    "water": 5,
-                    "wood": 2,
-                    "stone": 2
-                  },
-                  "hazardChance": 0.1,
-                  "guardianChance": 0,
-                  "guardianPower": 0,
-                  "artifactChance": 0.08,
-                  "artifactRolls": 1
-                },
-                {
-                  "id": "runes",
-                  "name": "Rune Hall",
-                  "expeditionTicks": 130,
-                  "partySize": 4,
-                  "cost": {
-                    "food": 7,
-                    "water": 7,
-                    "wood": 3,
-                    "stone": 3
-                  },
-                  "hazardChance": 0.18,
-                  "guardianChance": 0.1,
-                  "guardianPower": 3,
-                  "artifactChance": 0.18,
-                  "artifactRolls": 1
-                },
-                {
-                  "id": "forge",
-                  "name": "Ancient Forge",
-                  "expeditionTicks": 180,
-                  "partySize": 5,
-                  "cost": {
-                    "food": 9,
-                    "water": 9,
-                    "wood": 4,
-                    "stone": 4,
-                    "iron": 2
-                  },
-                  "hazardChance": 0.28,
-                  "guardianChance": 0.35,
-                  "guardianPower": 5,
-                  "artifactChance": 0.3,
-                  "artifactRolls": 1
-                },
-                {
-                  "id": "archive",
-                  "name": "Masters' Archive",
-                  "expeditionTicks": 240,
-                  "partySize": 6,
-                  "cost": {
-                    "food": 11,
-                    "water": 11,
-                    "wood": 4,
-                    "stone": 5,
-                    "iron": 3
-                  },
-                  "hazardChance": 0.4,
-                  "guardianChance": 0.55,
-                  "guardianPower": 7,
-                  "artifactChance": 0.4,
-                  "artifactRolls": 1
-                },
-                {
-                  "id": "sanctum",
-                  "name": "Stone King's Sanctum",
-                  "expeditionTicks": 320,
-                  "partySize": 7,
-                  "cost": {
-                    "food": 13,
-                    "water": 13,
-                    "wood": 5,
-                    "stone": 6,
-                    "iron": 4
-                  },
-                  "hazardChance": 0.55,
-                  "guardianChance": 0.75,
-                  "guardianPower": 9,
-                  "artifactChance": 0.5,
-                  "artifactRolls": 1
-                }
-              ]
+            "mined_cost_base": {
+              "stone": 48,
+              "iron": 16
+            },
+            "mined_cost_per_depth": {
+              "stone": 30,
+              "iron": 14
             }
-          }
-        },
-        {
-          "name": "underrealm_push",
-          "weight": 0.12,
-          "difficultyMin": 0.45,
-          "difficultyMax": 1,
-          "difficultyMinMultiplier": 0.25,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "dwarves": {
-              "count": 22
+          },
+          "combat": {
+            "readiness": {
+              "warning_zone_risk_multiplier": 1
             },
-            "structures": {
-              "armory": {
-                "kitTicks": 16,
-                "kitOutput": 2,
-                "kitMax": 42
-              }
+            "encounter": {
+              "retry_cooldown_ticks_base": 128,
+              "retry_cooldown_ticks_per_depth": 52
             },
-            "ruins": {
-              "expedition": {
-                "cooldownTicks": 10,
-                "failureCooldownTicks": 20,
-                "minStockpileRatio": {
-                  "food": 0.38,
-                  "water": 0.38,
-                  "wood": 0.33,
-                  "stone": 0.33
-                }
-              }
-            },
-            "raids": {
-              "deathRate": {
-                "min": 0.14,
-                "max": 0.26
-              }
-            },
-            "wildlife": {
-              "hunt": {
-                "risk": {
-                  "death_chance": 0.05
-                }
-              }
-            },
-            "underrealm": {
-              "discovery": {
-                "min_tick": 70,
-                "max_tick": 180,
-                "population_min_for_timer": 14,
-                "population_max_for_timer": 24
-              },
-              "progression": {
-                "min_frontier_miners": 1,
-                "build_ticks_base": 150,
-                "build_ticks_per_depth": 96,
-                "stockpile_cost_base": {
-                  "stone": 28,
-                  "iron": 10
-                },
-                "stockpile_cost_per_depth": {
-                  "stone": 18,
-                  "iron": 8
-                },
-                "mined_cost_base": {
-                  "stone": 48,
-                  "iron": 16
-                },
-                "mined_cost_per_depth": {
-                  "stone": 30,
-                  "iron": 14
-                }
-              },
-              "combat": {
+            "floors": {
+              "defaults": {
                 "readiness": {
-                  "warning_zone_risk_multiplier": 1
-                },
-                "encounter": {
-                  "retry_cooldown_ticks_base": 128,
-                  "retry_cooldown_ticks_per_depth": 52
-                },
-                "floors": {
-                  "defaults": {
-                    "readiness": {
-                      "min_score_base": 21,
-                      "min_score_per_depth": 11,
-                      "recommended_score_base": 32,
-                      "recommended_score_per_depth": 14
-                    }
-                  }
-                }
-              },
-              "crew": {
-                "surface_reserve_ratio": 0.6,
-                "max_underrealm_ratio": 0.3,
-                "roles": {
-                  "miner_ratio": 0.19,
-                  "hauler_ratio": 0.11,
-                  "guard_ratio": 0.1
+                  "min_score_base": 21,
+                  "min_score_per_depth": 11,
+                  "recommended_score_base": 32,
+                  "recommended_score_per_depth": 14
                 }
               }
             }
-          }
-        },
-        {
-          "name": "underrealm_late_gauntlet",
-          "weight": 0.14,
-          "difficultyMin": 0.72,
-          "difficultyMax": 1,
-          "difficultyMinMultiplier": 0,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "underrealm": {
-              "discovery": {
-                "min_tick": 70,
-                "max_tick": 170,
-                "population_min_for_timer": 14,
-                "population_max_for_timer": 26
-              },
-              "progression": {
-                "min_frontier_miners": 1,
-                "build_ticks_base": 190,
-                "build_ticks_per_depth": 120,
-                "stockpile_cost_base": {
-                  "stone": 42,
-                  "iron": 16
-                },
-                "stockpile_cost_per_depth": {
-                  "stone": 30,
-                  "iron": 13
-                },
-                "mined_cost_base": {
-                  "stone": 54,
-                  "iron": 20
-                },
-                "mined_cost_per_depth": {
-                  "stone": 34,
-                  "iron": 16
-                }
-              },
-              "combat": {
-                "readiness": {
-                  "warning_zone_hard_guard": {
-                    "enabled": true,
-                    "min_depth": 2,
-                    "min_recommended_score_ratio": 1.02
-                  }
-                },
-                "encounter": {
-                  "retry_cooldown_ticks_base": 100,
-                  "retry_cooldown_ticks_per_depth": 36
-                },
-                "floors": {
-                  "defaults": {
-                    "readiness": {
-                      "min_score_base": 22,
-                      "min_score_per_depth": 11,
-                      "recommended_score_base": 34,
-                      "recommended_score_per_depth": 13
-                    }
-                  }
-                }
-              },
-              "crew": {
-                "surface_reserve_ratio": 0.62,
-                "max_underrealm_ratio": 0.3
-              }
-            },
-            "ruins": {
-              "expedition": {
-                "minStockpileRatio": {
-                  "food": 0.5,
-                  "water": 0.5,
-                  "wood": 0.44,
-                  "stone": 0.44
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "compound_crisis",
-          "weight": 0.12,
-          "difficultyMin": 0.2,
-          "difficultyMax": 1,
-          "difficultyMinMultiplier": 0.45,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "resources": {
-              "stockpile": {
-                "food": 44,
-                "water": 46,
-                "wood": 11,
-                "stone": 11
-              },
-              "nodes": {
-                "food": 32,
-                "water": 27
-              },
-              "nodeCapacity": {
-                "food": 8,
-                "water": 9
-              }
-            },
-            "needs": {
-              "decayPerTick": {
-                "hunger": 0.0022,
-                "thirst": 0.0034
-              }
-            },
-            "population": {
-              "housing": {
-                "buildTargetRatio": 1.95
-              }
-            },
-            "structures": {
-              "house": {
-                "buildTicks": 34,
-                "buildCost": {
-                  "wood": 9,
-                  "stone": 7
-                }
-              }
-            },
-            "raids": {
-              "chance": {
-                "min": 0.16,
-                "max": 0.3
-              },
-              "deathRate": {
-                "min": 0.18,
-                "max": 0.34
-              },
-              "resourceLoss": {
-                "min": 0.05,
-                "max": 0.13
-              }
-            },
-            "weather": {
-              "states": {
-                "clear": {
-                  "weight": 1.5
-                },
-                "storm": {
-                  "weight": 0.45
-                },
-                "drought": {
-                  "weight": 0.7
-                },
-                "cold": {
-                  "weight": 0.65
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "governance_pressure",
-          "weight": 0.2,
-          "difficultyMin": 0.45,
-          "difficultyMax": 1,
-          "difficultyMinMultiplier": 0.45,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "worldEvents": {
-              "spawnRangeTicks": {
-                "min": 200,
-                "max": 300
-              },
-              "globalCooldownTicks": 90,
-              "traveling_bards": {
-                "cooldownTicks": 250
-              },
-              "rival_caravans": {
-                "cooldownTicks": 280
-              },
-              "limited_opportunities": {
-                "cooldownTicks": 220,
-                "expiryTicks": 95,
-                "failureLossRatio": 0.055
-              }
-            },
-            "externalCamps": {
-              "spawnRangeTicks": {
-                "min": 260,
-                "max": 420
-              },
-              "maxActive": 4,
-              "globalCooldownTicks": 100,
-              "factionCooldownTicks": {
-                "min": 300,
-                "max": 520
-              },
-              "influence": {
-                "tradeRadius": 36,
-                "militiaRadius": 34,
-                "raiderRadius": 32,
-                "minStrength": 0.35
-              },
-              "caravans": {
-                "intercept": {
-                  "baseChancePerStep": 0.012,
-                  "raiderPressureScale": 0.07,
-                  "militiaMitigationScale": 0.015
-                }
-              },
-              "militia": {
-                "contractIntervalTicks": 60,
-                "baseRaidDefenseBonus": 0.07
-              },
-              "raider": {
-                "demandIntervalTicks": 72,
-                "hostilityInitial": 0.45,
-                "hostilityGainOnReject": 0.14,
-                "raidDeathRateBonusMax": 0.22,
-                "raidResourceLossBonusMax": 0.26
-              },
-              "factions": {
-                "thronesteel_concord": {
-                  "weight": 0.95
-                },
-                "shadowdeep_vanguard": {
-                  "weight": 1
-                },
-                "ashen_marauders": {
-                  "weight": 1.35
-                }
-              }
-            },
-            "schism": {
-              "start_pressure": 0.28,
-              "start_legitimacy": 0.4,
-              "phase_thresholds": {
-                "murmurs": 0.32,
-                "fracture": 0.54,
-                "reckoning": 0.74
-              },
-              "pressure": {
-                "drift_per_tick": 0.001,
-                "world_failure_shock": 0.065,
-                "contract_failure_shock": 0.055
-              }
-            }
-          }
-        },
-        {
-          "name": "social_tension_pressure",
-          "weight": 0.14,
-          "difficultyMin": 0.35,
-          "difficultyMax": 1,
-          "difficultyMinMultiplier": 0.5,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "dwarves": {
-              "count": 24
-            },
-            "population": {
-              "housing": {
-                "buildTargetRatio": 1.72
-              },
-              "socialDrama": {
-                "tickInterval": 10,
-                "pairSamplesPerUpdate": 34,
-                "friendshipThreshold": 0.62,
-                "rivalryThreshold": 0.46,
-                "grudgeThreshold": 0.34,
-                "rivalryStressScale": 0.08,
-                "grudgeStressThreshold": 0.56,
-                "grudgeStressScale": 0.07,
-                "longArc": {
-                  "enabled": false
-                },
-                "incidents": {
-                  "intervalTicks": 18,
-                  "baseChancePerRoll": 0.58,
-                  "maxPerUpdate": 2,
-                  "globalCooldownTicks": 14,
-                  "perPairCooldownTicks": 90,
-                  "weights": {
-                    "mentorship_breakthrough": 0.82,
-                    "rivalry_clash": 1.25,
-                    "grudge_escalation": 1.35,
-                    "reconciliation": 0.68
-                  }
-                }
-              }
-            },
-            "schism": {
-              "start_pressure": 0.32,
-              "start_legitimacy": 0.38,
-              "pressure": {
-                "drift_per_tick": 0.00105,
-                "world_failure_shock": 0.068,
-                "contract_failure_shock": 0.058
-              }
-            }
-          }
-        },
-        {
-          "name": "warrior_realism_pressure",
-          "weight": 0.18,
-          "difficultyMin": 0.35,
-          "difficultyMax": 1,
-          "difficultyMinMultiplier": 0.55,
-          "difficultyMaxMultiplier": 1,
-          "overrides": {
-            "dwarves": {
-              "count": 24
-            },
-            "ruins": {
-              "expedition": {
-                "cooldownTicks": 10,
-                "failureCooldownTicks": 26,
-                "partySizeMin": 2,
-                "partySizeMax": 7,
-                "minStockpileRatio": {
-                  "food": 0.38,
-                  "water": 0.38,
-                  "wood": 0.34,
-                  "stone": 0.34
-                }
-              }
-            },
-            "warriors": {
-              "tournaments": {
-                "interval_seasons": 1,
-                "max_participants": 20,
-                "consequences": {
-                  "injury_base_chance": 0.28,
-                  "injury_score_gap_scale": 0.4,
-                  "risk_intent_injury_scale": 0.9,
-                  "recovery_intent_injury_reduction": 0.65,
-                  "allow_retirements": true
-                }
-              },
-              "training": {
-                "tick_interval": 30,
-                "base_participants": 3,
-                "max_participants": 7,
-                "rotation_window_ticks": 140,
-                "min_condition_score": 0.38,
-                "fatigue_ceiling": 0.84,
-                "stress_ceiling": 0.86
-              }
-            },
-            "externalCamps": {
-              "influence": {
-                "tradeRadius": 30,
-                "militiaRadius": 28,
-                "raiderRadius": 28,
-                "minStrength": 0.3
-              },
-              "caravans": {
-                "intercept": {
-                  "baseChancePerStep": 0.008,
-                  "raiderPressureScale": 0.06
-                }
-              },
-              "militia": {
-                "contractIntervalTicks": 64,
-                "baseRaidDefenseBonus": 0.06
-              },
-              "raider": {
-                "demandIntervalTicks": 78,
-                "hostilityInitial": 0.48
-              }
-            }
-          }
-        },
-        {
-          "name": "clan_abyssborn",
-          "weight": 0.08,
-          "overrides": {
-            "clans": {
-              "distribution": {
-                "abyssborn": 0.55,
-                "khorg_embers": 0.15,
-                "threshold_wardens": 0.15,
-                "deep_lantern": 0.15
-              }
-            }
-          }
-        },
-        {
-          "name": "clan_embers",
-          "weight": 0.08,
-          "overrides": {
-            "clans": {
-              "distribution": {
-                "abyssborn": 0.15,
-                "khorg_embers": 0.55,
-                "threshold_wardens": 0.15,
-                "deep_lantern": 0.15
-              }
-            }
-          }
-        },
-        {
-          "name": "clan_wardens",
-          "weight": 0.08,
-          "overrides": {
-            "clans": {
-              "distribution": {
-                "abyssborn": 0.15,
-                "khorg_embers": 0.15,
-                "threshold_wardens": 0.55,
-                "deep_lantern": 0.15
-              }
-            }
-          }
-        },
-        {
-          "name": "clan_lantern",
-          "weight": 0.08,
-          "overrides": {
-            "clans": {
-              "distribution": {
-                "abyssborn": 0.15,
-                "khorg_embers": 0.15,
-                "threshold_wardens": 0.15,
-                "deep_lantern": 0.55
-              }
-            }
-          }
-        },
-        {
-          "name": "water_scarce",
-          "weight": 0.22,
-          "overrides": {
-            "resources": {
-              "nodes": {
-                "water": 27
-              },
-              "nodeCapacity": {
-                "water": 10
-              }
-            }
-          }
-        },
-        {
-          "name": "food_scarce",
-          "weight": 0.2,
-          "overrides": {
-            "resources": {
-              "nodes": {
-                "food": 33
-              },
-              "nodeCapacity": {
-                "food": 8
-              }
-            }
-          }
-        },
-        {
-          "name": "low_stockpile",
-          "weight": 0.18,
-          "overrides": {
-            "resources": {
-              "stockpile": {
-                "food": 47,
-                "water": 47,
-                "wood": 13,
-                "stone": 14
-              }
-            }
-          }
-        },
-        {
-          "name": "housing_pressure",
-          "weight": 0.2,
-          "overrides": {
-            "dwarves": {
-              "count": 20
-            },
-            "population": {
-              "housing": {
-                "buildTargetRatio": 1.4
-              }
-            },
-            "structures": {
-              "house": {
-                "buildTicks": 30,
-                "buildCost": {
-                  "wood": 8,
-                  "stone": 6
-                }
-              }
+          },
+          "crew": {
+            "surface_reserve_ratio": 0.6,
+            "max_underrealm_ratio": 0.3,
+            "roles": {
+              "miner_ratio": 0.19,
+              "hauler_ratio": 0.11,
+              "guard_ratio": 0.1
             }
           }
         }
-      ],
-      "evalScenarios": [
-        "baseline",
-        "full_sim",
-        "wildlife_raid",
-        "water_scarce",
-        "food_scarce",
-        "ruins_focus",
-        "underrealm_push",
-        "underrealm_late_gauntlet",
-        "compound_crisis",
-        "governance_pressure",
-        "social_tension_pressure",
-        "warrior_realism_pressure"
-      ],
-      "promotion": {
-        "canonical": {
-          "enabled": true,
-          "evalEpisodes": 20,
-          "evalMaxSteps": 2200,
-          "stepTicks": 2,
-          "maxSteps": 2200,
-          "maxTicks": 5600,
-          "evalDifficulty": 1,
-          "evalScore": "rpt",
-          "minImprove": 0.005,
-          "seed": 0,
-          "endgameEnabled": false,
-          "requirePositiveLcb": true,
-          "lcbZ": 1.96
+      }
+    },
+    {
+      "name": "underrealm_late_gauntlet",
+      "weight": 0.14,
+      "difficultyMin": 0.72,
+      "difficultyMax": 1,
+      "difficultyMinMultiplier": 0,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "underrealm": {
+          "discovery": {
+            "min_tick": 70,
+            "max_tick": 170,
+            "population_min_for_timer": 14,
+            "population_max_for_timer": 26
+          },
+          "progression": {
+            "min_frontier_miners": 1,
+            "build_ticks_base": 190,
+            "build_ticks_per_depth": 120,
+            "stockpile_cost_base": {
+              "stone": 42,
+              "iron": 16
+            },
+            "stockpile_cost_per_depth": {
+              "stone": 30,
+              "iron": 13
+            },
+            "mined_cost_base": {
+              "stone": 54,
+              "iron": 20
+            },
+            "mined_cost_per_depth": {
+              "stone": 34,
+              "iron": 16
+            }
+          },
+          "combat": {
+            "readiness": {
+              "warning_zone_hard_guard": {
+                "enabled": true,
+                "min_depth": 2,
+                "min_recommended_score_ratio": 1.02
+              }
+            },
+            "encounter": {
+              "retry_cooldown_ticks_base": 100,
+              "retry_cooldown_ticks_per_depth": 36
+            },
+            "floors": {
+              "defaults": {
+                "readiness": {
+                  "min_score_base": 22,
+                  "min_score_per_depth": 11,
+                  "recommended_score_base": 34,
+                  "recommended_score_per_depth": 13
+                }
+              }
+            }
+          },
+          "crew": {
+            "surface_reserve_ratio": 0.62,
+            "max_underrealm_ratio": 0.3
+          }
+        },
+        "ruins": {
+          "expedition": {
+            "minStockpileRatio": {
+              "food": 0.5,
+              "water": 0.5,
+              "wood": 0.44,
+              "stone": 0.44
+            }
+          }
         }
-      },
-      "trainer": {
-        "algorithm": "ppo",
-        "episodes": 40000,
-        "maxSteps": 3500,
-        "stepTicks": 2,
-        "gamma": 0.995,
-        "gaeLambda": 0.97,
-        "clipRange": 0.2,
-        "targetKl": 0.03,
-        "entropyCoef": 0.008,
-        "entropyCoefFinal": 0.002,
-        "entropyRampEpisodes": 15000,
-        "valueCoef": 0.5,
-        "valueClipRange": 0.2,
-        "valueHuberDelta": 1,
-        "obsNorm": true,
-        "obsNormClip": 5,
-        "obsNormEpsilon": 1e-8,
-        "returnNorm": true,
-        "returnNormClip": 5,
-        "returnNormEpsilon": 1e-8,
-        "lr": 0.00025,
-        "lrFinal": 0.0001,
-        "epochs": 4,
-        "miniBatchSize": 512,
-        "batchEpisodes": 16,
-        "hiddenSizes": [128, 128],
-        "featureNames": [
-          "shortage",
-          "nodeScarcity",
-          "criticalNeeds",
-          "idleAdults",
-          "populationBalance",
-          "seasonIndex",
-          "seasonProgress",
-          "weatherSeverity",
-          "weatherTimeLeft",
-          "raidActive",
-          "raidTimeLeft",
-          "raidExposed",
-          "raidDefense",
-          "housingShortage",
-          "seasonEligible",
-          "festivalActive",
-          "festivalTimeLeft",
-          "festivalEligible",
-          "festivalCostRatio",
-          "ruinsActive",
-          "ruinsCooldown",
-          "ruinsProgress",
-          "ruinsArtifacts",
-          "underrealmDepthProgress",
-          "underrealmChampionProgress",
-          "underrealmFrontierContested",
-          "underrealmChampionCooldown",
-          "underrealmReadinessScore",
-          "underrealmReadinessGap",
-          "underrealmReadinessBlocked",
-          "underrealmReadinessWarning",
-          "underrealmCombatPressure",
-          "worldEventActive",
-          "worldEventOfferPhase",
-          "worldEventOfferReady",
-          "worldEventTimeLeft",
-          "worldEventSpawnImminence",
-          "worldEventPressure",
-          "contractActive",
-          "contractReady",
-          "contractTimeLeft",
-          "contractFailurePressure",
-          "contractReputation",
-          "contractPressure",
-          "externalCampActiveRatio",
-          "externalCampRaiderPressure",
-          "externalCampCaravanRisk",
-          "externalCampMilitiaSupport",
-          "externalCampTradeInfluence",
-          "externalCampPressure",
-          "schismPressure",
-          "schismLegitimacy",
-          "schismPhase",
-          "schismRitualOpen",
-          "schismClimaxActive",
-          "schismInstability",
-          "socialCohesion",
-          "socialConflictPressure",
-          "socialMentorshipCoverage",
-          "socialGrudgeLoad",
-          "socialIncidentRecency",
-          "warriorEliteScore",
-          "warriorLegacyAura",
-          "warriorChampionMomentum",
-          "warriorTournamentRecency",
-          "warriorInjuryShare",
-          "warriorRetiredShare",
-          "warriorSurvivability",
-          "warriorHeroTurnoverPressure",
-          "clanShare_abyssborn",
-          "clanShare_khorg_embers",
-          "clanShare_threshold_wardens",
-          "clanShare_deep_lantern"
-        ],
-        "activation": "tanh",
-        "logStdInit": -0.8,
-        "maxGradNorm": 0.5,
-        "workers": 6,
-        "transport": "compact",
-        "logEvery": 2000,
-        "saveEvery": 4000,
-        "debugMode": "summary",
-        "evalEvery": 3000,
-        "evalEpisodes": 20,
-        "evalMaxSteps": 0,
-        "evalDifficulty": 1,
-        "evalScore": "rpt",
-        "sampleScore": "rpt",
-        "modelPath": "models/policy.json",
-        "modelStatePath": "models/policy.state.pt",
-        "bestModelPath": "models/policy_best.json",
-        "bestModelMetaPath": "models/policy_best.meta.json",
-        "bestModelStatePath": "models/policy_best.state.pt",
-        "resumeFromBest": true,
-        "saveBestDuringTraining": true,
-        "seed": 0
+      }
+    },
+    {
+      "name": "compound_crisis",
+      "weight": 0.12,
+      "difficultyMin": 0.2,
+      "difficultyMax": 1,
+      "difficultyMinMultiplier": 0.45,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "resources": {
+          "stockpile": {
+            "food": 44,
+            "water": 46,
+            "wood": 11,
+            "stone": 11
+          },
+          "nodes": {
+            "food": 32,
+            "water": 27
+          },
+          "nodeCapacity": {
+            "food": 8,
+            "water": 9
+          }
+        },
+        "needs": {
+          "decayPerTick": {
+            "hunger": 0.0022,
+            "thirst": 0.0034
+          }
+        },
+        "population": {
+          "housing": {
+            "buildTargetRatio": 1.95
+          }
+        },
+        "structures": {
+          "house": {
+            "buildTicks": 34,
+            "buildCost": {
+              "wood": 9,
+              "stone": 7
+            }
+          }
+        },
+        "raids": {
+          "chance": {
+            "min": 0.16,
+            "max": 0.3
+          },
+          "deathRate": {
+            "min": 0.18,
+            "max": 0.34
+          },
+          "resourceLoss": {
+            "min": 0.05,
+            "max": 0.13
+          }
+        },
+        "weather": {
+          "states": {
+            "clear": {
+              "weight": 1.5
+            },
+            "storm": {
+              "weight": 0.45
+            },
+            "drought": {
+              "weight": 0.7
+            },
+            "cold": {
+              "weight": 0.65
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "governance_pressure",
+      "weight": 0.2,
+      "difficultyMin": 0.45,
+      "difficultyMax": 1,
+      "difficultyMinMultiplier": 0.45,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "worldEvents": {
+          "spawnRangeTicks": {
+            "min": 200,
+            "max": 300
+          },
+          "globalCooldownTicks": 90,
+          "traveling_bards": {
+            "cooldownTicks": 250
+          },
+          "rival_caravans": {
+            "cooldownTicks": 280
+          },
+          "limited_opportunities": {
+            "cooldownTicks": 220,
+            "expiryTicks": 95,
+            "failureLossRatio": 0.055
+          }
+        },
+        "externalCamps": {
+          "spawnRangeTicks": {
+            "min": 260,
+            "max": 420
+          },
+          "maxActive": 4,
+          "globalCooldownTicks": 100,
+          "factionCooldownTicks": {
+            "min": 300,
+            "max": 520
+          },
+          "influence": {
+            "tradeRadius": 36,
+            "militiaRadius": 34,
+            "raiderRadius": 32,
+            "minStrength": 0.35
+          },
+          "caravans": {
+            "intercept": {
+              "baseChancePerStep": 0.012,
+              "raiderPressureScale": 0.07,
+              "militiaMitigationScale": 0.015
+            }
+          },
+          "militia": {
+            "contractIntervalTicks": 60,
+            "baseRaidDefenseBonus": 0.07
+          },
+          "raider": {
+            "demandIntervalTicks": 72,
+            "hostilityInitial": 0.45,
+            "hostilityGainOnReject": 0.14,
+            "raidDeathRateBonusMax": 0.22,
+            "raidResourceLossBonusMax": 0.26
+          },
+          "factions": {
+            "thronesteel_concord": {
+              "weight": 0.95
+            },
+            "shadowdeep_vanguard": {
+              "weight": 1
+            },
+            "ashen_marauders": {
+              "weight": 1.35
+            }
+          }
+        },
+        "schism": {
+          "start_pressure": 0.28,
+          "start_legitimacy": 0.4,
+          "phase_thresholds": {
+            "murmurs": 0.32,
+            "fracture": 0.54,
+            "reckoning": 0.74
+          },
+          "pressure": {
+            "drift_per_tick": 0.001,
+            "world_failure_shock": 0.065,
+            "contract_failure_shock": 0.055
+          }
+        }
+      }
+    },
+    {
+      "name": "social_tension_pressure",
+      "weight": 0.14,
+      "difficultyMin": 0.35,
+      "difficultyMax": 1,
+      "difficultyMinMultiplier": 0.5,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "dwarves": {
+          "count": 24
+        },
+        "population": {
+          "housing": {
+            "buildTargetRatio": 1.72
+          },
+          "socialDrama": {
+            "tickInterval": 10,
+            "pairSamplesPerUpdate": 34,
+            "friendshipThreshold": 0.62,
+            "rivalryThreshold": 0.46,
+            "grudgeThreshold": 0.34,
+            "rivalryStressScale": 0.08,
+            "grudgeStressThreshold": 0.56,
+            "grudgeStressScale": 0.07,
+            "longArc": {
+              "enabled": false
+            },
+            "incidents": {
+              "intervalTicks": 18,
+              "baseChancePerRoll": 0.58,
+              "maxPerUpdate": 2,
+              "globalCooldownTicks": 14,
+              "perPairCooldownTicks": 90,
+              "weights": {
+                "mentorship_breakthrough": 0.82,
+                "rivalry_clash": 1.25,
+                "grudge_escalation": 1.35,
+                "reconciliation": 0.68
+              }
+            }
+          }
+        },
+        "schism": {
+          "start_pressure": 0.32,
+          "start_legitimacy": 0.38,
+          "pressure": {
+            "drift_per_tick": 0.00105,
+            "world_failure_shock": 0.068,
+            "contract_failure_shock": 0.058
+          }
+        }
+      }
+    },
+    {
+      "name": "warrior_realism_pressure",
+      "weight": 0.18,
+      "difficultyMin": 0.35,
+      "difficultyMax": 1,
+      "difficultyMinMultiplier": 0.55,
+      "difficultyMaxMultiplier": 1,
+      "overrides": {
+        "dwarves": {
+          "count": 24
+        },
+        "ruins": {
+          "expedition": {
+            "cooldownTicks": 10,
+            "failureCooldownTicks": 26,
+            "partySizeMin": 2,
+            "partySizeMax": 7,
+            "minStockpileRatio": {
+              "food": 0.38,
+              "water": 0.38,
+              "wood": 0.34,
+              "stone": 0.34
+            }
+          }
+        },
+        "warriors": {
+          "tournaments": {
+            "interval_seasons": 1,
+            "max_participants": 20,
+            "consequences": {
+              "injury_base_chance": 0.28,
+              "injury_score_gap_scale": 0.4,
+              "risk_intent_injury_scale": 0.9,
+              "recovery_intent_injury_reduction": 0.65,
+              "allow_retirements": true
+            }
+          },
+          "training": {
+            "tick_interval": 30,
+            "base_participants": 3,
+            "max_participants": 7,
+            "rotation_window_ticks": 140,
+            "min_condition_score": 0.38,
+            "fatigue_ceiling": 0.84,
+            "stress_ceiling": 0.86
+          }
+        },
+        "externalCamps": {
+          "influence": {
+            "tradeRadius": 30,
+            "militiaRadius": 28,
+            "raiderRadius": 28,
+            "minStrength": 0.3
+          },
+          "caravans": {
+            "intercept": {
+              "baseChancePerStep": 0.008,
+              "raiderPressureScale": 0.06
+            }
+          },
+          "militia": {
+            "contractIntervalTicks": 64,
+            "baseRaidDefenseBonus": 0.06
+          },
+          "raider": {
+            "demandIntervalTicks": 78,
+            "hostilityInitial": 0.48
+          }
+        }
+      }
+    },
+    {
+      "name": "clan_abyssborn",
+      "weight": 0.08,
+      "overrides": {
+        "clans": {
+          "distribution": {
+            "abyssborn": 0.55,
+            "khorg_embers": 0.15,
+            "threshold_wardens": 0.15,
+            "deep_lantern": 0.15
+          }
+        }
+      }
+    },
+    {
+      "name": "clan_embers",
+      "weight": 0.08,
+      "overrides": {
+        "clans": {
+          "distribution": {
+            "abyssborn": 0.15,
+            "khorg_embers": 0.55,
+            "threshold_wardens": 0.15,
+            "deep_lantern": 0.15
+          }
+        }
+      }
+    },
+    {
+      "name": "clan_wardens",
+      "weight": 0.08,
+      "overrides": {
+        "clans": {
+          "distribution": {
+            "abyssborn": 0.15,
+            "khorg_embers": 0.15,
+            "threshold_wardens": 0.55,
+            "deep_lantern": 0.15
+          }
+        }
+      }
+    },
+    {
+      "name": "clan_lantern",
+      "weight": 0.08,
+      "overrides": {
+        "clans": {
+          "distribution": {
+            "abyssborn": 0.15,
+            "khorg_embers": 0.15,
+            "threshold_wardens": 0.15,
+            "deep_lantern": 0.55
+          }
+        }
+      }
+    },
+    {
+      "name": "water_scarce",
+      "weight": 0.22,
+      "overrides": {
+        "resources": {
+          "nodes": {
+            "water": 27
+          },
+          "nodeCapacity": {
+            "water": 10
+          }
+        }
+      }
+    },
+    {
+      "name": "food_scarce",
+      "weight": 0.2,
+      "overrides": {
+        "resources": {
+          "nodes": {
+            "food": 33
+          },
+          "nodeCapacity": {
+            "food": 8
+          }
+        }
+      }
+    },
+    {
+      "name": "low_stockpile",
+      "weight": 0.18,
+      "overrides": {
+        "resources": {
+          "stockpile": {
+            "food": 47,
+            "water": 47,
+            "wood": 13,
+            "stone": 14
+          }
+        }
+      }
+    },
+    {
+      "name": "housing_pressure",
+      "weight": 0.2,
+      "overrides": {
+        "dwarves": {
+          "count": 20
+        },
+        "population": {
+          "housing": {
+            "buildTargetRatio": 1.4
+          }
+        },
+        "structures": {
+          "house": {
+            "buildTicks": 30,
+            "buildCost": {
+              "wood": 8,
+              "stone": 6
+            }
+          }
+        }
       }
     }
+  ],
+  "variety": {
+    "enabled": true,
+    "ranges": {
+      "foodYield": [0.7, 1.3],
+      "waterYield": [0.8, 1.2],
+      "winterYield": [0.5, 1.5],
+      "needDecay": [0.9, 1.1],
+      "raidChance": [0.25, 1.75]
+    }
+  },
+  "agriculture": {
+    "enabled": true,
+    "allowedTerrain": ["fertile", "plain"],
+    "farmRadius": 11,
+    "irrigation": {
+      "naturalDistance": 3,
+      "maxDistance": 6,
+      "rainfedYield": 0.45,
+      "buffersWeather": true
+    },
+    "harvestPerField": 28,
+    "sowTicks": 36,
+    "harvestTicks": 48,
+    "fertility": {
+      "start": {
+        "fertile": 1,
+        "plain": 0.7
+      },
+      "usePerHarvest": 0.12,
+      "fallowRecovery": 0.2,
+      "min": 0.2
+    },
+    "fallowBelow": 0.45,
+    "plan": {
+      "intervalTicks": 40,
+      "coverage": 1.5,
+      "maxPerCheck": 2,
+      "buildCost": {},
+      "buildTicks": 20
+    }
+  },
+  "canals": {
+    "enabled": true,
+    "planIntervalTicks": 200,
+    "minFields": 12,
+    "dryBelow": 0.75,
+    "maxLength": 12,
+    "maxTiles": 80,
+    "digTicks": 30,
+    "digCost": {
+      "stone": 1
+    },
+    "radius": 2,
+    "boost": 0.5,
+    "decayPerYear": 0.1,
+    "repairBelow": 0.6,
+    "repairTicks": 15,
+    "minGain": 2.5,
+    "diggableTerrain": ["plain", "fertile", "pasture", "food", "forest"]
+  },
+  "herding": {
+    "enabled": true,
+    "capacity": {
+      "pasture": 1,
+      "plain": 0.4,
+      "fertile": 0.4,
+      "food": 0.6,
+      "hill": 0.8
+    },
+    "farmTerrain": ["pasture", "plain"],
+    "grazeRadius": 3,
+    "animalsPerCapacity": 2,
+    "startAnimals": 4,
+    "growthPerSeason": 0.25,
+    "yieldPerAnimalTick": 0.004,
+    "storeCap": 30,
+    "tendAt": 8,
+    "tendTicks": 12,
+    "overgrazeLoss": 0.08,
+    "recovery": 0.05,
+    "minCapacityShare": 0.3,
+    "transhumance": {
+      "reach": 15,
+      "summerBonus": 1.5,
+      "driveTicks": 10,
+      "winterLoss": 0.4
+    },
+    "plan": {
+      "farmRadius": 13,
+      "share": 0.4,
+      "intervalTicks": 80,
+      "buildCost": {
+        "wood": 6
+      },
+      "buildTicks": 40,
+      "maxPlanned": 1
+    }
+  },
+  "hunting": {
+    "enabled": true,
+    "routes": {
+      "count": 3,
+      "terrainCost": {
+        "plain": 1,
+        "fertile": 1,
+        "pasture": 1,
+        "food": 1,
+        "forest": 1.6,
+        "hill": 2.5,
+        "mountain": 9,
+        "stone": 9,
+        "river": 5
+      },
+      "settlementAvoid": 6,
+      "capacityBase": 30,
+      "capacityPerHabitatTile": 0.25,
+      "capacityMax": 70,
+      "regrowth": 1.5,
+      "crossingSeasonShare": 0.8,
+      "restTicks": 30,
+      "restSpots": 4,
+      "restSpacing": 12
+    },
+    "lodgeReach": 4,
+    "approachTiles": 18,
+    "huntersPerLodge": 3,
+    "huntTicks": 8,
+    "yieldMin": 2,
+    "yieldMax": 3,
+    "intensity": 0.15,
+    "risk": {
+      "deathChance": 0.05,
+      "experienceRelief": 0.7
+    },
+    "plan": {
+      "lodgeRadius": 28,
+      "buildCost": {
+        "wood": 6
+      },
+      "buildTicks": 40,
+      "lodgesPerRoute": 1
+    }
+  },
+  "trade": {
+    "rareFood": {
+      "enabled": true,
+      "resources": ["food", "water"],
+      "offerChance": 0.17,
+      "priceMultiplier": 3
+    }
+  },
+  "preservation": {
+    "enabled": true,
+    "spoilage": {
+      "freshPerTick": 0.0015,
+      "provisionsPerTick": 0.0001
+    },
+    "granaryCapacity": 150,
+    "batch": 10,
+    "loss": 0.1,
+    "preserveTicks": 12,
+    "reserveYears": 0.35,
+    "workingReserveYears": 0.06,
+    "workersPerGranary": 2,
+    "plan": {
+      "intervalTicks": 100,
+      "buildCost": {
+        "wood": 8,
+        "stone": 4
+      },
+      "buildTicks": 50,
+      "siteRadius": 10,
+      "avoidTerrain": ["fertile"]
+    }
+  },
+  "climate": {
+    "enabled": true,
+    "persistence": 0.6,
+    "noise": 0.12,
+    "droughtChance": 0.08,
+    "droughtDrop": 0.3,
+    "harshWinterChance": 0.08,
+    "harshWinterNeed": 1.15,
+    "min": 0.45,
+    "max": 1.4,
+    "omenNoise": 0.15
+  },
+  "health": {
+    "enabled": true,
+    "intervalTicks": 10,
+    "recovery": 0.02,
+    "stressLoss": 0.05,
+    "coldLoss": 0.02,
+    "outbreak": {
+      "baseChance": 0.06,
+      "minPopulation": 30,
+      "seedShare": 0.03,
+      "homeSpread": 0.15,
+      "colonySpread": 0.02,
+      "sickTicks": 100,
+      "mortalityPerInterval": 0.008,
+      "frailtyFactor": 2.5,
+      "immunityTicks": 600
+    },
+    "sanitation": {
+      "perLatrineLow": 30,
+      "perLatrineHigh": 10,
+      "investment": 0.5,
+      "buildCost": {
+        "wood": 2
+      },
+      "buildTicks": 15,
+      "siteRadius": 12
+    }
+  },
+  "demography": {
+    "enabled": true,
+    "stages": {
+      "apprenticeEnd": 1000,
+      "childNeed": 0.4,
+      "apprenticeNeed": 0.7,
+      "apprenticeWork": 0.5,
+      "elderWork": 0.6
+    },
+    "prosperity": {
+      "floor": 0.12,
+      "sLow": 0.95,
+      "sHigh": 1.25,
+      "reserveWeight": 0.5,
+      "shift": 0,
+      "freeLandUse": 0.6,
+      "landRefreshTicks": 100,
+      "forageCap": 0.3,
+      "realized": true,
+      "realizedTicks": 2400,
+      "floorFadeBelow": 0.8,
+      "futureNeed": true
+    }
+  },
+  "workPlan": {
+    "enabled": true,
+    "shiftTicks": 200,
+    "safe": {
+      "sufficiency": 1.05,
+      "months": 2
+    },
+    "materialRatio": 0.6,
+    "stationBelowRatio": 1,
+    "brewing": {
+      "minGrain": 30,
+      "minWaterCapacity": 1.2,
+      "builderShare": 0.2
+    },
+    "guardsGather": true
+  },
+  "castes": {
+    "enabled": true,
+    "quotas": {
+      "providers": 0.45,
+      "guards": 0.1,
+      "delvers": 0.1
+    },
+    "inheritChance": 0.6,
+    "levy": {
+      "belowSufficiency": 0.8,
+      "belowMonths": 1,
+      "efficiency": 0.5
+    },
+    "experience": {
+      "gainPerWorkTick": 0.0025,
+      "maxBonus": 0.3,
+      "mentorBoost": 1.5
+    }
+  },
+  "knowledge": {
+    "enabled": true,
+    "research": 0.03,
+    "pointsPerScholarTick": 0.05,
+    "practicePerWorkTick": 0.01,
+    "techniques": {
+      "crop_rotation": { "line": "farming", "cost": 400, "factor": 0.5 },
+      "irrigation_works": { "line": "building", "cost": 500, "factor": 1.4 },
+      "smoking": { "line": "preserving", "cost": 400, "factor": 0.5 },
+      "selective_breeding": { "line": "herding", "cost": 500, "factor": 1.25 },
+      "better_tools": { "line": "building", "cost": 700, "factor": 1.1 },
+      "sanitation": { "line": "healing", "cost": 500, "factor": 0.6 },
+      "herbal_healing": { "line": "healing", "cost": 650, "factor": 0.6 },
+      "tracking": { "line": "hunting", "cost": 400, "factor": 0.6 }
+    }
+  },
+  "outposts": {
+    "enabled": true,
+    "minDistance": 15,
+    "maxOutposts": 2,
+    "minPopulationPer": 120,
+    "expandBelowLow": 1.0,
+    "expandBelowHigh": 1.4,
+    "expansion": 0.4,
+    "founders": 8,
+    "hallCost": {
+      "wood": 20,
+      "stone": 10
+    },
+    "hallTicks": 120,
+    "planIntervalTicks": 200,
+    "searchStep": 2
+  },
+  "ecology": {
+    "enabled": true,
+    "logPerTrip": 0.05,
+    "regrowthPerSeason": 0.04,
+    "clearedBelow": 0.1,
+    "clearedFertility": 0.6,
+    "loggingFloorLow": 0.5,
+    "loggingFloorHigh": 0.02,
+    "logging": 0.5,
+    "habitatWeight": 0.5,
+    "sawmillReach": 5,
+    "camps": {
+      "min": 2,
+      "max": 6,
+      "minForest": 15,
+      "maxDistance": 20
+    }
+  },
+  "waterWorks": {
+    "enabled": true,
+    "coverage": 1.3,
+    "planIntervalTicks": 100,
+    "siteRadius": 10,
+    "buildCost": {
+      "wood": 12,
+      "stone": 10
+    },
+    "buildTicks": 45,
+    "maxWells": 40,
+    "minSourceDistance": 8
   },
   "simulation": {
-    "maxTicks": 0
+    "randomStreams": {
+      "enabled": true
+    },
+    "mapLayers": {
+      "enabled": true
+    },
+    "maxTicks": 0,
+    "modifierBounds": {
+      "gatherYield": {
+        "min": 0.35,
+        "max": 1.6
+      },
+      "needDecay": {
+        "min": 0.8,
+        "max": 1.4
+      },
+      "foodWork": {
+        "min": 0.5,
+        "max": 1.5
+      }
+    }
   },
   "endgame": {
     "enabled": true,
@@ -3586,6 +3824,12 @@
       "tick_interval": 6,
       "node_regen_interval": 30,
       "node_regen_ratio": 0.02,
+      "veins": {
+        "enabled": true,
+        "reserve_factor": 6,
+        "new_vein_ticks": 400,
+        "new_vein_richness": 0.8
+      },
       "gather_efficiency_per_hauler": 0.35,
       "depth_output_bonus": 0.08,
       "rare_drop_guard_bonus": 0.02,
@@ -3939,7 +4183,7 @@
       "stone": 0.06
     },
     "decayPerTick": {
-      "food": 0.00005,
+      "food": 0,
       "water": 0.00005,
       "beer": 0.00008,
       "wood": 0.00003,
@@ -3952,10 +4196,7 @@
       "wood": 80,
       "stone": 100
     },
-    "terrainCooldownCriticalRatio": {
-      "food": 0.45,
-      "water": 0.45
-    },
+    "terrainCooldownCriticalRatio": null,
     "labels": {
       "food": "Food",
       "water": "Water",
@@ -3993,12 +4234,13 @@
       "ember_resin": "EmberResin"
     },
     "terrainAllowed": {
-      "food": ["food", "pasture"],
+      "food": ["food"],
       "water": ["river", "lake"],
       "wood": ["forest"],
       "stone": ["mountain"]
     },
     "useTerrainTiles": true,
+    "nearestSource": true,
     "defaultNodeCapacity": 12,
     "nodeCapacity": {
       "food": 14,
@@ -4007,6 +4249,19 @@
       "stone": 10
     },
     "removeDepletedNodes": false,
+    "productionLedger": {
+      "enabled": true,
+      "windowTicks": 0,
+      "externalKinds": ["merchant", "camps", "events", "contracts"],
+      "honestDrink": true,
+      "resources": [
+        "food",
+        "water",
+        "beer",
+        "meal",
+        "provisions"
+      ]
+    },
     "nodeRegen": {
       "enabled": true,
       "intervalTicks": 35,
@@ -4030,8 +4285,9 @@
         "stone": 2
       },
       "storage": {
-        "enabled": true,
+        "enabled": false,
         "resources": ["food", "water"],
+        "prestoreBelowTarget": false,
         "capacityPerLevel": {
           "1": 2,
           "2": 3,
@@ -4043,9 +4299,6 @@
           "8": 12,
           "9": 14
         },
-        "surplusRatio": 1.05,
-        "releaseRatio": 0.95,
-        "transferPerTick": 3,
         "decayPerTick": {
           "food": 0.0008,
           "water": 0.0004
@@ -4128,10 +4381,10 @@
       "count": 0,
       "capacity": 1,
       "nodeCapacity": 32,
-      "maxCount": 6,
+      "maxCount": 24,
       "buildWhenNodeRatioBelow": 0.55,
       "buildWhenStockpileRatioBelow": 0.7,
-      "skipWhenTerrainWaterWithin": 10,
+      "skipWhenTerrainWaterWithin": 0,
       "criticalStockpileRatio": 0.2,
       "buildMinRadius": 6,
       "buildOuterBuffer": 4,
@@ -4355,7 +4608,6 @@
       },
       "levels": {
         "1": {
-          "equipment_tier_max": 1,
           "allowed_minerals": ["iron"]
         },
         "2": {
@@ -4365,7 +4617,6 @@
             "stone": 20,
             "iron": 16
           },
-          "equipment_tier_max": 2,
           "allowed_minerals": ["iron", "mithril"]
         },
         "3": {
@@ -4376,7 +4627,6 @@
             "iron": 20,
             "mithril": 6
           },
-          "equipment_tier_max": 3,
           "allowed_minerals": ["iron", "mithril", "mana_crystal"]
         },
         "4": {
@@ -4388,7 +4638,6 @@
             "mithril": 10,
             "mana_crystal": 6
           },
-          "equipment_tier_max": 4,
           "allowed_minerals": ["iron", "mithril", "mana_crystal", "adamantio"]
         },
         "5": {
@@ -4401,7 +4650,6 @@
             "mana_crystal": 8,
             "adamantio": 6
           },
-          "equipment_tier_max": 5,
           "allowed_minerals": ["iron", "mithril", "mana_crystal", "adamantio"]
         },
         "6": {
@@ -4414,7 +4662,6 @@
             "mana_crystal": 10,
             "adamantio": 8
           },
-          "equipment_tier_max": 6,
           "allowed_minerals": [
             "iron",
             "mithril",
@@ -4434,7 +4681,6 @@
             "adamantio": 10,
             "embersteel": 4
           },
-          "equipment_tier_max": 7,
           "allowed_minerals": [
             "iron",
             "mithril",
@@ -4455,7 +4701,6 @@
             "embersteel": 7,
             "ironshade": 3
           },
-          "equipment_tier_max": 8,
           "allowed_minerals": [
             "iron",
             "mithril",
@@ -4477,7 +4722,6 @@
             "embersteel": 10,
             "ironshade": 5
           },
-          "equipment_tier_max": 9,
           "allowed_minerals": [
             "iron",
             "mithril",
@@ -4499,7 +4743,6 @@
             "embersteel": 12,
             "ironshade": 8
           },
-          "equipment_tier_max": 10,
           "allowed_minerals": [
             "iron",
             "mithril",
@@ -5033,10 +5276,13 @@
         "stone": 12
       },
       "outputPerTick": {
-        "beer": 1.3
+        "beer": 0.5
       },
-      "foodCostPerTick": 0.055,
+      "foodCostPerTick": 0.1,
+      "waterCostPerTick": 0.3,
+      "grainOnly": true,
       "pauseWhenFoodRatioBelow": 0.35,
+      "stopWhenBeerReserveRatioAbove": 1.5,
       "levelMax": 20,
       "levelBonusMin": 0.05,
       "levelBonusMax": 0.55,
@@ -5262,7 +5508,7 @@
         {
           "id": 3,
           "name": "Rune Basilica",
-          "radius": 2,
+          "radius": 1,
           "buildTicks": 460,
           "buildCost": {
             "wood": 150,
@@ -5283,7 +5529,7 @@
         {
           "id": 4,
           "name": "Ancestor Crown",
-          "radius": 3,
+          "radius": 1,
           "buildTicks": 640,
           "buildCost": {
             "wood": 230,
@@ -5848,10 +6094,11 @@
       "max": 700
     },
     "aging": {
-      "adultAge": 150,
-      "fertileStart": 150,
+      "adultAge": 600,
+      "fertileStart": 1000,
       "fertileEnd": 5000,
       "oldAgeStart": 5200,
+      "lifespanJitter": 0,
       "maxAge": 7600
     },
     "relationships": {
@@ -5867,70 +6114,7 @@
       "moraleMin": 0.6,
       "moraleMax": 0.95,
       "moraleBonusMax": 0.35,
-      "moraleExponent": 1.3,
-      "socialDrama": {
-        "enabled": true,
-        "maxLinksPerDwarf": 6,
-        "scoreCap": 12,
-        "minScoreToKeep": 0.25,
-        "friendshipGain": 0.7,
-        "rivalryGain": 0.45,
-        "grudgeGain": 0.32,
-        "mentorshipGain": 0.55,
-        "sameClanAffinityBonus": 0.25,
-        "sameHomeAffinityBonus": 0.18,
-        "sameRoleRivalryBonus": 0.2,
-        "stressRivalryScale": 0.7,
-        "lowMoraleRivalryScale": 0.6,
-        "mentorAgeGapTicks": 260,
-        "menteeMaxAgeTicks": 1400,
-        "thresholds": {
-          "friendship": 4.8,
-          "rivalry": 3.6,
-          "grudge": 4.6,
-          "mentor": 4.2,
-          "protege": 4.2
-        },
-        "decayPerTick": {
-          "affinity": 0.05,
-          "friction": 0.04,
-          "grudge": 0.025,
-          "mentor": 0.03,
-          "protege": 0.03
-        },
-        "effects": {
-          "friendMoralePerTick": 0.012,
-          "friendStressReliefPerTick": 0.01,
-          "rivalStressPerTick": 0.012,
-          "rivalMoralePenaltyPerTick": 0.006,
-          "grudgeStressPerTick": 0.016,
-          "grudgeMoralePenaltyPerTick": 0.01,
-          "grudgeFatiguePerTick": 0.008,
-          "mentorMoralePerTick": 0.01,
-          "mentorStressReliefPerTick": 0.012,
-          "protegeMoralePerTick": 0.008,
-          "protegeStressReliefPerTick": 0.006
-        },
-        "incidents": {
-          "enabled": true,
-          "historyLimit": 12,
-          "maxPerTick": 1,
-          "globalCooldownTicks": 20,
-          "pairCooldownTicks": 80,
-          "friendshipChance": 0.03,
-          "rivalryChance": 0.025,
-          "grudgeChance": 0.022,
-          "mentorshipChance": 0.03,
-          "friendshipMoraleDelta": 0.06,
-          "friendshipStressReliefDelta": 0.05,
-          "rivalryStressDelta": 0.08,
-          "rivalryMoraleDelta": -0.04,
-          "grudgeStressDelta": 0.11,
-          "grudgeMoraleDelta": -0.07,
-          "mentorshipMoraleDelta": 0.07,
-          "mentorshipFatigueReliefDelta": 0.05
-        }
-      }
+      "moraleExponent": 1.3
     },
     "socialDrama": {
       "enabled": true,
@@ -6127,17 +6311,23 @@
       "builderRatio": 0.22,
       "managerRatio": 0.12,
       "switchCooldownTicks": 200,
-      "emergencyMinRatio": 0.52,
+      "emergencyMinRatio": 0.15,
       "emergencyResources": ["food", "water"]
     },
     "reproduction": {
       "enabled": true,
+      "growthCap": {
+        "enabled": true,
+        "maxAnnualGrowth": 0.25,
+        "minBirthsPerYear": 20,
+        "burst": 2
+      },
       "gestationTicks": 50,
       "baseChance": 0.005,
-      "cooldownTicks": 70,
+      "cooldownTicks": 300,
       "resourcePerCapita": {
-        "food": 0.66,
-        "water": 0.66
+        "food": 2,
+        "water": 2
       },
       "softCap": 620,
       "crowdingMinFactor": 0.04,
@@ -6147,8 +6337,8 @@
         "water": 0.54
       },
       "minStockpileRatio": {
-        "food": 0.6,
-        "water": 0.6
+        "food": 0,
+        "water": 0
       }
     },
     "death": {
@@ -6668,19 +6858,19 @@
       },
       "autumn": {
         "needDecay": 1.02,
-        "gatherYield": 1.05,
-        "gatherTicks": 1,
-        "nodeRegen": 0.9,
-        "reproductionChance": 0.95,
-        "fieldRegen": 0.9
+        "gatherYield": 0.9,
+        "gatherTicks": 1.05,
+        "nodeRegen": 0.7,
+        "reproductionChance": 0.9,
+        "fieldRegen": 0.7
       },
       "winter": {
-        "needDecay": 1.05,
-        "gatherYield": 0.95,
-        "gatherTicks": 1.06,
-        "nodeRegen": 0.78,
-        "reproductionChance": 0.85,
-        "fieldRegen": 0.7
+        "needDecay": 1.12,
+        "gatherYield": 0.45,
+        "gatherTicks": 1.2,
+        "nodeRegen": 0.25,
+        "reproductionChance": 0.5,
+        "fieldRegen": 0.15
       }
     }
   },
@@ -6831,7 +7021,6 @@
             "legitimacy": 0.05
           },
           "context": {
-            "stock_floor_below": 0.75,
             "pressure_scale": 0.5,
             "stock_floor_bonus": 0.2
           }
@@ -7419,10 +7608,11 @@
     "hungerTarget": 0.24,
     "thirstTarget": 0.15,
     "maxUnitsPerTick": 1,
+    "fractionalPortions": true,
     "mealRelief": 0.5,
     "rawFoodRelief": 0.37,
     "waterRelief": 0.4,
-    "beerRelief": 0.5,
+    "beerRelief": 0.25,
     "beerReserveBase": 8,
     "beerReservePerCapita": 0.04,
     "beerMinReserveRatio": 0.6,
@@ -7464,8 +7654,8 @@
       "stone": 7
     },
     "gatherYield": {
-      "food": 2.6,
-      "water": 2.8,
+      "food": 0.8,
+      "water": 1,
       "wood": 1.15,
       "stone": 1.15
     },
@@ -7489,9 +7679,7 @@
     "external_camp_trade": "¢",
     "external_camp_militia": "¶",
     "external_camp_raider": "☼",
-    "external_camp_outline": "^",
     "external_camp_caravan": "¤",
-    "external_camp_influence": ".",
     "beast": "☠",
     "herd": "&",
     "food": "φ",
@@ -7511,6 +7699,20 @@
     "house": "Ω",
     "well": "°",
     "field": ";",
+    "canal": "═",
+    "farm": "ƒ",
+    "lodge": "λ",
+    "granary": "Ħ",
+    "latrine": "ʘ",
+    "outpost": "Ŏ",
+    "field_idle": "▢",
+    "field_sown": "⁘",
+    "field_growing": "ϒ",
+    "field_ripe": "¥",
+    "field_stubble": "⁚",
+    "field_resting": "▱",
+    "livestock": "m",
+    "forest_cleared": ",",
     "mine": "╬",
     "ruins": "∩",
     "workshop": "╦",
@@ -7532,7 +7734,6 @@
     "underrealm_lift_down": "↓",
     "underrealm_lift_locked": "↓",
     "underrealm_hostile": "☠",
-    "world_legacy_echo": "†",
     "nemesis": "⚑",
     "siege_damage": "×"
   }

@@ -1,5 +1,8 @@
 'use strict';
 
+const { getLeverSetting } = require('./levers');
+const { demographyEnabled, computeProsperity } = require('./demography');
+const { composeModifiers } = require('./modifier_ledger');
 const { clamp } = require('../utils');
 const { getSeasonModifier } = require('./season');
 const { hasInputs, consumeInputs, getStockpileRatio } = require('./resources');
@@ -42,11 +45,25 @@ function resolveNewbornClanId(parentA, parentB, config) {
   return pickClanId(config);
 }
 
+// Per-dwarf lifespan scale (STRATEGY.md S3a): stretches old-age start, maximum age and the end of
+// fertility so a cohort born together does not age out together. 1 when jitter is off.
+function getLifespanScale(dwarf) {
+  const scale = Number(dwarf && dwarf.lifespanScale);
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
+// Draw a lifespan scale in [1 - jitter, 1 + jitter]; draws no random number when jitter is 0.
+function drawLifespanScale(config) {
+  const aging = (config.population && config.population.aging) || {};
+  const jitter = clamp(Number(aging.lifespanJitter || 0), 0, 0.9);
+  return jitter > 0 ? 1 + jitter * (2 * Math.random() - 1) : null;
+}
+
 // Advance dwarf age ticks and update life stage transitions.
 function advanceAge(dwarf, config) {
   const aging = (config.population && config.population.aging) || {};
   const adultAge = Number(aging.adultAge || 0);
-  const oldAgeStart = Number(aging.oldAgeStart || Infinity);
+  const oldAgeStart = Number(aging.oldAgeStart || Infinity) * getLifespanScale(dwarf);
 
   dwarf.ageTicks = Number(dwarf.ageTicks || 0) + 1;
   if (dwarf.ageTicks < adultAge) {
@@ -191,27 +208,33 @@ function assignHousing(state, config) {
     dwarf.homeId = null;
   }
 
+  // Note: `assigned` only fills while housing, so every couple is listed from both partners'
+  // side; kept as is (changing it would change the game).
   const couples = [];
   const assigned = new Set();
+  const byId = indexDwarvesById(state.dwarves);
   for (const dwarf of state.dwarves) {
     if (!dwarf.partnerId || assigned.has(dwarf.id) || assigned.has(dwarf.partnerId)) {
       continue;
     }
-    const partner = state.dwarves.find((candidate) => candidate.id === dwarf.partnerId);
+    const partner = byId.get(dwarf.partnerId);
     if (!partner) {
       continue;
     }
     couples.push([dwarf, partner]);
   }
 
-  couples.sort((a, b) => {
-    const aScore = Number(isAdult(a[0], config)) + Number(isAdult(a[1], config));
-    const bScore = Number(isAdult(b[0], config)) + Number(isAdult(b[1], config));
-    return bScore - aScore;
-  });
+  const adult = new Map(state.dwarves.map((dwarf) => [dwarf, Number(isAdult(dwarf, config))]));
+  couples.sort((a, b) => (adult.get(b[0]) + adult.get(b[1])) - (adult.get(a[0]) + adult.get(a[1])));
 
+  // Slots only lose capacity, so the first slot with room for k never moves backwards: a forward
+  // cursor returns exactly what `houseSlots.find(entry => entry.remaining >= k)` would.
+  let pairCursor = 0;
   for (const [dwarf, partner] of couples) {
-    const slot = houseSlots.find((entry) => entry.remaining >= 2);
+    while (pairCursor < houseSlots.length && houseSlots[pairCursor].remaining < 2) {
+      pairCursor += 1;
+    }
+    const slot = houseSlots[pairCursor];
     if (!slot) {
       continue;
     }
@@ -224,10 +247,14 @@ function assignHousing(state, config) {
 
   const unassigned = state.dwarves
     .filter((dwarf) => !dwarf.homeId)
-    .sort((a, b) => Number(isAdult(b, config)) - Number(isAdult(a, config)));
+    .sort((a, b) => adult.get(b) - adult.get(a));
 
+  let singleCursor = 0;
   for (const dwarf of unassigned) {
-    const slot = houseSlots.find((entry) => entry.remaining >= 1);
+    while (singleCursor < houseSlots.length && houseSlots[singleCursor].remaining < 1) {
+      singleCursor += 1;
+    }
+    const slot = houseSlots[singleCursor];
     if (!slot) {
       break;
     }
@@ -414,8 +441,8 @@ function handleDeaths(state, config) {
   const aging = (config.population && config.population.aging) || {};
   const starvationThreshold = Number(death.starvationThreshold ?? 0.9);
   const starvationTicks = Math.max(1, Number(death.starvationTicks ?? 50));
-  const oldAgeStart = Number(aging.oldAgeStart ?? Infinity);
-  const maxAge = Number(aging.maxAge ?? Infinity);
+  const baseOldAgeStart = Number(aging.oldAgeStart ?? Infinity);
+  const baseMaxAge = Number(aging.maxAge ?? Infinity);
   const chanceMin = Number(death.oldAgeChanceMin ?? 0.0002);
   const chanceMax = Number(death.oldAgeChanceMax ?? 0.005);
   const housingPenalty = getWinterHousingPenalty(state, config);
@@ -441,6 +468,9 @@ function handleDeaths(state, config) {
     }
 
     const ageTicks = Number(dwarf.ageTicks || 0);
+    const lifespanScale = getLifespanScale(dwarf);
+    const oldAgeStart = baseOldAgeStart * lifespanScale;
+    const maxAge = baseMaxAge * lifespanScale;
     if (Number.isFinite(maxAge) && ageTicks >= maxAge) {
       deadIds.add(dwarf.id);
       state.deathsByCause.oldAge = Number(state.deathsByCause.oldAge || 0) + 1;
@@ -687,6 +717,9 @@ function attemptConceptions(state, config, reproduction) {
     return;
   }
 
+  // Game v2 demography (V8): births follow the food capacity; no growth budget.
+  const demography = demographyEnabled(config);
+  const growthBudget = demography ? null : accrueGrowthBudget(state, config, reproduction);
   const couples = collectCouples(state);
   stats.ticks = Number(stats.ticks || 0) + 1;
   stats.couples = Number(stats.couples || 0) + couples.length;
@@ -697,6 +730,8 @@ function attemptConceptions(state, config, reproduction) {
     return;
   }
 
+  // Optional hard stop below `minStockpileRatio` (0 by default since E52: the per-capita reserve factor
+  // slows births instead, so a long shortage no longer outlasts the fertile window).
   const minRatios = reproduction.minStockpileRatio || {};
   for (const [resource, ratioRaw] of Object.entries(minRatios)) {
     const minRatio = clamp(Number(ratioRaw || 0), 0, 1);
@@ -710,13 +745,21 @@ function attemptConceptions(state, config, reproduction) {
     }
   }
 
-  const resourceFactor = getResourceFactor(state, reproduction);
-  const crowdingFactor = getCrowdingFactor(state, reproduction);
+  const resourceFactor = demography ? 1 : getResourceFactor(state, reproduction);
+  const crowdingFactor = demography ? 1 : getCrowdingFactor(state, reproduction);
   const moraleFactor = getMoraleFactor(state, reproduction);
   const seasonFactor = getSeasonModifier(state, 'reproductionChance', 1);
   const mythFactor = getMythMultiplier(state, config, 'reproductionChance', 1);
   const chance = clamp(
-    baseChance * resourceFactor * crowdingFactor * moraleFactor * seasonFactor * mythFactor,
+    demography
+      ? composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
+        ['prosperity', computeProsperity(state, config)], ['morale', moraleFactor],
+        ['season', seasonFactor], ['myths', mythFactor],
+      ])
+      : composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
+        ['reserves', resourceFactor], ['crowding', crowdingFactor], ['morale', moraleFactor],
+        ['season', seasonFactor], ['myths', mythFactor],
+      ]),
     0,
     1,
   );
@@ -751,8 +794,18 @@ function attemptConceptions(state, config, reproduction) {
     }
 
     const birthCost = reproduction.birthCost || {};
-    if (!hasInputs(state.stockpile, birthCost)) {
+    // Game v2 preservation (E69): a birth may be paid from provisions when fresh food runs short.
+    const provisionsPay = Boolean(config.preservation && config.preservation.enabled === true && Number(birthCost.food || 0) > 0);
+    const affordable = provisionsPay
+      ? hasInputs({ ...state.stockpile, food: Number(state.stockpile.food || 0) + Number(state.stockpile.provisions || 0) }, birthCost)
+      : hasInputs(state.stockpile, birthCost);
+    if (!affordable) {
       stats.blockedNoResources = Number(stats.blockedNoResources || 0) + 1;
+      continue;
+    }
+
+    if (growthBudget && growthBudget.budget < 1) {
+      stats.blockedGrowthCap = Number(stats.blockedGrowthCap || 0) + 1;
       continue;
     }
 
@@ -763,11 +816,41 @@ function attemptConceptions(state, config, reproduction) {
     }
 
     stats.successes = Number(stats.successes || 0) + 1;
-    consumeInputs(state.stockpile, birthCost);
+    if (growthBudget) {
+      growthBudget.budget -= 1;
+    }
+    if (provisionsPay && Number(state.stockpile.food || 0) < Number(birthCost.food)) {
+      const fromProvisions = Number(birthCost.food) - Number(state.stockpile.food || 0);
+      state.stockpile.provisions = Math.max(0, Number(state.stockpile.provisions || 0) - fromProvisions);
+      consumeInputs(state.stockpile, { ...birthCost, food: Number(state.stockpile.food || 0) });
+    } else {
+      consumeInputs(state.stockpile, birthCost);
+    }
     const carrier = Math.random() < 0.5 ? a : b;
     const dueTick = state.tick + Math.max(1, Number(reproduction.gestationTicks ?? 80));
     carrier.pregnancy = { dueTick, partnerId: carrier === a ? b.id : a.id };
   }
+}
+
+// Growth cap (STRATEGY.md S3-0): conceptions spend a birth budget that accrues with the population
+// at `maxAnnualGrowth` per year (at least `minBirthsPerYear`, so young colonies still grow), so a colony cannot grow in one synchronized cohort that later ages
+// out together. Returns the budget record, or null when the cap is disabled. RNG-free.
+function accrueGrowthBudget(state, config, reproduction) {
+  const cap = reproduction.growthCap;
+  if (!cap || cap.enabled !== true) {
+    return null;
+  }
+  const seasons = config.seasons || {};
+  const yearTicks = Math.max(1, Number(seasons.durationTicks || 200)
+    * Math.max(1, Array.isArray(seasons.order) ? seasons.order.length : 4));
+  const rate = Math.max(0, getLeverSetting(state, 'population.reproduction.growthCap.maxAnnualGrowth', Number(cap.maxAnnualGrowth ?? 0.5)));
+  const floor = Math.max(0, Number(cap.minBirthsPerYear ?? 0));
+  const burst = Math.max(1, Number(cap.burst ?? 2));
+  const record = state.growthCap && typeof state.growthCap === 'object' ? state.growthCap : { budget: burst };
+  state.growthCap = record;
+  const perYear = Math.max(state.dwarves.length * rate, floor);
+  record.budget = Math.min(burst, Number(record.budget || 0) + perYear / yearTicks);
+  return record;
 }
 
 // Count fertile adults for reproduction stats.
@@ -803,16 +886,28 @@ function countCooldowns(dwarves) {
   return count;
 }
 
+// Map dwarf id -> first dwarf with that id (same result as `dwarves.find` by id, in O(n)).
+function indexDwarvesById(dwarves) {
+  const byId = new Map();
+  for (const dwarf of dwarves) {
+    if (!byId.has(dwarf.id)) {
+      byId.set(dwarf.id, dwarf);
+    }
+  }
+  return byId;
+}
+
 // Gather bonded couples for reproduction checks.
 function collectCouples(state) {
   const couples = [];
   const visited = new Set();
+  const byId = indexDwarvesById(state.dwarves);
 
   for (const dwarf of state.dwarves) {
     if (!dwarf.partnerId || visited.has(dwarf.id) || visited.has(dwarf.partnerId)) {
       continue;
     }
-    const partner = state.dwarves.find((candidate) => candidate.id === dwarf.partnerId);
+    const partner = byId.get(dwarf.partnerId);
     if (!partner) {
       continue;
     }
@@ -901,7 +996,7 @@ function isFertileAdult(dwarf, config) {
   const aging = (config.population && config.population.aging) || {};
   const adultAge = Number(aging.adultAge ?? 0);
   const fertileStart = Number(aging.fertileStart ?? adultAge);
-  const fertileEnd = Number(aging.fertileEnd ?? Infinity);
+  const fertileEnd = Number(aging.fertileEnd ?? Infinity) * getLifespanScale(dwarf);
   const age = Number(dwarf.ageTicks || 0);
 
   if (age < adultAge) {
@@ -936,6 +1031,7 @@ function spawnNewborn(state, config, parentA, parentB) {
     y: parentA ? parentA.y : 0,
     ageTicks: 0,
     lifeStage: 'child',
+    lifespanScale: drawLifespanScale(config),
     needs: { ...needsTemplate },
     state: newbornState,
     job: null,
@@ -970,6 +1066,10 @@ function spawnNewborn(state, config, parentA, parentB) {
   }
 
   newborn.lifeStage = newborn.ageTicks < Number(aging.adultAge || 0) ? 'child' : 'adult';
+  // Game v2 castes (V9): a child may later take a parent's caste.
+  if (config && config.castes && config.castes.enabled === true) {
+    newborn.parentCastes = [parentA && parentA.caste, parentB && parentB.caste].filter(Boolean);
+  }
   state.dwarves.push(newborn);
   state.birthsCount = Number(state.birthsCount || 0) + 1;
   emitBirthEvent(state, config, newborn, parentA, parentB);
@@ -986,8 +1086,8 @@ function averageValue(dwarves, selector) {
 }
 
 // Remove only the available portion within the remaining consumption budget.
-function consumePortion(stockpile, resource, remainingUnits) {
-  const portion = Math.min(1, remainingUnits, Math.max(0, Number(stockpile[resource] || 0)));
+function consumePortion(stockpile, resource, remainingUnits, wanted = 1) {
+  const portion = Math.min(1, remainingUnits, wanted, Math.max(0, Number(stockpile[resource] || 0)));
   stockpile[resource] = Math.max(0, Number(stockpile[resource] || 0) - portion);
   return portion;
 }
@@ -1015,6 +1115,11 @@ function consumeResources(dwarf, state, config) {
   const beerReserveBase = Math.max(0, Number(consumption.beerReserveBase ?? 0));
   const beerReservePerCapita = Math.max(0, Number(consumption.beerReservePerCapita ?? 0));
   const beerMinReserveRatio = clamp(Number(consumption.beerMinReserveRatio ?? 0), 0, 1);
+  // Eating without waste (STRATEGY.md G1 V0b): with `consumption.fractionalPortions` a dwarf takes the
+  // fraction of a unit that brings the need back to its target instead of a whole unit whose relief
+  // below zero is lost (E64: 21% of food and 58% of drink).
+  const fractional = consumption.fractionalPortions === true;
+  const want = (need, target, relief) => (fractional ? Math.max(0, (need - target) / Math.max(1e-6, relief)) : 1);
   const population = Array.isArray(state && state.dwarves) ? state.dwarves.length : 0;
   const beerReserveTarget = beerReserveBase + beerReservePerCapita * population;
   let moraleBoost = Number(dwarf.state.moraleBoostBeer);
@@ -1029,11 +1134,16 @@ function consumeResources(dwarf, state, config) {
     while (units < maxUnitsPerTick && hunger > hungerTarget) {
       let portion = 0;
       if (Number(stockpile.meal || 0) > 0) {
-        portion = consumePortion(stockpile, 'meal', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'meal', maxUnitsPerTick - units, want(hunger, hungerTarget, mealRelief));
         hunger = clamp(hunger - mealRelief * portion, 0, 1);
         dwarf.needs.hunger = hunger;
       } else if (Number(stockpile.food || 0) > 0) {
-        portion = consumePortion(stockpile, 'food', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'food', maxUnitsPerTick - units, want(hunger, hungerTarget, rawFoodRelief));
+        hunger = clamp(hunger - rawFoodRelief * portion, 0, 1);
+        dwarf.needs.hunger = hunger;
+      } else if (Number(stockpile.provisions || 0) > 0) {
+        // Game v2 provisions (V5) are eaten once fresh food runs out; same relief as raw food.
+        portion = consumePortion(stockpile, 'provisions', maxUnitsPerTick - units, want(hunger, hungerTarget, rawFoodRelief));
         hunger = clamp(hunger - rawFoodRelief * portion, 0, 1);
         dwarf.needs.hunger = hunger;
       } else {
@@ -1054,18 +1164,18 @@ function consumeResources(dwarf, state, config) {
         : 1;
       const preferBeer = beerMinReserveRatio <= 0 || beerRatio >= beerMinReserveRatio;
       if (preferBeer && Number(stockpile.beer || 0) > 0) {
-        portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units, want(thirst, thirstTarget, beerRelief));
         thirst = clamp(thirst - beerRelief * portion, 0, 1);
         dwarf.needs.thirst = thirst;
         if (beerMoraleGain > 0 && beerMoraleMax > 0) {
           moraleBoost = Math.min(beerMoraleMax, moraleBoost + beerMoraleGain * portion);
         }
       } else if (Number(stockpile.water || 0) > 0) {
-        portion = consumePortion(stockpile, 'water', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'water', maxUnitsPerTick - units, want(thirst, thirstTarget, waterRelief));
         thirst = clamp(thirst - waterRelief * portion, 0, 1);
         dwarf.needs.thirst = thirst;
       } else if (Number(stockpile.beer || 0) > 0) {
-        portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units);
+        portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units, want(thirst, thirstTarget, beerRelief));
         thirst = clamp(thirst - beerRelief * portion, 0, 1);
         dwarf.needs.thirst = thirst;
         if (beerMoraleGain > 0 && beerMoraleMax > 0) {
@@ -1093,8 +1203,35 @@ function updateDerivedState(dwarf) {
   dwarf.state.fatigue = clamp(avgNeed, 0, 1);
 }
 
+// Running population peak of the current cycle (STRATEGY.md T5, E46), read by the outcome reward's
+// drawdown term and the AI observation (population / peak). Bookkeeping only: no RNG, no gameplay effect.
+function trackPopulationPeak(state) {
+  const cycle = Number((state.cycleStats && state.cycleStats.count) || 0);
+  const population = Array.isArray(state.dwarves) ? state.dwarves.length : 0;
+  const record = state.populationPeak;
+  if (!record || record.cycle !== cycle) {
+    state.populationPeak = { cycle, value: population };
+  } else if (population > record.value) {
+    record.value = population;
+  }
+}
+
+// Population peak of the current cycle, never below the current population (states saved before the
+// tracker existed, or a cycle that has not ticked yet, report the population itself).
+function getPopulationPeak(state) {
+  const population = Array.isArray(state && state.dwarves) ? state.dwarves.length : 0;
+  const cycle = Number((state && state.cycleStats && state.cycleStats.count) || 0);
+  const record = state && state.populationPeak;
+  const value = record && record.cycle === cycle ? Number(record.value) || 0 : 0;
+  return Math.max(population, value);
+}
+
 module.exports = {
+  trackPopulationPeak,
+  getPopulationPeak,
   advanceAge,
+  drawLifespanScale,
+  getLifespanScale,
   applyNeedDecay,
   consumeResources,
   updateDerivedState,

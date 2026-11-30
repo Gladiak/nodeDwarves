@@ -100,6 +100,10 @@ function updateVillages(state, config, runtime) {
   if (villagesConfig.enabled === false) {
     return;
   }
+  // Game v2 outposts (V11) found new settlements by decision, not at population thresholds.
+  if (config.outposts && config.outposts.enabled === true) {
+    return;
+  }
 
   const stats = state.villageStats || { lowResourceTicks: 0 };
   const villages = Array.isArray(state.villages) ? state.villages : [];
@@ -156,6 +160,13 @@ function updateVillages(state, config, runtime) {
     return;
   }
 
+  foundVillage(state, config, candidate, villagesConfig.founderCount, stats);
+}
+
+// Found a settlement at `center` (automatic villages, or game v2 outposts, V11).
+function foundVillage(state, config, candidate, founders, stats = state.villageStats || { lowResourceTicks: 0 }) {
+  const villagesConfig = { ...getVillagesConfig(config), founderCount: founders };
+  const villages = Array.isArray(state.villages) ? state.villages : [];
   const nextId = Math.max(0, Number(state.villageCounter || villages.length)) + 1;
   state.villageCounter = nextId;
   const foundedTick = Math.max(0, Number(state.tick || 0));
@@ -210,6 +221,8 @@ function updateVillages(state, config, runtime) {
     source: "villages",
     tags: ["village", "founded"],
   });
+  return village;
 }
 
-module.exports = { updateVillages, getVillagesConfig, ensureVillageState };
+module.exports = { updateVillages, getVillagesConfig, ensureVillageState, foundVillage };
+

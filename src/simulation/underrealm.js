@@ -1,5 +1,6 @@
 'use strict';
 
+const { getLeverSetting } = require('./levers');
 const { clamp } = require('../utils');
 const {
   buildResourceConsequences,
@@ -435,6 +436,12 @@ function getUnderrealmEconomyConfig(config) {
     tickInterval: Math.max(1, Math.floor(Number(economy.tick_interval ?? 6))),
     nodeRegenInterval: Math.max(1, Math.floor(Number(economy.node_regen_interval ?? 30))),
     nodeRegenRatio: clamp(Number(economy.node_regen_ratio ?? 0.02), 0, 1),
+    veins: {
+      enabled: (economy.veins || {}).enabled === true,
+      reserveFactor: Math.max(0, Number((economy.veins || {}).reserve_factor ?? 6)),
+      newVeinTicks: Math.max(1, Math.floor(Number((economy.veins || {}).new_vein_ticks ?? 400))),
+      newVeinRichness: clamp(Number((economy.veins || {}).new_vein_richness ?? 0.8), 0, 1),
+    },
     gatherEfficiencyPerHauler: clamp(Number(economy.gather_efficiency_per_hauler ?? 0.35), 0, 2),
     depthOutputBonus: Math.max(0, Number(economy.depth_output_bonus ?? 0.08)),
     rareDropGuardBonus: Math.max(0, Number(economy.rare_drop_guard_bonus ?? 0.02)),
@@ -1497,7 +1504,7 @@ function updateCrewAssignments(state, config, action = null) {
     action,
   );
   const surfaceReserveRatio = clamp(Number(governorDecision.surfaceReserveRatio || 0), 0, 1);
-  const maxUnderrealmRatio = clamp(Number(crew.maxUnderrealmRatio ?? 0.6), 0, 1);
+  const maxUnderrealmRatio = clamp(getLeverSetting(state, 'underrealm.crew.max_underrealm_ratio', Number(crew.maxUnderrealmRatio ?? 0.6)), 0, 1);
   const reserveCount = Math.floor(adults.length * surfaceReserveRatio);
   const deepLimit = Math.floor(adults.length * maxUnderrealmRatio);
   const assignable = Math.max(0, Math.min(adults.length - reserveCount, deepLimit));
@@ -1506,7 +1513,8 @@ function updateCrewAssignments(state, config, action = null) {
     maxDepth,
     Number(governorDecision.depthWeightGrowth ?? crew.depthWeightGrowth ?? 0.18),
   );
-  const pool = adults.slice();
+  // Game v2 castes (V9): only delvers go below ground.
+  const pool = config && config.castes && config.castes.enabled === true ? adults.filter((dwarf) => dwarf.caste === 'delvers') : adults.slice();
   const membersByDepth = {};
   const rolesByDepth = {};
   const assignedByDepth = {};
@@ -2186,41 +2194,42 @@ function splitCrewRoles(total, roles) {
 // Pick concrete dwarves from a shared pool for miner/hauler/guard duties.
 function pickDepthCrew(pool, roleCounts, config) {
   const picked = [];
+  // Repeatedly taking the first best-scored dwarf equals a stable descending sort by score (scores
+  // do not change while picking), so score each candidate once, take the top `count` and remove them
+  // from the shared pool in place, keeping the others' order.
   const pickRole = (role, count) => {
-    for (let i = 0; i < count; i += 1) {
-      const index = findBestCandidateIndex(pool, role, config);
-      if (index < 0) {
-        break;
-      }
-      const dwarf = pool.splice(index, 1)[0];
-      if (!dwarf) {
-        continue;
-      }
-      picked.push({ dwarf, role });
+    if (count <= 0) {
+      return;
     }
+    const scored = [];
+    for (let index = 0; index < pool.length; index += 1) {
+      if (pool[index]) {
+        scored.push({ index, score: getDelverRoleScore(pool[index], role, config) });
+      }
+    }
+    scored.sort((a, b) => (b.score > a.score ? 1 : (b.score < a.score ? -1 : 0)));
+    const take = scored.slice(0, count);
+    if (take.length === 0) {
+      return;
+    }
+    const taken = new Set();
+    for (const entry of take) {
+      taken.add(entry.index);
+      picked.push({ dwarf: pool[entry.index], role });
+    }
+    let write = 0;
+    for (let read = 0; read < pool.length; read += 1) {
+      if (!taken.has(read)) {
+        pool[write] = pool[read];
+        write += 1;
+      }
+    }
+    pool.length = write;
   };
   pickRole('miner', Number(roleCounts.miner || 0));
   pickRole('hauler', Number(roleCounts.hauler || 0));
   pickRole('guard', Number(roleCounts.guard || 0));
   return picked;
-}
-
-// Resolve the best candidate index for a role from the current free pool.
-function findBestCandidateIndex(pool, role, config) {
-  let bestIndex = -1;
-  let bestScore = -Infinity;
-  for (let index = 0; index < pool.length; index += 1) {
-    const dwarf = pool[index];
-    if (!dwarf) {
-      continue;
-    }
-    const score = getDelverRoleScore(dwarf, role, config);
-    if (score > bestScore) {
-      bestScore = score;
-      bestIndex = index;
-    }
-  }
-  return bestIndex;
 }
 
 // Score a dwarf for a specific Underrealm role.
@@ -2701,6 +2710,7 @@ function updateLayerGathering(state, config, layer, economyConfig) {
       continue;
     }
     node.remaining = Math.max(0, Number(node.remaining || 0) - extracted);
+    if (economyConfig.veins.enabled) layer.economy.lastWorkedTick = Number(state.tick || 0);
     addStockpileResource(state.stockpile, node.resource, extracted);
     addNestedValue(layer.economy.totalGathered, node.resource, extracted);
     addNestedValue(state.underrealm.economy.totalGathered, node.resource, extracted);
@@ -2825,9 +2835,16 @@ function applyLayerProspectionDrops(state, config, layer, miners, guards) {
   runDropRoll(shrineConfig.prospection.magmaDrop, 'magma', 'ember resin tapped');
 }
 
-// Regenerate depleted node capacity over time.
+// Regenerate depleted node capacity over time. With `economy.veins.enabled` (game v2, E70) the working face
+// refills only from the vein behind it: each vein holds `reserve_factor` x its face capacity (times its
+// richness), the refill draws that reserve down, and a spent vein stays empty until the crews of a worked
+// layer find the next one (`new_vein_ticks` of work), each poorer by `new_vein_richness`. No ore from nothing.
 function regenLayerNodes(state, layer, economyConfig) {
   if (state.tick % economyConfig.nodeRegenInterval !== 0) {
+    return;
+  }
+  if (economyConfig.veins.enabled) {
+    regenLayerVeins(state, layer, economyConfig);
     return;
   }
   for (const node of layer.economy.nodes || []) {
@@ -2838,6 +2855,40 @@ function regenLayerNodes(state, layer, economyConfig) {
     }
     const regen = Math.max(1, Math.floor(capacity * economyConfig.nodeRegenRatio));
     node.remaining = Math.min(capacity, remaining + regen);
+  }
+}
+
+function regenLayerVeins(state, layer, economyConfig) {
+  const veins = economyConfig.veins;
+  const worked = Number(state.tick || 0) - Number(layer.economy.lastWorkedTick ?? -Infinity) <= economyConfig.nodeRegenInterval;
+  for (const node of layer.economy.nodes || []) {
+    const capacity = Math.max(0, Number(node.capacity || 0));
+    if (!Number.isFinite(Number(node.reserve))) {
+      node.richness = Number.isFinite(Number(node.richness)) ? Number(node.richness) : 1;
+      node.reserve = Math.floor(capacity * veins.reserveFactor * node.richness);
+    }
+    const remaining = Math.max(0, Number(node.remaining || 0));
+    if (remaining < capacity && node.reserve > 0) {
+      const refill = Math.min(node.reserve, capacity - remaining, Math.max(1, Math.floor(capacity * economyConfig.nodeRegenRatio)));
+      node.remaining = remaining + refill;
+      node.reserve -= refill;
+      continue;
+    }
+    if (remaining > 0 || node.reserve > 0 || !worked) {
+      continue;
+    }
+    // A spent vein: the crews prospect for the next one while they work this layer.
+    node.prospect = Number(node.prospect || 0) + economyConfig.nodeRegenInterval;
+    if (node.prospect < veins.newVeinTicks) {
+      continue;
+    }
+    node.prospect = 0;
+    node.generation = Number(node.generation || 0) + 1;
+    node.richness = Number(node.richness || 1) * veins.newVeinRichness;
+    node.reserve = Math.floor(capacity * veins.reserveFactor * node.richness);
+    const opened = Math.min(capacity, node.reserve);
+    node.remaining = opened;
+    node.reserve -= opened;
   }
 }
 
@@ -3495,4 +3546,4 @@ function emitUnderrealmMilestone(
   });
 }
 
-module.exports = { updateUnderrealm };
+module.exports = { updateUnderrealm, regenLayerNodes, getUnderrealmEconomyConfig };

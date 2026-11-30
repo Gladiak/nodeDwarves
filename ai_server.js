@@ -1,14 +1,24 @@
 'use strict';
 
+const { LEVER_ACTION_PREFIX, isLeverActionId } = require('./src/simulation/levers');
 const readline = require('readline');
+const fs = require('fs');
+const v8 = require('v8');
+const zlib = require('zlib');
+const { loadPolicy, selectAction, normalizeActionEnvelope: normalizePolicyAction } = require('./src/ai/policy');
 const { loadConfig } = require('./src/config');
 const { buildRuntime } = require('./src/runtime');
 const { createInitialState } = require('./src/state');
 const { stepState } = require('./src/simulation');
-const { buildObservation: buildAiObservation } = require('./src/ai/observation');
-const { getTerrainResourceRatio } = require('./src/simulation/terrain');
+const { buildObservation: buildAiObservation, getObservationNodeRatio, STRATEGIC_FEATURE_NAMES } = require('./src/ai/observation');
+const {
+  OBSERVATION_LAYOUT_FACTORED,
+  buildObservationPlan,
+  assembleObservationVector,
+} = require('./src/ai/observation_layout');
 const { getFestivalObservation } = require('./src/simulation/festivals');
 const { clamp } = require('./src/utils');
+const { computeOutcomeSignals, computeOutcomeReward } = require('./src/ai/outcome_reward');
 
 const baseConfigPath = resolveConfigPath(process.argv.slice(2));
 const baseConfig = loadConfig(baseConfigPath || undefined);
@@ -37,63 +47,8 @@ const DEFAULT_FEATURE_NAMES = [
   'festivalEligible',
   'festivalCostRatio',
 ];
-const FESTIVAL_ACTION_ID = 'festival';
-const TRADE_RESERVE_BIAS_ACTION_ID = 'gov_trade_reserve_ratio_bias';
-const TRADE_CONTEST_INTENT_ACTION_ID = 'gov_trade_contest_intent';
-const TRADE_OPPORTUNITY_INTENT_ACTION_ID = 'gov_trade_opportunity_intent';
-const BUILDING_HOUSING_WEIGHT_ACTION_ID = 'gov_building_housing_weight';
-const BUILDING_ECONOMY_WEIGHT_ACTION_ID = 'gov_building_economy_weight';
-const BUILDING_DEFENSE_WEIGHT_ACTION_ID = 'gov_building_defense_weight';
-const BUILDING_SPECIAL_WEIGHT_ACTION_ID = 'gov_building_special_weight';
-const BUILDING_MINE_BIAS_ACTION_ID = 'gov_building_mine_bias';
-const BUILDING_UPGRADE_BIAS_ACTION_ID = 'gov_building_upgrade_bias';
-const CONTRACT_COMMIT_INTENT_ACTION_ID = 'gov_contract_commit_intent';
-const RUINS_WARNING_DISPATCH_INTENT_ACTION_ID = 'gov_ruins_warning_dispatch_intent';
-const RUINS_MITHRIL_REINFORCEMENT_INTENT_ACTION_ID = 'gov_ruins_mithril_reinforcement_intent';
-const UNDERREALM_SURFACE_RESERVE_BIAS_ACTION_ID = 'gov_underrealm_surface_reserve_bias';
-const UNDERREALM_DEPTH_ALLOCATION_BIAS_ACTION_ID = 'gov_underrealm_depth_allocation_bias';
-const UNDERREALM_MINER_MIX_BIAS_ACTION_ID = 'gov_underrealm_miner_mix_bias';
-const UNDERREALM_HAULER_MIX_BIAS_ACTION_ID = 'gov_underrealm_hauler_mix_bias';
-const UNDERREALM_GUARD_MIX_BIAS_ACTION_ID = 'gov_underrealm_guard_mix_bias';
-const EXTERNAL_CAMPS_MILITIA_INTENT_ACTION_ID = 'gov_external_militia_support_intent';
-const EXTERNAL_CAMPS_RAIDER_INTENT_ACTION_ID = 'gov_external_raider_tribute_intent';
-const SOCIAL_MEDIATION_BIAS_ACTION_ID = 'gov_social_mediation_bias';
-const SOCIAL_MENTORSHIP_BIAS_ACTION_ID = 'gov_social_mentorship_bias';
-const SOCIAL_ACCOUNTABILITY_BIAS_ACTION_ID = 'gov_social_accountability_bias';
-const WARRIORS_TRAINING_INTENT_ACTION_ID = 'gov_warriors_training_intent';
-const WARRIORS_ROTATION_INTENT_ACTION_ID = 'gov_warriors_rotation_intent';
-const WARRIORS_TOURNAMENT_RISK_INTENT_ACTION_ID = 'gov_warriors_tournament_risk_intent';
-const WARRIORS_CHAMPION_CHALLENGE_INTENT_ACTION_ID = 'gov_warriors_champion_challenge_intent';
-const WARRIORS_RECOVERY_PRIORITY_INTENT_ACTION_ID = 'gov_warriors_recovery_priority_intent';
 const ACTION_SLOT_WEIGHT = 'weight';
-const ACTION_SLOT_FESTIVAL = 'festivalIntent';
-const ACTION_SLOT_TRADE_RESERVE = 'tradeReserveRatioBias';
-const ACTION_SLOT_TRADE_CONTEST = 'tradeContestIntent';
-const ACTION_SLOT_TRADE_OPPORTUNITY = 'tradeOpportunityIntent';
-const ACTION_SLOT_BUILDING_HOUSING = 'buildingHousingWeight';
-const ACTION_SLOT_BUILDING_ECONOMY = 'buildingEconomyWeight';
-const ACTION_SLOT_BUILDING_DEFENSE = 'buildingDefenseWeight';
-const ACTION_SLOT_BUILDING_SPECIAL = 'buildingSpecialWeight';
-const ACTION_SLOT_BUILDING_MINE = 'buildingMineBias';
-const ACTION_SLOT_BUILDING_UPGRADE = 'buildingUpgradeBias';
-const ACTION_SLOT_CONTRACT_COMMIT = 'contractCommitIntent';
-const ACTION_SLOT_RUINS_WARNING_DISPATCH = 'ruinsWarningDispatchIntent';
-const ACTION_SLOT_RUINS_MITHRIL_REINFORCEMENT = 'ruinsMithrilReinforcementIntent';
-const ACTION_SLOT_UNDERREALM_SURFACE_RESERVE = 'underrealmSurfaceReserveBias';
-const ACTION_SLOT_UNDERREALM_DEPTH_ALLOCATION = 'underrealmDepthAllocationBias';
-const ACTION_SLOT_UNDERREALM_MINER_MIX = 'underrealmMinerMixBias';
-const ACTION_SLOT_UNDERREALM_HAULER_MIX = 'underrealmHaulerMixBias';
-const ACTION_SLOT_UNDERREALM_GUARD_MIX = 'underrealmGuardMixBias';
-const ACTION_SLOT_EXTERNAL_CAMPS_MILITIA = 'externalCampsMilitiaIntent';
-const ACTION_SLOT_EXTERNAL_CAMPS_RAIDER = 'externalCampsRaiderIntent';
-const ACTION_SLOT_SOCIAL_MEDIATION = 'socialMediationBias';
-const ACTION_SLOT_SOCIAL_MENTORSHIP = 'socialMentorshipBias';
-const ACTION_SLOT_SOCIAL_ACCOUNTABILITY = 'socialAccountabilityBias';
-const ACTION_SLOT_WARRIORS_TRAINING = 'warriorsTrainingIntent';
-const ACTION_SLOT_WARRIORS_ROTATION = 'warriorsRotationIntent';
-const ACTION_SLOT_WARRIORS_TOURNAMENT_RISK = 'warriorsTournamentRiskIntent';
-const ACTION_SLOT_WARRIORS_CHAMPION_CHALLENGE = 'warriorsChampionChallengeIntent';
-const ACTION_SLOT_WARRIORS_RECOVERY_PRIORITY = 'warriorsRecoveryPriorityIntent';
+const ACTION_SLOT_LEVER = 'lever';
 const FEATURE_KIND_SHORTAGE = 'shortage';
 const FEATURE_KIND_NODE_SCARCITY = 'nodeScarcity';
 const FEATURE_KIND_STATIC = 'static';
@@ -176,6 +131,7 @@ const STATIC_FEATURE_NAMES = new Set([
   'warriorRetiredShare',
   'warriorSurvivability',
   'warriorHeroTurnoverPressure',
+  ...STRATEGIC_FEATURE_NAMES,
 ]);
 let runtime = buildRuntimeForConfig(baseConfig);
 
@@ -208,6 +164,35 @@ rl.on('line', (line) => {
   }
 
   const cmd = payload && payload.cmd;
+  const transportProblem = cmd === 'reset' ? describeUnsupportedTransport(payload.transport) : null;
+  if (transportProblem) {
+    writeResponse({ error: 'unsupported_transport', message: transportProblem });
+    return;
+  }
+
+  if (cmd === 'reset' && payload.snapshot) {
+    applySeed(payload.seed);
+    try {
+      resetFromSnapshot(String(payload.snapshot));
+    } catch (error) {
+      writeResponse({ error: 'snapshot_load_failed', message: String(error && error.message || error) });
+      return;
+    }
+    configureTransport(payload.transport, activeConfig);
+    writeResponse(buildResponse(0, false));
+    return;
+  }
+
+  if (cmd === 'autostep') {
+    writeResponse(autoStep(payload));
+    return;
+  }
+
+  if (cmd === 'save_snapshot') {
+    writeResponse(saveSnapshot(String(payload.path || '')));
+    return;
+  }
+
   if (cmd === 'reset') {
     applySeed(payload.seed);
     resetState({
@@ -217,6 +202,7 @@ rl.on('line', (line) => {
       randomize: payload.randomize,
       scenario: payload.scenario,
     });
+    applyEpisodeTickLimit(payload.tickLimit);
     configureTransport(payload.transport, activeConfig);
     writeResponse(buildResponse(0, false));
     return;
@@ -236,14 +222,16 @@ rl.on('line', (line) => {
     const metrics = computeMetrics(state, activeConfig);
     const reward = computeReward(prevMetrics, metrics, activeConfig, stepAction);
     prevMetrics = metrics;
-    const doneStatus = getDoneStatus(state, activeConfig, metrics);
+    const doneStatus = getDoneStatus(state, activeConfig);
     writeResponse(buildResponse(reward, doneStatus.done, doneStatus.reason, forceDebug));
     return;
   }
 
   if (cmd === 'close') {
-    writeResponse({ ok: true });
-    process.exit(0);
+    // Exit only after stdout drains: pipes are asynchronous on macOS and an immediate
+    // process.exit() can truncate buffered responses.
+    rl.close();
+    process.stdout.write(`${JSON.stringify({ ok: true })}\n`, () => process.exit(0));
     return;
   }
 
@@ -269,7 +257,88 @@ function resetState(options = {}) {
   if (scenario.initialTick !== null) {
     state.tick = scenario.initialTick;
   }
+  // Episode tick limits count ticks played in this episode, whatever tick it starts at (random
+  // season start, scenario start or snapshot).
+  state.episodeStartTick = Number(state.tick || 0);
   prevMetrics = computeMetrics(state, activeConfig);
+}
+
+// Mid-game snapshot starts (STRATEGY.md S4d). A snapshot holds the scenario config, its metadata
+// and the full state of one game at some tick; training resets from it and plays a normal-length
+// episode from there (the tick limit counts from the snapshot tick).
+const SNAPSHOT_VERSION = 1;
+
+// Load a snapshot written by save_snapshot and make it the current episode.
+function resetFromSnapshot(filePath) {
+  const snapshot = v8.deserialize(zlib.gunzipSync(fs.readFileSync(filePath)));
+  if (!snapshot || snapshot.version !== SNAPSHOT_VERSION || !snapshot.state || !snapshot.config) {
+    throw new Error(`unsupported snapshot ${filePath}`);
+  }
+  activeConfig = snapshot.config;
+  scenarioMeta = snapshot.scenarioMeta || null;
+  runtime = buildRuntimeForConfig(activeConfig);
+  state = snapshot.state;
+  state.episodeStartTick = Number(state.tick || 0);
+  prevMetrics = computeMetrics(state, activeConfig);
+}
+
+// Write the current game (config, scenario metadata, state) atomically to a gzip snapshot file.
+function saveSnapshot(filePath) {
+  if (!filePath || !state) {
+    return { error: 'snapshot_save_failed' };
+  }
+  const payload = zlib.gzipSync(v8.serialize({ version: SNAPSHOT_VERSION, config: activeConfig, scenarioMeta, state }), { level: 6 });
+  const temporary = `${filePath}.partial`;
+  fs.writeFileSync(temporary, payload);
+  fs.renameSync(temporary, filePath);
+  return { ok: true, tick: state.tick, population: state.dwarves.length, bytes: payload.length };
+}
+
+// Play `ticks` ticks without the trainer: the council alone, or a policy file at its own cadence.
+let autoPolicy = { path: null, policy: null };
+function autoStep(payload) {
+  if (!state) {
+    return { error: 'no_state' };
+  }
+  const ticks = Math.max(0, Math.floor(Number(payload.ticks || 0)));
+  const policyPath = payload.policy ? String(payload.policy) : null;
+  if (policyPath && autoPolicy.path !== policyPath) {
+    let policy = null;
+    try {
+      policy = loadPolicy(policyPath);
+    } catch (error) {
+      return { error: 'policy_load_failed', message: String(error && error.message || error) };
+    }
+    if (!policy) {
+      return { error: 'policy_load_failed' };
+    }
+    autoPolicy = { path: policyPath, policy };
+  }
+  // A policy decides at the cadence it was trained at; an explicit different cadence is an error.
+  const requested = Math.max(0, Math.floor(Number(payload.stepTicks || 0)));
+  const trained = policyPath ? autoPolicy.policy.stepTicks : null;
+  if (trained && requested > 0 && requested !== trained) {
+    return { error: 'step_ticks_mismatch', policyStepTicks: trained, requested };
+  }
+  const cadence = trained || requested || 2;
+  let action = null;
+  for (let index = 0; index < ticks && state.dwarves.length > 0; index += 1) {
+    if (policyPath && index % cadence === 0) {
+      action = normalizePolicyAction(selectAction(state, activeConfig, autoPolicy.policy));
+    }
+    stepState(state, activeConfig, runtime, action);
+  }
+  prevMetrics = computeMetrics(state, activeConfig);
+  return { ok: true, tick: state.tick, population: state.dwarves.length };
+}
+
+// Optional per-episode tick limit from the reset payload (long-horizon evaluation, STRATEGY.md S4f).
+// It can only extend the configured limit, so existing evaluations end exactly as before.
+function applyEpisodeTickLimit(raw) {
+  const limit = Number(raw);
+  if (state && Number.isFinite(limit) && limit > 0) {
+    state.episodeTickLimit = Math.floor(limit);
+  }
 }
 
 // Function: applySeed.
@@ -377,93 +446,10 @@ function parseStringList(value) {
   return parsed;
 }
 
-// Resolve one action slot kind for compact action decoding.
-function resolveActionSlotKind(actionId) {
-  if (actionId === FESTIVAL_ACTION_ID) {
-    return ACTION_SLOT_FESTIVAL;
-  }
-  if (actionId === TRADE_RESERVE_BIAS_ACTION_ID) {
-    return ACTION_SLOT_TRADE_RESERVE;
-  }
-  if (actionId === TRADE_CONTEST_INTENT_ACTION_ID) {
-    return ACTION_SLOT_TRADE_CONTEST;
-  }
-  if (actionId === TRADE_OPPORTUNITY_INTENT_ACTION_ID) {
-    return ACTION_SLOT_TRADE_OPPORTUNITY;
-  }
-  if (actionId === BUILDING_HOUSING_WEIGHT_ACTION_ID) {
-    return ACTION_SLOT_BUILDING_HOUSING;
-  }
-  if (actionId === BUILDING_ECONOMY_WEIGHT_ACTION_ID) {
-    return ACTION_SLOT_BUILDING_ECONOMY;
-  }
-  if (actionId === BUILDING_DEFENSE_WEIGHT_ACTION_ID) {
-    return ACTION_SLOT_BUILDING_DEFENSE;
-  }
-  if (actionId === BUILDING_SPECIAL_WEIGHT_ACTION_ID) {
-    return ACTION_SLOT_BUILDING_SPECIAL;
-  }
-  if (actionId === BUILDING_MINE_BIAS_ACTION_ID) {
-    return ACTION_SLOT_BUILDING_MINE;
-  }
-  if (actionId === BUILDING_UPGRADE_BIAS_ACTION_ID) {
-    return ACTION_SLOT_BUILDING_UPGRADE;
-  }
-  if (actionId === CONTRACT_COMMIT_INTENT_ACTION_ID) {
-    return ACTION_SLOT_CONTRACT_COMMIT;
-  }
-  if (actionId === RUINS_WARNING_DISPATCH_INTENT_ACTION_ID) {
-    return ACTION_SLOT_RUINS_WARNING_DISPATCH;
-  }
-  if (actionId === RUINS_MITHRIL_REINFORCEMENT_INTENT_ACTION_ID) {
-    return ACTION_SLOT_RUINS_MITHRIL_REINFORCEMENT;
-  }
-  if (actionId === UNDERREALM_SURFACE_RESERVE_BIAS_ACTION_ID) {
-    return ACTION_SLOT_UNDERREALM_SURFACE_RESERVE;
-  }
-  if (actionId === UNDERREALM_DEPTH_ALLOCATION_BIAS_ACTION_ID) {
-    return ACTION_SLOT_UNDERREALM_DEPTH_ALLOCATION;
-  }
-  if (actionId === UNDERREALM_MINER_MIX_BIAS_ACTION_ID) {
-    return ACTION_SLOT_UNDERREALM_MINER_MIX;
-  }
-  if (actionId === UNDERREALM_HAULER_MIX_BIAS_ACTION_ID) {
-    return ACTION_SLOT_UNDERREALM_HAULER_MIX;
-  }
-  if (actionId === UNDERREALM_GUARD_MIX_BIAS_ACTION_ID) {
-    return ACTION_SLOT_UNDERREALM_GUARD_MIX;
-  }
-  if (actionId === EXTERNAL_CAMPS_MILITIA_INTENT_ACTION_ID) {
-    return ACTION_SLOT_EXTERNAL_CAMPS_MILITIA;
-  }
-  if (actionId === EXTERNAL_CAMPS_RAIDER_INTENT_ACTION_ID) {
-    return ACTION_SLOT_EXTERNAL_CAMPS_RAIDER;
-  }
-  if (actionId === SOCIAL_MEDIATION_BIAS_ACTION_ID) {
-    return ACTION_SLOT_SOCIAL_MEDIATION;
-  }
-  if (actionId === SOCIAL_MENTORSHIP_BIAS_ACTION_ID) {
-    return ACTION_SLOT_SOCIAL_MENTORSHIP;
-  }
-  if (actionId === SOCIAL_ACCOUNTABILITY_BIAS_ACTION_ID) {
-    return ACTION_SLOT_SOCIAL_ACCOUNTABILITY;
-  }
-  if (actionId === WARRIORS_TRAINING_INTENT_ACTION_ID) {
-    return ACTION_SLOT_WARRIORS_TRAINING;
-  }
-  if (actionId === WARRIORS_ROTATION_INTENT_ACTION_ID) {
-    return ACTION_SLOT_WARRIORS_ROTATION;
-  }
-  if (actionId === WARRIORS_TOURNAMENT_RISK_INTENT_ACTION_ID) {
-    return ACTION_SLOT_WARRIORS_TOURNAMENT_RISK;
-  }
-  if (actionId === WARRIORS_CHAMPION_CHALLENGE_INTENT_ACTION_ID) {
-    return ACTION_SLOT_WARRIORS_CHAMPION_CHALLENGE;
-  }
-  if (actionId === WARRIORS_RECOVERY_PRIORITY_INTENT_ACTION_ID) {
-    return ACTION_SLOT_WARRIORS_RECOVERY_PRIORITY;
-  }
-  return ACTION_SLOT_WEIGHT;
+// Action heads of action space v2: job weights and levers. v1 heads (festival, gov_*) were removed in
+// STRATEGY.md T4 and are refused at reset.
+function isRemovedActionId(actionId) {
+  return actionId === 'festival' || actionId.startsWith('gov_');
 }
 
 // Compile resource slots for compact action decoding.
@@ -475,7 +461,7 @@ function compileActionSlots(resources) {
       continue;
     }
     slots.push({
-      kind: resolveActionSlotKind(actionId),
+      kind: isLeverActionId(actionId) ? ACTION_SLOT_LEVER : ACTION_SLOT_WEIGHT,
       actionId,
     });
   }
@@ -494,21 +480,22 @@ function compileFeatureSpecs(featureNames) {
       continue;
     }
     if (name === FEATURE_KIND_SHORTAGE) {
-      specs.push({ kind: FEATURE_KIND_SHORTAGE });
+      specs.push({ kind: FEATURE_KIND_SHORTAGE, name });
       continue;
     }
     if (name === FEATURE_KIND_NODE_SCARCITY) {
-      specs.push({ kind: FEATURE_KIND_NODE_SCARCITY });
+      specs.push({ kind: FEATURE_KIND_NODE_SCARCITY, name });
       continue;
     }
     if (STATIC_FEATURE_NAMES.has(name)) {
-      specs.push({ kind: FEATURE_KIND_STATIC, key: name });
+      specs.push({ kind: FEATURE_KIND_STATIC, key: name, name });
       continue;
     }
     if (name.startsWith(MYTH_FLAG_PREFIX)) {
       specs.push({
         kind: FEATURE_KIND_MYTH_FLAG,
         key: name.slice(MYTH_FLAG_PREFIX.length),
+        name,
       });
       continue;
     }
@@ -516,10 +503,11 @@ function compileFeatureSpecs(featureNames) {
       specs.push({
         kind: FEATURE_KIND_CLAN_SHARE,
         key: name.slice(CLAN_SHARE_PREFIX.length),
+        name,
       });
       continue;
     }
-    specs.push({ kind: FEATURE_KIND_ZERO });
+    specs.push({ kind: FEATURE_KIND_ZERO, name });
   }
   return specs;
 }
@@ -535,6 +523,19 @@ function getActionClampBounds(config) {
   };
 }
 
+// Reason a reset's transport request is unsupported (v1 heads, non-factored layout), or null.
+function describeUnsupportedTransport(rawTransport) {
+  if (!rawTransport || typeof rawTransport !== 'object') {
+    return null;
+  }
+  const layout = rawTransport.observationLayout;
+  if (layout !== undefined && layout !== null && layout !== OBSERVATION_LAYOUT_FACTORED) {
+    return `observation layout ${JSON.stringify(layout)} was removed (STRATEGY.md T4)`;
+  }
+  const removed = parseStringList(rawTransport.resources).find(isRemovedActionId);
+  return removed ? `action head ${removed} was removed (STRATEGY.md T4)` : null;
+}
+
 // Apply transport config for current session.
 function configureTransport(rawTransport, config) {
   const mode = normalizeTransportMode(rawTransport && rawTransport.mode ? rawTransport.mode : rawTransport);
@@ -544,12 +545,22 @@ function configureTransport(rawTransport, config) {
   const featureNames = rawTransport && typeof rawTransport === 'object'
     ? parseStringList(rawTransport.featureNames)
     : [];
+  // Observed stockpile resources (per-resource features); defaults to the job-weight heads, so a
+  // levers-only action space (E53) still observes every stockpile.
+  const observedResources = rawTransport && typeof rawTransport === 'object'
+    ? parseStringList(rawTransport.observedResources)
+    : [];
   const bounds = getActionClampBounds(config);
+  const featureSpecs = compileFeatureSpecs(featureNames);
   transportState = {
     mode,
     resources,
+    observedResources,
     featureNames,
-    featureSpecs: compileFeatureSpecs(featureNames),
+    featureSpecs,
+    observationPlan: resources.length > 0
+      ? buildObservationPlan(observedResources.length > 0 ? observedResources : resources, featureSpecs.map((spec) => spec.name))
+      : null,
     actionSlots: compileActionSlots(resources),
     actionClampLow: bounds.low,
     actionClampHigh: bounds.high,
@@ -561,21 +572,22 @@ function isCompactTransport() {
   return transportState && transportState.mode === TRANSPORT_COMPACT;
 }
 
-// Decode one step action payload with legacy + compact compatibility.
+// Decode one step action payload: a compact action vector, or a JSON action envelope.
 function decodeStepAction(payload) {
   if (Array.isArray(payload && payload.actionValues)) {
     return decodeCompactActionPayload(payload.actionValues, payload);
   }
-  const legacy = payload && payload.action && typeof payload.action === 'object'
+  const envelope = payload && payload.action && typeof payload.action === 'object'
     ? payload.action
     : {};
-  if (Array.isArray(legacy.actionValues)) {
-    return decodeCompactActionPayload(legacy.actionValues, legacy);
+  if (Array.isArray(envelope.actionValues)) {
+    return decodeCompactActionPayload(envelope.actionValues, envelope);
   }
-  return legacy;
+  return envelope;
 }
 
-// Decode compact action vector into the legacy action envelope expected by stepState.
+// Decode a compact action vector into the action envelope expected by stepState: job weights in the
+// clamp range, lever heads mapped to u in [0, 1].
 function decodeCompactActionPayload(actionValues, sourcePayload) {
   const slots = Array.isArray(transportState && transportState.actionSlots)
     ? transportState.actionSlots
@@ -588,15 +600,7 @@ function decodeCompactActionPayload(actionValues, sourcePayload) {
     : 2;
 
   let weights;
-  let festivalIntent;
-  let trade;
-  let building;
-  let contracts;
-  let ruins;
-  let underrealm;
-  let externalCamps;
-  let social;
-  let warriors;
+  let levers;
   const action = {};
 
   for (let idx = 0; idx < slots.length; idx += 1) {
@@ -607,155 +611,20 @@ function decodeCompactActionPayload(actionValues, sourcePayload) {
     const rawValue = Number(actionValues[idx]);
     const safeValue = Number.isFinite(rawValue) ? rawValue : 0;
     const value = clamp(safeValue, low, high);
-    switch (slot.kind) {
-      case ACTION_SLOT_FESTIVAL:
-        festivalIntent = value;
-        break;
-      case ACTION_SLOT_TRADE_RESERVE:
-        trade = trade || {};
-        trade.reserveRatioBias = value;
-        break;
-      case ACTION_SLOT_TRADE_CONTEST:
-        trade = trade || {};
-        trade.contestIntent = value;
-        break;
-      case ACTION_SLOT_TRADE_OPPORTUNITY:
-        trade = trade || {};
-        trade.opportunityIntent = value;
-        break;
-      case ACTION_SLOT_BUILDING_HOUSING:
-        building = building || {};
-        building.housingWeight = value;
-        break;
-      case ACTION_SLOT_BUILDING_ECONOMY:
-        building = building || {};
-        building.economyWeight = value;
-        break;
-      case ACTION_SLOT_BUILDING_DEFENSE:
-        building = building || {};
-        building.defenseWeight = value;
-        break;
-      case ACTION_SLOT_BUILDING_SPECIAL:
-        building = building || {};
-        building.specialWeight = value;
-        break;
-      case ACTION_SLOT_BUILDING_MINE:
-        building = building || {};
-        building.mineBias = value;
-        break;
-      case ACTION_SLOT_BUILDING_UPGRADE:
-        building = building || {};
-        building.upgradeBias = value;
-        break;
-      case ACTION_SLOT_CONTRACT_COMMIT:
-        contracts = contracts || {};
-        contracts.commitIntent = value;
-        break;
-      case ACTION_SLOT_RUINS_WARNING_DISPATCH:
-        ruins = ruins || {};
-        ruins.warningDispatchIntent = value;
-        break;
-      case ACTION_SLOT_RUINS_MITHRIL_REINFORCEMENT:
-        ruins = ruins || {};
-        ruins.mithrilReinforcementIntent = value;
-        break;
-      case ACTION_SLOT_UNDERREALM_SURFACE_RESERVE:
-        underrealm = underrealm || {};
-        underrealm.surfaceReserveBias = value;
-        break;
-      case ACTION_SLOT_UNDERREALM_DEPTH_ALLOCATION:
-        underrealm = underrealm || {};
-        underrealm.depthAllocationBias = value;
-        break;
-      case ACTION_SLOT_UNDERREALM_MINER_MIX:
-        underrealm = underrealm || {};
-        underrealm.minerMixBias = value;
-        break;
-      case ACTION_SLOT_UNDERREALM_HAULER_MIX:
-        underrealm = underrealm || {};
-        underrealm.haulerMixBias = value;
-        break;
-      case ACTION_SLOT_UNDERREALM_GUARD_MIX:
-        underrealm = underrealm || {};
-        underrealm.guardMixBias = value;
-        break;
-      case ACTION_SLOT_EXTERNAL_CAMPS_MILITIA:
-        externalCamps = externalCamps || {};
-        externalCamps.militiaSupportIntent = value;
-        break;
-      case ACTION_SLOT_EXTERNAL_CAMPS_RAIDER:
-        externalCamps = externalCamps || {};
-        externalCamps.raiderTributeIntent = value;
-        break;
-      case ACTION_SLOT_SOCIAL_MEDIATION:
-        social = social || {};
-        social.mediationBias = value;
-        break;
-      case ACTION_SLOT_SOCIAL_MENTORSHIP:
-        social = social || {};
-        social.mentorshipBias = value;
-        break;
-      case ACTION_SLOT_SOCIAL_ACCOUNTABILITY:
-        social = social || {};
-        social.accountabilityBias = value;
-        break;
-      case ACTION_SLOT_WARRIORS_TRAINING:
-        warriors = warriors || {};
-        warriors.trainingIntent = value;
-        break;
-      case ACTION_SLOT_WARRIORS_ROTATION:
-        warriors = warriors || {};
-        warriors.rotationIntent = value;
-        break;
-      case ACTION_SLOT_WARRIORS_TOURNAMENT_RISK:
-        warriors = warriors || {};
-        warriors.tournamentRiskIntent = value;
-        break;
-      case ACTION_SLOT_WARRIORS_CHAMPION_CHALLENGE:
-        warriors = warriors || {};
-        warriors.championChallengeIntent = value;
-        break;
-      case ACTION_SLOT_WARRIORS_RECOVERY_PRIORITY:
-        warriors = warriors || {};
-        warriors.recoveryPriorityIntent = value;
-        break;
-      case ACTION_SLOT_WEIGHT:
-      default:
-        weights = weights || {};
-        weights[slot.actionId] = value;
-        break;
+    if (slot.kind === ACTION_SLOT_LEVER) {
+      levers = levers || {};
+      levers[String(slot.actionId).slice(LEVER_ACTION_PREFIX.length)] = high > low ? (value - low) / (high - low) : 0.5;
+    } else {
+      weights = weights || {};
+      weights[slot.actionId] = value;
     }
   }
 
   if (weights && Object.keys(weights).length > 0) {
     action.weights = weights;
   }
-  if (festivalIntent !== undefined) {
-    action.festivalIntent = festivalIntent;
-  }
-  if (trade && Object.keys(trade).length > 0) {
-    action.trade = trade;
-  }
-  if (building && Object.keys(building).length > 0) {
-    action.building = building;
-  }
-  if (contracts && Object.keys(contracts).length > 0) {
-    action.contracts = contracts;
-  }
-  if (ruins && Object.keys(ruins).length > 0) {
-    action.ruins = ruins;
-  }
-  if (underrealm && Object.keys(underrealm).length > 0) {
-    action.underrealm = underrealm;
-  }
-  if (externalCamps && Object.keys(externalCamps).length > 0) {
-    action.externalCamps = externalCamps;
-  }
-  if (social && Object.keys(social).length > 0) {
-    action.social = social;
-  }
-  if (warriors && Object.keys(warriors).length > 0) {
-    action.warriors = warriors;
+  if (levers && Object.keys(levers).length > 0) {
+    action.levers = levers;
   }
 
   const ticksRaw = Number(sourcePayload && sourcePayload.ticks);
@@ -1162,6 +1031,9 @@ function resolveAiObservation(state, config) {
     clanShares: aiObservation.clanShares && typeof aiObservation.clanShares === 'object'
       ? aiObservation.clanShares
       : {},
+    strategic: aiObservation.strategic && typeof aiObservation.strategic === 'object'
+      ? aiObservation.strategic
+      : {},
   };
 }
 
@@ -1544,6 +1416,7 @@ function buildObservation(state, config, metrics) {
       heroTurnoverPressure: 0,
     },
     clanShares: aiObservation.clanShares || {},
+    strategic: aiObservation.strategic || {},
   };
 }
 
@@ -1687,32 +1560,43 @@ function buildCompactObservationVector(metrics, config) {
     warriorSurvivability: clamp(Number(warriors.survivability || 0), 0, 1),
     warriorHeroTurnoverPressure: clamp(Number(warriors.heroTurnoverPressure || 0), 0, 1),
   };
+  const strategic = aiObservation.strategic && typeof aiObservation.strategic === 'object'
+    ? aiObservation.strategic
+    : {};
+  for (const name of STRATEGIC_FEATURE_NAMES) {
+    staticValues[name] = clamp(Number(strategic[name] || 0), 0, 1);
+  }
 
-  const vector = new Array(resources.length * featureCount);
-  let cursor = 0;
-
-  for (const resource of resources) {
+  // Fill one full feature row for a resource; the observation plan picks the needed slots.
+  const buildRow = (resource) => {
     const ratio = Number(ratios[resource] ?? 1);
     const nodeRatio = Number(nodeRatios[resource] ?? 1);
     const shortage = clamp(1 - ratio, 0, 1);
     const nodeScarcity = clamp(1 - nodeRatio, 0, 1);
-    for (const spec of featureSpecs) {
+    const row = new Array(featureCount);
+    for (let index = 0; index < featureCount; index += 1) {
+      const spec = featureSpecs[index];
       if (spec.kind === FEATURE_KIND_SHORTAGE) {
-        vector[cursor] = shortage;
+        row[index] = shortage;
       } else if (spec.kind === FEATURE_KIND_NODE_SCARCITY) {
-        vector[cursor] = nodeScarcity;
+        row[index] = nodeScarcity;
       } else if (spec.kind === FEATURE_KIND_STATIC) {
-        vector[cursor] = Number(staticValues[spec.key] || 0);
+        row[index] = Number(staticValues[spec.key] || 0);
       } else if (spec.kind === FEATURE_KIND_MYTH_FLAG) {
-        vector[cursor] = clamp(Number(mythFlags[spec.key] || 0), 0, 1);
+        row[index] = clamp(Number(mythFlags[spec.key] || 0), 0, 1);
       } else if (spec.kind === FEATURE_KIND_CLAN_SHARE) {
-        vector[cursor] = clamp(Number(clanShares[spec.key] || 0), 0, 1);
+        row[index] = clamp(Number(clanShares[spec.key] || 0), 0, 1);
       } else {
-        vector[cursor] = 0;
+        row[index] = 0;
       }
-      cursor += 1;
     }
-  }
+    return row;
+  };
+
+  const plan = transportState && transportState.observationPlan
+    ? transportState.observationPlan
+    : buildObservationPlan(resources, featureSpecs.map((spec) => spec.name));
+  const vector = assembleObservationVector(plan, buildRow);
 
   return vector;
 }
@@ -1760,16 +1644,7 @@ function computeMetrics(state, config) {
   const criticalNeedsFraction = getCriticalNeedsFraction(state.dwarves, config);
   const idleAdultsFraction = getIdleAdultsFraction(state.dwarves, config);
   const populationBalance = getPopulationBalance(state, config);
-  const nodeRatio = getNodeRatio(state.nodes);
-  const resources = config.resources || {};
-  if (resources.useTerrainTiles === true) {
-    const terrainAllowed = resources.terrainAllowed || {};
-    for (const resourceId of Object.keys(terrainAllowed)) {
-      const terrainRatio = getTerrainResourceRatio(state, config, resourceId);
-      const current = nodeRatio[resourceId] !== undefined ? nodeRatio[resourceId] : 0;
-      nodeRatio[resourceId] = Math.max(current, terrainRatio);
-    }
-  }
+  const nodeRatio = getObservationNodeRatio(state, config);
   const housingStats = getHousingStats(state, config);
   const raidObservation = getRaidObservation(state, config, housingStats);
   const ruinsStats = state && state.ruins ? state.ruins.stats || {} : {};
@@ -1890,428 +1765,14 @@ function computeMetrics(state, config) {
     externalCampSkirmishes,
     festivalActive,
     festivalEligible,
+    outcomeSignals: computeOutcomeSignals(state, config),
   };
 }
 
-// Clamp one reward contribution to a symmetric absolute cap when provided.
-function clampRewardAbs(value, maxAbs) {
-  const numeric = Number(value || 0);
-  const cap = Number(maxAbs || 0);
-  if (!(cap > 0)) {
-    return numeric;
-  }
-  return clamp(numeric, -cap, cap);
-}
-
-// Build one signed delta with optional clipping.
-function getMetricDelta(current, previous, clipAbs) {
-  return clampRewardAbs(Number(current || 0) - Number(previous || 0), clipAbs);
-}
-
-// Build one improvement delta (positive when current is lower than previous).
-function getImprovementDelta(previous, current, clipAbs) {
-  return clampRewardAbs(Number(previous || 0) - Number(current || 0), clipAbs);
-}
-
-// Function: computeReward.
-function computeReward(prevMetrics, metrics, config, action) {
-  const rewardConfig = (config.ai && config.ai.reward) || {};
-  const stockpileAvgWeight = Number(rewardConfig.stockpileAvg ?? 1);
-  const stockpileMinWeight = Number(rewardConfig.stockpileMin ?? 0.5);
-  const waterStockpileWeight = Number(rewardConfig.waterStockpile ?? 0);
-  const waterLowThreshold = clamp(Number(rewardConfig.waterLowThreshold ?? 0), 0, 1);
-  const waterLowPenalty = Math.max(0, Number(rewardConfig.waterLowPenalty ?? 0));
-  const waterLowExponent = Math.max(0.1, Number(rewardConfig.waterLowExponent ?? 1));
-  const stockpilePopGate = rewardConfig.stockpilePopGate === true;
-  const survivalWeight = Number(rewardConfig.survival ?? 0);
-  const populationDeltaWeight = Number(rewardConfig.populationDelta ?? 0);
-  const populationWeight = Number(rewardConfig.populationBalance ?? 1);
-  const criticalNeedsWeight = Number(rewardConfig.criticalNeeds ?? 2);
-  const idleWeight = Number(rewardConfig.idleAdults ?? 0.2);
-  const stockpileAvgDeltaWeight = Number(rewardConfig.stockpileAvgDelta ?? 0);
-  const stockpileMinDeltaWeight = Number(rewardConfig.stockpileMinDelta ?? 0);
-  const populationBalanceDeltaWeight = Number(rewardConfig.populationBalanceDelta ?? 0);
-  const criticalNeedsDeltaWeight = Number(rewardConfig.criticalNeedsDelta ?? 0);
-  const idleAdultsDeltaWeight = Number(rewardConfig.idleAdultsDelta ?? 0);
-  const raidExposureWeight = Number(rewardConfig.raidExposure ?? 0);
-  const raidExposureEligibleWeight = Number(rewardConfig.raidExposureEligible ?? 0);
-  const raidDeathsWeight = Number(rewardConfig.raidDeaths ?? 0);
-  const raidLootWeight = Number(rewardConfig.raidLoot ?? 0);
-  const raidPrepShelterWeight = Number(rewardConfig.raidPrepShelter ?? 0);
-  const raidPrepDefenseWeight = Number(rewardConfig.raidPrepDefense ?? 0);
-  const deathWeight = Number(rewardConfig.death ?? 2);
-  const extinctionPenalty = Number(rewardConfig.extinction ?? 0);
-  const ruinsSuccessWeight = Number(rewardConfig.ruinsSuccess ?? 0);
-  const ruinsArtifactWeight = Number(rewardConfig.ruinsArtifact ?? 0);
-  const ruinsFailureWeight = Number(rewardConfig.ruinsFailure ?? 0);
-  const ruinsRoomClearWeight = Number(rewardConfig.ruinsRoomClear ?? 0);
-  const underrealmDepthDeltaWeight = Number(rewardConfig.underrealmDepthDelta ?? 0);
-  const underrealmChampionDeltaWeight = Number(rewardConfig.underrealmChampionDelta ?? 0);
-  const underrealmReadinessDeltaWeight = Number(rewardConfig.underrealmReadinessDelta ?? 0);
-  const underrealmPressureWeight = Number(rewardConfig.underrealmCombatPressure ?? 0);
-  const underrealmPressureDeltaWeight = Number(rewardConfig.underrealmPressureDelta ?? 0);
-  const mythsSeverityWeight = Number(rewardConfig.mythsSeverity ?? 0);
-  const mythsSeverityDeltaWeight = Number(rewardConfig.mythsSeverityDelta ?? 0);
-  const mythsActiveWeight = Number(rewardConfig.mythsActive ?? 0);
-  const mythsActiveDeltaWeight = Number(rewardConfig.mythsActiveDelta ?? 0);
-  const festivalActiveWeight = Number(
-    rewardConfig.festival_active ?? rewardConfig.festivalActive ?? 0,
-  );
-  const festivalStartWeight = Number(
-    rewardConfig.festival_start ?? rewardConfig.festivalStart ?? 0,
-  );
-  const festivalIntentWeight = Number(
-    rewardConfig.festival_intent ?? rewardConfig.festivalIntent ?? 0,
-  );
-  const diplomacyCompletionWeight = Number(rewardConfig.diplomacyCompletion ?? 0);
-  const diplomacyFailureWeight = Number(rewardConfig.diplomacyFailure ?? 0);
-  const diplomacyExpirationWeight = Number(rewardConfig.diplomacyExpiration ?? 0);
-  const diplomacyPressureWeight = Number(rewardConfig.diplomacyPressure ?? 0);
-  const diplomacyPressureDeltaWeight = Number(rewardConfig.diplomacyPressureDelta ?? 0);
-  const diplomacyLegitimacyDeltaWeight = Number(rewardConfig.diplomacyLegitimacyDelta ?? 0);
-  const socialCohesionWeight = Number(rewardConfig.socialCohesion ?? 0);
-  const socialCohesionDeltaWeight = Number(rewardConfig.socialCohesionDelta ?? 0);
-  const socialConflictPressureWeight = Number(rewardConfig.socialConflictPressure ?? 0);
-  const socialConflictPressureDeltaWeight = Number(rewardConfig.socialConflictPressureDelta ?? 0);
-  const socialMentorshipCoverageWeight = Number(rewardConfig.socialMentorshipCoverage ?? 0);
-  const socialMentorshipCoverageDeltaWeight = Number(rewardConfig.socialMentorshipCoverageDelta ?? 0);
-  const socialGrudgeLoadWeight = Number(rewardConfig.socialGrudgeLoad ?? 0);
-  const socialGrudgeLoadDeltaWeight = Number(rewardConfig.socialGrudgeLoadDelta ?? 0);
-  const socialIncidentRecencyWeight = Number(rewardConfig.socialIncidentRecency ?? 0);
-  const warriorEliteScoreWeight = Number(rewardConfig.warriorEliteScore ?? 0);
-  const warriorEliteScoreDeltaWeight = Number(rewardConfig.warriorEliteScoreDelta ?? 0);
-  const warriorChampionMomentumWeight = Number(rewardConfig.warriorChampionMomentum ?? 0);
-  const warriorChampionMomentumDeltaWeight = Number(rewardConfig.warriorChampionMomentumDelta ?? 0);
-  const warriorSurvivabilityWeight = Number(rewardConfig.warriorSurvivability ?? 0);
-  const warriorSurvivabilityDeltaWeight = Number(rewardConfig.warriorSurvivabilityDelta ?? 0);
-  const warriorHeroLossWeight = Number(rewardConfig.warriorHeroLoss ?? 0);
-  const warriorHeroTurnoverPressureWeight = Number(rewardConfig.warriorHeroTurnoverPressure ?? 0);
-  const warriorInjuryShareWeight = Number(rewardConfig.warriorInjuryShare ?? 0);
-  const warriorInjuryShareDeltaWeight = Number(rewardConfig.warriorInjuryShareDelta ?? 0);
-  const warriorRetiredShareWeight = Number(rewardConfig.warriorRetiredShare ?? 0);
-  const warriorRetiredShareDeltaWeight = Number(rewardConfig.warriorRetiredShareDelta ?? 0);
-  const deltaClip = Math.max(0, Number(rewardConfig.deltaClip ?? 0));
-  const eventClip = Math.max(0, Number(rewardConfig.eventClip ?? 0));
-  const totalClip = Math.max(0, Number(rewardConfig.totalClip ?? 0));
-
-  const prevPop = prevMetrics ? prevMetrics.population.total : metrics.population.total;
-  const deaths = Math.max(0, prevPop - metrics.population.total);
-  const extinct = metrics.population.total === 0 ? 1 : 0;
-  const populationDelta = metrics.population.total - prevPop;
-  const populationFactor = getPopulationFactor(metrics.population.total, config);
-  const stockpileFactor = stockpilePopGate ? populationFactor : 1;
-
-  const waterRatio = Number(metrics.stockpileRatio && metrics.stockpileRatio.water || 0);
-  const waterDeficit = waterLowThreshold > 0 && waterRatio < waterLowThreshold
-    ? Math.pow((waterLowThreshold - waterRatio) / waterLowThreshold, waterLowExponent)
-    : 0;
-  const raid = metrics.raid || {};
-  const raidExposureBase = clamp(Number(raid.exposedRatio || 0), 0, 1);
-  const raidExposurePenalty = raid.active
-    ? raidExposureBase * raidExposureWeight
-    : (raid.seasonEligible ? raidExposureBase * raidExposureEligibleWeight : 0);
-  const housingRatio = clamp(Number(metrics.housingRatio || 0), 0, 1);
-  const raidPrepGate = raid.active || raid.seasonEligible;
-  const raidPrepShelter = raidPrepGate ? housingRatio * raidPrepShelterWeight : 0;
-  const raidPrepDefense = raidPrepGate
-    ? clamp(Number(raid.defenseRatio || 0), 0, 1) * raidPrepDefenseWeight
-    : 0;
-  const raidDeaths = Math.max(
-    0,
-    Number(metrics.raidDeaths || 0) - Number(prevMetrics ? prevMetrics.raidDeaths || 0 : 0),
-  );
-  const raidDeathsPenalty = raidDeaths * raidDeathsWeight;
-  const raidLootDelta = getRaidLootDelta(prevMetrics ? prevMetrics.raidLoot : null, metrics.raidLoot);
-  const raidLootPenalty = getRaidLootRatio(raidLootDelta, config) * raidLootWeight;
-  const prevRuinsSuccesses = prevMetrics ? Number(prevMetrics.ruinsSuccesses || 0) : metrics.ruinsSuccesses;
-  const prevRuinsFailures = prevMetrics ? Number(prevMetrics.ruinsFailures || 0) : metrics.ruinsFailures;
-  const prevRuinsArtifacts = prevMetrics ? Number(prevMetrics.ruinsArtifacts || 0) : metrics.ruinsArtifacts;
-  const prevRuinsRooms = prevMetrics ? Number(prevMetrics.ruinsRoomsCleared || 0) : metrics.ruinsRoomsCleared;
-  const ruinsSuccessDelta = Math.max(0, Number(metrics.ruinsSuccesses || 0) - prevRuinsSuccesses);
-  const ruinsFailureDelta = Math.max(0, Number(metrics.ruinsFailures || 0) - prevRuinsFailures);
-  const ruinsArtifactDelta = Math.max(0, Number(metrics.ruinsArtifacts || 0) - prevRuinsArtifacts);
-  const ruinsRoomsDelta = Math.max(0, Number(metrics.ruinsRoomsCleared || 0) - prevRuinsRooms);
-  const festivalActive = Number(metrics.festivalActive || 0);
-  const prevFestivalActive = prevMetrics ? Number(prevMetrics.festivalActive || 0) : 0;
-  const festivalStarted = festivalActive > 0 && prevFestivalActive <= 0 ? 1 : 0;
-  const festivalEligible = Number(metrics.festivalEligible || 0);
-  const minWeight = Number((config.ai && config.ai.minWeight) ?? 0);
-  const maxWeight = Number((config.ai && config.ai.maxWeight) ?? 1);
-  const intentRaw = action ? Number(action.festivalIntent) : NaN;
-  let festivalIntent = 0;
-  if (Number.isFinite(intentRaw)) {
-    if (maxWeight > minWeight) {
-      festivalIntent = clamp((intentRaw - minWeight) / (maxWeight - minWeight), 0, 1);
-    } else {
-      festivalIntent = clamp(intentRaw, 0, 1);
-    }
-  }
-  const festivalIntentBonus = festivalEligible > 0 ? festivalIntent * festivalIntentWeight : 0;
-
-  const prevStockpileAvg = prevMetrics ? Number(prevMetrics.stockpileAvg || 0) : Number(metrics.stockpileAvg || 0);
-  const prevStockpileMin = prevMetrics ? Number(prevMetrics.stockpileMin || 0) : Number(metrics.stockpileMin || 0);
-  const prevPopulationBalance = prevMetrics
-    ? Number(prevMetrics.populationBalance || 0)
-    : Number(metrics.populationBalance || 0);
-  const prevCriticalNeeds = prevMetrics
-    ? Number(prevMetrics.criticalNeedsFraction || 0)
-    : Number(metrics.criticalNeedsFraction || 0);
-  const prevIdleAdults = prevMetrics
-    ? Number(prevMetrics.idleAdultsFraction || 0)
-    : Number(metrics.idleAdultsFraction || 0);
-  const prevUnderrealmDepth = prevMetrics
-    ? Number(prevMetrics.underrealmDepthProgress || 0)
-    : Number(metrics.underrealmDepthProgress || 0);
-  const prevUnderrealmChampion = prevMetrics
-    ? Number(prevMetrics.underrealmChampionProgress || 0)
-    : Number(metrics.underrealmChampionProgress || 0);
-  const prevUnderrealmReadiness = prevMetrics
-    ? Number(prevMetrics.underrealmReadinessScore || 0)
-    : Number(metrics.underrealmReadinessScore || 0);
-  const prevUnderrealmPressure = prevMetrics
-    ? Number(prevMetrics.underrealmCombatPressure || 0)
-    : Number(metrics.underrealmCombatPressure || 0);
-  const prevMythsSeverity = prevMetrics
-    ? Number(prevMetrics.mythsSeverity || 0)
-    : Number(metrics.mythsSeverity || 0);
-  const prevMythsActive = prevMetrics
-    ? Number(prevMetrics.mythsActiveRatio || 0)
-    : Number(metrics.mythsActiveRatio || 0);
-  const prevDiplomacyCompletions = prevMetrics
-    ? Number(prevMetrics.diplomacyCompletions || 0)
-    : Number(metrics.diplomacyCompletions || 0);
-  const prevDiplomacyFailures = prevMetrics
-    ? Number(prevMetrics.diplomacyFailures || 0)
-    : Number(metrics.diplomacyFailures || 0);
-  const prevDiplomacyExpirations = prevMetrics
-    ? Number(prevMetrics.diplomacyExpirations || 0)
-    : Number(metrics.diplomacyExpirations || 0);
-  const prevDiplomacyPressure = prevMetrics
-    ? Number(prevMetrics.diplomacyPressure || 0)
-    : Number(metrics.diplomacyPressure || 0);
-  const prevSchismLegitimacy = prevMetrics
-    ? Number(prevMetrics.schismLegitimacy || 0)
-    : Number(metrics.schismLegitimacy || 0);
-  const prevSocialCohesion = prevMetrics
-    ? Number(prevMetrics.socialCohesion || 0)
-    : Number(metrics.socialCohesion || 0);
-  const prevSocialConflictPressure = prevMetrics
-    ? Number(prevMetrics.socialConflictPressure || 0)
-    : Number(metrics.socialConflictPressure || 0);
-  const prevSocialMentorshipCoverage = prevMetrics
-    ? Number(prevMetrics.socialMentorshipCoverage || 0)
-    : Number(metrics.socialMentorshipCoverage || 0);
-  const prevSocialGrudgeLoad = prevMetrics
-    ? Number(prevMetrics.socialGrudgeLoad || 0)
-    : Number(metrics.socialGrudgeLoad || 0);
-  const prevWarriorEliteScore = prevMetrics
-    ? Number(prevMetrics.warriorEliteScore || 0)
-    : Number(metrics.warriorEliteScore || 0);
-  const prevWarriorChampionMomentum = prevMetrics
-    ? Number(prevMetrics.warriorChampionMomentum || 0)
-    : Number(metrics.warriorChampionMomentum || 0);
-  const prevWarriorSurvivability = prevMetrics
-    ? Number(prevMetrics.warriorSurvivability || 0)
-    : Number(metrics.warriorSurvivability || 0);
-  const prevWarriorInjuryShare = prevMetrics
-    ? Number(prevMetrics.warriorInjuryShare || 0)
-    : Number(metrics.warriorInjuryShare || 0);
-  const prevWarriorRetiredShare = prevMetrics
-    ? Number(prevMetrics.warriorRetiredShare || 0)
-    : Number(metrics.warriorRetiredShare || 0);
-  const prevWarriorHeroTurnovers = prevMetrics
-    ? Number(prevMetrics.warriorHeroTurnovers || 0)
-    : Number(metrics.warriorHeroTurnovers || 0);
-
-  const stockpileAvgDelta = getMetricDelta(metrics.stockpileAvg, prevStockpileAvg, deltaClip);
-  const stockpileMinDelta = getMetricDelta(metrics.stockpileMin, prevStockpileMin, deltaClip);
-  const populationBalanceDelta = getMetricDelta(
-    metrics.populationBalance,
-    prevPopulationBalance,
-    deltaClip,
-  );
-  const criticalNeedsDelta = getImprovementDelta(
-    prevCriticalNeeds,
-    metrics.criticalNeedsFraction,
-    deltaClip,
-  );
-  const idleAdultsDelta = getImprovementDelta(
-    prevIdleAdults,
-    metrics.idleAdultsFraction,
-    deltaClip,
-  );
-  const underrealmDepthDelta = Math.max(
-    0,
-    getMetricDelta(metrics.underrealmDepthProgress, prevUnderrealmDepth, deltaClip),
-  );
-  const underrealmChampionDelta = Math.max(
-    0,
-    getMetricDelta(metrics.underrealmChampionProgress, prevUnderrealmChampion, deltaClip),
-  );
-  const underrealmReadinessDelta = getMetricDelta(
-    metrics.underrealmReadinessScore,
-    prevUnderrealmReadiness,
-    deltaClip,
-  );
-  const underrealmPressureDelta = getImprovementDelta(
-    prevUnderrealmPressure,
-    metrics.underrealmCombatPressure,
-    deltaClip,
-  );
-  const mythsSeverityDelta = getImprovementDelta(
-    prevMythsSeverity,
-    metrics.mythsSeverity,
-    deltaClip,
-  );
-  const mythsActiveDelta = getImprovementDelta(
-    prevMythsActive,
-    metrics.mythsActiveRatio,
-    deltaClip,
-  );
-  const diplomacyCompletionDelta = Math.max(
-    0,
-    Number(metrics.diplomacyCompletions || 0) - prevDiplomacyCompletions,
-  );
-  const diplomacyFailureDelta = Math.max(
-    0,
-    Number(metrics.diplomacyFailures || 0) - prevDiplomacyFailures,
-  );
-  const diplomacyExpirationDelta = Math.max(
-    0,
-    Number(metrics.diplomacyExpirations || 0) - prevDiplomacyExpirations,
-  );
-  const diplomacyPressureDelta = getImprovementDelta(
-    prevDiplomacyPressure,
-    metrics.diplomacyPressure,
-    deltaClip,
-  );
-  const diplomacyLegitimacyDelta = getMetricDelta(
-    metrics.schismLegitimacy,
-    prevSchismLegitimacy,
-    deltaClip,
-  );
-  const socialCohesionDelta = getMetricDelta(
-    metrics.socialCohesion,
-    prevSocialCohesion,
-    deltaClip,
-  );
-  const socialConflictPressureDelta = getImprovementDelta(
-    prevSocialConflictPressure,
-    metrics.socialConflictPressure,
-    deltaClip,
-  );
-  const socialMentorshipCoverageDelta = getMetricDelta(
-    metrics.socialMentorshipCoverage,
-    prevSocialMentorshipCoverage,
-    deltaClip,
-  );
-  const socialGrudgeLoadDelta = getImprovementDelta(
-    prevSocialGrudgeLoad,
-    metrics.socialGrudgeLoad,
-    deltaClip,
-  );
-  const warriorEliteScoreDelta = getMetricDelta(
-    metrics.warriorEliteScore,
-    prevWarriorEliteScore,
-    deltaClip,
-  );
-  const warriorChampionMomentumDelta = getMetricDelta(
-    metrics.warriorChampionMomentum,
-    prevWarriorChampionMomentum,
-    deltaClip,
-  );
-  const warriorSurvivabilityDelta = getMetricDelta(
-    metrics.warriorSurvivability,
-    prevWarriorSurvivability,
-    deltaClip,
-  );
-  const warriorInjuryShareDelta = getImprovementDelta(
-    prevWarriorInjuryShare,
-    metrics.warriorInjuryShare,
-    deltaClip,
-  );
-  const warriorRetiredShareDelta = getImprovementDelta(
-    prevWarriorRetiredShare,
-    metrics.warriorRetiredShare,
-    deltaClip,
-  );
-  const warriorHeroLossDelta = Math.max(
-    0,
-    Number(metrics.warriorHeroTurnovers || 0) - prevWarriorHeroTurnovers,
-  );
-
-  const coreReward = (((metrics.stockpileAvg * stockpileAvgWeight)
-    + (metrics.stockpileMin * stockpileMinWeight)
-    + (waterRatio * waterStockpileWeight)) * stockpileFactor)
-    + (populationFactor * survivalWeight)
-    + (populationDelta * populationDeltaWeight)
-    + (metrics.populationBalance * populationWeight)
-    - (metrics.criticalNeedsFraction * criticalNeedsWeight)
-    - (metrics.idleAdultsFraction * idleWeight)
-    - (waterDeficit * waterLowPenalty * stockpileFactor)
-    + (stockpileAvgDelta * stockpileAvgDeltaWeight)
-    + (stockpileMinDelta * stockpileMinDeltaWeight)
-    + (populationBalanceDelta * populationBalanceDeltaWeight)
-    + (criticalNeedsDelta * criticalNeedsDeltaWeight)
-    + (idleAdultsDelta * idleAdultsDeltaWeight);
-
-  const progressionReward = (underrealmDepthDelta * underrealmDepthDeltaWeight)
-    + (underrealmChampionDelta * underrealmChampionDeltaWeight)
-    + (underrealmReadinessDelta * underrealmReadinessDeltaWeight)
-    + (underrealmPressureDelta * underrealmPressureDeltaWeight)
-    - (Number(metrics.underrealmCombatPressure || 0) * underrealmPressureWeight)
-    + (mythsSeverityDelta * mythsSeverityDeltaWeight)
-    + (mythsActiveDelta * mythsActiveDeltaWeight)
-    - (Number(metrics.mythsSeverity || 0) * mythsSeverityWeight)
-    - (Number(metrics.mythsActiveRatio || 0) * mythsActiveWeight)
-    + (diplomacyCompletionDelta * diplomacyCompletionWeight)
-    - (diplomacyFailureDelta * diplomacyFailureWeight)
-    - (diplomacyExpirationDelta * diplomacyExpirationWeight)
-    + (diplomacyPressureDelta * diplomacyPressureDeltaWeight)
-    + (diplomacyLegitimacyDelta * diplomacyLegitimacyDeltaWeight)
-    - (Number(metrics.diplomacyPressure || 0) * diplomacyPressureWeight)
-    + (Number(metrics.socialCohesion || 0) * socialCohesionWeight)
-    + (socialCohesionDelta * socialCohesionDeltaWeight)
-    + (Number(metrics.socialMentorshipCoverage || 0) * socialMentorshipCoverageWeight)
-    + (socialMentorshipCoverageDelta * socialMentorshipCoverageDeltaWeight)
-    + (socialConflictPressureDelta * socialConflictPressureDeltaWeight)
-    + (socialGrudgeLoadDelta * socialGrudgeLoadDeltaWeight)
-    - (Number(metrics.socialConflictPressure || 0) * socialConflictPressureWeight)
-    - (Number(metrics.socialGrudgeLoad || 0) * socialGrudgeLoadWeight)
-    - (Number(metrics.socialIncidentRecency || 0) * socialIncidentRecencyWeight)
-    + (Number(metrics.warriorEliteScore || 0) * warriorEliteScoreWeight)
-    + (warriorEliteScoreDelta * warriorEliteScoreDeltaWeight)
-    + (Number(metrics.warriorChampionMomentum || 0) * warriorChampionMomentumWeight)
-    + (warriorChampionMomentumDelta * warriorChampionMomentumDeltaWeight)
-    + (Number(metrics.warriorSurvivability || 0) * warriorSurvivabilityWeight)
-    + (warriorSurvivabilityDelta * warriorSurvivabilityDeltaWeight)
-    + (warriorInjuryShareDelta * warriorInjuryShareDeltaWeight)
-    + (warriorRetiredShareDelta * warriorRetiredShareDeltaWeight)
-    - (Number(metrics.warriorInjuryShare || 0) * warriorInjuryShareWeight)
-    - (Number(metrics.warriorRetiredShare || 0) * warriorRetiredShareWeight)
-    - (Number(metrics.warriorHeroTurnoverPressure || 0) * warriorHeroTurnoverPressureWeight)
-    - (warriorHeroLossDelta * warriorHeroLossWeight);
-
-  const eventRewardRaw = raidPrepShelter
-    + raidPrepDefense
-    + (ruinsSuccessDelta * ruinsSuccessWeight)
-    + (ruinsArtifactDelta * ruinsArtifactWeight)
-    + (ruinsRoomsDelta * ruinsRoomClearWeight)
-    + (festivalActive * festivalActiveWeight)
-    + (festivalStarted * festivalStartWeight)
-    + festivalIntentBonus
-    + progressionReward
-    - raidExposurePenalty
-    - raidDeathsPenalty
-    - raidLootPenalty
-    - (ruinsFailureDelta * ruinsFailureWeight);
-  const eventReward = clampRewardAbs(eventRewardRaw, eventClip);
-
-  const rewardRaw = coreReward
-    + eventReward
-    - (deaths * deathWeight)
-    - (extinct * extinctionPenalty);
-  return clampRewardAbs(rewardRaw, totalClip);
+// Reward for one decision step: the compact outcome reward (src/ai/outcome_reward.js).
+function computeReward(prevMetrics, metrics, config) {
+  const previous = prevMetrics && prevMetrics.outcomeSignals ? prevMetrics.outcomeSignals : metrics.outcomeSignals;
+  return computeOutcomeReward(previous, metrics.outcomeSignals, config).total;
 }
 
 // Function: getPopulationFactor.
@@ -2324,124 +1785,22 @@ function getPopulationFactor(population, config) {
   return population > 0 ? 1 : 0;
 }
 
-// Function: getDoneStatus.
-function getDoneStatus(state, config, metrics) {
+// Episode end: extinction (terminal) or the episode tick limit (a time limit, bootstrapped by the
+// trainer). There is no early stop for settled colonies (stable termination was removed in T4).
+function getDoneStatus(state, config) {
   const aiConfig = config.ai || {};
   const maxTicks = Number(aiConfig.maxTicks || 0);
   const simMaxTicks = Number(config.simulation && config.simulation.maxTicks || 0);
-  const limit = maxTicks > 0 ? maxTicks : simMaxTicks;
+  const limit = Math.max(maxTicks > 0 ? maxTicks : simMaxTicks, Number(state.episodeTickLimit || 0));
   if (state.dwarves.length === 0) {
     return { done: true, reason: 'extinction' };
   }
-  if (limit > 0 && state.tick >= limit) {
+  const startTick = Number(state.episodeStartTick || 0);
+  if (limit > 0 && state.tick - startTick >= limit) {
     return { done: true, reason: 'maxTicks' };
   }
 
-  const termination = aiConfig.termination || {};
-  if (termination.enabled === true) {
-    const safeMetrics = metrics || computeMetrics(state, config);
-    if (shouldTerminateStable(state, safeMetrics, termination)) {
-      return { done: true, reason: 'stable' };
-    }
-  }
-
   return { done: false, reason: null };
-}
-
-// Function: shouldTerminateStable.
-function shouldTerminateStable(state, metrics, termination) {
-  if (!metrics) {
-    return false;
-  }
-  const minTicks = Math.max(0, Number(termination.minTicks ?? 0));
-  const stableTicksTarget = Math.max(1, Number(termination.stableTicks ?? 0));
-  const minStockpileAvg = clamp(Number(termination.minStockpileAvg ?? 0), 0, 1);
-  const minStockpileMin = clamp(Number(termination.minStockpileMin ?? 0), 0, 1);
-  const maxCriticalNeeds = clamp(Number(termination.maxCriticalNeeds ?? 1), 0, 1);
-  const maxIdleAdults = clamp(Number(termination.maxIdleAdults ?? 1), 0, 1);
-  const minPopulationBalance = clamp(Number(termination.minPopulationBalance ?? 0), 0, 1);
-  const maxUnderrealmCombatPressure = clamp(
-    Number(termination.maxUnderrealmCombatPressure ?? 1),
-    0,
-    1,
-  );
-  const maxMythsSeverity = clamp(Number(termination.maxMythsSeverity ?? 1), 0, 1);
-  const allowDuringRaid = termination.allowDuringRaid === true;
-  const stockpileEps = Math.max(0, Number(termination.stockpileEps ?? 0.01));
-  const resourceEps = Math.max(0, Number(termination.resourceEps ?? stockpileEps));
-  const progressEps = Math.max(0, Number(termination.progressEps ?? stockpileEps));
-
-  const populationTotal = metrics.population && Number(metrics.population.total || 0);
-  const raidActive = Boolean(metrics.raid && metrics.raid.active);
-  const healthy = populationTotal > 0
-    && Number(metrics.stockpileAvg || 0) >= minStockpileAvg
-    && Number(metrics.stockpileMin || 0) >= minStockpileMin
-    && Number(metrics.criticalNeedsFraction || 0) <= maxCriticalNeeds
-    && Number(metrics.idleAdultsFraction || 0) <= maxIdleAdults
-    && Number(metrics.populationBalance || 0) >= minPopulationBalance
-    && Number(metrics.underrealmCombatPressure || 0) <= maxUnderrealmCombatPressure
-    && Number(metrics.mythsSeverity || 0) <= maxMythsSeverity
-    && (allowDuringRaid || !raidActive);
-
-  const tracker = state.termination || {};
-  const lastTick = Number.isFinite(tracker.lastTick) ? tracker.lastTick : state.tick;
-  const deltaTicks = Math.max(0, state.tick - lastTick);
-  const prevAvg = Number(tracker.stockpileAvg);
-  const avg = Number(metrics.stockpileAvg || 0);
-  const avgDelta = Number.isFinite(prevAvg) ? Math.abs(avg - prevAvg) : 0;
-  const scaledEps = stockpileEps <= 0 ? Infinity : stockpileEps * Math.max(1, deltaTicks);
-  const stableDelta = avgDelta <= scaledEps;
-  const ratios = metrics.stockpileRatio || {};
-  const prevRatios = tracker.stockpileRatios || {};
-  const resourceList = Array.isArray(termination.resources) && termination.resources.length > 0
-    ? termination.resources
-    : Object.keys(ratios);
-  let maxResourceDelta = 0;
-  const nextRatios = {};
-  for (const resource of resourceList) {
-    const current = Number(ratios[resource] ?? 0);
-    const prev = Number(prevRatios[resource]);
-    const delta = Number.isFinite(prev) ? Math.abs(current - prev) : 0;
-    if (delta > maxResourceDelta) {
-      maxResourceDelta = delta;
-    }
-    nextRatios[resource] = current;
-  }
-  const scaledResourceEps = resourceEps <= 0 ? Infinity : resourceEps * Math.max(1, deltaTicks);
-  const stableResources = maxResourceDelta <= scaledResourceEps;
-  const progressScore = clamp(
-    (Number(metrics.populationBalance || 0) * 0.4)
-      + (Number(metrics.underrealmDepthProgress || 0) * 0.3)
-      + (Number(metrics.underrealmChampionProgress || 0) * 0.2)
-      + (Number(metrics.underrealmReadinessScore || 0) * 0.1),
-    0,
-    1,
-  );
-  const prevProgressScore = Number(tracker.progressScore);
-  const progressDelta = Number.isFinite(prevProgressScore)
-    ? Math.abs(progressScore - prevProgressScore)
-    : 0;
-  const scaledProgressEps = progressEps <= 0 ? Infinity : progressEps * Math.max(1, deltaTicks);
-  const stableProgress = progressDelta <= scaledProgressEps;
-
-  let stableTicks = Number(tracker.stableTicks || 0);
-  if (state.tick < minTicks) {
-    stableTicks = 0;
-  } else if (healthy && stableDelta && stableResources && stableProgress) {
-    stableTicks += deltaTicks > 0 ? deltaTicks : 1;
-  } else {
-    stableTicks = 0;
-  }
-
-  state.termination = {
-    lastTick: state.tick,
-    stockpileAvg: avg,
-    stockpileRatios: nextRatios,
-    progressScore,
-    stableTicks,
-  };
-
-  return state.tick >= minTicks && stableTicksTarget > 0 && stableTicks >= stableTicksTarget;
 }
 
 // Function: countLifeStages.
@@ -2517,27 +1876,6 @@ function getPopulationBalance(state, config) {
   return clamp(ratio, 0, 1);
 }
 
-// Function: getNodeRatio.
-function getNodeRatio(nodes) {
-  const totals = {};
-  const counts = {};
-
-  for (const node of nodes) {
-    const capacity = Math.max(0, Number(node.capacity || 0));
-    const remaining = Math.max(0, Number(node.remaining || 0));
-    totals[node.id] = (totals[node.id] || 0) + remaining;
-    counts[node.id] = (counts[node.id] || 0) + capacity;
-  }
-
-  const ratios = {};
-  for (const [resource, totalCapacity] of Object.entries(counts)) {
-    const totalRemaining = totals[resource] || 0;
-    ratios[resource] = totalCapacity > 0 ? clamp(totalRemaining / totalCapacity, 0, 1) : 0;
-  }
-
-  return ratios;
-}
-
 // Function: buildScenarioConfig.
 function buildScenarioConfig(base, options) {
   const aiConfig = base.ai || {};
@@ -2549,12 +1887,12 @@ function buildScenarioConfig(base, options) {
   const evalOverrides = isPlainObject(training.evalOverrides)
     ? training.evalOverrides
     : null;
-  const scenarios = Array.isArray(training.scenarios) ? training.scenarios : [];
+  const scenarios = Array.isArray(base.scenarios) ? base.scenarios : [];
   const trainingFlag = options.training !== undefined ? options.training : true;
   const evalFlag = options.eval === true;
-  const enabled = training.enabled !== false && trainingFlag !== false;
-  const requestedDifficulty = options.difficulty !== undefined ? options.difficulty : training.difficultyStart;
-  const difficulty = clamp(Number(requestedDifficulty ?? 0), 0, 1);
+  const enabled = trainingFlag !== false;
+  // Every training and evaluation client sends its difficulty; without one the game plays at full difficulty.
+  const difficulty = clamp(Number(options.difficulty ?? 1), 0, 1);
   const requestedScenario = typeof options.scenario === 'string' ? options.scenario : null;
   const scenarioDef = requestedScenario
     ? scenarios.find((entry) => entry && entry.name === requestedScenario) || null

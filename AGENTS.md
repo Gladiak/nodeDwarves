@@ -16,28 +16,34 @@ This file defines how to implement new features in a consistent, stable way.
 - Validate every substantial change with dedicated short-run and long-run checks, and include explicit model non-regression tests before considering the change complete.
 - Prefer reliability over speed: there is no rush to finish runs quickly when quality evidence is still missing.
 - When implementation details are unclear, ask for clarifications before coding changes.
-- Always update README.md and MANUAL.md after new implementations or tweaks, if needed.
-- README.md is a general product feature overview; avoid deep implementation details, formulas, and low-level file-by-file behavior.
-- README.md tone: technical but playful (nerd-friendly). Use emojis.
-- MANUAL.md is a concise user and operator guide. Keep commands and practical behavior; omit completed implementation plans, historical acceptance reports, formulas and low-level module walkthroughs.
-- Keep MANUAL.md section order stable for discoverability: Scope, Operations, Mental model, Tick flow, Runtime, State generation, Simulation systems, Rendering, AI/training, Configuration, Role guide, Deep dives, Project layout.
-- Always keep project structure documentation up to date: update AGENTS.md, README.md (Project layout), and MANUAL.md (Project layout cheatsheet) whenever files or folders are added, renamed, moved, or removed.
-- Keep README and MANUAL current and concise. Do not recreate the removed docs directory or completed implementation reports unless explicitly requested.
+- The repository keeps exactly three Markdown files: `README.md` (product overview, quick start,
+  controls, essential commands; technical but playful, with emojis), `AGENTS.md` (these rules) and
+  `STRATEGY.md` (state of the art, evidence, measurement protocol, step plan and decision log).
+  Do not add other Markdown files, manuals, workbooks or completion reports; scripts write JSON reports.
+- Every simulation, reward, action/observation or training-recipe change is measured with the
+  `STRATEGY.md` protocol and recorded there (evidence row + decision log) in the same change set.
+- Update `README.md` only for player-facing or command changes; keep formulas and numbers in `STRATEGY.md`.
+- Keep the project structure below, README's Project layout and the files on disk aligned whenever
+  files or folders are added, renamed, moved or removed.
 - Always write documentation in English.
+- Commits and git commands carry no AI attribution: no `Co-Authored-By` trailer, "generated with" note or tool
+  reference in commit messages, tags or PR texts; the author is the repository owner.
+- Reports to the user: every technical analysis or step report (experiment results, verdicts, measurements,
+  changes made) ends with a short plain-language summary (a few sentences, no jargon, in the user's
+  language) that says what happened, what it means and what comes next.
 
 ## Project structure
 
 - Keep this section always aligned with the real repository layout.
 - `app.js`: entrypoint and main loop.
 - `config.json`: single source of truth for tunables.
-- `README.md`: product overview, quick start and controls.
-- `MANUAL.md`: concise user/operator guide.
+- `README.md`: product overview, quick start, controls and essential commands.
 - `AGENTS.md`: contributor and agent guidelines.
-- `.github/workflows/quality_gates.yml`: CI automation for extended/weekly training quality gates and artifact upload.
-- `scripts/assemble_quality_artifacts.js`: content-fingerprinted CI evidence assembly with commit/run provenance, stale-report exclusion and explicit missing-phase status.
+- `STRATEGY.md`: state of the art, evidence, measurement protocol, step plan and decision log.
 - `scripts/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
-- `scripts/test_operational_closure_contracts.js`: deterministic CI freshness, failed/skipped-phase, retained-claim, source/bounds and RNG-purity contracts (`npm run test:operational-closure`; included in `npm test`).
-- `scripts/test_legend_panel.js`: complete surface/deep symbol visibility, responsive pagination, color bounds and real arrow-dispatch contracts (`npm run test:legend`; included in `npm test`).
+- `scripts/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
+- `scripts/test_legend_panel.js`: complete surface/deep symbol visibility, responsive pagination, color bounds and real arrow-dispatch contracts (included in `npm test`).
+- `scripts/test_telemetry_report_contracts.js`: Colony Report bounded pages, read-only/no-RNG rendering, verdict rules, config thresholds, history bounds and lossless wrapping (included in `npm test`).
 - `src/config.js`: config loader.
 - `src/game_session.js`: scenario resolution, interactive session creation and resumable AI/tick cadence.
 - `src/session_random.js`: serializable scoped gameplay PRNG, isolated from exports, training and benchmarks.
@@ -47,11 +53,15 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test_save_contracts.js`: lossless graph, resume, recovery, presentation, menu and AI isolation contracts.
 - `scripts/validate_save_continuity.js`: milestone-only short/long deterministic uninterrupted-versus-resumed validation.
 - `scripts/test_scenario_contracts.js`: curated scenario, filtered test-template reuse, precedence, save pinning and standard-game/PPO isolation contracts.
-- `scripts/validate_scenarios.js`: milestone-only two-seed catalog validation, long pressure runs, checkpoint restoration and canonical-policy compatibility.
-- `debug/scenario_validation_latest.json`: latest operational scenario-catalog validation with per-case population, economy, raids and progress.
+- `scripts/validate_scenarios.js`: milestone-only two-seed catalog validation, long pressure runs, checkpoint restoration and policy compatibility (promoted policy, or the test fixture while none is promoted).
+- `debug/scenario_validation_latest.json` (written by `scripts/validate_scenarios.js`): latest scenario-catalog validation.
 - `saves/`: git-ignored per-colony checkpoints and previous valid backups.
+- `models/`: the promoted policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` or `npm run ai:train`; since 2026-11-30 the long-horizon policy `g4_v2/hcont_r2`, promoted by the baseline path (E78; the old-game champion c08 is archived in `history/` and stays as the fixed reference), `history/` (git-ignored archive of previous champions for `npm run ai:rollback`), `reference/` (tracked fixed reference models for direct comparison across game versions: `c08_old_game/`, the champion of the stock-driven game, with `reference.json`) and `registry.jsonl`, the append-only candidate registry (one JSON line per verdict, tracked in git).
+- `.cache/snapshot_bank/`: git-ignored snapshot banks keyed by game config, bank shape and start policy (built by `scripts/train_recipe.js`).
+- `.cache/scorecard/`: git-ignored scorecard results per (simulation sources, config, horizon, player content), written by `scripts/scorecard.js`.
 - `src/simulation/`: simulation systems split by theme.
 - `src/simulation/index.js`: simulation orchestrator.
+- `src/simulation/tick_config_cache.js`: per-tick, deep-frozen memo for pure config normalizers (warriors, landmarks, temple stages) and the tick-scope flag that lets the Story Director skip re-repairing an already normalized story; active only inside `stepState`.
 - `src/simulation/narrative_contract.js`: strict schema-v1 validator and deterministic event identity helpers used by narrative contract gates and the runtime event core.
 - `src/simulation/narrative_normalizer.js`: bounded structured-event draft normalization, config-driven importance resolution, and deterministic optional-payload reduction.
 - `src/simulation/story_director.js`: bounded per-cycle Story Director state, deterministic event scoring/focus selection, cooldown/escalation budgets, reason traces, serialization repair, and hard-cap enforcement.
@@ -75,6 +85,30 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/simulation/underrealm.js`: underrealm crew assignment, deep economy, exploration unlocks, and hostile deep raids.
 - `src/simulation/world_events.js`: world event lifecycle, timed opportunities, and temporary world modifiers.
 - `src/simulation/external_camps.js`: long-lived external faction camps with trade, militia support, and raider pressure.
+- `src/simulation/random_streams.js`: per-subsystem random streams (STRATEGY.md G1 V0a): each system of a tick draws from its own stream reseeded from (game seed, system, tick), only the seed is saved; `simulation.randomStreams.enabled` (off = Math.random untouched).
+- `src/simulation/map_layers.js`: game v2 map layers (STRATEGY.md G1 V0d): flat typed arrays in `state.mapLayers` (elevation, water distance, and the fertility, irrigation, forest, herd-route and pasture layers of later components), rebuilt when the terrain changes; `getYear`; `simulation.mapLayers.enabled`.
+- `src/simulation/v2_tasks.js`: game v2 task framework (STRATEGY.md G1): systems register providers whose work (sowing, harvesting, tilling, herding, ...) becomes visible dwarf jobs of type `task`; `assignV2Tasks` (nearest idle dwarf, priority order) and `processTaskJob` (walk, work, complete).
+- `src/simulation/agriculture.js`: game v2 farming (STRATEGY.md G1 V1): fields on fertile/plain land planned from the yearly need and tilled as tasks, spring sowing, weather-driven growth, autumn harvest into the `harvestYield` ledger quantity, fertility and fallow on the map layers, rain-fed share plus irrigation; `agriculture.enabled` (needs `simulation.mapLayers`).
+- `src/simulation/canals.js`: game v2 irrigation canals (STRATEGY.md G1 V2): projects planned outwards from water or a canal tip towards the dry fertile ground they would irrigate most, dug tile by tile as `dig` tasks, irrigation through agriculture `refreshIrrigation`, yearly wear and `repair` tasks; `canals.enabled`.
+- `src/simulation/herding.js`: game v2 herding (STRATEGY.md G1 V3): farms with herds grazing the pasture-capacity layer (logistic growth, overgrazing and recovery), produce brought in by `tend` tasks, summer hill pastures driven `up` and `down`, winter losses for herds left up; planner for a share of the food need; `herding.enabled`.
+- `src/simulation/hunting.js`: game v2 hunting (STRATEGY.md G1 V4): least-cost migration routes across the map with a regrowing wild stock, seasonal route herds, lodges next to routes whose hunters wait for approaching herds and take up to the hunting-intensity share (`hunting.intensity` lever path), experience-reduced death risk; the old free-roaming hunts are off; `hunting.enabled`.
+- `src/simulation/preservation.js`: game v2 food preservation (STRATEGY.md G1 V5): fresh-food and provisions spoilage, granaries, `preserve` tasks up to the winter reserve target (`preservation.reserveYears` lever path); provisions eaten after fresh food; `preservation.enabled`.
+- `src/simulation/food_trade.js`: game v2 rare and costly food trade (STRATEGY.md G1 V13) for merchants and trade camps; `trade.rareFood.enabled`.
+- `src/simulation/climate.js`: game v2 climate years (STRATEGY.md G1 V6): seeded AR(1) yearly index with droughts and harsh winters, drawn a year ahead for the elders' omen; scales harvests, herds and wild regrowth; `climate.enabled`.
+- `src/simulation/health.js`: game v2 health and disease (STRATEGY.md G1 V7): per-dwarf health from hunger, thirst and cold, seasonal outbreaks from crowding, sanitation deficit and hunger, spread among housemates, sick dwarves off work, `disease` deaths (avoidable), immunity, latrines planned from the `health.investment` lever path; `health.enabled`.
+- `src/simulation/demography.js`: game v2 demography (STRATEGY.md G1 V8): age-stage need shares and work pace, stage-weighted need population, birth prosperity from land food capacity (fields, free farmable land, herds, sustainable hunting) and stores, family-policy shift lever path; `demography.enabled`.
+- `src/simulation/castes.js`: game v2 castes and experience (STRATEGY.md G1 V9): lifelong castes assigned at coming of age from quotas (`castes.*` lever paths) with inheritance, caste-restricted v2 tasks and job pools (jobs.js), delvers below ground, guards on expeditions, the food levy, experience per line of work (named `experience` factor) with elder mentors; `castes.enabled`.
+- `src/simulation/knowledge.js`: game v2 knowledge and techniques (STRATEGY.md G1 V10): practice points from work and research by scholars (`knowledge.research` lever path, scholars leave other work), techniques unlocked by line cost, capped named factors read by agriculture, canals, preservation, herding, hunting, health and v2 tasks; `knowledge.enabled`.
+- `src/simulation/outposts.js`: game v2 expansion (STRATEGY.md G1 V11): outposts founded by decision when land capacity runs short (`outposts.expansion` lever path), best fertile valley far from settlements, outpost hall built as a task, then `villages.foundVillage`; automatic threshold villages off; `outposts.enabled`.
+- `src/simulation/ecology.js`: game v2 forest ecology (STRATEGY.md G1 V12): forest-density layer, logging floor from the `ecology.logging` lever path, seasonal regrowth, cleared land farmable, herd-route habitat factor, and logging camps (the v2 sawmills) placed by the forest that fell the trees around them and move on when it is spent; `ecology.enabled`.
+- `src/simulation/work_plan.js`: game v2 work plan (STRATEGY.md G1, E69): with `workPlan.enabled` and castes it replaces the old job assignment: one hunger signal (caste levy), houses first, then v2 construction, mine/logging/brewery work in shifts, brewing and surplus builds only when food and water are safe, peacetime guards gather materials.
+- `src/simulation/council_levers.js`: game v2 council (STRATEGY.md G1): rule-based values for the v3 lever heads no policy sets, from the observation v3 signals, every steward decision; `ai.steward.levers.enabled`.
+- `src/simulation/water_works.js`: game v2 water works (STRATEGY.md G1): wells planned from water capacity (demography `potentialWaterPerTick`), dug as tasks near the village core, each tapping a water node; `waterWorks.enabled`.
+- `src/simulation/production_ledger.js`: production ledger (STRATEGY.md G0): per-tick books of food, water, beer and meal by source and use, one-year supply average and food/drink sufficiency (supply / need), read-only, in `state.production` and the Colony Report.
+- `src/simulation/modifier_ledger.js`: named, bounded multiplier stacks for gather yield, need decay, birth chance and raid chance (STRATEGY.md R3), with the latest breakdown in `state.modifierLedger` for the Colony Report.
+- `src/simulation/levers.js`: strategic levers of action space v2 (STRATEGY.md S4b): `lever_<name>` heads map u in [0, 1] to low/default/high settings read at their config paths, or open council-restrained groups.
+- `src/simulation/world_profile.js`: per-game world character (STRATEGY.md S3d) drawn from `variety.ranges` with a private PRNG seeded by the map seed; enters the ledger as the `world` factor.
+- `src/simulation/steward.js`: Colony Council posture (STRATEGY.md S2): fills the action groups no policy provides, restrained/cautious governor groups from `ai.steward`, RNG-free, `council.posture_changed` decrees.
 - `src/simulation/schism.js`: run-scale social schism arc (pressure/legitimacy, doctrine shifts, ritual windows, decrees, climax lifecycle, and committed structured-event integration).
 - `src/simulation/social_drama.js`: social-drama runtime for friendship/rivalry/mentorship/grudge inference and aggregate social pressure/cohesion metrics.
 - `src/simulation/temple.js`: Temple of Ancestors stages, site selection, bonuses, and prestige.
@@ -93,16 +127,17 @@ This file defines how to implement new features in a consistent, stable way.
   direction cues for the active Story Director focus.
 - `src/render/epic_conflicts.js`: read-only active nemesis-front and siege-damage map overlays.
 - `src/render/landmarks.js`: read-only evolving landmark footprints and compact district-state overlays.
-- `src/render/world_legacy.js`: read-only rendering of remapped persistent-world legacy sites.
+- `src/render/living_map.js`: game v2 living map (STRATEGY.md G1 V14): field-stage glyphs, farm livestock, thinned and cleared forest, v2 legend entries, overlays (legacy echoes, landmark districts) only with key `o`; `display.livingMap.enabled`.
 - `src/render/map_inset_panel.js`: carved top-right in-map operations snapshot panel (tick/year/cycle, population age split, underrealm unlock info, keyboard hints).
 - `src/render/warrior_panel.js`: Warrior League analytics modal overlay (champion lineage, top-5 fighters, marks/legacy summary).
 - `src/render/event_log_panel.js`: Event Log modal overlay with scrollable real-time events,
   all/drama filters, importance badges, and compact actor/place/saga context.
-- `src/telemetry/`: telemetry section and Data Center panel builders.
+- `src/telemetry/`: telemetry section and Colony Report panel builders.
 - `src/telemetry/telemetry.js`: telemetry section builders and formatting helpers.
 - `src/telemetry/refinement.js`: opt-in read-only headless economy/social/saga/movement/legacy counters and bounded travel histograms, isolated from saves, gameplay RNG, and PPO.
 - `src/telemetry/story_director.js`: read-only Story Director telemetry rows plus deterministic headless counter tracking and report summaries.
-- `src/telemetry/telemetry_panel.js`: in-game telemetry reference overlay panel (section and metric explanations).
+- `src/telemetry/colony_report.js`: read-only plain-language colony report (GOOD/WATCH/BAD rows with explanations, attention list, config-driven thresholds, yearly trends).
+- `src/telemetry/telemetry_panel.js`: in-game Colony Report overlay ([h]): Status, Economy, People, Frontier & Defense and Technical pages, render-only trend history.
 - `src/render.js`: thin wrapper for `src/render/index.js`.
 - `src/runtime.js`: terminal sizing and layout.
 - `src/runtime/time_controls.js`: ephemeral interactive speed, pause, single-step, and
@@ -114,60 +149,85 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/place_identity.js`: bounded authoritative registry for deterministic place names, compact
   labels, coordinates, and event/UI location lookup.
 - `src/ai/`: AI modules (policy and observation).
+- `src/ai/observation_layout.js`: shared legacy/factored observation layout plans used by the training server and in-game policy inference.
+- `src/ai/observation_v2.js`: game v2 observation features (STRATEGY.md G1, observation v3), all in [0, 1], joined to the strategic features so the training server and in-game inference compute them with the same code.
+- `src/ai/outcome_reward.js`: compact outcome-tied training reward (population, avoidable deaths, distress, reserves, progress, drawdown below the cycle population peak, extinction) used by `ai_server.js` and the evaluators.
 - `src/ai_policy.js`: thin wrapper for `src/ai/policy.js`.
 - `src/clans.js`: clan helpers and weighted clan distribution.
 - `src/dwarf_lore.js`: deterministic lore seed and generation for identity, inspect, and narrative consumers.
 - `src/utils.js`: shared helpers.
 - `ai_server.js`: JS inference bridge for training.
+- `scripts/config_trace.js`: preload (`NODE_OPTIONS=-r`) that records which config paths a run reads, for the config audit.
+- `scripts/audit_config.js`: config audit (trace-based never-read keys, section classes) the `CORE_KEYS` tuning surface and the screened `FROZEN_KEYS`.
 - `scripts/export_map.js`: CLI map export pipeline (PNG + SVG).
-- `scripts/train_continuous.js`: cycle orchestrator for continuous AI training cadence and periodic validation gates.
-- `scripts/regression.js`: AI regression harness and profile recording.
-- `scripts/validate_extended_optimized.js`: optimized full-quality validation orchestrator with per-phase runtime reporting (deduplicates benchmark execution across gate+risk).
+- `scripts/build_snapshot_bank.js`: mid-game snapshot bank for training starts (STRATEGY.md S4d): plays training games through `ai_server.js` (council or a policy; with `--scenarios` game g plays scenario g mod n, recorded in the manifest, for focused runs) and saves gzip states at fixed ticks.
+- `scripts/ai_registry.js`: candidate registry (STRATEGY.md step A): official gated verdicts from `scripts/scorecard.js` and `experiments/replicates.js` and live-guardrail stops from `scripts/train_recipe.js` appended to `models/registry.jsonl`; `--backfill` records past replicate scorecards.
+- `scripts/ai_train.js`: autonomous training loop (STRATEGY.md step A3, `npm run ai:train`): alternating fresh and continuation cycles from `ai.training.loop`, staged gate against the champion, automatic promotion with the champion archived, time budget and patience stop, resumable state in `<session>/loop.json` and `debug/ai_train_latest.json`.
+- `scripts/ai_champion.js`: champion archive (`models/history/`, git-ignored) filled before every promotion and `npm run ai:rollback`.
+- `scripts/ai_status.js`: read-only plain-language training status (`npm run ai:status`): champion and its latest numbers, last preflight, last loop, every candidate with its verdict and reasons, progress since the last promotion.
+- `scripts/ai_preflight.js`: preflight before training (STRATEGY.md step A, `npm run ai:preflight`): config, champion, registry, trainer tests (parity, zero-update ratio, guardrails) and a two-run determinism check; report in `debug/ai_preflight_latest.json`.
+- `scripts/train_recipe.js`: single training entry point (STRATEGY.md T1, `npm run ai:train:recipe`): runs `ai.training.recipe` into a self-contained run folder (frozen phase configs, effective recipe, logs, policy; with `scenarioFocus` the phase configs carry scenario weights shifted toward the `--from` policy's weak scenarios), builds or reuses the cached snapshot bank (`--bank-only` stops after it), never writes `models/`.
+- `scripts/test_recipe_contracts.js`: recipe validation, recipe-only train arguments, phase configs, policy-owned cadence, v1-policy refusal, the `ai.training` key surface and scorecard contracts (included in `npm test`).
+- `scripts/release_v2.js`: game v2 release (STRATEGY.md G1/G4): writes the `scripts/v2_profile.js` values into config.json in place (only those value spans change; `--check` dry run).
+- `scripts/v2_profile.js`: game v2 release profile (STRATEGY.md G1): the config sets that turned v2 on (systems, biology, living map, levers v3, observation v3 feature list, 94 features since E71); written into `config.json` by `scripts/release_v2.js` on 2026-11-29 and kept as the record of the release (applying it to the released config changes nothing).
+- `scripts/old_game_profile.js`: the pre-v2 (stock-driven) game: the values the release replaced, restored over `config.json` by `oldGameConfig()`; used for the c08 reference's own game, the G1-M base rows and the contracts of old-game engine paths.
+- `scripts/test_policy_fixture.js`: deterministic small v2 policy (trainer file schema, seeded weights) used by contracts and validators instead of a promoted policy.
+- `scripts/scorecard.js`: single evaluator and promotion gate (STRATEGY.md T3, `npm run ai:scorecard`, `npm run ai:promote`): plays a policy at its own cadence and the council on the `ai.evaluation` horizons (20,000-tick mix of the standard game and the hard scenario tier as the gate horizon, 8,000-tick eval plan as the guard horizon; fixed games re-seeded from the champion, per-scenario and per-tier breakdown, council floor and baseline path) through `experiments/challenge_probe.js`, caches results by simulation sources, config, horizon and player content in `.cache/scorecard/`, and promotes to `models/policy_best.*` only when the gate passes.
 - `scripts/headless_benchmark.js`: deterministic headless benchmark CLI for long-run tuning and validation.
+- `scripts/sim_fingerprint.js`: full-state canonical fingerprint of seeded no-AI games at fixed checkpoints (`--save` before, `--compare` after; `--ignore <keys>` leaves a write-only measurement block out of the hash) for bit-identical refactors and optimizations (`npm run sim:fingerprint`).
 - `scripts/ensure_benchmark_baseline.js`: baseline cache guard that auto-refreshes cached baseline reports when benchmark profile metadata mismatches.
 - `scripts/compare_benchmark_reports.js`: report-to-report benchmark diff CLI for cached baseline/candidate economy, Underrealm, legacy, and epic-conflict comparisons.
 - `scripts/clean_debug.js`: debug artifact housekeeping utility (transient cleanup + run retention).
 - `scripts/audit_narrative_producers.js`: deterministic source audit that reports direct legacy-only `pushEvent` producers outside approved structured boundaries.
-- `scripts/test_narrative_contracts.js`: deterministic structured-event, identity, legacy, retention, serialization, renderer, and isolation contract suite (`npm run test:narrative`; included in `npm test`).
+- `scripts/test_narrative_contracts.js`: deterministic structured-event, identity, legacy, retention, serialization, renderer, and isolation contract suite (included in `npm test`).
 - `scripts/test_time_controls.js`: deterministic E4.3 speed, pause, single-step, auto-protection,
-  supported-width rendering, manual precedence, and AI/headless isolation suite (`npm run test:time-controls`; included in `npm test`).
+  supported-width rendering, manual precedence, and AI/headless isolation suite (included in `npm test`).
 - `scripts/test_chronicle_contracts.js`: deterministic E5 ledger, biography, Chronicle integrity,
-  reset, export-hash, density-bound, and AI-observation isolation suite (`npm run test:chronicle`; included in `npm test`).
+  reset, export-hash, density-bound, and AI-observation isolation suite (included in `npm test`).
 - `scripts/test_world_legacy_contracts.js`: deterministic E6 schema, migration, retention, remapping,
-  rendering, multi-cycle, and AI-observation isolation suite (`npm run test:world-legacy`; included in `npm test`).
+  rendering, multi-cycle, and AI-observation isolation suite (included in `npm test`).
 - `scripts/validate_world_legacy.js`: deterministic two-/five-/ten-cycle E6 state-growth, balance-signal, and stop-rule validator.
-- `scripts/validate_road_routing.js`: fixed P3.3 per-seed/aggregate economy, travel, gathering, invalid-value and optional timing gate (`npm run validate:road-routing`).
+- `scripts/validate_road_routing.js`: fixed P3.3 per-seed/aggregate economy, travel, gathering, invalid-value and optional timing gate (`node scripts/validate_road_routing.js`).
 - `scripts/test_epic_conflict_contracts.js`: deterministic E7 identity, promotion, siege lifecycle,
-  rivalry, legacy, rendering, retention, serialization, and AI-observation isolation suite (`npm run test:epic-conflicts`; included in `npm test`).
+  rivalry, legacy, rendering, retention, serialization, and AI-observation isolation suite (included in `npm test`).
 - `scripts/validate_epic_conflicts.js`: deterministic full-siege, collapse-guard, and repeated-siege E7 validator.
-- `scripts/test_landmark_contracts.js`: deterministic E8 schema, placement, progression, collision, rendering/export, condition, serialization, and AI-observation isolation suite (`npm run test:landmarks`; included in `npm test`).
+- `scripts/test_landmark_contracts.js`: deterministic E8 schema, placement, progression, collision, rendering/export, condition, serialization, and AI-observation isolation suite (included in `npm test`).
 - `scripts/validate_landmarks.js`: deterministic multi-seed/size E8 organic-construction, population, and bounded-state validator.
-- `scripts/test_saga_refinement_contracts.js`: bounded cause diagnostics, actor-family guards, political identity/outcome, dormant grace, terminal retention, serialization, RNG and observation contracts (`npm run test:saga-refinement`).
-- `scripts/test_legacy_effect_contracts.js`: inherited-effect evidence, consumer, decay, caps, migration, serialization, RNG and PPO isolation contracts (`npm run test:legacy-effects`).
-- `scripts/test_road_routing_contracts.js`: deterministic road dominance, actual-mover, RNG, work-family, cache, reload and PPO contracts (`npm run test:road-routing`).
+- `scripts/test_saga_refinement_contracts.js`: bounded cause diagnostics, actor-family guards, political identity/outcome, dormant grace, terminal retention, serialization, RNG and observation contracts (included in `npm test`).
+- `scripts/test_legacy_effect_contracts.js`: inherited-effect evidence, consumer, decay, caps, migration, serialization, RNG and PPO isolation contracts (included in `npm test`).
+- `scripts/test_road_routing_contracts.js`: deterministic road dominance, actual-mover, RNG, work-family, cache, reload and PPO contracts (included in `npm test`).
 - `scripts/test_social_memory_contracts.js`: focused long-arc support/burden, mood, shock, decay, disabled-mode, and save contracts for M1.
-- `scripts/test_core_simulation_contracts.js`: deterministic economy, consumption, population, structure, movement, raid, save, and read-only measurement contracts (`npm run test:core-simulation`; included in `npm test`).
-- `scripts/test_training_contracts.js`: deterministic technical contract suite for training/validation schemas (included in `npm test`).
-- `debug/regression_{standard,underrealm,governance,horizon}_latest.{json,md}`: latest model non-regression evidence for each release risk profile.
+- `scripts/test_core_simulation_contracts.js`: deterministic economy, consumption, population, structure, movement, raid, save, and read-only measurement contracts (included in `npm test`).
+- `scripts/test_governor_contracts.js`: game governor action-envelope contracts (external camps, contracts, ruins, Underrealm, warriors, social) and warrior/social observation parity across JS, JSON and compact transports (included in `npm test`).
 - `benchmark_cache/headless_benchmark_baseline.json`: versioned cached headless benchmark baseline used for report diffs.
-- `benchmark_cache/headless_benchmark_baseline.md`: markdown companion of the cached headless benchmark baseline.
-- `debug/headless_benchmark_candidate.json`, `debug/headless_benchmark_candidate.md`,
-  `debug/headless_benchmark_diff.json`, and `debug/headless_benchmark_diff.md`: latest accepted canonical
-  `4 x 8000` candidate and zero-delta cached-baseline comparison evidence.
+- `debug/ai_preflight_latest.json` (written by `scripts/ai_preflight.js`): latest preflight report.
+- `debug/ai_train_latest.json` (written by `scripts/ai_train.js`): state of the latest training loop.
+- `debug/headless_benchmark_candidate.json`, `debug/headless_benchmark_diff.json`: latest canonical `4 x 8000` candidate and its cached-baseline comparison.
 - `chronicles/`: git-ignored deterministic Markdown/JSON Chronicle exports created on demand.
-- `regression/baselines/regression_baseline.json`: durable regression baseline profiles used by checks.
-- `python/bootstrap.py`: venv bootstrap.
-- `python/train.py`: PPO training loop and logging.
-- `python/regression_rollout.py`: rollout-only randomized regression runner (no PPO updates, no checkpoint writes).
-- `python/agent.py`: example Python agent.
+- `python/bootstrap.py`: venv bootstrap with pinned torch and numpy versions (runs reproduce bit for bit only with the same versions).
+- `python/trainer_v2.py`: lean deterministic PPO trainer for action space v2 (STRATEGY.md T2); runs one phase of a `scripts/train_recipe.js` run folder (`--run`, `--phase`, `--rep`).
+- `python/v2/`: trainer modules: `env.py` (ai_server compact protocol, action ids, pure per-episode settings), `model.py` (actor-critic, running statistics, PopArt rescaling, policy JSON), `ppo.py` (GAE, PPO update), `rollout.py` (versioned-weight workers, lever noise hold, stored log-prob read-back check), `guardrails.py` (live stop rules with thresholds from `ai.training.recipe.guardrails`, STRATEGY.md step A).
+- `python/test_trainer_v2.py`: JS/Python inference parity, policy round trip and pure episode settings (run by `scripts/test_recipe_contracts.js`).
+- `python/agent.py`: example Python agent for the `ai_server.js` JSON transport.
+- `experiments/`: measurement tools used by the `STRATEGY.md` protocol.
+  - `challenge_probe.js`: in-process scorecard for synthetic players and trained policies (`policy:<file>`, game JS inference): stock flows, reserve autonomy, labor mix, deaths, outcome-reward score, progress; eval plan, the `npm start` game or a mixed list of both (`--plan mixed --scenarios`), with `--set` A/B overrides; optional per-decision signal rows (`recordSignals`) for the reward screen.
+  - `reward_screen.js`: offline reward screen (STRATEGY.md T5): records per-decision outcome signals, age structure and growth/reserves lever values (plus per-game scenario, deaths by cause and peak) of several players on the 20,000-tick scorecard horizon (`challenge_probe` `recordSignals`), then replays candidate rewards and reports how well each ranks players and games like the second-half mean population at 20,000 ticks (`--goal final`: final population; `--goal lives`: second-half population minus `--life-weight` x avoidable deaths, the goal for reward changes since E73) (undiscounted, discounted from mid-game starts with the recipe gamma or `--gamma`, and at 8,000 ticks).
+  - `replicates.js`: one resumable command for replicated recipe runs: trains each replicate with `scripts/train_recipe.js`, scores it with `scripts/scorecard.js` (council cached), reads the policy's lever choices and writes a pooled paired summary with each replicate's gate verdict; `--from`/`--against` chain replicates from an incumbent policy and judge them against it.
+  - `pairing_probe.py`: variance of lever-effect estimates from bank snapshots (antithetic lever noise, shared vs different game seeds); tells whether paired branches or a given exploration scale can carry learning signal.
+  - `sensitivity_screen.js`: resumable one-at-a-time +/-25% screen of `CORE_KEYS` (`--keys all` adds `FROZEN_KEYS`) with paired effects on population, avoidable deaths and progress.
+  - `runs/`: git-ignored session outputs.
 
 ## Config-first changes
 
 - Add new parameters to `config.json` with sensible defaults.
-- Explain operationally relevant new parameters in `MANUAL.md`; keep only high-level player-facing impact in `README.md`. The authoritative complete parameter set is `config.json`.
-- Avoid comments in JSON; use MANUAL/README for essential explanations.
+- Record difficulty, reward, gate and trainer knobs in the `STRATEGY.md` tuning surface; keep only player-facing impact in `README.md`. The authoritative complete parameter set is `config.json`.
+- Avoid comments in JSON.
 - Keep ratios in [0, 1] where possible to simplify tuning.
-- If training overrides or scenario knobs change, update the concise training instructions in `MANUAL.md`.
+- `ai.training.configOverrides` and `evalOverrides` hold profile keys only (`events`, `ai`, `merchant`, `endgame`); the economy comes from the base config and scenarios (enforced by a core contract).
+- `ai.training` holds only what the v2 stack reads: `recipe`, `trainer` (algorithm hyperparameters and feature list), `loop` (the `ai:train` cycle settings), the two profile overrides and `randomization` (enforced by `scripts/test_recipe_contracts.js`). The scenario catalog is the top-level `scenarios` section; the eval-plan scenario names are `ai.evaluation.scenarios`.
+- New economic effects from any system enter through `src/simulation/modifier_ledger.js` with a named factor, never as a new inline multiplier.
+- Decision chain: policy, then council (steward), then engine defaults; the engine may only add last-resort guards (today: emergency gathering), never adjust a policy's choices.
+- Before deleting config keys, trace real reads with `scripts/config_trace.js` and `scripts/audit_config.js`; a key absent from the trace may be content that never triggered.
 
 ## Simulation rules
 
@@ -176,12 +236,12 @@ This file defines how to implement new features in a consistent, stable way.
   - `src/state/` (initial stockpile, nodes, terrain source constraints)
   - `src/simulation/` (gathering, regen, consumption, shortages/jobs)
   - `src/render/` (legend, telemetry, symbols/colors usage)
-  - `MANUAL.md` (essential operational behavior) + `README.md` (high-level player-facing mention only if relevant)
+  - `STRATEGY.md` (measured effect) + `README.md` (high-level player-facing mention only if relevant)
 - New structures must update:
   - `config.json` (`structures.*`, costs, build ticks, guardrails, `symbols.*`, `display.colors.map` when colors are enabled)
   - `src/simulation/` (build jobs, placement, upgrades/effects)
   - `src/render/` (symbols, legend, telemetry counts)
-  - `MANUAL.md` (essential operational behavior) + `README.md` (high-level player-facing mention only if relevant)
+  - `STRATEGY.md` (measured effect) + `README.md` (high-level player-facing mention only if relevant)
 - Guardrails should use stockpile ratios, not absolute counts.
 
 ## Modularization and refactoring
@@ -193,9 +253,19 @@ This file defines how to implement new features in a consistent, stable way.
 
 ## AI training
 
-- PPO only (2x128 MLP). Keep JSON weights for JS inference.
-- Training must be resumable from the best-eval snapshot (default `models/policy_best.json`).
+- PPO only (2x128 MLP). Keep JSON weights for JS inference. Training is `python/trainer_v2.py` / `python/v2/` driven by `scripts/train_recipe.js`; only v2 policies (factored layout, job-weight and lever heads, own `stepTicks`) load anywhere.
+- Training runs must be deterministic: episode settings are pure functions of the run seed and episode number, each episode reseeds its RNG, and each episode plays a weight version fixed by rule (`policyLagBatches`), never whatever a worker happens to hold. Two runs of the same recipe must give identical weights.
+- Observations for training come only from the JS server (compact transport); never re-implement observation features in Python.
+- Every run-shape knob (cadence, gamma, episodes, episode ticks, snapshot starts, entropy and learning-rate schedules, noise hold) lives in `ai.training.recipe` and reaches the trainer only through `scripts/train_recipe.js`; never pass them as ad-hoc flags in a measured run.
+- The decision cadence belongs to the policy: the trainer writes `stepTicks` into the policy file, and every consumer (game, `ai_server`, evaluators, gate) must use it or refuse to run, never override it silently.
+- Training must not cut game phases out: there is no early stop for settled colonies, only extinction is terminal, time limits bootstrap, and the snapshot bank covers the long game.
+- Chained runs start from a policy file (`scripts/train_recipe.js --from`, e.g. the promoted `models/policy_best.json`).
 - If observation/action shapes change, require `--fresh` training.
+- Keep the observation layout identical across `ai_server.js`, `src/ai/policy.js` and `python/v2/env.py` (shared plan in `src/ai/observation_layout.js`); the observed stockpile resources travel as `observedResources` in the policy file and the transport, separate from the action heads (E53).
+- Training and in-game inference must see the same observation values: share helpers between `ai_server.js` and `src/ai/observation.js` (e.g. `getObservationNodeRatio`) and re-run the `STRATEGY.md` S1 parity check after any observation change.
+- The critic predicts normalized returns with output-preserving rescaling; only true terminal states (extinction) cut bootstrap, time limits bootstrap.
+- The reward is the compact outcome reward (`src/ai/outcome_reward.js`, weights in `ai.reward`); keep it short and tied to colony outcomes. Every life counts: an avoidable death must cost more than a new life can earn, so growth never offsets deaths (E73). Check new terms with `experiments/challenge_probe.js` (score vs final population and avoidable deaths) before training.
+- Promotion judges the long game (E78): the `rpp` (reward per planned tick, so an early extinction scores zero for the ticks it did not live) gain over 20,000 ticks (standard game plus the hard tier, endgame on) must reach `minImprove` with its lower bound above zero, and over 8,000 ticks the candidate may grow more slowly but may not have more extinctions or avoidable deaths beyond one SE (a prudent early colony is a choice, not a fault, E77); a pass on the fixed games must be confirmed on fresh, candidate-specific games (`ai.evaluation.gate.confirm`: the 20k gain on fresh games, the 8k guards once on fixed and fresh games together) before promotion. Against a champion the candidate must also stay above the council floor (`gate.councilFloor`: not worse than the council at 20k on the fixed games), so champions never drift below the hand-written rules; while no champion exists, a candidate not worse than the council over the fixed and fresh 20k games and within the 8k guards may become the first champion (`gate.baseline`), recorded as such and never presented as a win over the council. v2 policies are scored and promoted only through `scripts/scorecard.js` (one evaluator, settings in `ai.evaluation`).
 - Keep logs low-noise: `diag` should be averaged per log window.
 - Track model quality over time and prefer steady, incremental improvements over sudden unstable jumps.
 
@@ -208,31 +278,21 @@ This file defines how to implement new features in a consistent, stable way.
 ## Debug housekeeping
 
 - Keep `debug/` clean and ordered after every development/optimization cycle.
-- Retain only current operational artifacts needed for recent comparisons:
-  - latest canonical model validation report (`canonical_master_latest.*`)
-  - latest operational benchmark/regression/risk reports (`*.json`, `*.md`, `*.txt`)
-  - only the latest `2-3` `debug/run_*` folders for local history (default retention in tooling: `3`)
-  - run folders explicitly needed for an active validation or comparison
-- Remove transient artifacts once summarized:
-  - large smoke/runtime logs
-  - per-seed regression temp folders (`debug/regression_eval_*`, `debug/regression_random_*`)
-  - ad-hoc short smoke run folders not referenced by docs (`debug/run_*` mini-smokes)
-- Prefer deterministic cleanup right after validations, before finalizing documentation and commits.
-- Remove completed implementation write-ups and keep remaining guide links aligned with existing files.
-- Recommended cleanup commands (adjust to current cycle before running):
-  - `npm run debug:clean` (default: keep latest 3 `run_*` folders)
-  - `npm run debug:clean -- --keep-runs 2` (stricter retention)
-  - `npm run debug:clean -- --dry-run` (preview without deleting)
-  - `rm -rf debug/regression_eval_* debug/regression_random_*`
-  - `rm -f debug/*smoke*.log debug/*canonical*_smoke*.json debug/*canonical*_smoke*.md`
-  - `du -sh debug && find debug -maxdepth 1 -type f | sort`
+- Retain only current JSON reports (benchmark, scenario validation) and at
+  most the latest 2-3 `debug/run_*` folders; delete reports that describe a superseded game or policy.
+- Remove transient artifacts once their numbers are in `STRATEGY.md`: smoke logs, per-seed
+  regression folders (`debug/regression_eval_*`, `debug/regression_random_*`), finished
+  `experiments/runs/` sessions.
+- Cleanup commands: `npm run debug:clean` (keeps 3 runs; `--keep-runs 2`, `--dry-run`),
+  `rm -rf debug/regression_eval_* debug/regression_random_*`, `du -sh debug experiments/runs`.
 
 ## Performance and UX
 
 - Avoid O(n^2) scans in per-tick logic when possible.
+- Performance work must be bit-identical unless it is a measured game change: save `node scripts/sim_fingerprint.js --save <file>` before and require `--compare <file>` to report IDENTICAL after, plus `npm test`; caches must be pure (eviction never changes results) and keyed by the data they depend on.
 - Prefer early exits and precomputed counts.
 - Keep telemetry lines short enough for the configured width.
-- Every time telemetry sections, labels, or metrics are changed, verify `src/telemetry/telemetry_panel.js` is coherent with the current telemetry and update it in the same change set.
+- Every time telemetry sections, labels, or metrics are changed, verify the Colony Report (`src/telemetry/colony_report.js`, `src/telemetry/telemetry_panel.js`) is coherent with the current telemetry and update it in the same change set. Keep its rows plain-language: a status, a value and one sentence on what it means.
 - Update the ASCII legend when new entities are added.
 
 ## Validation checklist
@@ -240,13 +300,14 @@ This file defines how to implement new features in a consistent, stable way.
 - Run `npm start` and confirm the telemetry/legend renders.
 - Run deterministic headless benchmark before finalizing balance defaults:
   `node scripts/headless_benchmark.js --ticks 8000 --seeds 101,202,303,404 --progress --progress-every 2000`.
-- Ensure cached baseline is aligned with the active candidate profile:
-  `npm run bench:ensure-baseline`.
+- The cached baseline is realigned with the active candidate profile automatically by
+  `npm run bench:diff` (via `scripts/ensure_benchmark_baseline.js`).
 - For A/B tuning, run candidate-only benchmark and diff against cached baseline:
   `npm run bench:candidate -- --set path=value && npm run bench:diff`.
 - Always compare against `benchmark_cache/headless_benchmark_baseline.json` instead of writing ad-hoc baseline copies in `debug/`.
 - Do not stop long-running validations early just because they take longer than expected; keep them running when they are making progress so results remain statistically reliable over wide horizons.
-- Treat seed collapses (population crashes) and strong stockpile regressions as tuning blockers unless intentional and documented.
+- Colonies may shrink or die out after bad play by design; judge collapses against the `STRATEGY.md`
+  scorecard targets (default, steward and trained play) rather than treating every collapse as a bug.
 - Confirm no crashes on resize and no negative stockpile values.
 - Check that shortages drive gathering priorities as expected.
 

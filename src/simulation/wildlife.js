@@ -118,6 +118,10 @@ function updateWildlifeStart(state, config, runtime) {
   if (wildlifeConfig.enabled !== true) {
     return;
   }
+  // Game v2 hunting (V4) spawns herds on their migration routes.
+  if (config && config.hunting && config.hunting.enabled === true && config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true) {
+    return;
+  }
   if (!state || !state.season || !runtime) {
     return;
   }
@@ -190,6 +194,10 @@ function updateWildlifeStart(state, config, runtime) {
 function updateWildlifeTick(state, config, runtime) {
   const wildlifeConfig = getWildlifeConfig(config);
   if (wildlifeConfig.enabled !== true) {
+    return;
+  }
+  // Game v2 hunting (V4) moves route herds itself.
+  if (config && config.hunting && config.hunting.enabled === true && config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true) {
     return;
   }
   const wildlifeState = ensureWildlifeState(state);

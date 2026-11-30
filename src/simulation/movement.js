@@ -26,6 +26,9 @@ const DWARF_ROAD_AFFINITY_PROFILES = {
   },
 };
 const MAX_PATH_FIELD_CACHE_ENTRIES = 256;
+const MAX_FIELD_MEMO_ENTRIES = 2048;
+// walkability grid -> Map(window key -> distances); the grid never changes during a game.
+const fieldMemos = new WeakMap();
 
 // Resolve the road-affinity profile name and default values.
 function resolveRoadAffinityProfile(rawValue) {
@@ -679,45 +682,80 @@ function buildPathField(state, runtime, targetX, targetY, radius) {
     return null;
   }
 
+  // A field depends only on the walkability grid, the anchor and the window, so identical requests
+  // reuse one BFS (gather jobs share a key but send each dwarf to its own cell, which used to rebuild
+  // the same fields hundreds of times per tick). Callers always get their own distances array.
+  const walkableGrid = state && state.terrain && state.terrain.walkable;
+  const memo = walkableGrid ? getFieldMemo(walkableGrid) : null;
+  const memoKey = memo ? `${anchorX},${anchorY},${minX},${minY},${maxX},${maxY}` : null;
+  const cached = memo ? memo.get(memoKey) : null;
+  if (cached) {
+    return { minX, minY, width: localWidth, height: localHeight, distances: cached.slice() };
+  }
+
   const distances = new Array(total).fill(-1);
-  const queue = new Array(total);
+  const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
 
-  const toIndex = (x, y) => (y - minY) * localWidth + (x - minX);
-  const targetIndex = toIndex(anchorX, anchorY);
+  const targetIndex = (anchorY - minY) * localWidth + (anchorX - minX);
   distances[targetIndex] = 0;
   queue[tail++] = targetIndex;
 
-  while (head < tail) {
-    const index = queue[head++];
-    const x = (index % localWidth) + minX;
-    const y = Math.floor(index / localWidth) + minY;
-    const dist = distances[index];
-    const nextDist = dist + 1;
-
-    const neighbors = [
-      { x: x + 1, y },
-      { x: x - 1, y },
-      { x, y: y + 1 },
-      { x, y: y - 1 },
-    ];
-    for (const next of neighbors) {
-      if (next.x < minX || next.x > maxX || next.y < minY || next.y > maxY) {
-        continue;
-      }
-      if (!isWalkableTile(state, next.x, next.y)) {
-        continue;
-      }
-      const nextIndex = toIndex(next.x, next.y);
-      if (distances[nextIndex] !== -1) {
-        continue;
-      }
-      distances[nextIndex] = nextDist;
-      queue[tail++] = nextIndex;
+  // Allocation-free BFS; neighbor order (+x, -x, +y, -y) is kept for determinism.
+  // Walkability is precomputed once per local window (1 = walkable) to keep the hot loop branch-light.
+  const walkable = state && state.terrain && state.terrain.walkable;
+  const open = new Uint8Array(total);
+  for (let y = minY; y <= maxY; y += 1) {
+    const row = walkable ? walkable[y] : null;
+    const base = (y - minY) * localWidth - minX;
+    for (let x = minX; x <= maxX; x += 1) {
+      const isOpen = walkable ? (!row || Boolean(row[x])) : isWalkableTile(state, x, y);
+      open[base + x] = isOpen ? 1 : 0;
     }
   }
 
+  while (head < tail) {
+    const index = queue[head++];
+    const lx = index % localWidth;
+    const ly = (index - lx) / localWidth;
+    const nextDist = distances[index] + 1;
+    if (lx + 1 < localWidth) {
+      const next = index + 1;
+      if (open[next] === 1 && distances[next] === -1) {
+        distances[next] = nextDist;
+        queue[tail++] = next;
+      }
+    }
+    if (lx > 0) {
+      const next = index - 1;
+      if (open[next] === 1 && distances[next] === -1) {
+        distances[next] = nextDist;
+        queue[tail++] = next;
+      }
+    }
+    if (ly + 1 < localHeight) {
+      const next = index + localWidth;
+      if (open[next] === 1 && distances[next] === -1) {
+        distances[next] = nextDist;
+        queue[tail++] = next;
+      }
+    }
+    if (ly > 0) {
+      const next = index - localWidth;
+      if (open[next] === 1 && distances[next] === -1) {
+        distances[next] = nextDist;
+        queue[tail++] = next;
+      }
+    }
+  }
+
+  if (memo) {
+    if (memo.size >= MAX_FIELD_MEMO_ENTRIES) {
+      memo.delete(memo.keys().next().value);
+    }
+    memo.set(memoKey, distances.slice());
+  }
   return {
     minX,
     minY,
@@ -725,6 +763,16 @@ function buildPathField(state, runtime, targetX, targetY, radius) {
     height: localHeight,
     distances,
   };
+}
+
+// Per-walkability-grid memo of BFS distance arrays (pure cache: eviction never changes results).
+function getFieldMemo(walkableGrid) {
+  let memo = fieldMemos.get(walkableGrid);
+  if (!memo) {
+    memo = new Map();
+    fieldMemos.set(walkableGrid, memo);
+  }
+  return memo;
 }
 
 // Resolve distance to target using field data when available.

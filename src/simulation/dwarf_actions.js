@@ -41,6 +41,13 @@ const { completeLandmarkStageBuild } = require('./landmarks');
 const { buildPlaceLocation, resolvePlace } = require('../place_identity');
 const { recordGatherCompletion, recordConstructionCompletion } = require('../telemetry/refinement');
 const { resolveLegacyEffects } = require('./legacy_effects');
+const { recordWorkFlow } = require('./production_ledger');
+const { processTaskJob } = require('./v2_tasks');
+const { getWorkEfficiency } = require('./demography');
+const { getExperiencePace, gainExperience } = require('./castes');
+const { addPractice } = require('./knowledge');
+const { recordLogging, logAroundSawmill } = require('./ecology');
+const { agricultureEnabled, initFieldCrop } = require('./agriculture');
 const { getCostGuardedRoadConfig, isRoadTravelCell, isProtectedRoadGather } = require('./road_routing');
 
 // Process the dwarf's per-tick action (panic, job, or idle).
@@ -222,6 +229,11 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
       removeJob(state, job.id);
     }
     dwarf.job = null;
+    return;
+  }
+  // Game v2 tasks (sowing, harvesting, herding, ...) are walked and worked by their systems.
+  if (job.type === 'task') {
+    processTaskJob(dwarf, state, config, runtime);
     return;
   }
 
@@ -428,7 +440,11 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const clanEffects = getClanEffects(config, dwarf.clanId);
     const output = getSawmillOutput(state, config, targetStructure);
     const penalty = Math.max(0, Number(clanEffects.sawmill_output_penalty || 0));
-    const adjusted = applyOutputMultiplier(output, 1 - penalty);
+    let adjusted = applyOutputMultiplier(output, 1 - penalty);
+    // Game v2 ecology (V12): the wood comes from the forest around the sawmill.
+    if (adjusted && config.ecology && config.ecology.enabled === true && adjusted.wood) {
+      adjusted = applyOutputMultiplier(adjusted, logAroundSawmill(state, config, targetStructure.x, targetStructure.y, adjusted.wood, targetStructure));
+    }
     if (adjusted) {
       applyOutputs(state.stockpile, adjusted, state, config);
     }
@@ -440,20 +456,40 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
       return;
     }
     const cost = getBreweryFoodCost(state, config, targetStructure);
-    if (cost > 0) {
-      const inputs = { food: cost };
+    // Game v2 (V12): beer needs water and cultivated grain (the harvest credit), never other food.
+    const breweryConfig = (config.structures && config.structures.brewery) || {};
+    const waterCost = Math.max(0, Number(breweryConfig.waterCostPerTick || 0));
+    const grainOnly = breweryConfig.grainOnly === true;
+    if (cost > 0 || waterCost > 0) {
+      const inputs = {};
+      if (cost > 0) inputs.food = cost;
+      if (waterCost > 0) inputs.water = waterCost;
       if (!hasInputs(state.stockpile, inputs)) {
         return;
       }
+      const agri = state.agriculture;
+      if (grainOnly && cost > 0 && !(agri && Math.min(Number(agri.grain || 0), Number(state.stockpile.food || 0)) >= cost)) {
+        return;
+      }
       consumeInputs(state.stockpile, inputs);
+      if (cost > 0) recordWorkFlow(state, 'food', 'brewing', -cost);
+      if (waterCost > 0) recordWorkFlow(state, 'water', 'brewing', -waterCost);
+      if (grainOnly && cost > 0) agri.grain = Math.max(0, Number(agri.grain) - cost);
     }
+    const beerBefore = Number(state.stockpile.beer || 0);
     applyOutputs(state.stockpile, output, state, config);
+    recordWorkFlow(state, 'beer', 'brewing', Number(state.stockpile.beer || 0) - beerBefore);
     return;
   }
 
   const constructionSpeed = job.type === 'build'
     ? (legacyEffects || resolveLegacyEffects(state, config)).constructionSpeed : 0;
-  job.workRemaining -= 1 + constructionSpeed;
+  job.workRemaining -= (1 + constructionSpeed) * getWorkEfficiency(dwarf, config)
+    * (job.type === 'build' ? getExperiencePace(dwarf, config, 'building') : 1);
+  if (job.type === 'build') {
+    gainExperience(state, config, dwarf, 'building', 1);
+    addPractice(state, config, 'building', 1);
+  }
   if (job.workRemaining > 0) {
     return;
   }
@@ -537,7 +573,9 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const structure = createStructure(state, config, type, targetX, targetY);
     state.structures.push(structure);
     recordConstructionCompletion(state);
-    if (type === 'well' || type === 'field') {
+    if (type === 'field' && agricultureEnabled(config)) {
+      initFieldCrop(structure);
+    } else if (type === 'well' || type === 'field') {
       const structureConfig = (config.structures && config.structures[type]) || {};
       const resourceId = type === 'well' ? 'water' : 'food';
       const nodeCapacity = structureConfig.nodeCapacity;
@@ -712,6 +750,7 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     if (actual > 0) {
       herd.remaining = Math.max(0, Number(herd.remaining || 0) - actual);
       state.stockpile.food = Number(state.stockpile.food || 0) + actual;
+      recordWorkFlow(state, 'food', 'hunt', actual);
     }
     removeJob(state, job.id);
     dwarf.job = null;
@@ -728,15 +767,18 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     gatherPenalty > 0
     && (!penaltyResources || penaltyResources.includes(job.resource))
   ) {
-    amount = Math.max(1, Math.round(amount * (1 - gatherPenalty)));
+    amount *= 1 - gatherPenalty;
   }
+  let gatherSource = targetNode ? (targetNode.source === 'field' ? 'field' : 'node') : 'terrain';
   if (!targetNode && job.resource === 'food') {
     const terrainType = getTerrainTypeAt(state, targetX, targetY);
     if (terrainType === 'pasture') {
       amount = consumePastureStock(state, targetX, targetY, amount);
+      gatherSource = 'pasture';
     }
   }
   state.stockpile[job.resource] = Number(state.stockpile[job.resource] || 0) + amount;
+  recordWorkFlow(state, job.resource, gatherSource, amount);
   recordGatherCompletion(state, job.resource, amount);
   if (targetNode) {
     const resourceConfig = config.resources || {};
@@ -753,6 +795,10 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const cooldownTicks = getTerrainCooldownTicks(config, job.resource);
     if (cooldownTicks > 0) {
       applyTerrainCooldown(state, targetX, targetY, cooldownTicks);
+    }
+    // Game v2 ecology (V12): wood trips thin the forest.
+    if (job.resource === 'wood') {
+      recordLogging(state, config, targetX, targetY);
     }
   }
   removeJob(state, job.id);

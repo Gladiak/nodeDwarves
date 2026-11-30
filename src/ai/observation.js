@@ -7,6 +7,66 @@ const { getWorldEventObservation } = require('../simulation/world_events');
 const { getExternalCampStatus } = require('../simulation/external_camps');
 const { getSchismStatus } = require('../simulation/schism');
 const { getClanList, getClanShare } = require('../clans');
+const { getTerrainResourceRatio } = require('../simulation/terrain');
+const { isFertileAdult, getPopulationPeak } = require('../simulation/population');
+
+// Strategic feature names (STRATEGY.md S4e), all in [0, 1]: age structure and food/water autonomy.
+const { V2_FEATURE_NAMES, buildV2Features } = require('./observation_v2');
+
+const STRATEGIC_FEATURE_NAMES = ['childShare', 'fertileShare', 'elderShare', 'birthsLastYear', 'growthBudget',
+  'foodAutonomy', 'waterAutonomy', 'populationToPeak', ...V2_FEATURE_NAMES];
+
+// Age structure, growth budget and reserve autonomy shared by training and in-game inference.
+// Autonomy = stock / (population x need decay x current need-pace multiplier / relief per unit),
+// as a share of one year. Read-only and RNG-free.
+function buildStrategicObservation(state, config) {
+  const dwarves = (state && state.dwarves) || [];
+  const population = dwarves.length;
+  const seasons = (config && config.seasons) || {};
+  const yearTicks = Math.max(1, Number(seasons.durationTicks || 200)
+    * Math.max(1, Array.isArray(seasons.order) ? seasons.order.length : 4));
+  let children = 0;
+  let fertile = 0;
+  let elders = 0;
+  let recent = 0;
+  for (const dwarf of dwarves) {
+    if (dwarf.lifeStage === 'child') children += 1;
+    if (dwarf.lifeStage === 'elder') elders += 1;
+    if (isFertileAdult(dwarf, config)) fertile += 1;
+    if (Number(dwarf.ageTicks || 0) < yearTicks) recent += 1;
+  }
+  const share = (count) => (population > 0 ? clamp(count / population, 0, 1) : 0);
+  const cap = config && config.population && config.population.reproduction
+    && config.population.reproduction.growthCap;
+  const burst = Math.max(1, Number(cap && cap.burst || 2));
+  const budget = state && state.growthCap ? clamp(Number(state.growthCap.budget || 0) / burst, 0, 1) : 1;
+  const ledger = state && state.modifierLedger && state.modifierLedger.needDecay
+    && state.modifierLedger.needDecay.colony;
+  const pace = ledger && Number.isFinite(Number(ledger.bounded)) ? Number(ledger.bounded) : 1;
+  const decay = (config && config.needs && config.needs.decayPerTick) || {};
+  const consumption = (config && config.consumption) || {};
+  const autonomy = (resource, need, relief) => {
+    const perTick = population * Number(decay[need] || 0) * pace / Math.max(1e-6, Number(relief || 1));
+    if (!(perTick > 0)) return 1;
+    // Game v2 preservation (E70): provisions are food in store.
+    const stored = Number((state.stockpile || {})[resource] || 0)
+      + (resource === 'food' && config.preservation && config.preservation.enabled === true ? Number((state.stockpile || {}).provisions || 0) : 0);
+    return clamp(stored / (perTick * yearTicks), 0, 1);
+  };
+  return {
+    childShare: share(children),
+    fertileShare: share(fertile),
+    elderShare: share(elders),
+    birthsLastYear: share(recent),
+    growthBudget: budget,
+    foodAutonomy: autonomy('food', 'hunger', consumption.rawFoodRelief),
+    waterAutonomy: autonomy('water', 'thirst', consumption.waterRelief),
+    // Population against the cycle peak, the quantity the reward's drawdown term charges (T5, E46).
+    populationToPeak: population > 0 ? clamp(population / getPopulationPeak(state), 0, 1) : 0,
+    // Game v2 features (observation v3); 0 for systems that are off.
+    ...buildV2Features(state, config),
+  };
+}
 
 // Build a full observation object from the current state.
 function buildObservation(state, config) {
@@ -18,7 +78,8 @@ function buildObservation(state, config) {
     if (target <= 0) {
       continue;
     }
-    const current = Number(state.stockpile[resource] || 0);
+    const current = Number(state.stockpile[resource] || 0)
+      + (resource === 'food' && config.preservation && config.preservation.enabled === true ? Number(state.stockpile.provisions || 0) : 0);
     stockpileRatio[resource] = clamp(current / target, 0, 1);
   }
 
@@ -40,7 +101,7 @@ function buildObservation(state, config) {
     season: state.season || null,
     weather: buildWeatherObservation(state, config),
     stockpileRatio,
-    nodeRatio: getNodeRatio(state.nodes || []),
+    nodeRatio: getObservationNodeRatio(state, config),
     criticalNeedsFraction: getCriticalNeedsFraction(state.dwarves || [], config),
     idleAdultsFraction: getIdleAdultsFraction(state.dwarves || []),
     populationBalance: getPopulationBalance(state, config),
@@ -57,6 +118,7 @@ function buildObservation(state, config) {
     social: socialObservation,
     warriors: warriorsObservation,
     clanShares,
+    strategic: buildStrategicObservation(state, config),
   };
 }
 
@@ -232,6 +294,10 @@ function buildFeatures(obs, resource, config, featureNames) {
     warriorSurvivability,
     warriorHeroTurnoverPressure,
   };
+  const strategic = obs.strategic || {};
+  for (const name of STRATEGIC_FEATURE_NAMES) {
+    values[name] = clamp(Number(strategic[name] || 0), 0, 1);
+  }
   const mythDefs = (config && config.myths && config.myths.definitions) || {};
   for (const mythId of Object.keys(mythDefs)) {
     const key = `mythFlag_${mythId}`;
@@ -1170,4 +1236,21 @@ function getNodeRatio(nodes) {
   return ratios;
 }
 
-module.exports = { buildObservation, buildFeatures };
+// Node availability per resource as the policy sees it. With terrain gathering the terrain ratio
+// counts too; ai_server.js uses this same helper so training and in-game inference stay identical.
+function getObservationNodeRatio(state, config) {
+  const ratios = getNodeRatio((state && state.nodes) || []);
+  const resources = (config && config.resources) || {};
+  if (resources.useTerrainTiles !== true) {
+    return ratios;
+  }
+  for (const resourceId of Object.keys(resources.terrainAllowed || {})) {
+    const terrainRatio = getTerrainResourceRatio(state, config, resourceId);
+    const current = ratios[resourceId] !== undefined ? ratios[resourceId] : 0;
+    ratios[resourceId] = Math.max(current, terrainRatio);
+  }
+  return ratios;
+}
+
+module.exports = { buildObservation, buildFeatures, getObservationNodeRatio, buildStrategicObservation,
+  STRATEGIC_FEATURE_NAMES };

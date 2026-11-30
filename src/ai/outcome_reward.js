@@ -1,0 +1,120 @@
+'use strict';
+
+// Compact outcome-tied reward (redesign R1, drawdown added in T5). Seven explainable terms, all read from simulation state:
+//   population  + weight x population / populationScale        (sustained colony size, every step)
+//   deaths      - weight x avoidable deaths this step         (starvation, raids, deep raids, ruins,
+//                                                               hunts, Warrior League; not old age)
+//   distress    - weight x share of dwarves with hunger or thirst >= distressThreshold
+//   reserves    + weight x min over food/water of stock / (reservePerCapita x population), capped at 1
+//   progress    + depthWeight per Underrealm depth unlocked, landmarkWeight per landmark stage built,
+//                 prestigeWeight x prestige gained
+//   drawdown    - weight x (population peak of the cycle - population) / populationScale, every step:
+//                 a bust after a boom costs (STRATEGY.md E46)
+//   extinction  - weight once, when the last dwarf dies (large: losing the colony must outweigh the
+//                 population area a boom earned before it, E46)
+// Weights live in `ai.reward`. Pure functions: no RNG, no state writes. Used by ai_server.js.
+
+const { getPopulationPeak } = require('../simulation/population');
+
+const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease'];
+
+const DEFAULTS = {
+  population: 1,
+  populationScale: 100,
+  // E73 (decided with the user: every life is to be preserved): an avoidable death costs more than a new life
+  // can ever earn in the population term, so a boom cannot offset deaths.
+  deaths: 10,
+  distress: 1,
+  distressThreshold: 0.6,
+  reserves: 0.3,
+  reservePerCapita: 2,
+  depth: 20,
+  landmarkStage: 5,
+  prestige: 0.2,
+  drawdown: 1,
+  extinction: 2000,
+};
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+
+// Resolve reward weights from `ai.reward`, falling back to documented defaults.
+function getOutcomeRewardSettings(config) {
+  const raw = (config && config.ai && config.ai.reward) || {};
+  const settings = {};
+  for (const [key, fallback] of Object.entries(DEFAULTS)) {
+    const value = Number(raw[key]);
+    settings[key] = Number.isFinite(value) ? value : fallback;
+  }
+  settings.populationScale = Math.max(1, settings.populationScale);
+  settings.reservePerCapita = Math.max(0, settings.reservePerCapita);
+  return settings;
+}
+
+// Read the cumulative signals the reward compares between two steps.
+function computeOutcomeSignals(state, config) {
+  const settings = getOutcomeRewardSettings(config);
+  const dwarves = Array.isArray(state && state.dwarves) ? state.dwarves : [];
+  const population = dwarves.length;
+  let distressed = 0;
+  for (const dwarf of dwarves) {
+    const needs = dwarf.needs || {};
+    if (num(needs.hunger) >= settings.distressThreshold || num(needs.thirst) >= settings.distressThreshold) {
+      distressed += 1;
+    }
+  }
+  const causes = (state && state.deathsByCause) || {};
+  const avoidableDeaths = AVOIDABLE_CAUSES.reduce((sum, cause) => sum + Math.max(0, num(causes[cause])), 0);
+  const stockpile = (state && state.stockpile) || {};
+  let reserve = 1;
+  if (settings.reservePerCapita > 0 && population > 0) {
+    const need = settings.reservePerCapita * population;
+    // Game v2 preservation (E70): provisions are food in store.
+    const food = num(stockpile.food) + (config && config.preservation && config.preservation.enabled === true ? num(stockpile.provisions) : 0);
+    reserve = Math.min(clamp(food / need, 0, 1), clamp(num(stockpile.water) / need, 0, 1));
+  }
+  return {
+    population,
+    peak: getPopulationPeak(state),
+    distressShare: population > 0 ? distressed / population : 0,
+    avoidableDeaths,
+    reserve,
+    depth: Math.max(0, Math.floor(num(state && state.underrealm && state.underrealm.maxUnlockedDepth))),
+    landmarkStages: Math.max(0, num(state && state.landmarks && state.landmarks.stats
+      && state.landmarks.stats.stagesBuilt)),
+    prestige: Math.max(0, num(state && state.prestige && state.prestige.total)),
+  };
+}
+
+// Positive progress since the previous step; counters that reset (new cycle) count from zero.
+function counterDelta(current, previous) {
+  if (current >= previous) return current - previous;
+  return current;
+}
+
+// Reward for one decision step plus a per-term breakdown for diagnostics.
+function computeOutcomeReward(previous, current, config) {
+  const settings = getOutcomeRewardSettings(config);
+  const prev = previous || current;
+  const terms = {
+    population: settings.population * (current.population / settings.populationScale),
+    deaths: -settings.deaths * counterDelta(current.avoidableDeaths, prev.avoidableDeaths),
+    distress: -settings.distress * current.distressShare,
+    reserves: current.population > 0 ? settings.reserves * current.reserve : 0,
+    progress: settings.depth * counterDelta(current.depth, prev.depth)
+      + settings.landmarkStage * counterDelta(current.landmarkStages, prev.landmarkStages)
+      + settings.prestige * counterDelta(current.prestige, prev.prestige),
+    drawdown: current.peak > current.population
+      ? -settings.drawdown * (num(current.peak) - current.population) / settings.populationScale : 0,
+    extinction: current.population === 0 && prev.population > 0 ? -settings.extinction : 0,
+  };
+  const total = Object.values(terms).reduce((sum, value) => sum + value, 0);
+  return { total, terms };
+}
+
+module.exports = {
+  AVOIDABLE_CAUSES,
+  getOutcomeRewardSettings,
+  computeOutcomeSignals,
+  computeOutcomeReward,
+};

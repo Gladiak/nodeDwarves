@@ -46,6 +46,9 @@ const ROLE_TITLES = {
   gatherer: 'Hearthforager',
   manager: 'Hallmaster',
   brewmaster: 'Barrel-Sage',
+  provider: 'Hearthkeeper',
+  guard: 'Shieldwarden',
+  delver: 'Deepdelver',
 };
 
 const TRAIT_ADJECTIVES = [

@@ -102,10 +102,15 @@ async function main() {
     session = choice.loaded.session;
   } else {
     const policyPath = resolvePolicyPath(baseConfig);
+    const policy = policyPath ? loadPolicy(policyPath) : null;
+    if (policyPath && !policy) {
+      throw new Error(`No policy at ${policyPath}. Train a v2 policy with npm run ai:train:recipe and promote it`
+        + ' with npm run ai:promote (STRATEGY.md T5).');
+    }
     session = createGameSession(baseConfig, buildRuntime(baseConfig.display, getTerminalSize(baseConfig.display)), {
       scenarioId: choice.scenarioId,
       seed: options.seed,
-      policy: policyPath ? loadPolicy(policyPath) : null,
+      policy,
     });
   }
   config = session.config;
@@ -304,13 +309,6 @@ function resolvePolicyPath(config) {
     return runtimeConfig.policyPath;
   }
   return null;
-}
-
-// Function: getActionTicks.
-function getActionTicks(config) {
-  const aiConfig = config.ai || {};
-  const ticks = Number(aiConfig.stepTicks || 1);
-  return Math.max(1, ticks);
 }
 
 // Function: isResizeHandlingEnabled.
@@ -1184,6 +1182,13 @@ function handleInput(text) {
     }
     if (char === 'l' || char === 'L') {
       toggleLegend(state);
+      i += 1;
+      continue;
+    }
+    if (char === 'o' || char === 'O') {
+      // Game v2 living map (V14): show legacy echoes and district rings on request.
+      state.ui = state.ui || {};
+      state.ui.overlays = !state.ui.overlays;
       i += 1;
       continue;
     }

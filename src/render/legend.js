@@ -60,6 +60,8 @@ function buildLegendSections(config, options = {}) {
   };
 
   const legendParts = [];
+  // Game v2 living map (V14): the glyphs of the v2 economy.
+  const livingMapLegend = Boolean(config.display && config.display.livingMap && config.display.livingMap.enabled === true);
   if (underrealmActive) {
     const delverColorKey =
       colors.map && colors.map.underrealm_delver
@@ -133,6 +135,10 @@ function buildLegendSections(config, options = {}) {
     }
     const symbol = symbols[type] || symbols.structure || "#";
     legendParts.push(formatEntry(symbol, type, type));
+  }
+  if (livingMapLegend && !underrealmActive) {
+    const { livingLegendEntries } = require('./living_map');
+    for (const [symbol, label, key] of livingLegendEntries(config)) legendParts.push(formatEntry(symbol, label, key));
   }
   if (!underrealmActive && landmarksConfig.enabled !== false) {
     const maxActive = Math.max(0, Number(landmarksConfig.max_active || 0));
@@ -217,17 +223,6 @@ function buildLegendSections(config, options = {}) {
     legendParts.push(formatEntry(symbols.herd, "herds", "herd"));
   }
 
-  const worldLegacyConfig = config.world_legacy || {};
-  const legacyEchoConfig = worldLegacyConfig.echoes || {};
-  if (!underrealmActive && worldLegacyConfig.enabled !== false && legacyEchoConfig.enabled !== false) {
-    legendParts.push(
-      formatEntry(
-        symbols.world_legacy_echo || "*",
-        "legacy echo",
-        String(legacyEchoConfig.color_key || "world_legacy_echo"),
-      ),
-    );
-  }
   const epicConflictConfig = config.epic_conflicts || {};
   if (!underrealmActive && epicConflictConfig.enabled !== false) {
     legendParts.push(formatEntry(symbols.nemesis || 'N', 'nemesis front', 'nemesis'));

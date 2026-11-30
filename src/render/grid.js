@@ -688,6 +688,7 @@ function getRiverSymbol(
   x,
   y,
   fallback,
+  wideSymbol = null,
 ) {
   const north = riverConnections.has(getTerrainType(terrain, x, y - 1));
   const south = riverConnections.has(getTerrainType(terrain, x, y + 1));
@@ -695,6 +696,13 @@ function getRiverSymbol(
   const east = riverConnections.has(getTerrainType(terrain, x + 1, y));
   const mask =
     (north ? 1 : 0) | (south ? 2 : 0) | (west ? 4 : 0) | (east ? 8 : 0);
+  // A river that widens (part of a 2x2 block of water) reads as open water, not as a lattice of junctions.
+  if (wideSymbol) {
+    const water = (dx, dy) => riverConnections.has(getTerrainType(terrain, x + dx, y + dy));
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      if (water(dx, 0) && water(0, dy) && water(dx, dy)) return wideSymbol;
+    }
+  }
 
   switch (mask) {
     case 0:
@@ -811,6 +819,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
             terrainX,
             terrainY,
             baseSymbol,
+            terrainConfig.wideRiverAsWater === false ? null : (terrain.symbols && terrain.symbols.lake) || null,
           );
         } else if (type === "plain" || type === "grass") {
           symbol = getPlainSymbol(

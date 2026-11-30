@@ -1123,7 +1123,9 @@ function startExpedition(state, config, ruinsConfig, rooms, startContext = null,
     }
   }
 
-  const selected = selectExpeditionParty(state, config, idleAdults, partySize, readinessGate);
+  // Game v2 castes (V9): expeditions are for guards.
+  const partyPool = config && config.castes && config.castes.enabled === true ? idleAdults.filter((dwarf) => dwarf.caste === 'guards') : idleAdults;
+  const selected = selectExpeditionParty(state, config, partyPool, partySize, readinessGate);
   if (selected.length <= 0) {
     return;
   }
