@@ -14,7 +14,7 @@ const { hasInputs, consumeInputs } = require('./resources');
 const { getAgricultureSettings, refreshIrrigation, waterFactor, fields } = require('./agriculture');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
-const WATER = new Set(['river', 'lake']);
+const WATER = new Set(['river', 'lake', 'marsh']);
 
 function getCanalSettings(config) {
   const raw = (config && config.canals) || {};

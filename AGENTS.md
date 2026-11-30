@@ -43,6 +43,8 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
 - `scripts/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
 - `scripts/test_legend_panel.js`: complete surface/deep symbol visibility, responsive pagination, color bounds and real arrow-dispatch contracts (included in `npm test`).
+- `scripts/test_map_clarity.js`: map clarity contracts: per season, terrain groups (open land, forest, water, rock) apart in OKLab colour, gameplay glyphs apart from every terrain colour and readable on a dark terminal, roads unlike mountains, watchtower glyph unlike road glyphs, every map glyph a CP437 character and no two map symbols sharing a glyph (included in `npm test`; `--config <file>` checks a palette draft).
+- `scripts/test_terrain_variety.js`: relief generator contracts: same seed same world, all world archetypes drawn, low mountain-layout overlap between worlds, few closed rings, real summits, food/pasture/stone/mountain floors, walkable and water shares, valley generator still selectable (included in `npm test`).
 - `scripts/test_telemetry_report_contracts.js`: Colony Report bounded pages, read-only/no-RNG rendering, verdict rules, config thresholds, history bounds and lossless wrapping (included in `npm test`).
 - `src/config.js`: config loader.
 - `src/game_session.js`: scenario resolution, interactive session creation and resumable AI/tick cadence.
@@ -114,7 +116,8 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/simulation/temple.js`: Temple of Ancestors stages, site selection, bonuses, and prestige.
 - `src/simulation/warriors.js`: Warrior League helpers for deterministic per-dwarf combat profiles, risk-aware expedition dispatch, seasonal tournament runtime/champion sync, and committed structured-event integration.
 - `src/simulation.js`: thin wrapper for `src/simulation/index.js`.
-- `src/state/`: state creation and terrain generation.
+- `src/state/`: state creation and terrain generation (`terrain.js`: the valley generator of the old game and the shared helpers; `display.terrain.generator` picks it or the relief generator).
+- `src/state/relief.js`: relief terrain generator (E80): seeded world archetypes, crest ranges in display space, traced rivers, rain shadow, marshes, steppe and rock faces, pure on (size, seed, settings) with its own PRNG; settings in `display.terrain.relief`.
 - `src/state/index.js`: state orchestrator.
 - `src/state.js`: thin wrapper for `src/state/index.js`.
 - `src/render/`: render helpers (grid, header, legend, colors, format, overlays).

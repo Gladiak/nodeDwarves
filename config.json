@@ -705,10 +705,14 @@
         "food": true,
         "pasture": true,
         "forest": true,
-        "stone": true
+        "stone": true,
+        "marsh": true,
+        "steppe": true,
+        "scarp": false
       },
       "movementDelay": {
-        "mountain": 1
+        "mountain": 1,
+        "marsh": 1
       },
       "minimumTiles": {
         "food": 200,
@@ -722,13 +726,16 @@
         "water": "≈",
         "shore": "░",
         "grass": "\"",
-        "mountain": "△",
+        "mountain": "▲",
         "hill": "n",
         "plain": "\"",
         "fertile": ":",
         "food": "φ",
         "pasture": "§",
-        "forest": "♣"
+        "forest": "♣",
+        "marsh": "τ",
+        "steppe": "'",
+        "scarp": "⌠"
       },
       "plainSymbols": {
         "primary": "\"",
@@ -738,7 +745,7 @@
         "secondaryWeight": 0.22
       },
       "mountainSymbols": {
-        "medium": "△",
+        "medium": "▲",
         "high": "▲",
         "mediumNearHill": true,
         "highMinNeighbors": 6,
@@ -748,7 +755,7 @@
       },
       "hillSymbols": {
         "primary": "n",
-        "pronounced": "^",
+        "pronounced": "∩",
         "pronouncedNearMountain": true,
         "pronouncedMinNeighbors": 6,
         "pronouncedNoiseScale": 0.18,
@@ -791,10 +798,85 @@
       },
       "roadSpecialSymbols": {
         "bridge": "=",
-        "ford": ":"
+        "ford": "≡"
       },
       "riverConnectsTo": ["river", "lake"],
-      "wideRiverAsWater": true
+      "wideRiverAsWater": true,
+      "generator": "relief",
+      "relief": {
+        "aspect": 2,
+        "archetypeWeights": {
+          "great_range": 0.18,
+          "twin_ranges_pass": 0.16,
+          "lone_massif": 0.13,
+          "highland_rim": 0.13,
+          "broken_hills": 0.13,
+          "basin": 0.09,
+          "canyon_plateau": 0.09,
+          "lakeland": 0.09
+        },
+        "shares": {
+          "great_range": [0.085, 0.15],
+          "twin_ranges_pass": [0.09, 0.15],
+          "lone_massif": [0.065, 0.15],
+          "highland_rim": [0.07, 0.2],
+          "broken_hills": [0.045, 0.2],
+          "basin": [0.09, 0.14],
+          "canyon_plateau": [0.06, 0.18],
+          "lakeland": [0.03, 0.14]
+        },
+        "secondaryRangeChance": 0.35,
+        "crest": {
+          "frequency": 0.12,
+          "octaves": 4,
+          "weight": 2
+        },
+        "lakeShare": 0.04,
+        "lakelandLakeShare": 0.08,
+        "rivers": {
+          "min": 3,
+          "max": 5,
+          "minLength": 18,
+          "headSlope": 0.006,
+          "meander": 0.007
+        },
+        "scarpShare": {
+          "canyon_plateau": 0.03,
+          "highland_rim": 0.015
+        },
+        "climate": {
+          "windReach": 28,
+          "mountainDry": 0.09,
+          "hillDry": 0.02,
+          "lakeWet": 0.05,
+          "waterDecay": 12,
+          "base": 0.42,
+          "noise": 0.3
+        },
+        "biomes": {
+          "marsh": 0.74,
+          "fertileMoisture": 0.42,
+          "fertileDistance": 5,
+          "forest": 0.6,
+          "steppe": 0.3,
+          "groveMoisture": 0.5,
+          "food": 0.48,
+          "pasture": 0.46
+        },
+        "marshShare": 0.04,
+        "lakelandMarshShare": 0.07
+      },
+      "reliefShading": {
+        "enabled": true,
+        "tiers": true,
+        "peakShare": 0.2,
+        "highShare": 0.5,
+        "pronouncedHillShare": 0.2,
+        "strength": 9,
+        "maxLight": 0.35,
+        "maxShadow": 0.45,
+        "types": ["mountain", "stone", "hill", "scarp"]
+      }
     },
     "dwarves": {
       "maxVisible": 60
@@ -809,7 +891,7 @@
             "alert_critical": "\u001b[91m"
           },
           "seasonal": {
-            "preset": "ice_fantasy"
+            "preset": "clear_winter"
           }
         },
         "alerts": {
@@ -845,12 +927,12 @@
         "terrain_river_winter_ice": "\u001b[38;2;99;131;148m",
         "terrain_lake": "\u001b[36m",
         "terrain_lake_winter_ice": "\u001b[38;2;115;146;160m",
-        "terrain_road": "\u001b[37m",
+        "terrain_road": "\u001b[38;2;172;106;58m",
         "terrain_bridge": "\u001b[38;2;145;124;103m",
-        "terrain_ford": "\u001b[37m",
-        "terrain_mountain": "\u001b[97m",
-        "terrain_mountain_medium": "\u001b[37m",
-        "terrain_mountain_high": "\u001b[97m",
+        "terrain_ford": "\u001b[38;2;172;106;58m",
+        "terrain_mountain": "\u001b[38;2;176;170;164m",
+        "terrain_mountain_medium": "\u001b[38;2;150;142;134m",
+        "terrain_mountain_high": "\u001b[38;2;206;206;212m",
         "terrain_hill": "\u001b[38;5;187m",
         "terrain_hill_pronounced": "\u001b[38;5;179m",
         "field_idle": "\u001b[38;5;137m",
@@ -864,7 +946,7 @@
         "livestock": "\u001b[38;5;255m",
         "lodge": "\u001b[38;5;130m",
         "granary": "\u001b[38;5;214m",
-        "latrine": "\u001b[38;5;245m",
+        "latrine": "\u001b[38;2;206;120;206m",
         "outpost": "\u001b[38;5;226m",
         "forest_cleared": "\u001b[38;5;94m",
         "forest_thin": "\u001b[38;5;64m",
@@ -912,6 +994,13 @@
         "terrain_forest_dense_autumn": "\u001b[38;2;76;82;60m",
         "terrain_forest_dense_winter": "\u001b[38;5;247m",
         "terrain_forest_dense_winter_ice": "\u001b[38;2;73;102;116m",
+        "terrain_plain_winter_clear": "\u001b[38;2;176;188;198m",
+        "terrain_fertile_winter_clear": "\u001b[38;2;146;136;162m",
+        "terrain_food_winter_clear": "\u001b[38;2;200;140;152m",
+        "terrain_forest_winter_clear": "\u001b[38;2;86;140;112m",
+        "terrain_forest_dense_winter_clear": "\u001b[38;2;66;116;94m",
+        "terrain_river_winter_clear": "\u001b[38;2;84;154;222m",
+        "terrain_lake_winter_clear": "\u001b[38;2;96;176;240m",
         "terrain_food_spring": "\u001b[38;2;164;186;151m",
         "terrain_food_summer": "\u001b[38;2;172;161;116m",
         "terrain_food_autumn": "\u001b[38;2;184;160;108m",
@@ -927,15 +1016,15 @@
         "external_camp_raider": "\u001b[38;2;224;95;95m",
         "external_camp_caravan": "\u001b[38;2;255;226;122m",
         "hud_header": "\u001b[96m",
-        "house": "\u001b[90m",
-        "mine": "\u001b[37m",
-        "ruins": "\u001b[37m",
-        "workshop": "\u001b[36m",
+        "house": "\u001b[38;2;246;160;120m",
+        "mine": "\u001b[38;2;226;232;250m",
+        "ruins": "\u001b[38;2;166;160;196m",
+        "workshop": "\u001b[38;2;200;90;60m",
         "armory": "\u001b[31m",
         "alchemy_lab": "\u001b[38;5;171m",
         "mithril_forge": "\u001b[95m",
         "sawmill": "\u001b[33m",
-        "watchtower": "\u001b[37m",
+        "watchtower": "\u001b[38;2;232;196;96m",
         "temple_of_ancestors": "\u001b[38;5;220m",
         "landmark_great_hall": "\u001b[38;5;221m",
         "landmark_warrior_arena": "\u001b[38;5;203m",
@@ -953,7 +1042,7 @@
         "story_focus_major": "\u001b[96m",
         "story_focus_critical": "\u001b[93m",
         "story_focus_legendary": "\u001b[95m",
-        "herd": "\u001b[38;2;160;134;121m",
+        "herd": "\u001b[38;2;222;196;170m",
         "food": "\u001b[32m",
         "water": "\u001b[34m",
         "wood": "\u001b[33m",
@@ -973,20 +1062,24 @@
         "weather_rain": "\u001b[34m",
         "weather_storm": "\u001b[33m",
         "weather_drought": "\u001b[31m",
-        "weather_cold": "\u001b[36m"
+        "weather_cold": "\u001b[36m",
+        "terrain_marsh": "\u001b[38;2;58;142;142m",
+        "terrain_marsh_spring": "\u001b[38;2;40;142;166m",
+        "terrain_marsh_summer": "\u001b[38;2;58;142;142m",
+        "terrain_marsh_autumn": "\u001b[38;2;76;148;136m",
+        "terrain_marsh_winter_clear": "\u001b[38;2;106;172;184m",
+        "terrain_steppe": "\u001b[38;2;196;178;120m",
+        "terrain_steppe_spring": "\u001b[38;2;186;180;122m",
+        "terrain_steppe_summer": "\u001b[38;2;200;180;112m",
+        "terrain_steppe_autumn": "\u001b[38;2;204;160;100m",
+        "terrain_steppe_winter_clear": "\u001b[38;2;190;184;142m",
+        "terrain_scarp": "\u001b[38;2;154;100;112m",
+        "terrain_mountain_peak": "\u001b[38;2;248;250;255m"
       },
       "seasonal": {
         "enabled": true,
-        "preset": "ice_fantasy",
-        "types": [
-          "plain",
-          "fertile",
-          "forest",
-          "food",
-          "grass",
-          "river",
-          "lake"
-        ],
+        "preset": "clear_winter",
+        "types": ["plain", "fertile", "forest", "food", "grass", "river", "lake", "marsh", "steppe"],
         "palettes": {
           "spring": {
             "plain": "terrain_plain_spring",
@@ -994,31 +1087,52 @@
             "forest": "terrain_forest_spring",
             "food": "terrain_food_spring",
             "grass": "terrain_plain_spring",
-            "cherry": "terrain_cherry"
+            "cherry": "terrain_cherry",
+            "marsh": "terrain_marsh_spring",
+            "steppe": "terrain_steppe_spring"
           },
           "summer": {
             "plain": "terrain_plain_summer",
             "fertile": "terrain_fertile_summer",
             "forest": "terrain_forest_summer",
             "food": "terrain_food_summer",
-            "grass": "terrain_plain_summer"
+            "grass": "terrain_plain_summer",
+            "marsh": "terrain_marsh_summer",
+            "steppe": "terrain_steppe_summer"
           },
           "autumn": {
             "plain": "terrain_plain_autumn",
             "fertile": "terrain_fertile_autumn",
             "forest": "terrain_forest_autumn",
             "food": "terrain_food_autumn",
-            "grass": "terrain_plain_autumn"
+            "grass": "terrain_plain_autumn",
+            "marsh": "terrain_marsh_autumn",
+            "steppe": "terrain_steppe_autumn"
           },
           "winter": {
             "plain": "terrain_plain_winter",
             "fertile": "terrain_fertile_winter",
             "forest": "terrain_forest_winter",
             "food": "terrain_food_winter",
-            "grass": "terrain_plain_winter"
+            "grass": "terrain_plain_winter",
+            "marsh": "terrain_marsh_winter_clear",
+            "steppe": "terrain_steppe_winter_clear"
           }
         },
         "presets": {
+          "clear_winter": {
+            "winter": {
+              "plain": "terrain_plain_winter_clear",
+              "fertile": "terrain_fertile_winter_clear",
+              "forest": "terrain_forest_winter_clear",
+              "food": "terrain_food_winter_clear",
+              "grass": "terrain_plain_winter_clear",
+              "river": "terrain_river_winter_clear",
+              "lake": "terrain_lake_winter_clear",
+              "marsh": "terrain_marsh_winter_clear",
+              "steppe": "terrain_steppe_winter_clear"
+            }
+          },
           "ice_fantasy": {
             "winter": {
               "plain": "terrain_plain_winter_ice",
@@ -3268,7 +3382,7 @@
   },
   "agriculture": {
     "enabled": true,
-    "allowedTerrain": ["fertile", "plain"],
+    "allowedTerrain": ["fertile", "plain", "steppe"],
     "farmRadius": 11,
     "irrigation": {
       "naturalDistance": 3,
@@ -3282,7 +3396,8 @@
     "fertility": {
       "start": {
         "fertile": 1,
-        "plain": 0.7
+        "plain": 0.7,
+        "steppe": 0.45
       },
       "usePerHarvest": 0.12,
       "fallowRecovery": 0.2,
@@ -3325,7 +3440,7 @@
       "food": 0.6,
       "hill": 0.8
     },
-    "farmTerrain": ["pasture", "plain"],
+    "farmTerrain": ["pasture", "plain", "steppe"],
     "grazeRadius": 3,
     "animalsPerCapacity": 2,
     "startAnimals": 4,
@@ -3458,7 +3573,11 @@
       "sickTicks": 100,
       "mortalityPerInterval": 0.008,
       "frailtyFactor": 2.5,
-      "immunityTicks": 600
+      "immunityTicks": 600,
+      "marsh": {
+        "radius": 4,
+        "factor": 0.5
+      }
     },
     "sanitation": {
       "perLatrineLow": 30,
@@ -4235,7 +4354,7 @@
     },
     "terrainAllowed": {
       "food": ["food"],
-      "water": ["river", "lake"],
+      "water": ["river", "lake", "marsh"],
       "wood": ["forest"],
       "stone": ["mountain"]
     },
@@ -4405,7 +4524,7 @@
         "minDistanceBetween": 1,
         "minStructureDistance": 6,
         "maxAttempts": 800,
-        "avoidTerrain": ["river", "lake"]
+        "avoidTerrain": ["river", "lake", "marsh", "scarp"]
       },
       "cluster": {
         "enabled": false,
@@ -4452,7 +4571,7 @@
         "minDistanceBetween": 1,
         "minStructureDistance": 6,
         "maxAttempts": 800,
-        "avoidTerrain": ["river", "lake"]
+        "avoidTerrain": ["river", "lake", "marsh", "scarp"]
       },
       "cluster": {
         "enabled": false,
@@ -4481,7 +4600,7 @@
         "minDistanceBetween": 4,
         "minStructureDistance": 3,
         "maxAttempts": 700,
-        "avoidTerrain": ["river", "lake", "mountain", "stone"],
+        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -4531,7 +4650,7 @@
         "minDistanceBetween": 2,
         "minStructureDistance": 2,
         "maxAttempts": 600,
-        "avoidTerrain": ["river", "lake", "mountain", "stone"],
+        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -4569,7 +4688,7 @@
         "minDistanceBetween": 2,
         "minStructureDistance": 2,
         "maxAttempts": 600,
-        "avoidTerrain": ["river", "lake", "mountain", "stone"],
+        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -5106,7 +5225,7 @@
         "minDistanceBetween": 2,
         "minStructureDistance": 3,
         "maxAttempts": 700,
-        "avoidTerrain": ["river", "lake", "mountain", "stone"],
+        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -5205,7 +5324,7 @@
         "minDistanceBetween": 2,
         "minStructureDistance": 3,
         "maxAttempts": 700,
-        "avoidTerrain": ["river", "lake", "mountain", "stone"],
+        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -5253,7 +5372,7 @@
         "minDistanceBetween": 3,
         "minStructureDistance": 2,
         "maxAttempts": 700,
-        "avoidTerrain": ["river", "lake", "mountain", "stone"],
+        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -5392,7 +5511,7 @@
       "placement": {
         "minDistanceBetween": 6,
         "maxAttempts": 200,
-        "avoidTerrain": ["river", "lake"]
+        "avoidTerrain": ["river", "lake", "marsh", "scarp"]
       },
       "raid": {
         "range": 6,
@@ -5453,7 +5572,7 @@
       "site": {
         "preferTerrain": ["mountain", "hill", "stone"],
         "highlandTerrain": ["mountain", "hill", "stone"],
-        "avoidTerrain": ["river", "lake"],
+        "avoidTerrain": ["river", "lake", "marsh", "scarp"],
         "waterTerrain": ["river", "lake"],
         "searchPadding": 3,
         "minDistanceFromVillage": 6,
@@ -6256,7 +6375,7 @@
         "wood": 0.8,
         "stone": 0.6
       },
-      "blockedTerrain": ["river", "lake", "mountain", "forest", "stone"]
+      "blockedTerrain": ["river", "lake", "mountain", "forest", "stone", "marsh", "scarp"]
     },
     "pathing": {
       "mode": "field",
@@ -7679,8 +7798,8 @@
     "external_camp_trade": "¢",
     "external_camp_militia": "¶",
     "external_camp_raider": "☼",
-    "external_camp_caravan": "¤",
-    "beast": "☠",
+    "external_camp_caravan": "£",
+    "beast": "b",
     "herd": "&",
     "food": "φ",
     "water": "≈",
@@ -7688,7 +7807,7 @@
     "stone": "♦",
     "iron": "■",
     "expedition_kit": "K",
-    "mithril": "Ω",
+    "mithril": "µ",
     "adamantio": "Θ",
     "mana_crystal": "Φ",
     "embersteel": "E",
@@ -7701,27 +7820,27 @@
     "field": ";",
     "canal": "═",
     "farm": "ƒ",
-    "lodge": "λ",
-    "granary": "Ħ",
-    "latrine": "ʘ",
-    "outpost": "Ŏ",
-    "field_idle": "▢",
-    "field_sown": "⁘",
-    "field_growing": "ϒ",
+    "lodge": "Γ",
+    "granary": "◘",
+    "latrine": "○",
+    "outpost": "⌂",
+    "field_idle": "∙",
+    "field_sown": "÷",
+    "field_growing": "√",
     "field_ripe": "¥",
-    "field_stubble": "⁚",
-    "field_resting": "▱",
+    "field_stubble": "¬",
+    "field_resting": "-",
     "livestock": "m",
     "forest_cleared": ",",
     "mine": "╬",
-    "ruins": "∩",
+    "ruins": "π",
     "workshop": "╦",
     "armory": "A",
-    "alchemy_lab": "Ψ",
+    "alchemy_lab": "δ",
     "brewery": "ß",
     "mithril_forge": "Σ",
     "sawmill": "╫",
-    "watchtower": "┼",
+    "watchtower": "¡",
     "temple_of_ancestors": "A",
     "temple_of_ancestors_outline": "+",
     "landmark_great_hall": "G",
@@ -7733,8 +7852,8 @@
     "underrealm_lift_up": "↑",
     "underrealm_lift_down": "↓",
     "underrealm_lift_locked": "↓",
-    "underrealm_hostile": "☠",
-    "nemesis": "⚑",
-    "siege_damage": "×"
+    "underrealm_hostile": "g",
+    "nemesis": "‼",
+    "siege_damage": "x"
   }
 }

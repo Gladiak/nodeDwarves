@@ -54,7 +54,7 @@ function updateWaterWorks(state, config, runtime) {
         const distance = Math.abs(x - c.x) + Math.abs(y - c.y);
         if (distance > settings.siteRadius || distance < 2) continue;
         const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
-        if (!type || type === 'fertile' || type === 'river' || type === 'lake') continue;
+        if (!type || type === 'fertile' || type === 'river' || type === 'lake' || type === 'marsh' || type === 'scarp') continue;
         if (!isBuildableCell(state, runtime, x, y)) continue;
         // A well only where the natural sources (rivers) are too far to fetch from (E70).
         if (settings.minSourceDistance > 0 && naturalSourceWithin(state, config, x, y, settings.minSourceDistance)) continue;

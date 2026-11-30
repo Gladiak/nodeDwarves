@@ -1,6 +1,7 @@
 "use strict";
 
 const { clamp } = require("../utils");
+const { generateRelief } = require("./relief");
 
 // Function: createTerrain.
 function createTerrain(config, runtime, previousTerrain) {
@@ -18,7 +19,47 @@ function createTerrain(config, runtime, previousTerrain) {
 
   const settings = normalizeTerrainSettings(terrainConfig);
   const seed = resolveTerrainSeed(settings.seed, previousTerrain, runtime);
+  if (settings.generator === "relief") {
+    return createReliefTerrain(runtime, settings, seed, config);
+  }
   return createValleyTerrain(runtime, settings, seed, config);
+}
+
+// Relief generator (src/state/relief.js, E80): archetype worlds with crest ranges, traced rivers, rain
+// shadow, marshes, steppe and rock faces; stone, minimum tile guarantees and walkability are added here
+// with the same helpers as the valley generator.
+function createReliefTerrain(runtime, settings, seed, config) {
+  const width = Math.max(0, Number(runtime.gridWidth || 0));
+  const height = Math.max(0, Number(runtime.gridHeight || 0));
+  const relief = generateRelief(width, height, seed, settings.relief);
+  const { types, baseTypes, heights, waterDistance } = relief;
+  const rng = createTerrainRng(seed + 17);
+  const valley = settings.valley;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (types[y][x] !== "mountain") continue;
+      const noise = fractalNoise(x * valley.stone.noiseScale, y * valley.stone.noiseScale, seed + 99, 3, 0.5, 2.0);
+      if (noise > valley.stone.noiseThreshold) types[y][x] = "stone";
+    }
+  }
+  ensureMinimumTerrainTiles(types, baseTypes, heights, waterDistance, settings, rng);
+  ensureMinimumRuinSpawnTiles(types, heights, config, rng);
+  const walkable = buildWalkableMap(types, settings.walkable);
+  applyRuntimeInsetMask(walkable, runtime);
+  const spawnable = buildSpawnableMap(walkable);
+  return {
+    width,
+    height,
+    seed,
+    types,
+    walkable,
+    spawnable,
+    walkableTypes: settings.walkable,
+    symbols: settings.symbols,
+    elevation: relief.elevation,
+    generator: "relief",
+    relief: { archetype: relief.archetype, wind: relief.wind, rivers: relief.rivers },
+  };
 }
 
 // Function: createValleyTerrain.
@@ -1531,6 +1572,8 @@ function normalizeTerrainSettings(terrainConfig) {
   const lacunarity =
     Number.isFinite(lacunarityRaw) && lacunarityRaw > 0 ? lacunarityRaw : 2.0;
   return {
+    generator: terrainConfig.generator === "relief" ? "relief" : "valley",
+    relief: terrainConfig.relief || {},
     seed: terrainConfig.seed ?? 0,
     scale,
     octaves,
@@ -1564,6 +1607,9 @@ function normalizeTerrainSymbols(raw) {
     pasture: pickSymbol(raw.pasture, ","),
     stone: pickSymbol(raw.stone, "*"),
     mountain: pickSymbol(raw.mountain, "^"),
+    marsh: pickSymbol(raw.marsh, "\""),
+    steppe: pickSymbol(raw.steppe, ","),
+    scarp: pickSymbol(raw.scarp, "#"),
   };
 }
 
@@ -3067,6 +3113,9 @@ function normalizeWalkableSettings(raw) {
     food: raw.food !== false,
     pasture: raw.pasture !== false,
     stone: raw.stone !== false,
+    marsh: raw.marsh !== false,
+    steppe: raw.steppe !== false,
+    scarp: raw.scarp === true,
   };
 }
 

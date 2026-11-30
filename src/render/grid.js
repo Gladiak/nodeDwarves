@@ -631,6 +631,98 @@ function resolveTerrainViewport(runtime, terrain) {
   return { offsetX, offsetY };
 }
 
+// Relief drawing (E80, `display.terrain.reliefShading`): for relief-generated terrain, mountain tiers,
+// snowy peaks and pronounced hills come from the elevation (quantiles within each class), and slopes facing
+// the light (north-west) are drawn lighter, the others darker. Cached per terrain object (pure: the
+// elevation never changes after generation; a new map is a new object).
+const reliefDrawingCache = new WeakMap();
+function getReliefDrawing(terrain, terrainConfig) {
+  const shading = terrainConfig && terrainConfig.reliefShading;
+  if (!shading || shading.enabled === false || !terrain || terrain.generator !== "relief" || !terrain.elevation) {
+    return null;
+  }
+  if (reliefDrawingCache.has(terrain)) {
+    return reliefDrawingCache.get(terrain);
+  }
+  const width = terrain.width;
+  const height = terrain.height;
+  const elevation = terrain.elevation;
+  const at = (x, y) => elevation[clamp(y, 0, height - 1) * width + clamp(x, 0, width - 1)];
+  const quantile = (values, share) => {
+    if (!values.length) return Infinity;
+    const sorted = values.slice().sort((a, b) => a - b);
+    return sorted[clamp(Math.floor(sorted.length * (1 - share)), 0, sorted.length - 1)];
+  };
+  const mountains = [];
+  const hills = [];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const type = terrain.types[y][x];
+      if (type === "mountain" || type === "stone") mountains.push(at(x, y));
+      else if (type === "hill") hills.push(at(x, y));
+    }
+  }
+  const highCut = quantile(mountains, clamp(Number(shading.highShare ?? 0.5), 0, 1));
+  const peakCut = quantile(mountains, clamp(Number(shading.peakShare ?? 0.2), 0, 1));
+  const hillCut = quantile(hills, clamp(Number(shading.pronouncedHillShare ?? 0.2), 0, 1));
+  const strength = Math.max(0, Number(shading.strength ?? 9));
+  const maxLight = clamp(Number(shading.maxLight ?? 0.35), 0, 1);
+  const maxShadow = clamp(Number(shading.maxShadow ?? 0.45), 0, 1);
+  const shadedTypes = new Set(Array.isArray(shading.types) ? shading.types : ["mountain", "stone", "hill", "scarp"]);
+  const size = width * height;
+  const high = new Uint8Array(size);
+  const peak = new Uint8Array(size);
+  const pronounced = new Uint8Array(size);
+  const shade = new Float32Array(size);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = y * width + x;
+      const type = terrain.types[y][x];
+      const h = at(x, y);
+      if (type === "mountain" || type === "stone") {
+        high[index] = h >= highCut ? 1 : 0;
+        let isPeak = h >= peakCut;
+        for (let dy = -1; dy <= 1 && isPeak; dy += 1) {
+          for (let dx = -2; dx <= 2; dx += 1) {
+            if ((dx || dy) && at(x + dx, y + dy) > h) { isPeak = false; break; }
+          }
+        }
+        peak[index] = isPeak ? 1 : 0;
+      } else if (type === "hill") {
+        pronounced[index] = h >= hillCut ? 1 : 0;
+      }
+      if (shadedTypes.has(type)) {
+        shade[index] = clamp((h - (at(x - 1, y) + 2 * at(x, y - 1)) / 3) * strength, -maxShadow, maxLight);
+      }
+    }
+  }
+  const drawing = { width, high, peak, pronounced, shade, tiers: shading.tiers !== false };
+  reliefDrawingCache.set(terrain, drawing);
+  return drawing;
+}
+
+// A colour code scaled by a light factor (truecolor and 256-colour codes; others unchanged).
+const shadedCodeCache = new Map();
+function shadeColorCode(code, factor) {
+  if (!code || factor === 0) return code;
+  const step = Math.round(factor * 20) / 20;
+  const cacheKey = `${code}|${step}`;
+  if (shadedCodeCache.has(cacheKey)) return shadedCodeCache.get(cacheKey);
+  let rgb = null;
+  const truecolor = String(code).match(/38;2;(\d+);(\d+);(\d+)/);
+  if (truecolor) rgb = truecolor.slice(1).map(Number);
+  const indexed = !rgb && String(code).match(/38;5;(\d+)/);
+  if (indexed) {
+    const n = Number(indexed[1]);
+    if (n >= 232) { const v = 8 + 10 * (n - 232); rgb = [v, v, v]; }
+    else if (n >= 16) { const levels = [0, 95, 135, 175, 215, 255]; const m = n - 16; rgb = [levels[Math.floor(m / 36)], levels[Math.floor(m / 6) % 6], levels[m % 6]]; }
+  }
+  const out = rgb ? `\u001b[38;2;${rgb.map((v) => clamp(Math.round(v * (1 + step)), 0, 255)).join(";")}m` : code;
+  if (shadedCodeCache.size > 4096) shadedCodeCache.clear();
+  shadedCodeCache.set(cacheKey, out);
+  return out;
+}
+
 function resolveDenseForestColorKey(baseKey, colors) {
   if (!baseKey || !colors || !colors.map) {
     return baseKey;
@@ -792,6 +884,9 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
       colors,
     );
 
+  const reliefDrawing = underrealmViewActive ? null : getReliefDrawing(terrain, terrainConfig);
+  const reliefMountainSymbols = terrainConfig.mountainSymbols || {};
+  const reliefHillSymbols = terrainConfig.hillSymbols || {};
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const terrainX = x - viewport.offsetX;
@@ -839,6 +934,14 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
           );
           symbol = forestData.symbol;
           forestDense = forestData.dense;
+        } else if (reliefDrawing && reliefDrawing.tiers && (type === "mountain" || type === "stone")) {
+          mountainHigh = reliefDrawing.high[terrainY * reliefDrawing.width + terrainX] === 1;
+          const medium = pickSymbol(reliefMountainSymbols.medium, baseSymbol);
+          symbol = mountainHigh ? pickSymbol(reliefMountainSymbols.high, medium) : medium;
+        } else if (reliefDrawing && reliefDrawing.tiers && type === "hill") {
+          hillPronounced = reliefDrawing.pronounced[terrainY * reliefDrawing.width + terrainX] === 1;
+          const primary = pickSymbol(reliefHillSymbols.primary, baseSymbol);
+          symbol = hillPronounced ? pickSymbol(reliefHillSymbols.pronounced, primary) : primary;
         } else if (type === "mountain") {
           const mountainData = getMountainSymbolData(
             terrainConfig,
@@ -880,7 +983,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
         }
         const colorType = type === "stone" ? "mountain" : type;
         const baseColorKey = colorType ? `terrain_${colorType}` : null;
-        const seasonalLocked = colorType === "hill" || colorType === "mountain";
+        const seasonalLocked = colorType === "hill" || colorType === "mountain" || colorType === "scarp";
         let colorKey = baseColorKey
           ? (seasonalLocked
               ? baseColorKey
@@ -897,6 +1000,10 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
         }
         if (colorType === "mountain") {
           colorKey = resolveMountainColorKey(colorKey, colors, mountainHigh);
+          if (reliefDrawing && reliefDrawing.peak[terrainY * reliefDrawing.width + terrainX] === 1
+              && colors && colors.map && colors.map.terrain_mountain_peak) {
+            colorKey = "terrain_mountain_peak";
+          }
         }
         if (hillPronounced) {
           colorKey = resolvePronouncedHillColorKey(colorKey, colors);
@@ -938,7 +1045,12 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
             }
           }
         }
-        grid[y][x] = colorKey ? applyColor(symbol, colorKey, colors) : symbol;
+        const reliefShade = reliefDrawing ? reliefDrawing.shade[terrainY * reliefDrawing.width + terrainX] : 0;
+        if (colorKey && reliefShade !== 0 && colors && colors.enabled !== false && colors.map && colors.map[colorKey]) {
+          grid[y][x] = `${shadeColorCode(colors.map[colorKey], reliefShade)}${symbol}${colors.reset}`;
+        } else {
+          grid[y][x] = colorKey ? applyColor(symbol, colorKey, colors) : symbol;
+        }
       } else {
         if (underrealmVoidColorKey && colors && colors.map && colors.map[underrealmVoidColorKey]) {
           grid[y][x] = applyColor(underrealmVoidSymbol, underrealmVoidColorKey, colors);

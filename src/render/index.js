@@ -653,6 +653,10 @@ function renderUnderrealmLifts(grid, state, config, colors, depth) {
 }
 
 // Render a full frame including map, telemetry overlays, header, and footer.
+// Single-tile building types drawn with their configured glyph rather than the one stored at build time.
+const CONFIGURED_GLYPH_TYPES = new Set(['watchtower', 'ruins', 'alchemy_lab', 'lodge', 'granary', 'latrine', 'outpost', 'workshop', 'sawmill',
+  'mine', 'brewery', 'mithril_forge', 'armory', 'well', 'farm', 'canal']);
+
 function renderFrame(state, config, runtime, options = {}) {
   const symbols = config.symbols || {};
   const colors = getColorConfig(config);
@@ -689,6 +693,10 @@ function renderFrame(state, config, runtime, options = {}) {
         if (structure.type === 'house') {
           symbol = symbols.house || symbol;
           colorKey = 'house';
+        } else if (CONFIGURED_GLYPH_TYPES.has(structure.type) && symbols[structure.type]) {
+          // The configured glyph wins over the one stored at build time, so buildings from older saves
+          // follow the current symbol table (map clarity E79, CP437 table E80).
+          symbol = symbols[structure.type];
         }
         const living = livingMap ? livingStructureGlyph(structure, config) : null;
         if (living) {
