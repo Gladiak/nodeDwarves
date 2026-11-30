@@ -779,6 +779,25 @@ from a lack of compute.
   stop, cache folder and tiers excluded; registry rows before it show as another evaluation). The long
   path now judges its other 20k guards before playing the fresh 8k games, and `reward_screen` reuses a
   recording only for the same policy content.
+- A7 done (2026-12-01): a quiet console and an hour budget sized into cycles. `npm run ai:train -- --hours <h>`
+  plans the cycles that fit before it starts (`npm run ai:train:plan` shows the plan without training): each
+  cycle's estimate is its training episodes at `ai.training.loop.estimate.secondsPerEpisode` (4.8 s, E84: 4.4
+  s continue, 5.1 s focus; replaced by the session's measured pace once a cycle ran) plus `evaluationHours`
+  0.4 (E84: 0.3 h on a fail, 0.5 h on a promotion), `focusHours` 0.4 for a focus cycle and `bankHours` 0.5 when
+  its snapshot bank is not cached (E84: 0.4-0.5 h; `train_recipe.js` `plannedBank` computes the bank's cache key
+  with the run's own code path, checked against the three cached E84 banks); a cycle starts only if its
+  estimate ends within the budget, and a budget below one cycle refuses to start (the old rule estimated from
+  the session's averages and always started the first cycle). After a promotion the next continue and focus
+  cycles each rebuild their bank, so a 3 h budget fits one cycle and 8 h four. The console shows the plan,
+  one health line at every stage change and every `report.everyMinutes` (15) minutes (cycle, stage: start
+  snapshots k/n, weak-scenario check, training phase and percent from the trainer's live metrics file,
+  judging; training health from the latest log window: OK, or WATCH with a plain reason when the update size
+  exceeds `report.watch.kl` 0.05, the value fit falls below `valueFit` 0.5 after the guardrails'
+  `evAfterEpisodes`, or more than `colonyLoss` 25% of training colonies die; time left in the cycle and the
+  budget) and one verdict per cycle, green PROMOTED or orange NOT PROMOTED / STOPPED, with the main 20k
+  numbers against the comparator and the gate's reasons from `ai:status`. Child scripts, scorecards and
+  trainer summaries go to `<session>/train.log` (`--verbose` streams them too). Report only: training,
+  evaluation and promotion are unchanged (contracts `training_loop`, `train_report`).
 - First run under A6 (E60, 2026-11-28): six cycles in 2.13 h, stopped by patience, no promotion. The staged
   long path cost little where it should (four candidates worse at 8k stopped after one 8k scorecard) and
   played the 20k games for the two level ones; its fresh 20k stage refused c02, which had passed the fixed
@@ -1259,7 +1278,7 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | Reward | `ai.reward.*` | population 1 per 100, deaths 10 (E73; was 2), distress 1 at 0.6, reserves 0.3 at 2 per dwarf, depth 20, landmark stage 5, prestige 0.2, drawdown 1 per 100 below the cycle peak, extinction 2,000 (T5, E46; was 20 without drawdown) |
 | Recipe | `ai.training.recipe` | `v2-base`: 10 ticks per decision, gamma 0.9995 (E78; was 0.999), 7 workers, lever noise held 280 decisions with lever log std 0 (E47, E48; was 1 and the job-head value), policy lag 1 batch, bank 48 council games at 2,000-40,000 ticks (policy share 0.5 on chained runs); foundation 1,920 episodes x 8,000 ticks (E78; was 2,800), 50% snapshot starts, entropy 0.008 -> 0.002 over 15,000 episodes; finetune 50 x 8,000 ticks (was 3,600) (T1) |
 | Evaluation and gate | `ai.evaluation` | council at 10 ticks per decision; eval plan = 12 named scenarios (`ai.evaluation.scenarios`); horizons 8k (eval plan, 24 games, seeds from 100,000) and 20k (`mixed`: the standard game for half the games plus the hard tier `compound_crisis`, `underrealm_late_gauntlet`, `full_sim`; 32 games, seeds from 101; was the standard game alone until A5); `tiers` easy / medium / hard of the eval scenarios from the council's 8k reward per tick (E57, report only); `rotateScreen` on: against a policy the fixed games are re-seeded from its content (A5); gate on 20k `rpp` since E78: delta >= 0.005, LCB z 1 > 0 on the fixed games; 8k guards extinctions and avoidable deaths, none worse beyond 1 SE (was: gate on 8k `rpp` with LCB z 1.96 and 20k guards `rpp`, second-half population, extinctions, avoidable deaths, T3, T5/E45, E51); `staged` true (the gate horizon first), `earlyStopZ` -1 for replicated runs (E51); `gate.confirm`: a pass is replayed on 48 fresh games per horizon (seeds from the candidate's content), the 20k gain must hold there with LCB z 1 and the 8k guards are judged once on the fixed and fresh games together (`poolGuards`, 72 games) (A4, E56); `gate.councilFloor` (E78): against a champion, `rpp`, second-half population, extinctions and avoidable deaths not worse than the council beyond 1 SE at 20k on the fixed games; `gate.baseline` (E78): with no champion, the same four not worse than the council beyond 1 SE over the fixed and fresh 20k games together, plus the 8k guards, promote the first champion; `gate.longPath` off since E78 (A6: a candidate not worse at 8k with a clear 20k gain) |
-| Training loop | `ai.training.loop` | cycles `continue`, `focus`, `continue`, `focus`, `fresh` (A6; `focus` = a continuation with `scenarioFocus.strength` 1, A5); 8 h budget per call; patience 4 cycles without a promotion or a better gate lower bound; reps above 100; `continue` sets: foundation 480 episodes, lr 1e-4 -> 5e-5, entropy 0.002, difficulty 1 (A3) |
+| Training loop | `ai.training.loop` | cycles `continue`, `focus`, `continue`, `focus`, `fresh` (A6; `focus` = a continuation with `scenarioFocus.strength` 1, A5); 8 h budget per call (`--hours`), cycles sized by `estimate` (4.8 s per training episode until the session measures its own pace, evaluation 0.4 h, focus check 0.4 h, bank build 0.5 h when not cached; A7); console `report` every 15 min with WATCH above update size 0.05, below value fit 0.5 or above 25% colonies lost (A7); patience 4 cycles without a promotion or a better gate lower bound; reps above 100; `continue` sets: foundation 480 episodes, lr 1e-4 -> 5e-5, entropy 0.002, difficulty 1 (A3) |
 | Scenario focus | `ai.training.recipe.scenarioFocus` | strength 0 by default (catalog weights); with strength s the continued policy and the council play 48 8k eval-plan games (seeds from 400,001) and each eval scenario's weight is multiplied by 1 + s x its shortfall below the mean advantage over the council / the largest shortfall (A5) |
 | Trainer | `ai.training.trainer` | algorithm hyperparameters only (clip, KL, GAE, value loss and clipping, normalization, 2x128, log std init) plus the 80-name feature list (T4) |
 | Scenarios | `scenarios` (top level) | 19-entry catalog: training weights and difficulty windows, overrides; the game's scenario presets reuse its overrides as test templates (T4 moved it out of `ai.training`) |
@@ -1355,6 +1374,7 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-11-30 | E82 | Review fixes: training observes the stock shortages of play, one avoidable-death definition (hunt and disease count at the gate), the health lever only plans latrines, wells and latrines are built under the levy, episode seeds decide snapshot futures, the bank key follows the code |
 | 2026-11-30 | E83 | Method fixes: score grid in cache key and official digest, hashed episode seeds, gate bank (gate scenarios, full difficulty, endgame on, standard map size, checked `--bank`), cycle-safe episode limits and deaths term, single metrics pass, reward screen on the gate horizon; `nkl` diagnostic; lever-noise hold unchanged pending a replicated hold-28 test |
 | 2026-11-30 | E84 | Two cycles after the review fixes: the continue candidate beats the champion but fails the council floor; the focus candidate passes the gate, the fresh-game confirmation (fewer deaths, more reward, mostly in the hard tier) and the 8k guards and is promoted as `fixed_train/c02_focus` |
+| 2026-12-01 | A7 | `ai:train` sized by hours (cycle plan from estimates, cached banks known in advance) with a quiet console: health lines and green/orange verdicts, full output in `train.log`; report only, no training or gate change |
 | next | Long-game training | `ai:train` nights against the champion at the long horizon; a 40k endgame horizon as a confirmation once candidates pass the 20k gate; G6-M on the champion's bank |
 
 ### Scorecard v1 (S0, session `experiments/runs/2026-11-24_s0`, commit a5e3998, git-ignored)

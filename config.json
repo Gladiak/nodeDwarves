@@ -2231,6 +2231,20 @@
         "hours": 8,
         "patience": 4,
         "repBase": 100,
+        "estimate": {
+          "secondsPerEpisode": 4.8,
+          "evaluationHours": 0.4,
+          "focusHours": 0.4,
+          "bankHours": 0.5
+        },
+        "report": {
+          "everyMinutes": 15,
+          "watch": {
+            "kl": 0.05,
+            "valueFit": 0.5,
+            "colonyLoss": 0.25
+          }
+        },
         "sets": {
           "fresh": {},
           "continue": {

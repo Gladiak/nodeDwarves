@@ -318,17 +318,45 @@ function gateScenarios(baseConfig) {
 }
 
 // Bank game config of a gate bank: the phase config with the endgame on (the gate horizon plays it, E83)
-// and the episode tick limit also on the plain game, written next to the phase configs.
-function writeGateBankConfig(phaseConfig, phase, out) {
+// and the episode tick limit also on the plain game.
+function gateBankConfig(phaseConfig, phase) {
   const config = JSON.parse(JSON.stringify(phaseConfig));
   config.endgame = { ...(config.endgame || {}), enabled: true };
   config.ai.maxTicks = phase.episodeTicks;
   for (const key of ["configOverrides", "evalOverrides"]) {
     config.ai.training[key].endgame = { ...(config.ai.training[key].endgame || {}), enabled: true };
   }
+  return config;
+}
+
+// The gate bank config, written next to the phase configs.
+function writeGateBankConfig(phaseConfig, phase, out) {
+  const config = gateBankConfig(phaseConfig, phase);
   const file = path.join(out, "config_bank.json");
   fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
   return { config: file, payload: config };
+}
+
+// Scenarios the bank games play: every training scenario for a focused run (its snapshot starts follow
+// the focused weights), the gate horizon's games for a gate bank (E83), none otherwise.
+function bankScenarios(baseConfig, recipe) {
+  if (recipe.scenarioFocus.strength > 0) {
+    return (baseConfig.scenarios || []).filter((entry) => entry && entry.weight > 0).map((entry) => entry.name);
+  }
+  return recipe.snapshotBank.plan === "gate" ? gateScenarios(baseConfig) : null;
+}
+
+// The snapshot bank a run with these recipe sets, started from `fromPolicy` (null: fresh), would use, and
+// whether it is already cached; null when no phase uses snapshot starts. `baseConfig` is config.json as
+// read by main(). Used by scripts/ai_train.js to size its cycles.
+function plannedBank(baseConfig, sets, fromPolicy) {
+  const recipe = validateRecipe(applySets(JSON.parse(JSON.stringify(baseConfig.ai.training.recipe)), sets));
+  const phase = recipe.phases.find((entry) => entry.snapshotProb > 0);
+  if (!phase) return null;
+  const phaseConfig = buildPhaseConfig(baseConfig, recipe, phase);
+  const payload = recipe.snapshotBank.plan === "gate" ? gateBankConfig(phaseConfig, phase) : phaseConfig;
+  const { key, dir } = bankLocation(recipe, payload, fromPolicy, bankScenarios(baseConfig, recipe));
+  return { key, dir, cached: fs.existsSync(path.join(dir, "manifest.json")) };
 }
 
 // Current commit, or null outside git.
@@ -359,19 +387,15 @@ async function main() {
   let bank = null;
   if (selected.some(({ phase }) => phase.snapshotProb > 0)) {
     const first = selected.findIndex(({ phase }) => phase.snapshotProb > 0);
-    // A focused run draws its snapshot starts per scenario: its bank covers every training scenario.
-    // Otherwise a gate bank plays the games of the gate horizon (E83).
-    const bankScenarios = recipe.scenarioFocus.strength > 0
-      ? (baseConfig.scenarios || []).filter((entry) => entry && entry.weight > 0).map((entry) => entry.name)
-      : recipe.snapshotBank.plan === "gate" ? gateScenarios(baseConfig) : null;
+    const scenarios = bankScenarios(baseConfig, recipe);
     const bankFile = recipe.snapshotBank.plan === "gate"
       ? writeGateBankConfig(phaseFiles[first].payload, selected[first].phase, options.out) : { config: phaseFiles[first].config, payload: phaseFiles[first].payload };
     bank = options.bank
-      || ensureSnapshotBank(recipe, bankFile.config, bankFile.payload, options.from, options.dryRun, bankScenarios);
+      || ensureSnapshotBank(recipe, bankFile.config, bankFile.payload, options.from, options.dryRun, scenarios);
     if (options.bank) {
       checkReusedBank(options.bank, selected[first].phase);
       // A bank given by hand must be the very bank this run would build (E83): its folder name is its cache key.
-      const expected = bankLocation(recipe, bankFile.payload, options.from, bankScenarios).key;
+      const expected = bankLocation(recipe, bankFile.payload, options.from, scenarios).key;
       if (path.basename(path.resolve(options.bank)) !== expected) {
         throw new Error(`--bank ${options.bank} is not the bank of this run (expected key ${expected}: game config, code, plan, `
           + "shape, start policy or scenarios differ); drop --bank to build or reuse the matching one");
@@ -438,7 +462,7 @@ async function main() {
 }
 
 module.exports = { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
-  gateScenarios, writeGateBankConfig };
+  gateScenarios, writeGateBankConfig, plannedBank };
 
 if (require.main === module) {
   main().catch((error) => {
