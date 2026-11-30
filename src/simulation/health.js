@@ -43,7 +43,46 @@ function getHealthSettings(config) {
     buildCost: sanitation.buildCost || { wood: 2 },
     buildTicks: Math.max(1, num(sanitation.buildTicks, 15)),
     siteRadius: Math.max(2, num(sanitation.siteRadius, 12)),
+    marshRadius: Math.max(0, Math.floor(num(outbreak.marsh && outbreak.marsh.radius, 0))),
+    marshFactor: Math.max(0, num(outbreak.marsh && outbreak.marsh.factor, 0)),
   };
+}
+
+// Chebyshev distance from every tile to the nearest marsh tile, per terrain object (pure cache: the
+// terrain's marsh tiles never change after generation; a new map is a new object).
+const marshDistanceCache = new WeakMap();
+function marshDistance(terrain) {
+  if (!terrain || !Array.isArray(terrain.types)) return null;
+  if (marshDistanceCache.has(terrain)) return marshDistanceCache.get(terrain);
+  const height = terrain.types.length; const width = height ? terrain.types[0].length : 0;
+  const distance = new Uint16Array(width * height).fill(65535);
+  const queue = [];
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) if (terrain.types[y][x] === 'marsh') { distance[y * width + x] = 0; queue.push(y * width + x); }
+  const result = queue.length ? { width, height, distance } : null;
+  for (let head = 0; head < queue.length; head += 1) {
+    const index = queue[head]; const x = index % width; const y = (index - x) / width;
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+      const nx = x + dx; const ny = y + dy; if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      const next = ny * width + nx; if (distance[next] <= distance[index] + 1) continue;
+      distance[next] = distance[index] + 1; queue.push(next);
+    }
+  }
+  marshDistanceCache.set(terrain, result);
+  return result;
+}
+
+// Share of dwarves living within `marshRadius` tiles of a marsh (E80: marshes are unhealthy ground).
+function marshExposure(state, settings) {
+  if (!(settings.marshFactor > 0) || !(settings.marshRadius > 0) || !state.dwarves.length) return 0;
+  const field = marshDistance(state.terrain);
+  if (!field) return 0;
+  let near = 0;
+  for (const dwarf of state.dwarves) {
+    const x = Math.round(num(dwarf.x, -1)); const y = Math.round(num(dwarf.y, -1));
+    if (x < 0 || y < 0 || x >= field.width || y >= field.height) continue;
+    if (field.distance[y * field.width + x] <= settings.marshRadius) near += 1;
+  }
+  return near / state.dwarves.length;
 }
 
 function latrines(state) {
@@ -113,7 +152,7 @@ function updateHealth(state, config, runtime) {
     if (population >= settings.minPopulation) {
       const hungry = state.dwarves.filter((d) => num(d.needs && d.needs.hunger) >= 0.6 || num(d.needs && d.needs.thirst) >= 0.6).length / population;
       const chance = Math.min(1, settings.baseChance * Math.max(0.5, crowding(state)) * (1 + sanitationDeficit(state, settings)) * (1 + 2 * hungry)
-        * getTechniqueFactor(state, config, 'sanitation'));
+        * getTechniqueFactor(state, config, 'sanitation') * (1 + settings.marshFactor * marshExposure(state, settings)));
       if (Math.random() < chance) {
         record.stats.outbreaks += 1;
         record.outbreak = { startedTick: tick };

@@ -10,7 +10,7 @@
 
 const LAYERS_VERSION = 1;
 const DYNAMIC_FLOAT_LAYERS = ['fertility', 'irrigation', 'forest', 'routeWeight', 'pastureCapacity'];
-const WATER_TYPES = new Set(['river', 'lake']);
+const WATER_TYPES = new Set(['river', 'lake', 'marsh']);
 const FAR = 65535;
 
 function mapLayersEnabled(config) {

@@ -76,10 +76,11 @@ function seasonTerrain(season) {
   const forest = palette.forest || 'terrain_forest';
   const dense = `terrain_forest_dense${forest.slice('terrain_forest'.length)}`;
   return { plain: palette.plain || 'terrain_plain', fertile: palette.fertile || 'terrain_fertile', food: palette.food || 'terrain_food',
-    forest, forest_dense: map[dense] ? dense : forest, river: palette.river || 'terrain_river', lake: palette.lake || 'terrain_lake' };
+    steppe: palette.steppe || 'terrain_steppe', forest, forest_dense: map[dense] ? dense : forest, river: palette.river || 'terrain_river',
+    lake: palette.lake || 'terrain_lake', marsh: palette.marsh || 'terrain_marsh', scarp: 'terrain_scarp' };
 }
 
-const GROUPS = { land: ['plain', 'fertile', 'food'], forest: ['forest', 'forest_dense'], water: ['river', 'lake'] };
+const GROUPS = { land: ['plain', 'fertile', 'food', 'steppe'], forest: ['forest', 'forest_dense'], water: ['river', 'lake', 'marsh'], rock: ['scarp'] };
 const failures = [];
 const check = (ok, message) => { if (!ok) failures.push(message); };
 
@@ -115,8 +116,27 @@ check(roadMountain >= ROAD_MOUNTAIN_MIN, `roads look like mountains (${roadMount
 const roadGlyphs = new Set([...Object.values(config.display.terrain.roadSymbols || {}), ...Object.values(config.display.terrain.riverSymbols || {})]);
 check(!roadGlyphs.has(config.symbols.watchtower), `the watchtower glyph ${config.symbols.watchtower} is a road or river glyph`);
 
+// CP437 symbol table (E80): every map glyph is a code page 437 character, and no two map symbols share a
+// glyph except the listed intentional pairs (the same thing seen twice, or told apart by colour and outline).
+const CP437 = new Set([...' ☺☻♥♦♣♠•◘○◙♂♀♪♫☼►◄↕‼¶§▬↨↑↓→←∟↔▲▼ !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~⌂'
+  + 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■']);
+const SHARED_OK = [['armory', 'temple_of_ancestors', 'landmark_warrior_arena'], ['underrealm_lift_down', 'underrealm_lift_locked']];
+const terrainConfig = config.display.terrain;
+const glyphSources = { ...Object.fromEntries(Object.entries(config.symbols).map(([k, v]) => [`symbols.${k}`, v])),
+  ...Object.fromEntries(['symbols', 'plainSymbols', 'mountainSymbols', 'hillSymbols', 'forestSymbols', 'roadSymbols', 'roadSpecialSymbols']
+    .flatMap((group) => Object.entries(terrainConfig[group] || {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [`terrain.${group}.${k}`, v]))) };
+for (const [where, glyph] of Object.entries(glyphSources)) {
+  for (const ch of [...glyph]) check(CP437.has(ch), `${where} uses ${ch}, which is not a CP437 character`);
+}
+const byGlyph = {};
+for (const [key, glyph] of Object.entries(config.symbols)) (byGlyph[glyph] = byGlyph[glyph] || []).push(key);
+for (const [glyph, keys] of Object.entries(byGlyph)) {
+  if (keys.length < 2) continue;
+  check(SHARED_OK.some((group) => keys.every((k) => group.includes(k))), `map symbols ${keys.join(', ')} share the glyph ${glyph}`);
+}
+
 if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs`);

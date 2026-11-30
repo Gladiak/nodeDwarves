@@ -335,6 +335,15 @@ function buildLegendSections(config, options = {}) {
     pushTerrain(terrainSymbols.fertile, "fertile", "terrain_fertile");
     pushTerrain(terrainSymbols.food, "food", "terrain_food");
     pushTerrain(terrainSymbols.pasture, "pasture", "terrain_pasture");
+    if (terrainConfig.generator === "relief") {
+      // Relief generator terrain (E80): wet hollows, dry lee lands, rock faces and snowy peaks.
+      pushTerrain(terrainSymbols.marsh || "τ", "marsh", "terrain_marsh");
+      pushTerrain(terrainSymbols.steppe || "'", "steppe", "terrain_steppe");
+      pushTerrain(terrainSymbols.scarp || "⌠", "rock face", "terrain_scarp");
+      if (colors.map.terrain_mountain_peak) {
+        pushTerrain(pickSymbol(mountainSymbols.high, mountainMedium), "peak", "terrain_mountain_peak");
+      }
+    }
 
     const forestNormal = pickSymbol(
       forestSymbols.primary,

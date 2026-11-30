@@ -66,6 +66,7 @@ const OLD_SETS = [
   "resources.nearestSource=false",
   "waterWorks.minSourceDistance=0",
   "display.terrain.valley.riverOverLake=false",
+  "display.terrain.generator=\"valley\"",
   "resources.productionLedger.honestDrink=false",
   "demography.prosperity.realizedTicks=1",
   "demography.prosperity.floorFadeBelow=0",
