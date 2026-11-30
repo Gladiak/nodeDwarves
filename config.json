@@ -3624,6 +3624,10 @@
     },
     "materialRatio": 0.6,
     "stationBelowRatio": 1,
+    "levyWorks": [
+      "water",
+      "sanitation"
+    ],
     "brewing": {
       "minGrain": 30,
       "minWaterCapacity": 1.2,
