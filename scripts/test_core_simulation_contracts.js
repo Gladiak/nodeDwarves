@@ -1058,6 +1058,16 @@ test('health: bounded health, the sick do not work, outbreaks kill some and immu
   assert.deepEqual(core(run().state), core(state), 'deterministic');
 });
 
+test('health: the investment lever plans latrines and never shrinks the built ones (E82)', (config) => {
+  const { getHealthSettings, sanitationDeficit } = require('../src/simulation/health');
+  const settings = getHealthSettings(config);
+  const colony = (investment) => ({ dwarves: new Array(100).fill({}), structures: new Array(4).fill({ type: 'latrine' }),
+    levers: { settings: { 'health.sanitation.investment': investment } } });
+  const low = sanitationDeficit(colony(0), settings);
+  assert.equal(sanitationDeficit(colony(1), settings), low, 'raising the lever changed the capacity of standing latrines');
+  assert.equal(low, Math.min(2, Math.max(0, 100 / (4 * settings.capacityPerLatrine) - 1)));
+});
+
 test('demography: stage-weighted need, slower apprentices and elders, births from land capacity (G1 V8)', (config) => {
   const local = clone(config);
   local.simulation.mapLayers = { enabled: true };

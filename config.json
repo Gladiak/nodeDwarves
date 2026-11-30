@@ -3582,6 +3582,7 @@
     "sanitation": {
       "perLatrineLow": 30,
       "perLatrineHigh": 10,
+      "capacityPerLatrine": 20,
       "investment": 0.5,
       "buildCost": {
         "wood": 2
