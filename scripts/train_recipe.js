@@ -203,8 +203,27 @@ function checkReusedBank(dir, phase) {
   }
 }
 
-// Reuse or build the snapshot bank. The cache key is the game config (bankKeyConfig), the bank shape
-// and the start policy: a chained run (--from) rebuilds the bank with that policy playing `policyShare`
+// Digest of the code that plays bank games (the simulation, ai_server.js and the bank builder): a code
+// change gives a new bank even when the config is unchanged (E82).
+let bankSourceHash = null;
+function bankSourcesDigest() {
+  if (bankSourceHash) return bankSourceHash;
+  const hash = crypto.createHash("sha256");
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".js")) hash.update(path.relative(ROOT, full)).update(fs.readFileSync(full));
+    }
+  };
+  walk(path.join(ROOT, "src"));
+  for (const file of ["ai_server.js", path.join("scripts", "build_snapshot_bank.js")]) hash.update(file).update(fs.readFileSync(path.join(ROOT, file)));
+  bankSourceHash = hash.digest("hex");
+  return bankSourceHash;
+}
+
+// Reuse or build the snapshot bank. The cache key is the game config (bankKeyConfig), the game code
+// (bankSourcesDigest), the bank shape and the start policy: a chained run (--from) rebuilds the bank with that policy playing `policyShare`
 // of the games, so training also sees the late-game states the current policy produces itself.
 // `scenarios` (scenario focus, A5) plays bank game g in scenario g mod n and records it, so snapshot starts
 // can follow the focused scenario weights; it is part of the key, so the default bank is untouched.
@@ -212,7 +231,7 @@ function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryR
   const settings = recipe.snapshotBank;
   const policyHash = fromPolicy ? sha256(fs.readFileSync(fromPolicy)) : null;
   const share = fromPolicy ? settings.policyShare : 0;
-  const shape = { config: bankKeyConfig(bankConfig), games: settings.games, ticks: settings.ticks, policyHash, share };
+  const shape = { config: bankKeyConfig(bankConfig), sources: bankSourcesDigest(), games: settings.games, ticks: settings.ticks, policyHash, share };
   const key = sha256(JSON.stringify(scenarios ? { ...shape, scenarios } : shape)).slice(0, 16);
   const dir = path.resolve(ROOT, settings.dir, key);
   if (fs.existsSync(path.join(dir, "manifest.json")) || dryRun) return dir;
