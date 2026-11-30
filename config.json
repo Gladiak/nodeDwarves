@@ -809,7 +809,7 @@
             "alert_critical": "\u001b[91m"
           },
           "seasonal": {
-            "preset": "ice_fantasy"
+            "preset": "clear_winter"
           }
         },
         "alerts": {
@@ -845,9 +845,9 @@
         "terrain_river_winter_ice": "\u001b[38;2;99;131;148m",
         "terrain_lake": "\u001b[36m",
         "terrain_lake_winter_ice": "\u001b[38;2;115;146;160m",
-        "terrain_road": "\u001b[37m",
+        "terrain_road": "\u001b[38;2;172;106;58m",
         "terrain_bridge": "\u001b[38;2;145;124;103m",
-        "terrain_ford": "\u001b[37m",
+        "terrain_ford": "\u001b[38;2;172;106;58m",
         "terrain_mountain": "\u001b[97m",
         "terrain_mountain_medium": "\u001b[37m",
         "terrain_mountain_high": "\u001b[97m",
@@ -864,7 +864,7 @@
         "livestock": "\u001b[38;5;255m",
         "lodge": "\u001b[38;5;130m",
         "granary": "\u001b[38;5;214m",
-        "latrine": "\u001b[38;5;245m",
+        "latrine": "\u001b[38;2;206;120;206m",
         "outpost": "\u001b[38;5;226m",
         "forest_cleared": "\u001b[38;5;94m",
         "forest_thin": "\u001b[38;5;64m",
@@ -912,6 +912,13 @@
         "terrain_forest_dense_autumn": "\u001b[38;2;76;82;60m",
         "terrain_forest_dense_winter": "\u001b[38;5;247m",
         "terrain_forest_dense_winter_ice": "\u001b[38;2;73;102;116m",
+        "terrain_plain_winter_clear": "\u001b[38;2;176;188;198m",
+        "terrain_fertile_winter_clear": "\u001b[38;2;146;136;162m",
+        "terrain_food_winter_clear": "\u001b[38;2;200;140;152m",
+        "terrain_forest_winter_clear": "\u001b[38;2;86;140;112m",
+        "terrain_forest_dense_winter_clear": "\u001b[38;2;66;116;94m",
+        "terrain_river_winter_clear": "\u001b[38;2;84;154;222m",
+        "terrain_lake_winter_clear": "\u001b[38;2;96;176;240m",
         "terrain_food_spring": "\u001b[38;2;164;186;151m",
         "terrain_food_summer": "\u001b[38;2;172;161;116m",
         "terrain_food_autumn": "\u001b[38;2;184;160;108m",
@@ -927,15 +934,15 @@
         "external_camp_raider": "\u001b[38;2;224;95;95m",
         "external_camp_caravan": "\u001b[38;2;255;226;122m",
         "hud_header": "\u001b[96m",
-        "house": "\u001b[90m",
-        "mine": "\u001b[37m",
-        "ruins": "\u001b[37m",
-        "workshop": "\u001b[36m",
+        "house": "\u001b[38;2;246;160;120m",
+        "mine": "\u001b[38;2;226;232;250m",
+        "ruins": "\u001b[38;2;166;160;196m",
+        "workshop": "\u001b[38;2;200;90;60m",
         "armory": "\u001b[31m",
         "alchemy_lab": "\u001b[38;5;171m",
         "mithril_forge": "\u001b[95m",
         "sawmill": "\u001b[33m",
-        "watchtower": "\u001b[37m",
+        "watchtower": "\u001b[38;2;232;196;96m",
         "temple_of_ancestors": "\u001b[38;5;220m",
         "landmark_great_hall": "\u001b[38;5;221m",
         "landmark_warrior_arena": "\u001b[38;5;203m",
@@ -953,7 +960,7 @@
         "story_focus_major": "\u001b[96m",
         "story_focus_critical": "\u001b[93m",
         "story_focus_legendary": "\u001b[95m",
-        "herd": "\u001b[38;2;160;134;121m",
+        "herd": "\u001b[38;2;222;196;170m",
         "food": "\u001b[32m",
         "water": "\u001b[34m",
         "wood": "\u001b[33m",
@@ -977,7 +984,7 @@
       },
       "seasonal": {
         "enabled": true,
-        "preset": "ice_fantasy",
+        "preset": "clear_winter",
         "types": [
           "plain",
           "fertile",
@@ -1019,6 +1026,17 @@
           }
         },
         "presets": {
+          "clear_winter": {
+            "winter": {
+              "plain": "terrain_plain_winter_clear",
+              "fertile": "terrain_fertile_winter_clear",
+              "forest": "terrain_forest_winter_clear",
+              "food": "terrain_food_winter_clear",
+              "grass": "terrain_plain_winter_clear",
+              "river": "terrain_river_winter_clear",
+              "lake": "terrain_lake_winter_clear"
+            }
+          },
           "ice_fantasy": {
             "winter": {
               "plain": "terrain_plain_winter_ice",
@@ -7721,7 +7739,7 @@
     "brewery": "ß",
     "mithril_forge": "Σ",
     "sawmill": "╫",
-    "watchtower": "┼",
+    "watchtower": "†",
     "temple_of_ancestors": "A",
     "temple_of_ancestors_outline": "+",
     "landmark_great_hall": "G",

@@ -32,6 +32,7 @@ Current release: **v3.0.0 - The Living Land**: the colony now feeds itself from 
   crowded holds, research that unlocks techniques, and outposts founded in far valleys when the land runs short.
   Irrigated fields ride out a drought, rain-fed ones do not. ❄️
 - 🍺 Beer is a luxury: it takes water and cultivated grain, and is brewed only when both are to spare.
+- ❄️ Every season stays readable: in winter the snow keeps forests green, water ice-blue and buildings warm, so the hold never fades into the landscape.
 - 🗺️ Every map has its own character: richer or poorer fields and springs, milder or harsher winters, quieter or busier raiders. The same seed always gives the same world.
 - 🏛️ Without an AI, the Colony Council steers with simple, fixed rules: more providers when the harvests run thin,
   bigger winter reserves before a poor year, prudence in outbreaks, ventures only while food is safe.

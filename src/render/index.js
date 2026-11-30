@@ -689,6 +689,10 @@ function renderFrame(state, config, runtime, options = {}) {
         if (structure.type === 'house') {
           symbol = symbols.house || symbol;
           colorKey = 'house';
+        } else if (structure.type === 'watchtower') {
+          // The configured glyph wins over the one stored at build time, so towers built in older
+          // saves no longer read as a road crossing (map clarity, E79).
+          symbol = symbols.watchtower || symbol;
         }
         const living = livingMap ? livingStructureGlyph(structure, config) : null;
         if (living) {
