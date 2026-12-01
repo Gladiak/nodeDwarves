@@ -12,7 +12,7 @@
 // Worker counts change speed only, never results: games are seeded per game and training episodes use
 // weight versions fixed by rule, collected in episode order.
 // The Node.js major version does change results in the last digit (V8's Math.pow differs between Node 22
-// and 26, E87), so it is pinned in package.json `engines.node`, checked by the training and evaluation
+// and 26, E89), so it is pinned in package.json `engines.node`, checked by the training and evaluation
 // entry points and part of every cache key (snapshot banks, scorecards, benchmark baseline).
 
 const os = require('os');

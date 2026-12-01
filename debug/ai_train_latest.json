@@ -1,12 +1,12 @@
 {
-  "session": "experiments/runs/2026-12-01_train",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-01_train",
-  "pid": 49963,
+  "session": "experiments/runs/2026-12-01_window",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-01_window",
+  "pid": 17382,
   "status": "finished",
-  "stopReason": "time budget: 1 h 15 min used of 2 h, the next cycle needs about 1 h 55 min",
-  "startedAt": "2026-12-01T04:29:37.207Z",
+  "stopReason": "1 cycles done",
+  "startedAt": "2026-12-01T20:49:57.059Z",
   "resumedAt": null,
-  "hours": 2,
+  "hours": 3,
   "patience": 4,
   "cycle": [
     "continue",
@@ -19,26 +19,26 @@
     {
       "cycle": 1,
       "kind": "continue",
-      "rep": 132,
-      "dir": "experiments/runs/2026-12-01_train/c01_continue",
-      "startedAt": "2026-12-01T04:32:06.955Z",
-      "trainingSeconds": 2192,
+      "rep": 133,
+      "dir": "experiments/runs/2026-12-01_window/c01_continue",
+      "startedAt": "2026-12-01T20:57:04.725Z",
+      "trainingSeconds": 3827,
       "episodes": 530,
       "verdict": "fail",
-      "lowerBound": 0.02717,
-      "progress": true,
-      "rppVsAgainst": 0.04699,
+      "lowerBound": 0.02388,
+      "progress": false,
+      "rppVsAgainst": 0.04302,
       "reasons": [
         "8k not played: the 20k test failed first",
         "below the council floor at 20k on the fixed games (rpp, avoidable worse than the council)"
       ],
-      "hours": 1.21
+      "hours": 1.835
     }
   ],
-  "stale": 0,
+  "stale": 1,
   "current": null,
   "models": "models",
-  "logFile": "experiments/runs/2026-12-01_train/train.log",
+  "logFile": "experiments/runs/2026-12-01_window/train.log",
   "resumedWith": 0,
-  "finishedAt": "2026-12-01T05:44:45.099Z"
+  "finishedAt": "2026-12-01T22:47:14.915Z"
 }

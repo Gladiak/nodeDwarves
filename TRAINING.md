@@ -55,7 +55,7 @@ npm run ai:preflight        # is the training chain correct? (~2-5 min)
 ```
 
 The pinned versions matter: training is bit-for-bit reproducible only with the same torch build and the
-same Node.js major. Node 22 and Node 26 compute `Math.pow` differently in the last digit (E87), so a
+same Node.js major. Node 22 and Node 26 compute `Math.pow` differently in the last digit (E89), so a
 game played on one can drift from the same game on the other. The training and evaluation commands
 refuse to run on another major than the pinned one, the Python trainer starts its game servers with the
 same Node binary, and every cache key (snapshot banks, scorecards, benchmark baseline) includes the major:
