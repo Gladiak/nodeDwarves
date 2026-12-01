@@ -117,7 +117,9 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
   const policySha = playerSha(card.policy);
   const againstSha = judgedSha || playerSha(card.against || 'council');
   const settings = settingsDigest(card.settings);
-  const key = sha([policySha, againstSha, card.sources, settings, checkpoint || ''].join('|')).slice(0, 16);
+  // Cards played on a known Node.js major (E87) carry it in the key; older cards keep their recorded keys.
+  const parts = [policySha, againstSha, card.sources, settings, checkpoint || ''];
+  const key = sha((card.node ? [...parts, `node${card.node}`] : parts).join('|')).slice(0, 16);
   const horizons = Object.fromEntries(Object.entries(card.horizons).map(([name, h]) => [name, {
     ticks: h.ticks, games: h.policy.games, policy: pick(h.policy), against: pick(h.against || (card.against === 'council' ? h.council : null)),
     council: pick(h.council), vsAgainst: pairedSummary(h.vsAgainst), seedBase: h.seedBase || null, tiers: tierSummary(h) }]));
@@ -125,7 +127,7 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
     v: REGISTRY_VERSION, key, recordedAt: recordedAt || new Date().toISOString(), source,
     kind: checkpoint ? 'checkpoint' : 'candidate', checkpoint,
     name: shortName(card.policy), policy: card.policy, policySha, against: card.against || 'council', againstSha,
-    sources: String(card.sources).slice(0, 16), settings, run: runInfo(card.policy),
+    sources: String(card.sources).slice(0, 16), node: card.node || null, settings, run: runInfo(card.policy),
     rule: { horizon: card.settings.gate.horizon, guardHorizon: card.settings.gate.guardHorizon,
       minImprove: card.settings.gate.minImprove, guards: card.settings.gate.guards, confirm: card.settings.gate.confirm || null,
       longPath: card.settings.gate.longPath || null, councilFloor: card.settings.gate.councilFloor || null,

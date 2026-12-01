@@ -37,7 +37,7 @@ function parseArgs(argv) {
 
 // Run a command from the repository root; return its status and the tail of its output.
 function run(command, args) {
-  const result = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8' });
+  const result = spawnSync(command, args, { cwd: ROOT, env: require('./hardware').childEnv(), encoding: 'utf8' });
   const output = `${result.stdout || ''}${result.stderr || ''}`.trim().split('\n');
   return { ok: result.status === 0, tail: output.slice(-3).join(' | ') };
 }

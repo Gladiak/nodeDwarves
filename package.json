@@ -20,6 +20,9 @@
     "bench:diff": "node scripts/ensure_benchmark_baseline.js --baseline-json benchmark_cache/headless_benchmark_baseline.json --candidate-report debug/headless_benchmark_candidate.json && node scripts/compare_benchmark_reports.js --baseline benchmark_cache/headless_benchmark_baseline.json --candidate debug/headless_benchmark_candidate.json --output table --report-json debug/headless_benchmark_diff.json",
     "debug:clean": "node scripts/clean_debug.js"
   },
+  "engines": {
+    "node": "26.x"
+  },
   "dependencies": {
     "puppeteer": "^24.36.1"
   },

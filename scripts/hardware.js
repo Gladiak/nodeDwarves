@@ -11,9 +11,42 @@
 // both capped by memory ((memory - systemMemoryGB) / memoryPerWorkerGB) and by `max`, at least 1.
 // Worker counts change speed only, never results: games are seeded per game and training episodes use
 // weight versions fixed by rule, collected in episode order.
+// The Node.js major version does change results in the last digit (V8's Math.pow differs between Node 22
+// and 26, E87), so it is pinned in package.json `engines.node`, checked by the training and evaluation
+// entry points and part of every cache key (snapshot banks, scorecards, benchmark baseline).
 
 const os = require('os');
+const path = require('path');
 const { spawnSync } = require('child_process');
+
+// Major version of the running Node.js.
+function nodeMajor(version = process.versions.node) {
+  return Number(String(version).split('.')[0]);
+}
+
+// Node.js major the project pins (package.json engines.node, "26.x"), or null when none is set.
+function pinnedNodeMajor() {
+  const pkg = require(path.join(__dirname, '..', 'package.json'));
+  const match = /^(\d+)\.x$/.exec(String((pkg.engines && pkg.engines.node) || '').trim());
+  return match ? Number(match[1]) : null;
+}
+
+// Refuse to train or evaluate on another Node.js major than the pinned one: its games differ in the last
+// digit and would be mixed with cached games of the pinned version.
+function checkNodeVersion(version = process.versions.node) {
+  const pinned = pinnedNodeMajor();
+  if (pinned !== null && nodeMajor(version) !== pinned) {
+    throw new Error(`Node.js ${version} is running but the project pins Node ${pinned}.x (package.json engines): `
+      + `switch with \`nvm use\` so games match the cached banks and scorecards`);
+  }
+  return nodeMajor(version);
+}
+
+// Environment for child processes that start \`node\` by name (the Python trainer starts ai_server.js):
+// this process's own Node binary comes first on PATH, so every game of a run plays on one Node.
+function childEnv(env = process.env) {
+  return { ...env, PATH: `${path.dirname(process.execPath)}${path.delimiter}${env.PATH || ''}` };
+}
 
 // One sysctl value as a number, or null.
 function sysctlNumber(name) {
@@ -85,7 +118,7 @@ function describe(recipe, profile = detectHardware()) {
   const cores = profile.efficiencyCores ? `${profile.performanceCores} performance + ${profile.efficiencyCores} efficiency cores`
     : `${profile.performanceCores} cores`;
   return `${profile.chip}, ${cores}, ${profile.memoryGB} GB: ${counts.training} training workers, ${counts.evaluation} evaluation workers`
-    + `${recipe.workers === 'auto' ? ' (auto)' : ' (fixed in the recipe)'}`;
+    + `${recipe.workers === 'auto' ? ' (auto)' : ' (fixed in the recipe)'}, Node ${process.versions.node}`;
 }
 
-module.exports = { detectHardware, validateAutoWorkers, autoWorkers, resolveWorkers, recipeWorkers, describe };
+module.exports = { nodeMajor, pinnedNodeMajor, checkNodeVersion, childEnv, detectHardware, validateAutoWorkers, autoWorkers, resolveWorkers, recipeWorkers, describe };

@@ -16,7 +16,7 @@
 //   node scripts/train_recipe.js --out /tmp/smoke --phases foundation --set phases.0.episodes=16
 
 const fs = require("fs");
-const { resolveWorkers } = require("./hardware");
+const { resolveWorkers, checkNodeVersion, childEnv, nodeMajor } = require("./hardware");
 const path = require("path");
 const crypto = require("crypto");
 const v8 = require("v8");
@@ -254,7 +254,8 @@ function bankLocation(recipe, bankConfig, fromPolicy, scenarios = null) {
   const settings = recipe.snapshotBank;
   const policyHash = fromPolicy ? sha256(fs.readFileSync(fromPolicy)) : null;
   const share = fromPolicy ? settings.policyShare : 0;
-  const shape = { config: bankKeyConfig(bankConfig), sources: bankSourcesDigest(), plan: settings.plan, games: settings.games,
+  // The Node.js major plays the games too: V8's Math.pow differs in the last digit between majors (E87).
+  const shape = { config: bankKeyConfig(bankConfig), sources: bankSourcesDigest(), node: nodeMajor(), plan: settings.plan, games: settings.games,
     ticks: settings.ticks, policyHash, share };
   const key = sha256(JSON.stringify(scenarios ? { ...shape, scenarios } : shape)).slice(0, 16);
   return { key, dir: path.resolve(ROOT, settings.dir, key), share };
@@ -393,6 +394,7 @@ function gitCommit() {
 }
 
 async function main() {
+  checkNodeVersion();
   const options = parseOptions(process.argv.slice(2));
   const baseConfig = JSON.parse(fs.readFileSync(path.join(ROOT, "config.json"), "utf8"));
   const recipe = validateRecipe(applySets(JSON.parse(JSON.stringify(baseConfig.ai.training.recipe)), options.sets));
@@ -470,7 +472,7 @@ async function main() {
       return;
     }
     const started = Date.now();
-    const result = spawnSync(PYTHON, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
+    const result = spawnSync(PYTHON, args, { cwd: ROOT, env: childEnv(), encoding: "utf8", maxBuffer: 1 << 28 });
     const seconds = (Date.now() - started) / 1000;
     fs.writeFileSync(path.join(options.out, `phase_${phase.name}.log`), `${result.stdout}\n${result.stderr}`);
     const stopFile = path.join(options.out, `guardrail_${phase.name}.json`);

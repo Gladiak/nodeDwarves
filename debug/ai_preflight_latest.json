@@ -1,30 +1,36 @@
 {
-  "startedAt": "2026-12-01T04:32:06.993Z",
-  "quick": true,
+  "startedAt": "2026-12-01T19:37:21.764Z",
+  "quick": false,
   "checks": [
     {
       "name": "config",
       "pass": true,
-      "seconds": 0.028,
+      "seconds": 0.025,
       "detail": "recipe v2-base, gate on 20k, guards extinctions/avoidable"
     },
     {
       "name": "incumbent",
       "pass": true,
-      "seconds": 0.007,
+      "seconds": 0.004,
       "detail": "12 heads, 94 features, 10 ticks per decision"
     },
     {
       "name": "registry",
       "pass": true,
       "seconds": 0.002,
-      "detail": "59 entries (59 lines)"
+      "detail": "60 entries (60 lines)"
     },
     {
       "name": "trainer",
       "pass": true,
-      "seconds": 2.057,
-      "detail": "[test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) train_serve_parity(max_diff=5.6e-08) policy_round_trip"
+      "seconds": 2.016,
+      "detail": "[test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=6.0e-08) policy_round_trip"
+    },
+    {
+      "name": "determinism",
+      "pass": true,
+      "seconds": 138.806,
+      "detail": "two micro trainings gave identical weights"
     }
   ],
   "pass": true

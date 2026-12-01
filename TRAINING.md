@@ -48,12 +48,18 @@ dwarves or colonies, and stays at least as good as the hand-written council. Eve
 Once per machine:
 
 ```bash
+nvm use                     # Node.js 26, the pinned major (.nvmrc, package.json engines)
 npm install                 # Node dependencies (puppeteer, for the map export)
 npm run ai:bootstrap        # Python venv with the pinned torch and numpy versions
 npm run ai:preflight        # is the training chain correct? (~2-5 min)
 ```
 
-The pinned versions matter: training is bit-for-bit reproducible only with the same torch build.
+The pinned versions matter: training is bit-for-bit reproducible only with the same torch build and the
+same Node.js major. Node 22 and Node 26 compute `Math.pow` differently in the last digit (E87), so a
+game played on one can drift from the same game on the other. The training and evaluation commands
+refuse to run on another major than the pinned one, the Python trainer starts its game servers with the
+same Node binary, and every cache key (snapshot banks, scorecards, benchmark baseline) includes the major:
+switching Node rebuilds the caches instead of mixing games.
 `ai:preflight` checks the config, the champion file, the registry, the trainer tests (the network gives
 the same answers in Python and in the game) and runs two identical micro trainings that must produce
 identical weights. Run it again after pulling changes or upgrading macOS/Python.
@@ -126,7 +132,7 @@ Plan (estimates; a cycle starts only if it fits the time left):
   cycle 2 focus ~2 h: continues the champion, more games in its weak scenarios, builds its start snapshots first
   cycle 3 continue ~1 h 6 min: continues the champion
   cycle 4 focus ~1 h 30 min: continues the champion, more games in its weak scenarios
-Machine: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto)
+Machine: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto), Node 26.14.0
 Full log: experiments/runs/2026-12-01_train/train.log  |  stop: Ctrl-C  |  resume: npm run ai:train -- --session experiments/runs/2026-12-01_train --hours <h>
 ```
 
@@ -282,7 +288,7 @@ Override with a number: for good in `config.json` (`"workers": 6`), for one reci
 `ai:train` and `ai:train:plan`, and `train.log`, say which chip was found and the counts in use:
 
 ```text
-Machine: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto)
+Machine: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto), Node 26.14.0
 ``` Keep the Mac on power and the lid open (the loop asks
 macOS to stay awake with `caffeinate`); close heavy apps, since every busy core slows the run.
 
@@ -472,4 +478,5 @@ Where things are:
 | repeated `STOPPED ... kl_drift` | updates too aggressive | lower `lr` of that kind in `ai.training.loop.sets` |
 | no health line for a long time | building snapshots or judging (no per-episode progress there) | look at `train.log`; the next periodic line comes within 15 min |
 | the Mac slept and the loop died | lid closed or battery | resume with `--session`; keep it on power |
+| `Node.js ... is running but the project pins Node 26.x` | another Node on PATH (e.g. a system Node) | `nvm use` in the repository, then run again |
 | much slower than the plan | other apps busy, or E-core-heavy machine | close apps; check the counts in the banner; override with `--set workers=<n>` |
