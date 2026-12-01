@@ -117,7 +117,7 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
   const policySha = playerSha(card.policy);
   const againstSha = judgedSha || playerSha(card.against || 'council');
   const settings = settingsDigest(card.settings);
-  // Cards played on a known Node.js major (E87) carry it in the key; older cards keep their recorded keys.
+  // Cards played on a known Node.js major (E89) carry it in the key; older cards keep their recorded keys.
   const parts = [policySha, againstSha, card.sources, settings, checkpoint || ''];
   const key = sha((card.node ? [...parts, `node${card.node}`] : parts).join('|')).slice(0, 16);
   const horizons = Object.fromEntries(Object.entries(card.horizons).map(([name, h]) => [name, {

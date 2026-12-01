@@ -833,7 +833,7 @@ function testHardware() {
   assert.equal(hardware.resolveWorkers('auto', 'evaluation', settings, chip(8, 4, 24)), 10);
   assert.throws(() => hardware.resolveWorkers('many', 'training', settings), /positive integer or "auto"/);
   assert.throws(() => hardware.resolveWorkers('auto', 'bank', settings, chip(8, 4, 24)), /purpose/);
-  // Node.js pin (E87): the running major must be the pinned one, children start this very Node.
+  // Node.js pin (E89): the running major must be the pinned one, children start this very Node.
   assert.equal(hardware.nodeMajor('26.14.0'), 26);
   assert.equal(hardware.pinnedNodeMajor(), 26, 'package.json engines.node pins Node 26.x');
   assert.equal(hardware.checkNodeVersion('26.1.0'), 26);

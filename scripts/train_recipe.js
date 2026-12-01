@@ -254,7 +254,7 @@ function bankLocation(recipe, bankConfig, fromPolicy, scenarios = null) {
   const settings = recipe.snapshotBank;
   const policyHash = fromPolicy ? sha256(fs.readFileSync(fromPolicy)) : null;
   const share = fromPolicy ? settings.policyShare : 0;
-  // The Node.js major plays the games too: V8's Math.pow differs in the last digit between majors (E87).
+  // The Node.js major plays the games too: V8's Math.pow differs in the last digit between majors (E89).
   const shape = { config: bankKeyConfig(bankConfig), sources: bankSourcesDigest(), node: nodeMajor(), plan: settings.plan, games: settings.games,
     ticks: settings.ticks, policyHash, share };
   const key = sha256(JSON.stringify(scenarios ? { ...shape, scenarios } : shape)).slice(0, 16);

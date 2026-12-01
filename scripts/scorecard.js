@@ -260,7 +260,7 @@ function cacheConfigText(text) {
 function cacheKey(player, horizon, settings, configText) {
   return crypto.createHash('sha256').update(JSON.stringify({
     sources: sourcesDigest(), node: require('./hardware').nodeMajor(), config: crypto.createHash('sha256').update(configText).digest('hex'),
-    // The Node.js major enters the key: V8's Math.pow differs in the last digit between majors (E87).
+    // The Node.js major enters the key: V8's Math.pow differs in the last digit between majors (E89).
     // The evaluation settings games are played or scored with enter the key as the run uses them (--set
     // included), not as the file holds them, so an experimental setting never reads official games (E83).
     horizon, councilStepTicks: settings.councilStepTicks, rewardEveryTicks: settings.rewardEveryTicks, player: playerDigest(player),
