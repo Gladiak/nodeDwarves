@@ -99,6 +99,16 @@ def format_window(episode, window, lr, entropy_coef, ppo, log_std, actions, eps_
     return line, record
 
 
+# Phase-line note of an active snapshot window: its tick range, share and how many bank snapshots it holds
+# (empty without a window, so older run logs keep their format).
+def window_label(phase, snapshot_ticks):
+    window = phase.get("snapshot_window")
+    if not window or not snapshot_ticks:
+        return ""
+    inside = sum(1 for tick in snapshot_ticks if window["from_tick"] <= tick <= window["to_tick"])
+    return f" snapshot_window={window['from_tick']}-{window['to_tick']}@{window['share']:g} in_window={inside}"
+
+
 def empty_ppo_window():
     return {"approx_kl": 0.0, "clip_frac": 0.0, "value_loss": 0.0, "policy_loss": 0.0, "entropy": 0.0,
             "updates": 0, "ev_sum": 0.0, "ev_n": 0, "early_stops": 0, "norm_kl_sum": 0.0, "norm_kl_n": 0}
@@ -157,6 +167,11 @@ def main():
         "difficulty_ramp": max(1, round(episodes * float(phase_recipe["difficultyRampRatio"]))),
         "snapshot_prob": float(phase_recipe["snapshotProb"]),
     }
+    # Snapshot window (STRATEGY.md step L, L3): absent, null or share 0 leaves the snapshot draw unchanged.
+    window_recipe = phase_recipe.get("snapshotWindow")
+    if window_recipe and float(window_recipe["share"]) > 0:
+        phase["snapshot_window"] = {"from_tick": int(window_recipe["fromTick"]), "to_tick": int(window_recipe["toTick"]),
+                                    "share": float(window_recipe["share"])}
     hp.update({"epochs": int(phase_recipe["epochs"]), "mini_batch_size": int(phase_recipe["miniBatchSize"])})
     lr0, lr1 = float(phase_recipe["lr"]), float(phase_recipe["lrFinal"])
     ent0, ent1 = float(phase_recipe["entropyCoef"]), float(phase_recipe["entropyCoefFinal"])
@@ -193,6 +208,7 @@ def main():
     # Scenario focus (A5): snapshot starts follow the focused scenario draw (the focus bank records scenarios).
     focused = float((recipe.get("scenarioFocus") or {}).get("strength", 0)) > 0
     snapshot_names = env.snapshot_scenarios(os.path.join(env.ROOT, run["bank"]), snapshots) if focused and snapshots else None
+    snapshot_ticks = env.snapshot_ticks(os.path.join(env.ROOT, run["bank"]), snapshots) if phase.get("snapshot_window") and snapshots else None
     scenarios = env.training_scenarios(config)
     settings = {
         "config_path": config_path, "actions": actions, "observed": observed, "feature_names": hp["feature_names"], "obs_size": obs_size,
@@ -207,7 +223,8 @@ def main():
     print(f"phase={args.phase} episodes={episodes} batch={batch_episodes} lag={lag} workers={workers} "
           f"seed={run_seed} step_ticks={step_ticks} max_steps={settings['max_steps']} obs={obs_size} "
           f"actions={len(actions)} snapshots={len(snapshots)} scenarios={len(scenarios)}"
-          f"{' snapshots_by_scenario=1' if snapshot_names else ''}", flush=True)
+          f"{' snapshots_by_scenario=1' if snapshot_names else ''}"
+          f"{window_label(phase, snapshot_ticks)}", flush=True)
 
     ctx = mp.get_context("spawn")
     task_queue = ctx.Queue()
@@ -235,7 +252,7 @@ def main():
     def schedule():
         nonlocal next_episode, in_flight
         while in_flight < workers and next_episode <= episodes and required(next_episode) <= version:
-            spec = env.episode_spec(run_seed, next_episode, phase, scenarios, snapshots, snapshot_names)
+            spec = env.episode_spec(run_seed, next_episode, phase, scenarios, snapshots, snapshot_names, snapshot_ticks)
             v = required(next_episode)
             task_queue.put((spec, v, versions[v]))
             in_flight += 1

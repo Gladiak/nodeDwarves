@@ -73,6 +73,25 @@ function applySets(recipe, sets) {
   return recipe;
 }
 
+// Optional snapshot window of a phase (STRATEGY.md step L, L3): null or absent = uniform snapshot draw;
+// otherwise a snapshot start draws with probability `share` among the snapshots whose state tick (the
+// colony's age in its current cycle, manifest `tick`) lies in [fromTick, toTick]. Needs snapshot starts.
+function validateSnapshotWindow(phase, label, ratio) {
+  const window = phase.snapshotWindow;
+  if (window === undefined || window === null) return;
+  if (typeof window !== "object" || Array.isArray(window)) throw new Error(`recipe.${label}.snapshotWindow must be null or an object`);
+  const unknown = Object.keys(window).filter((key) => !["fromTick", "toTick", "share"].includes(key));
+  if (unknown.length) throw new Error(`recipe.${label}.snapshotWindow has unknown keys ${unknown.join(", ")}`);
+  if (!Number.isInteger(window.fromTick) || window.fromTick < 0) throw new Error(`recipe.${label}.snapshotWindow.fromTick must be an integer >= 0`);
+  if (!Number.isInteger(window.toTick) || window.toTick < window.fromTick) {
+    throw new Error(`recipe.${label}.snapshotWindow.toTick must be an integer >= fromTick`);
+  }
+  ratio(window.share, `${label}.snapshotWindow.share`);
+  if (window.share > 0 && !(phase.snapshotProb > 0)) {
+    throw new Error(`recipe.${label}.snapshotWindow needs snapshot starts (snapshotProb > 0)`);
+  }
+}
+
 // Validate the recipe so a typo fails before any simulation runs.
 function validateRecipe(recipe) {
   const positiveInt = (value, label) => {
@@ -132,6 +151,11 @@ function validateRecipe(recipe) {
     ratio(phase.difficultyRampRatio, `${label}.difficultyRampRatio`);
     if (phase.episodeTicks % recipe.stepTicks !== 0) {
       throw new Error(`recipe.${label}.episodeTicks must be a multiple of stepTicks`);
+    }
+    validateSnapshotWindow(phase, label, ratio);
+    const window = phase.snapshotWindow;
+    if (window && window.share > 0 && !bankTicks.some((tick) => tick >= window.fromTick && tick <= window.toTick)) {
+      throw new Error(`recipe.${label}.snapshotWindow holds none of snapshotBank.ticks`);
     }
     // Optional mid-phase policy snapshots (p_ep<N>.json), at batch boundaries inside the phase (E53).
     const checkpoints = phase.checkpoints === undefined ? [] : phase.checkpoints;

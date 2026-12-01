@@ -90,7 +90,11 @@ def scenario_weight(entry, difficulty):
 # `snapshot_scenarios` (scenario focus, A5): the scenario of each snapshot file; a snapshot start then
 # draws among the snapshots of the episode's scenario (all snapshots when it has none). Without it the
 # draw is unchanged.
-def episode_spec(run_seed, episode, phase, scenarios, snapshot_files, snapshot_scenarios=None):
+# `phase["snapshot_window"]` (STRATEGY.md step L, L3) with `snapshot_ticks` (the state tick of each snapshot
+# file): with probability `share` the start draws among the pool's snapshots whose tick lies in
+# [from_tick, to_tick] (the whole pool when none does). The extra random draw happens only when the window
+# is active, so a phase without it draws exactly as before.
+def episode_spec(run_seed, episode, phase, scenarios, snapshot_files, snapshot_scenarios=None, snapshot_ticks=None):
     progress = min(1.0, (episode - 1) / max(1, phase["difficulty_ramp"]))
     difficulty = phase["difficulty_start"] + (phase["difficulty_end"] - phase["difficulty_start"]) * progress
     difficulty = max(0.0, min(1.0, difficulty))
@@ -113,6 +117,14 @@ def episode_spec(run_seed, episode, phase, scenarios, snapshot_files, snapshot_s
         if snapshot_scenarios:
             matching = [f for f, name in zip(snapshot_files, snapshot_scenarios) if name == scenario]
             pool = matching or snapshot_files
+        window = phase.get("snapshot_window")
+        if window and window["share"] > 0:
+            if not snapshot_ticks:
+                raise ValueError("a snapshot window needs the snapshot ticks")
+            if rng.random() < window["share"]:
+                tick_of = dict(zip(snapshot_files, snapshot_ticks))
+                inside = [f for f in pool if window["from_tick"] <= tick_of[f] <= window["to_tick"]]
+                pool = inside or pool
         snapshot = pool[rng.randrange(len(pool))]
     return {"episode": episode, "seed": derive_seed(run_seed, "game", episode), "difficulty": difficulty,
             "scenario": scenario, "snapshot": snapshot}
@@ -127,6 +139,21 @@ def snapshot_scenarios(bank_dir, files):
         by_file = {entry["file"]: entry.get("scenario") for entry in json.load(handle)["snapshots"]}
     names = [by_file.get(os.path.basename(f)) for f in files]
     return names if any(names) else None
+
+
+# State tick of each snapshot file from the bank manifest (the colony's age in its current cycle); a
+# snapshot window refuses to run when the manifest lacks a file's tick.
+def snapshot_ticks(bank_dir, files):
+    manifest_path = os.path.join(bank_dir, "manifest.json")
+    if not os.path.exists(manifest_path):
+        raise SystemExit(f"snapshot bank {bank_dir} has no manifest (needed by the snapshot window)")
+    with open(manifest_path, "r", encoding="utf-8") as handle:
+        by_file = {entry["file"]: entry.get("tick") for entry in json.load(handle)["snapshots"]}
+    ticks = [by_file.get(os.path.basename(f)) for f in files]
+    missing = [os.path.basename(f) for f, tick in zip(files, ticks) if not isinstance(tick, int)]
+    if missing:
+        raise SystemExit(f"snapshot bank {bank_dir} manifest has no tick for {len(missing)} files (first {missing[0]})")
+    return ticks
 
 
 # Sorted snapshot files of a bank directory.

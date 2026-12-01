@@ -60,6 +60,20 @@ function testRecipeRejectsMistakes() {
   assert.throws(() => validateRecipe(recipeWith(['workers="fast"'])), /workers/);
   assert.throws(() => validateRecipe(recipeWith(['autoWorkers.efficiencyShare=2'])), /efficiencyShare/);
   validateRecipe(recipeWith(['leverLogStdInit=0']));
+  // Snapshot window (STRATEGY.md step L, L3): off by default, set as a whole object, needs snapshot starts and
+  // at least one bank tick inside it.
+  assert(recipeWith().phases.every((phase) => phase.snapshotWindow === null), 'the default recipe must draw snapshots uniformly');
+  validateRecipe(recipeWith(['phases.0.snapshotWindow={"fromTick":8000,"toTick":14000,"share":0.6}']));
+  validateRecipe(recipeWith(['phases.1.snapshotWindow={"fromTick":8000,"toTick":14000,"share":0}']));
+  for (const bad of ['phases.0.snapshotWindow={"fromTick":8000,"toTick":7000,"share":0.6}',
+    'phases.0.snapshotWindow={"fromTick":8000,"toTick":14000,"share":1.5}',
+    'phases.0.snapshotWindow={"fromTick":-1,"toTick":14000,"share":0.6}',
+    'phases.0.snapshotWindow={"fromTick":8000,"toTick":14000,"share":0.6,"weight":2}',
+    'phases.0.snapshotWindow={"fromTick":8001,"toTick":9999,"share":0.6}',
+    'phases.0.snapshotWindow=[8000,14000]',
+    'phases.1.snapshotWindow={"fromTick":8000,"toTick":14000,"share":0.6}']) {
+    assert.throws(() => validateRecipe(recipeWith([bad])), /snapshotWindow/, `accepted ${bad}`);
+  }
   for (const bad of ['scenarioFocus.strength=-1', 'scenarioFocus.games=0', 'scenarioFocus.seedBase=1.5', 'scenarioFocus.ticks=0']) {
     assert.throws(() => validateRecipe(recipeWith([bad])), /scenarioFocus/, `accepted ${bad}`);
   }
@@ -414,8 +428,9 @@ function testTrainingConfigSurface() {
   const withoutFeatures = count(training) - training.trainer.featureNames.length;
   // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails), +10 for ai.training.loop (A3),
   // +4 for the loop's cycle list and focus kind, +4 for recipe.scenarioFocus (A5), +8 for the loop's cycle
-  // estimates and console report (loop.estimate, loop.report, A7) and +6 for recipe.autoWorkers (A8).
-  assert(withoutFeatures <= 152, `ai.training grew to ${withoutFeatures} values besides the feature list`);
+  // estimates and console report (loop.estimate, loop.report, A7), +6 for recipe.autoWorkers (A8) and +2 for
+  // the phases' snapshotWindow (step L, L3).
+  assert(withoutFeatures <= 154, `ai.training grew to ${withoutFeatures} values besides the feature list`);
   assert.equal(baseConfig.ai.termination, undefined, 'ai.termination was removed with stable termination');
   assert(Array.isArray(baseConfig.scenarios) && baseConfig.scenarios.length > 0, 'top-level scenario catalog missing');
   const names = new Set(baseConfig.scenarios.map((entry) => entry.name));

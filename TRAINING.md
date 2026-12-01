@@ -347,7 +347,9 @@ Training uses Proximal Policy Optimization:
   rising from 0.12 to 1 over the first 75%, half of the episodes starting from a **snapshot bank**: 48
   games of the gate horizon (standard world and the hard scenarios, endgame on) played by the council and,
   when continuing, half by the champion, saved every 2,000 ticks up to 40,000. Snapshots teach the late
-  game without playing 40,000 ticks per episode.
+  game without playing 40,000 ticks per episode. A snapshot start draws uniformly from the bank; the
+  phase key `snapshotWindow` (`null` today, under test in `STRATEGY.md` step L) can favour snapshots of
+  one colony age.
 - **finetune**: 50 episodes of the full game at full difficulty, lower learning rate.
 - **Determinism**: every episode's seed and scenario are pure functions of (seed base, replicate, phase,
   episode), each episode uses a weight version fixed by rule (`policyLagBatches` 1), so two runs of the
