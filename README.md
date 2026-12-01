@@ -98,6 +98,9 @@ Current release: **v3.0.0 - The Living Land**: the colony now feeds itself from 
 
 ## Quick Start 🚀
 
+Needs Node.js 26 (pinned in `package.json` and `.nvmrc`: `nvm use` picks it). Other majors play, but
+measurements and training refuse to run on them, because their games differ in the last digit. 🔢
+
 ```bash
 npm install
 npm start
@@ -228,6 +231,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 
 - `app.js`: terminal application entrypoint.
 - `config.json`: gameplay, scenario catalog, rendering and training settings.
+- `.nvmrc`: the pinned Node.js major (26), also in `package.json` `engines.node`.
 - `src/simulation/`: colony economy, population, stories, roads and world systems.
 - `src/state/`: state creation and terrain generation.
 - `src/game_session.js`, `src/session_random.js`, `src/persistence.js`: resumable sessions and save storage.

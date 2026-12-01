@@ -345,6 +345,12 @@ function collectRefreshReasons(target, baselineReport, forceRefresh) {
     reasons.push(`height mismatch (cache=${meta.height} target=${target.height})`);
   }
 
+  // The Node.js major changes results in the last digit (V8's Math.pow, E87): the baseline must match it.
+  const runningNodeMajor = Number(process.versions.node.split('.')[0]);
+  if (Number(meta.nodeMajor) !== runningNodeMajor) {
+    reasons.push(`node major mismatch (cache=${meta.nodeMajor} target=${runningNodeMajor})`);
+  }
+
   const baselineConfigHash = String(meta.configHash || '').trim();
   if (!baselineConfigHash) {
     reasons.push('config hash missing in baseline cache metadata');

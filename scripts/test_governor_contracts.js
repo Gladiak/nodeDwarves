@@ -37,7 +37,7 @@ function runAiServerSession(configPath, commands) {
     .map((command) => JSON.stringify(command))
     .join('\n');
   const input = `${payloadLines}\n`;
-  const result = spawnSync('node', [
+  const result = spawnSync(process.execPath, [
     AI_SERVER,
     '--config', configPath,
   ], {

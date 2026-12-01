@@ -1749,6 +1749,7 @@ function runBenchmark(options) {
       resources: options.resources,
       width: options.width,
       height: options.height,
+      nodeMajor: Number(process.versions.node.split('.')[0]),
       generatedAt: new Date().toISOString(),
     },
     variants,

@@ -130,7 +130,7 @@ function testTrainerNumericsAndInference() {
   const python = path.join(__dirname, '..', '.venv', 'bin', 'python');
   assert(fs.existsSync(python), `Python venv not found at ${python}`);
   const result = spawnSync(python, [path.join(__dirname, '..', 'python', 'test_trainer_v2.py')],
-    { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+    { cwd: path.join(__dirname, '..'), env: require('./hardware').childEnv(), encoding: 'utf8' });
   assert.equal(result.status, 0, `python/test_trainer_v2.py failed:\n${result.stdout}\n${result.stderr}`);
   passed.push(result.stdout.trim().replace('[test:trainer-v2] PASS ', 'trainer_v2:'));
 }
@@ -833,6 +833,12 @@ function testHardware() {
   assert.equal(hardware.resolveWorkers('auto', 'evaluation', settings, chip(8, 4, 24)), 10);
   assert.throws(() => hardware.resolveWorkers('many', 'training', settings), /positive integer or "auto"/);
   assert.throws(() => hardware.resolveWorkers('auto', 'bank', settings, chip(8, 4, 24)), /purpose/);
+  // Node.js pin (E87): the running major must be the pinned one, children start this very Node.
+  assert.equal(hardware.nodeMajor('26.14.0'), 26);
+  assert.equal(hardware.pinnedNodeMajor(), 26, 'package.json engines.node pins Node 26.x');
+  assert.equal(hardware.checkNodeVersion('26.1.0'), 26);
+  assert.throws(() => hardware.checkNodeVersion('22.12.0'), /pins Node 26\.x/);
+  assert.equal(hardware.childEnv({ PATH: '/usr/bin' }).PATH.split(path.delimiter)[0], path.dirname(process.execPath));
   assert.throws(() => hardware.validateAutoWorkers({ ...settings, max: 0 }), /max/);
   const profile = hardware.detectHardware();
   assert.ok(profile.performanceCores >= 1 && profile.memoryGB > 0, 'chip detection');

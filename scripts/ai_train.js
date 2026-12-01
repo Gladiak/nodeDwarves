@@ -330,6 +330,7 @@ function trainingTiming(dir) {
 }
 
 async function main() {
+  require('./hardware').checkNodeVersion();
   const options = parseArgs(process.argv.slice(2));
   const rawConfig = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
   const config = rawConfig;

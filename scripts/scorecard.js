@@ -259,7 +259,8 @@ function cacheConfigText(text) {
 
 function cacheKey(player, horizon, settings, configText) {
   return crypto.createHash('sha256').update(JSON.stringify({
-    sources: sourcesDigest(), config: crypto.createHash('sha256').update(configText).digest('hex'),
+    sources: sourcesDigest(), node: require('./hardware').nodeMajor(), config: crypto.createHash('sha256').update(configText).digest('hex'),
+    // The Node.js major enters the key: V8's Math.pow differs in the last digit between majors (E87).
     // The evaluation settings games are played or scored with enter the key as the run uses them (--set
     // included), not as the file holds them, so an experimental setting never reads official games (E83).
     horizon, councilStepTicks: settings.councilStepTicks, rewardEveryTicks: settings.rewardEveryTicks, player: playerDigest(player),
@@ -622,7 +623,7 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
   const official = path.resolve(resolvedConfig) === path.join(ROOT, 'config.json')
     && registry.settingsDigest(settings) === registry.settingsDigest(evaluationSettings(config));
   const card = { policy: label(policy), against: against ? (against === 'council' ? 'council' : label(against)) : null,
-    settings, sources: sourcesDigest(), horizons, skipped, official,
+    settings, sources: sourcesDigest(), node: require('./hardware').nodeMajor(), horizons, skipped, official,
     screenSeeds: fixed === settings.horizons ? null : Object.fromEntries(fixed.map((h) => [h.name, h.seedBase])) };
   if (gate) {
     if (!against || !horizons[settings.gate.horizon].vsAgainst) throw new Error('gate needs an incumbent comparison');
@@ -800,6 +801,7 @@ function promote(policyFile, card, target) {
 }
 
 async function main() {
+  require('./hardware').checkNodeVersion();
   const options = parseArgs(process.argv.slice(2));
   let against = options.against ? (options.against === 'council' ? 'council' : path.resolve(options.against)) : null;
   if (options.gate) against = isV2Policy(options.incumbent) ? options.incumbent : 'council';
