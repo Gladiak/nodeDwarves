@@ -1246,6 +1246,17 @@ where its choices cost lives. Three steps, each changing one thing:
   - Guards: 20k `rpp` and second-half population not lower beyond 1 SE, extinctions (summed over the
     replicates) not more; 8k extinctions and avoidable deaths not worse beyond 1 SE.
   - Reported: B and A against the council (does the L1 gap close), deaths by cause, family lever by phase.
+  - Reported, added 2026-12-01 before any number (they inform the reading, never the verdict):
+    - Standard worlds apart: the primary and guard quantities (avoidable deaths per 100 dwarf-years, `family`
+      in years 13-20, `rpp`, second-half population) on set D's 24 standard games and its 24 hard-scenario
+      games separately, B - A paired as above. E88 measured the effect on standard worlds only.
+    - Same-state `family` decisions: on every snapshot of the L3 continue bank whose state tick lies in
+      8,000-14,000 (half champion, half council colonies), the deterministic `family` lever value (as in play)
+      of the six candidates and the champion, with no game played. Per snapshot the three replicates of an arm
+      are averaged; B - A is paired over snapshots in two groups split on the demography land capacity (the
+      minimum of food and water capacity over need, observed as `landCapacity`): margin = capacity >= 1,
+      pressure = capacity < 1. Read as learned prudence when B is lower than A under pressure and close to A
+      with margin; as a blanket rule when B is lower in both.
   - Pass: `snapshotWindow` joins the loop's continue and focus sets (config, `TRAINING.md`), and the B
     candidate with the best set-D `rpp` goes to the official gate against the champion (`npm run ai:promote`,
     unchanged rules). Fail: the knob stays off and the result is recorded.
@@ -1487,6 +1498,7 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-12-01 | E88 | L2 done: `family` in years 13-20 passes (fewer avoidable deaths, lower rate, more `rpp`) and goes to L3; `health` passes its mechanism but not its effect and is dropped; thirst crises are a source limit with no direct lever, shown to the user, engine unchanged |
 | 2026-12-01 | L3 | L3 designed before any number: trainer-side `snapshotWindow` knob (snapshot starts at state ticks 8,000-14,000 with share 0.6), A/B against the continue settings on three paired replicates, set D (seed base 2800001) and an 8k check, criteria in step L |
 | 2026-12-01 | L3 | `snapshotWindow` implemented and off (`null` in both phases, draws unchanged by contract); the L3 run waits for the user's go |
+| 2026-12-01 | L3 | Two reported readings added before any number: set D's standard and hard games apart, and same-state `family` decisions on the bank's 8,000-14,000 snapshots split at land capacity 1; the verdict rules are unchanged |
 | next | Long-game training | `ai:train` nights against the champion at the long horizon; a 40k endgame horizon as a confirmation once candidates pass the 20k gate; G6-M on the champion's bank |
 
 ### Scorecard v1 (S0, session `experiments/runs/2026-11-24_s0`, commit a5e3998, git-ignored)
