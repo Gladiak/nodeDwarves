@@ -120,6 +120,51 @@ def test_episode_specs_are_pure():
     passed.append("episode_specs_pure")
 
 
+# Snapshot window (STRATEGY.md step L, L3): absent or share 0 draws bit-identically to a phase without it;
+# an active window shifts snapshot starts toward its ticks and leaves scenarios, seeds and the snapshot
+# decision itself unchanged; it refuses to run without snapshot ticks; the manifest reader needs every tick.
+def test_snapshot_window(directory):
+    scenarios = env.training_scenarios(CONFIG)
+    phase = {"difficulty_start": 0.12, "difficulty_end": 1.0, "difficulty_ramp": 100, "snapshot_prob": 0.5}
+    files = [f"s{i}" for i in range(20)]
+    ticks = [2000 * (i + 1) for i in range(20)]
+    episodes = range(1, 2001)
+    plain = [env.episode_spec(8000, e, phase, scenarios, files) for e in episodes]
+    off = dict(phase, snapshot_window={"from_tick": 8000, "to_tick": 14000, "share": 0.0})
+    assert [env.episode_spec(8000, e, off, scenarios, files, None, ticks) for e in episodes] == plain, "share 0 changed the draw"
+    on = dict(phase, snapshot_window={"from_tick": 8000, "to_tick": 14000, "share": 0.6})
+    windowed = [env.episode_spec(8000, e, on, scenarios, files, None, ticks) for e in episodes]
+    for key in ("seed", "scenario", "difficulty"):
+        assert [s[key] for s in windowed] == [s[key] for s in plain], f"the window changed the {key} draw"
+    assert [bool(s["snapshot"]) for s in windowed] == [bool(s["snapshot"]) for s in plain], "the window changed the snapshot decision"
+    tick_of = dict(zip(files, ticks))
+    share = lambda specs: (sum(1 for s in specs if s["snapshot"] and 8000 <= tick_of[s["snapshot"]] <= 14000)  # noqa: E731
+                           / sum(1 for s in specs if s["snapshot"]))
+    # Expected in-window share of snapshot starts: 4 of 20 ticks uniformly (0.2), 0.6 + 0.4 * 0.2 = 0.68 windowed.
+    assert abs(share(plain) - 0.2) < 0.05 and abs(share(windowed) - 0.68) < 0.05, (share(plain), share(windowed))
+    assert [env.episode_spec(8000, e, on, scenarios, files, None, ticks) for e in reversed(episodes)][::-1] == windowed
+    try:
+        env.episode_spec(8000, next(e for e, s in zip(episodes, plain) if s["snapshot"]), on, scenarios, files)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("an active window ran without snapshot ticks")
+    bank = os.path.join(directory, "bank")
+    os.makedirs(bank)
+    entries = [{"file": f"snap_g000_t{t}.v8.gz", "tick": t} for t in (2000, 4000)]
+    with open(os.path.join(bank, "manifest.json"), "w", encoding="utf-8") as handle:
+        json.dump({"snapshots": entries}, handle)
+    paths = [os.path.join(bank, entry["file"]) for entry in entries]
+    assert env.snapshot_ticks(bank, paths) == [2000, 4000]
+    try:
+        env.snapshot_ticks(bank, paths + [os.path.join(bank, "snap_g001_t2000.v8.gz")])
+    except SystemExit as exc:
+        assert "no tick" in str(exc)
+    else:
+        raise AssertionError("snapshot_ticks accepted a file without a manifest tick")
+    passed.append("snapshot_window")
+
+
 # With unchanged weights the PPO ratio is exactly 1, saturated lever samples included (E48: inverting
 # the squashed action clamped them and gave a KL of 0.29 with no update).
 def test_zero_update_ratio():
@@ -197,6 +242,7 @@ def main():
     test_guardrails()
     test_zero_update_ratio()
     with tempfile.TemporaryDirectory() as directory:
+        test_snapshot_window(directory)
         test_train_serve_parity(directory)
         test_round_trip(directory)
     print("[test:trainer-v2] PASS " + " ".join(passed))

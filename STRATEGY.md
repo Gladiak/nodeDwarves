@@ -195,6 +195,8 @@ Paired by seed. "Pop" = final population; "avoidable" = deaths excluding old age
 | E84 | 11-30 | First training after the review fixes: two `ai:train` cycles from the champion on the gate bank; the focus cycle is promoted, ahead of the champion and within the council floor | Session `experiments/runs/2026-11-30_fixed_train` (`--cycles 2 --hours 3`, commit 65b29bf), chained gate bank `9ef3ace8e9282a29` (895 snapshots, 48 games: standard 24, compound_crisis 8, underrealm_late_gauntlet 8, full_sim 8, difficulty 1, endgame on), focus bank `2408b17491705c7f`. 20k fixed games (32), champion / council: second-half population 375 / 381, `rpp` 0.0513 / 0.0848, avoidable deaths 298 / 269, extinctions 2 / 3. Cycle 1 continue (rep 130, 0.94 h; foundation kl 0.0124, ev 0.907, nkl 0.0001): second-half 407 (+32.1, z 3.21), population +47.7 (z 2.18), `rpp` 0.0702 (+0.0189, bound +0.0034), avoidable 313 (+14.5, z 0.68), extinctions 2; standard tier population +77, hard +14; council floor fails on `rpp` (-0.0146, bound -0.0016) and avoidable deaths (+43.4, bound +20.0). Cycle 2 focus (rep 131, 1.63 h; focus underrealm_push x2, social_tension_pressure x1.16, governance_pressure x1.11; foundation kl 0.0174, ev 0.875, nkl 0.0001; finetune kl 0.043, clip 0.44, one early stop): second-half 393 (+18.6, z 1.12), `rpp` 0.0771 (+0.0257, bound +0.0090), avoidable 283 (-15.5, z -0.62), extinctions 2; vs council `rpp` -0.0078, avoidable +13.5, second-half +12, extinctions 2 vs 3, all within one SE: council floor passes. Confirmation on 48 fresh games: `rpp` +0.0372 (bound +0.0232, z 2.66), avoidable -55.7 (z -2.30), extinctions 1 vs 3, population +46 (z 1.65); hard tier `rpp` +0.065, population +90, extinctions 0 vs 2; standard tier level. 8k guards over 72 fixed and fresh games: extinctions equal, avoidable -1.1 (z -0.67), population -9.2 (z -1.81, slower start, allowed by E77) | Promoted by `ai:train` (`fixed_train/c02_focus`, policy sha 11b14c13; old champion `hcont_r2` archived in `models/history/20261130T212915Z_68c74c21`). The first champion trained on observations that match play and a gate-matched bank gains most where the old one was weakest (the hard tier). Still below the council in mean reward at 20k (within noise); next nights continue from the new champion |
 | E85 | 12-01 | Worker counts change training speed only, and the speed stops improving at the performance-core count (M4 Pro 12-core: 8 P + 4 E) | Scratch benchmark on this machine (`train_recipe.js --phases foundation`, fresh, 48 episodes of 8,000 ticks, cached council bank): 6 workers 242 s, 8 226 s, 10 229 s, 12 221 s; weights identical in all four (sha 0fc0b6fbba36 without `trainedAt`); 64 episodes of 2,000 ticks: 24 / 20 / 21 / 22 s at 4 / 8 / 10 / 12 workers, identical weights. Evaluation (`challenge_probe`, council, 48 eval-plan games of 4,000 ticks, worker threads): 42.3 s at 4 workers, 37.1 at 8, 35.0 at 10, 37.6 at 12, 35.2 at 14. Bank keys and scorecard cache keys exclude the recipe (checked: the three E84 banks keep their keys) | `"workers": "auto"` with `recipe.autoWorkers` (A8): usable = P + 0.5 x E, training = usable - 1, evaluation = usable, memory and max caps: M4 Pro 12-core 9 / 10, M4 Pro 14-core 11 / 12, M4 6 / 7 (M4 not measured: the rule keeps most games on its 4 performance cores, where the old fixed 7 put three on efficiency cores) |
 | E86 | 12-01 | Two-hour `ai:train` from the E84 champion: the continue candidate clearly beats the champion but both stay well below the council on the champion's fixed games | Session `experiments/runs/2026-12-01_train` (`--hours 2`, commit 7f268e0; plan one continue cycle, 1.6 h estimated, 1.25 h used), M4 Pro auto workers 9 / 10. New continue bank `f911dffe8d78b974` (930 snapshots, 48 games, 0.32 h). Cycle 1 continue (rep 132, foundation 480 episodes 2,124 s, kl 0.0166, ev 0.910; finetune 50 episodes kl 0.052, clip 0.44, one early stop). 20k fixed games (32, seed base 1582636 re-seeded from the new champion), candidate / champion / council: second-half population 442 / 414 / 411, `rpp` 0.0932 / 0.0462 / 0.1221, avoidable deaths 306 / 341 / 238, extinctions 2 / 4 / 2. Vs champion: `rpp` +0.0470 (bound +0.0272, z 2.37), second-half +28.5 (z 2.56), population +90 (z 2.91), avoidable -34.9 (z -1.14); hard tier `rpp` +0.062, standard +0.034. Council floor fails: `rpp` -0.0289 (upper bound -0.0042), avoidable +67.4 per game (lower bound +28.5); 8k not played | Not promoted (council floor). On the E84 games the champion sat within one SE of the council (`rpp` 0.077 vs 0.085); on this new fixed set it is far below (0.046 vs 0.122), so the E84 floor pass was partly the luck of one 32-game set. Both champion and candidate still lose more avoidable lives than the council: the next work is fewer avoidable deaths, not more growth |
+| E87 | 12-01 | L1: the champion's extra avoidable deaths are a higher death rate, not a larger colony, driven by thirst ("starvation") and disease in years 13-25 of the standard worlds; set A overstates the gap | Session `experiments/runs/2026-12-01_deaths` (`trace_probe.js` = the probe plus the read-only `death_tracker.js`, `run.js`, `agg.js`; rules fixed in step L before any number). Reproduction: set A gives the E86 registry means exactly (champion avoidable 340.59, `rpp` 0.04618; council 238.31, 0.12209; a 6-game smoke identical to the unmodified probe game by game). Avoidable deaths per game, champion / council (paired gap, z): set A 340.6 / 238.3 (+102.3, z 2.82); set B (seed base 2600001) 284.1 / 257.0 (+27.1, z 0.97; `rpp` 0.068 / 0.082, second-half population 375 / 367, extinctions 2 / 4); pooled 64 games 312.3 / 247.7 (+64.7, SE 23.2, z 2.79). By cause (pooled): starvation 134.8 / 94.8 (+39.9, z 2.40, 62% of the gap, driver), disease 99.0 / 71.7 (+27.3, z 2.03, 42%, driver), raid 70.3 / 70.0 (0.0), hunt 1.7 / 3.0 (-1.3, z -5.5), ruins, deep raids and Warrior League near zero; old age 462 / 495. Exposure 6,095 / 6,225 dwarf-years a game (z -0.98): rate part of the gap +70.6 deaths, exposure part -5.9; rate 5.12 / 3.98 per 100 dwarf-years (paired per game +1.34, z 2.88). Phases (per 100 dwarf-years): years 1-5 2.85 / 1.87, 6-12 3.71 / 4.00 (champion better), 13-25 5.44 / 4.03; standard worlds 4.50 / 2.88 (years 13-25 starvation 2.06 / 1.01, disease 1.94 / 1.09), hard worlds 6.14 / 5.76. Starvation victims by the need over 0.9: thirst 115.7 / 81.5 a game, hunger 18.9 / 12.5 (thirst 86% of the starvation gap). Disease victims: fed 93.4 / 68.1 (hungry about 1), frail 54.6 / 41.2, children 34.8 / 26.6; mean sanitation deficit 0.11 / 0.04, outbreak ticks 15.3% / 13.8%, crowding 0.57 / 0.55. Crisis years (>= 5 avoidable per 100 dwarf-years): 5.7 / 4.9 a game, 84% / 77% of avoidable deaths. Pre-crisis vs ordinary lever values: winter 0.50 / 0.67 (council 0.79 / 0.77), hunting 0.51 / 0.59 (0.30 / 0.31), guards 0.38 / 0.36 (0.51 / 0.50), providers 0.53 / 0.57 (0.61 / 0.58), health 0.59 / 0.53 (0.65 / 0.62), family 0.51 / 0.55 (0.47 / 0.49). Levers by phase, champion / council: years 6-12 family 0.21 / 0.48, providers 0.27 / 0.58, health 0.37 / 0.63, guards 0.16 / 0.51, delvers 0.77 / 0.49; years 13-25 winter 0.46 / 0.77, family 0.67 / 0.47, others within 0.1. The E86 candidate is not on this machine | The gap is care, not size: per dwarf-year the champion loses about 30% more lives, mostly to thirst and disease late in standard worlds, while it is ahead in years 6-12. Disease does not follow hunger (victims fed) but goes with a sanitation deficit three times the council's. Set A, the fixed games the champion was promoted against, shows four times set B's gap, so single 32-game sets mislead (as in E86). By the L1 rule the L2 candidates are reserves, providers, winter and family for starvation and health and family for disease; the largest champion-council lever differences in the late game and before crises are winter (lower) and family (higher). Open before L2: whether thirst deaths happen with water in store (access) or with empty stores (supply) |
+| E88 | 12-01 | L2: late births are the lever; earlier latrines close the sanitation deficit but save no lives in total; thirst crises are water sources failing large colonies in dry years | Session `experiments/runs/2026-12-01_deaths` (`run_l2.js`, `agg_l2.js`, tracker extended with latrines, infections by stage, time sick and per-season water; design and criteria fixed in step L before any number). Set C: 32 fresh standard worlds (seed base 2700001, endgame on), five plays per world from tick 0 with the same seed (smoke: identical to the champion up to the window, lever applied only inside it), 160 games, 43 min. Champion vs council on set C: avoidable 236.5 / 195.8 (+40.7, z 1.52), disease +38.7 (z 1.91), starvation +12.3 (z 0.62), raid -5.6, `rpp` 0.116 / 0.151, extinctions 2 / 0. `health` at the council's value in years 6-12 (0.62 vs the champion's 0.28): sanitation deficit 0.001 vs 0.092 (z -9.0, mechanism pass), 13.2 vs 11.7 latrines at year 12; avoidable deaths years 6-25 -4.1 (z -0.28), disease years 13-25 -10.7 (z -0.77), `rpp` +0.002: effect fails. `health` = 1 in years 6-12: deficit closed (reach pass), 21.7 latrines; disease years 13-25 -26.3 (z -1.64, infections per 100 dwarf-years 16.4 vs 20.2) but starvation +21.4 (z 1.31), avoidable years 6-25 -4.7 (z -0.22): effect fails. `family` at the council's value in years 13-20 (0.46 vs 0.70): births -66 (z -4.6, mechanism pass); avoidable deaths years 13-25 -37.8 (z -2.35), rate per 100 dwarf-years -0.93 (z -2.36), starvation -19.3 (z -2.40), disease -20.8 (z -1.33; deaths per infection 0.098 vs 0.106, infections -1.4 per 100 dwarf-years), `rpp` +0.027 (z 2.57), second-half population -17.4 (z -2.09), extinctions 1 vs 2: effect passes. Thirst, per season (champion; council alike): 29 seasons with thirst deaths in 32 games (council 21), population in them 356-472 vs 251 in ordinary seasons; in the two seasons before, water produced against need 0.78 / 0.69 (ordinary 1.18), water gatherers per adult 0.52 / 0.59 (ordinary 0.29), water gathered per gatherer-tick 0.012 / 0.009 (ordinary 0.053, -80%), wells 31 (ordinary 15), climate index 0.48 / 0.46 (ordinary 0.54), stock minimum 0; the ledger's one-year supply/need reads 1.05-1.42 in those seasons (it lags the collapse) | `family` in the late game goes to L3: holding births at the council's level from year 13 saves about 38 lives per world over years 13-25 at a lower death rate, with more reward and a smaller colony. Latrines built earlier do not carry to the late disease excess (the hypothesis of E87 loses strength); at the maximum they trade disease for starvation. Thirst crises follow the fixed reading "gatherers rising, delivery per gatherer-tick far below ordinary": the colony's water sources fail under a large population in dry years, with no direct lever (the family lever reaches it through size; starvation -19 in its branch); the lagging ledger signal is a note for the observation, not changed here |
 | E21 | 11-25 | Evaluation speed is not the bottleneck | 24 games x 8,000 ticks: `eval_paired.py` 61 s, in-process JS 60 s; per worker ~270 ticks/s at late-game population (3.7 ms/tick) | Keep `eval_paired.py` as the reference evaluator; noise, not speed, limits decisions |
 
 E19, 24 games x 8,000 ticks (seed base 100000):
@@ -1164,6 +1166,99 @@ families and age stages, castes with experience, techniques, outposts and ecolog
   observation v3, council v2, calibration and G1-M acceptance -> G3 wiring -> G4 reset and freeze -> G5;
   G6-M after the v2 bank, G6-T after the first plain v2 training run.
 
+### L. Fewer avoidable deaths through learning (decided with the user 2026-12-01, E86)
+Champion and candidates lose more avoidable lives than the council at equal population (E86: 341 and 306
+vs 238 a game at 20k). The engine, the reward and the observation stay as they are; the policy has to learn
+where its choices cost lives. Three steps, each changing one thing:
+- L1 Measurement (read-only, no tracked code change). The champion (`fixed_train/c02_focus`, policy sha
+  11b14c13) and the council replayed on two 20k sets of 32 mixed games (standard x3, compound_crisis,
+  underrealm_late_gauntlet, full_sim, endgame on, the scorecard horizon): set A, the E86 fixed games (seed
+  base 1582636), and set B, fixed before any number (seed base 2600001, outside the screen and confirmation
+  ranges). A session trace replays the probe's game loop and adds per year (800 ticks): exposure in
+  dwarf-years, deaths by cause, starvation split by the need over the threshold (hunger, thirst, both),
+  disease victims by frailty and hunger, dwarves on the way to starvation, the v3 features at the start of the
+  year and the lever values applied during it. The E86 candidate is not on this machine and is not part of L1.
+  Fixed rules before the numbers:
+  - Reproduction: set A must give the E86 registry means exactly (champion avoidable 340.59, `rpp` 0.04618;
+    council 238.31, 0.12209), or the trace is wrong and nothing is read from it.
+  - Rates: avoidable deaths per 100 dwarf-years, per cause, per tier and per game phase (years 1-5, 6-12,
+    13-25), champion minus council paired by game over A and B (64 games); A and B are also read apart.
+  - A cause drives the gap when its paired per-game gap is above 2 SE over the 64 games and at least 20%
+    of the total paired gap. If the per-dwarf-year rates are equal and the gap is all exposure, the problem
+    is size, not care, and L2 is not run as planned.
+  - Crisis year: avoidable deaths of at least 5 per 100 dwarf-years in that year; the year before it is the
+    pre-crisis year. Reported: pre-crisis features and lever values vs ordinary years, per player.
+  - L2 candidates follow from the driver causes: starvation -> winter, reserves, providers, family; disease ->
+    health, family; hunt -> hunting; raid -> guards; deep raid, ruins, Warrior League -> ventures, delvers. With
+    no driver cause, L2 tests the lever with the largest champion-council difference in pre-crisis years.
+- L2 Branch test (G6-M restricted to one lever; design fixed 2026-12-01 after E87, before any number). L1
+  put the champion's sanitation deficit in years 6-12 (0.10 vs 0, health lever 0.3 vs 0.6) but its disease
+  excess in years 13-25 (deficit 0.02, equal health lever), so the latrine hypothesis is tested by building
+  latrines earlier, and late births separately. Set C: 32 standard worlds, fresh (mixed plan with `standard`
+  only, seed base 2700001, endgame on, scorecard map size), 20k ticks. Each world is played five times from
+  tick 0 with the same seed (identical until the first forced decision, then per-system streams keep weather,
+  climate, raids and events shared): council; champion; champion with `health` at the council's value of the
+  branch's own state in years 6-12 (ticks 4,001-9,600); champion with `health` = 1 in years 6-12; champion
+  with `family` at the council's value in years 13-20 (ticks 9,601-16,000); the champion decides everything
+  else and resumes after the window. Measured per year: latrines built and planned, planning rounds that find
+  no site, sanitation deficit, infections (increments of `state.health.stats.infected`) and new infections by
+  age stage, disease deaths by age stage and by the time spent sick, births, deaths by cause, exposure.
+  Criteria:
+  - `health` mechanism: the branch's mean sanitation deficit in years 6-12 below the champion's (paired, > 2
+    SE). Reach: `health` = 1 brings it to at most 0.02; if not, the lever cannot reach the deficit and the
+    trace reads the bottleneck (planning rounds without a site, plans left open, wood) before anything else.
+  - `health` effect: avoidable deaths in years 6-25 lower than the champion's by more than 2 SE (paired over
+    32 worlds), with `rpp` and second-half population not lower beyond 1 SE and no more extinctions.
+  - `family` mechanism: fewer births in years 13-20. Effect: avoidable deaths in years 13-25 lower by more
+    than 2 SE, `rpp` not lower beyond 1 SE, no more extinctions; second-half population reported (lower by
+    design). Disease read as infections per dwarf-year and deaths per infection, by age stage.
+  - Thirst (council and champion, descriptive): a thirst death needs 60 ticks in a row above 0.9, and small
+    portions from a nearly empty store do not break the run, so the trace follows the water upstream, per
+    season: water supply against need, water gatherers per adult, water delivered per gatherer-tick, wells
+    built and planned, climate index, dwarf-ticks above 0.9 thirst. Seasons with thirst deaths and the two
+    seasons before them against seasons without. Reading fixed now: gatherers not rising before the deaths
+    with a falling store -> `reserves`; gatherers rising while providers are short -> `providers` (years ahead);
+    gatherers rising and delivery per gatherer-tick at least 25% below ordinary seasons -> sources or wells, no
+    lever (taken to the user). The thirst lever test is chosen after this reading.
+  - A lever that passes its effect criterion on set C (fresh worlds) goes to L3.
+- L3 Training on the deciding window (design fixed 2026-12-01 after E88, before any number). E88: holding
+  `family` at the council's level in years 13-20 saves about 38 lives a world with more `rpp`; the champion
+  plays 0.70 there. Today a snapshot start draws uniformly from the bank (20 ticks, 2,000-40,000), so states
+  of that age are 4 of 20 snapshot ticks and about 10% of foundation episodes. Change (one knob, trainer
+  side only): phase key `snapshotWindow` `{fromTick, toTick, share}` in `ai.training.recipe`, passed by
+  `scripts/train_recipe.js`; a snapshot start then draws, with probability `share`, among the snapshots whose
+  state tick (the age of the current cycle, `tick` in the bank manifest) lies in the window, otherwise among all
+  of them; absent or share 0 leaves every draw unchanged (runs bit-identical, contract). It does not enter the
+  bank key. Arms, from the champion, on the same continue bank (gate plan, policy share 0.5): A = the
+  `ai.training.loop` continue settings (480 foundation + 50 finetune episodes); B = A plus
+  `phases.0.snapshotWindow` `{fromTick 8000, toTick 14000, share 0.6}` (snapshots at 8,000-14,000, so each
+  8,000-tick episode covers years 11-28 of the colony: the late births and the deaths that follow them;
+  window states 0.5 x (0.6 + 0.4 x 4/20) = 34% of foundation episodes instead of 10%, tick-0 starts stay 50%,
+  equal budget). Three
+  paired replicates (reps 140-142 in both arms, same episode seeds). Evaluation with the L1/L2 trace on set
+  D: 48 fresh games of the gate's 20k mix (standard x3, compound_crisis, underrealm_late_gauntlet, full_sim,
+  endgame on, seed base 2800001) for the six candidates, the champion and the council; 8k check on 24
+  eval-plan games (seed base 2900001). Per game the three replicates of an arm are averaged, then B - A is
+  paired over the games. Criteria:
+  - Mechanism: B's mean `family` lever in years 13-20 below A's (z <= -2).
+  - Primary: avoidable deaths per 100 dwarf-years over the 20k game lower in B (z <= -2), and lower in at
+    least 2 of the 3 replicate pairs.
+  - Guards: 20k `rpp` and second-half population not lower beyond 1 SE, extinctions (summed over the
+    replicates) not more; 8k extinctions and avoidable deaths not worse beyond 1 SE.
+  - Reported: B and A against the council (does the L1 gap close), deaths by cause, family lever by phase.
+  - Pass: `snapshotWindow` joins the loop's continue and focus sets (config, `TRAINING.md`), and the B
+    candidate with the best set-D `rpp` goes to the official gate against the champion (`npm run ai:promote`,
+    unchanged rules). Fail: the knob stays off and the result is recorded.
+  - Implemented 2026-12-01 (no run yet): `snapshotWindow` is `null` in both phases of config.json; the recipe
+    validator wants integer ticks with `toTick >= fromTick`, a share in [0, 1], snapshot starts in the phase and
+    at least one bank tick inside the window; the trainer reads the window ticks from the bank manifest
+    (refuses a manifest without them) and notes `snapshot_window=<from>-<to>@<share> in_window=<n>` on the
+    phase line; the extra random draw happens only with an active window, so share 0 or `null` draws exactly as
+    before (`python/test_trainer_v2.py` snapshot_window: same specs with share 0, same seeds, scenarios and
+    snapshot decisions with the window on, in-window share of snapshot starts 0.20 -> 0.68). The 34% above
+    corrects the 30% first written here (arithmetic only, before any number).
+  Cost: bank about 0.5 h, six trainings about 4 h, evaluation about 2.5 h on the M4 Pro (one night).
+
 ### S5. Two-level policy and chained improvement (D3, D4)
 - Cadence, snapshot starts and the 20,000-tick gate moved into S4 (S4c, S4d, S4f); what stays here
   is the two-level policy, the snapshot A/B and the chained-run improvement test.
@@ -1387,6 +1482,11 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-12-01 | A7 | `ai:train` sized by hours (cycle plan from estimates, cached banks known in advance) with a quiet console: health lines and green/orange verdicts, full output in `train.log`; report only, no training or gate change |
 | 2026-12-01 | E85/A8 | Hardware auto-sensing: worker counts from the chip (`"workers": "auto"`, `recipe.autoWorkers`), speed only, results bit-identical; `TRAINING.md` added as the fourth Markdown file (asked by the user) |
 | 2026-12-01 | E86 | Two-hour `ai:train`: the continue candidate beats the champion (`rpp` +0.047, fewer deaths and extinctions) but fails the council floor on `rpp` and avoidable deaths; champion `fixed_train/c02_focus` stays |
+| 2026-12-01 | L | Step L added (decided with the user): fewer avoidable deaths through learning, measured first (L1 rules and set B seed base 2600001 fixed before any number), engine, reward and observation unchanged |
+| 2026-12-01 | E87 | L1 done: starvation (thirst) and disease drive the gap, a rate gap in years 13-25 of the standard worlds; before L2, a short read of where thirst deaths happen (water in store or not, distance to water); then the L2 branch test on winter/reserves and health/family with criteria fixed first |
+| 2026-12-01 | E88 | L2 done: `family` in years 13-20 passes (fewer avoidable deaths, lower rate, more `rpp`) and goes to L3; `health` passes its mechanism but not its effect and is dropped; thirst crises are a source limit with no direct lever, shown to the user, engine unchanged |
+| 2026-12-01 | L3 | L3 designed before any number: trainer-side `snapshotWindow` knob (snapshot starts at state ticks 8,000-14,000 with share 0.6), A/B against the continue settings on three paired replicates, set D (seed base 2800001) and an 8k check, criteria in step L |
+| 2026-12-01 | L3 | `snapshotWindow` implemented and off (`null` in both phases, draws unchanged by contract); the L3 run waits for the user's go |
 | next | Long-game training | `ai:train` nights against the champion at the long horizon; a 40k endgame horizon as a confirmation once candidates pass the 20k gate; G6-M on the champion's bank |
 
 ### Scorecard v1 (S0, session `experiments/runs/2026-11-24_s0`, commit a5e3998, git-ignored)
