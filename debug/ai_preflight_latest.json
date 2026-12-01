@@ -1,11 +1,11 @@
 {
-  "startedAt": "2026-12-01T19:37:21.764Z",
-  "quick": false,
+  "startedAt": "2026-12-01T20:57:04.767Z",
+  "quick": true,
   "checks": [
     {
       "name": "config",
       "pass": true,
-      "seconds": 0.025,
+      "seconds": 0.114,
       "detail": "recipe v2-base, gate on 20k, guards extinctions/avoidable"
     },
     {
@@ -23,14 +23,8 @@
     {
       "name": "trainer",
       "pass": true,
-      "seconds": 2.016,
-      "detail": "[test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=6.0e-08) policy_round_trip"
-    },
-    {
-      "name": "determinism",
-      "pass": true,
-      "seconds": 138.806,
-      "detail": "two micro trainings gave identical weights"
+      "seconds": 5.188,
+      "detail": "[test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=5.4e-08) policy_round_trip"
     }
   ],
   "pass": true
