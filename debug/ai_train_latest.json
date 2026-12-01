@@ -1,12 +1,12 @@
 {
-  "session": "experiments/runs/2026-11-30_fixed_train",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-11-30_fixed_train",
-  "pid": 40125,
+  "session": "experiments/runs/2026-12-01_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-01_train",
+  "pid": 49963,
   "status": "finished",
-  "stopReason": "2 cycles done",
-  "startedAt": "2026-11-30T18:52:54.885Z",
+  "stopReason": "time budget: 1 h 15 min used of 2 h, the next cycle needs about 1 h 55 min",
+  "startedAt": "2026-12-01T04:29:37.207Z",
   "resumedAt": null,
-  "hours": 3,
+  "hours": 2,
   "patience": 4,
   "cycle": [
     "continue",
@@ -19,39 +19,26 @@
     {
       "cycle": 1,
       "kind": "continue",
-      "rep": 130,
-      "dir": "experiments/runs/2026-11-30_fixed_train/c01_continue",
-      "startedAt": "2026-11-30T18:55:12.450Z",
+      "rep": 132,
+      "dir": "experiments/runs/2026-12-01_train/c01_continue",
+      "startedAt": "2026-12-01T04:32:06.955Z",
+      "trainingSeconds": 2192,
+      "episodes": 530,
       "verdict": "fail",
-      "lowerBound": 0.0034,
+      "lowerBound": 0.02717,
       "progress": true,
-      "rppVsAgainst": 0.01886,
+      "rppVsAgainst": 0.04699,
       "reasons": [
         "8k not played: the 20k test failed first",
         "below the council floor at 20k on the fixed games (rpp, avoidable worse than the council)"
       ],
-      "hours": 0.94
-    },
-    {
-      "cycle": 2,
-      "kind": "focus",
-      "rep": 131,
-      "dir": "experiments/runs/2026-11-30_fixed_train/c02_focus",
-      "startedAt": "2026-11-30T19:51:38.480Z",
-      "verdict": "promoted",
-      "lowerBound": 0.009,
-      "progress": true,
-      "rppVsAgainst": 0.02572,
-      "reasons": [
-        "better at 20k on the fixed games (reward per tick +0.0257, lower bound +0.0090)",
-        "confirmed on 48 fresh games (reward per tick +0.0372, lower bound +0.0232 at z 1) and not worse at 8k over all 72 games, fixed and fresh"
-      ],
-      "hours": 1.627
+      "hours": 1.21
     }
   ],
   "stale": 0,
   "current": null,
   "models": "models",
+  "logFile": "experiments/runs/2026-12-01_train/train.log",
   "resumedWith": 0,
-  "finishedAt": "2026-11-30T21:29:15.990Z"
+  "finishedAt": "2026-12-01T05:44:45.099Z"
 }
