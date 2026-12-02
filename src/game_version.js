@@ -14,7 +14,7 @@ const MIGRATIONS = [];
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
 // fixed reference game (`scripts/test_save_contracts.js` recomputes it). A change to that shape needs a
 // new game version in package.json, a migration above and the new digest here.
-const SESSION_SHAPE = { version: '3.0.0', digest: 'c1d209dd28bfc34e' };
+const SESSION_SHAPE = { version: '3.1.0', digest: 'c1d209dd28bfc34e' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

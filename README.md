@@ -4,7 +4,8 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v3.0.0 - The Living Land**: the colony now feeds itself from fields, herds and hunts. 🌾🐄🏹
+Current release: **v3.1.0 - A Clearer Hold**: a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
+Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
 
@@ -143,7 +144,7 @@ new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 💾 Saves live in `saves/`: one checkpoint per colony, autosaved every 600 ticks (and at least 30 s
 apart), on `s` and on Ctrl+C, with the previous valid file kept as `.json.bak` and recovered
 automatically. Each save carries the game version (`package.json`, shown on the start screen as
-`v3.0.0`): code changes within a version never invalidate a save, a colony saved by an older version
+`v3.1.0`): code changes within a version never invalidate a save, a colony saved by an older version
 is upgraded automatically when you load it, and a save from a newer version asks you to update the game.
 
 Run with the promoted policy 🤖 (the trained colony manager in `models/`: a patient planner that grows the colony slowly in its first years, keeps the larders full and spares lives, then builds bigger colonies than the Colony Council in the long run):
