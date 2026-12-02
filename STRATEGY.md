@@ -1367,6 +1367,43 @@ where its choices cost lives. Three steps, each changing one thing:
   the B candidate with the best set-E `lives2` goes to `npm run ai:promote` against the champion;
   `TRAINING.md` and the tuning surface updated.
 
+### N. The floor every player shares (proposed 2026-12-02 after E95, to be confirmed with the user)
+L and M tried to teach the policy to lose fewer lives (a training window, E92; a higher death price, E95) and
+neither moved the avoidable death rate. On set D every player sits on the same floor: council, champion, L3 A
+and B150 lose 5.0-5.9 avoidable dwarves per 100 dwarf-years, about 280 a 20k game (starvation, mostly thirst
+by E87, about 110; disease about 90; raids about 70). The question changes from "why does the policy not
+learn" to "can any play with today's levers go below this floor"; the answer decides whether the next work is
+the policy (what it sees and learns) or the game (the water and disease mechanics). Measurement only, no
+training, no tracked code change.
+- N1 Reach of today's levers (design proposed, criteria fixed before any number). The council on set D (48
+  games of the 20k mix, seed base 2800001, endgame on; its P0 results already exist in L3's `setD_20k.json`)
+  plays four forced profiles; a session wrapper over `challenge_probe` `runEpisode` returns the forced lever
+  values and leaves every other head to the council (the decision chain policy, then council):
+  - P1 size: `family` u = 0 (fewest births) from year 13 (tick 9,600), the E88 lever at its limit;
+  - P2 care: `reserves`, `winter`, `providers` and `health` u = 1 for the whole game (more water and food
+    gatherers, larger stores, more providers, latrines first);
+  - P3 = P1 + P2;
+  - P4 defence: `guards` u = 1 for the whole game (raids).
+  Read per profile, paired against P0 over the 48 games: avoidable deaths per 100 dwarf-years (total and by
+  cause), avoidable deaths per game, `lives2`, second-half population, `rpp`, extinctions; standard and hard
+  games apart. Read on P0 and P3 per season (read-only tracker): thirst deaths, water supply against need,
+  `potentialWaterPerTick` against need, wells (built, planned, against `waterWorks.maxWells` 40 and
+  `structures.well.maxCount` 24), water gatherers and water per gatherer-tick, climate index and drought
+  weather. Criteria:
+  - The levers reach the floor when some profile among P1-P4 lowers the rate by at least 20% of P0's with
+    z <= -2 and keeps `lives2` not lower beyond 1 SE. Then the controls exist and the policy does not use
+    them: the next step is on the policy side (observation of a coming crisis, council rules, training), its
+    design fixed with the user.
+  - The levers do not reach it when no profile does, P3 included. Then the floor belongs to the game: the
+    next step is a game change on the cause the seasonal read names (thirst: wells at their cap, sources
+    within reach saturated, or labor and travel; disease: infection and death per infection), measured by the
+    protocol (fingerprint off-switch, council on set D, then the champion rescored), its design fixed with the
+    user.
+  - A profile that lowers the rate only through a smaller colony (rate lower, second-half population lower
+    beyond 1 SE, `lives2` not higher) is reported as size, not as care.
+  Cost: four profiles x 48 games, about 30-40 minutes on the M4 Pro, plus the tracker; one session folder
+  `experiments/runs/2026-12-02_n1`.
+
 ### S5. Two-level policy and chained improvement (D3, D4)
 - Cadence, snapshot starts and the 20,000-tick gate moved into S4 (S4c, S4d, S4f); what stays here
   is the two-level policy, the snapshot A/B and the chained-run improvement test.
