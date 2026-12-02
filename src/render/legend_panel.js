@@ -1,14 +1,107 @@
 'use strict';
 
+const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
 const { padRight, clamp } = require('../utils');
-const { fitLine } = require('./format');
-const { applyColor } = require('./colors');
+const { fitLine, wrapLine } = require('./format');
 const { buildLegendSections } = require('./legend');
+const { STATUS_COLOR, STATUS_MARK } = require('../telemetry/report_dashboard');
 
 const SECTION_RUNES = {
   LEGEND: 'ᛚ',
   MAP: 'ᚨ',
+  MARKS: 'ᛗ',
+  KEYS: 'ᚲ',
 };
+
+// In-game keys, listed in the legend's last section (the map inset only points here).
+const GAME_KEYS = [
+  ['Space', 'Pause or resume'],
+  ['[ ]', 'Slower or faster'],
+  ['.', 'One step while paused'],
+  ['s', 'Save the colony'],
+  ['h', 'Colony report'],
+  ['l', 'Legend and keys'],
+  ['i', 'Dwarf info (\u2190 \u2192 browse)'],
+  ['e', 'Event log (f filter)'],
+  ['w', 'Warrior league'],
+  ['c', 'Export the chronicle'],
+  ['m M', 'Export map (M: with buildings)'],
+  ['o', 'Map overlays'],
+  ['\u2191 \u2193', 'Change depth below ground'],
+  ['Esc', 'Close panel (twice: menu)'],
+];
+
+// The report and map-dashboard status marks: each shape means one thing, the colour repeats it.
+const STATUS_MEANINGS = [
+  ['good', 'Going well'],
+  ['watch', 'Slipping, keep an eye on it'],
+  ['bad', 'Act now'],
+  ['info', 'Information only'],
+];
+
+// Marks section rows: the coloured mark and its meaning, in two columns when they fit.
+function buildMarkColumns(width) {
+  const entries = STATUS_MEANINGS.map(([status, label]) => ({ mark: STATUS_MARK[status], colorKey: STATUS_COLOR[status], label }));
+  const longest = Math.max(...entries.map((entry) => entry.label.length + 2));
+  const gap = 3;
+  const columns = longest * 2 + gap <= width ? 2 : 1;
+  const colWidth = columns === 2 ? Math.floor((width - gap) / 2) : width;
+  const rows = Math.ceil(entries.length / columns);
+  const lines = [];
+  for (let row = 0; row < rows; row += 1) {
+    let text = '';
+    const spans = [];
+    for (let column = 0; column < columns; column += 1) {
+      const entry = entries[column * rows + row];
+      if (!entry) continue;
+      const start = column * (colWidth + gap);
+      text = text.padEnd(start);
+      spans.push({ start, end: start + 1, colorKey: entry.colorKey });
+      text += fitLine(`${entry.mark} ${entry.label}`, colWidth);
+    }
+    lines.push({ text: text.trimEnd(), spans: clampSpans(spans, text.trimEnd().length) });
+  }
+  return lines;
+}
+
+// Keys section rows: keycaps and descriptions in as many columns as fit.
+function buildKeyColumns(width) {
+  // Each key is a padded cap (" Space "), so it reads as a keycap in colour and as a column without.
+  const keyWidth = Math.max(...GAME_KEYS.map(([key]) => key.length)) + 2;
+  const entries = GAME_KEYS.map(([key, label]) => ({ key: ` ${key} `.padEnd(keyWidth + 1), cap: key.length + 2, label }));
+  const longest = Math.max(...entries.map((entry) => entry.key.length + entry.label.length));
+  const gap = 3;
+  const columns = Math.max(1, Math.min(2, Math.floor((width + gap) / (longest + gap))));
+  const colWidth = Math.floor((width - gap * (columns - 1)) / columns);
+  const lines = [];
+  if (columns === 1) {
+    // Narrow panels: one key per line, long descriptions wrap under themselves.
+    const indent = Math.min(keyWidth + 1, Math.max(0, width - 4));
+    for (const entry of entries) {
+      const wrapped = wrapLine(entry.label, Math.max(4, width - indent));
+      wrapped.forEach((part, index) => {
+        const text = fitLine(`${index ? ' '.repeat(indent) : entry.key.slice(0, indent).padEnd(indent)}${part}`, width);
+        lines.push({ text, spans: index ? [] : clampSpans([{ start: 0, end: Math.min(entry.cap, indent), colorKey: 'menu_key' }], text.length) });
+      });
+    }
+    return lines;
+  }
+  const rows = Math.ceil(entries.length / columns);
+  for (let row = 0; row < rows; row += 1) {
+    let text = '';
+    const spans = [];
+    for (let column = 0; column < columns; column += 1) {
+      const entry = entries[column * rows + row];
+      if (!entry) continue;
+      const start = column * (colWidth + gap);
+      text = text.padEnd(start);
+      spans.push({ start, end: start + entry.cap, colorKey: 'menu_key' });
+      text += fitLine(`${entry.key}${entry.label}`, colWidth);
+    }
+    lines.push({ text: text.trimEnd(), spans: clampSpans(spans, text.trimEnd().length) });
+  }
+  return lines;
+}
 
 function getActiveUnderrealmDepth(state) {
   const underrealm = state && state.underrealm;
@@ -52,7 +145,9 @@ function buildLegendPanel(state, config, runtime) {
   const content = [];
   pushSection(content, 'LEGEND', contentWidth, buildColumns(legendParts, contentWidth, 3, 2));
   pushSection(content, 'MAP', contentWidth, buildColumns(terrainParts, contentWidth, 3, 2));
-  const pageCapacity = Math.max(1, innerHeight - 1);
+  pushSection(content, 'MARKS', contentWidth, buildMarkColumns(contentWidth));
+  pushSection(content, 'KEYS', contentWidth, buildKeyColumns(contentWidth));
+  const pageCapacity = Math.max(1, innerHeight);
   const pageCount = Math.max(1, Math.ceil(content.length / pageCapacity));
   const requestedPage = Number(legendState.page);
   const page = clamp(Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 0, 0, pageCount - 1);
@@ -75,17 +170,12 @@ function buildLegendPanel(state, config, runtime) {
 
 // Build inner lines for the legend panel.
 function buildLegendLines(entries, width, height, page, pageCount) {
-  const maxContent = Math.max(0, height - 1);
+  // Keys and the page number live in the key bar of the map frame, so every row holds content.
+  const maxContent = Math.max(0, height);
   const trimmed = entries.slice(page * maxContent, (page + 1) * maxContent);
   while (trimmed.length < maxContent) {
     trimmed.push({ text: '', spans: [] });
   }
-  const suffix = `${page + 1}/${pageCount}`;
-  const hints = pageCount > 1
-    ? [`[l] Close  [arrows] Page ${suffix}`, `[l] Close [arrows] ${suffix}`, `[l] [<>] ${suffix}`]
-    : ['[l] Close legend'];
-  const controlsLine = hints.find((hint) => hint.length <= width) || hints[hints.length - 1];
-  trimmed.push({ text: fitLine(controlsLine, width), spans: [] });
   return trimmed.map((entry) => {
     const text = fitLine(entry.text, width);
     const spans = clampSpans(entry.spans, text.length);
@@ -94,6 +184,7 @@ function buildLegendLines(entries, width, height, page, pageCount) {
       spans,
       colorKey: entry.colorKey || null,
       separator: entry.separator,
+      hint: entry.hint === true,
     };
   });
 }
@@ -195,71 +286,12 @@ function buildColumns(items, width, columnCount, gap) {
 
 // Build a bordered panel from inner lines.
 function buildPanelBox(lines, innerWidth, contentWidth) {
-  const top = { text: `╔═╦${'═'.repeat(innerWidth)}╦═╗`, spans: [] };
-  const bottom = { text: `╚═╩${'═'.repeat(innerWidth)}╩═╝`, spans: [] };
-  const padWidth = Math.max(1, Number(contentWidth || innerWidth));
-  const contentStart = 4;
-  const contentEnd = contentStart + padWidth;
-  const body = lines.map((line) => {
-    if (line.separator) {
-      return { text: `╠═╬${'═'.repeat(innerWidth)}╬═╣`, spans: [] };
-    }
-    const spans = [];
-    if (Array.isArray(line.spans)) {
-      for (const span of line.spans) {
-        if (!span || !span.colorKey) {
-          continue;
-        }
-        const start = contentStart + span.start;
-        const end = contentStart + span.end;
-        if (end > start) {
-          spans.push({ start, end, colorKey: span.colorKey });
-        }
-      }
-    }
-    if ((!line.spans || line.spans.length === 0) && line.colorKey) {
-      spans.push({ start: contentStart, end: contentEnd, colorKey: line.colorKey });
-    }
-    return {
-      text: `║░║ ${padRight(line.text, padWidth)}║░║`,
-      spans,
-    };
-  });
-  return [top, ...body, bottom];
+  return buildFramedBox(lines, innerWidth, contentWidth);
 }
 
 // Overlay the legend panel onto the grid.
-function applyLegendPanel(grid, panel, colors) {
-  if (!panel || !Array.isArray(panel.lines)) {
-    return;
-  }
-  const startY = panel.y;
-  const startX = panel.x;
-
-  for (let row = 0; row < panel.lines.length; row += 1) {
-    const y = startY + row;
-    if (!grid[y]) {
-      continue;
-    }
-    const line = panel.lines[row];
-    const text = line.text || '';
-    const spans = Array.isArray(line.spans) ? line.spans : [];
-    for (let col = 0; col < text.length; col += 1) {
-      const x = startX + col;
-      if (grid[y][x] === undefined) {
-        continue;
-      }
-      const ch = text[col];
-      let colorKey = null;
-      for (const span of spans) {
-        if (col >= span.start && col < span.end) {
-          colorKey = span.colorKey;
-          break;
-        }
-      }
-      grid[y][x] = colorKey ? applyColor(ch, colorKey, colors) : ch;
-    }
-  }
+function applyLegendPanel(grid, panel, colors, config) {
+  applyFramedPanel(grid, panel, colors, config);
 }
 
 // Clamp span ranges to a maximum length.

@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const baseConfig = require('../config.json');
 const { spawnSync } = require('child_process');
-const { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
+const { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
   gateScenarios, writeGateBankConfig } = require('./train_recipe');
 const { loadPolicy, getPolicyStepTicks } = require('../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../src/game_session');
@@ -73,6 +73,14 @@ function testRecipeRejectsMistakes() {
     'phases.0.snapshotWindow=[8000,14000]',
     'phases.1.snapshotWindow={"fromTick":8000,"toTick":14000,"share":0.6}']) {
     assert.throws(() => validateRecipe(recipeWith([bad])), /snapshotWindow/, `accepted ${bad}`);
+  }
+  // Reward overrides (STRATEGY.md step M, M2): off by default, known ai.reward keys with non-negative numbers.
+  assert(recipeWith().phases.every((phase) => phase.rewardOverrides === null), 'the default recipe must train on the config reward');
+  validateRecipe(recipeWith(['phases.0.rewardOverrides={"deaths":15}']));
+  validateRecipe(recipeWith(['phases.1.rewardOverrides={}']));
+  for (const bad of ['phases.0.rewardOverrides={"death":15}', 'phases.0.rewardOverrides={"deaths":-1}',
+    'phases.0.rewardOverrides={"deaths":"15"}', 'phases.0.rewardOverrides=[15]', 'phases.0.rewardOverrides=15']) {
+    assert.throws(() => validateRecipe(recipeWith([bad])), /rewardOverrides/, `accepted ${bad}`);
   }
   for (const bad of ['scenarioFocus.strength=-1', 'scenarioFocus.games=0', 'scenarioFocus.seedBase=1.5', 'scenarioFocus.ticks=0']) {
     assert.throws(() => validateRecipe(recipeWith([bad])), /scenarioFocus/, `accepted ${bad}`);
@@ -249,6 +257,21 @@ function testSnapshotFutures() {
     const [a, b, c] = ends.map((file) => v8.deserialize(zlib.gunzipSync(fs.readFileSync(file))).state);
     assert.deepStrictEqual(a, b, 'the same episode seed must replay the same future from a snapshot');
     assert.notDeepStrictEqual(a.dwarves, c.dwarves, 'two episode seeds from one snapshot gave the same future');
+    // Reward weights on a snapshot start are the server's (the run's phase config, step M), not the snapshot's.
+    const rewardOf = (configFile) => {
+      const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai_server.js'), '--config', configFile], { cwd: path.join(__dirname, '..'),
+        input: `${[commands[0], commands[1], JSON.stringify({ cmd: 'close' })].join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+      const step = run.stdout.split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line)).filter((r) => 'reward' in r)[1];
+      assert.ok(step, `no step response after the reset: ${run.stderr}`);
+      return step.reward;
+    };
+    const heavier = path.join(directory, 'heavier.json');
+    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+    raw.ai.reward.population *= 3;
+    fs.writeFileSync(heavier, JSON.stringify(raw));
+    const base = rewardOf(path.join(__dirname, '..', 'config.json'));
+    assert.equal(rewardOf(path.join(__dirname, '..', 'config.json')), base, 'a snapshot start must replay its reward');
+    assert.notEqual(rewardOf(heavier), base, 'a snapshot start ignored the server reward weights');
   } finally {
     Math.random = previousRandom;
     fs.rmSync(directory, { recursive: true, force: true });
@@ -379,6 +402,34 @@ function testPhaseConfig() {
   assert.deepEqual(bankKeyConfig(tweaked), bankKeyConfig(config), 'evaluation, recipe or loop changes rebuild the bank');
   tweaked.population.reproduction.baseChance += 0.001;
   assert.notDeepEqual(bankKeyConfig(tweaked), bankKeyConfig(config), 'a game change reuses an old bank');
+  // Reward overrides (step M, M2): absent, null or empty leave the phase config itself; otherwise only
+  // ai.reward changes, and the snapshot bank of a run with overrides is the bank of the same run without.
+  for (const overrides of [undefined, null, {}]) {
+    assert.equal(applyRewardOverrides(config, { ...phase, rewardOverrides: overrides }), config, 'no overrides must keep the phase config');
+  }
+  const rewarded = applyRewardOverrides(config, { ...phase, rewardOverrides: { deaths: 15 } });
+  assert.equal(rewarded.ai.reward.deaths, 15);
+  assert.equal(config.ai.reward.deaths, baseConfig.ai.reward.deaths, 'applyRewardOverrides mutated the phase config');
+  const withoutReward = (c) => { const copy = structuredClone(c); delete copy.ai.reward; return copy; };
+  assert.deepEqual(withoutReward(rewarded), withoutReward(config), 'reward overrides changed more than ai.reward');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-rewardov-'));
+  try {
+    const dry = (name, sets) => {
+      const out = path.join(directory, name);
+      const run = spawnSync(process.execPath, [path.join(__dirname, 'train_recipe.js'), '--out', out, '--dry-run', ...sets.flatMap((x) => ['--set', x])],
+        { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+      assert.equal(run.status, 0, `dry run failed: ${run.stderr}`);
+      return { recipe: JSON.parse(fs.readFileSync(path.join(out, 'recipe.json'), 'utf8')),
+        reward: JSON.parse(fs.readFileSync(path.join(out, `config_${phase.name}.json`), 'utf8')).ai.reward };
+    };
+    const plain = dry('plain', []);
+    const over = dry('over', [`phases.0.rewardOverrides={"deaths":15}`]);
+    assert.equal(over.reward.deaths, 15, 'the frozen phase config must carry the override');
+    assert.deepEqual(plain.reward, baseConfig.ai.reward, 'without overrides the frozen phase config keeps the config reward');
+    assert.equal(over.recipe.bank, plain.recipe.bank, 'reward overrides must not change the snapshot bank');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
   passed.push('phase_config');
 }
 
@@ -429,8 +480,8 @@ function testTrainingConfigSurface() {
   // 110 after T4, +9 for the live guardrail thresholds of step A (recipe.guardrails), +10 for ai.training.loop (A3),
   // +4 for the loop's cycle list and focus kind, +4 for recipe.scenarioFocus (A5), +8 for the loop's cycle
   // estimates and console report (loop.estimate, loop.report, A7), +6 for recipe.autoWorkers (A8) and +2 for
-  // the phases' snapshotWindow (step L, L3).
-  assert(withoutFeatures <= 154, `ai.training grew to ${withoutFeatures} values besides the feature list`);
+  // the phases' snapshotWindow (step L, L3) and +2 for the phases' rewardOverrides (step M, M2).
+  assert(withoutFeatures <= 156, `ai.training grew to ${withoutFeatures} values besides the feature list`);
   assert.equal(baseConfig.ai.termination, undefined, 'ai.termination was removed with stable termination');
   assert(Array.isArray(baseConfig.scenarios) && baseConfig.scenarios.length > 0, 'top-level scenario catalog missing');
   const names = new Set(baseConfig.scenarios.map((entry) => entry.name));

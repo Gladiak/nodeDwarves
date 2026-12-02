@@ -166,14 +166,17 @@ function getTerminalSize(display) {
 // Function: setupResizeHandler.
 function setupResizeHandler(display, onResize) {
   if (!process.stdout || !process.stdout.isTTY) {
-    return;
+    return () => {};
   }
 
-  process.stdout.on('resize', () => {
+  const listener = () => {
     if (typeof onResize === 'function') {
       onResize(display);
     }
-  });
+  };
+  process.stdout.on('resize', listener);
+  // Return a remover so a session can be torn down without leaking listeners.
+  return () => process.stdout.removeListener('resize', listener);
 }
 
 module.exports = {

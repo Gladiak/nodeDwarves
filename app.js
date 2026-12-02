@@ -12,10 +12,13 @@ const { createGameSession, advanceGameSession } = require('./src/game_session');
 const { withSessionRandom } = require('./src/session_random');
 const { getSaveSettings, saveGame, loadGame, listSavedGames } = require('./src/persistence');
 const { showStartMenu } = require('./src/runtime/start_menu');
+const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences } = require('./src/preferences');
+const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('./src/runtime/onboarding');
+const { canShowTip } = require('./src/render/tip_panel');
 const { renderFrame } = require('./src/render');
 const { moveLegendPage } = require('./src/render/legend_panel');
-const { getTelemetryPanelPageCount } = require('./src/telemetry/telemetry_panel');
-const { clearScreen, moveCursorHome, hideCursor, showCursor } = require('./src/terminal');
+const { getTelemetryPanelPageCount, moveTelemetryPanelScroll } = require('./src/telemetry/telemetry_panel');
+const { clearScreen, moveCursorHome, hideCursor, showCursor, enterAlternateScreen, leaveAlternateScreen } = require('./src/terminal');
 const { loadPolicy } = require('./src/ai_policy');
 const { getSpawnOrderedIds } = require('./src/dwarf_lore');
 const { shouldTriggerEndgameReset, runEndgameReset } = require('./src/simulation/endgame');
@@ -51,6 +54,16 @@ let lastSaveAtMs = 0;
 let saveFailure = '';
 let shuttingDown = false;
 let running = true;
+let fileConfig;
+let preferencesPath = null;
+let loopTimer = null;
+let inputListener = null;
+let removeResizeHandler = null;
+let menuConfirmUntilMs = 0;
+const MENU_CONFIRM_MS = 3000;
+// First-game tour (startup.tips): app state only, never saved with a colony.
+let tour = null;
+let tourSeen = false;
 const EVENT_LOG_FILTERS = ['all', 'drama'];
 
 const DEFAULT_ENDGAME_MESSAGES = [
@@ -69,11 +82,14 @@ process.on('SIGTERM', () => {
   running = false;
   shutdown();
 });
+// Whatever ends the process, the player's console comes back as it was before launch.
+process.on('exit', () => leaveAlternateScreen());
 
 main().catch((error) => {
   running = false;
   if (process.stdin.isTTY) process.stdin.setRawMode(false);
   process.stdin.pause();
+  leaveAlternateScreen();
   showCursor();
   process.stderr.write(`\nNodeDwarves: ${error.message}\n`);
   process.exitCode = 1;
@@ -86,7 +102,11 @@ async function main() {
     process.stdout.write('NodeDwarves\n  --new [--scenario ID] [--seed N]\n  --resume | --load FILE\n  --config FILE | --ai FILE\nWithout flags: ASCII colony menu (interactive terminals).\n');
     return;
   }
-  const baseConfig = loadConfig(options.configPath);
+  fileConfig = loadConfig(options.configPath);
+  if (process.stdin.isTTY) enterAlternateScreen();
+  // Player options (start menu) only touch display, save and menu settings, never gameplay.
+  preferencesPath = getPreferencesPath(fileConfig, getSaveSettings(fileConfig));
+  const baseConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
   saveSettings = getSaveSettings(baseConfig);
   let choice;
   if (options.loadPath) choice = { loaded: loadGame(options.loadPath, saveSettings) };
@@ -94,12 +114,29 @@ async function main() {
     const latest = listSavedGames(saveSettings).find((slot) => !slot.error);
     if (!latest) throw new Error('No compatible saved colony. Use --new to found one.');
     choice = { loaded: loadGame(latest.filePath, saveSettings) };
-  } else if (options.newGame || !process.stdin.isTTY || !process.stdout.isTTY || baseConfig.startup?.enabled === false) {
-    choice = { scenarioId: options.scenarioId || 'free' };
-  } else choice = await showStartMenu(baseConfig, saveSettings);
+  } else if (options.newGame || !isMenuAvailable(baseConfig)) {
+    choice = { scenarioId: options.scenarioId || 'free', seed: options.seed };
+  } else choice = await showStartMenu(baseConfig, saveSettings, { preferencesPath });
+  startSession(choice);
+}
+
+// The start menu needs an interactive terminal and may be switched off in config.json.
+function isMenuAvailable(baseConfig) {
+  return Boolean(process.stdin.isTTY && process.stdout.isTTY && baseConfig.startup?.enabled !== false);
+}
+
+// Build or resume the chosen colony with the player's current options, then start the frame loop.
+function startSession(choice) {
   if (!choice) { shutdown(); return; }
+  const preferences = readPreferences(preferencesPath);
+  const baseConfig = withPreferences(fileConfig, preferences);
+  const tourSettings = getTourSettings(baseConfig);
+  if (!tour && !tourSeen && tourSettings.enabled && isMenuAvailable(fileConfig)) tour = createTour(tourSettings);
+  saveSettings = getSaveSettings(baseConfig);
   if (choice.loaded) {
     session = choice.loaded.session;
+    // A loaded colony keeps its own config; only display options follow the player's current choice.
+    applyPreferences(session.config, preferences, getMenuOptions(fileConfig), ['display.']);
   } else {
     const policyPath = resolvePolicyPath(baseConfig);
     const policy = policyPath ? loadPolicy(policyPath) : null;
@@ -109,7 +146,7 @@ async function main() {
     }
     session = createGameSession(baseConfig, buildRuntime(baseConfig.display, getTerminalSize(baseConfig.display)), {
       scenarioId: choice.scenarioId,
-      seed: options.seed,
+      seed: choice.seed,
       policy,
     });
   }
@@ -121,7 +158,8 @@ async function main() {
   timeControls = restorePresentation(session.presentation, config, tickMs);
   lastSaveAdvance = session.controller.advances;
   lastSaveAtMs = Date.now();
-  setupResizeHandler(config.display, () => {
+  menuConfirmUntilMs = 0;
+  removeResizeHandler = setupResizeHandler(config.display, () => {
     if (!isResizeHandlingEnabled(config)) return;
 
     const nextRuntime = buildRuntime(config.display, getTerminalSize(config.display));
@@ -148,9 +186,89 @@ async function main() {
     ensureSaveMapState(state);
     state.ui.saveMap.busy = false;
     closeSaveMap(state);
-    notifyGameSave(choice.loaded.recovered ? 'Recovered the previous checkpoint from backup.' : 'Colony loaded. The story continues.');
+    const { recovered, upgradedFrom, gameVersion } = choice.loaded;
+    notifyGameSave(recovered ? 'Recovered the previous checkpoint from backup.'
+      : upgradedFrom ? `Colony upgraded from v${upgradedFrom} to v${gameVersion}. The story continues.`
+        : 'Colony loaded. The story continues.');
   } else if (saveSettings.enabled) checkpointGame('initial');
+  running = true;
   loop();
+}
+
+// The tour tip to draw this frame (null when none): its time runs only while it can be seen. When the
+// tour ends the "Tips for new players" option turns itself off, so the tour shows once.
+function visibleTip(nowMs) {
+  if (!tour) return null;
+  const visible = canShowTip(state);
+  tickTour(tour, nowMs, visible);
+  if (tour.done) {
+    finishTour();
+    return null;
+  }
+  return visible ? currentTip(tour) : null;
+}
+
+// Close the tour and remember it in the player's preferences (Options can turn it back on).
+function finishTour() {
+  tour = null;
+  tourSeen = true;
+  if (!preferencesPath) return;
+  try {
+    const preferences = readPreferences(preferencesPath);
+    preferences.tips = false;
+    writePreferences(preferencesPath, preferences);
+  } catch (_) { /* The tour simply shows again next time. */ }
+}
+
+// Close any open overlay; returns true when one was open.
+function closeOverlays(state) {
+  const ui = state.ui || {};
+  const open = ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'eventLog'].filter((key) => ui[key] && ui[key].open);
+  for (const key of open) ui[key].open = false;
+  return open.length > 0;
+}
+
+// Esc: close an overlay, otherwise ask once, then save (when allowed) and go back to the start menu.
+function handleMenuEscape() {
+  if (closeOverlays(state)) return;
+  if (!isMenuAvailable(fileConfig)) return;
+  const nowMs = Date.now();
+  if (nowMs > menuConfirmUntilMs) {
+    menuConfirmUntilMs = nowMs + MENU_CONFIRM_MS;
+    const saving = saveSettings.enabled && saveSettings.saveOnExit;
+    ensureSaveMapState(state);
+    Object.assign(state.ui.saveMap, {
+      title: 'LEAVE THE COLONY', open: true, closeAtMs: menuConfirmUntilMs,
+      message: saving ? 'Press Esc again to save and return to the menu.'
+        : 'Press Esc again to return to the menu. Save on exit is off: unsaved progress is lost.',
+    });
+    return;
+  }
+  returnToMenu().catch((error) => {
+    leaveAlternateScreen();
+    process.stderr.write(`\nNodeDwarves: ${error.message}\n`);
+    shutdown();
+  });
+}
+
+// Stop the colony at a frame boundary, checkpoint it and show the start menu again.
+async function returnToMenu() {
+  running = false;
+  clearTimeout(loopTimer);
+  if (inputListener) process.stdin.removeListener('data', inputListener);
+  inputListener = null;
+  if (removeResizeHandler) removeResizeHandler();
+  removeResizeHandler = null;
+  if (session && saveSettings.enabled && saveSettings.saveOnExit) checkpointGame('exit');
+  if (saveFailure) {
+    process.stderr.write(`Game save failed: ${saveFailure}\n`);
+    saveFailure = '';
+  }
+  session = null;
+  clearScreen();
+  const baseConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
+  saveSettings = getSaveSettings(baseConfig);
+  startSession(await showStartMenu(baseConfig, saveSettings, { preferencesPath }));
 }
 
 // Function: loop.
@@ -190,6 +308,8 @@ function loop() {
 
   const frame = renderFrame(state, config, runtime, {
     timeControls: getTimeControlsSnapshot(timeControls, nowMs),
+    menuAvailable: isMenuAvailable(fileConfig),
+    tip: visibleTip(nowMs),
   });
   moveCursorHome();
   process.stdout.write(frame);
@@ -200,7 +320,7 @@ function loop() {
     return;
   }
 
-  setTimeout(loop, activeTransition ? tickMs : getLoopDelayMs(timeControls, nowMs));
+  loopTimer = setTimeout(loop, activeTransition ? tickMs : getLoopDelayMs(timeControls, nowMs));
 }
 
 // Function: shutdown.
@@ -212,8 +332,9 @@ function shutdown() {
     process.stdin.setRawMode(false);
     process.stdin.pause();
   }
+  if (process.stdout.isTTY) leaveAlternateScreen();
+  else process.stdout.write('\n');
   showCursor();
-  process.stdout.write('\n');
   if (saveFailure) process.stderr.write(`Game save failed: ${saveFailure}\n`);
   process.exit(saveFailure ? 1 : 0);
 }
@@ -332,9 +453,10 @@ function setupInput() {
   }
   process.stdin.setRawMode(true);
   process.stdin.resume();
-  process.stdin.on('data', (chunk) => {
+  inputListener = (chunk) => {
     handleInput(chunk.toString('utf8'));
-  });
+  };
+  process.stdin.on('data', inputListener);
 }
 
 // Function: ensureInspectState.
@@ -497,6 +619,7 @@ function toggleTelemetryPanel(state) {
   state.ui.telemetryPanel.open = next;
   if (next) {
     state.ui.telemetryPanel.page = 0;
+    state.ui.telemetryPanel.scroll = 0;
     state.ui.inspect.open = false;
     state.ui.legend.open = false;
     state.ui.warriorPanel.open = false;
@@ -593,6 +716,7 @@ function moveTelemetryPanelPage(state, delta) {
   const current = Math.floor(Number(state.ui.telemetryPanel.page || 0));
   const next = ((current + Number(delta || 0)) % pageCount + pageCount) % pageCount;
   state.ui.telemetryPanel.page = next;
+  state.ui.telemetryPanel.scroll = 0;
 }
 
 // Function: moveInspect.
@@ -1146,6 +1270,11 @@ function handleInput(text) {
       shutdown();
       return;
     }
+    // The tour moves on with the key its tip suggests; Tab skips a tip and does nothing else.
+    if (tour && char !== '\u001b' && noteTourKey(tour, char)) {
+      i += 1;
+      continue;
+    }
     if (char === 's' || char === 'S') {
       checkpointGame('manual');
       i += 1;
@@ -1230,6 +1359,13 @@ function handleInput(text) {
       i += 1;
       continue;
     }
+    if (char === '\u001b' && text[i + 1] !== '[' && text[i + 1] !== 'O') {
+      // A lone Esc (not the start of an arrow-key sequence).
+      handleMenuEscape();
+      if (!running) return;
+      i += 1;
+      continue;
+    }
     if (char === '\u001b') {
       const seq = text.slice(i, i + 3);
       if (seq === '\u001b[A') {
@@ -1240,6 +1376,7 @@ function handleInput(text) {
           i += 3;
           continue;
         }
+        if (moveTelemetryPanelScroll(state, config, runtime, -1)) { i += 3; continue; }
         shiftUnderrealmDepth(state, -1);
         i += 3;
         continue;
@@ -1252,6 +1389,7 @@ function handleInput(text) {
           i += 3;
           continue;
         }
+        if (moveTelemetryPanelScroll(state, config, runtime, 1)) { i += 3; continue; }
         shiftUnderrealmDepth(state, 1);
         i += 3;
         continue;

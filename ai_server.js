@@ -284,12 +284,21 @@ const SNAPSHOT_VERSION = 1;
 // (`reseed`), the saved random-stream seed is drawn anew from the seeded generator, so the episode seed
 // decides the future of the game: two seeds give two futures, the same seed the same one (E82). Without
 // it the snapshot's own future replays.
+// A snapshot carries the game config its bank game played, but the reward weights are the training
+// run's (the server's config, e.g. a recipe phase's `rewardOverrides`, STRATEGY.md step M): with equal
+// weights the snapshot config is used as it is.
+function withServerReward(config) {
+  const own = baseConfig.ai && baseConfig.ai.reward;
+  if (!own || JSON.stringify((config.ai && config.ai.reward) || null) === JSON.stringify(own)) return config;
+  return { ...config, ai: { ...config.ai, reward: own } };
+}
+
 function resetFromSnapshot(filePath, reseed = false) {
   const snapshot = v8.deserialize(zlib.gunzipSync(fs.readFileSync(filePath)));
   if (!snapshot || snapshot.version !== SNAPSHOT_VERSION || !snapshot.state || !snapshot.config) {
     throw new Error(`unsupported snapshot ${filePath}`);
   }
-  activeConfig = snapshot.config;
+  activeConfig = withServerReward(snapshot.config);
   scenarioMeta = snapshot.scenarioMeta || null;
   runtime = buildRuntimeForConfig(activeConfig);
   state = snapshot.state;

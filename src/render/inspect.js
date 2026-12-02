@@ -1,8 +1,8 @@
 'use strict';
 
+const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
 const { padRight, clamp } = require('../utils');
 const { fitLine, wrapLine } = require('./format');
-const { applyColor } = require('./colors');
 const { getClanLabel, getClanEffects } = require('../clans');
 const { buildDwarfLore, capitalize, describeMorale, resolveRoleLabel } = require('../dwarf_lore');
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../dwarf_identity');
@@ -71,8 +71,8 @@ function buildInspectPanel(state, config, runtime) {
 
 // Build inner lines for the inspect panel.
 function buildInspectLines(dwarf, index, total, state, config, width, height) {
-  const controlsLine = '[<-] Prev  [->] Next  [i] Close';
-  const maxContent = Math.max(0, height - 1);
+  // Keys live in the key bar of the map frame, so every row holds content.
+  const maxContent = Math.max(0, height);
   const content = [];
 
   if (!dwarf) {
@@ -160,10 +160,10 @@ function buildInspectLines(dwarf, index, total, state, config, width, height) {
   while (trimmed.length < maxContent) {
     trimmed.push({ text: '', colorKey: null });
   }
-  trimmed.push({ text: fitLine(controlsLine, width), colorKey: null });
   return trimmed.map((entry) => ({
     text: fitLine(entry.text, width),
     colorKey: entry.colorKey || null,
+    hint: entry.hint === true,
   }));
 }
 
@@ -491,57 +491,12 @@ function formatClanEffects(config, clanId) {
 
 // Build a bordered panel from inner lines.
 function buildPanelBox(lines, innerWidth, contentWidth) {
-  const top = { text: `╔═╦${'═'.repeat(innerWidth)}╦═╗`, colorKey: null };
-  const bottom = { text: `╚═╩${'═'.repeat(innerWidth)}╩═╝`, colorKey: null };
-  const padWidth = Math.max(1, Number(contentWidth || innerWidth));
-  const contentStart = 4;
-  const contentEnd = contentStart + padWidth;
-  const body = lines.map((line) => {
-    if (line.separator) {
-      return { text: `╠═╬${'═'.repeat(innerWidth)}╬═╣`, colorKey: null };
-    }
-    return {
-      text: `║░║ ${padRight(line.text, padWidth)}║░║`,
-      colorKey: line.colorKey || null,
-      colorStart: line.colorKey ? contentStart : null,
-      colorEnd: line.colorKey ? contentEnd : null,
-    };
-  });
-  return [top, ...body, bottom];
+  return buildFramedBox(lines, innerWidth, contentWidth);
 }
 
 // Overlay the inspect panel onto the grid.
-function applyInspectPanel(grid, panel, colors) {
-  if (!panel || !Array.isArray(panel.lines)) {
-    return;
-  }
-  const startY = panel.y;
-  const startX = panel.x;
-
-  for (let row = 0; row < panel.lines.length; row += 1) {
-    const y = startY + row;
-    if (!grid[y]) {
-      continue;
-    }
-    const line = panel.lines[row];
-    const text = line.text || '';
-    const colorKey = line.colorKey || null;
-    const colorStart = Number.isFinite(line.colorStart) ? line.colorStart : null;
-    const colorEnd = Number.isFinite(line.colorEnd) ? line.colorEnd : null;
-    for (let col = 0; col < text.length; col += 1) {
-      const x = startX + col;
-      if (grid[y][x] === undefined) {
-        continue;
-      }
-      const ch = text[col];
-      const shouldColor = colorKey && (colorStart === null || (col >= colorStart && col < colorEnd));
-      if (shouldColor) {
-        grid[y][x] = applyColor(ch, colorKey, colors);
-      } else {
-        grid[y][x] = ch;
-      }
-    }
-  }
+function applyInspectPanel(grid, panel, colors, config) {
+  applyFramedPanel(grid, panel, colors, config);
 }
 
 module.exports = { buildInspectPanel, applyInspectPanel };

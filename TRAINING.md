@@ -355,7 +355,8 @@ Training uses Proximal Policy Optimization:
   when continuing, half by the champion, saved every 2,000 ticks up to 40,000. Snapshots teach the late
   game without playing 40,000 ticks per episode. A snapshot start draws uniformly from the bank; the
   phase key `snapshotWindow` (`null` today, under test in `STRATEGY.md` step L) can favour snapshots of
-  one colony age.
+  one colony age. The phase key `rewardOverrides` (`null` today, under test in `STRATEGY.md` step M) changes
+  reward weights for that phase only (for example `{"deaths": 15}`); the snapshot bank keeps the config's reward.
 - **finetune**: 50 episodes of the full game at full difficulty, lower learning rate.
 - **Determinism**: every episode's seed and scenario are pure functions of (seed base, replicate, phase,
   episode), each episode uses a weight version fixed by rule (`policyLagBatches` 1), so two runs of the

@@ -71,7 +71,15 @@ function getResolvedDisplayColors(config) {
   const themeColors = activeTheme.definition && isPlainObject(activeTheme.definition.colors)
     ? activeTheme.definition.colors
     : null;
-  return themeColors ? deepMergeObjects(baseColors, themeColors) : deepMergeObjects(baseColors, {});
+  const merged = themeColors ? deepMergeObjects(baseColors, themeColors) : deepMergeObjects(baseColors, {});
+  return applyColorblindPalette(merged, display.colorblind);
+}
+
+// With the colour-blind palette on (display.colorblind.enabled), its status colours replace the theme's:
+// blue, yellow and vermilion stay apart with every kind of colour blindness (Okabe-Ito).
+function applyColorblindPalette(colors, settings) {
+  if (!isPlainObject(settings) || settings.enabled !== true || !isPlainObject(settings.map)) return colors;
+  return deepMergeObjects(colors, { map: settings.map });
 }
 
 // Normalize alert thresholds from the active theme.
@@ -162,9 +170,40 @@ function colorizeLegend(value, key, colors) {
   return applyColor(value, key, colors);
 }
 
+// Approximate RGB of the 16 basic ANSI colors so dimming treats every map color alike.
+const BASIC_RGB = {
+  30: [0, 0, 0], 31: [205, 49, 49], 32: [13, 188, 121], 33: [229, 229, 16], 34: [36, 114, 200], 35: [188, 63, 188],
+  36: [17, 168, 205], 37: [229, 229, 229], 90: [102, 102, 102], 91: [241, 76, 76], 92: [35, 209, 139],
+  93: [245, 245, 67], 94: [59, 142, 234], 95: [214, 112, 214], 96: [41, 184, 219], 97: [229, 229, 229],
+};
+
+// Scale the foreground of every SGR sequence in a colored cell; backgrounds stay untouched.
+function dimCell(cell, factor) {
+  if (factor >= 1 || typeof cell !== 'string' || !cell.includes('\x1b[')) return cell;
+  const scale = (value) => Math.max(0, Math.min(255, Math.round(Number(value) * factor)));
+  return cell.replace(/\x1b\[([0-9;]*)m/g, (_, sequence) => {
+    const codes = sequence.split(';').map(Number);
+    const out = [];
+    for (let index = 0; index < codes.length; index += 1) {
+      const code = codes[index];
+      if ((code === 38 || code === 48) && codes[index + 1] === 2) {
+        const rgb = codes.slice(index + 2, index + 5);
+        out.push(code, 2, ...(code === 38 ? rgb.map(scale) : rgb));
+        index += 4;
+      } else if ((code === 38 || code === 48) && codes[index + 1] === 5) {
+        out.push(...codes.slice(index, index + 3));
+        index += 2;
+      } else if (BASIC_RGB[code]) out.push(38, 2, ...BASIC_RGB[code].map(scale));
+      else out.push(code);
+    }
+    return `\x1b[${out.join(';')}m`;
+  });
+}
+
 module.exports = {
   getColorConfig,
   getResolvedDisplayColors,
   applyColor,
   colorizeLegend,
+  dimCell,
 };

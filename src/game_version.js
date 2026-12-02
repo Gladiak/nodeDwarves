@@ -1,0 +1,88 @@
+'use strict';
+
+const crypto = require('crypto');
+const { version: GAME_VERSION } = require('../package.json');
+
+// Saves written before game versions existed (engine-fingerprint saves) belong to this release.
+const LEGACY_SAVE_VERSION = '3.0.0';
+
+// Save upgrades, oldest first. Each entry lifts a session saved by any earlier version to `to`;
+// `upgradeSession` runs every step above the save's version up to the running game version.
+// Add one whenever a release changes the saved session graph (new state, renamed or removed fields).
+const MIGRATIONS = [];
+
+// The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
+// fixed reference game (`scripts/test_save_contracts.js` recomputes it). A change to that shape needs a
+// new game version in package.json, a migration above and the new digest here.
+const SESSION_SHAPE = { version: '3.0.0', digest: 'c1d209dd28bfc34e' };
+
+// Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
+function compareVersions(a, b) {
+  const left = String(a).split('.').map(Number);
+  const right = String(b).split('.').map(Number);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const difference = (left[index] || 0) - (right[index] || 0);
+    if (difference) return Math.sign(difference);
+  }
+  return 0;
+}
+
+// A save's game version; saves from before versioning count as the legacy release.
+function getSaveVersion(body) {
+  return typeof body.gameVersion === 'string' && /^\d+(\.\d+)*$/.test(body.gameVersion) ? body.gameVersion : LEGACY_SAVE_VERSION;
+}
+
+// Refuse saves from a newer release: this build cannot know what they contain.
+function assertLoadable(saveVersion, gameVersion = GAME_VERSION) {
+  if (compareVersions(saveVersion, gameVersion) > 0) {
+    throw new Error(`Saved by NodeDwarves v${saveVersion}; this is v${gameVersion}. Update the game to load it.`);
+  }
+}
+
+// Add config keys the saved colony does not have yet from the running game's defaults; never
+// overwrite a saved value, so the colony keeps its own rules and gains only what is new.
+function fillMissingConfig(saved, defaults) {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !defaults || typeof defaults !== 'object' || Array.isArray(defaults)) return saved;
+  for (const [key, value] of Object.entries(defaults)) {
+    if (!(key in saved)) saved[key] = structuredClone(value);
+    else fillMissingConfig(saved[key], value);
+  }
+  return saved;
+}
+
+// Bring a loaded session up to the running release: every migration step above its version in order,
+// then the config keys it lacks (also for a save of the same version). Returns the version it came from
+// (null when it was already this version).
+function upgradeSession(session, saveVersion, options = {}) {
+  const gameVersion = options.gameVersion || GAME_VERSION;
+  const migrations = options.migrations || MIGRATIONS;
+  assertLoadable(saveVersion, gameVersion);
+  const same = compareVersions(saveVersion, gameVersion) === 0;
+  if (!same) {
+    for (const step of migrations) {
+      if (compareVersions(step.to, saveVersion) > 0 && compareVersions(step.to, gameVersion) <= 0) step.migrate(session);
+    }
+  }
+  // Keys added to config.json since the save was written (new colours, new thresholds) reach every loaded
+  // colony, of the same version too; saved values are never overwritten.
+  if (options.defaults) fillMissingConfig(session.config, options.defaults);
+  return { session, upgradedFrom: same ? null : saveVersion };
+}
+
+// Sorted key list of an object (or the union over a list of objects).
+function keysOf(values) {
+  const keys = new Set();
+  for (const value of values) if (value && typeof value === 'object') Object.keys(value).forEach((key) => keys.add(key));
+  return [...keys].sort();
+}
+
+// Digest of the saved-graph shape of a session (top-level session, state and dwarf keys).
+function sessionShapeDigest(session) {
+  const shape = { session: keysOf([session]), state: keysOf([session.state]), dwarf: keysOf(session.state.dwarves || []) };
+  return crypto.createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0, 16);
+}
+
+module.exports = {
+  GAME_VERSION, LEGACY_SAVE_VERSION, MIGRATIONS, SESSION_SHAPE,
+  compareVersions, getSaveVersion, assertLoadable, fillMissingConfig, upgradeSession, sessionShapeDigest,
+};

@@ -11,8 +11,13 @@ const { isDeepStrictEqual } = require('util');
 const baseConfig = require('../config.json');
 const { createGameSession, advanceGameSession, resolveScenario } = require('../src/game_session');
 const { createSessionRandom, withSessionRandom } = require('../src/session_random');
-const { encodeSave, decodeSave, getSaveSettings, saveGame, loadGame, listSavedGames } = require('../src/persistence');
+const { encodeSave, decodeSave, getSaveSettings, saveGame, loadGame, listSavedGames, deleteSavedGame, buildPreviewMap, getPreviewSize } = require('../src/persistence');
+const { buildRuntime, getTerminalSize } = require('../src/runtime');
 const { renderStartMenu, showStartMenu } = require('../src/runtime/start_menu');
+const { describeScenarioPreview, computeScenarioPreview, startPreviewWorker } = require('../src/runtime/scenario_preview');
+const { getMenuOptions, readPreferences, writePreferences, withPreferences } = require('../src/preferences');
+const gameVersion = require('../src/game_version');
+const { getMenuSettings, dimCell } = require('../src/render/start_menu');
 const { createTimeControls, resetTimeControlsForTransition, observeStoryFocus } = require('../src/runtime/time_controls');
 const { runEndgameReset } = require('../src/simulation/endgame');
 const { buildCurrentChronicleSnapshot } = require('../src/simulation/chronicle');
@@ -104,7 +109,9 @@ function homeTerrainPaletteContracts() {
     const gameState = { terrain, tick: 1, roads: null };
     updateSeason(gameState, config);
     const gameplay = buildGridBase(gameState, config, mapRuntime, getColorConfig(config), '.');
-    const expected = readBackgroundCells(gameplay.map((row) => row.join('')).join('\n'));
+    // The home atlas is the gameplay palette dimmed by startup.menu.background_dim, backgrounds untouched.
+    const dim = getMenuSettings(config).backgroundDim;
+    const expected = readBackgroundCells(gameplay.map((row) => row.map((cell) => dimCell(cell, dim)).join('')).join('\n'));
     const actual = readBackgroundCells(renderStartMenu(model, width, height, config));
     // These rows are above the gatehouse, villages and decorative road network.
     for (let y = 1; y <= 10; y += 1) {
@@ -115,37 +122,118 @@ function homeTerrainPaletteContracts() {
   }
 }
 
-// Check the actual colored gatehouse, including letters, spaces and custom foreground resets.
+// Check the actual colored gatehouse: every bar shares one background across letters and padding.
 function gatehouseContracts() {
-  const model = { title: 'A MOUNTAIN AWAITS', selected: 0, message: '', items: [
-    { label: '[N] New colony', detail: 'Choose a free colony or a configured scenario.' },
-    { label: '[L] Load colony' }, { label: '[C] Continue latest' }, { label: '[Q] Quit' },
+  const model = { screen: 'main', title: 'A MOUNTAIN AWAITS', selected: 0, message: '', items: [
+    { label: 'New colony', hotkey: 'N', detail: 'Choose a free colony or a configured scenario.' },
+    { label: 'Continue', hotkey: 'C', hint: 'Free colony \u00b7 C1 \u00b7 12 \u263b' },
+    { label: 'Load colony', hotkey: 'L', hint: '3 archives' }, { label: 'Options', hotkey: 'O' }, { label: 'Quit', hotkey: 'Q' },
   ] };
   const config = structuredClone(baseConfig);
   config.display.colors.map.menu_text = '\x1b[0m' + config.display.colors.map.menu_text;
+  const backgroundOf = (key) => readBackgroundCells(`${config.display.colors.map[key]}x`)[0][0].background;
   const nativeRandom = Math.random;
   for (const [width, height] of [[190, 60], [120, 45], [100, 37], [80, 30], [80, 28], [60, 24], [40, 16], [24, 12]]) {
-    const frame = renderStartMenu(model, width, height, config);
-    assert.strictEqual(Math.random, nativeRandom, 'Gatehouse leaked its decorative random stream');
-    const rows = readBackgroundCells(frame);
-    assert.equal(rows.length, height);
-    assert(rows.every((row) => row.length === width));
-    for (const [phrase, background] of [['[N] New colony', 'terminal-default'], ['[L] Load colony', 'terminal-default']]) {
-      const row = rows.find((cells) => cells.map((cell) => cell.char).join('').includes(phrase));
+    for (const frameIndex of [undefined, 7]) {
+      const frame = renderStartMenu({ ...model, frame: frameIndex }, width, height, config);
+      assert.strictEqual(Math.random, nativeRandom, 'Gatehouse leaked its decorative random stream');
+      const rows = readBackgroundCells(frame);
+      assert.equal(rows.length, height);
+      assert(rows.every((row) => row.length === width));
       if (width < 40) continue;
-      assert(row, `${width}x${height} hid a primary menu option`);
-      const index = row.map((cell) => cell.char).join('').indexOf(phrase);
-      assert(row.slice(index, index + phrase.length).every((cell) => cell.background === background),
-        `${width}x${height} used a different background behind menu letters`);
-      assert.equal(row[index + phrase.length].background, background, 'Text and adjacent padding have different backgrounds');
+      for (const [phrase, key] of [['New colony', 'menu_selected_background'], ['Load colony', 'menu_background']]) {
+        const row = rows.find((cells) => cells.map((cell) => cell.char).join('').includes(phrase));
+        assert(row, `${width}x${height} hid a primary menu option`);
+        const text = row.map((cell) => cell.char).join('');
+        const index = text.indexOf(phrase);
+        const end = text.lastIndexOf(key === 'menu_background' ? 'L' : 'N');
+        assert(row.slice(index - 2, end + 2).every((cell) => cell.background === backgroundOf(key)),
+          `${width}x${height} used a different background inside the ${phrase} bar`);
+      }
     }
   }
   const large = renderStartMenu(model, 120, 45);
-  assert(large.includes('THE GATEHOUSE') && large.includes('\u25c6') && large.includes('\u2502'));
+  assert(large.includes('\u2588\u2584 \u2588') && large.includes('A MOUNTAIN AWAITS') && large.includes('\u25ba New colony'));
+  assert(!large.includes('\x1b'), 'Plain gatehouse contains terminal escapes');
+}
+
+// Preferences apply only listed display/save/menu paths with listed values.
+function preferenceContracts(directory) {
+  const config = structuredClone(baseConfig);
+  config.startup.options.push({ id: 'cheat', label: 'Cheat', path: 'needs.decayPerTick.thirst', choices: [{ value: 0 }, { value: 1 }] });
+  const options = getMenuOptions(config);
+  assert(!options.some((option) => option.id === 'cheat'), 'A gameplay path was accepted as a player option');
+  const applied = withPreferences(config, { speed: 'fast', colors: 'maybe', cheat: 0, autosave: 1200 });
+  assert.equal(applied.display.time_controls.default_level, 'fast');
+  assert.equal(applied.display.colors.enabled, config.display.colors.enabled, 'An unlisted value was applied');
+  assert.equal(applied.persistence.autosave_interval_ticks, 1200);
+  assert.deepEqual(applied.needs, config.needs);
+  const file = path.join(directory, 'prefs', 'preferences.json');
+  writePreferences(file, { speed: 'slow' });
+  assert.deepEqual(readPreferences(file), { speed: 'slow' });
+  fs.writeFileSync(file, '{broken');
+  assert.deepEqual(readPreferences(file), {}, 'A damaged preferences file must fall back to defaults');
+}
+
+// A scenario card's world preview is exactly the map its seed founds (fixed-seed scenarios and the free
+// colony's rolled seed alike), without touching Math.random; the worker draws the same map.
+async function scenarioPreviewContracts() {
+  const nativeRandom = Math.random;
+  const cases = ['green_valley', 'dry_stone'].map((id) => ({ id, seed: baseConfig.startup.scenarios.find((entry) => entry.id === id).seed }))
+    .concat([{ id: 'free', seed: 2998024571 }]);
+  for (const { id, seed } of cases) {
+    const { config } = resolveScenario(baseConfig, id);
+    const job = describeScenarioPreview(config, seed);
+    const preview = computeScenarioPreview(job);
+    assert.strictEqual(Math.random, nativeRandom, 'Scenario preview leaked its random stream');
+    const gameRuntime = buildRuntime(baseConfig.display, getTerminalSize(baseConfig.display));
+    const session = createGameSession(baseConfig, gameRuntime, { scenarioId: id, seed });
+    const size = getPreviewSize(baseConfig);
+    assert.deepEqual(preview, buildPreviewMap({ terrain: session.state.terrain, structures: [] }, size.width, size.height),
+      `${id}: menu preview differs from the founded world`);
+    if (id === 'free') {
+      const fromWorker = await new Promise((resolve) => startPreviewWorker([job], (key, map) => resolve({ key, map })));
+      assert.deepEqual(fromWorker, { key: job.key, map: preview }, 'Worker preview differs from the main-thread preview');
+    }
+  }
+}
+
+// Game versions crystallize the saved graph: migrations run in order from the save's version up to the
+// running one, new config keys are added without touching saved values, and the shape is pinned.
+function gameVersionContracts() {
+  const { compareVersions, upgradeSession, fillMissingConfig, sessionShapeDigest, SESSION_SHAPE, GAME_VERSION } = gameVersion;
+  assert(compareVersions('3.0.0', '3.0.1') < 0 && compareVersions('3.10.0', '3.9.9') > 0 && compareVersions('3.1', '3.1.0') === 0);
+  const applied = [];
+  const migrations = [
+    { to: '3.1.0', migrate: (session) => { applied.push('3.1.0'); session.state.added = 1; } },
+    { to: '3.2.0', migrate: (session) => { applied.push('3.2.0'); session.state.added += 1; } },
+    { to: '4.0.0', migrate: () => applied.push('4.0.0') },
+  ];
+  const session = { config: { display: { width: 80 }, kept: 'saved' }, state: {} };
+  const result = upgradeSession(session, '3.0.0', { gameVersion: '3.2.0', migrations,
+    defaults: { display: { width: 120, height: 40 }, kept: 'new', fresh: { on: true } } });
+  assert.deepEqual(applied, ['3.1.0', '3.2.0'], 'Migrations must run in order, only up to the running version');
+  assert.equal(result.upgradedFrom, '3.0.0');
+  assert.equal(session.state.added, 2);
+  assert.deepEqual(session.config, { display: { width: 80, height: 40 }, kept: 'saved', fresh: { on: true } });
+  assert.equal(upgradeSession({ config: {} }, '3.2.0', { gameVersion: '3.2.0', migrations }).upgradedFrom, null);
+  const sameVersion = upgradeSession({ config: { display: { colors: { map: { kept: 'saved' } } } } }, '3.2.0',
+    { gameVersion: '3.2.0', migrations, defaults: { display: { colors: { map: { kept: 'default', added: 'new' } } } } });
+  assert.equal(sameVersion.upgradedFrom, null, 'a same-version load is not an upgrade');
+  assert.deepEqual(sameVersion.session.config.display.colors.map, { kept: 'saved', added: 'new' },
+    'a same-version load gains new config keys and keeps saved values');
+  assert.throws(() => upgradeSession({}, '3.3.0', { gameVersion: '3.2.0', migrations }), /Update the game/);
+  assert.deepEqual(fillMissingConfig({ list: [1] }, { list: [1, 2, 3] }), { list: [1] }, 'Saved arrays are values, never merged');
+  const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
+  for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
+  assert.equal(SESSION_SHAPE.version, GAME_VERSION,
+    'package.json version changed: pin the new SESSION_SHAPE in src/game_version.js');
+  assert.equal(sessionShapeDigest(reference), SESSION_SHAPE.digest,
+    `The saved session shape changed (${sessionShapeDigest(reference)}): raise the game version in package.json, add a migration and pin the new digest in src/game_version.js`);
 }
 
 // Exercise real input listeners and fragmented escape sequences with a fake terminal.
-async function menuContracts(settings) {
+async function menuContracts(settings, directory) {
   const input = new EventEmitter();
   Object.assign(input, { isTTY: true, setEncoding() {}, setRawMode() {}, resume() {} });
   const output = new EventEmitter();
@@ -154,19 +242,70 @@ async function menuContracts(settings) {
   input.emit('data', 'n');
   input.emit('data', '\x1b'); input.emit('data', '['); input.emit('data', 'B');
   input.emit('data', '\r\r');
-  assert.equal((await choice).scenarioId, 'green_valley');
+  // The scenario list opens on the free colony and is ordered by difficulty group.
+  assert.equal((await choice).scenarioId, 'lean_provisions');
   assert.equal(input.listenerCount('data'), 0);
   assert.equal(output.listenerCount('resize'), 0);
+  // The free colony shows a world rolled when the menu opens; R rolls another and Enter founds exactly it.
+  const seeds = [111, 222];
+  const free = showStartMenu(baseConfig, settings, { input, output, previews: false, drawSeed: () => seeds.shift() });
+  input.emit('data', 'n');
+  input.emit('data', 'r');
+  input.emit('data', '\r');
+  assert.deepEqual(await free, { scenarioId: 'free', seed: 222 });
+  const fixed = showStartMenu(baseConfig, settings, { input, output, previews: false, drawSeed: () => 7 });
+  input.emit('data', 'n\x1b[B');
+  input.emit('data', 'r\r');
+  const fixedChoice = await fixed;
+  assert.equal(fixedChoice.seed, baseConfig.startup.scenarios.find((entry) => entry.id === fixedChoice.scenarioId).seed,
+    'R must not change the world of a scenario with its own seed');
   const load = showStartMenu(baseConfig, settings, { input, output });
   input.emit('data', 'l\r');
   assert.equal((await load).loaded.session.scenario.id, 'free');
+  const preferencesPath = path.join(directory, 'menu-preferences.json');
+  const frames = [];
+  Object.assign(output, { write(text) { frames.push(text); } });
+  const options = showStartMenu(baseConfig, settings, { input, output, preferencesPath });
+  input.emit('data', 'o');
+  input.emit('data', '\x1b[C');
+  input.emit('data', '\x1b[B\r');
+  assert.deepEqual(readPreferences(preferencesPath), { speed: 'fast', colors: !baseConfig.display.colors.enabled });
+  assert(frames[frames.length - 1].includes('\u25c4 2x \u25ba'), 'Options screen does not show the new value');
+  input.emit('data', 'q');
+  assert.equal(await options, null);
+  // Deleting a colony asks first (D), any other key keeps it, and D again removes its checkpoint and backup only.
+  const doomed = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 100, rows: 38 }), { seed: 909 });
+  advanceGameSession(doomed);
+  const doomedPath = saveGame(doomed, settings, 'manual');
+  saveGame(doomed, settings, 'manual');
+  const countBefore = listSavedGames(settings).length;
+  assert.equal(listSavedGames(settings)[0].filePath, doomedPath, 'the newest colony is listed first');
+  const removal = showStartMenu(baseConfig, settings, { input, output });
+  input.emit('data', 'l');
+  input.emit('data', 'd');
+  assert(fs.existsSync(doomedPath), 'one D only asks');
+  assert(frames[frames.length - 1].replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').includes('Press D again'), 'the menu asks before deleting');
+  input.emit('data', 'x');
+  input.emit('data', 'd');
+  assert(fs.existsSync(doomedPath), 'another key cancels the request');
+  input.emit('data', 'd');
+  assert(!fs.existsSync(doomedPath) && !fs.existsSync(`${doomedPath}.bak`), 'D twice deletes the checkpoint and its backup');
+  assert.equal(listSavedGames(settings).length, countBefore - 1, 'only the chosen colony is deleted');
+  input.emit('data', 'q');
+  assert.equal(await removal, null);
+  fs.writeFileSync(path.join(directory, 'notes.json'), '{}');
+  assert.throws(() => deleteSavedGame(path.join(directory, 'notes.json'), settings), /Only saved colonies/);
+  assert.throws(() => deleteSavedGame(path.join(os.tmpdir(), 'aaaaaaaaaaaaaaaaaaaaaaaa.json'), settings), /Only saved colonies/);
+  assert(fs.existsSync(path.join(directory, 'notes.json')), 'files that are not saves are never deleted');
   for (const [width, height] of [[120, 45], [80, 30], [40, 16], [24, 12]]) {
-    const frame = renderStartMenu({ title: 'THE HOLD ARCHIVES', selected: 10, message: '',
-      items: Array.from({ length: 20 }, (_, index) => ({ label: `Colony ${index}`, detail: 'A remembered hold.' })) }, width, height);
+    const frame = renderStartMenu({ screen: 'load', title: 'THE HOLD ARCHIVES', selected: 10, message: '',
+      items: Array.from({ length: 20 }, (_, index) => ({ label: `Colony ${index}`, sub: 'C1 \u00b7 12 \u263b', detail: 'A remembered hold.',
+        card: { title: `Colony ${index}`, map: ['wwpp', 'ppXm'], rows: [{ label: 'Population', spark: [1, 2, 3], value: '3' }, { label: 'Food', bar: 0.5 }] } })) },
+    width, height);
     const rows = frame.split('\n');
     assert.equal(rows.length, height);
-    assert(rows.every((row) => row.length === width));
-    assert(frame.includes('> Colony 10'), 'Selected item is not visible');
+    assert(rows.every((row) => Array.from(row).length === width));
+    assert(frame.includes('\u25ba Colony 10'), 'Selected item is not visible');
     assert(!frame.includes('\x1b'), 'ASCII view contains terminal escape injection');
   }
 }
@@ -197,6 +336,10 @@ async function main() {
     const beforeRandom = { ...session.random };
     const filePath = saveGame(session, settings, 'manual');
     assert.deepEqual(session.random, beforeRandom, 'Saving consumed gameplay RNG');
+    const slot = listSavedGames(settings).find((entry) => entry.id === session.id);
+    assert(slot && slot.preview && slot.preview.map.length > 0 && slot.preview.map.every((row) => row.length === slot.preview.map[0].length),
+      'Save summary lacks its colony preview map');
+    assert.equal(slot.preview.population[slot.preview.population.length - 1], session.state.dwarves.length);
     const observation = buildObservation(session.state, session.config);
     assert.deepEqual(buildObservation(loadGame(filePath, settings).session.state, session.config), observation);
     for (let i = 0; i < 90; i += 1) { advanceGameSession(session); advanceGameSession(restored); }
@@ -250,10 +393,23 @@ async function main() {
     assert.throws(() => decodeSave(JSON.stringify(damaged)), /checksum/);
     const version = JSON.parse(goodText); version.version = 999;
     assert.throws(() => decodeSave(JSON.stringify(version)), /version/);
-    const incompatible = JSON.parse(goodText); incompatible.engine = 'old-engine';
-    delete incompatible.checksum;
-    incompatible.checksum = require('crypto').createHash('sha256').update(JSON.stringify(incompatible)).digest('hex');
-    assert.throws(() => decodeSave(JSON.stringify(incompatible)), /original game build/);
+    // Compatibility follows the game version, not the code: another build of the same version loads,
+    // a pre-version save counts as the legacy release, and a save from a newer release is refused.
+    const restamp = (edit) => {
+      const envelope = JSON.parse(goodText); edit(envelope); delete envelope.checksum;
+      envelope.checksum = require('crypto').createHash('sha256').update(JSON.stringify(envelope)).digest('hex');
+      return JSON.stringify(envelope);
+    };
+    assert.equal(decodeSave(restamp((envelope) => { envelope.engine = 'other-build'; envelope.nodeMajor = 0; })).session.id, session.id);
+    assert.equal(JSON.parse(goodText).gameVersion, gameVersion.GAME_VERSION);
+    const legacy = decodeSave(restamp((envelope) => { delete envelope.gameVersion; }), { summaryOnly: true });
+    assert.equal(legacy.gameVersion, gameVersion.LEGACY_SAVE_VERSION);
+    assert.throws(() => decodeSave(restamp((envelope) => { envelope.gameVersion = '999.0.0'; })), /v999\.0\.0.*Update the game/);
+    const newerDirectory = path.join(directory, 'newer');
+    fs.mkdirSync(newerDirectory);
+    fs.writeFileSync(path.join(newerDirectory, `${session.id}.json`), restamp((envelope) => { envelope.gameVersion = '999.0.0'; }));
+    const [newerSlot] = listSavedGames({ ...settings, directory: newerDirectory });
+    assert(/v999\.0\.0/.test(newerSlot.error), 'The archive must explain a save from a newer release');
     assert.throws(() => loadGame(filePath, { ...settings, maxBytes: 16 }), /too large/);
     assert(!fs.readdirSync(directory).some((name) => name.endsWith('.tmp')));
 
@@ -302,9 +458,12 @@ async function main() {
     assert.equal(JSON.stringify(baseConfig), baseBefore);
     homeTerrainPaletteContracts();
     gatehouseContracts();
-    await menuContracts(settings);
+    preferenceContracts(directory);
+    gameVersionContracts();
+    await scenarioPreviewContracts();
+    await menuContracts(settings, directory);
     assert.strictEqual(Math.random, nativeRandom);
-    process.stdout.write('Save contracts: PASS graph identity, RNG, autonomous/AI resume, backups, corruption, bounds, all cycle phases, time controls, scenarios and ASCII menu\n');
+    process.stdout.write('Save contracts: PASS graph identity, RNG, autonomous/AI resume, backups, corruption, bounds, all cycle phases, time controls, scenarios, ASCII menu and save deletion\n');
   } finally {
     clearTimeout(watchdog);
     fs.rmSync(directory, { recursive: true, force: true });

@@ -5,13 +5,17 @@ const path = require('path');
 const crypto = require('crypto');
 const v8 = require('v8');
 const { validateGameSession } = require('./game_session');
+const { getYear } = require('./simulation/map_layers');
+const { loadConfig } = require('./config');
+const { GAME_VERSION, getSaveVersion, assertLoadable, upgradeSession } = require('./game_version');
 
 const ROOT = path.join(__dirname, '..');
 const FORMAT = 'nodedwarves-game';
 const VERSION = 1;
 let engineFingerprint;
 
-// Fingerprint executable session behavior, excluding config (embedded in each save).
+// Fingerprint of the code that wrote a save, kept in the envelope for diagnosis only: compatibility
+// is decided by the game version (src/game_version.js), so ordinary code changes never break saves.
 function getEngineFingerprint() {
   if (engineFingerprint) return engineFingerprint;
   const files = ['app.js'];
@@ -44,6 +48,72 @@ function getSaveSettings(config) {
   };
 }
 
+// One letter per terrain type in the save preview map; structures override terrain.
+const PREVIEW_CODES = {
+  river: 'r', lake: 'l', lakeland: 'l', mountain: 'm', hill: 'h', plain: 'p', grass: 'p', fertile: 'f',
+  food: 'o', pasture: 'a', forest: 'w', stone: 's', marsh: 'k', steppe: 't', scarp: 'c',
+};
+
+// Downsample the surface map into a small grid of terrain codes, marking settled blocks with 'X'.
+function buildPreviewMap(state, width, height) {
+  const types = state.terrain && state.terrain.types;
+  const mapHeight = Array.isArray(types) ? types.length : 0;
+  const mapWidth = mapHeight ? types[0].length : 0;
+  if (!mapWidth || !mapHeight) return [];
+  const columns = Math.min(width, mapWidth);
+  const rows = Math.min(height, mapHeight);
+  const settled = new Set((state.structures || []).filter((entry) => Number.isFinite(entry && entry.x))
+    .map((entry) => `${Math.floor(entry.x * columns / mapWidth)},${Math.floor(entry.y * rows / mapHeight)}`));
+  const map = [];
+  for (let row = 0; row < rows; row += 1) {
+    let line = '';
+    for (let column = 0; column < columns; column += 1) {
+      if (settled.has(`${column},${row}`)) { line += 'X'; continue; }
+      const counts = {};
+      let best = '.';
+      for (let y = Math.floor(row * mapHeight / rows); y < Math.floor((row + 1) * mapHeight / rows); y += 1) {
+        for (let x = Math.floor(column * mapWidth / columns); x < Math.floor((column + 1) * mapWidth / columns); x += 1) {
+          const code = PREVIEW_CODES[types[y][x]] || '.';
+          counts[code] = (counts[code] || 0) + 1;
+          if (best === '.' || counts[code] > counts[best]) best = code;
+        }
+      }
+      line += best;
+    }
+    map.push(line);
+  }
+  return map;
+}
+
+// Preview grid size from config.persistence, bounded.
+function getPreviewSize(config) {
+  const raw = (config && config.persistence) || {};
+  const bounded = (value, fallback, max) => Math.min(max, Number.isSafeInteger(value) && value > 0 ? value : fallback);
+  return { width: bounded(raw.preview_width, 60, 120), height: bounded(raw.preview_height, 16, 40),
+    historyPoints: bounded(raw.preview_history_points, 24, 120) };
+}
+
+// Small read-only picture of the colony for the load screen; never read back into gameplay.
+function buildSavePreview(session) {
+  const { state, config } = session;
+  const size = getPreviewSize(config);
+  const history = Array.isArray(state.renderState && state.renderState.telemetryReportHistory)
+    ? state.renderState.telemetryReportHistory : [];
+  const population = history.map((sample) => Number(sample && sample.population) || 0)
+    .slice(-(size.historyPoints - 1));
+  population.push(state.dwarves.length);
+  const latest = history[history.length - 1] || {};
+  const ratio = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : null);
+  return {
+    map: buildPreviewMap(state, size.width, size.height),
+    population,
+    food: ratio(latest.food),
+    water: ratio(latest.water),
+    year: getYear(state.tick, config),
+    season: state.season && state.season.name ? String(state.season.name) : null,
+  };
+}
+
 // Describe a slot without using wall time to advance gameplay.
 function summarizeSession(session, reason) {
   return {
@@ -57,6 +127,7 @@ function summarizeSession(session, reason) {
     width: session.runtime.gridWidth,
     height: session.runtime.gridHeight,
     reason,
+    preview: buildSavePreview(session),
   };
 }
 
@@ -66,6 +137,7 @@ function encodeSave(session, reason = 'manual') {
   const body = {
     format: FORMAT,
     version: VERSION,
+    gameVersion: GAME_VERSION,
     engine: getEngineFingerprint(),
     nodeMajor: Number(process.versions.node.split('.')[0]),
     savedAt: new Date().toISOString(),
@@ -85,16 +157,19 @@ function decodeSave(text, options = {}) {
   const { checksum, ...body } = envelope;
   const expected = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');
   if (typeof checksum !== 'string' || checksum !== expected) throw new Error('Saved-game checksum mismatch.');
-  if (body.engine !== getEngineFingerprint()
-      || body.nodeMajor !== Number(process.versions.node.split('.')[0])) {
-    throw new Error('This save requires its original game build and Node.js major version.');
-  }
   if (typeof body.data !== 'string' || !body.summary || !Number.isFinite(Date.parse(body.savedAt))) {
     throw new Error('Invalid saved-game envelope.');
   }
-  if (options.summaryOnly) return { summary: body.summary, savedAt: body.savedAt };
-  const session = validateGameSession(v8.deserialize(Buffer.from(body.data, 'base64')));
-  return { session, summary: summarizeSession(session, body.summary.reason), savedAt: body.savedAt };
+  const gameVersion = getSaveVersion(body);
+  assertLoadable(gameVersion);
+  if (options.summaryOnly) return { summary: body.summary, savedAt: body.savedAt, gameVersion };
+  // An older release's colony is upgraded in memory before validation; its next checkpoint is written
+  // by this version. Missing config keys come from the default config.json.
+  const decoded = v8.deserialize(Buffer.from(body.data, 'base64'));
+  if (!decoded || typeof decoded !== 'object') throw new Error('Incomplete saved game.');
+  const { session, upgradedFrom } = upgradeSession(decoded, gameVersion, { defaults: options.defaults || loadConfig() });
+  validateGameSession(session);
+  return { session, summary: summarizeSession(session, body.summary.reason), savedAt: body.savedAt, gameVersion: GAME_VERSION, upgradedFrom };
 }
 
 // Check length before allocating or parsing a file from disk.
@@ -162,6 +237,24 @@ function loadGame(filePath, settings) {
   }
 }
 
+// Delete one colony at the player's request: its checkpoint and backup, and nothing else. Only save
+// files named like a colony id inside the save directory are touched; returns the number of files removed.
+function deleteSavedGame(filePath, settings) {
+  const directory = path.resolve(settings.directory);
+  const resolved = path.resolve(String(filePath || '')).replace(/\.bak$/, '');
+  if (path.dirname(resolved) !== directory || !/^[a-f0-9]{24}\.json$/.test(path.basename(resolved))) {
+    throw new Error('Only saved colonies in the save folder can be deleted.');
+  }
+  let removed = 0;
+  for (const target of [resolved, `${resolved}.bak`]) {
+    if (fs.existsSync(target)) {
+      fs.unlinkSync(target);
+      removed += 1;
+    }
+  }
+  return removed;
+}
+
 // Include damaged and backup-only slots so the menu explains failures and offers recovery.
 function listSavedGames(settings) {
   if (!fs.existsSync(settings.directory)) return [];
@@ -175,8 +268,13 @@ function listSavedGames(settings) {
       let result;
       let recovered = false;
       try { result = readSave(filePath, settings, { summaryOnly: true }); }
-      catch (_) { result = readSave(`${filePath}.bak`, settings, { summaryOnly: true }); recovered = true; }
-      slots.push({ ...result.summary, savedAt: result.savedAt, filePath, recovered });
+      catch (primaryError) {
+        // Report why the primary failed; a missing backup is not the interesting part.
+        try { result = readSave(`${filePath}.bak`, settings, { summaryOnly: true }); }
+        catch (_) { throw primaryError; }
+        recovered = true;
+      }
+      slots.push({ ...result.summary, savedAt: result.savedAt, gameVersion: result.gameVersion, filePath, recovered });
     } catch (error) {
       slots.push({ id: name.slice(0, 24), scenario: 'Unavailable save', filePath, error: error.message, savedAt: '' });
     }
@@ -186,5 +284,5 @@ function listSavedGames(settings) {
 
 module.exports = {
   getSaveSettings, getEngineFingerprint, encodeSave, decodeSave,
-  saveGame, loadGame, listSavedGames,
+  saveGame, loadGame, listSavedGames, deleteSavedGame, PREVIEW_CODES, buildPreviewMap, getPreviewSize,
 };

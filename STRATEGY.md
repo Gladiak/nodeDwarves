@@ -201,6 +201,10 @@ Paired by seed. "Pop" = final population; "avoidable" = deaths excluding old age
 | E90 | 12-01 | Where the trained policies lose lives: the late-game growth levers, mostly in the standard game; the council's choices on four lever heads close most of the gap | Diagnosis on E86's 20k fixed set (seed base 1582636, 32 games, Node 26), scratch runner over `challenge_probe` `runEpisode` sampling `state.levers.values` every 500 ticks. Avoidable deaths per game council / champion / E86 candidate: 238 / 341 / 306; disease 87 / 121 / 132, starvation 79 / 143 / 99, raids 61 / 67 / 68, others small; per 100 dwarf-years 5.95 / 8.17 / 6.45. By scenario: standard (17 games) 201 / 344 / 334, compound_crisis 191 / 109 / 90 (models better), underrealm_late_gauntlet 351 / 500 / 404, full_sim 301 / 402 / 326. By phase: up to 10k ticks equal or fewer than the council (49.6 / 42.0 / 41.2), from 10k to 20k 189 / 299 / 264. Standard-game population at 10k / 15k / 17.5k / 20k: council 398 / 519 / 460 / 505, champion 336 / 603 / 451 / 435, candidate 285 / 624 / 558 / 529 (later growth, higher peak, then losses); births 1,140 / 1,160 / 1,216. Applied levers after 10k (council / champion / candidate): family 0.47 / 0.70 / 0.80, expansion 0.63 / 0.33 / 0.21, research 0.52 / 0.45 / 0.25, ventures 0.60 / 0.55 / 0.27, winter 0.78 / 0.43 / 0.69, health 0.66 / 0.68 / 0.75; sick share 1.5% / 2.3% / 2.3% with more latrines (31.5 / 37.7 / 38.0). The council also earns more reward (`rpp` 0.1221 vs 0.0932): the policy does not optimize its own reward well on the late game, the reward is not the cause. Counterfactuals, the candidate with lever heads left to the council (paired vs the candidate, 32 games): family only `rpp` +0.0273 (z 1.3), avoidable -25.3 (starvation -33.9, disease +10.1); family, providers, expansion and health `rpp` 0.1236 (+0.0304, z 2.0, level with the council's 0.1221), avoidable 255.5 (-50.2, z -1.9; disease -12.6, starvation -36.4), second-half population 429 (council 411), births -45; standard games avoidable -85.2 (z -2.4) | Diagnosis only, no game or training change; complements E87-E88 (same set A, now with the E86 candidate, which is on this machine). The candidate's gap is the champion's: late-game growth choices in the standard worlds, the reward is not the cause. Leaving lever heads to the council would hide the gap rather than teach it, so the council values are used here only as a counterfactual; the next step stays L3 (training on the deciding window), with the four-lever result as the size of what L3 can recover |
 | E91 | 12-01 | Quick look at L3: one continue cycle with 60% of snapshot starts in the 8,000-14,000 window is no better than the same cycle without it (E86); both fail on the council floor | `ai:train --cycles 1` from the champion, session `experiments/runs/2026-12-01_window`, rep 133, Node 26, the E86 continue settings (480 foundation episodes, lr 1e-4 to 5e-5, entropy 0.002, difficultyStart 1) plus `phases.0.snapshotWindow={"fromTick":8000,"toTick":14000,"share":0.6}` (episode snapshot share 0.7); new Node 26 continue bank (48 games, 930 snapshots), 1 h 57 min in all. Gate on E86's fixed 20k set (seed base 1582636, 32 games, outcomes identical across Node majors by E89): candidate / E86 candidate / champion / council `rpp` 0.0892 / 0.0932 / 0.0462 / 0.1221, second-half population 432.0 / 442.2 / 413.7 / 411.0, avoidable deaths 295.1 / 305.7 / 340.6 / 238.3, extinctions 3 / 2 / 4 / 2. Vs the champion `rpp` +0.0430 (SE 0.0192, lower bound 0.0239), avoidable -45.5 (z -1.52); council floor fails on `rpp` (-0.0329, upper bound -0.0110) and avoidable (+56.8, lower bound 17.0); 8k not played. By tier vs the champion: hard `rpp` +0.0687 (E86 +0.0617), standard +0.0204 (E86 +0.0341) | One unreplicated run, so exploratory only: against E86 it trades 10 fewer avoidable deaths for less reward and population, all within one run's noise, and the standard-world gap to the council (the E90 target) is not closed. Not promoted, champion unchanged. It does not answer L3, which keeps its replicated A/B (reps 140-142, set D) and fixed criteria |
 | E92 | 12-02 | L3: training on the 8,000-14,000 window does not lower late `family` or avoidable deaths; the knob stays off | Session `experiments/runs/2026-12-02_l3` (`run_l3.sh`, `eval_l3.js`, `analyze_l3.js`, `samestate_l3.js`; design and criteria fixed in step L before any number), Node 26. Six runs from the champion on the same continue bank (`2049a2409556d7b3`, 930 snapshots, 189 in the window): A = loop continue settings, B = A + `snapshotWindow` `{8000, 14000, 0.6}`, reps 140-142, 35-50 min each (00:07-03:55). Set D 20k (48 games, seed base 2800001, endgame on) council / champion / A140-142 / B140-142: avoidable per game 281.2 / 310.0 / 287.8, 281.6, 307.1 / 304.3, 303.8, 286.9; per 100 dwarf-years 5.28 / 5.11 / 5.00, 5.01, 5.91 / 5.62, 5.19, 5.00; `rpp` 0.0967 / 0.0949 / 0.1031, 0.0988, 0.0799 / 0.0898, 0.0965, 0.0880; second-half population 398.7 / 441.5 / 433.0, 421.9, 413.8 / 427.5, 432.1, 409.8; extinctions 2 / 2 / 2, 1, 4 / 4, 1, 3. B - A (arms averaged per game): mechanism `family` years 13-20 -0.016 (SE 0.020, z -0.80): fail; primary avoidable per 100 dwarf-years -0.040 (SE 0.209, z -0.19), replicate pairs +0.617 / +0.176 / -0.913 (1 of 3 lower): fail; guards `rpp` -0.0025 (SE 0.0102) ok, second-half population +0.2 (SE 10.5) ok, extinctions 8 vs 7 fail; 8k (24 eval-plan games, seed base 2900001) extinctions 0.000 (SE 0.035) ok, avoidable +1.9 (SE 1.8) fail. Reported: standard games rate -0.336 (z -1.36), `family` -0.023 (z -0.94), `rpp` +0.0109; hard games rate +0.256 (z 0.77), `rpp` -0.0158. Vs the council `rpp` A -0.0028, B -0.0053, champion -0.0019 (all within 1 SE on set D, unlike E86's set); avoidable A +11.0, B +17.2, champion +28.9 (z 1.30); second-half population A +24.2, B +24.4, champion +42.8. Deaths per game (council / champion / A / B): starvation 108.0 / 128.3 / 114.1 / 116.8, disease 88.1 / 92.0 / 99.9 / 98.2, raids 71.7 / 80.5 / 69.0 / 73.0. `family` by phase (0-5k / 5k-9.6k / years 13-20 / 16k-20k): council 0.49 / 0.49 / 0.46 / 0.45, champion 0.52 / 0.25 / 0.67 / 0.79, A 0.46 / 0.20 / 0.64 / 0.76, B 0.49 / 0.23 / 0.61 / 0.75. Same-state `family` head on the 189 window snapshots (no play): margin (capacity >= 1, 95) A 0.399, B 0.398 (z -0.21); pressure (94) A 0.588, B 0.611 (B - A +0.023, z +3.47); champion 0.434 / 0.622 | L3 fails on its fixed criteria: mechanism, primary and two guards. `snapshotWindow` stays `null` and out of the loop sets; no candidate goes to the gate. Under land pressure B's head even chooses slightly bolder families, so more late states alone do not teach late prudence: the policy sees those states already (E90's gap is not a coverage gap at this budget). On set D the champion and both arms are level with the council in reward, the gap is lives (avoidable, starvation, disease) and the late `family` level (0.6-0.8 against the council's 0.45); the next lever is what the policy is rewarded for in those years, not where it starts |
+| E93 | 12-02 | M1 reward screen against `lives2`: higher deaths weights rank players and late states far more like the goal, but no weight passes the fixed council-champion sign criterion | Session `experiments/runs/2026-12-02_m1` (`--record` of 13 players on the 32 games of the configured 20k gate horizon, seed base 101; the scorecard re-seeds its fixed games from the champion, 1582636 for today's, E86), Node 26, 10 workers, about 2 h; `--screen --goal lives --life-weight 2`, gamma 0.9995; `screen_lives2.txt`, `reward_screen.json`; design and criteria fixed in step M before any number). Tool change, measurement only: kebab-case flags map to their camelCase option (`--life-weight` was refused). `lives2` per player: `gov:2` -95, E91 candidate -99, champion -101, B142 -107, council -116, B141 -129, E86 candidate -142, neglect -156, A141 -157, A140 -163, B140 -172, A142 -179, random -226. `recorded` equals `deaths_10_dd1_ext2000` (R). agree20 / tau20 / discounted agreement from 8k / from 12k / agree8 / council-minus-champion z: R 0.861 / 0.62 / 0.849 / 0.834 / 0.783 / +0.09; deaths 15 0.909 / 0.74 / 0.900 / 0.875 / 0.720 / +0.11; 20 0.938 / 0.87 / 0.929 / 0.879 / 0.685 / +0.12; 25 0.954 / 0.90 / 0.935 / 0.880 / 0.650 / +0.12; 30 0.956 / 0.90 / 0.933 / 0.874 / 0.634 / +0.12; 40 0.951 / 0.85 / 0.927 / 0.863 / 0.614 / +0.13. Criteria 1 (agree20 >= 0.881, tau20 >= 0.62) and 2 (8k and 12k discounted agreement >= 0.839 / 0.824) pass from deaths 15 up. Criterion 3 fails for every weight: on these games `lives2` ranks the champion above the council (-100.9 vs -115.7, council - champion -14.8, SE 48.7, z -0.30) while every reward candidate gives the council the higher paired return (z +0.03 to +0.25). Council - champion by component: first-half population +18.8 (SE 4.1, z 4.59), second-half population -21.6 (SE 17.6), avoidable deaths -3.4 (SE 27.2) | M1 fails on its fixed criteria: no deaths weight passes the sign criterion, so the reward stays at deaths 10, M2 does not start and the next step is decided with the user. The failure is a tie read as a sign: both the goal (z -0.30) and every reward (z <= +0.13 at deaths 10-40) put the decisive pair within noise of each other, the reward's lean toward the council comes from the first-half population (the champion's low early `family`), which no deaths weight moves (its z even grows from +0.09 to +0.13). On everything else a deaths weight of 15-30 ranks players, games and late states much closer to `lives2` (agree20 +0.05 to +0.10, tau20 +0.12 to +0.28); the price is a weaker 8k population agreement, reported only |
+| E94 | 12-02 | M1b: on E86's set, where `lives2` separates council and champion, every deaths weight keeps the reward's order and deaths 15 passes; M1 passes with deaths 15 | Session `experiments/runs/2026-12-02_m1b` (`--record --seed-base 1582636`, council / champion / E86 candidate, 32 games of the 20k gate horizon, Node 26, 10 workers, 7-9 min per player; `--screen --goal lives --life-weight 2`; `pairs.txt` from a scratch pair script; criterion fixed in M1b before any number). Tool change, measurement only: `reward_screen.js` exports `CANDIDATES`, `stepRewards` and `latePop`. `recorded` reproduces the probe scores (`rpp` 0.1221 / 0.0462 / 0.0932) and equals deaths 10 (R). `lives2` council -66.0, E86 candidate -171.2, champion -268.4 (extinctions 2 / 2 / 4). Paired `lives2`: council - champion +202.3 (SE 74.3, z 2.72, decisive), council - E86 candidate +105.1 (z 1.31, tie), E86 candidate - champion +97.2 (z 1.51, tie). Paired reward z, deaths 10 / 15 / 20 / 25 / 30 / 40: council - champion +3.27 / +3.22 / +3.17 / +3.12 / +3.09 / +3.03 (same sign as `lives2` for every weight); council - E86 candidate +1.17 / +1.35 / +1.44 / +1.50 / +1.54 / +1.59; E86 candidate - champion +2.37 / +2.10 / +1.91 / +1.78 / +1.69 / +1.56 (all same sign). agree20 R 0.927, deaths 15-40 0.979; tau20 1.00 for all; discounted agreement from 8k R 0.865, deaths 15 0.917, 20 0.927, 25 0.917; from 12k R 0.833, 15-30 0.865; agree8 R 0.714, deaths 15 0.648, 25 0.560 | M1 passes with deaths weight 15, the smallest weight that passes E93's agreement criteria and M1b: the decisive pair keeps the `lives2` sign and agree20 rises from 0.927 to 0.979. As stated in M1b, today's reward already orders this set like `lives2`, so M1b shows that a higher weight keeps a clear order, not that it repairs one; the case for the change rests on E93's agreement (agree20 0.861 to 0.909, tau20 0.62 to 0.74, late-start agreement +0.04 to +0.05). The cost, on both sets, is a weaker 8k population agreement (reported only). Next: M2's design is fixed with the user before any training |
+| E95 | 12-02 | M2 quick look (exploratory): one replicate trained under deaths 15 does not lower the avoidable death rate; the pre-fixed rule says stop | Session `experiments/runs/2026-12-02_m2` (`quick_m2.sh`: B150 = L3's continue recipe from the champion with `rewardOverrides` `{"deaths": 15}` in both phases, foundation 3,865 s, finetune 61 s, no guardrail stop; set D, 48 games of 20k from seed base 2800001 and 24 of 8k from 2900001, council, champion and L3's A140-142 already played there; Node 26, 10 workers). Rebuilt bank `ca9bbab84a8d5a49`: every snapshot differs from L3's `2049a2409556d7b3` only by the new `rewardOverrides: null` config key (checked field by field on 16 snapshots across games and ticks), the game state is identical. 20k, per game (council / champion / A140 / A141 / A142 / B150): avoidable deaths 281.2 / 310.0 / 287.8 / 281.6 / 307.1 / 267.2; per 100 dwarf-years 5.28 / 5.11 / 5.00 / 5.01 / 5.91 / 5.10; `lives2` -163.6 / -178.6 / -142.5 / -141.4 / -200.4 / -110.8; second-half population 398.7 / 441.5 / 433.0 / 421.9 / 413.8 / 423.6; `rpp` 0.0967 / 0.0949 / 0.1031 / 0.0988 / 0.0799 / 0.1131; extinctions 2 / 2 / 2 / 1 / 4 / 1. B150 - mean(A), paired: rate -0.21 (SE 0.48, z -0.43; against each A replicate +0.10 / +0.09 / -0.81), avoidable deaths -25.0 (z -1.28), `lives2` +50.6 (z 1.36), second-half population +0.7 (z 0.05), `rpp` +0.019 (z 1.52), `family` 13k-20k -0.060 (z -2.30, lower in every phase). Deaths by cause, A mean / B150: starvation 114.1 / 97.0, raid 69.0 / 66.6, disease 99.9 / 94.7, others under 5. Standard games: rate z -2.13, `lives2` z 1.70; hard games: rate z +0.27. 8k: extinctions -0.03 (z -1.00), avoidable deaths +3.9 (SE 1.9, z +2.08). Same-state `family` head (189 window snapshots): B - A -0.002 (z -0.28), margin +0.023 (z 2.84), pressure -0.028 (z -2.47) | Stop by the rule fixed before the run: the rate is z -0.43 (needed <= -1) and 8k avoidable deaths are worse beyond 1 SE; extinctions pass. B150 has fewer avoidable deaths per game, but its colonies also keep fewer families, so deaths per dwarf-year barely move: the death weight bought prudence on births more than better protection, and B150 sits with A140-141, only A142 was worse. One replicate, on a set the A arm was scored on: not a verdict on deaths 15, but no sign worth seven machine hours. The reward stays at deaths 10; the full M2 is not run unless the user decides otherwise; the next step (what the policy sees and controls about deaths) is chosen with the user |
+| E96 | 12-02 | N1: only births reach the shared death floor; the care and defence levers do not; thirst deaths come with wells at their cap and water delivery per gatherer collapsing | Session `experiments/runs/2026-12-02_n1` (`run_n1.js` = the probe's `runEpisode` with forced lever heads added to the council's action and a per-season tracker, `run_all.sh`, `analyze_n1.js`; rules fixed in step N before any number), Node 26, 10 workers, 10-16 min per profile. Smoke: the wrapper with no profile, and with a lever forced only from tick 99,999, reproduces L3's council games exactly (4 games). Set D 20k (48 games, seed base 2800001, endgame on), per game P0 council / P1 `family` u 0 from year 13 / P2 `reserves`, `winter`, `providers`, `health` u 1 / P3 = P1 + P2 / P4 `guards` u 1: avoidable deaths 281.2 / 194.4 / 308.7 / 224.4 / 302.1; per 100 dwarf-years 5.28 / 4.10 / 5.42 / 4.47 / 5.75; `lives2` -163.6 / -52.7 / -198.2 / -94.5 / -208.1; second-half population 398.7 / 336.0 / 419.3 / 354.2 / 396.0; `rpp` 0.0967 / 0.1203 / 0.1007 / 0.1206 / 0.0856; births 1,153 / 956 / 1,227 / 1,027 / 1,157; extinctions 2 / 1 / 2 / 1 / 2. Paired against P0: P1 rate -1.18 (-22.4%, z -4.60), avoidable -86.8 (starvation -40.5, disease -32.0, raid -15.5), `lives2` +110.9 (z 3.53), second-half population -62.7 (z -8.21), `rpp` +0.024 (z 2.08); standard rate z -2.48, hard z -4.10. P2 rate +0.15 (z 0.42), `lives2` -34.6, raids +28.8. P3 rate -0.80 (-15.2%, z -2.53), `lives2` +69.1 (z 2.10). P4 rate +0.47 (z 1.51), raids +10.0, starvation +19.6. Seasonal read (P0): starvation victims 4,278 thirst, 882 hunger, 27 both; thirst seasons (82 of 4,741) against ordinary seasons: water produced / need 1.27 / 1.13 but 0.72 in the two seasons before, `potentialWaterPerTick` / need 1.87 / 1.98, wells 35.3 (70% at `waterWorks.maxWells` 40) / 21.2 (29%), water gatherers per dwarf 0.49 / 0.23, water per gatherer-tick 0.022 / 0.057; thirst victims with wells at the cap 3,047, sources short below the cap 260, potential enough 971; in drought weather 1,437; hard games 3,528, standard 750. Disease deaths 4,228 in 651 seasons with 391 dwarves against 258 on average. P3: thirst victims 2,763, 1,543 at the cap | By the rule fixed in N1, the levers reach the floor (P1: -22% rate, z -4.6, `lives2` +111) and the next step is on the policy side. Only births reach it: more gatherers, stores, providers or sanitation (P2) and more guards (P4) leave the rate where it is or raise it, and P3 is weaker than P1 alone, so the care levers cost labor without saving lives. The council plays `family` near 0.47 and the trained policies 0.67-0.79 after year 13 (E92), the opposite of the one lever that works, although today's reward already prefers P1 (`rpp` +0.024). The water read is noted for later game work: thirst deaths happen where wells sit at their cap of 40 and each water gatherer brings in 60% less while `potentialWaterPerTick` still reports almost twice the need, mostly in the hard scenarios. The policy-side design is chosen with the user |
 | E21 | 11-25 | Evaluation speed is not the bottleneck | 24 games x 8,000 ticks: `eval_paired.py` 61 s, in-process JS 60 s; per worker ~270 ticks/s at late-game population (3.7 ms/tick) | Keep `eval_paired.py` as the reference evaluator; noise, not speed, limits decisions |
 
 E19, 24 games x 8,000 ticks (seed base 100000):
@@ -1275,6 +1279,188 @@ where its choices cost lives. Three steps, each changing one thing:
     corrects the 30% first written here (arithmetic only, before any number).
   Cost: bank about 0.5 h, six trainings about 4 h, evaluation about 2.5 h on the M4 Pro (one night).
 
+### M. The price of a life in the reward (decided with the user 2026-12-02, E92)
+
+- Why. E92: on set D the reward scores the champion level with the council (`rpp` 0.0949 vs 0.0967) although
+  it keeps 43 more dwarves in the second half and loses 29 more lives per game. That is the exchange rate agreed
+  in E73: the `lives` goal (second-half population minus 1 x avoidable deaths) and the reward (one avoidable
+  death costs 10, about one dwarf held through the second half) both price a death at about one dwarf of
+  late population, and by that goal the champion is already ahead on set D (131.5 vs 117.6; E86's set: council
+  172.7, champion 73.1). L3 showed the policy sees the late states; it has no reason to choose otherwise.
+- M0 Decision (the user, 2026-12-02): one avoidable death is worth two dwarves of second-half population. The
+  goal for steps M1-M3 is `lives2` = second-half population (0 after extinction) - 2 x avoidable deaths over
+  the 20k game (`experiments/reward_screen.js --goal lives --life-weight 2`). On set D: council -163.6,
+  champion -178.6, L3 A -161.4, B -173.5; E86's set: council -65.6, champion -267.5, E86 candidate -169.2.
+- M1 Reward screen (offline, no training; design fixed 2026-12-02 before any number). Players recorded on the
+  32 fixed games of the 20k gate horizon (Node 26, `--record`): council, champion, E86 candidate, E91
+  candidate, L3 A140-142 and B140-142, `gov:2`, `random`, `neglect` (13 players; about 2 h). Tool changes,
+  measurement only: player names unique when two policies share a folder name (`c01_continue`), and the
+  candidates `deaths_15/25/30_dd1_ext2000` beside the existing 10, 20 and 40 (drawdown 1, extinction 2,000, as
+  today). Read per candidate: pair agreement with `lives2` from tick 0 (agree20), Kendall tau of player
+  means (tau20), agreement of discounted returns (recipe gamma) from 4k, 8k and 12k, and the 8k agreement.
+  Reference R = `deaths_10_dd1_ext2000` (today's reward, which must equal the `recorded` replay). Pick the
+  smallest deaths weight w with:
+  - agree20 >= R + 0.02 and tau20 >= R;
+  - discounted agreement from 8k and 12k each >= R - 0.01 (the late states the critic learns from);
+  - the council's paired return above the champion's (z > 0) if and only if `lives2` ranks it above.
+  The 8k agreement (population at 8k) is reported only: since E77 a prudent early colony is a choice, and the
+  gate's 8k guards are extinctions and avoidable deaths. No w passes: the reward stays, the result is recorded
+  and the next step is decided with the user.
+- M2 Training A/B (only after M1 passes; design to fix after M1, before any number). Needs a recipe phase key
+  `rewardOverrides` (merged into the frozen phase config's `ai.reward`, out of the bank key, contract that
+  absent or empty leaves runs bit-identical). Arms from the champion on the same continue bank, reps 150-152:
+  A = loop continue settings, B = A + `rewardOverrides` `{deaths: w}`. Evaluation on set E (48 fresh 20k
+  mix games, seed base 3000001; 8k check on 24 eval-plan games, seed base 3100001), arms averaged per game,
+  B - A paired. Proposed criteria: mechanism avoidable deaths per 100 dwarf-years lower (z <= -2); primary
+  `lives2` higher (z >= 2, and higher in at least 2 of 3 replicate pairs); guards: extinctions summed over
+  the replicates not more, 8k extinctions and avoidable deaths not worse beyond 1 SE; reported: `rpp` under
+  both weights, second-half population, B and A against the council, deaths by cause, `family` by phase.
+- M1 result 2026-12-02 (E93): fail on the sign criterion only (a tie under both measures); deaths 15-30 pass
+  the agreement criteria. The reward stays at deaths 10 and M2 waits for the user's decision.
+- M1b Re-check of the sign criterion (the user's choice after E93, 2026-12-02; fixed before any number). E93's
+  pair was a tie under both measures, so its sign could not be read. Re-check on E86's set, where `lives2` separates
+  the players clearly (32 games, seed base 1582636, the champion's screen; E89: these games replay identically on
+  Node 26; council -65.6, champion -267.5, E86 candidate -169.2). Players: council, champion, E86 candidate
+  (`--seed-base 1582636`; tool change, measurement only: the seed base of the recorded horizon). Known before
+  recording: on this set today's reward (`rpp` 0.1221 / 0.0462 / 0.0932) already orders the three as `lives2` does,
+  so this checks that a higher weight keeps a clear order, not that it finds one. M1 passes with the smallest
+  weight among 15, 20, 25, 30, 40 (all passed E93's agreement criteria) for which, on this set:
+  - every pair whose paired `lives2` difference has |z| >= 2 has a paired reward difference of the same sign
+    (pairs with |z| < 2 are reported only: a tie is not a sign);
+  - agree20 >= R's agree20 on this set.
+  No pair with |z| >= 2: inconclusive, decided with the user. No weight passes: the reward stays.
+- M1b result 2026-12-02 (E94): pass with deaths 15 (decisive pair same sign for every weight, agree20 0.979
+  vs 0.927). M1 passes with w = 15.
+- M2 design (fixed with the user 2026-12-02, before any number). Recipe phase key `rewardOverrides` (null in
+  both phases; merged into the trainer's frozen phase config only; the bank keeps the config reward and key;
+  `ai_server.js` scores snapshot starts with the server's reward weights, the snapshot's own when equal, so
+  runs without overrides stay bit-identical; contracts in `scripts/test_recipe_contracts.js`). The
+  `ai_server.js` change enters the bank key, so the continue bank is rebuilt once and shared by both arms.
+  Session `experiments/runs/2026-12-02_m2`, Node 26, from the champion, reps 150-152: A = loop continue
+  settings (as L3's A), B = A + `rewardOverrides` `{deaths: 15}` in both phases. Set E: 48 games of the 20k
+  mix (seed base 3000001, endgame on) and 24 eval-plan 8k games (seed base 3100001); council, champion and the
+  six candidates; arms averaged per game, B - A paired over games. Criteria:
+  - mechanism: avoidable deaths per 100 dwarf-years lower, z <= -2;
+  - primary: `lives2` (second-half population, 0 after extinction, minus 2 x avoidable deaths) higher, z >= 2,
+    and higher in at least 2 of the 3 replicate pairs;
+  - guards: 20k extinctions summed over the replicates not more in B; 8k extinctions and avoidable deaths not
+    worse beyond 1 SE.
+  Reported only: `rpp` under deaths 10 and 15 (15 = `rpp` - 5 x avoidable / 2,000 steps), second-half
+  population, B and A against the council, deaths by cause, `family` by phase, standard and hard games apart.
+  Power, said before: the primary needs roughly 20-25 fewer avoidable deaths per game to reach z 2 on 48 games;
+  the mechanism criterion is the more sensitive. Pass: M3 (deaths 15 in `config.json`, rescore, gate). Fail:
+  the reward stays at deaths 10 and the next step (what the policy sees and controls) is decided with the user.
+- M2 quick look first (the user, 2026-12-02: test the road before seven machine hours; exploratory, like E91,
+  rule fixed before any number). One B replicate (rep 150, deaths 15 in both phases, reused by the full M2)
+  against L3's A140-142 (the same continue recipe and game at deaths 10), on set D (48 games of 20k, 24 of 8k;
+  council, champion and A already played there), B150 - mean(A) paired over games; the rebuilt bank is
+  compared with L3's snapshot by snapshot (bank games do not read the reward, so they should be identical);
+  same-state `family` head on its 8,000-14,000 snapshots. Session files `quick_m2.sh`, `quick_m2.js`,
+  `samestate_m2.js`, `bank_compare.js`, about 1.5 h. Go to the full M2 if avoidable deaths per 100
+  dwarf-years have z <= -1, B150's 20k extinctions are not more than the worst A replicate's and its 8k
+  avoidable deaths are not worse beyond 1 SE; otherwise stop and decide with the user. Not a verdict: one
+  replicate on a set the A arm was already scored on.
+- M2 quick look result 2026-12-02 (E95): stop. B150 - mean(A) rate -0.21 per 100 dwarf-years (z -0.43), 20k
+  extinctions 1 (A 2 / 1 / 4), 8k avoidable deaths +3.9 (z +2.08); fewer deaths per game come with fewer families
+  (z -2.30), not a lower rate. The bank rebuilt under the new key is game-identical to L3's.
+- M3 Adoption (only after M2 passes): `ai.reward.deaths` = w in `config.json`; the scorecard, gate and
+  council floor then score the new `rpp` (champion and council rescored through the config-keyed caches);
+  the B candidate with the best set-E `lives2` goes to `npm run ai:promote` against the champion;
+  `TRAINING.md` and the tuning surface updated.
+
+### N. The floor every player shares (proposed 2026-12-02 after E95, to be confirmed with the user)
+L and M tried to teach the policy to lose fewer lives (a training window, E92; a higher death price, E95) and
+neither moved the avoidable death rate. On set D every player sits on the same floor: council, champion, L3 A
+and B150 lose 5.0-5.9 avoidable dwarves per 100 dwarf-years, about 280 a 20k game (starvation, mostly thirst
+by E87, about 110; disease about 90; raids about 70). The question changes from "why does the policy not
+learn" to "can any play with today's levers go below this floor"; the answer decides whether the next work is
+the policy (what it sees and learns) or the game (the water and disease mechanics). Measurement only, no
+training, no tracked code change.
+- N1 Reach of today's levers (design proposed, criteria fixed before any number). The council on set D (48
+  games of the 20k mix, seed base 2800001, endgame on; its P0 results already exist in L3's `setD_20k.json`)
+  plays four forced profiles; a session wrapper over `challenge_probe` `runEpisode` returns the forced lever
+  values and leaves every other head to the council (the decision chain policy, then council):
+  - P1 size: `family` u = 0 (fewest births) from year 13 (tick 9,600), the E88 lever at its limit;
+  - P2 care: `reserves`, `winter`, `providers` and `health` u = 1 for the whole game (more water and food
+    gatherers, larger stores, more providers, latrines first);
+  - P3 = P1 + P2;
+  - P4 defence: `guards` u = 1 for the whole game (raids).
+  Read per profile, paired against P0 over the 48 games: avoidable deaths per 100 dwarf-years (total and by
+  cause), avoidable deaths per game, `lives2`, second-half population, `rpp`, extinctions; standard and hard
+  games apart. Read on P0 and P3 per season (read-only tracker): thirst deaths, water supply against need,
+  `potentialWaterPerTick` against need, wells (built, planned, against `waterWorks.maxWells` 40 and
+  `structures.well.maxCount` 24), water gatherers and water per gatherer-tick, climate index and drought
+  weather. Criteria:
+  - The levers reach the floor when some profile among P1-P4 lowers the rate by at least 20% of P0's with
+    z <= -2 and keeps `lives2` not lower beyond 1 SE. Then the controls exist and the policy does not use
+    them: the next step is on the policy side (observation of a coming crisis, council rules, training), its
+    design fixed with the user.
+  - The levers do not reach it when no profile does, P3 included. Then the floor belongs to the game: the
+    next step is a game change on the cause the seasonal read names (thirst: wells at their cap, sources
+    within reach saturated, or labor and travel; disease: infection and death per infection), measured by the
+    protocol (fingerprint off-switch, council on set D, then the champion rescored), its design fixed with the
+    user.
+  - A profile that lowers the rate only through a smaller colony (rate lower, second-half population lower
+    beyond 1 SE, `lives2` not higher) is reported as size, not as care.
+  Cost: four profiles x 48 games, about 30-40 minutes on the M4 Pro, plus the tracker; one session folder
+  `experiments/runs/2026-12-02_n1`.
+- N1 result 2026-12-02 (E96): P1 reaches the floor (rate -22.4%, z -4.60, `lives2` +110.9), P2, P3 and P4 do not;
+  the next step is on the policy side. Thirst victims: 71% with wells at their cap of 40, water per gatherer-tick
+  -62% while `potentialWaterPerTick` reads 1.87 x the need.
+
+### P. A stable colony that advances (goal restated by the user 2026-12-02 after E96; plan, nothing run)
+The user's goal: not a large population but a strong, balanced colony that feeds, waters and defends itself,
+makes the upgrades the ruins and the Underrealm need without suffering losses, and passes to the next cycle
+smoothly; stability first (600 dwarves that collapse are worth less than fewer that hold); births decided by
+learning from the colony's needs and shortages. Where the project stands against it (set D, council):
+- The reward is almost all head count: per planned step the population term is 0.254, deaths -0.141, drawdown
+  -0.031, reserves 0.017, progress 0.0013 (0.5% of the population term; `depth` 20 per level, `landmarkStage`
+  5, `prestige` 0.2). Growth is what the policy is paid for (E73, E90, E92: the late boom).
+- The advance the user wants is not reached nor measured: in 20,000 ticks no council or champion game ends a
+  cycle (0 of 48 each), the Underrealm reaches depth 1-2 of 10, landmark stages and prestige stay 0; a cycle
+  needs all 10 ruin artifacts plus `endgame.minTicksAfterArtifacts` 1,800. The 20k gate horizon cannot see
+  the endgame at all.
+- Births are pushed by supply: a prosperity ramp of land capacity over need (`demography.prosperity`), the
+  `family` lever only shifts the ramp; no term asks whether the colony needs more hands. The capacity is
+  overstated for water (E96: `potentialWaterPerTick` 1.87 x the need in thirst seasons).
+- Only births reach the death floor (E96); care and defence levers do not.
+Plan, each part measured by the protocol before the next is designed in detail:
+- P0 Goal and measures (measurement only). A "solidity" scorecard computed read-only from state, fixed with
+  the user before any number: stability (avoidable deaths per 100 dwarf-years, population drops over 20% within
+  a year, extinctions, year-to-year population variation), self-sufficiency (real food and water production
+  over need per season with its worst season, store years), workforce (working adults over the labor the
+  colony asks for, dependency ratio, open tasks without a worker), advance (Underrealm depth and the time to
+  each level, ruin expeditions and their losses, artifacts found, cycle ends and the time to them, Warrior
+  Company carried over). Played on set D by the council, the council with E96's P1, the champion, and on a long
+  horizon (council, e.g. 60,000 ticks on 12 games) to learn whether and when a cycle can end at all.
+  Output: where each player stands on the four axes, and the length of game the endgame needs.
+- P1 Honest signals (game change, small). Water capacity that counts what wells and sources really deliver
+  (wells at their cap, trip cooldowns, drought weather), used by births, the council and the observation;
+  fingerprint with the change off, council rescored. A workforce-gap signal (labor asked against adults able
+  to do it, by caste) and its lead (adults retiring and children coming of age in the next years).
+- P2 Births by need, decided by learning (game + action + observation). The `family` head changes meaning:
+  from a shift of the supply ramp to a target, e.g. the colony's working population as a share of its honest
+  sustainable capacity; births come while the colony is below its target and above a safety floor of
+  capacity (an engine guard, never a policy choice). The policy observes the gaps that justify births:
+  workforce by caste, dependency ratio, capacity margin, coming retirements, the needs of expeditions and
+  Underrealm crews. Observation and action meaning change, so it needs fresh training.
+- P3 Reward for solidity (reward change, screened offline first with the M1 method on the P0 goal). The
+  population term saturates near the population the colony needs and can sustain (beyond it almost nothing);
+  a self-sufficiency margin term; progress weights large enough to matter (depth, artifacts, cycle end) and
+  checked against their cost in lives (ruin and Underrealm deaths stay avoidable deaths); deaths and
+  extinction kept. Gate and council floor judge the new goal, on a horizon long enough to see P0's endgame.
+- P4 Council aligned (baseline). Rules for the same goal: target population from capacity and workforce,
+  births for replacement, advance when stores and labor allow; it becomes the new floor every policy must beat.
+- P5 Fresh training and gate on the new goal (observation, action and reward changed): one or more nights,
+  replicated, with the champion and council rescored on the new measures.
+Size, said before any measurement: P0 small (a tracker and runs, about 2-3 h of machine time with the long
+horizon); P1 small to medium (water capacity, two signals; council and champion rescored); P2 medium (demography
+births, the lever's meaning, observation features, `ai_server.js` and trainer parity, contracts); P3 medium (reward
+terms, screen, gate horizon and rules); P4 small; P5 large (fresh training, longer horizons make every run slower).
+The champion and the E-series numbers stay valid for the old goal only; a new goal opens a new series of
+comparisons. Decided with the user before P0 starts: the four axes and their thresholds, the long horizon, and
+whether the population is reported only or kept as a minor term.
+
 ### S5. Two-level policy and chained improvement (D3, D4)
 - Cadence, snapshot starts and the 20,000-tick gate moved into S4 (S4c, S4d, S4f); what stays here
   is the two-level policy, the snapshot A/B and the chained-run improvement test.
@@ -1508,6 +1694,11 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-12-01 | E90 | Death diagnosis of the E86 candidate (complements E87-E88): late-game growth levers in standard worlds; the council's values on family, providers, expansion and health bring it level with the council in reward (counterfactual only); next step L3 unchanged |
 | 2026-12-01 | E91 | Exploratory L3-like continue cycle (window 8,000-14,000, share 0.6): not better than E86, council floor fails, not promoted; the L3 A/B still decides |
 | 2026-12-02 | E92 | L3 fails (mechanism, primary, 20k extinctions and 8k avoidable guards): `snapshotWindow` stays off, no gate run; the late-family gap is not a coverage gap |
+| 2026-12-02 | M | Step M designed before any number: the user prices one avoidable death at two dwarves of second-half population (`lives2`); M1 screens deaths weights 10-40 offline on 13 recorded players with fixed criteria; training (M2) and adoption (M3) only after M1 passes |
+| 2026-12-02 | E93 | M1 fails on its fixed sign criterion (council vs champion a tie under both `lives2` and the reward, the reward's lean from first-half population); deaths 15-30 pass the agreement criteria; the reward stays, M2 waits for the user's decision |
+| 2026-12-02 | E94 | M1 passes with deaths 15 (M1b: the decisive council-champion pair keeps its `lives2` sign, agree20 0.927 to 0.979 on E86's set); the reward stays at deaths 10 until M2 shows that training under deaths 15 lowers avoidable deaths |
+| 2026-12-02 | E95 | M2 quick look stops: training under deaths 15 leaves the avoidable death rate unchanged (z -0.43) and worsens 8k avoidable deaths (z +2.08), lowering families instead; the reward stays at deaths 10 and the full M2 is not run without the user's decision |
+| 2026-12-02 | E96 | N1 done: only late births (`family` u 0 from year 13) lower the death rate (-22%, `lives2` +111, `rpp` +0.024); care and defence levers do not; next step on the policy side, chosen with the user; wells at their cap and the overstated water potential are noted for game work |
 | next | Long-game training | `ai:train` nights against the champion at the long horizon; a 40k endgame horizon as a confirmation once candidates pass the 20k gate; G6-M on the champion's bank |
 
 ### Scorecard v1 (S0, session `experiments/runs/2026-11-24_s0`, commit a5e3998, git-ignored)

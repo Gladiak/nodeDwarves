@@ -1,8 +1,8 @@
 'use strict';
 
-const { padRight, clamp } = require('../utils');
+const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
+const { clamp } = require('../utils');
 const { fitLine, wrapLine } = require('./format');
-const { applyColor } = require('./colors');
 
 const TITLE_TEXT = 'ᛗ MAP ARCHIVE';
 
@@ -79,54 +79,12 @@ function pushLine(lines, value, width, colorKey = null) {
 
 // Build a bordered panel from inner lines.
 function buildPanelBox(lines, innerWidth, contentWidth) {
-  const top = { text: `╔═╦${'═'.repeat(innerWidth)}╦═╗`, colorKey: null };
-  const bottom = { text: `╚═╩${'═'.repeat(innerWidth)}╩═╝`, colorKey: null };
-  const padWidth = Math.max(1, Number(contentWidth || innerWidth));
-  const contentStart = 4;
-  const contentEnd = contentStart + padWidth;
-  const body = lines.map((line) => {
-    return {
-      text: `║░║ ${padRight(line.text, padWidth)}║░║`,
-      colorKey: line.colorKey || null,
-      colorStart: line.colorKey ? contentStart : null,
-      colorEnd: line.colorKey ? contentEnd : null,
-    };
-  });
-  return [top, ...body, bottom];
+  return buildFramedBox(lines, innerWidth, contentWidth);
 }
 
 // Overlay the save panel onto the grid.
-function applySavePanel(grid, panel, colors) {
-  if (!panel || !Array.isArray(panel.lines)) {
-    return;
-  }
-  const startY = panel.y;
-  const startX = panel.x;
-
-  for (let row = 0; row < panel.lines.length; row += 1) {
-    const y = startY + row;
-    if (!grid[y]) {
-      continue;
-    }
-    const line = panel.lines[row];
-    const text = line.text || '';
-    const colorKey = line.colorKey || null;
-    const colorStart = Number.isFinite(line.colorStart) ? line.colorStart : null;
-    const colorEnd = Number.isFinite(line.colorEnd) ? line.colorEnd : null;
-    for (let col = 0; col < text.length; col += 1) {
-      const x = startX + col;
-      if (grid[y][x] === undefined) {
-        continue;
-      }
-      const ch = text[col];
-      const shouldColor = colorKey && (colorStart === null || (col >= colorStart && col < colorEnd));
-      if (shouldColor) {
-        grid[y][x] = applyColor(ch, colorKey, colors);
-      } else {
-        grid[y][x] = ch;
-      }
-    }
-  }
+function applySavePanel(grid, panel, colors, config) {
+  applyFramedPanel(grid, panel, colors, config);
 }
 
 module.exports = { buildSavePanel, applySavePanel };

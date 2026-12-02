@@ -1,0 +1,106 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+// Player preferences may only touch presentation and save settings, never gameplay.
+const ALLOWED_PREFIXES = ['display.', 'persistence.', 'startup.'];
+const PATH_PATTERN = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
+const UNSAFE_PARTS = ['__proto__', 'constructor', 'prototype'];
+
+// Read an existing leaf without prototype traversal; undefined when the path is unknown.
+function readLeaf(root, key) {
+  let value = root;
+  for (const part of key.split('.')) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, part)) return undefined;
+    value = value[part];
+  }
+  return value;
+}
+
+// Validate the configured option list: known leaf paths under the allowed prefixes, typed choices.
+function getMenuOptions(config) {
+  const raw = Array.isArray(config && config.startup && config.startup.options) ? config.startup.options : [];
+  const options = [];
+  for (const entry of raw) {
+    const key = String(entry && entry.path || '');
+    if (!PATH_PATTERN.test(key) || key.split('.').some((part) => UNSAFE_PARTS.includes(part))) continue;
+    if (!ALLOWED_PREFIXES.some((prefix) => key.startsWith(prefix))) continue;
+    const current = readLeaf(config, key);
+    if (current === undefined || (current !== null && typeof current === 'object')) continue;
+    const choices = (Array.isArray(entry.choices) ? entry.choices : [])
+      .filter((choice) => choice && ['string', 'number', 'boolean'].includes(typeof choice.value))
+      .map((choice) => ({ label: String(choice.label ?? choice.value), value: choice.value }));
+    if (choices.length < 2) continue;
+    options.push({ id: String(entry.id || key), label: String(entry.label || key), path: key,
+      detail: String(entry.detail || ''), choices });
+  }
+  return options;
+}
+
+// Resolve the preferences file next to the saves; null when saving is disabled.
+function getPreferencesPath(config, saveSettings) {
+  if (!saveSettings || !saveSettings.enabled) return null;
+  const name = path.basename(String(config && config.persistence && config.persistence.preferences_file || 'preferences.json'));
+  return path.join(saveSettings.directory, name);
+}
+
+// Read stored values tolerantly: a missing or damaged file means defaults.
+function readPreferences(filePath) {
+  if (!filePath) return {};
+  try {
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return parsed && typeof parsed.values === 'object' && !Array.isArray(parsed.values) ? { ...parsed.values } : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+// Replace the preferences file atomically so a crash never leaves a half-written file.
+function writePreferences(filePath, values) {
+  if (!filePath) return;
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const temporary = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  try {
+    fs.writeFileSync(temporary, JSON.stringify({ format: 'nodedwarves-preferences', version: 1, values }, null, 2) + '\n',
+      { mode: 0o600 });
+    fs.renameSync(temporary, filePath);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+}
+
+// Write stored choices into target in place; only listed options whose value is a valid choice apply.
+function applyPreferences(target, values, options, prefixes = ALLOWED_PREFIXES) {
+  for (const option of options) {
+    if (!prefixes.some((prefix) => option.path.startsWith(prefix))) continue;
+    if (!Object.hasOwn(values || {}, option.id)) continue;
+    const value = values[option.id];
+    if (!option.choices.some((choice) => choice.value === value)) continue;
+    const parts = option.path.split('.');
+    const last = parts.pop();
+    const parent = readLeafParent(target, parts);
+    if (parent && Object.hasOwn(parent, last)) parent[last] = value;
+  }
+  return target;
+}
+
+// Walk to the object holding a leaf, without creating missing branches.
+function readLeafParent(root, parts) {
+  let value = root;
+  for (const part of parts) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, part)) return null;
+    value = value[part];
+  }
+  return value && typeof value === 'object' ? value : null;
+}
+
+// Return a configuration copy with the player's stored preferences applied.
+function withPreferences(config, values) {
+  return applyPreferences(structuredClone(config), values, getMenuOptions(config));
+}
+
+module.exports = {
+  getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences,
+};

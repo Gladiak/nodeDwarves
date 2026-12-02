@@ -14,6 +14,8 @@ const { renderLandmarks } = require('./landmarks');
 const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./living_map');
 const { getColorConfig, applyColor } = require('./colors');
 const { formatMapLine } = require('./format');
+const { buildKeyBarEdge } = require('./key_bar');
+const { canShowTip, buildTipPanel, applyTipPanel } = require('./tip_panel');
 const { buildInspectPanel, applyInspectPanel } = require('./inspect');
 const { buildWarriorPanel, applyWarriorPanel } = require('./warrior_panel');
 const { buildSavePanel, applySavePanel } = require('./save_panel');
@@ -824,39 +826,45 @@ function renderFrame(state, config, runtime, options = {}) {
     applyStoryRibbon(grid, storyRibbon, colors);
   }
 
+  // First-game tour tip (options.tip from the app), only while no other panel is open.
+  const tipPanel = canShowTip(state) ? buildTipPanel(options.tip, runtime) : null;
+  if (tipPanel) {
+    applyTipPanel(grid, tipPanel, colors, config);
+  }
+
   const legendPanel = buildLegendPanel(state, config, runtime);
   if (legendPanel) {
-    applyLegendPanel(grid, legendPanel, colors);
+    applyLegendPanel(grid, legendPanel, colors, config);
   }
 
   const telemetryPanel = buildTelemetryPanel(state, config, runtime);
   if (telemetryPanel) {
-    applyTelemetryPanel(grid, telemetryPanel, colors);
+    applyTelemetryPanel(grid, telemetryPanel, colors, config);
   }
 
   const warriorPanel = buildWarriorPanel(state, config, runtime);
   if (warriorPanel) {
-    applyWarriorPanel(grid, warriorPanel, colors);
+    applyWarriorPanel(grid, warriorPanel, colors, config);
   }
 
   const inspectPanel = buildInspectPanel(state, config, runtime);
   if (inspectPanel) {
-    applyInspectPanel(grid, inspectPanel, colors);
+    applyInspectPanel(grid, inspectPanel, colors, config);
   }
 
   const savePanel = buildSavePanel(state, config, runtime);
   if (savePanel) {
-    applySavePanel(grid, savePanel, colors);
+    applySavePanel(grid, savePanel, colors, config);
   }
 
   const eventLogPanel = buildEventLogPanel(state, config, runtime);
   if (eventLogPanel) {
-    applyEventLogPanel(grid, eventLogPanel, colors);
+    applyEventLogPanel(grid, eventLogPanel, colors, config);
   }
 
   const transitionPanel = buildTransitionPanel(state, config, runtime);
   if (transitionPanel) {
-    applyTransitionPanel(grid, transitionPanel, colors);
+    applyTransitionPanel(grid, transitionPanel, colors, config);
   }
 
   const lines = [];
@@ -883,11 +891,13 @@ function renderFrame(state, config, runtime, options = {}) {
   }
 
   if (frameEnabled) {
-    const bottomLine = applyColor(
-      `${frameSymbols.bottomLeft}${frameSymbols.horizontal.repeat(runtime.gridWidth)}${frameSymbols.bottomRight}`,
-      'frame',
-      colors,
-    );
+    // The bottom edge carries the context key bar (display.key_bar) inside the frame's own row.
+    const bottomLine = buildKeyBarEdge(state, config, runtime.gridWidth, frameSymbols, colors, {
+      timeControls: options.timeControls,
+      menuAvailable: options.menuAvailable === true,
+      legendPages: legendPanel ? { page: legendPanel.page, count: legendPanel.pageCount } : null,
+      reportScrolls: telemetryPanel ? telemetryPanel.maxScroll > 0 : null,
+    });
     lines.push(formatMapLine(bottomLine, '', runtime));
   }
 
