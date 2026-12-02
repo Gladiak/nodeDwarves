@@ -1408,6 +1408,59 @@ training, no tracked code change.
   the next step is on the policy side. Thirst victims: 71% with wells at their cap of 40, water per gatherer-tick
   -62% while `potentialWaterPerTick` reads 1.87 x the need.
 
+### P. A stable colony that advances (goal restated by the user 2026-12-02 after E96; plan, nothing run)
+The user's goal: not a large population but a strong, balanced colony that feeds, waters and defends itself,
+makes the upgrades the ruins and the Underrealm need without suffering losses, and passes to the next cycle
+smoothly; stability first (600 dwarves that collapse are worth less than fewer that hold); births decided by
+learning from the colony's needs and shortages. Where the project stands against it (set D, council):
+- The reward is almost all head count: per planned step the population term is 0.254, deaths -0.141, drawdown
+  -0.031, reserves 0.017, progress 0.0013 (0.5% of the population term; `depth` 20 per level, `landmarkStage`
+  5, `prestige` 0.2). Growth is what the policy is paid for (E73, E90, E92: the late boom).
+- The advance the user wants is not reached nor measured: in 20,000 ticks no council or champion game ends a
+  cycle (0 of 48 each), the Underrealm reaches depth 1-2 of 10, landmark stages and prestige stay 0; a cycle
+  needs all 10 ruin artifacts plus `endgame.minTicksAfterArtifacts` 1,800. The 20k gate horizon cannot see
+  the endgame at all.
+- Births are pushed by supply: a prosperity ramp of land capacity over need (`demography.prosperity`), the
+  `family` lever only shifts the ramp; no term asks whether the colony needs more hands. The capacity is
+  overstated for water (E96: `potentialWaterPerTick` 1.87 x the need in thirst seasons).
+- Only births reach the death floor (E96); care and defence levers do not.
+Plan, each part measured by the protocol before the next is designed in detail:
+- P0 Goal and measures (measurement only). A "solidity" scorecard computed read-only from state, fixed with
+  the user before any number: stability (avoidable deaths per 100 dwarf-years, population drops over 20% within
+  a year, extinctions, year-to-year population variation), self-sufficiency (real food and water production
+  over need per season with its worst season, store years), workforce (working adults over the labor the
+  colony asks for, dependency ratio, open tasks without a worker), advance (Underrealm depth and the time to
+  each level, ruin expeditions and their losses, artifacts found, cycle ends and the time to them, Warrior
+  Company carried over). Played on set D by the council, the council with E96's P1, the champion, and on a long
+  horizon (council, e.g. 60,000 ticks on 12 games) to learn whether and when a cycle can end at all.
+  Output: where each player stands on the four axes, and the length of game the endgame needs.
+- P1 Honest signals (game change, small). Water capacity that counts what wells and sources really deliver
+  (wells at their cap, trip cooldowns, drought weather), used by births, the council and the observation;
+  fingerprint with the change off, council rescored. A workforce-gap signal (labor asked against adults able
+  to do it, by caste) and its lead (adults retiring and children coming of age in the next years).
+- P2 Births by need, decided by learning (game + action + observation). The `family` head changes meaning:
+  from a shift of the supply ramp to a target, e.g. the colony's working population as a share of its honest
+  sustainable capacity; births come while the colony is below its target and above a safety floor of
+  capacity (an engine guard, never a policy choice). The policy observes the gaps that justify births:
+  workforce by caste, dependency ratio, capacity margin, coming retirements, the needs of expeditions and
+  Underrealm crews. Observation and action meaning change, so it needs fresh training.
+- P3 Reward for solidity (reward change, screened offline first with the M1 method on the P0 goal). The
+  population term saturates near the population the colony needs and can sustain (beyond it almost nothing);
+  a self-sufficiency margin term; progress weights large enough to matter (depth, artifacts, cycle end) and
+  checked against their cost in lives (ruin and Underrealm deaths stay avoidable deaths); deaths and
+  extinction kept. Gate and council floor judge the new goal, on a horizon long enough to see P0's endgame.
+- P4 Council aligned (baseline). Rules for the same goal: target population from capacity and workforce,
+  births for replacement, advance when stores and labor allow; it becomes the new floor every policy must beat.
+- P5 Fresh training and gate on the new goal (observation, action and reward changed): one or more nights,
+  replicated, with the champion and council rescored on the new measures.
+Size, said before any measurement: P0 small (a tracker and runs, about 2-3 h of machine time with the long
+horizon); P1 small to medium (water capacity, two signals; council and champion rescored); P2 medium (demography
+births, the lever's meaning, observation features, `ai_server.js` and trainer parity, contracts); P3 medium (reward
+terms, screen, gate horizon and rules); P4 small; P5 large (fresh training, longer horizons make every run slower).
+The champion and the E-series numbers stay valid for the old goal only; a new goal opens a new series of
+comparisons. Decided with the user before P0 starts: the four axes and their thresholds, the long horizon, and
+whether the population is reported only or kept as a minor term.
+
 ### S5. Two-level policy and chained improvement (D3, D4)
 - Cadence, snapshot starts and the 20,000-tick gate moved into S4 (S4c, S4d, S4f); what stays here
   is the two-level policy, the snapshot A/B and the chained-run improvement test.
