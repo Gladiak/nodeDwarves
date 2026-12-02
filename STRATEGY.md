@@ -1275,6 +1275,47 @@ where its choices cost lives. Three steps, each changing one thing:
     corrects the 30% first written here (arithmetic only, before any number).
   Cost: bank about 0.5 h, six trainings about 4 h, evaluation about 2.5 h on the M4 Pro (one night).
 
+### M. The price of a life in the reward (decided with the user 2026-12-02, E92)
+
+- Why. E92: on set D the reward scores the champion level with the council (`rpp` 0.0949 vs 0.0967) although
+  it keeps 43 more dwarves in the second half and loses 29 more lives per game. That is the exchange rate agreed
+  in E73: the `lives` goal (second-half population minus 1 x avoidable deaths) and the reward (one avoidable
+  death costs 10, about one dwarf held through the second half) both price a death at about one dwarf of
+  late population, and by that goal the champion is already ahead on set D (131.5 vs 117.6; E86's set: council
+  172.7, champion 73.1). L3 showed the policy sees the late states; it has no reason to choose otherwise.
+- M0 Decision (the user, 2026-12-02): one avoidable death is worth two dwarves of second-half population. The
+  goal for steps M1-M3 is `lives2` = second-half population (0 after extinction) - 2 x avoidable deaths over
+  the 20k game (`experiments/reward_screen.js --goal lives --life-weight 2`). On set D: council -163.6,
+  champion -178.6, L3 A -161.4, B -173.5; E86's set: council -65.6, champion -267.5, E86 candidate -169.2.
+- M1 Reward screen (offline, no training; design fixed 2026-12-02 before any number). Players recorded on the
+  32 fixed games of the 20k gate horizon (Node 26, `--record`): council, champion, E86 candidate, E91
+  candidate, L3 A140-142 and B140-142, `gov:2`, `random`, `neglect` (13 players; about 2 h). Tool changes,
+  measurement only: player names unique when two policies share a folder name (`c01_continue`), and the
+  candidates `deaths_15/25/30_dd1_ext2000` beside the existing 10, 20 and 40 (drawdown 1, extinction 2,000, as
+  today). Read per candidate: pair agreement with `lives2` from tick 0 (agree20), Kendall tau of player
+  means (tau20), agreement of discounted returns (recipe gamma) from 4k, 8k and 12k, and the 8k agreement.
+  Reference R = `deaths_10_dd1_ext2000` (today's reward, which must equal the `recorded` replay). Pick the
+  smallest deaths weight w with:
+  - agree20 >= R + 0.02 and tau20 >= R;
+  - discounted agreement from 8k and 12k each >= R - 0.01 (the late states the critic learns from);
+  - the council's paired return above the champion's (z > 0) if and only if `lives2` ranks it above.
+  The 8k agreement (population at 8k) is reported only: since E77 a prudent early colony is a choice, and the
+  gate's 8k guards are extinctions and avoidable deaths. No w passes: the reward stays, the result is recorded
+  and the next step is decided with the user.
+- M2 Training A/B (only after M1 passes; design to fix after M1, before any number). Needs a recipe phase key
+  `rewardOverrides` (merged into the frozen phase config's `ai.reward`, out of the bank key, contract that
+  absent or empty leaves runs bit-identical). Arms from the champion on the same continue bank, reps 150-152:
+  A = loop continue settings, B = A + `rewardOverrides` `{deaths: w}`. Evaluation on set E (48 fresh 20k
+  mix games, seed base 3000001; 8k check on 24 eval-plan games, seed base 3100001), arms averaged per game,
+  B - A paired. Proposed criteria: mechanism avoidable deaths per 100 dwarf-years lower (z <= -2); primary
+  `lives2` higher (z >= 2, and higher in at least 2 of 3 replicate pairs); guards: extinctions summed over
+  the replicates not more, 8k extinctions and avoidable deaths not worse beyond 1 SE; reported: `rpp` under
+  both weights, second-half population, B and A against the council, deaths by cause, `family` by phase.
+- M3 Adoption (only after M2 passes): `ai.reward.deaths` = w in `config.json`; the scorecard, gate and
+  council floor then score the new `rpp` (champion and council rescored through the config-keyed caches);
+  the B candidate with the best set-E `lives2` goes to `npm run ai:promote` against the champion;
+  `TRAINING.md` and the tuning surface updated.
+
 ### S5. Two-level policy and chained improvement (D3, D4)
 - Cadence, snapshot starts and the 20,000-tick gate moved into S4 (S4c, S4d, S4f); what stays here
   is the two-level policy, the snapshot A/B and the chained-run improvement test.
@@ -1508,6 +1549,7 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-12-01 | E90 | Death diagnosis of the E86 candidate (complements E87-E88): late-game growth levers in standard worlds; the council's values on family, providers, expansion and health bring it level with the council in reward (counterfactual only); next step L3 unchanged |
 | 2026-12-01 | E91 | Exploratory L3-like continue cycle (window 8,000-14,000, share 0.6): not better than E86, council floor fails, not promoted; the L3 A/B still decides |
 | 2026-12-02 | E92 | L3 fails (mechanism, primary, 20k extinctions and 8k avoidable guards): `snapshotWindow` stays off, no gate run; the late-family gap is not a coverage gap |
+| 2026-12-02 | M | Step M designed before any number: the user prices one avoidable death at two dwarves of second-half population (`lives2`); M1 screens deaths weights 10-40 offline on 13 recorded players with fixed criteria; training (M2) and adoption (M3) only after M1 passes |
 | next | Long-game training | `ai:train` nights against the champion at the long horizon; a 40k endgame horizon as a confirmation once candidates pass the 20k gate; G6-M on the champion's bank |
 
 ### Scorecard v1 (S0, session `experiments/runs/2026-11-24_s0`, commit a5e3998, git-ignored)
