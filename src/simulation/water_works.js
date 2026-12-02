@@ -98,12 +98,16 @@ registerTaskProvider({
     const settings = getWaterWorksSettings(config);
     const record = ensureWaterWorksState(state);
     const { site } = job.data;
-    record.planned = null;
-    if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) return;
+    if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) {
+      record.planned = null;
+      return;
+    }
+    // Q1: without the materials the plan stays, so the task comes back once they are in store.
     if (Object.keys(settings.buildCost).length) {
       if (!hasInputs(state.stockpile, settings.buildCost)) return;
       consumeInputs(state.stockpile, settings.buildCost);
     }
+    record.planned = null;
     state.structures.push(createStructure(state, config, 'well', site.x, site.y));
     const wellConfig = (config.structures && config.structures.well) || {};
     state.nodes.push(createResourceNode(state, config, 'water', site.x, site.y, wellConfig.nodeCapacity, 'well'));

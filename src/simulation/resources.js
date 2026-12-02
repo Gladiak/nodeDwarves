@@ -51,6 +51,11 @@ function regenerateNodes(state, config) {
     return;
   }
 
+  // Per-resource regen (STRATEGY.md P1e): `scale` multiplies a resource's regen, `fractional` keeps the fraction
+  // the whole-unit floor drops (a winter drought floors a well's 5 x 0.25 x 0.72 = 0.9 to nothing).
+  const regenScale = regenConfig.scale && typeof regenConfig.scale === 'object' ? regenConfig.scale : null;
+  const fractional = Array.isArray(regenConfig.fractional) && regenConfig.fractional.length ? new Set(regenConfig.fractional) : null;
+
   for (const node of state.nodes) {
     const capacity = Math.max(0, Number(node.capacity || 0));
     const remaining = Math.max(0, Number(node.remaining || 0));
@@ -62,6 +67,9 @@ function regenerateNodes(state, config) {
     }
 
     let baseDelta = baseRegen;
+    if (regenScale && node.source !== 'field' && Number.isFinite(Number(regenScale[node.id]))) {
+      baseDelta *= Math.max(0, Number(regenScale[node.id]));
+    }
     if (node.source === 'field') {
       baseDelta *= fieldSeason * fieldIrrigation * fieldWeather * mythFieldRegen * schismFieldRegen;
     } else {
@@ -71,6 +79,8 @@ function regenerateNodes(state, config) {
     let nodeDelta = Math.floor(baseDelta);
     if (node.source === 'field') {
       nodeDelta = Math.round(baseDelta);
+    } else if (fractional && fractional.has(node.id)) {
+      nodeDelta = baseDelta;
     }
     if (nodeDelta <= 0) {
       continue;
@@ -137,6 +147,12 @@ function shouldPauseBrewing(state, config) {
 
 // Check whether beer stocks exceed the configured multiple of the drinking reserve target.
 function isBeerReserveFull(state, config, breweryConfig) {
+  // Beer as the drink reserve (P1c): brewing stops at the reserve plus its comfort share.
+  const reserve = require('./beer_reserve');
+  if (reserve.beerReserveEnabled(config)) {
+    const target = reserve.beerReserveTarget(state, config) * (1 + reserve.getBeerReserveSettings(config).comfortShare);
+    return target > 0 && Number(state.stockpile.beer || 0) >= target;
+  }
   const stopRatio = Math.max(0, Number(breweryConfig.stopWhenBeerReserveRatioAbove ?? 0));
   if (stopRatio <= 0) {
     return false;
@@ -351,11 +367,29 @@ function createResourceNode(state, config, resourceId, x, y, capacityOverride, s
 }
 
 // Create a gather job for a resource, selecting a node or terrain tile.
+// Claims of the gather jobs already under way for a resource (Q1): the tiles they head for and how many trips each
+// node already serves. Without them every gatherer of a house ran to the same nearest well or river tile; one got
+// the water and the rest chased the next tile, while wells further out stood full. Derived from state.jobs.
+function gatherClaims(state, resourceId, exceptJobId = null) {
+  const tiles = new Set();
+  const nodes = new Map();
+  for (const job of state.jobs || []) {
+    if (job.type !== 'gather' || job.resource !== resourceId || job.id === exceptJobId || !job.target) continue;
+    if (job.nodeId) nodes.set(job.nodeId, (nodes.get(job.nodeId) || 0) + 1);
+    else tiles.add(`${job.target.x},${job.target.y}`);
+  }
+  return { tiles, nodes };
+}
+
 function createGatherJob(resourceId, state, config, dwarf) {
   const resources = config.resources || {};
   const useTerrainTiles = resources.useTerrainTiles === true;
+  const claims = gatherClaims(state, resourceId);
+  // A node is worth a trip while what is left after the trips already coming is at least half a trip's yield.
+  const perTrip = Math.max(1e-6, Number((config.jobs && config.jobs.gatherYield && config.jobs.gatherYield[resourceId]) ?? 1));
   const nodes = state.nodes.filter(
-    (node) => node.id === resourceId && Number(node.remaining || 0) > 0,
+    (node) => node.id === resourceId
+      && Number(node.remaining || 0) - (claims.nodes.get(node.nodeId) || 0) * perTrip >= 0.5 * perTrip,
   );
   const home = dwarf && dwarf.homeId
     ? state.structures.find((structure) => structure.id === dwarf.homeId)
@@ -386,7 +420,7 @@ function createGatherJob(resourceId, state, config, dwarf) {
     nodeId = node.nodeId;
     // Game v2 water (E70): a well is used only when no ready natural source (a river tile) is as close.
     if (resources.nearestSource === true && useTerrainTiles && anchor) {
-      const natural = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown: shouldIgnoreTerrainCooldown(state, config, resourceId) });
+      const natural = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown: shouldIgnoreTerrainCooldown(state, config, resourceId), claimed: claims.tiles });
       const nodeDistance = Math.abs(node.x - anchor.x) + Math.abs(node.y - anchor.y);
       if (natural && Math.abs(natural.x - anchor.x) + Math.abs(natural.y - anchor.y) <= nodeDistance) {
         target = { x: natural.x, y: natural.y };
@@ -395,7 +429,7 @@ function createGatherJob(resourceId, state, config, dwarf) {
     }
   } else if (useTerrainTiles) {
     const ignoreCooldown = shouldIgnoreTerrainCooldown(state, config, resourceId);
-    const terrainTarget = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown });
+    const terrainTarget = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown, claimed: claims.tiles });
     if (!terrainTarget) {
       return null;
     }
@@ -707,6 +741,7 @@ function getRuinsOutputMultiplier(state, config, resource) {
 }
 
 module.exports = {
+  gatherClaims,
   getFoodWorkMultiplier,
   regenerateNodes,
   getResourceNodeRatio,

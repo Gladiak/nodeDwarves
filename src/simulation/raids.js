@@ -144,6 +144,7 @@ function startRaid(state, config, runtime, raidConfig, seasonIndex) {
   raidState.duration = duration;
   raidState.lastSeasonIndex = seasonIndex;
   raidState.beasts = spawnRaidBeasts(state, runtime, raidConfig);
+  raidState.spawned = raidState.beasts.length;
   raidState.seasonName = state.season ? state.season.name : null;
   state.raid = raidState;
   raidStats.count = Number(raidStats.count || 0) + 1;
@@ -209,6 +210,9 @@ function finishRaid(state, config, raidState) {
   );
 
   const difficulty = getRaidDifficulty(config, state);
+  // Q1: beasts the watchtowers shot down do no harm; the raid strikes with the share still alive.
+  const spawned = Number(raidState.spawned || 0);
+  const surviving = spawned > 0 ? clamp((raidState.beasts || []).length / spawned, 0, 1) : 1;
   const deathConfig = raidConfig.deathRate || {};
   const deathMin = clamp(Number(deathConfig.min ?? 0), 0, 1);
   const deathMax = clamp(Number(deathConfig.max ?? deathMin), 0, 1);
@@ -223,12 +227,13 @@ function finishRaid(state, config, raidState) {
       * alchemyDeathMultiplier
       * getSchismModifier(state, 'raidDeathRate', 1)
       * externalDeathMultiplier
-      * (1 - contractReduction),
+      * (1 - contractReduction)
+      * surviving,
     0,
     1,
   );
   let deaths = Math.ceil(exposedCount * deathRate);
-  if (exposedCount > 0 && deaths === 0) {
+  if (exposedCount > 0 && deaths === 0 && surviving > 0) {
     deaths = 1;
   }
   deaths = clamp(deaths, 0, exposedCount);
@@ -262,7 +267,8 @@ function finishRaid(state, config, raidState) {
       * mythLossMultiplier
       * alchemyLossMultiplier
       * getSchismModifier(state, 'raidResourceLoss', 1)
-      * externalLossMultiplier,
+      * externalLossMultiplier
+      * surviving,
     0,
     1,
   );

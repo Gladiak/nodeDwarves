@@ -4118,14 +4118,30 @@
     },
     "materialRatio": 0.6,
     "stationBelowRatio": 1,
+    "rareMinerals": {
+      "enabled": true
+    },
     "levyWorks": [
       "water",
-      "sanitation"
+      "sanitation",
+      "farm",
+      "herd",
+      "hunt",
+      "preserve",
+      "canal",
+      "outpost"
     ],
     "brewing": {
       "minGrain": 30,
       "minWaterCapacity": 1.2,
-      "builderShare": 0.2
+      "builderShare": 0.2,
+      "reserve": {
+        "enabled": false,
+        "months": 2,
+        "comfortShare": 0.25,
+        "minWaterStoreRatio": 0.5,
+        "leanSeasons": ["winter"]
+      }
     },
     "guardsGather": true
   },
@@ -4210,6 +4226,12 @@
     },
     "buildTicks": 45,
     "maxWells": 40,
+    "honestCapacity": {
+      "enabled": false,
+      "laborShare": 0.45,
+      "maxRadius": 40,
+      "ticksPerStep": 1.3
+    },
     "minSourceDistance": 8
   },
   "simulation": {
@@ -4884,7 +4906,9 @@
       "enabled": true,
       "intervalTicks": 35,
       "amount": 5,
-      "onlyDepleted": false
+      "onlyDepleted": false,
+      "scale": {},
+      "fractional": ["food", "water", "wood", "stone"]
     },
     "nodes": {
       "food": 0,
@@ -8227,6 +8251,8 @@
     "thirstTarget": 0.15,
     "maxUnitsPerTick": 1,
     "fractionalPortions": true,
+    "fairOrder": true,
+    "triage": false,
     "mealRelief": 0.5,
     "rawFoodRelief": 0.37,
     "waterRelief": 0.4,

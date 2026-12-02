@@ -124,7 +124,8 @@ function taskEligibility(state, config) {
   const levy = levyActive(state, config, settings);
   return (dwarf, task) => {
     if (!dwarf.caste) return false;
-    if (taskIsProviderWork(task)) return dwarf.caste === 'providers' || (levy && dwarf.caste !== 'delvers');
+    // Q1: under the levy every caste helps, delvers too (the work plan already sends them gathering).
+    if (taskIsProviderWork(task)) return dwarf.caste === 'providers' || levy;
     return dwarf.caste === 'builders';
   };
 }

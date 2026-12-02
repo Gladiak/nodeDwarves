@@ -842,7 +842,11 @@ function getStockpileRatioForTemple(state, config, resourceId) {
   if (target <= 0) {
     return 1;
   }
-  const current = Math.max(0, Number(state && state.stockpile && state.stockpile[resourceId] || 0));
+  let current = Math.max(0, Number(state && state.stockpile && state.stockpile[resourceId] || 0));
+  // Q1: provisions are food in store for every stock-ratio rule (as in resources.getStockpileRatio).
+  if (resourceId === 'food' && config && config.preservation && config.preservation.enabled === true) {
+    current += Number(state && state.stockpile && state.stockpile.provisions || 0);
+  }
   return clamp(current / target, 0, 1);
 }
 

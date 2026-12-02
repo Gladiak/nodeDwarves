@@ -10,7 +10,7 @@
 // wrapper saw is booked as `other` so the books always balance. From the per-tick supply it keeps a
 // bias-corrected exponential average over one year (`resources.productionLedger.windowTicks`, 0 = one
 // year) and the sufficiency of each need: supply per tick / need per tick, with need = population x
-// need decay x the current need pace / effective relief per unit. A dwarf eats a whole unit once the
+// need decay x the need pace averaged over the same window (season and weather included, Q1) / effective relief per unit. A dwarf eats a whole unit once the
 // need reaches its threshold and relief below zero is lost, so a unit relieves min(relief, threshold),
 // not its nominal relief (E64: this explains measured eating within 3%, the nominal formula behind the
 // `foodAutonomy` feature understates it by 21% for food and 58% for drink).
@@ -18,6 +18,7 @@
 //   water (thirst): water in + beer in x eff(beer) / eff(water)
 
 const { getNeedPopulation } = require('./demography');
+const { getWeatherNeedMultipliers } = require('./weather');
 
 const DEFAULT_RESOURCES = ['food', 'water', 'beer', 'meal'];
 // Kinds that move stock without producing it for the colony: excluded from the supply average.
@@ -163,11 +164,14 @@ function endProductionTick(state, config) {
     for (const [kind, value] of Object.entries(used)) totals.used[resource][kind] = num(totals.used[resource][kind]) + value;
     supply[resource] = Object.entries(produced).filter(([kind]) => !NON_SUPPLY_KINDS.has(kind) && !settings.externalKinds.has(kind)).reduce((a, [, v]) => a + v, 0);
     if (resource === 'food') supply[resource] -= num(used.brewing) + num(used.preserving);
+    // Rot is not subtracted (Q1, measured): it grows with the stock, so it is surplus a larger colony would eat;
+    // booking it as lost supply held a fed colony's sufficiency at 1 and stopped its births.
     if (resource === 'water' && settings.honestDrink) supply[resource] -= num(used.brewing);
   });
   // Bias-corrected exponential average of the supply per tick over the window.
   const alpha = 1 / Math.max(1, settings.windowTicks);
   ledger.windowTicks = settings.windowTicks;
+  const previousWeight = num(ledger.ema.weight);
   ledger.ema.weight = (1 - alpha) * num(ledger.ema.weight) + alpha;
   for (const resource of settings.resources) {
     ledger.ema.supply[resource] = (1 - alpha) * num(ledger.ema.supply[resource]) + alpha * num(supply[resource]);
@@ -189,10 +193,20 @@ function endProductionTick(state, config) {
   const population = getNeedPopulation(state, config);
   const decay = (config && config.needs && config.needs.decayPerTick) || {};
   const paceRecord = state.modifierLedger && state.modifierLedger.needDecay && state.modifierLedger.needDecay.colony;
-  const pace = paceRecord && Number.isFinite(Number(paceRecord.bounded)) ? Number(paceRecord.bounded) : 1;
+  const colonyPace = paceRecord && Number.isFinite(Number(paceRecord.bounded)) ? Number(paceRecord.bounded) : 1;
+  // Q1: the pace dwarves really decay at includes the season (the record's base) and the per-need
+  // weather multipliers (drought thirst, cold hunger); it is averaged over the same window as the
+  // supply, so a year's need meets a year's supply (winter and droughts were missing before).
+  const season = paceRecord && paceRecord.factors && Number.isFinite(Number(paceRecord.factors.season))
+    ? Number(paceRecord.factors.season) : 1;
+  const byNeed = getWeatherNeedMultipliers(state, config) || {};
+  const pace = { food: colonyPace * season * num(byNeed.hunger || 1), water: colonyPace * season * num(byNeed.thirst || 1) };
+  if (!ledger.ema.pace) ledger.ema.pace = { food: pace.food * previousWeight, water: pace.water * previousWeight };
+  for (const key of ['food', 'water']) ledger.ema.pace[key] = (1 - alpha) * num(ledger.ema.pace[key]) + alpha * pace[key];
+  const averagePace = (key) => (ledger.ema.weight > 0 ? num(ledger.ema.pace[key]) / ledger.ema.weight : pace[key]);
   ledger.needPerTick = {
-    food: population * num(decay.hunger) * pace / foodRelief,
-    water: population * num(decay.thirst) * pace / waterRelief,
+    food: population * num(decay.hunger) * averagePace('food') / foodRelief,
+    water: population * num(decay.thirst) * averagePace('water') / waterRelief,
   };
   for (const key of ['food', 'water']) {
     const need = ledger.needPerTick[key];

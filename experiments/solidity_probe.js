@@ -1,0 +1,424 @@
+'use strict';
+/*
+Solidity probe (STRATEGY.md plan P, step P0): how solid is a colony, not how large. Plays the scorecard's own
+episodes (experiments/challenge_probe.js runEpisode) with a read-only tracker sampled every 20 ticks and closed
+every season, then judges four axes with the thresholds fixed with the user before any number:
+  stability         avoidable deaths per 100 dwarf-years, extinction, 20% drops, year-to-year variation
+  self-sufficiency  food and drink produced against need in the worst season of each year, food months in store
+  workforce         able adults against the labor asked, dependants per adult
+  advance           Underrealm depth, ruins, expeditions, artifacts, cycle ends (measured only)
+Population is reported only. Measurement only: it never writes models/ or config.json, and the tracker only reads
+the state (a tracked game is identical to an untracked one).
+
+Usage:
+  node experiments/solidity_probe.js --player default|policy:<file> [--profile '{"family":{"u":0,"from":9600}}']
+    [--horizon 20k] [--ticks <n>] [--games 48] [--seed-base 2800001] [--stop-at-cycle] [--workers 10] --out <file>
+  node experiments/solidity_probe.js --report <file> [<file> ...]
+*/
+
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+
+const ROOT = path.resolve(__dirname, '..');
+const SAMPLE = 20;
+const SETTLED_FROM_TICK = 1600;
+const AVOIDABLE = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease'];
+// Thresholds fixed with the user on 2026-12-02 (STRATEGY.md P0), before any number.
+const THRESHOLDS = {
+  avoidablePer100DwarfYears: 3.0,
+  dropShare: 0.8,
+  yearVariation: 0.10,
+  worstSeasonSufficiency: 1.0,
+  foodMonths: 6,
+  laborRatioMin: 0.9,
+  laborRatioMax: 1.2,
+  dependantsPerAdult: 0.8,
+  yearsShare: 0.9,
+  distress: 0.6,
+};
+
+function parseArgs(argv) {
+  const options = { player: 'default', profile: '', horizon: '20k', ticks: null, games: null, seedBase: 2800001,
+    stopAtCycle: false, set: [], workers: Math.max(1, Math.min(10, os.cpus().length - 2)), out: null };
+  for (let i = 0; i < argv.length; i += 1) {
+    const key = argv[i].replace(/^--/, '').replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+    if (key === 'stopAtCycle') { options.stopAtCycle = true; continue; }
+    if (key === 'set') { options.set.push(argv[i + 1]); i += 1; continue; }
+    options[key] = argv[i + 1];
+    i += 1;
+  }
+  for (const key of ['ticks', 'games', 'seedBase', 'workers']) if (options[key] !== null) options[key] = Number(options[key]);
+  if (!options.out) throw new Error('--out is required');
+  return options;
+}
+
+// Probe options for the horizon: the scorecard's games (plan, scenarios, cadence, score grid), endgame on.
+function probeOptions(options, config) {
+  const ev = config.ai.evaluation;
+  const horizon = ev.horizons.find((h) => h.name === options.horizon);
+  if (!horizon) throw new Error(`unknown horizon ${options.horizon}`);
+  return { plan: horizon.plan, ticks: options.ticks || horizon.ticks, episodes: options.games || horizon.games,
+    seedBase: options.seedBase, sampleEvery: 250, stepTicks: ev.councilStepTicks, rewardEvery: ev.rewardEveryTicks,
+    ...(horizon.plan === 'mixed' ? { scenarios: horizon.scenarios.join(',') } : {}), set: ['endgame.enabled=true', ...options.set],
+    players: options.player, workers: options.workers };
+}
+
+// Sum of a ledger book (cumulative per cycle), transfers and trade out left out.
+function bookTotal(state, side, resource, skip = ['transfer', 'trade_out']) {
+  const book = state.production && state.production.totals && state.production.totals[side] && state.production.totals[side][resource];
+  if (!book) return 0;
+  let total = 0;
+  for (const [key, value] of Object.entries(book)) if (!skip.includes(key)) total += Number(value) || 0;
+  return total;
+}
+
+// Drink produced so far this cycle in water units: water drawn, less the water brewed, plus the beer brewed at
+// its relief (a unit of beer quenches beerRelief / waterRelief of a unit of water).
+function drinkTotal(state, beerWeight) {
+  const water = bookTotal(state, 'produced', 'water');
+  const brewed = Number(state.production && state.production.totals && state.production.totals.used
+    && state.production.totals.used.water && state.production.totals.used.water.brewing) || 0;
+  return water - brewed + beerWeight * bookTotal(state, 'produced', 'beer');
+}
+
+// The read-only per-game tracker: hooks for runEpisode plus the season rows it closes.
+function createTracker(config, profile, stopAtCycle) {
+  const sim = { jobs: require(path.join(ROOT, 'src', 'simulation', 'jobs')),
+    castes: require(path.join(ROOT, 'src', 'simulation', 'castes')),
+    tasks: require(path.join(ROOT, 'src', 'simulation', 'v2_tasks')) };
+  const { resolveYearTicks } = require(path.join(ROOT, 'src', 'telemetry', 'vitals'));
+  const yearTicks = resolveYearTicks(config);
+  const consumption = config.consumption || {};
+  const beerWeight = Number(consumption.beerRelief ?? 0.5) / Math.max(1e-6, Number(consumption.waterRelief ?? 0.35));
+  const seasonTicks = Math.max(1, Math.round(yearTicks / 4));
+  const names = Object.keys(profile || {});
+  const seasons = [];
+  const milestones = { depth: {}, rooms: {}, artifacts: {}, cycles: [] };
+  let cur = null;
+  let last = null;
+  let cycle = 0;
+  const pops = [];
+  const counter = (now, before) => (now >= before ? now - before : now);
+  const read = (state) => ({
+    deaths: { ...(state.deathsByCause || {}) },
+    births: Number(state.birthsCount || 0),
+    food: bookTotal(state, 'produced', 'food') + bookTotal(state, 'produced', 'provisions'),
+    drink: drinkTotal(state, beerWeight),
+    brewed: Number(state.production && state.production.totals && state.production.totals.used
+      && state.production.totals.used.water && state.production.totals.used.water.brewing) || 0,
+    drawn: bookTotal(state, 'produced', 'water'),
+    started: Number(state.ruins && state.ruins.stats && state.ruins.stats.started || 0),
+    won: Number(state.ruins && state.ruins.stats && state.ruins.stats.successes || 0),
+    lost: Number(state.ruins && state.ruins.stats && state.ruins.stats.failures || 0),
+  });
+  const openSeason = (index) => ({ s: index, n: 0, pop: 0, adults: 0, children: 0, elders: 0, able: 0, busy: 0, open: 0,
+    distress: 0, hungry: 0, thirsty: 0, levy: 0, needFood: 0, needDrink: 0, food: 0, drink: 0, avoidable: 0, deaths: {}, births: 0,
+    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0 });
+  const hooks = {
+    action(state, cfg, tick, action) {
+      if (!names.length) return action;
+      const forced = {};
+      for (const name of names) if (tick >= Number(profile[name].from || 0)) forced[name] = Number(profile[name].u);
+      if (!Object.keys(forced).length) return action;
+      return { ...(action || {}), levers: { ...((action && action.levers) || {}), ...forced } };
+    },
+    after(state, cfg, tick, runtime) {
+      const index = Math.floor((tick - 1) / seasonTicks);
+      if (!cur || cur.s !== index) {
+        cur = openSeason(index);
+        seasons.push(cur);
+      }
+      const now = read(state);
+      const cycleNow = Number(state.cycleStats && state.cycleStats.count || 0);
+      if (cycleNow !== cycle) {
+        // A cycle end replaces the state: its counters start again from zero.
+        milestones.cycles.push(tick);
+        cycle = cycleNow;
+        last = { deaths: {}, births: 0, food: 0, drink: 0, brewed: 0, drawn: 0, started: 0, won: 0, lost: 0 };
+      }
+      if (last) {
+        for (const [cause, count] of Object.entries(now.deaths)) {
+          const delta = counter(Number(count) || 0, Number(last.deaths[cause] || 0));
+          if (delta > 0) {
+            cur.deaths[cause] = (cur.deaths[cause] || 0) + delta;
+            if (AVOIDABLE.includes(cause)) cur.avoidable += delta;
+          }
+        }
+        cur.births += counter(now.births, last.births);
+        cur.food += Math.max(0, counter(now.food, last.food));
+        cur.drink += Math.max(0, counter(now.drink, last.drink));
+        cur.brewed += Math.abs(counter(Math.abs(now.brewed), Math.abs(last.brewed)));
+        cur.drawn += Math.max(0, counter(now.drawn, last.drawn));
+        cur.expeditions += counter(now.started, last.started);
+        cur.won += counter(now.won, last.won);
+        cur.lost += counter(now.lost, last.lost);
+      }
+      last = now;
+      const depth = Number(state.underrealm && state.underrealm.maxUnlockedDepth || 0);
+      const key = `${cycle}:${depth}`;
+      if (depth > 0 && !milestones.depth[key]) milestones.depth[key] = tick;
+      const rooms = Number(state.ruins && state.ruins.roomsCleared || 0);
+      if (rooms > 0 && !milestones.rooms[`${cycle}:${rooms}`]) milestones.rooms[`${cycle}:${rooms}`] = tick;
+      const artifacts = state.ruins && state.ruins.artifactsFound ? Object.values(state.ruins.artifactsFound).filter(Boolean).length : 0;
+      if (artifacts > 0 && !milestones.artifacts[`${cycle}:${artifacts}`]) milestones.artifacts[`${cycle}:${artifacts}`] = tick;
+      cur.depth = depth;
+      cur.cycle = cycle;
+      if (tick % SAMPLE !== 0) return;
+      const dwarves = state.dwarves || [];
+      const ledger = state.production || {};
+      const need = ledger.needPerTick || {};
+      cur.n += 1;
+      cur.pop += dwarves.length;
+      pops.push([tick, dwarves.length]);
+      let able = 0;
+      let busy = 0;
+      for (const dwarf of dwarves) {
+        if (dwarf.lifeStage === 'child') cur.children += 1;
+        else if (dwarf.lifeStage === 'elder') cur.elders += 1;
+        else cur.adults += 1;
+        if (sim.jobs.canWork(dwarf, cfg)) {
+          able += 1;
+          if (dwarf.job) busy += 1;
+        }
+        const needs = dwarf.needs || {};
+        const hungry = Number(needs.hunger || 0) >= THRESHOLDS.distress;
+        const thirsty = Number(needs.thirst || 0) >= THRESHOLDS.distress;
+        if (hungry || thirsty) cur.distress += 1;
+        if (hungry) cur.hungry += 1;
+        if (thirsty) cur.thirsty += 1;
+      }
+      cur.able += able;
+      cur.busy += busy;
+      cur.open += sim.tasks.openTaskCount(state, cfg, runtime);
+      if (sim.castes.levyActive(state, cfg)) cur.levy += 1;
+      cur.needFood += Number(need.food || 0) * SAMPLE;
+      cur.needDrink += Number(need.water || 0) * SAMPLE;
+      const monthTicks = yearTicks / 12;
+      const stock = state.stockpile || {};
+      const food = Math.max(0, Number(stock.food || 0)) + Math.max(0, Number(stock.provisions || 0));
+      const drink = Math.max(0, Number(stock.water || 0)) + Math.max(0, Number(stock.beer || 0));
+      cur.foodMonths = Number(need.food) > 0 ? food / (Number(need.food) * monthTicks) : null;
+      cur.drinkMonths = Number(need.water) > 0 ? drink / (Number(need.water) * monthTicks) : null;
+      cur.beerMonths = Number(need.water) > 0 ? Math.max(0, Number(stock.beer || 0)) * beerWeight / (Number(need.water) * monthTicks) : null;
+    },
+    stop(state) {
+      return stopAtCycle && milestones.cycles.length > 0;
+    },
+  };
+  return { hooks, seasons, milestones, pops, yearTicks, seasonTicks };
+}
+
+const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
+const share = (flags) => (flags.length ? flags.filter(Boolean).length / flags.length : null);
+
+// Judge one game on the four axes from its season rows.
+function judgeGame(tracker, episode) {
+  const { seasons, pops, yearTicks, seasonTicks, milestones } = tracker;
+  const ticks = episode.stoppedTick || (episode.extinctionTick || episode.ticks);
+  const perYear = Math.round(yearTicks / seasonTicks);
+  const years = [];
+  for (let i = 0; i < seasons.length; i += perYear) years.push(seasons.slice(i, i + perYear));
+  const settledYears = years.filter((list, y) => (y + 1) * yearTicks > SETTLED_FROM_TICK && list.length === perYear);
+  // Stability.
+  const dwarfYears = seasons.reduce((a, s) => a + s.pop * SAMPLE, 0) / yearTicks;
+  const avoidable = seasons.reduce((a, s) => a + s.avoidable, 0);
+  const rate = dwarfYears > 0 ? (100 * avoidable) / dwarfYears : null;
+  let drops = 0;
+  let inDrop = false;
+  const window = Math.round(yearTicks / SAMPLE);
+  for (let i = 0; i < pops.length; i += 1) {
+    const [tick, pop] = pops[i];
+    if (tick <= SETTLED_FROM_TICK) continue;
+    let high = 0;
+    for (let j = Math.max(0, i - window); j < i; j += 1) high = Math.max(high, pops[j][1]);
+    const dropping = high > 0 && pop < THRESHOLDS.dropShare * high;
+    if (dropping && !inDrop) drops += 1;
+    inDrop = dropping;
+  }
+  const yearMeans = years.filter((list) => list.length === perYear).map((list) => mean(list.map((s) => (s.n ? s.pop / s.n : 0))));
+  const changes = [];
+  const halfYear = Math.floor(ticks / 2 / yearTicks);
+  for (let y = Math.max(1, halfYear); y < yearMeans.length; y += 1) {
+    if (yearMeans[y - 1] > 0) changes.push(Math.abs(yearMeans[y] - yearMeans[y - 1]) / yearMeans[y - 1]);
+  }
+  const variation = mean(changes);
+  const extinct = Boolean(episode.extinctionTick);
+  const stability = { rate, avoidable, dwarfYears, extinct, drops, variation,
+    pass: rate !== null && rate <= THRESHOLDS.avoidablePer100DwarfYears && !extinct && drops === 0
+      && (variation === null || variation <= THRESHOLDS.yearVariation) };
+  // Self-sufficiency.
+  const ratio = (made, need) => (need > 0 ? made / need : null);
+  const yearRows = settledYears.map((list) => ({
+    worstFood: Math.min(...list.map((s) => ratio(s.food, s.needFood) ?? Infinity)),
+    worstDrink: Math.min(...list.map((s) => ratio(s.drink, s.needDrink) ?? Infinity)),
+    foodMonthsMin: Math.min(...list.map((s) => (s.foodMonths === null ? Infinity : s.foodMonths))),
+    yearFood: ratio(list.reduce((a, s) => a + s.food, 0), list.reduce((a, s) => a + s.needFood, 0)) ?? Infinity,
+    yearDrink: ratio(list.reduce((a, s) => a + s.drink, 0), list.reduce((a, s) => a + s.needDrink, 0)) ?? Infinity,
+  }));
+  // Read beside the fixed rule: the same conditions on the whole year (the harvest comes in one season).
+  const yearFoodYears = share(yearRows.map((r) => r.yearFood >= THRESHOLDS.worstSeasonSufficiency));
+  const yearDrinkYears = share(yearRows.map((r) => r.yearDrink >= THRESHOLDS.worstSeasonSufficiency));
+  const foodYears = share(yearRows.map((r) => r.worstFood >= THRESHOLDS.worstSeasonSufficiency));
+  const drinkYears = share(yearRows.map((r) => r.worstDrink >= THRESHOLDS.worstSeasonSufficiency));
+  const storeYears = share(yearRows.map((r) => r.foodMonthsMin >= THRESHOLDS.foodMonths));
+  const samples = seasons.reduce((a, s) => a + s.pop, 0);
+  const distressShare = samples > 0 ? seasons.reduce((a, s) => a + s.distress, 0) / samples : 0;
+  const hungryShare = samples > 0 ? seasons.reduce((a, s) => a + s.hungry, 0) / samples : 0;
+  const thirstyShare = samples > 0 ? seasons.reduce((a, s) => a + s.thirsty, 0) / samples : 0;
+  const selfSufficiency = { foodYears, drinkYears, storeYears, distressShare, hungryShare, thirstyShare,
+    yearFoodYears, yearDrinkYears,
+    yearFood: mean(yearRows.map((r) => r.yearFood).filter(Number.isFinite)),
+    yearDrink: mean(yearRows.map((r) => r.yearDrink).filter(Number.isFinite)),
+    passYearly: [yearFoodYears, yearDrinkYears, storeYears].every((v) => v !== null && v >= THRESHOLDS.yearsShare),
+    worstFood: mean(yearRows.map((r) => r.worstFood).filter(Number.isFinite)),
+    worstDrink: mean(yearRows.map((r) => r.worstDrink).filter(Number.isFinite)),
+    foodMonthsMin: mean(yearRows.map((r) => r.foodMonthsMin).filter(Number.isFinite)),
+    pass: [foodYears, drinkYears, storeYears].every((v) => v !== null && v >= THRESHOLDS.yearsShare) };
+  // Workforce.
+  const laborRows = settledYears.map((list) => {
+    const able = list.reduce((a, s) => a + s.able, 0);
+    const asked = list.reduce((a, s) => a + s.busy + s.open, 0);
+    const adults = list.reduce((a, s) => a + s.adults, 0);
+    const dependants = list.reduce((a, s) => a + s.children + s.elders, 0);
+    return { labor: asked > 0 ? able / asked : null, dependants: adults > 0 ? dependants / adults : null,
+      idle: able > 0 ? (able - list.reduce((a, s) => a + s.busy, 0)) / able : null,
+      levy: list.reduce((a, s) => a + s.levy, 0) / Math.max(1, list.reduce((a, s) => a + s.n, 0)) };
+  });
+  const laborYears = share(laborRows.map((r) => r.labor !== null && r.labor >= THRESHOLDS.laborRatioMin && r.labor <= THRESHOLDS.laborRatioMax));
+  const dependantYears = share(laborRows.map((r) => r.dependants !== null && r.dependants <= THRESHOLDS.dependantsPerAdult));
+  const workforce = { laborYears, dependantYears,
+    labor: mean(laborRows.map((r) => r.labor).filter(Number.isFinite)),
+    dependants: mean(laborRows.map((r) => r.dependants).filter(Number.isFinite)),
+    idle: mean(laborRows.map((r) => r.idle).filter(Number.isFinite)),
+    levy: mean(laborRows.map((r) => r.levy)),
+    pass: [laborYears, dependantYears].every((v) => v !== null && v >= THRESHOLDS.yearsShare) };
+  // Advance (measured only).
+  const deaths = episode.deaths || {};
+  const firstOf = (map) => Object.fromEntries(Object.entries(map).filter(([key]) => key.startsWith('0:')).map(([key, tick]) => [key.slice(2), tick]));
+  const advance = { maxDepth: Math.max(0, ...seasons.map((s) => s.depth)), depthTicks: firstOf(milestones.depth),
+    roomTicks: firstOf(milestones.rooms), artifactTicks: firstOf(milestones.artifacts), cycleEnds: milestones.cycles,
+    expeditions: seasons.reduce((a, s) => a + s.expeditions, 0), won: seasons.reduce((a, s) => a + s.won, 0),
+    lost: seasons.reduce((a, s) => a + s.lost, 0), ruinsDeaths: Number(deaths.ruins || 0), deepRaidDeaths: Number(deaths.deepRaid || 0) };
+  const second = pops.filter(([tick]) => tick > ticks / 2).map(([, pop]) => pop);
+  const population = { secondHalf: mean(second), peak: Math.max(0, ...pops.map(([, pop]) => pop)), final: pops.length ? pops[pops.length - 1][1] : 0 };
+  return { ticks, stability, selfSufficiency, workforce, advance, population,
+    solid: stability.pass && selfSufficiency.pass && workforce.pass };
+}
+
+// Compact season rows for later reading.
+function seasonRows(seasons) {
+  return seasons.map((s) => {
+    const k = Math.max(1, s.n);
+    return { s: s.s, pop: +(s.pop / k).toFixed(1), adults: +(s.adults / k).toFixed(1), dep: +((s.children + s.elders) / k).toFixed(1),
+      able: +(s.able / k).toFixed(1), busy: +(s.busy / k).toFixed(1), open: +(s.open / k).toFixed(1), levy: +(s.levy / k).toFixed(2),
+      distress: +(s.distress / Math.max(1, s.pop)).toFixed(3), food: +(s.needFood > 0 ? s.food / s.needFood : 0).toFixed(3),
+      drink: +(s.needDrink > 0 ? s.drink / s.needDrink : 0).toFixed(3), foodMo: s.foodMonths === null ? null : +s.foodMonths.toFixed(1),
+      drinkMo: s.drinkMonths === null ? null : +s.drinkMonths.toFixed(1), beerMo: s.beerMonths === null ? null : +s.beerMonths.toFixed(2),
+      brewed: +s.brewed.toFixed(1), drawn: +s.drawn.toFixed(1), avoid: s.avoidable, births: s.births, depth: s.depth, cycle: s.cycle };
+  });
+}
+
+function runWorker() {
+  const { task, options, profile, stopAtCycle } = workerData;
+  const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
+  const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
+  const tracker = createTracker(loadConfig(), profile, stopAtCycle);
+  const episode = probe.runEpisode(task, options, tracker.hooks);
+  const summary = probe.summarize(episode);
+  parentPort.postMessage({ seed: task.seed, scenario: task.scenario, player: task.player, summary: {
+    final_pop: summary.final_pop, avoidable_deaths: summary.avoidable_deaths, mean_pop_second_half: summary.mean_pop_second_half,
+    extinction_tick: summary.extinction_tick, outcome_score: summary.outcome_score, births: summary.births, deaths: summary.deaths },
+  stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons) });
+}
+
+async function run(options) {
+  const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
+  const config = loadConfig();
+  const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
+  const popts = probeOptions(options, config);
+  const tasks = probe.buildTasks(popts, config);
+  const profile = options.profile ? JSON.parse(options.profile) : {};
+  const results = [];
+  let next = 0;
+  const started = Date.now();
+  await new Promise((resolve, reject) => {
+    let active = 0;
+    const launch = () => {
+      if (next >= tasks.length) { if (active === 0) resolve(); return; }
+      const task = tasks[next];
+      next += 1;
+      active += 1;
+      const worker = new Worker(__filename, { workerData: { task, options: popts, profile, stopAtCycle: options.stopAtCycle } });
+      worker.once('message', (result) => {
+        results.push(result);
+        const j = result.judged;
+        console.log(`[solidity] ${results.length}/${tasks.length} ${result.scenario} seed=${result.seed} ticks=${j.ticks} `
+          + `pop=${result.summary.final_pop} rate=${j.stability.rate === null ? '-' : j.stability.rate.toFixed(2)} `
+          + `depth=${j.advance.maxDepth} cycles=${j.advance.cycleEnds.length} ${((Date.now() - started) / 1000).toFixed(0)}s`);
+      });
+      worker.once('error', reject);
+      worker.once('exit', () => { active -= 1; launch(); });
+    };
+    for (let i = 0; i < Math.min(options.workers, tasks.length); i += 1) launch();
+  });
+  const order = (r) => tasks.findIndex((t) => t.seed === r.seed && t.scenario === r.scenario);
+  results.sort((a, b) => order(a) - order(b));
+  fs.mkdirSync(path.dirname(path.resolve(options.out)), { recursive: true });
+  fs.writeFileSync(options.out, `${JSON.stringify({ options, probe: popts, profile, thresholds: THRESHOLDS, results })}\n`);
+  console.log(`[solidity] wrote ${options.out}`);
+}
+
+// Mean and standard error of a list (nulls left out).
+function stat(values) {
+  const list = values.filter((v) => v !== null && Number.isFinite(v));
+  if (!list.length) return { mean: null, se: null, n: 0 };
+  const m = mean(list);
+  const sd = list.length > 1 ? Math.sqrt(list.reduce((a, v) => a + (v - m) ** 2, 0) / (list.length - 1)) : 0;
+  return { mean: m, se: sd / Math.sqrt(list.length), n: list.length };
+}
+
+// Per-player axis table from one or more probe outputs (all games, standard and hard apart).
+function report(files) {
+  const fmt = (s, d = 2) => (s.mean === null ? '-' : `${s.mean.toFixed(d)}±${s.se.toFixed(d)}`);
+  const pct = (v) => (v === null ? '-' : `${Math.round(v * 100)}%`);
+  for (const file of files) {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const label = `${data.options.player}${data.options.profile ? ` ${data.options.profile}` : ''}${(data.options.set || []).map((x) => ` --set ${x}`).join('')}`;
+    for (const [name, filter] of [['all', () => true], ['standard', (r) => r.scenario === 'standard'], ['hard', (r) => r.scenario !== 'standard']]) {
+      const list = data.results.filter(filter);
+      if (!list.length) continue;
+      const g = (f) => stat(list.map((r) => f(r.judged)));
+      const pass = (f) => share(list.map((r) => f(r.judged)));
+      console.log(`\n${path.basename(file)} ${label} [${name}, ${list.length} games]`);
+      console.log(`  solid (stability+self-sufficiency+workforce) ${pct(pass((j) => j.solid))}, `
+        + `with the yearly food/drink reading ${pct(pass((j) => j.stability.pass && j.selfSufficiency.passYearly && j.workforce.pass))}`);
+      console.log(`  stability ${pct(pass((j) => j.stability.pass))}: rate ${fmt(g((j) => j.stability.rate))} /100dy, extinct ${list.filter((r) => r.judged.stability.extinct).length}, `
+        + `games with drops ${list.filter((r) => r.judged.stability.drops > 0).length}, variation ${fmt(g((j) => j.stability.variation), 3)}`);
+      console.log(`  self-sufficiency ${pct(pass((j) => j.selfSufficiency.pass))}: worst food ${fmt(g((j) => j.selfSufficiency.worstFood))} (years ok ${fmt(g((j) => j.selfSufficiency.foodYears))}), `
+        + `worst drink ${fmt(g((j) => j.selfSufficiency.worstDrink))} (years ok ${fmt(g((j) => j.selfSufficiency.drinkYears))}), `
+        + `food months min ${fmt(g((j) => j.selfSufficiency.foodMonthsMin), 1)} (years ok ${fmt(g((j) => j.selfSufficiency.storeYears))}), `
+        + `hungry ${fmt(g((j) => j.selfSufficiency.hungryShare), 3)}, thirsty ${fmt(g((j) => j.selfSufficiency.thirstyShare), 3)}`);
+      console.log(`    yearly reading ${pct(pass((j) => j.selfSufficiency.passYearly))}: food ${fmt(g((j) => j.selfSufficiency.yearFood))} (years ok ${fmt(g((j) => j.selfSufficiency.yearFoodYears))}), `
+        + `drink ${fmt(g((j) => j.selfSufficiency.yearDrink))} (years ok ${fmt(g((j) => j.selfSufficiency.yearDrinkYears))})`);
+      console.log(`  workforce ${pct(pass((j) => j.workforce.pass))}: able/asked ${fmt(g((j) => j.workforce.labor))} (years ok ${fmt(g((j) => j.workforce.laborYears))}), `
+        + `dependants/adult ${fmt(g((j) => j.workforce.dependants))} (years ok ${fmt(g((j) => j.workforce.dependantYears))}), idle ${fmt(g((j) => j.workforce.idle))}, levy ${fmt(g((j) => j.workforce.levy))}`);
+      console.log(`  advance: depth ${fmt(g((j) => j.advance.maxDepth))}, expeditions ${fmt(g((j) => j.advance.expeditions), 1)} (won ${fmt(g((j) => j.advance.won), 1)}, lost ${fmt(g((j) => j.advance.lost), 1)}), `
+        + `rooms ${fmt(g((j) => Object.keys(j.advance.roomTicks).length), 1)}, artifacts ${fmt(g((j) => Object.keys(j.advance.artifactTicks).length), 1)}, `
+        + `cycle ends ${list.filter((r) => r.judged.advance.cycleEnds.length > 0).length}/${list.length}, ruins deaths ${fmt(g((j) => j.advance.ruinsDeaths), 1)}`);
+      console.log(`  population (reported only): second half ${fmt(g((j) => j.population.secondHalf), 1)}, peak ${fmt(g((j) => j.population.peak), 1)}, final ${fmt(g((j) => j.population.final), 1)}`);
+    }
+  }
+}
+
+if (isMainThread) {
+  if (require.main === module) {
+    if (process.argv[2] === '--report') report(process.argv.slice(3));
+    else run(parseArgs(process.argv.slice(2))).catch((error) => { console.error(error); process.exit(1); });
+  }
+} else {
+  runWorker();
+}
+
+module.exports = { createTracker, judgeGame, THRESHOLDS };

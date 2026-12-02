@@ -15,6 +15,7 @@ const {
   advanceAge,
   applyNeedDecay,
   consumeResources,
+  consumeByNeed,
   updateDerivedState,
   handleDeaths,
   updateRelationships,
@@ -145,6 +146,8 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   composeModifiers(state, config, 'needDecay', 'colony', seasonNeedMultiplier, needFactors(1),
     [['season', seasonNeedMultiplier], ...needFactors(1).filter(([name]) => name !== 'clan')]);
 
+  // Fair order (P0): eat and drink by need after every need has decayed; off = each dwarf in turn.
+  const fairOrder = Boolean(config.consumption && config.consumption.fairOrder === true);
   measureFlow(state, 'eating', () => inStream('needs', () => { for (const dwarf of state.dwarves) {
     const clanEffects = getClanEffects(config, dwarf.clanId);
     const stormColdBonus = Math.max(0, Number(clanEffects.storm_cold_need_decay_bonus || 0));
@@ -160,9 +163,12 @@ function stepStateInner(state, config, runtime, action, options = {}) {
         * getStageNeedFactor(dwarf, config, demographySettings),
       weatherNeedByNeed,
     );
+    if (fairOrder) continue;
     consumeResources(dwarf, state, config);
     updateDerivedState(dwarf);
-  } }));
+  }
+  if (fairOrder) consumeByNeed(state, config);
+  }));
 
   inStream('handleDeaths', () => handleDeaths(state, config));
   inStream('updateHealth', () => updateHealth(state, config, runtime));

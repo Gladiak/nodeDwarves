@@ -204,14 +204,79 @@ function potentialWaterPerTick(state, config) {
   const cooldown = Math.max(1, num(resources.terrainCooldownTicks && (resources.terrainCooldownTicks.water ?? resources.terrainCooldownTicks.default), 55));
   const yieldPerTrip = num(config.jobs && config.jobs.gatherYield && config.jobs.gatherYield.water, 1);
   const regen = resources.nodeRegen || {};
-  const perNode = num(regen.amount, 5) / Math.max(1, num(regen.intervalTicks, 35));
   const wells = (state.nodes || []).filter((node) => node.id === 'water').length;
   // Winter yields and regen fall (season modifiers): count the lean season, not the average.
-  const lean = Math.min(...Object.values((config.seasons && config.seasons.modifiers) || { s: { gatherYield: 1 } })
-    .map((m) => num(m.gatherYield, 1)));
-  const value = (tiles * yieldPerTrip / cooldown + wells * perNode) * Math.max(0.1, lean);
+  const modifiers = Object.values((config.seasons && config.seasons.modifiers) || { s: { gatherYield: 1, nodeRegen: 1 } });
+  const lean = Math.max(0.1, Math.min(...modifiers.map((m) => num(m.gatherYield, 1))));
+  // A well gives what it regains, at the lean season's node regen (whole units unless water keeps fractions), not
+  // the gather yield: counting it at regen x gatherYield (0.45) overstated a winter well 2.25 times (Q1).
+  const amount = num(regen.amount, 5);
+  const fractional = Array.isArray(regen.fractional) && regen.fractional.includes('water');
+  const perNode = Math.min(...modifiers.map((m) => {
+    const delta = amount * num(m.nodeRegen, 1);
+    return fractional ? delta : Math.floor(delta);
+  })) / Math.max(1, num(regen.intervalTicks, 35));
+  const honest = getHonestWaterSettings(config);
+  const value = honest.enabled
+    ? honestWaterPerTick(state, config, honest, { centers, sources, cooldown, yieldPerTrip, perNode, lean })
+    : tiles * yieldPerTrip / cooldown * lean + wells * perNode;
   state.demographyWater = { tick, key: layers.terrainKey, value };
   return value;
+}
+
+// Honest water capacity settings (STRATEGY.md P1b, `waterWorks.honestCapacity`).
+function getHonestWaterSettings(config) {
+  const raw = (config && config.waterWorks && config.waterWorks.honestCapacity) || {};
+  return {
+    enabled: raw.enabled === true,
+    laborShare: Math.min(1, Math.max(0, num(raw.laborShare, 0.25))),
+    maxRadius: Math.max(1, Math.floor(num(raw.maxRadius, 40))),
+    ticksPerStep: Math.max(0, num(raw.ticksPerStep, 1.3)),
+  };
+}
+
+// Honest water capacity (P1b): the water `laborShare` of the adults able to work can bring in a lean season.
+// Sources (well nodes, river and lake tiles within `maxRadius` steps of a village centre) are taken cheapest
+// first; each gives at most its recharge (a well's node regen, a tile one trip per cooldown) and costs
+// (2 x distance x ticksPerStep + gatherTicks) / yield gatherer-ticks per unit, until the labor budget is spent.
+function honestWaterPerTick(state, config, honest, base) {
+  const { canWork } = require('./jobs');
+  const able = (state.dwarves || []).filter((dwarf) => canWork(dwarf, config)).length;
+  let labor = honest.laborShare * able;
+  if (!(labor > 0) || !base.centers.length) return 0;
+  const gatherTicks = Math.max(1, num(config.jobs && config.jobs.gatherTicks && config.jobs.gatherTicks.water, 2));
+  const perTrip = Math.max(1e-6, base.yieldPerTrip * base.lean);
+  const distanceTo = (x, y) => Math.min(...base.centers.map((c) => Math.abs(x - c.x) + Math.abs(y - c.y)));
+  const cost = (distance) => (2 * distance * honest.ticksPerStep + gatherTicks) / perTrip;
+  const list = [];
+  for (const node of state.nodes || []) {
+    if (node.id === 'water') list.push({ rate: base.perNode, cost: cost(distanceTo(node.x, node.y)) });
+  }
+  const layers = state.mapLayers;
+  const seen = new Set();
+  for (const c of base.centers) {
+    for (let y = Math.max(0, c.y - honest.maxRadius); y <= Math.min(layers.height - 1, c.y + honest.maxRadius); y += 1) {
+      for (let x = Math.max(0, c.x - honest.maxRadius); x <= Math.min(layers.width - 1, c.x + honest.maxRadius); x += 1) {
+        const index = y * layers.width + x;
+        if (seen.has(index) || Math.abs(x - c.x) + Math.abs(y - c.y) > honest.maxRadius) continue;
+        seen.add(index);
+        if (base.sources.has(state.terrain.types[y][x])) list.push({ rate: perTrip / base.cooldown, cost: cost(distanceTo(x, y)) });
+      }
+    }
+  }
+  list.sort((a, b) => a.cost - b.cost);
+  let total = 0;
+  for (const source of list) {
+    const need = source.rate * source.cost;
+    if (need <= labor) {
+      total += source.rate;
+      labor -= need;
+    } else {
+      total += labor / source.cost;
+      break;
+    }
+  }
+  return total;
 }
 
 // Prosperity factor of the birth chance and its inputs (kept in state for telemetry).
@@ -236,7 +301,9 @@ function computeProsperity(state, config) {
     const tick = Number(state.tick || 0);
     const prev = state.demography && Number.isFinite(state.demography.slowSupply) ? state.demography : null;
     if (!prev) {
-      realizedSupply = Math.max(realizedSupply, 0);
+      // A new colony starts neutral (supply = need), not from the first tick's empty books: seeding the slow
+      // average with tick 2's zero kept births at 0 for 800-1,300 ticks with plenty of food (Q1).
+      realizedSupply = Math.max(realizedSupply, 1);
     } else {
       const dt = Math.max(0, tick - num(prev.slowTick));
       const keep = Math.pow(1 - 1 / settings.realizedTicks, dt);

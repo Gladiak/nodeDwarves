@@ -124,4 +124,17 @@ function processTaskJob(dwarf, state, config, runtime) {
   dropJob(state, dwarf);
 }
 
-module.exports = { registerTaskProvider, assignV2Tasks, processTaskJob };
+// Open v2 work nobody holds: the providers' demand lists minus the keys held by jobs. Read-only, for measurement
+// tools (experiments/solidity_probe.js); the game never calls it.
+function openTaskCount(state, config, runtime) {
+  const held = heldKeys(state);
+  let open = 0;
+  for (const provider of providers.values()) {
+    for (const task of provider.demand(state, config, runtime) || []) {
+      if (task && task.key && task.target && !held.has(task.key)) open += 1;
+    }
+  }
+  return open;
+}
+
+module.exports = { registerTaskProvider, assignV2Tasks, processTaskJob, openTaskCount };

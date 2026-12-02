@@ -92,7 +92,11 @@ function getStockpileRatio(state, config, resourceId) {
   if (target <= 0) {
     return 1;
   }
-  const current = Number(state.stockpile && state.stockpile[resourceId] || 0);
+  let current = Number(state.stockpile && state.stockpile[resourceId] || 0);
+  // Q1: provisions are food in store for every stock-ratio rule (as in resources.getStockpileRatio).
+  if (resourceId === 'food' && config && config.preservation && config.preservation.enabled === true) {
+    current += Number(state && state.stockpile && state.stockpile.provisions || 0);
+  }
   return clamp(current / target, 0, 1);
 }
 
@@ -381,9 +385,14 @@ function checkDroughtWater(state, config, myths, mythId, trigger) {
   const seasonIndex = getSeasonIndex(state);
   const seasonWindow = Math.max(1, Number(trigger.seasonWindow || 1));
   const droughtCount = Math.max(1, Number(trigger.droughtCount || 1));
-  const isDrought = state.weather && state.weather.type === 'drought';
-  const droughtHits = updateSeasonWindow(counter, seasonIndex, seasonWindow, isDrought);
-  return counter.lowWaterTicks >= ticksRequired || droughtHits >= droughtCount;
+  const isDrought = Boolean(state.weather && state.weather.type === 'drought');
+  // Count drought spells (a spell starts when the weather turns to drought), not seasons touched by one: a spell
+  // lasts 180-260 ticks and a season 200, so one spell touched two seasons and fired the myth on its own (Q1).
+  if (!Array.isArray(counter.spells)) counter.spells = [];
+  if (isDrought && !counter.inDrought) counter.spells.push(seasonIndex);
+  counter.inDrought = isDrought;
+  counter.spells = counter.spells.filter((index) => seasonIndex - index < seasonWindow);
+  return counter.lowWaterTicks >= ticksRequired || counter.spells.length >= droughtCount;
 }
 
 // Update myths each tick (expire, trigger, activate).

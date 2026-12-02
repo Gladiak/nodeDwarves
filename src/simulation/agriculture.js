@@ -153,7 +153,9 @@ function onSeasonChange(state, settings, season) {
     const crop = field.crop;
     const fertilityAt = layers ? layers.fertility[layerIndex(layers, field.x, field.y)] : 1;
     if (season === 'spring') {
-      crop.resting = fertilityAt < settings.fallowBelow;
+      // The fertility layer is Float32 (0.45 is stored as 0.44999998): compare with a tolerance, or land that starts
+      // at the fallow line (steppe) rests every year and is never sown (Q1).
+      crop.resting = fertilityAt < settings.fallowBelow - 1e-6;
       if (crop.resting) stats.rested += 1;
       crop.stage = 'idle';
       crop.growth = 0;
@@ -223,15 +225,17 @@ function planFields(state, config, runtime, settings) {
   record.planned = record.planned.filter((site) => isBuildableCell(state, runtime, site.x, site.y));
   const need = state.production && state.production.needPerTick ? num(state.production.needPerTick.food) : 0;
   const yearNeed = need * yearTicksOf(config) * settings.coverage;
+  // Q1: fields resting in fallow yield nothing this year, so only the producing ones cover the need.
+  const producing = existing.filter((field) => !(field.crop && field.crop.resting));
   let mean = 0;
-  for (const field of existing) {
+  for (const field of producing) {
     const index = layerIndex(layers, field.x, field.y);
     mean += layers.fertility[index] * waterFactor(settings, layers.irrigation[index]);
   }
-  const expected = settings.harvestPerField * (existing.length ? mean / existing.length : 0.8);
+  const expected = settings.harvestPerField * (producing.length ? mean / producing.length : 0.8);
   if (expected <= 0) return;
   const desired = Math.ceil(yearNeed / expected);
-  let missing = desired - existing.length - record.planned.length;
+  let missing = desired - producing.length - record.planned.length;
   const reserved = new Set(record.planned.map((site) => `${site.x},${site.y}`));
   let added = 0;
   while (missing > 0 && added < settings.maxPerCheck) {

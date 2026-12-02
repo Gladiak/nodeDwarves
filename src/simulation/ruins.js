@@ -271,6 +271,7 @@ function buildExpeditionStartContext(state, config, ruinsConfig, rooms, action) 
     partySize,
     kitResource,
     repeatReadinessDepthCap,
+    resolveContestedFrontierDepth(state),
   );
   const dispatchGate = evaluateChampionDispatchGate(state, readinessGate);
   updateReadinessGateState(state, config, dispatchGate);
@@ -443,10 +444,12 @@ function evaluateExpeditionReadinessGate(
   partySize,
   kitResource,
   depthCap = null,
+  fightDepth = null,
 ) {
   const safeRoomIndex = Math.max(0, Math.floor(Number(roomIndex || 0)));
   const safePartySize = Math.max(1, Math.floor(Number(partySize || 1)));
-  const depth = resolveExpeditionDepth(safeRoomIndex, state && state.underrealm, depthCap);
+  // Q2: with a contested frontier the party fights that floor's champion, so it is judged against that floor.
+  const depth = fightDepth || resolveExpeditionDepth(safeRoomIndex, state && state.underrealm, depthCap);
   const defaultGate = {
     depth,
     roomIndex: safeRoomIndex,
@@ -972,6 +975,35 @@ function resolveExpeditionDepth(roomIndex, underrealm, depthCapRaw = null) {
   );
 }
 
+// The frontier floor whose Depth Champion still bars the way down (null when none): every expedition fights there
+// first (resolveChampionTargetDepth), so its readiness is judged there too (Q2).
+function resolveContestedFrontierDepth(state) {
+  const underrealm = state && state.underrealm;
+  const combat = underrealm && underrealm.combat;
+  if (!underrealm || !combat || combat.enabled === false) {
+    return null;
+  }
+  if (String(combat.progressionMode || 'champion_gate') !== 'champion_gate') {
+    return null;
+  }
+  const maxDepth = Math.max(1, Math.floor(Number(underrealm.maxDepth || 1)));
+  const frontierDepth = clamp(Math.floor(Number(underrealm.maxUnlockedDepth || 0)), 0, maxDepth);
+  if (frontierDepth < 1) {
+    return null;
+  }
+  const frontierFloor = resolveUnderrealmCombatFloor(combat, frontierDepth);
+  const frontierChampionRequired = Boolean(
+    frontierFloor
+    && frontierFloor.unlocked === true
+    && frontierFloor.unlock
+    && frontierFloor.unlock.required === true
+    && frontierFloor.champion
+    && frontierFloor.champion.enabled !== false
+    && frontierFloor.unlock.cleared !== true,
+  );
+  return frontierChampionRequired && frontierFloor.state === 'contested' ? frontierDepth : null;
+}
+
 // Pick the champion target depth, prioritizing the currently contested frontier floor.
 function resolveChampionTargetDepth(state, expedition = null, fallbackDepth = 1) {
   const underrealm = state && state.underrealm;
@@ -991,25 +1023,9 @@ function resolveChampionTargetDepth(state, expedition = null, fallbackDepth = 1)
   if (String(combat.progressionMode || 'champion_gate') !== 'champion_gate') {
     return safeFallbackDepth;
   }
-  const frontierDepth = clamp(
-    Math.floor(Number(underrealm.maxUnlockedDepth || 0)),
-    0,
-    maxDepth,
-  );
-  if (frontierDepth >= 1) {
-    const frontierFloor = resolveUnderrealmCombatFloor(combat, frontierDepth);
-    const frontierChampionRequired = Boolean(
-      frontierFloor
-      && frontierFloor.unlocked === true
-      && frontierFloor.unlock
-      && frontierFloor.unlock.required === true
-      && frontierFloor.champion
-      && frontierFloor.champion.enabled !== false
-      && frontierFloor.unlock.cleared !== true,
-    );
-    if (frontierChampionRequired && frontierFloor.state === 'contested') {
-      return frontierDepth;
-    }
+  const contestedDepth = resolveContestedFrontierDepth(state);
+  if (contestedDepth) {
+    return contestedDepth;
   }
   const expeditionDepth = expedition
     && expedition.readiness
@@ -2446,4 +2462,4 @@ function emitRuinsOperationalEvent(state, config, depthRaw, phase, message, valu
   });
 }
 
-module.exports = { updateRuins, recomputeBonuses };
+module.exports = { updateRuins, recomputeBonuses, resolveContestedFrontierDepth, evaluateExpeditionReadinessGate };

@@ -256,8 +256,11 @@ function signalRow(tick, signals, state, config, action = null) {
     Number((state.cycleStats && state.cycleStats.count) || 0), signals.peak, lever('growth'), lever('reserves')];
 }
 
-// Run one episode and return its sampled trajectory.
-function runEpisode(task, options) {
+// Run one episode and return its sampled trajectory. Optional in-process `hooks` (experiments/solidity_probe.js;
+// never sent to workers): `action(state, config, tick, action)` returns the action to step with (forced levers),
+// `after(state, config, tick, runtime)` reads the state after each tick, `stop(state, tick)` ends the episode early (the
+// first cycle end). Without hooks the episode is unchanged.
+function runEpisode(task, options, hooks = {}) {
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const { buildRuntime } = require(path.join(ROOT, 'src', 'runtime'));
   const { createInitialState } = require(path.join(ROOT, 'src', 'state'));
@@ -321,14 +324,16 @@ function runEpisode(task, options) {
     // Final avoidable deaths of cycles that ended since the last score step (an endgame transition replaces
     // the state and its death counters; E83).
     let endedCycleDeaths = 0;
+    let stoppedTick = null;
     for (let tick = 1; tick <= options.ticks; tick += 1) {
       if ((tick - 1) % stepTicks === 0) {
         action = policy ? selectAction(state, config, policy) : buildAction(task.player, config, actionRng);
       }
       watchStockpile(state, flows);
       // Eval actions carry `ticks` like ai_server step payloads; the standard game passes null.
-      const stepAction = task.scenario === 'standard' && task.player === 'default'
+      let stepAction = task.scenario === 'standard' && task.player === 'default'
         ? null : { ...(action || {}), ticks: stepTicks };
+      if (hooks.action) stepAction = hooks.action(state, config, tick, stepAction);
       const cycleBefore = state.cycleStats ? Number(state.cycleStats.count || 0) : 0;
       const causesBefore = state.deathsByCause || {};
       stepState(state, config, runtime, stepAction);
@@ -401,12 +406,14 @@ function runEpisode(task, options) {
         samples.push({ tick, pop, children, nodeRatio, sufficiency, books, modifiers, resources: window, labor: laborMix(state, config),
           deaths: { ...deaths }, births });
       }
+      if (hooks.after) hooks.after(state, config, tick, runtime);
       if (pop === 0) break;
+      if (hooks.stop && hooks.stop(state, tick)) { stoppedTick = tick; break; }
     }
     const scored = { score: reward.total / options.ticks,
       terms: Object.fromEntries(Object.entries(reward.terms).map(([k, v]) => [k, v / options.ticks])) };
     return { ...task, ticks: options.ticks, sampleEvery: options.sampleEvery, startPop, extinctionTick, targets, flows,
-      deaths, births, samples, reward: scored, progress,
+      deaths, births, samples, reward: scored, progress, ...(stoppedTick !== null ? { stoppedTick } : {}),
       narrative, ...(signalRows ? { signalFields: SIGNAL_FIELDS, signals: signalRows } : {}) };
   } finally {
     Math.random = previousRandom;
@@ -550,11 +557,11 @@ async function main() {
 }
 
 // Episode runner shared with scripts/scorecard.js (the single evaluator, STRATEGY.md T3).
-module.exports = { buildTasks, runPool, summarize, standardSize };
+module.exports = { buildTasks, runPool, summarize, standardSize, runEpisode };
 
 if (isMainThread) {
   if (require.main === module) main().catch((error) => { console.error(error); process.exit(1); });
-} else {
+} else if (require.main === module) {
   const episode = runEpisode(workerData.task, workerData.options);
   if (configTrace) configTrace.flush();
   parentPort.postMessage({ ...episode, summary: summarize(episode) });

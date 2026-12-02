@@ -120,12 +120,16 @@ registerTaskProvider({
     const settings = getOutpostSettings(config);
     const record = ensureOutpostState(state);
     const { site } = job.data;
-    record.planned = null;
-    if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) return;
+    if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) {
+      record.planned = null;
+      return;
+    }
+    // Q1: without the materials the plan stays, so the task comes back once they are in store.
     if (Object.keys(settings.hallCost).length) {
       if (!hasInputs(state.stockpile, settings.hallCost)) return;
       consumeInputs(state.stockpile, settings.hallCost);
     }
+    record.planned = null;
     state.structures.push(createStructure(state, config, 'outpost', site.x, site.y));
     foundVillage(state, config, site, settings.founders);
     record.stats.founded += 1;

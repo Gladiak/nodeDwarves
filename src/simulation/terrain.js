@@ -270,9 +270,14 @@ function pickTerrainResourceTarget(state, config, resourceId, anchor, options) {
     return null;
   }
   const ignoreCooldown = options && options.ignoreCooldown === true;
+  // Tiles another gather job already heads for (Q1): a tile serves one gatherer per cooldown.
+  const claimed = options && options.claimed instanceof Set && options.claimed.size ? options.claimed : null;
   const samples = [];
   const pushIfReady = (pos, type) => {
     if (!isSpawnableTile(state, pos.x, pos.y)) {
+      return;
+    }
+    if (claimed && claimed.has(`${pos.x},${pos.y}`)) {
       return;
     }
     if (!ignoreCooldown && isTerrainTileOnCooldown(state, pos.x, pos.y)) {

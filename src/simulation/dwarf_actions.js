@@ -33,6 +33,7 @@ const {
   hasInputs,
   consumeInputs,
   applyOutputs,
+  gatherClaims,
 } = require('./resources');
 const { getAlchemyMultiplier } = require('./alchemy');
 const { findHerdById } = require('./wildlife');
@@ -278,7 +279,9 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
           && (routing.whole_trip_protection === true || isRoadTravelCell(state, dwarf.x, dwarf.y))
           && dwarf.roadRoute && dwarf.roadRoute.targetKey === dwarf.pathTargetKey && dwarf.roadRoute.jobId === job.id
           ? dwarf : home || dwarf || null;
-        const newTarget = pickTerrainResourceTarget(state, config, job.resource, anchor, { ignoreCooldown });
+        const newTarget = pickTerrainResourceTarget(state, config, job.resource, anchor, {
+          ignoreCooldown, claimed: gatherClaims(state, job.resource, job.id).tiles,
+        });
         if (!newTarget) {
           removeJob(state, job.id);
           dwarf.job = null;

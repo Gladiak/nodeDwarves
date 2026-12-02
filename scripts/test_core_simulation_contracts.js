@@ -349,6 +349,288 @@ test('consumption bounds, preference, fractional reserves and empty stocks', (co
     - 0.8 * config.consumption.rawFoodRelief)) < 1e-12);
 });
 
+test('honest water capacity: labor-bounded, off keeps the old formula (P1b)', () => {
+  const { potentialWaterPerTick } = require('../src/simulation/demography');
+  const released = require('../src/config').loadConfig();
+  released.display.terrain.seed = 101;
+  const state = seeded(707, () => {
+    const fresh = createInitialState(released, runtime);
+    for (let tick = 0; tick < 200; tick += 1) stepState(fresh, released, runtime, null, { suppressEndgameReset: true });
+    return fresh;
+  });
+  const read = (patch) => {
+    const local = clone(released);
+    local.waterWorks.honestCapacity = { ...local.waterWorks.honestCapacity, ...patch };
+    state.demographyWater = null;
+    return potentialWaterPerTick(state, local);
+  };
+  const old = read({ enabled: false });
+  assert(Number.isFinite(old) && old > 0, 'old formula');
+  const quarter = read({ enabled: true, laborShare: 0.25 });
+  const half = read({ enabled: true, laborShare: 0.5 });
+  assert(quarter > 0 && half >= quarter, 'more labor never brings less water');
+  assert.equal(read({ enabled: true, laborShare: 0 }), 0, 'no labor, no water');
+  assert(read({ enabled: true, ticksPerStep: 3 }) <= quarter, 'longer trips never bring more water');
+  assert.equal(read({ enabled: false }), old, 'off: the old formula');
+});
+
+test('beer reserve: reserve beer only without water, comfort beer first, no brewing in winter (P1c)', (config, state) => {
+  const reserve = require('../src/simulation/beer_reserve');
+  config.workPlan = { ...(config.workPlan || {}), brewing: { reserve: { enabled: true, months: 2, comfortShare: 0.25, minWaterStoreRatio: 0.5, leanSeasons: ['winter'] } } };
+  config.consumption.fractionalPortions = true;
+  state.production = { ...(state.production || {}), needPerTick: { food: 1, water: 1 } };
+  const target = reserve.beerReserveTarget(state, config);
+  assert(Math.abs(target - 2 * (config.seasons.durationTicks * config.seasons.order.length / 12)
+    * config.consumption.waterRelief / config.consumption.beerRelief) < 1e-9, 'reserve in beer units');
+  const dwarf = state.dwarves[0];
+  const drink = (water, beer) => {
+    state.stockpile = { ...state.stockpile, water, beer };
+    dwarf.needs.thirst = 0.9;
+    population.consumeResources(dwarf, state, config);
+    return { water: state.stockpile.water, beer: state.stockpile.beer };
+  };
+  let after = drink(5, target * 0.5);
+  assert(after.water < 5 && after.beer === target * 0.5, 'within the reserve: water first');
+  after = drink(0, target * 0.5);
+  assert(after.beer < target * 0.5, 'no water: the reserve is drunk');
+  after = drink(5, target * 1.2);
+  assert(after.beer < target * 1.2 && after.water === 5, 'comfort beer first');
+  state.season = { ...(state.season || {}), name: 'winter' };
+  assert.equal(reserve.reserveWantsBrewing(state, config), false, 'no brewing in winter');
+  state.season = { ...state.season, name: 'summer' };
+  state.stockpile.beer = 0;
+  state.stockpile.water = 1e6;
+  assert.equal(reserve.reserveWantsBrewing(state, config), true, 'brewing in summer while the reserve is short');
+  state.stockpile.beer = target * 1.3;
+  assert.equal(reserve.reserveWantsBrewing(state, config), false, 'no brewing past the comfort share');
+  const res = require('../src/simulation/resources');
+  state.stockpile.food = 1e6;
+  state.stockpile.beer = target * 1.2;
+  assert.equal(res.shouldPauseBrewing(state, config), false, 'breweries run below the reserve plus comfort');
+  state.stockpile.beer = target * 1.25;
+  assert.equal(res.shouldPauseBrewing(state, config), true, 'breweries stop at the reserve plus comfort');
+  config.workPlan.brewing.reserve.enabled = false;
+  assert.equal(reserve.beerReserveEnabled(config), false, 'off: the old brewing rules');
+});
+
+test('well regen: the whole-unit floor, fractions kept for listed resources, per-resource scale (P1e)', (config, state) => {
+  const res = require('../src/simulation/resources');
+  const regen = (season, weather) => {
+    state.tick = 35;
+    state.season = { name: season, modifiers: config.seasons.modifiers[season] };
+    state.weather = { ...(state.weather || {}), type: weather };
+    state.nodes = [{ id: 'water', source: 'well', capacity: 32, remaining: 0 }, { id: 'stone', source: 'quarry', capacity: 10, remaining: 0 }];
+    res.regenerateNodes(state, config);
+    return state.nodes.map((node) => node.remaining);
+  };
+  config.resources.nodeRegen = { enabled: true, intervalTicks: 35, amount: 5, onlyDepleted: false };
+  assert.deepEqual(regen('winter', 'drought'), [0, 0], 'the floor drops a winter drought to nothing');
+  config.resources.nodeRegen.fractional = ['water'];
+  const [water, stone] = regen('winter', 'drought');
+  assert(Math.abs(water - 5 * 0.25 * 0.72) < 1e-9 && stone === 0, 'fractions kept for water only');
+  config.resources.nodeRegen.scale = { water: 1.4 };
+  assert(Math.abs(regen('winter', 'drought')[0] - 5 * 1.4 * 0.25 * 0.72) < 1e-9, 'water regen scaled');
+  assert.equal(regen('summer', 'clear')[1], 5, 'other resources unscaled');
+});
+
+test('triage: among dwarves at the capped need, the one closest to death drinks first (P1a)', (config, state) => {
+  const [first, second] = state.dwarves;
+  const setup = () => {
+    state.stockpile = { meal: 0, food: 0, provisions: 0, beer: 0, water: 0.2 };
+    for (const dwarf of state.dwarves) { dwarf.needs.thirst = 0; dwarf.needs.hunger = 0; dwarf.starvationTicks = 0; }
+    first.needs.thirst = 1; first.starvationTicks = 10;
+    second.needs.thirst = 1; second.starvationTicks = 50;
+  };
+  config.consumption.fractionalPortions = true;
+  setup();
+  population.consumeByNeed(state, config);
+  assert(first.needs.thirst < 1 && second.needs.thirst === 1, 'triage off: ties at the cap keep the line order');
+  config.consumption.triage = true;
+  setup();
+  population.consumeByNeed(state, config);
+  assert(second.needs.thirst < 1 && first.needs.thirst === 1, 'triage: the dwarf longest in danger drinks first');
+  setup();
+  first.needs.thirst = 0.95; first.starvationTicks = 0; second.needs.thirst = 0.5; second.starvationTicks = 0;
+  population.consumeByNeed(state, config);
+  assert(first.needs.thirst < 0.95, 'triage: a dwarf just in danger still comes before a merely thirsty one');
+});
+
+test('solid base: homes stay put, couples share a house, dead partners let go, food in store counts provisions (Q1)', (config, state) => {
+  // Homes: a dwarf keeps a standing house with a bed; a couple shares one house; dead partners are released.
+  const houses = [0, 1, 2].map((i) => ({ id: `qh${i}`, type: 'house', x: 2 + i * 3, y: 2, capacity: 2 }));
+  state.structures = (state.structures || []).filter((s) => s.type !== 'house').concat(houses);
+  const [a, b, c, d] = state.dwarves;
+  for (const dwarf of state.dwarves) { dwarf.homeId = null; dwarf.partnerId = null; }
+  state.dwarves = [a, b, c, d];
+  a.homeId = 'qh2';
+  population.assignHousing(state, config);
+  assert.equal(a.homeId, 'qh2', 'a dwarf keeps a standing home with a bed');
+  const homes = state.dwarves.map((dwarf) => dwarf.homeId);
+  population.assignHousing(state, config);
+  assert.deepEqual(state.dwarves.map((dwarf) => dwarf.homeId), homes, 'homes are stable from tick to tick');
+  b.partnerId = c.id;
+  c.partnerId = b.id;
+  population.assignHousing(state, config);
+  assert(b.homeId && b.homeId === c.homeId, 'partners live in one house');
+  state.dwarves = [a, b, d];
+  population.updateRelationships(state, config);
+  assert.equal(b.partnerId, null, 'a dead partner no longer binds the survivor');
+  // Shortages: provisions are food in store.
+  state.stockpile.food = 0;
+  state.stockpile.provisions = 0;
+  const targets = { food: 100 };
+  const short = computeShortages(state, targets, { food: 1 }, config).find((s) => s.resource === 'food');
+  state.stockpile.provisions = 1e6;
+  assert(short && !computeShortages(state, targets, { food: 1 }, config).some((s) => s.resource === 'food'),
+    'provisions in store close a food shortage');
+});
+
+test('solid base: gather claims spread trips over nodes, raids strike with the beasts still alive (Q1)', (config, state) => {
+  // Claims: a node with one trip left is not chosen by a second dwarf while the first is on the way.
+  const perTrip = Number(config.jobs.gatherYield.water || 1);
+  state.nodes = [
+    { id: 'water', nodeId: 'qw1', x: 5, y: 5, capacity: 30, remaining: perTrip },
+    { id: 'water', nodeId: 'qw2', x: 9, y: 9, capacity: 30, remaining: 30 },
+  ];
+  state.jobs = [];
+  const [first, second] = state.dwarves;
+  first.homeId = null; second.homeId = null;
+  first.x = 5; first.y = 5; second.x = 5; second.y = 5;
+  const jobA = resources.createGatherJob('water', state, config, first);
+  assert.equal(jobA.nodeId, 'qw1', 'the nearest node first');
+  state.jobs.push(jobA);
+  assert.equal(resources.gatherClaims(state, 'water').nodes.get('qw1'), 1);
+  const jobB = resources.createGatherJob('water', state, config, second);
+  assert.equal(jobB.nodeId, 'qw2', 'a claimed node with one trip left sends the next dwarf elsewhere');
+  // Raids: with every beast shot down nobody dies and nothing is stolen.
+  const raid = (beasts) => {
+    const s = clone(state);
+    for (const dwarf of s.dwarves) dwarf.homeId = null;
+    s.stockpile.food = 500;
+    s.raid = { active: true, ticksRemaining: 1, duration: 1, spawned: 3, beasts };
+    const before = s.dwarves.length;
+    seeded(7, () => updateRaidTick(s, config, runtime));
+    return { deaths: before - s.dwarves.length, food: s.stockpile.food };
+  };
+  const cleared = raid([]);
+  assert.equal(cleared.deaths, 0, 'no deaths once the towers killed every beast');
+  assert.equal(cleared.food, 500, 'no loot once the towers killed every beast');
+  const full = raid([{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }]);
+  assert(full.deaths >= 1, 'a raid at full strength still kills');
+});
+
+test('advance path: readiness judged where the party fights, delvers shared by the open depths, rare-mineral shifts (Q2)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const ruins = require('../src/simulation/ruins');
+  // A contested frontier floor is where every expedition fights first, so its readiness is judged there.
+  const floor = (depth, min, rec) => ({ depth, unlocked: true, state: 'contested', minArmoryLevel: 1,
+    readiness: { minScore: min, recommendedScore: rec }, champion: { enabled: true, stats: {} },
+    unlock: { required: true, cleared: false }, encounter: {} });
+  const state = { tick: 0, stockpile: { expedition_kit: 25, weapon_tier_1: 18, armor_tier_1: 18 },
+    structures: [{ type: 'armory', level: 1 }], dwarves: [],
+    underrealm: { maxDepth: 10, maxUnlockedDepth: 1, combat: { enabled: true, progressionMode: 'champion_gate',
+      readiness: {}, floorsByDepth: { 1: floor(1, 16, 24), 2: floor(2, 31, 43) } } } };
+  assert.equal(ruins.resolveContestedFrontierDepth(state), 1);
+  const fight = ruins.evaluateExpeditionReadinessGate(state, local, 1, 4, 'expedition_kit', null, ruins.resolveContestedFrontierDepth(state));
+  const room = ruins.evaluateExpeditionReadinessGate(state, local, 1, 4, 'expedition_kit', null, null);
+  assert.equal(fight.depth, 1, 'the second room fights the depth-1 champion');
+  assert.equal(room.depth, 2, 'without a contested frontier the room depth stands');
+  assert(fight.status !== 'blocked' && room.status === 'blocked', 'a party ready for the frontier champion is not blocked by the next depth');
+  state.underrealm.combat.floorsByDepth[1].unlock.cleared = true;
+  assert.equal(ruins.resolveContestedFrontierDepth(state), null, 'a cleared frontier no longer pins the gate');
+  // Crew: the open depths share the delvers (castes), so the frontier gets miners too.
+  const { updateCrewAssignments } = require('../src/simulation/underrealm');
+  const dwarves = Array.from({ length: 60 }, (_, i) => ({ id: `d${String(i).padStart(2, '0')}`, ageTicks: 1e5, lifeStage: 'adult',
+    caste: i < 10 ? 'delvers' : 'providers', needs: {} }));
+  const deep = { tick: 0, dwarves, structures: [], stockpile: {},
+    underrealm: { enabled: true, maxUnlockedDepth: 2, discovery: { enabled: true, found: true },
+      crew: { enabled: true, maxUnderrealmRatio: 0.6, depthWeightGrowth: 0.18, roles: {} }, combat: {} } };
+  updateCrewAssignments(deep, local, null);
+  const byDepth = deep.underrealm.crew.assignedByDepth;
+  assert(Number(byDepth['1'] || 0) > 0 && Number(byDepth['2'] || 0) > 0, `both depths staffed: ${JSON.stringify(byDepth)}`);
+  assert(dwarves.every((d) => !d.underrealmDuty || d.caste === 'delvers'), 'only delvers go below ground');
+  // Rare minerals: only mines at a rare-drop level, only while the ruins or artifacts are unfinished.
+  const plan = require('../src/simulation/work_plan');
+  const minLevel = plan.rareDropMinLevel(local);
+  assert(Number.isFinite(minLevel) && minLevel > 1, 'a rare-drop mine level exists');
+  const pool = Object.keys(local.ruins.artifacts.pool);
+  const ruinsState = { ruins: { roomsCleared: local.ruins.rooms.length, artifactsFound: Object.fromEntries(pool.map((id) => [id, 1])) } };
+  assert.equal(plan.advanceNeedsRareMinerals(ruinsState, local), false, 'everything found: no rare-mineral shifts');
+  delete ruinsState.ruins.artifactsFound[pool[0]];
+  assert.equal(plan.advanceNeedsRareMinerals(ruinsState, local), true, 'an artifact missing: the advance still needs minerals');
+  const J = require('../src/simulation/jobs');
+  const mineState = { jobs: [], jobCounter: 0, structures: [{ id: 'm1', type: 'mine', x: 1, y: 1, level: minLevel - 1 }, { id: 'm2', type: 'mine', x: 3, y: 1, level: minLevel }] };
+  const idle = [{ id: 'b1', role: 'builder' }, { id: 'b2', role: 'builder' }];
+  J.assignMineJobs(mineState, local, idle, { enabled: false }, false, { minLevel });
+  assert(mineState.jobs.length >= 1 && mineState.jobs.every((job) => job.structureId === 'm2'), 'only the rare-drop mine is staffed');
+});
+
+test('solid base: every caste answers the levy, scholars only while something is left to learn, wells wait for materials (Q1)', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const state = seeded(2727, () => createInitialState(local, runtime));
+  const castes = require('../src/simulation/castes');
+  // Delvers help with provider work under the levy (and only then).
+  const delver = { ...state.dwarves[0], caste: 'delvers' };
+  const sow = { provider: 'farm', data: { action: 'sow' } };
+  state.production = { needPerTick: { food: 1, water: 1 }, sufficiency: { food: 1, water: 1 } };
+  state.stockpile.food = 1e6; state.stockpile.provisions = 0; state.stockpile.water = 1e6;
+  assert.equal(castes.taskEligibility(state, local)(delver, sow), false, 'no levy: provider work stays with providers');
+  state.stockpile.food = 0;
+  assert.equal(castes.levyActive(state, local), true);
+  assert.equal(castes.taskEligibility(state, local)(delver, sow), true, 'under the levy delvers help too');
+  // Scholars: none under the levy, none once every technique is known, never the dwarves away.
+  const { updateKnowledge, getKnowledgeSettings } = require('../src/simulation/knowledge');
+  const adults = () => state.dwarves.filter((dwarf) => dwarf.scholar).length;
+  state.levers = { values: {}, settings: { 'knowledge.research': 0.5 }, openGroups: [] };
+  for (const dwarf of state.dwarves) dwarf.ageTicks = 1e5;
+  updateKnowledge(state, local);
+  assert.equal(adults(), 0, 'no scholars under the levy');
+  state.stockpile.food = 1e6;
+  state.dwarves.forEach((dwarf, i) => { dwarf.expedition = i % 2 === 0 ? { id: 'x' } : null; });
+  updateKnowledge(state, local);
+  assert(adults() > 0 && state.dwarves.every((dwarf) => !dwarf.scholar || !dwarf.expedition), 'scholars study at home');
+  state.knowledge.unlocked = Object.fromEntries(Object.keys(getKnowledgeSettings(local).techniques).map((name) => [name, 1]));
+  updateKnowledge(state, local);
+  assert.equal(adults(), 0, 'nothing left to learn: everybody works');
+  // Wells: finished work without the materials keeps the plan, so the task comes back.
+  const waterWorks = require('../src/simulation/water_works');
+  const settings = waterWorks.getWaterWorksSettings(local);
+  if (Object.keys(settings.buildCost).length) {
+    const site = { x: 4, y: 4 };
+    state.waterWorks = { planned: { ...site }, stats: { dug: 0 } };
+    for (const key of Object.keys(settings.buildCost)) state.stockpile[key] = 0;
+    const { processTaskJob } = require('../src/simulation/v2_tasks');
+    const job = { type: 'task', task: 'water', target: site, data: { action: 'build', site }, workRemaining: 0 };
+    const worker = { ...state.dwarves[1], x: 4, y: 4, job, expedition: null };
+    job.dwarfId = worker.id;
+    state.jobs = [job];
+    processTaskJob(worker, state, local, runtime);
+    assert.deepEqual(state.waterWorks.planned, site, 'the well stays planned until the materials are in store');
+  }
+});
+
+test('fair order: a short store goes to the neediest, off keeps the line order', (config, state) => {
+  const [first, second, third] = state.dwarves;
+  const setup = () => {
+    state.stockpile = { meal: 0, food: 0.2, provisions: 0, beer: 0, water: 0.2 };
+    first.needs.thirst = 0.3; second.needs.thirst = 0.95; third.needs.thirst = 0.95;
+    first.needs.hunger = 0.4; second.needs.hunger = 0.9; third.needs.hunger = 0.4;
+    for (const dwarf of state.dwarves.slice(3)) { dwarf.needs.thirst = 0; dwarf.needs.hunger = 0; }
+  };
+  setup();
+  for (const dwarf of state.dwarves) population.consumeResources(dwarf, state, config);
+  assert(first.needs.thirst < 0.3 && second.needs.thirst === 0.95, 'line order: the first drinks the short store');
+  setup();
+  population.consumeByNeed(state, config);
+  assert.equal(first.needs.thirst, 0.3, 'fair order: the least thirsty waits');
+  assert(second.needs.thirst < 0.95, 'fair order: the thirstiest drinks first');
+  assert.equal(third.needs.thirst, 0.95, 'fair order: ties keep the line order');
+  assert(second.needs.hunger < 0.9 && first.needs.hunger === 0.4, 'fair order: the hungriest eats first');
+  assert(Object.values(state.stockpile).every((value) => value >= 0));
+});
+
 test('lever heads map u to low/default/high, reach their read sites and open venture groups', (config, state) => {
   config.ai.levers.enabled = true;
   const ids = levers.getLeverActionIds(config);
@@ -733,7 +1015,10 @@ test('production ledger balances its books and never changes the game (G0)', (co
   assert.equal(ledger.totals.produced.food.other, undefined, 'every food inflow has a named source');
   assert(ledger.totals.used.food.eating > 0 && ledger.totals.used.water.eating > 0);
   const pop = on.state.dwarves.length;
-  const pace = on.state.modifierLedger.needDecay.colony.bounded;
+  // Q1: the need pace is the window average of season x colony factors x per-need weather.
+  const pace = ledger.ema.pace.food / ledger.ema.weight;
+  const record = on.state.modifierLedger.needDecay.colony;
+  assert(pace >= record.bounded * 0.9 && pace <= record.bounded * 1.4, `averaged pace ${pace} near the colony pace`);
   assert(Math.abs(ledger.needPerTick.food - pop * config.needs.decayPerTick.hunger * pace
     / Math.min(config.consumption.rawFoodRelief, config.consumption.hungerThreshold)) < 1e-12);
   const summary = getProductionSummary(on.state);
@@ -948,13 +1233,17 @@ test('hunting: routes cross the map, herds migrate on them, lodges hunt within t
   const run = () => seeded(1212, () => {
     const state = createInitialState(local, runtime);
     let offRoute = 0;
+    let bonusMax = 1;
     for (let tick = 0; tick < 3200; tick += 1) {
       stepState(state, local, runtime, null, { suppressEndgameReset: true });
+      bonusMax = Math.max(bonusMax, resources.getFoodWorkMultiplier(state, local));
       const byId = new Map(state.hunting.routes.map((r) => [r.id, r]));
       for (const herd of state.wildlife.herds) {
         const route = byId.get(herd.routeId);
         if (!route || !route.path.some((t) => t.x === herd.x && t.y === herd.y)) offRoute += 1;
-        assert(herd.taken <= herd.initial * local.hunting.intensity + local.hunting.yieldMax, 'hunting stays within the intensity share');
+        // A hunt starts only below the share and takes at most one hunt's yield, colony bonuses included.
+        const oneHunt = Math.round(local.hunting.yieldMax * bonusMax);
+        assert(herd.taken <= herd.initial * local.hunting.intensity + oneHunt, 'hunting stays within the intensity share');
       }
     }
     return { state, offRoute };

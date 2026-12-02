@@ -7,6 +7,7 @@ const { clamp } = require('../utils');
 const { getSeasonModifier } = require('./season');
 const { hasInputs, consumeInputs, getStockpileRatio } = require('./resources');
 const { getMythMultiplier } = require('./myths');
+const beerReserve = require('./beer_reserve');
 const { getClanConfig, pickClanId } = require('../clans');
 const { createDwarfWarriorState } = require('./warriors');
 const { createDwarfSocialState } = require('./social_drama');
@@ -176,90 +177,74 @@ function getClanBondGain(dwarf, partner, baseGain, relationships) {
   return baseGain * (1 + bonus);
 }
 
-// Assign housing to dwarves based on available beds and partnerships.
+// Assign housing to dwarves based on available beds and partnerships (Q1: stable homes). A dwarf keeps the home
+// it has while that house stands and has the bed; only the homeless are placed. Homes used to be rebuilt from
+// scratch every tick in list order, so one birth or death moved dozens of dwarves between villages (their gather
+// trips start from home) and every couple was listed twice and took four beds, leaving dwarves homeless in winter.
 function assignHousing(state, config) {
   const housingConfig = (config.population && config.population.housing) || {};
   if (housingConfig.enabled === false) {
     return;
   }
   const houses = (state.structures || []).filter((structure) => structure.type === 'house');
-  if (houses.length === 0) {
-    for (const dwarf of state.dwarves) {
+  const slots = new Map(houses.map((house) => [house.id, { house, remaining: Math.max(0, Number(house.capacity || 0)) }]));
+  // 1. Keep the homes that still stand and still have the bed (list order decides who keeps an overfull house).
+  for (const dwarf of state.dwarves) {
+    const slot = dwarf.homeId ? slots.get(dwarf.homeId) : null;
+    if (slot && slot.remaining > 0) {
+      slot.remaining -= 1;
+    } else {
       dwarf.homeId = null;
     }
+  }
+  if (slots.size === 0) {
     return;
   }
-
-  const houseSlots = houses
-    .map((house) => ({
-      house,
-      remaining: Math.max(0, Number(house.capacity || 0)),
-    }))
-    .filter((slot) => slot.remaining > 0)
-    .sort((a, b) => b.remaining - a.remaining);
-  if (houseSlots.length === 0) {
-    for (const dwarf of state.dwarves) {
-      dwarf.homeId = null;
+  // Free slots, most room first; ties by house order (deterministic).
+  const order = houses.map((house) => slots.get(house.id));
+  const roomiest = (need) => {
+    let best = null;
+    for (const slot of order) {
+      if (slot.remaining >= need && (!best || slot.remaining > best.remaining)) best = slot;
     }
-    return;
-  }
-
-  for (const dwarf of state.dwarves) {
-    dwarf.homeId = null;
-  }
-
-  // Note: `assigned` only fills while housing, so every couple is listed from both partners'
-  // side; kept as is (changing it would change the game).
-  const couples = [];
-  const assigned = new Set();
-  const byId = indexDwarvesById(state.dwarves);
-  for (const dwarf of state.dwarves) {
-    if (!dwarf.partnerId || assigned.has(dwarf.id) || assigned.has(dwarf.partnerId)) {
-      continue;
-    }
-    const partner = byId.get(dwarf.partnerId);
-    if (!partner) {
-      continue;
-    }
-    couples.push([dwarf, partner]);
-  }
-
-  const adult = new Map(state.dwarves.map((dwarf) => [dwarf, Number(isAdult(dwarf, config))]));
-  couples.sort((a, b) => (adult.get(b[0]) + adult.get(b[1])) - (adult.get(a[0]) + adult.get(a[1])));
-
-  // Slots only lose capacity, so the first slot with room for k never moves backwards: a forward
-  // cursor returns exactly what `houseSlots.find(entry => entry.remaining >= k)` would.
-  let pairCursor = 0;
-  for (const [dwarf, partner] of couples) {
-    while (pairCursor < houseSlots.length && houseSlots[pairCursor].remaining < 2) {
-      pairCursor += 1;
-    }
-    const slot = houseSlots[pairCursor];
-    if (!slot) {
-      continue;
-    }
-    dwarf.homeId = slot.house.id;
-    partner.homeId = slot.house.id;
-    slot.remaining -= 2;
-    assigned.add(dwarf.id);
-    assigned.add(partner.id);
-  }
-
-  const unassigned = state.dwarves
-    .filter((dwarf) => !dwarf.homeId)
-    .sort((a, b) => adult.get(b) - adult.get(a));
-
-  let singleCursor = 0;
-  for (const dwarf of unassigned) {
-    while (singleCursor < houseSlots.length && houseSlots[singleCursor].remaining < 1) {
-      singleCursor += 1;
-    }
-    const slot = houseSlots[singleCursor];
-    if (!slot) {
-      break;
-    }
+    return best;
+  };
+  const move = (dwarf, slot) => {
+    if (dwarf.homeId && slots.has(dwarf.homeId)) slots.get(dwarf.homeId).remaining += 1;
     dwarf.homeId = slot.house.id;
     slot.remaining -= 1;
+  };
+  // 2. Couples live together: join the partner's house when it has a bed, else move both to a house with two.
+  const byId = indexDwarvesById(state.dwarves);
+  const adult = new Map(state.dwarves.map((dwarf) => [dwarf, Number(isAdult(dwarf, config))]));
+  const couples = [];
+  for (const dwarf of state.dwarves) {
+    const partner = dwarf.partnerId ? byId.get(dwarf.partnerId) : null;
+    if (partner && partner.partnerId === dwarf.id && dwarf.id < partner.id) couples.push([dwarf, partner]);
+  }
+  couples.sort((a, b) => (adult.get(b[0]) + adult.get(b[1])) - (adult.get(a[0]) + adult.get(a[1])));
+  for (const [dwarf, partner] of couples) {
+    if (dwarf.homeId && dwarf.homeId === partner.homeId) continue;
+    const dwarfSlot = dwarf.homeId ? slots.get(dwarf.homeId) : null;
+    const partnerSlot = partner.homeId ? slots.get(partner.homeId) : null;
+    if (partnerSlot && partnerSlot.remaining > 0) {
+      move(dwarf, partnerSlot);
+    } else if (dwarfSlot && dwarfSlot.remaining > 0) {
+      move(partner, dwarfSlot);
+    } else {
+      const slot = roomiest(2);
+      if (slot) {
+        move(dwarf, slot);
+        move(partner, slot);
+      }
+    }
+  }
+  // 3. The homeless, adults first, into the roomiest house.
+  const homeless = state.dwarves.filter((dwarf) => !dwarf.homeId).sort((a, b) => adult.get(b) - adult.get(a));
+  for (const dwarf of homeless) {
+    const slot = roomiest(1);
+    if (!slot) break;
+    move(dwarf, slot);
   }
 }
 
@@ -506,9 +491,6 @@ function handleDeaths(state, config) {
       dwarf.bondTargetId = null;
       dwarf.bondScore = 0;
     }
-    if (dwarf.pregnancy && deadIds.has(dwarf.pregnancy.partnerId)) {
-      dwarf.pregnancy = null;
-    }
   }
 
   for (const record of deathRecords) {
@@ -517,7 +499,25 @@ function handleDeaths(state, config) {
 }
 
 // Update relationship bonds and partnerships for idle dwarves.
+// Clear partner and bond links to dwarves no longer alive (Q1): only starvation and old age went through
+// handleDeaths, so a widow of a raid, disease, hunt, ruins, Underrealm or warrior death kept a dead partner and
+// could never pair again. A pregnancy keeps its child whatever the father died of (births find no partner fine).
+function clearDeadPartnerLinks(state) {
+  const alive = new Set(state.dwarves.map((dwarf) => dwarf.id));
+  for (const dwarf of state.dwarves) {
+    if (dwarf.partnerId && !alive.has(dwarf.partnerId)) {
+      dwarf.partnerId = null;
+      dwarf.bondTargetId = null;
+      dwarf.bondScore = 0;
+    } else if (dwarf.bondTargetId && !alive.has(dwarf.bondTargetId)) {
+      dwarf.bondTargetId = null;
+      dwarf.bondScore = 0;
+    }
+  }
+}
+
 function updateRelationships(state, config) {
+  clearDeadPartnerLinks(state);
   const relationships = (config.population && config.population.relationships) || {};
   const baseInteractions = Math.max(0, Number(relationships.interactionsPerTick ?? 2));
   const minInteractions = Math.max(0, Number(relationships.minInteractionsPerTick ?? 0));
@@ -1085,6 +1085,10 @@ function averageValue(dwarves, selector) {
   return total / dwarves.length;
 }
 
+const BOTH_PARTS = Object.freeze({ food: true, drink: true });
+const FOOD_ONLY = Object.freeze({ food: true, drink: false });
+const DRINK_ONLY = Object.freeze({ food: false, drink: true });
+
 // Remove only the available portion within the remaining consumption budget.
 function consumePortion(stockpile, resource, remainingUnits, wanted = 1) {
   const portion = Math.min(1, remainingUnits, wanted, Math.max(0, Number(stockpile[resource] || 0)));
@@ -1092,8 +1096,9 @@ function consumePortion(stockpile, resource, remainingUnits, wanted = 1) {
   return portion;
 }
 
-// Consume food and drink with relief proportional to the available units.
-function consumeResources(dwarf, state, config) {
+// Consume food and drink with relief proportional to the available units. `parts` lets the fair order
+// (`consumption.fairOrder`) run eating and drinking as two passes; both run by default.
+function consumeResources(dwarf, state, config, parts = BOTH_PARTS) {
   const stockpile = state && state.stockpile ? state.stockpile : null;
   const consumption = config && config.consumption ? config.consumption : {};
   if (!stockpile) {
@@ -1121,7 +1126,9 @@ function consumeResources(dwarf, state, config) {
   const fractional = consumption.fractionalPortions === true;
   const want = (need, target, relief) => (fractional ? Math.max(0, (need - target) / Math.max(1e-6, relief)) : 1);
   const population = Array.isArray(state && state.dwarves) ? state.dwarves.length : 0;
-  const beerReserveTarget = beerReserveBase + beerReservePerCapita * population;
+  // Beer as the drink reserve (P1c): only the comfort beer above the reserve is drunk before water.
+  const reserveOn = beerReserve.beerReserveEnabled(config);
+  const beerReserveTarget = reserveOn ? beerReserve.beerReserveTarget(state, config) : beerReserveBase + beerReservePerCapita * population;
   let moraleBoost = Number(dwarf.state.moraleBoostBeer);
   if (!Number.isFinite(moraleBoost)) {
     moraleBoost = 0;
@@ -1129,7 +1136,7 @@ function consumeResources(dwarf, state, config) {
   moraleBoost = Math.max(0, moraleBoost - beerMoraleDecay);
 
   let hunger = Number(dwarf.needs.hunger || 0);
-  if (hunger >= hungerThreshold) {
+  if (parts.food && hunger >= hungerThreshold) {
     let units = 0;
     while (units < maxUnitsPerTick && hunger > hungerTarget) {
       let portion = 0;
@@ -1154,6 +1161,7 @@ function consumeResources(dwarf, state, config) {
     }
   }
 
+  if (!parts.drink) return;
   let thirst = Number(dwarf.needs.thirst || 0);
   if (thirst >= thirstThreshold) {
     let units = 0;
@@ -1162,7 +1170,9 @@ function consumeResources(dwarf, state, config) {
       const beerRatio = beerReserveTarget > 0
         ? Number(stockpile.beer || 0) / beerReserveTarget
         : 1;
-      const preferBeer = beerMinReserveRatio <= 0 || beerRatio >= beerMinReserveRatio;
+      const preferBeer = reserveOn
+        ? Number(stockpile.beer || 0) > beerReserveTarget
+        : beerMinReserveRatio <= 0 || beerRatio >= beerMinReserveRatio;
       if (preferBeer && Number(stockpile.beer || 0) > 0) {
         portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units, want(thirst, thirstTarget, beerRelief));
         thirst = clamp(thirst - beerRelief * portion, 0, 1);
@@ -1190,6 +1200,28 @@ function consumeResources(dwarf, state, config) {
   }
 
   dwarf.state.moraleBoostBeer = moraleBoost;
+}
+
+// Fair order (`consumption.fairOrder`, P0): once every need has decayed, the hungriest eat first and then the
+// thirstiest drink first, so a short store is shared instead of always failing the end of the line. Ties keep
+// the dwarves' order; no RNG.
+function consumeByNeed(state, config) {
+  // Triage (`consumption.triage`, P1a): needs are capped at 1, so the dwarves longest in danger all tie at the
+  // cap; among dwarves at or above the death threshold, the one closest to death (most ticks in danger) goes first.
+  const triage = config.consumption && config.consumption.triage === true;
+  const death = (config.population && config.population.death) || {};
+  const threshold = Number(death.starvationThreshold ?? 0.9);
+  const danger = (value, dwarf) => (triage && value >= threshold ? Number(dwarf.starvationTicks || 0) + 1 : 0);
+  const byNeed = (need) => state.dwarves
+    .map((dwarf, index) => {
+      const value = Number(dwarf.needs[need] || 0);
+      return { dwarf, index, value, danger: danger(value, dwarf) };
+    })
+    .sort((a, b) => b.danger - a.danger || b.value - a.value || a.index - b.index)
+    .map((entry) => entry.dwarf);
+  for (const dwarf of byNeed('hunger')) consumeResources(dwarf, state, config, FOOD_ONLY);
+  for (const dwarf of byNeed('thirst')) consumeResources(dwarf, state, config, DRINK_ONLY);
+  for (const dwarf of state.dwarves) updateDerivedState(dwarf);
 }
 
 // Update derived mood metrics from current needs.
@@ -1234,6 +1266,7 @@ module.exports = {
   getLifespanScale,
   applyNeedDecay,
   consumeResources,
+  consumeByNeed,
   updateDerivedState,
   handleDeaths,
   updateRelationships,

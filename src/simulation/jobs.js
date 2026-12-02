@@ -1428,7 +1428,7 @@ function assignArmoryJobs(state, config, idleDwarves, roleConfig, emergency) {
 }
 
 // Assign mining jobs to keep miners stationed at mines.
-function assignMineJobs(state, config, idleDwarves, roleConfig, emergency) {
+function assignMineJobs(state, config, idleDwarves, roleConfig, emergency, options = {}) {
   const mineConfig = (config.structures && config.structures.mine) || {};
   if (mineConfig.pauseOnEmergency !== false && emergency) {
     return;
@@ -1440,8 +1440,10 @@ function assignMineJobs(state, config, idleDwarves, roleConfig, emergency) {
   if (minersPerMine <= 0) {
     return;
   }
+  // Q2: rare-mineral shifts staff only the mines deep enough for rare drops (`options.minLevel`).
+  const minLevel = Number(options.minLevel || 0);
   const mines = (state.structures || []).filter(
-    (structure) => structure.type === "mine",
+    (structure) => structure.type === "mine" && Number(structure.level || 1) >= minLevel,
   );
   if (mines.length === 0) {
     return;
@@ -1820,7 +1822,9 @@ function computeShortages(state, targets, weights, config, options = {}) {
       continue;
     }
 
-    const current = Number(stockpile[resource] || 0);
+    // Provisions are food in store for every stock rule (E69); the shortage counted fresh food only (Q1), so the
+    // colony foraged to hold a fresh stock that rots faster than small colonies eat, taking labour from water.
+    const current = Number(stockpile[resource] || 0) + (resource === 'food' ? Number(stockpile.provisions || 0) : 0);
     const triggerRatio = getGatherTriggerRatio(config, resource, state);
     const effectiveTarget = target * triggerRatio;
     const missing = effectiveTarget - current;

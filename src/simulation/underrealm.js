@@ -1507,14 +1507,16 @@ function updateCrewAssignments(state, config, action = null) {
   const maxUnderrealmRatio = clamp(getLeverSetting(state, 'underrealm.crew.max_underrealm_ratio', Number(crew.maxUnderrealmRatio ?? 0.6)), 0, 1);
   const reserveCount = Math.floor(adults.length * surfaceReserveRatio);
   const deepLimit = Math.floor(adults.length * maxUnderrealmRatio);
-  const assignable = Math.max(0, Math.min(adults.length - reserveCount, deepLimit));
+  // Game v2 castes (V9): only delvers go below ground.
+  const pool = config && config.castes && config.castes.enabled === true ? adults.filter((dwarf) => dwarf.caste === 'delvers') : adults.slice();
+  // Q2: the depths share the dwarves who can actually go down. Sized on every adult, the first depth took the whole
+  // delver caste and an opened frontier never got a miner, so its survey and every later depth stood still.
+  const assignable = Math.max(0, Math.min(adults.length - reserveCount, deepLimit, pool.length));
   const perDepthCounts = splitCrewAcrossDepths(
     assignable,
     maxDepth,
     Number(governorDecision.depthWeightGrowth ?? crew.depthWeightGrowth ?? 0.18),
   );
-  // Game v2 castes (V9): only delvers go below ground.
-  const pool = config && config.castes && config.castes.enabled === true ? adults.filter((dwarf) => dwarf.caste === 'delvers') : adults.slice();
   const membersByDepth = {};
   const rolesByDepth = {};
   const assignedByDepth = {};
@@ -3546,4 +3548,4 @@ function emitUnderrealmMilestone(
   });
 }
 
-module.exports = { updateUnderrealm, regenLayerNodes, getUnderrealmEconomyConfig };
+module.exports = { updateUnderrealm, regenLayerNodes, getUnderrealmEconomyConfig, updateCrewAssignments };

@@ -71,9 +71,15 @@ function updateKnowledge(state, config) {
   if (!settings.enabled) return;
   const record = ensureKnowledgeState(state);
   const adultAge = num(config.population && config.population.aging && config.population.aging.adultAge, 150);
-  const adults = state.dwarves.filter((dwarf) => num(dwarf.ageTicks) >= adultAge && !dwarf.sick);
+  // Q1: dwarves away (expeditions, Underrealm duty) cannot study at home; with every technique known, or
+  // under the food levy (every caste helps), nobody sits out work as a scholar.
+  const away = (dwarf) => dwarf.expedition
+    || (dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false && num(dwarf.underrealmDuty.depth) > 0);
+  const adults = state.dwarves.filter((dwarf) => num(dwarf.ageTicks) >= adultAge && !dwarf.sick && !away(dwarf));
   const share = Math.min(1, Math.max(0, getLeverSetting(state, 'knowledge.research', settings.research)));
-  const wanted = Math.floor(adults.length * share);
+  const anyLocked = Object.keys(settings.techniques).some((name) => !record.unlocked[name]);
+  const levy = require('./castes').levyActive(state, config);
+  const wanted = anyLocked && !levy ? Math.floor(adults.length * share) : 0;
   const ranked = adults.slice().sort((a, b) => (Number(b.lifeStage === 'elder') - Number(a.lifeStage === 'elder')) || (a.id < b.id ? -1 : 1));
   const chosen = new Set(ranked.slice(0, wanted).map((dwarf) => dwarf.id));
   for (const dwarf of state.dwarves) {
