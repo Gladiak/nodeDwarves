@@ -93,6 +93,33 @@ function validateSnapshotWindow(phase, label, ratio) {
 }
 
 // Validate the recipe so a typo fails before any simulation runs.
+// Optional reward weights of a phase (STRATEGY.md step M, M2): null or absent = the config's `ai.reward`;
+// otherwise known `ai.reward` keys with finite non-negative numbers, merged into the trainer's frozen phase
+// config only (the snapshot bank keeps the config's reward and its cache key).
+function validateRewardOverrides(phase, label) {
+  const overrides = phase.rewardOverrides;
+  if (overrides === undefined || overrides === null) return;
+  if (typeof overrides !== "object" || Array.isArray(overrides)) throw new Error(`recipe.${label}.rewardOverrides must be null or an object`);
+  const known = Object.keys(require("../src/ai/outcome_reward").getOutcomeRewardSettings({}));
+  for (const [key, value] of Object.entries(overrides)) {
+    if (!known.includes(key)) throw new Error(`recipe.${label}.rewardOverrides has unknown key ${key}`);
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      throw new Error(`recipe.${label}.rewardOverrides.${key} must be a finite number >= 0`);
+    }
+  }
+}
+
+// Frozen phase config the trainer plays: the phase config with the phase's reward overrides merged into
+// `ai.reward`. Without overrides (null, absent or empty) it is the phase config itself, so runs stay
+// bit-identical.
+function applyRewardOverrides(config, phase) {
+  const overrides = phase.rewardOverrides;
+  if (!overrides || Object.keys(overrides).length === 0) return config;
+  const copy = JSON.parse(JSON.stringify(config));
+  copy.ai.reward = { ...(copy.ai.reward || {}), ...overrides };
+  return copy;
+}
+
 function validateRecipe(recipe) {
   const positiveInt = (value, label) => {
     if (!Number.isInteger(value) || value < 1) throw new Error(`recipe.${label} must be a positive integer`);
@@ -153,6 +180,7 @@ function validateRecipe(recipe) {
       throw new Error(`recipe.${label}.episodeTicks must be a multiple of stepTicks`);
     }
     validateSnapshotWindow(phase, label, ratio);
+    validateRewardOverrides(phase, label);
     const window = phase.snapshotWindow;
     if (window && window.share > 0 && !bankTicks.some((tick) => tick >= window.fromTick && tick <= window.toTick)) {
       throw new Error(`recipe.${label}.snapshotWindow holds none of snapshotBank.ticks`);
@@ -345,6 +373,15 @@ function gateScenarios(baseConfig) {
   return evaluation.scenarios.slice();
 }
 
+// Bank game config of a training-plan bank: the phase config file itself, or, when the phase overrides the
+// reward, the plain phase config written next to it (the reward is the trainer's, not the bank games').
+function plainBankFile(phaseFile, out) {
+  if (phaseFile.plain === phaseFile.payload) return { config: phaseFile.config, payload: phaseFile.payload };
+  const file = path.join(out, "config_bank.json");
+  fs.writeFileSync(file, `${JSON.stringify(phaseFile.plain, null, 2)}\n`);
+  return { config: file, payload: phaseFile.plain };
+}
+
 // Bank game config of a gate bank: the phase config with the endgame on (the gate horizon plays it, E83)
 // and the episode tick limit also on the plain game.
 function gateBankConfig(phaseConfig, phase) {
@@ -407,18 +444,20 @@ async function main() {
   }
   fs.mkdirSync(options.out, { recursive: true });
 
+  // `payload` is what the trainer plays (with the phase's reward overrides), `plain` what the bank games play.
   const phaseFiles = selected.map(({ phase }) => {
-    const config = buildPhaseConfig(baseConfig, recipe, phase);
+    const plain = buildPhaseConfig(baseConfig, recipe, phase);
+    const config = applyRewardOverrides(plain, phase);
     const file = path.join(options.out, `config_${phase.name}.json`);
     fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
-    return { config: file, payload: config };
+    return { config: file, payload: config, plain };
   });
   let bank = null;
   if (selected.some(({ phase }) => phase.snapshotProb > 0)) {
     const first = selected.findIndex(({ phase }) => phase.snapshotProb > 0);
     const scenarios = bankScenarios(baseConfig, recipe);
     const bankFile = recipe.snapshotBank.plan === "gate"
-      ? writeGateBankConfig(phaseFiles[first].payload, selected[first].phase, options.out) : { config: phaseFiles[first].config, payload: phaseFiles[first].payload };
+      ? writeGateBankConfig(phaseFiles[first].plain, selected[first].phase, options.out) : plainBankFile(phaseFiles[first], options.out);
     bank = options.bank
       || ensureSnapshotBank(recipe, bankFile.config, bankFile.payload, options.from, options.dryRun, scenarios);
     if (options.bank) {
@@ -494,7 +533,7 @@ async function main() {
   fs.writeFileSync(path.join(options.out, "run.json"), `${JSON.stringify(run, null, 2)}\n`);
 }
 
-module.exports = { applySets, validateRecipe, buildPhaseConfig, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
+module.exports = { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
   gateScenarios, writeGateBankConfig, plannedBank };
 
 if (require.main === module) {

@@ -1329,6 +1329,35 @@ where its choices cost lives. Three steps, each changing one thing:
   No pair with |z| >= 2: inconclusive, decided with the user. No weight passes: the reward stays.
 - M1b result 2026-12-02 (E94): pass with deaths 15 (decisive pair same sign for every weight, agree20 0.979
   vs 0.927). M1 passes with w = 15.
+- M2 design (fixed with the user 2026-12-02, before any number). Recipe phase key `rewardOverrides` (null in
+  both phases; merged into the trainer's frozen phase config only; the bank keeps the config reward and key;
+  `ai_server.js` scores snapshot starts with the server's reward weights, the snapshot's own when equal, so
+  runs without overrides stay bit-identical; contracts in `scripts/test_recipe_contracts.js`). The
+  `ai_server.js` change enters the bank key, so the continue bank is rebuilt once and shared by both arms.
+  Session `experiments/runs/2026-12-02_m2`, Node 26, from the champion, reps 150-152: A = loop continue
+  settings (as L3's A), B = A + `rewardOverrides` `{deaths: 15}` in both phases. Set E: 48 games of the 20k
+  mix (seed base 3000001, endgame on) and 24 eval-plan 8k games (seed base 3100001); council, champion and the
+  six candidates; arms averaged per game, B - A paired over games. Criteria:
+  - mechanism: avoidable deaths per 100 dwarf-years lower, z <= -2;
+  - primary: `lives2` (second-half population, 0 after extinction, minus 2 x avoidable deaths) higher, z >= 2,
+    and higher in at least 2 of the 3 replicate pairs;
+  - guards: 20k extinctions summed over the replicates not more in B; 8k extinctions and avoidable deaths not
+    worse beyond 1 SE.
+  Reported only: `rpp` under deaths 10 and 15 (15 = `rpp` - 5 x avoidable / 2,000 steps), second-half
+  population, B and A against the council, deaths by cause, `family` by phase, standard and hard games apart.
+  Power, said before: the primary needs roughly 20-25 fewer avoidable deaths per game to reach z 2 on 48 games;
+  the mechanism criterion is the more sensitive. Pass: M3 (deaths 15 in `config.json`, rescore, gate). Fail:
+  the reward stays at deaths 10 and the next step (what the policy sees and controls) is decided with the user.
+- M2 quick look first (the user, 2026-12-02: test the road before seven machine hours; exploratory, like E91,
+  rule fixed before any number). One B replicate (rep 150, deaths 15 in both phases, reused by the full M2)
+  against L3's A140-142 (the same continue recipe and game at deaths 10), on set D (48 games of 20k, 24 of 8k;
+  council, champion and A already played there), B150 - mean(A) paired over games; the rebuilt bank is
+  compared with L3's snapshot by snapshot (bank games do not read the reward, so they should be identical);
+  same-state `family` head on its 8,000-14,000 snapshots. Session files `quick_m2.sh`, `quick_m2.js`,
+  `samestate_m2.js`, `bank_compare.js`, about 1.5 h. Go to the full M2 if avoidable deaths per 100
+  dwarf-years have z <= -1, B150's 20k extinctions are not more than the worst A replicate's and its 8k
+  avoidable deaths are not worse beyond 1 SE; otherwise stop and decide with the user. Not a verdict: one
+  replicate on a set the A arm was already scored on.
 - M3 Adoption (only after M2 passes): `ai.reward.deaths` = w in `config.json`; the scorecard, gate and
   council floor then score the new `rpp` (champion and council rescored through the config-keyed caches);
   the B candidate with the best set-E `lives2` goes to `npm run ai:promote` against the champion;
