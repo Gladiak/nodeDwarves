@@ -225,7 +225,7 @@ function showStartMenu(config, settings, options = {}) {
             detail: 'No saved colonies yet. Found a new hold first.' },
         { label: 'Load colony', action: 'load', hotkey: 'L', hint: `${archives} ${archives === 1 ? 'archive' : 'archives'}`,
           detail: 'Browse every saved colony with its map, population and stores.' },
-        { label: 'Options', action: 'options', hotkey: 'O', detail: 'Starting speed, colors, menu and map animations, autosave and tips for new players.' },
+        { label: 'Options', action: 'options', hotkey: 'O', detail: 'Starting speed, colors and theme, menu and map animations, weather on the map, day and night, autosave and tips for new players.' },
         { label: 'Quit', action: 'quit', hotkey: 'Q', detail: 'The mountain can wait.' },
       ];
     }

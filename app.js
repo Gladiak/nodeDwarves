@@ -12,7 +12,7 @@ const { createGameSession, advanceGameSession } = require('./src/game_session');
 const { withSessionRandom } = require('./src/session_random');
 const { getSaveSettings, saveGame, loadGame, listSavedGames } = require('./src/persistence');
 const { showStartMenu } = require('./src/runtime/start_menu');
-const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences } = require('./src/preferences');
+const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences, displayChoices, refreshPresentation } = require('./src/preferences');
 const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('./src/runtime/onboarding');
 const { canShowTip } = require('./src/render/tip_panel');
 const { renderFrame } = require('./src/render');
@@ -135,8 +135,10 @@ function startSession(choice) {
   saveSettings = getSaveSettings(baseConfig);
   if (choice.loaded) {
     session = choice.loaded.session;
-    // A loaded colony keeps its own config; only display options follow the player's current choice.
-    applyPreferences(session.config, preferences, getMenuOptions(fileConfig), ['display.']);
+    // A loaded colony keeps its own config; its palettes and map effects come from the current config and
+    // its display options follow the player's current choice (an option never chosen takes the default).
+    refreshPresentation(session.config, fileConfig);
+    applyPreferences(session.config, displayChoices(fileConfig, preferences), getMenuOptions(fileConfig), ['display.']);
   } else {
     const policyPath = resolvePolicyPath(baseConfig);
     const policy = policyPath ? loadPolicy(policyPath) : null;

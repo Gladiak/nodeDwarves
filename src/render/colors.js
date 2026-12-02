@@ -72,14 +72,19 @@ function getResolvedDisplayColors(config) {
     ? activeTheme.definition.colors
     : null;
   const merged = themeColors ? deepMergeObjects(baseColors, themeColors) : deepMergeObjects(baseColors, {});
-  return applyColorblindPalette(merged, display.colorblind);
+  const themePalette = activeTheme.definition && isPlainObject(activeTheme.definition.colorblind)
+    ? activeTheme.definition.colorblind
+    : null;
+  return applyColorblindPalette(merged, display.colorblind, themePalette);
 }
 
 // With the colour-blind palette on (display.colorblind.enabled), its status colours replace the theme's:
-// blue, yellow and vermilion stay apart with every kind of colour blindness (Okabe-Ito).
-function applyColorblindPalette(colors, settings) {
-  if (!isPlainObject(settings) || settings.enabled !== true || !isPlainObject(settings.map)) return colors;
-  return deepMergeObjects(colors, { map: settings.map });
+// blue, yellow and a red or vermilion that stay apart with every kind of colour blindness (Okabe-Ito
+// by default; a theme may give its own status colours under `colorblind`, checked by the same contract).
+function applyColorblindPalette(colors, settings, themePalette) {
+  if (!isPlainObject(settings) || settings.enabled !== true) return colors;
+  const palette = themePalette || (isPlainObject(settings.map) ? settings.map : null);
+  return palette ? deepMergeObjects(colors, { map: palette }) : colors;
 }
 
 // Normalize alert thresholds from the active theme.

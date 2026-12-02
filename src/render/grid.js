@@ -6,6 +6,7 @@ const {
   resolveSeasonalTerrainColorKey,
 } = require("./seasonal_colors");
 const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require("./water_motion");
+const { resolveWeatherEffects, applyWeatherEffects } = require("./weather_effects");
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -833,8 +834,8 @@ function getRiverSymbol(
 }
 
 // Build the base grid with terrain or empty symbols.
-// `presentation.animationMs` is the wall-clock presentation time of an animated game frame (water motion);
-// without it the map is drawn still.
+// `presentation.animationMs` is the wall-clock presentation time of an animated game frame (water motion,
+// weather); without it the map is drawn still.
 function buildGridBase(state, config, runtime, colors, emptySymbol, presentation = {}) {
   const height = Math.max(0, Number(runtime.gridHeight || 0));
   const width = Math.max(0, Number(runtime.gridWidth || 0));
@@ -892,6 +893,10 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
   const waterMotion = underrealmViewActive || !colors || colors.enabled === false
     ? null
     : resolveWaterMotion(config, presentation && presentation.animationMs);
+  const weatherEffects = underrealmViewActive || !colors || colors.enabled === false
+    ? null
+    : resolveWeatherEffects(config, state, presentation && presentation.animationMs);
+  const weatherOpen = weatherEffects ? new Uint8Array(width * height) : null;
   const reliefMountainSymbols = terrainConfig.mountainSymbols || {};
   const reliefHillSymbols = terrainConfig.hillSymbols || {};
   for (let y = 0; y < height; y += 1) {
@@ -1066,6 +1071,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
         } else {
           grid[y][x] = colorKey ? applyColor(symbol, colorKey, colors) : symbol;
         }
+        if (weatherOpen && !roadDrawn) weatherOpen[y * width + x] = 1;
       } else {
         if (underrealmVoidColorKey && colors && colors.map && colors.map[underrealmVoidColorKey]) {
           grid[y][x] = applyColor(underrealmVoidSymbol, underrealmVoidColorKey, colors);
@@ -1076,6 +1082,8 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
     }
   }
 
+  // Weather is part of the terrain layer: everything drawn later (nodes, buildings, dwarves) stays on top.
+  applyWeatherEffects(grid, weatherEffects, weatherOpen, width, height);
   return grid;
 }
 

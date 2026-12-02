@@ -344,13 +344,19 @@ function validateColorBlindMarks(state, config) {
   const palette = clone(config);
   palette.display.colorblind.enabled = true;
   const swapped = getColorConfig(palette).map;
+  // The active theme may carry its own colour-blind status colours; otherwise the shared palette applies.
+  const theme = (config.display.themes || {})[config.display.theme] || {};
+  const expected = theme.colorblind || config.display.colorblind.map;
   for (const status of ['good', 'watch', 'bad']) {
     const key = STATUS_COLOR[status];
-    assert.equal(swapped[key], config.display.colorblind.map[key], `the palette sets ${key}`);
+    assert.equal(swapped[key], expected[key], `the palette sets ${key}`);
   }
   assert.equal(swapped.menu_text, plain.menu_text, 'the palette touches only the status colours');
-  for (const [name, matrix] of Object.entries(CVD)) {
-    const seen = ['good', 'watch', 'bad'].map((status) => seenOklab(swapped[STATUS_COLOR[status]], matrix));
+  // Every theme's palette (and the shared one) keeps the statuses apart for every kind of colour blindness.
+  const palettes = [config.display.colorblind.map,
+    ...Object.values(config.display.themes || {}).map((entry) => entry && entry.colorblind).filter(Boolean)];
+  for (const [name, matrix] of Object.entries(CVD)) for (const statusColours of palettes) {
+    const seen = ['good', 'watch', 'bad'].map((status) => seenOklab(statusColours[STATUS_COLOR[status]], matrix));
     for (let i = 0; i < seen.length; i += 1) {
       for (let j = i + 1; j < seen.length; j += 1) {
         const distance = Math.hypot(...seen[i].map((value, axis) => value - seen[j][axis]));

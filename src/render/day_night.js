@@ -1,0 +1,284 @@
+'use strict';
+
+// Day and night on the map (`display.day_night`, an Options choice): the whole surface map darkens at night
+// and lantern light pools around the settlements. Village centres, houses and workshops glow warm gold,
+// roads become gold threads through the dark, dwarves away from the light fade to dim dots and the land
+// far from any light turns a dark grey (STRATEGY.md E101). Buildings keep their colours, so the hubs read
+// at a glance. The hour comes from the simulation tick (a pure function of `state.tick`: pausing stops the
+// sky): a long day, a shorter night and a slow, soft dusk and dawn between them; the renderer only reads the
+// state. It is drawn only in a live game (a presentation clock is given), never in exports, the menu atlas
+// or below ground, and the map stays in daylight when a whole day would pass in under `min_cycle_seconds`
+// of wall time (no flashing at the high speeds).
+
+const { foregroundRgb } = require('./colors');
+
+// Clamp a number to [min, max], falling back when it is not finite.
+function clampNumber(value, min, max, fallback) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.min(max, Math.max(min, numeric));
+}
+
+// An [r, g, b] colour from config, or the fallback.
+function rgbSetting(value, fallback) {
+  return Array.isArray(value) && value.length === 3 && value.every((v) => Number.isFinite(Number(v)))
+    ? value.map((v) => Math.round(clampNumber(v, 0, 255, 0)))
+    : fallback.slice();
+}
+
+// A light source setting ({ radius, strength }), or null when it gives no light.
+function lightSetting(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const radius = clampNumber(raw.radius, 0, 40, 0);
+  const strength = clampNumber(raw.strength, 0, 1, 0);
+  return radius > 0 && strength > 0 ? { radius, strength } : null;
+}
+
+// Day and night settings with the active colour theme's own (`display.themes.<id>.day_night`: backgrounds and
+// light colours drawn from the theme's palette, so dusk and night stay shades of the same colours) on top.
+function themedDayNight(config) {
+  const display = (config && config.display) || {};
+  const raw = display.day_night;
+  if (!raw || typeof raw !== 'object') return null;
+  const theme = (display.themes || {})[display.theme];
+  const own = theme && theme.day_night && typeof theme.day_night === 'object' ? theme.day_night : {};
+  return { ...raw, ...own, enabled: raw.enabled };
+}
+
+// Normalized day and night settings, or null when the option is off.
+function normalizeDayNight(config) {
+  const raw = themedDayNight(config);
+  if (!raw || raw.enabled === false) return null;
+  const lights = {};
+  for (const [type, value] of Object.entries(raw.lights || {})) {
+    const light = lightSetting(value);
+    if (light) lights[type] = light;
+  }
+  const dayTicks = Math.round(clampNumber(raw.day_ticks, 1, 100000, 150));
+  const nightTicks = Math.round(clampNumber(raw.night_ticks, 0, 100000, 50));
+  const transitionTicks = Math.round(clampNumber(raw.transition_ticks, 1, 100000, 40));
+  return {
+    dayTicks,
+    nightTicks,
+    transitionTicks,
+    cycleTicks: dayTicks + nightTicks + 2 * transitionTicks,
+    minCycleSeconds: clampNumber(raw.min_cycle_seconds, 0, 3600, 3),
+    baseBackground: rgbSetting(raw.base_background, [24, 24, 27]),
+    nightBackground: rgbSetting(raw.night_background, [7, 7, 10]),
+    glowBackground: rgbSetting(raw.glow_background, [78, 50, 16]),
+    glowStrength: clampNumber(raw.glow_strength, 0, 1, 0.85),
+    lightColor: rgbSetting(raw.light_color, [255, 200, 118]),
+    roadColor: rgbSetting(raw.road_color, [236, 182, 96]),
+    sparkColor: rgbSetting(raw.spark_color, [255, 228, 160]),
+    duskColor: rgbSetting(raw.dusk_color, [255, 150, 90]),
+    duskTint: clampNumber(raw.dusk_tint, 0, 1, 0.22),
+    unlitBrightness: clampNumber(raw.unlit_brightness, 0, 1, 0.3),
+    unlitGrey: clampNumber(raw.unlit_grey, 0, 1, 0.75),
+    roadBrightness: clampNumber(raw.road_brightness, 0, 1, 0.7),
+    dwarfBrightness: clampNumber(raw.dwarf_brightness, 0, 1, 0.34),
+    sparkShare: clampNumber(raw.spark_share, 0, 1, 0.1),
+    panelBackground: Array.isArray(raw.panel_background) ? rgbSetting(raw.panel_background, [30, 32, 48]) : null,
+    villageLight: lightSetting(raw.village_light),
+    roadLight: lightSetting(raw.road_light),
+    lights,
+  };
+}
+
+// Soft 0..1 ramp (smootherstep: flat at both ends), so dusk and dawn ease in and out.
+function smoothRamp(t) {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * u * (u * (6 * u - 15) + 10);
+}
+
+// Darkness of the sky at a tick, 0 (day) to 1 (night). Each cycle is a full day (`day_ticks`), the dusk
+// (`transition_ticks`), the full night (`night_ticks`) and the dawn (`transition_ticks`); tick 0 is the
+// start of a day.
+function darknessAt(settings, tick) {
+  const length = settings.cycleTicks;
+  const phase = ((Math.floor(Number(tick) || 0) % length) + length) % length;
+  const duskStart = settings.dayTicks;
+  const nightStart = duskStart + settings.transitionTicks;
+  const dawnStart = nightStart + settings.nightTicks;
+  if (phase < duskStart) return 0;
+  if (phase < nightStart) return smoothRamp((phase - duskStart) / settings.transitionTicks);
+  if (phase < dawnStart) return 1;
+  return smoothRamp((length - phase) / settings.transitionTicks);
+}
+
+// Simulation ticks per wall-clock second at the current speed (time controls snapshot), or null.
+function ticksPerSecond(timeControls) {
+  if (!timeControls) return null;
+  const delayMs = Number(timeControls.delayMs);
+  const perFrame = Math.max(1, Number(timeControls.ticksPerFrame) || 1);
+  return delayMs > 0 ? (1000 * perFrame) / delayMs : null;
+}
+
+// Day and night for this frame, or null when the map is drawn in daylight.
+function resolveDayNight(config, state, options = {}) {
+  const settings = normalizeDayNight(config);
+  if (!settings || !Number.isFinite(options.animationMs)) return null;
+  const rate = ticksPerSecond(options.timeControls);
+  if (rate && settings.cycleTicks / rate < settings.minCycleSeconds) return null;
+  const darkness = darknessAt(settings, state && state.tick);
+  return darkness > 0 ? { settings, darkness } : null;
+}
+
+// Deterministic hash in [0, 1) of a cell, for the scattered window lights.
+function cellHash(x, y) {
+  let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263) ^ 0x5bd1e995;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Light of every map cell in [0, 1] from the village centres, the lit buildings and the roads. Light adds
+// up like real light (1 - product of the darkness each source leaves), so a dense quarter glows brighter
+// than a lone house. Cells are about twice as tall as wide, so rows count double and halos read round.
+// Cached by the sources it depends on (pure: the same sources always give the same map).
+const lightCache = { key: null, map: null };
+function lightMap(state, settings, width, height) {
+  const roads = state.roads && state.roads.types && state.roads.width === width && state.roads.height === height
+    ? state.roads.types
+    : null;
+  const sources = [];
+  for (const village of state.villages || []) {
+    const center = village && village.center;
+    if (center && settings.villageLight) sources.push([center.x, center.y, settings.villageLight]);
+  }
+  for (const structure of state.structures || []) {
+    const light = settings.lights[structure.type];
+    if (light) sources.push([structure.x, structure.y, light]);
+  }
+  if (roads && settings.roadLight) {
+    for (let y = 0; y < height; y += 1) {
+      const row = roads[y];
+      if (!row) continue;
+      for (let x = 0; x < width; x += 1) if (row[x]) sources.push([x, y, settings.roadLight]);
+    }
+  }
+  const key = `${width}x${height}|${sources.map(([x, y, l]) => `${x},${y},${l.radius},${l.strength}`).join(';')}`;
+  if (lightCache.key === key) return lightCache.map;
+  const keep = new Float32Array(width * height).fill(1);
+  for (const [sx, sy, { radius, strength }] of sources) {
+    const reachX = Math.ceil(radius);
+    const reachY = Math.ceil(radius / 2);
+    for (let dy = -reachY; dy <= reachY; dy += 1) {
+      const y = sy + dy;
+      if (y < 0 || y >= height) continue;
+      for (let dx = -reachX; dx <= reachX; dx += 1) {
+        const x = sx + dx;
+        if (x < 0 || x >= width) continue;
+        const d = Math.hypot(dx, 2 * dy) / radius;
+        if (d >= 1) continue;
+        keep[y * width + x] *= 1 - strength * (1 - d * d) ** 2;
+      }
+    }
+  }
+  const map = new Float32Array(width * height);
+  for (let index = 0; index < map.length; index += 1) map[index] = Math.min(1, 1.25 * (1 - keep[index]));
+  lightCache.key = key;
+  lightCache.map = map;
+  return map;
+}
+
+const mix = (a, b, t) => {
+  const u = Math.min(1, Math.max(0, t));
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+};
+const scale = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
+const toCode = (c) => c.map((v) => Math.min(255, Math.max(0, Math.round(v)))).join(';');
+const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
+
+// Night colour of a cell's glyph by kind: `land` (terrain, resources and weather far from light turn dark
+// grey, warm gold near it, with a few window lights), `road` (gold threads), `dwarf` (dim in the dark, warm
+// near lanterns), `particle` (rain and snow caught by the light) or `keep` (buildings: unchanged).
+function nightForeground(rgb, kind, settings, darkness, light, spark) {
+  if (kind === 'keep') return rgb;
+  let night;
+  if (kind === 'road') {
+    night = mix(scale(settings.roadColor, settings.roadBrightness), settings.sparkColor, light);
+  } else if (kind === 'dwarf') {
+    const unlit = scale(rgb, settings.dwarfBrightness);
+    const lit = scale(mix(rgb, settings.lightColor, 0.3), 0.55 + 0.3 * light);
+    night = mix(unlit, lit, light ** 0.7);
+  } else if (kind === 'particle') {
+    night = mix(scale(rgb, 0.45), settings.sparkColor, light * 1.4);
+  } else {
+    const grey = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2];
+    const unlit = scale(mix(rgb, [grey, grey, grey * 1.08], settings.unlitGrey), settings.unlitBrightness);
+    const warm = scale(mix(mix(rgb, settings.lightColor, 0.55), settings.sparkColor, 0.15), 0.55 + 0.55 * light);
+    night = spark ? settings.sparkColor : mix(unlit, warm, light ** 0.8);
+    const dusk = Math.sin(Math.PI * Math.min(1, darkness / 0.7)) * settings.duskTint;
+    return mix(mix(rgb, settings.duskColor, dusk), night, darkness);
+  }
+  return mix(rgb, night, darkness);
+}
+
+// The night version of one map cell. Cells that already carry a background (overlays) stay as they are.
+const cellCache = new Map();
+function nightCell(cell, kind, settings, darkness, light, spark) {
+  const text = String(cell);
+  if (text.includes('[48;') || /\x1b\[(?:[0-9;]*;)?4[0-7]m/.test(text)) return cell;
+  const d = Math.round(darkness * 64) / 64;
+  const l = Math.round(light * 24) / 24;
+  const key = `${kind}|${d}|${l}|${spark ? 1 : 0}|${text}`;
+  const cached = cellCache.get(key);
+  if (cached !== undefined) return cached;
+  const glyph = strip(text);
+  const rgb = foregroundRgb(text, true);
+  const background = mix(settings.baseBackground,
+    mix(settings.nightBackground, settings.glowBackground, l ** 1.6 * settings.glowStrength), d);
+  const foreground = rgb ? nightForeground(rgb, kind, settings, d, l, spark) : null;
+  const out = `${foreground ? `\u001b[38;2;${toCode(foreground)}m` : ''}\u001b[48;2;${toCode(background)}m${glyph}\u001b[0m`;
+  if (cellCache.size > 50000) cellCache.clear();
+  cellCache.set(key, out);
+  return out;
+}
+
+// Darken the composed surface map for the night. `base` is the terrain layer as drawn before any gameplay
+// glyph (to tell land from what stands on it), `structures` and `dwarves` are the "x,y" keys of the cells
+// they were drawn on, and `particle` the weather particle cell (or null).
+function applyDayNight(grid, base, night, context) {
+  if (!night) return grid;
+  const { state, width, height, structures, dwarves, particle } = context;
+  const { settings, darkness } = night;
+  const light = lightMap(state, settings, width, height);
+  const roads = state.roads && state.roads.types && state.roads.width === width ? state.roads.types : null;
+  const nodes = new Set((state.nodes || []).map((node) => `${node.x},${node.y}`));
+  for (let y = 0; y < height; y += 1) {
+    const row = grid[y];
+    if (!row) continue;
+    for (let x = 0; x < width; x += 1) {
+      const cell = row[x];
+      if (cell === undefined) continue;
+      const at = `${x},${y}`;
+      let kind = 'keep';
+      if (structures.has(at)) kind = 'keep';
+      else if (dwarves.has(at)) kind = 'dwarf';
+      else if (base[y] && cell === base[y][x]) {
+        if (particle && cell === particle) kind = 'particle';
+        else kind = roads && roads[y] && roads[y][x] ? 'road' : 'land';
+      } else if (nodes.has(at)) kind = 'land';
+      const lit = light[y * width + x];
+      const spark = kind === 'land' && lit > 0.3 && cellHash(x, y) < settings.sparkShare * lit;
+      row[x] = nightCell(cell, kind, settings, darkness, lit, spark);
+    }
+  }
+  return grid;
+}
+
+// Panel colours of this hour: every in-game panel (map dashboard, Colony Report, legend, ...) sits on the
+// theme's panel colour (menu_background) by day and darkens with the map towards `panel_background` at night,
+// so a panel never glares over the night map. Colours untouched by day, underground or without the setting.
+function nightPanelColors(colors, night) {
+  const target = night && night.settings.panelBackground;
+  const map = colors && colors.map;
+  if (!target || !map || colors.enabled === false) return colors;
+  const match = /48;2;(\d+);(\d+);(\d+)m/.exec(String(map.menu_background || ''));
+  if (!match) return colors;
+  const day = match.slice(1, 4).map(Number);
+  const t = Math.round(Math.min(1, Math.max(0, night.darkness)) * 64) / 64;
+  const rgb = day.map((value, index) => Math.round(value + (target[index] - value) * t));
+  return { ...colors, map: { ...map, menu_background: `\u001b[48;2;${rgb.join(';')}m` } };
+}
+
+module.exports = { resolveDayNight, applyDayNight, normalizeDayNight, darknessAt, lightMap, nightPanelColors };

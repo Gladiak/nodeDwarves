@@ -13,6 +13,8 @@ const { renderEpicConflicts } = require('./epic_conflicts');
 const { renderLandmarks } = require('./landmarks');
 const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./living_map');
 const { getColorConfig, applyColor } = require('./colors');
+const { resolveDayNight, applyDayNight, nightPanelColors } = require('./day_night');
+const { resolveWeatherEffects, weatherParticleCell } = require('./weather_effects');
 const { formatMapLine } = require('./format');
 const { buildKeyBarEdge } = require('./key_bar');
 const { canShowTip, buildTipPanel, applyTipPanel } = require('./tip_panel');
@@ -680,8 +682,15 @@ function renderFrame(state, config, runtime, options = {}) {
   // Game v2 living map (V14): what the economy does, overlays only on request.
   const livingMap = isLivingMap(config);
   const overlays = !livingMap || overlaysOn(state);
+  // The surface night (null by day and underground): the panels darken with it.
+  let surfaceNight = null;
   if (!underrealmViewActive) {
     if (livingMap) applyLivingTerrain(grid, state, config, colors);
+    // Day and night (display.day_night): the terrain layer as drawn before any gameplay glyph tells land from
+    // what stands on it when the map is darkened below.
+    const night = colors.enabled === false ? null : resolveDayNight(config, state, options);
+    const terrainLayer = night ? grid.map((row) => row.slice()) : null;
+    surfaceNight = night;
     for (const node of state.nodes) {
       if (grid[node.y] && grid[node.y][node.x] !== undefined) {
         grid[node.y][node.x] = applyColor(node.symbol, node.id, colors);
@@ -786,6 +795,18 @@ function renderFrame(state, config, runtime, options = {}) {
         grid[merchant.y][merchant.x] = applyColor(symbols.merchant || 'M', 'merchant', colors);
       }
     }
+
+    if (night) {
+      const weather = resolveWeatherEffects(config, state, options.animationMs);
+      applyDayNight(grid, terrainLayer, night, {
+        state,
+        width: runtime.gridWidth,
+        height: runtime.gridHeight,
+        structures: structurePositions,
+        dwarves: dwarfPositions,
+        particle: weather ? weatherParticleCell(weather) : null,
+      });
+    }
   } else {
     storyActorPositions = renderUnderrealmOccupants(
       grid,
@@ -815,7 +836,8 @@ function renderFrame(state, config, runtime, options = {}) {
   }
 
   applyTransitionMask(grid, state.ui ? state.ui.transition : null, runtime);
-  applyMapInsetPanel(grid, state, config, runtime, colors, frameSymbols, {
+  const panelColors = nightPanelColors(colors, surfaceNight);
+  applyMapInsetPanel(grid, state, config, runtime, panelColors, frameSymbols, {
     timeControls: options.timeControls,
   });
 
@@ -823,48 +845,48 @@ function renderFrame(state, config, runtime, options = {}) {
     focusCue: storyFocusOverlay && storyFocusOverlay.cue,
   });
   if (storyRibbon) {
-    applyStoryRibbon(grid, storyRibbon, colors);
+    applyStoryRibbon(grid, storyRibbon, panelColors);
   }
 
   // First-game tour tip (options.tip from the app), only while no other panel is open.
   const tipPanel = canShowTip(state) ? buildTipPanel(options.tip, runtime) : null;
   if (tipPanel) {
-    applyTipPanel(grid, tipPanel, colors, config);
+    applyTipPanel(grid, tipPanel, panelColors, config);
   }
 
   const legendPanel = buildLegendPanel(state, config, runtime);
   if (legendPanel) {
-    applyLegendPanel(grid, legendPanel, colors, config);
+    applyLegendPanel(grid, legendPanel, panelColors, config);
   }
 
   const telemetryPanel = buildTelemetryPanel(state, config, runtime);
   if (telemetryPanel) {
-    applyTelemetryPanel(grid, telemetryPanel, colors, config);
+    applyTelemetryPanel(grid, telemetryPanel, panelColors, config);
   }
 
   const warriorPanel = buildWarriorPanel(state, config, runtime);
   if (warriorPanel) {
-    applyWarriorPanel(grid, warriorPanel, colors, config);
+    applyWarriorPanel(grid, warriorPanel, panelColors, config);
   }
 
   const inspectPanel = buildInspectPanel(state, config, runtime);
   if (inspectPanel) {
-    applyInspectPanel(grid, inspectPanel, colors, config);
+    applyInspectPanel(grid, inspectPanel, panelColors, config);
   }
 
   const savePanel = buildSavePanel(state, config, runtime);
   if (savePanel) {
-    applySavePanel(grid, savePanel, colors, config);
+    applySavePanel(grid, savePanel, panelColors, config);
   }
 
   const eventLogPanel = buildEventLogPanel(state, config, runtime);
   if (eventLogPanel) {
-    applyEventLogPanel(grid, eventLogPanel, colors, config);
+    applyEventLogPanel(grid, eventLogPanel, panelColors, config);
   }
 
   const transitionPanel = buildTransitionPanel(state, config, runtime);
   if (transitionPanel) {
-    applyTransitionPanel(grid, transitionPanel, colors, config);
+    applyTransitionPanel(grid, transitionPanel, panelColors, config);
   }
 
   const lines = [];

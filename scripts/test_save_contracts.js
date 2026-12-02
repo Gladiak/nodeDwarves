@@ -15,7 +15,7 @@ const { encodeSave, decodeSave, getSaveSettings, saveGame, loadGame, listSavedGa
 const { buildRuntime, getTerminalSize } = require('../src/runtime');
 const { renderStartMenu, showStartMenu } = require('../src/runtime/start_menu');
 const { describeScenarioPreview, computeScenarioPreview, startPreviewWorker } = require('../src/runtime/scenario_preview');
-const { getMenuOptions, readPreferences, writePreferences, withPreferences } = require('../src/preferences');
+const { getMenuOptions, readPreferences, writePreferences, withPreferences, applyPreferences, displayChoices, refreshPresentation } = require('../src/preferences');
 const gameVersion = require('../src/game_version');
 const { getMenuSettings, dimCell } = require('../src/render/start_menu');
 const { createTimeControls, resetTimeControlsForTransition, observeStoryFocus } = require('../src/runtime/time_controls');
@@ -130,8 +130,11 @@ function gatehouseContracts() {
     { label: 'Load colony', hotkey: 'L', hint: '3 archives' }, { label: 'Options', hotkey: 'O' }, { label: 'Quit', hotkey: 'Q' },
   ] };
   const config = structuredClone(baseConfig);
-  config.display.colors.map.menu_text = '\x1b[0m' + config.display.colors.map.menu_text;
-  const backgroundOf = (key) => readBackgroundCells(`${config.display.colors.map[key]}x`)[0][0].background;
+  // The active theme's colours sit over display.colors, so the reset goes where menu_text resolves.
+  const themeMap = (((config.display.themes || {})[config.display.theme] || {}).colors || {}).map || {};
+  const textMap = typeof themeMap.menu_text === 'string' ? themeMap : config.display.colors.map;
+  textMap.menu_text = '\x1b[0m' + textMap.menu_text;
+  const backgroundOf = (key) => readBackgroundCells(`${getColorConfig(config).map[key]}x`)[0][0].background;
   const nativeRandom = Math.random;
   for (const [width, height] of [[190, 60], [120, 45], [100, 37], [80, 30], [80, 28], [60, 24], [40, 16], [24, 12]]) {
     for (const frameIndex of [undefined, 7]) {
@@ -168,6 +171,22 @@ function preferenceContracts(directory) {
   assert.equal(applied.display.colors.enabled, config.display.colors.enabled, 'An unlisted value was applied');
   assert.equal(applied.persistence.autosave_interval_ticks, 1200);
   assert.deepEqual(applied.needs, config.needs);
+  // A loaded colony's display follows the player: a stored choice, else the default config's value (a new
+  // default theme reaches old colonies), never its saved display value; gameplay keeps the colony's own.
+  const colony = structuredClone(config);
+  colony.display.theme = 'forge_default';
+  colony.display.time_controls.default_level = 'slow';
+  colony.needs.decayPerTick.thirst = 0.5;
+  const themeId = config.display.theme;
+  colony.display.themes[themeId].colors.map.menu_background = '\x1b[48;2;1;2;3m';
+  colony.display.width = 77;
+  refreshPresentation(colony, config);
+  assert.deepEqual(colony.display.themes, config.display.themes, 'A loaded colony kept an old palette');
+  assert.equal(colony.display.width, 77, 'Presentation refresh touched the world size');
+  applyPreferences(colony, displayChoices(config, { speed: 'fast' }), getMenuOptions(config), ['display.']);
+  assert.equal(colony.display.theme, config.display.theme, 'An unchosen display option kept the colony value');
+  assert.equal(colony.display.time_controls.default_level, 'fast', 'A stored display choice was not applied');
+  assert.equal(colony.needs.decayPerTick.thirst, 0.5, 'Display choices touched the colony gameplay config');
   const file = path.join(directory, 'prefs', 'preferences.json');
   writePreferences(file, { speed: 'slow' });
   assert.deepEqual(readPreferences(file), { speed: 'slow' });

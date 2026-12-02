@@ -96,11 +96,42 @@ function readLeafParent(root, parts) {
   return value && typeof value === 'object' ? value : null;
 }
 
+// Presentation sections of a colony's display config: palettes and map effects only (never grid size, inset
+// size or terrain, which shape the world). A loaded colony takes them from the current config, so a theme or
+// colour change reaches old saves; the Options choices are applied on top (displayChoices).
+const PRESENTATION_KEYS = ['themes', 'colors', 'colorblind', 'day_night', 'weather_effects', 'map_animations'];
+
+// Replace a loaded colony's presentation sections with the current config's, in place.
+function refreshPresentation(target, current) {
+  const display = target && target.display;
+  const source = current && current.display;
+  if (!display || !source) return target;
+  for (const key of PRESENTATION_KEYS) {
+    if (source[key] && typeof source[key] === 'object') display[key] = structuredClone(source[key]);
+  }
+  return target;
+}
+
+// The player's current display choices: stored preferences, else the value of the given (default) config.
+// A loaded colony takes these, so its look follows the Options screen and new defaults such as a theme.
+function displayChoices(config, values) {
+  const choices = {};
+  for (const option of getMenuOptions(config)) {
+    if (!option.path.startsWith('display.')) continue;
+    const parts = option.path.split('.');
+    const last = parts.pop();
+    const parent = readLeafParent(config, parts);
+    if (parent && Object.hasOwn(parent, last)) choices[option.id] = parent[last];
+  }
+  return { ...choices, ...(values || {}) };
+}
+
 // Return a configuration copy with the player's stored preferences applied.
 function withPreferences(config, values) {
   return applyPreferences(structuredClone(config), values, getMenuOptions(config));
 }
 
 module.exports = {
-  getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences,
+  getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences, displayChoices,
+  refreshPresentation, PRESENTATION_KEYS,
 };

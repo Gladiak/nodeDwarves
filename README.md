@@ -118,8 +118,13 @@ each card shows a mini-map of the very world its seed founds and the founding ca
 with the standard colony. The free colony's world is drawn as soon as the menu opens: `r` rolls
 another one, and the hold is founded on exactly the world you see. The archive shows every save with a mini-map of the
 colony, its population trend, food and water stores, season and year.
-⚙️ **Options** (←/→ to change) set the starting speed, colors, a color-blind palette, menu animations, map animations
-(🌊 rivers shimmer downstream and lakes ripple, colour only), autosave interval, save on exit and the tips for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
+⚙️ **Options** (←/→ to change) set the starting speed, colors, the color theme (🎨 Catppuccin Macchiato by default, or
+the classic Forge palette), a color-blind palette, menu animations, map animations
+(🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (🌧️ rain, ⛈️ storm gusts, 🔥 drought
+heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top), day and night (☀️ a long day and 🌙 a shorter
+night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land darkens and 🏮 lantern light glows
+warm around villages, houses and roads; the map stays in daylight at the highest speeds), autosave interval, save on exit and the tips
+for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
 Press `s` to save and `Esc` twice to save and go back to the menu; autosave and a final save on
 Ctrl+C keep each colony in `saves/`.
 
