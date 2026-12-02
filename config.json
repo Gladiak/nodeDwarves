@@ -69,6 +69,16 @@
         ]
       },
       {
+        "id": "map_animations",
+        "label": "Map animations",
+        "path": "display.map_animations.enabled",
+        "detail": "Rivers shimmer downstream and lakes ripple while you play. Colour only: every symbol stays where it is.",
+        "choices": [
+          { "label": "On", "value": true },
+          { "label": "Off", "value": false }
+        ]
+      },
+      {
         "id": "autosave",
         "label": "Autosave",
         "path": "persistence.autosave_interval_ticks",
@@ -402,6 +412,18 @@
   "display": {
     "livingMap": {
       "enabled": true
+    },
+    "map_animations": {
+      "enabled": true,
+      "water": {
+        "enabled": true,
+        "types": ["river", "lake"],
+        "amplitude": 0.16,
+        "steps": 4,
+        "wavelength": 7,
+        "river_speed": 2,
+        "lake_speed": 0.6
+      }
     },
     "autoSize": true,
     "width": 190,

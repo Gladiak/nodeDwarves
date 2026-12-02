@@ -671,7 +671,7 @@ function renderFrame(state, config, runtime, options = {}) {
 
   const headerLines = buildHeaderLines(config, runtime);
   const footerLines = buildFooterLines(config, runtime);
-  const grid = buildGridBase(state, config, runtime, colors, emptySymbol);
+  const grid = buildGridBase(state, config, runtime, colors, emptySymbol, { animationMs: options.animationMs });
   const structurePositions = new Set();
   const dwarfPositions = new Set();
   let storyActorPositions = new Map();

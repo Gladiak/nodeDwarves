@@ -6,15 +6,21 @@
 // out from every terrain colour of that season and from the dark terminal background, and no building
 // shares both glyph and colour with a road. Distances are OKLab Delta E x 100 (below 5 two colours are
 // hard to tell apart); ANSI 16 colours are measured on a typical dark-terminal palette, since terminals differ.
+// Water motion (`display.map_animations.water`) is checked at its brightest and darkest frame, and the
+// animated map is checked on a real world: colour only, same clock same frame, no clock no motion, no RNG.
 
 const assert = require('assert');
 const path = require('path');
 const { loadConfig } = require('../src/config');
-const { getResolvedDisplayColors } = require('../src/render/colors');
+const { getResolvedDisplayColors, getColorConfig, foregroundRgb } = require('../src/render/colors');
+const { buildGridBase } = require('../src/render/grid');
+const { resolveWaterMotion, waterColorCode } = require('../src/render/water_motion');
+const { createInitialState } = require('../src/state');
 
 // `--config <file>` checks another configuration (e.g. a palette draft); config.json by default.
 const configArg = process.argv.indexOf('--config');
-const config = loadConfig(configArg > 0 ? path.resolve(process.argv[configArg + 1]) : path.join(__dirname, '..', 'config.json'));
+const configPath = configArg > 0 ? path.resolve(process.argv[configArg + 1]) : path.join(__dirname, '..', 'config.json');
+const config = loadConfig(configPath);
 const colors = getResolvedDisplayColors(config);
 const map = colors.map;
 
@@ -24,6 +30,7 @@ const WITHIN_MIN = 3;        // inside a group the glyphs differ; colours may be
 const GLYPH_MIN = 6;         // gameplay glyph vs any terrain colour of the season
 const CONTRAST_MIN = 3;      // gameplay glyph vs the dark terminal background (WCAG ratio)
 const ROAD_MOUNTAIN_MIN = 10;
+const WATER_MOTION_GROUP_MIN = 8; // moving water at its extremes vs open land, forest and rock
 const BACKGROUND = [24, 24, 27];
 const GAMEPLAY = ['dwarf', 'house', 'mine', 'ruins', 'workshop', 'sawmill', 'watchtower', 'brewery', 'armory', 'granary', 'farm',
   'lodge', 'latrine', 'beast', 'herd', 'terrain_road'];
@@ -135,8 +142,75 @@ for (const [glyph, keys] of Object.entries(byGlyph)) {
   check(SHARED_OK.some((group) => keys.every((k) => group.includes(k))), `map symbols ${keys.join(', ')} share the glyph ${glyph}`);
 }
 
+// Water motion: at its brightest and darkest frame water stays apart from the other terrain groups and
+// from every gameplay glyph, in every season.
+const motion = resolveWaterMotion(config, 0);
+if (motion && motion.amplitude > 0) {
+  const lit = (key, factor) => foregroundRgb(waterColorCode(map[key], factor), true);
+  for (const season of config.seasons.order) {
+    const terrain = seasonTerrain(season);
+    for (const water of ['river', 'lake'].filter((name) => motion.types.has(name))) {
+      for (const factor of [-motion.amplitude, motion.amplitude]) {
+        const moving = lit(terrain[water], factor);
+        for (const [name, key] of Object.entries(terrain)) {
+          if (GROUPS.water.includes(name)) continue;
+          const d = deltaE(moving, rgbOf(key));
+          check(d >= WATER_MOTION_GROUP_MIN, `${season}: moving ${water} (${factor}) close to ${name} (${d.toFixed(1)} < ${WATER_MOTION_GROUP_MIN})`);
+        }
+        for (const key of GAMEPLAY) {
+          const d = deltaE(moving, rgbOf(key));
+          check(d >= GLYPH_MIN, `${season}: ${key} blends into moving ${water} (${d.toFixed(1)} < ${GLYPH_MIN})`);
+        }
+      }
+    }
+  }
+}
+
+// The animated map on a real world: no clock draws the still map, the same clock the same frame, another
+// clock changes only the colour of river and lake tiles (never a glyph), and drawing never calls Math.random.
+{
+  const world = loadConfig(configPath);
+  world.display.terrain.seed = 222;
+  const runtime = { gridWidth: 150, gridHeight: 45 };
+  const state = createInitialState(world, runtime);
+  const palette = getColorConfig(world);
+  const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
+  const draw = (presentation) => buildGridBase(state, world, runtime, palette, '.', presentation);
+  const random = Math.random;
+  let randomCalls = 0;
+  Math.random = () => { randomCalls += 1; return random(); };
+  let still; let unclocked; let first; let again; let later; let disabled;
+  try {
+    unclocked = draw({});
+    first = draw({ animationMs: 1000 });
+    again = draw({ animationMs: 1000 });
+    later = draw({ animationMs: 1600 });
+    world.display.map_animations.enabled = false;
+    disabled = draw({ animationMs: 1600 });
+    still = draw();
+  } finally {
+    Math.random = random;
+  }
+  const same = (a, b) => a.every((row, y) => row.every((cell, x) => cell === b[y][x]));
+  check(randomCalls === 0, `drawing the animated map called Math.random ${randomCalls} times`);
+  check(same(still, unclocked) && same(still, disabled), 'a map without a clock or with map animations off is not the still map');
+  check(same(first, again), 'the same presentation clock drew two different frames');
+  let moved = 0;
+  for (let y = 0; y < runtime.gridHeight; y += 1) {
+    for (let x = 0; x < runtime.gridWidth; x += 1) {
+      const type = state.terrain.types[y] && state.terrain.types[y][x];
+      check(strip(later[y][x]) === strip(still[y][x]), `water motion changed the glyph at ${x},${y}`);
+      if (later[y][x] !== first[y][x]) {
+        moved += 1;
+        check(type === 'river' || type === 'lake', `water motion changed a ${type} tile at ${x},${y}`);
+      }
+    }
+  }
+  check(moved > 0, 'water never moves between two presentation times');
+}
+
 if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs water_motion animated_map`);

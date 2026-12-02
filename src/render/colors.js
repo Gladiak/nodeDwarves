@@ -177,6 +177,24 @@ const BASIC_RGB = {
   93: [245, 245, 67], 94: [59, 142, 234], 95: [214, 112, 214], 96: [41, 184, 219], 97: [229, 229, 229],
 };
 
+// RGB of a foreground colour code: truecolor, xterm-256 and, with `basic`, the 16 basic ANSI colours
+// (approximated by BASIC_RGB); null for anything else.
+function foregroundRgb(code, basic = false) {
+  const text = String(code || '');
+  const truecolor = text.match(/38;2;(\d+);(\d+);(\d+)/);
+  if (truecolor) return truecolor.slice(1).map(Number);
+  const indexed = text.match(/38;5;(\d+)/);
+  if (indexed) {
+    const n = Number(indexed[1]);
+    if (n >= 232) { const v = 8 + 10 * (n - 232); return [v, v, v]; }
+    if (n >= 16) { const levels = [0, 95, 135, 175, 215, 255]; const m = n - 16; return [levels[Math.floor(m / 36)], levels[Math.floor(m / 6) % 6], levels[m % 6]]; }
+    return basic ? BASIC_RGB[n < 8 ? 30 + n : 82 + n].slice() : null;
+  }
+  if (!basic) return null;
+  const codes = [...text.matchAll(/\[(\d+)m/g)].map((m) => Number(m[1])).filter((n) => BASIC_RGB[n]);
+  return codes.length ? BASIC_RGB[codes[codes.length - 1]].slice() : null;
+}
+
 // Scale the foreground of every SGR sequence in a colored cell; backgrounds stay untouched.
 function dimCell(cell, factor) {
   if (factor >= 1 || typeof cell !== 'string' || !cell.includes('\x1b[')) return cell;
@@ -206,4 +224,5 @@ module.exports = {
   applyColor,
   colorizeLegend,
   dimCell,
+  foregroundRgb,
 };

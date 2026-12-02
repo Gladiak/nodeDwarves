@@ -5,6 +5,7 @@ const {
   buildSeasonalColorContext,
   resolveSeasonalTerrainColorKey,
 } = require("./seasonal_colors");
+const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require("./water_motion");
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -633,8 +634,9 @@ function resolveTerrainViewport(runtime, terrain) {
 
 // Relief drawing (E80, `display.terrain.reliefShading`): for relief-generated terrain, mountain tiers,
 // snowy peaks and pronounced hills come from the elevation (quantiles within each class), and slopes facing
-// the light (north-west) are drawn lighter, the others darker. Cached per terrain object (pure: the
-// elevation never changes after generation; a new map is a new object).
+// the light (north-west) are drawn lighter, the others darker. Lowland stays flat: open land and forest
+// differ mostly by lightness, so shading them would blur the terrain groups (scripts/test_map_clarity.js).
+// Cached per terrain object (pure: the elevation never changes after generation; a new map is a new object).
 const reliefDrawingCache = new WeakMap();
 function getReliefDrawing(terrain, terrainConfig) {
   const shading = terrainConfig && terrainConfig.reliefShading;
@@ -831,7 +833,9 @@ function getRiverSymbol(
 }
 
 // Build the base grid with terrain or empty symbols.
-function buildGridBase(state, config, runtime, colors, emptySymbol) {
+// `presentation.animationMs` is the wall-clock presentation time of an animated game frame (water motion);
+// without it the map is drawn still.
+function buildGridBase(state, config, runtime, colors, emptySymbol, presentation = {}) {
   const height = Math.max(0, Number(runtime.gridHeight || 0));
   const width = Math.max(0, Number(runtime.gridWidth || 0));
   const grid = Array.from({ length: height }, () => new Array(width));
@@ -885,6 +889,9 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
     );
 
   const reliefDrawing = underrealmViewActive ? null : getReliefDrawing(terrain, terrainConfig);
+  const waterMotion = underrealmViewActive || !colors || colors.enabled === false
+    ? null
+    : resolveWaterMotion(config, presentation && presentation.animationMs);
   const reliefMountainSymbols = terrainConfig.mountainSymbols || {};
   const reliefHillSymbols = terrainConfig.hillSymbols || {};
   for (let y = 0; y < height; y += 1) {
@@ -1015,9 +1022,11 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
             colorKey = "terrain_pasture_depleted";
           }
         }
+        let roadDrawn = false;
         if (roadsEnabled && roads.types[y]) {
           const roadType = roads.types[y][x];
           if (roadType) {
+            roadDrawn = true;
             if (roadType === "bridge") {
               symbol = roadSpecialSymbols.bridge;
               colorKey =
@@ -1045,8 +1054,14 @@ function buildGridBase(state, config, runtime, colors, emptySymbol) {
             }
           }
         }
-        const reliefShade = reliefDrawing ? reliefDrawing.shade[terrainY * reliefDrawing.width + terrainX] : 0;
-        if (colorKey && reliefShade !== 0 && colors && colors.enabled !== false && colors.map && colors.map[colorKey]) {
+        // Roads are gameplay glyphs: never shaded, never animated.
+        const reliefShade = reliefDrawing && !roadDrawn ? reliefDrawing.shade[terrainY * reliefDrawing.width + terrainX] : 0;
+        const waterMoving = waterMotion && !roadDrawn && colorKey && !colorKey.includes("_ice")
+          && colors.map && colors.map[colorKey] && waterMotion.types.has(type);
+        if (waterMoving) {
+          const factor = waterMotionFactor(waterMotion, terrain, type, terrainX, terrainY);
+          grid[y][x] = `${waterColorCode(colors.map[colorKey], factor)}${symbol}${colors.reset}`;
+        } else if (colorKey && reliefShade !== 0 && colors && colors.enabled !== false && colors.map && colors.map[colorKey]) {
           grid[y][x] = `${shadeColorCode(colors.map[colorKey], reliefShade)}${symbol}${colors.reset}`;
         } else {
           grid[y][x] = colorKey ? applyColor(symbol, colorKey, colors) : symbol;

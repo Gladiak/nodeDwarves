@@ -310,6 +310,8 @@ function loop() {
     timeControls: getTimeControlsSnapshot(timeControls, nowMs),
     menuAvailable: isMenuAvailable(fileConfig),
     tip: visibleTip(nowMs),
+    // Presentation clock for map animations (water motion); wall-clock, never the simulation tick.
+    animationMs: nowMs,
   });
   moveCursorHome();
   process.stdout.write(frame);
