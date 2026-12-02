@@ -219,7 +219,7 @@ function showStartMenu(config, settings, options = {}) {
           detail: `Found a hold on a fresh mountain, or pick one of ${scenarioItems.length} scenarios.` },
         latest
           ? { label: 'Continue', action: 'continue', hotkey: 'C',
-            hint: `${latest.scenario} ${DOT} C${latest.cycle} ${DOT} ${latest.population} ${DWARF}`,
+            hint: `${latest.scenario} ${DOT} ${ageShort(latest.cycle)} ${DOT} ${latest.population} ${DWARF}`,
             detail: `Resume ${latest.scenario}, saved ${relativeTime(latest.savedAt, Date.now())}.` }
           : { label: 'Continue', action: 'continue', hotkey: 'C', tone: 'muted', hint: 'no saved colony',
             detail: 'No saved colonies yet. Found a new hold first.' },

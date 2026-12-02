@@ -9,9 +9,10 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 
 ## Screenshots 📸
 
-![NodeDwarves simulation 1](assets/NodeDwarves_1.png)
-![NodeDwarves simulation 2](assets/NodeDwarves_2.png)
-![NodeDwarves simulation 3](assets/NodeDwarves_3.png)
+![The start menu over the world map](assets/NodeDwarves_1.png)
+![Founding a new hold: scenarios by difficulty, the world of the chosen seed and the founding caravan](assets/NodeDwarves_2.png)
+![A colony in its seventh year: the map, the colony dashboard and the key bar](assets/NodeDwarves_3.png)
+![The Colony Report Overview: status tiles, what pulls the colony down, what holds it up and next year](assets/NodeDwarves_4.png)
 
 ## Highlights ✨
 
