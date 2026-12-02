@@ -168,7 +168,11 @@ const CANDIDATES = {
   // Lives (2026-11-29): an avoidable death must cost more than the population term a new birth earns.
   deaths_5_dd1_ext2000: candidate({ deaths: 5, drawdown: 1, extinction: 2000 }),
   deaths_10_dd1_ext2000: candidate({ deaths: 10, drawdown: 1, extinction: 2000 }),
+  // Step M1 (2026-12-02): the deaths weight that prices a life at two dwarves of late population (`lives2`).
+  deaths_15_dd1_ext2000: candidate({ deaths: 15, drawdown: 1, extinction: 2000 }),
   deaths_20_dd1_ext2000: candidate({ deaths: 20, drawdown: 1, extinction: 2000 }),
+  deaths_25_dd1_ext2000: candidate({ deaths: 25, drawdown: 1, extinction: 2000 }),
+  deaths_30_dd1_ext2000: candidate({ deaths: 30, drawdown: 1, extinction: 2000 }),
   deaths_40_dd1_ext2000: candidate({ deaths: 40, drawdown: 1, extinction: 2000 }),
   deaths_10_life2_dd1_ext2000: candidate({ deaths: 10, life: 2, drawdown: 1, extinction: 2000 }),
   deaths_20_life2_dd1_ext2000: candidate({ deaths: 20, life: 2, drawdown: 1, extinction: 2000 }),
@@ -255,7 +259,10 @@ function screen(options) {
   if (data.length < 2) throw new Error('record at least two players first');
   const seeds = data[0].games.map((g) => g.seed).join(',');
   for (const d of data) if (d.games.map((g) => g.seed).join(',') !== seeds) throw new Error(`${d.player}: different games`);
-  const names = data.map((d) => d.player.replace(/^policy:.*\/([^/]+)\/p\.json$/, '$1'));
+  // A policy is named by its run folder, or by session/run folder when two policies share a run folder name.
+  const short = data.map((d) => d.player.replace(/^policy:.*\/([^/]+)\/p\.json$/, '$1'));
+  const names = data.map((d, i) => (short.filter((n) => n === short[i]).length > 1
+    ? d.player.replace(/^policy:.*\/([^/]+\/[^/]+)\/p\.json$/, '$1') : short[i]));
   const ticks = data[0].horizon.ticks;
   const fieldIndex = (d, name) => d.fields.indexOf(name);
   const rowsOf = (d, g) => g.rows.map((r) => ({ tick: r[fieldIndex(d, 'tick')], pop: r[fieldIndex(d, 'pop')] }));
