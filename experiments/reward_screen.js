@@ -35,7 +35,7 @@ const { getOutcomeRewardSettings } = require(path.join(ROOT, 'src', 'ai', 'outco
 
 function parseArgs(argv) {
   const options = { session: null, record: false, screen: false, players: 'default,gov:2,random,neglect',
-    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop', gamma: null, lifeWeight: 1 };
+    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop', gamma: null, lifeWeight: 1, seedBase: null };
   for (let i = 0; i < argv.length; i += 1) {
     // Kebab-case flags (`--life-weight`) map to their camelCase option.
     const key = argv[i].replace(/^--/, '').replace(/-([a-z])/g, (m, c) => c.toUpperCase());
@@ -64,6 +64,8 @@ async function record(options) {
   // The scorecard's gate horizon (since E78 the 20,000-tick mix of the standard game and the hard tier, E83),
   // so candidate rewards are ranked on the games that decide promotion.
   const horizon = { ...settings.horizons.find((h) => h.name === settings.gate.horizon), ticks: options.ticks, games: options.games };
+  // `--seed-base` plays another fixed set of the same horizon (e.g. the champion's re-seeded screen).
+  if (options.seedBase !== null) horizon.seedBase = Number(options.seedBase);
   fs.mkdirSync(options.session, { recursive: true });
   for (const player of options.players.split(',').map((p) => p.trim()).filter(Boolean)) {
     const file = path.join(options.session, `signals_${slug(player)}.json.gz`);
