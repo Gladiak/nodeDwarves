@@ -37,7 +37,8 @@ function parseArgs(argv) {
   const options = { session: null, record: false, screen: false, players: 'default,gov:2,random,neglect',
     games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop', gamma: null, lifeWeight: 1 };
   for (let i = 0; i < argv.length; i += 1) {
-    const key = argv[i].replace(/^--/, '');
+    // Kebab-case flags (`--life-weight`) map to their camelCase option.
+    const key = argv[i].replace(/^--/, '').replace(/-([a-z])/g, (m, c) => c.toUpperCase());
     if (key === 'record' || key === 'screen') { options[key] = true; continue; }
     if (!(key in options)) throw new Error(`Unknown option ${argv[i]}`);
     options[key] = argv[i + 1];
