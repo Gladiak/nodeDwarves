@@ -336,3 +336,5 @@ async function main() {
 }
 
 if (require.main === module) main().catch((error) => { console.error(`[reward-screen] ${error.message}`); process.exit(1); });
+
+module.exports = { CANDIDATES, stepRewards, latePop };
