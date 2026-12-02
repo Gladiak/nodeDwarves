@@ -46,22 +46,25 @@ This file defines how to implement new features in a consistent, stable way.
 - `TRAINING.md`: training guide: routine, npm commands, annotated console output, hardware auto-sensing, theory and best practices.
 - `scripts/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
 - `scripts/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
-- `scripts/test_legend_panel.js`: complete surface/deep symbol visibility, responsive pagination, color bounds and real arrow-dispatch contracts (included in `npm test`).
+- `scripts/test_legend_panel.js`: complete surface/deep symbol visibility, the closing KEYS section reachable at every size, responsive pagination, color bounds and real arrow-dispatch contracts (included in `npm test`).
 - `scripts/test_map_clarity.js`: map clarity contracts: per season, terrain groups (open land, forest, water, rock) apart in OKLab colour, gameplay glyphs apart from every terrain colour and readable on a dark terminal, roads unlike mountains, watchtower glyph unlike road glyphs, every map glyph a CP437 character and no two map symbols sharing a glyph (included in `npm test`; `--config <file>` checks a palette draft).
 - `scripts/test_terrain_variety.js`: relief generator contracts: same seed same world, all world archetypes drawn, low mountain-layout overlap between worlds, few closed rings, real summits, food/pasture/stone/mountain floors, walkable and water shares, valley generator still selectable (included in `npm test`).
-- `scripts/test_telemetry_report_contracts.js`: Colony Report bounded pages, read-only/no-RNG rendering, verdict rules, config thresholds, history bounds and lossless wrapping (included in `npm test`).
+- `scripts/test_telemetry_report_contracts.js`: Colony Report bounded pages, read-only/no-RNG rendering, verdict rules (food and water against need and months in store), config thresholds, Overview tiles and diagnosis forces (two columns when wide, evidence, no hidden next-year climate), the player-language header and calendar, status marks that differ by shape and the colour-blind palette (apart in OKLab under protanopia, deuteranopia and tritanopia), the tab bar, clamped scrolling of long pages, history bounds and samples, and lossless wrapping (included in `npm test`).
 - `src/config.js`: config loader.
 - `src/game_session.js`: scenario resolution, interactive session creation and resumable AI/tick cadence.
 - `src/session_random.js`: serializable scoped gameplay PRNG, isolated from exports, training and benchmarks.
-- `src/persistence.js`: versioned integrity-checked session graph saves, atomic replacement and backup recovery.
-- `src/runtime/start_menu.js`: responsive ASCII welcome screen, scenario selection and saved-colony browser.
-- `src/render/start_menu.js`: cached decorative terrain atlas sharing the first playable frame's seasonal palette and active theme, with responsive masonry, gold frame accents, pillars and uniform text backgrounds.
-- `scripts/test_save_contracts.js`: lossless graph, resume, recovery, presentation, menu and AI isolation contracts.
+- `src/persistence.js`: versioned integrity-checked session graph saves (compatibility by game version; the code fingerprint and Node.js major are kept for diagnosis only), upgrade on load, atomic replacement, backup recovery, deletion of one colony at the player's request (its checkpoint and backup only, save-named files in the save folder only) and the read-only colony preview (mini-map, population trend, stores, season) stored in each save summary.
+- `src/game_version.js`: the game version (`package.json` `version`, shown on the start screen and save cards), ordered save migrations, missing-config defaults filled on every load and the pinned saved-session shape (`SESSION_SHAPE`).
+- `src/preferences.js`: player menu options (`startup.options`): validated paths under `display.`, `persistence.` and `startup.` only, stored in `saves/preferences.json` and applied to the base config (display paths also to loaded colonies); never gameplay.
+- `src/runtime/start_menu.js`: responsive ASCII welcome screen with main menu, difficulty-grouped scenario selection (cards with the exact world a scenario's seed founds at the current terminal size, cached, and the founding caravan against the standard colony; the free colony's seed is rolled when the menu opens, `R` rolls another, and the game is founded on that seed), saved-colony archive with preview cards (`D` asks, `D` again deletes the selected colony), options screen and the decorative animation timer (`startup.menu.animations`).
+- `src/runtime/scenario_preview.js`: scenario world previews for the start menu: the terrain a seed founds, drawn in a worker thread from the moment the menu opens (timer fallback without workers) inside its own session random stream.
+- `src/render/start_menu.js`: start menu renderer: cached terrain atlas sharing the first playable frame's seasonal palette and active theme, dimmed by `startup.menu.background_dim`, villages kept beside the panel, solid panel with drop shadow, block-letter title with torches, selection bars, keycaps, two-column list screens with detail cards and mini-maps; decorative animation is deterministic and never touches `Math.random`.
+- `scripts/test_save_contracts.js`: lossless graph, resume, recovery, presentation, menu, save deletion and AI isolation contracts.
 - `scripts/validate_save_continuity.js`: milestone-only short/long deterministic uninterrupted-versus-resumed validation.
 - `scripts/test_scenario_contracts.js`: curated scenario, filtered test-template reuse, precedence, save pinning and standard-game/PPO isolation contracts.
 - `scripts/validate_scenarios.js`: milestone-only two-seed catalog validation, long pressure runs, checkpoint restoration and policy compatibility (promoted policy, or the test fixture while none is promoted).
 - `debug/scenario_validation_latest.json` (written by `scripts/validate_scenarios.js`): latest scenario-catalog validation.
-- `saves/`: git-ignored per-colony checkpoints and previous valid backups.
+- `saves/`: git-ignored per-colony checkpoints, previous valid backups and the menu `preferences.json`.
 - `models/`: the promoted policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` or `npm run ai:train`; since 2026-11-30 `fixed_train/c02_focus` (E84), which replaced the first v2 champion `g4_v2/hcont_r2` (baseline path, E78; the old-game champion c08 is archived in `history/` and stays as the fixed reference), `history/` (git-ignored archive of previous champions for `npm run ai:rollback`), `reference/` (tracked fixed reference models for direct comparison across game versions: `c08_old_game/`, the champion of the stock-driven game, with `reference.json`) and `registry.jsonl`, the append-only candidate registry (one JSON line per verdict, tracked in git).
 - `.cache/snapshot_bank/`: git-ignored snapshot banks keyed by game config, game code (`src/`, `ai_server.js`, bank builder), bank plan and shape and start policy (built by `scripts/train_recipe.js`).
 - `.cache/scorecard/`: git-ignored scorecard results per (simulation sources, config, horizon, player content), written by `scripts/scorecard.js`.
@@ -126,6 +129,9 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/state.js`: thin wrapper for `src/state/index.js`.
 - `src/render/`: render helpers (grid, header, legend, colors, format, overlays).
 - `src/render/index.js`: render orchestrator.
+- `src/render/key_bar.js`: context key bar inside the bottom edge of the map frame (`display.key_bar`): the keys of the open panel or of the map as keycaps, most useful first, fitted to the width, the legend's page number, `PAUSED` badge while paused; the only key row in the game (panels and the dashboard carry none) and the map keeps every cell.
+- `src/render/tip_panel.js`: first-game tip card in the top-left corner of the map (keys in the text drawn as keycaps), shown only with no other panel open.
+- `src/render/panel_frame.js`: shared frame of every in-game overlay panel (legend, Colony Report, inspect, Warrior League, Event Log, save notices, cycle transition) in the start menu's style: solid panel, gold double border with centre ornaments, thin dividers, menu-gold headings, centred keycap hints (lines marked `hint`), spans coloured `menu_selected` on the menu's selection bar (report tabs) and a drop shadow (`startup.menu.shadow_dim`); panel geometry and colour spans are unchanged.
 - `src/render/dwarf_visibility.js`: deterministic bounded story-priority selection shared by surface
   and Underrealm dwarf rendering.
 - `src/render/story_ribbon.js`: read-only responsive in-map presentation of the active Story Director
@@ -135,7 +141,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/render/epic_conflicts.js`: read-only active nemesis-front and siege-damage map overlays.
 - `src/render/landmarks.js`: read-only evolving landmark footprints and compact district-state overlays.
 - `src/render/living_map.js`: game v2 living map (STRATEGY.md G1 V14): field-stage glyphs, farm livestock, thinned and cleared forest, v2 legend entries, overlays (legacy echoes, landmark districts) only with key `o`; `display.livingMap.enabled`.
-- `src/render/map_inset_panel.js`: carved top-right in-map operations snapshot panel (tick/year/cycle, population age split, underrealm unlock info, keyboard hints).
+- `src/render/map_inset_panel.js`: carved top-right in-map colony dashboard in the start menu's panel style (part of the season, year and Age with the speed, dwarves by age, the vital counters read the way the game judges a colony (food and water output against need over the last year, months of food in store, hungry or thirsty and sick dwarves, avoidable deaths this cycle; from `src/telemetry/vitals.js`, thresholds in `display.telemetry_panel.status_thresholds`), weather and depth, a status built from those counters and raids; rows kept by priority on short terminals; the bottom border shows the tick); its size is fixed by `display.mapInset` because it reserves simulation space.
 - `src/render/warrior_panel.js`: Warrior League analytics modal overlay (champion lineage, top-5 fighters, marks/legacy summary).
 - `src/render/event_log_panel.js`: Event Log modal overlay with scrollable real-time events,
   all/drama filters, importance badges, and compact actor/place/saga context.
@@ -143,14 +149,19 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/telemetry/telemetry.js`: telemetry section builders and formatting helpers.
 - `src/telemetry/refinement.js`: opt-in read-only headless economy/social/saga/movement/legacy counters and bounded travel histograms, isolated from saves, gameplay RNG, and PPO.
 - `src/telemetry/story_director.js`: read-only Story Director telemetry rows plus deterministic headless counter tracking and report summaries.
-- `src/telemetry/colony_report.js`: read-only plain-language colony report (GOOD/WATCH/BAD rows with explanations, attention list, config-driven thresholds, yearly trends).
-- `src/telemetry/telemetry_panel.js`: in-game Colony Report overlay ([h]): Status, Economy, People, Frontier & Defense and Technical pages, render-only trend history.
+- `src/telemetry/colony_report.js`: read-only plain-language colony report (GOOD/WATCH/BAD rows with explanations, food and water judged against need and months in store, attention list, config-driven thresholds in `display.telemetry_panel.status_thresholds`, yearly trends, trend-history samples of the vital signs).
+- `src/telemetry/calendar.js`: the colony's calendar in the player's words, shared by the Colony Report header, the map inset and the save cards: part of the season ("Late winter"), the Age (one per cycle, "First Age"), the next prestige rank.
+- `src/telemetry/vitals.js`: the colony's vital signs shared by the map inset, the Colony Report and its trend history: food and water output against need (null until a full ledger year), months in store, yearly balance, hungry or thirsty and sick dwarves, avoidable deaths this cycle.
+- `src/telemetry/report_diagnosis.js`: Colony Report diagnosis: forces pulling the colony down and holding it up, each with its evidence, and a one-year prognosis from the production balance, the stores and the elders' omen (never the hidden next-year climate).
+- `src/telemetry/report_dashboard.js`: draws the Overview page: status tiles with a big number, a trend sparkline and a detail line, then the diagnosis (what pulls the colony down, what holds it up, next year) in two columns on wide panels, fitted to the panel; owns the status marks (▲ good, ▼ watch, ! bad, · info: different shapes, so they read without colour) and their colour keys, shared by the report, the map inset and the legend's MARKS section; `display.colorblind` (an Options choice) swaps the status colours for a colour-blind palette.
+- `src/telemetry/telemetry_panel.js`: in-game Colony Report overlay ([h]): a tab bar over the Overview, Economy, People, Frontier & Defense and Technical pages, a header with the date and prestige rank in the player's words (the Technical page opens with the colony clock: tick, closed cycles, prestige points), the text pages laid out as bordered cards like the Overview tiles, long pages scrolled with up/down and a scrollbar (`state.ui.telemetryPanel.scroll`, UI state only), render-only trend history.
 - `src/render.js`: thin wrapper for `src/render/index.js`.
 - `src/runtime.js`: terminal sizing and layout.
 - `src/runtime/time_controls.js`: ephemeral interactive speed, pause, single-step, and
   Story Director critical/legendary presentation-protection controller.
+- `src/runtime/onboarding.js`: first-game tour (`startup.tips`): seven tips introducing the keys, moved on by the suggested key, Tab or `seconds_per_tip` of visible time; app state only, never saved; when it ends the "Tips for new players" option turns itself off.
 - `src/chronicle_export.js`: deterministic safe-path Markdown/JSON Chronicle serialization and export.
-- `src/terminal.js`: terminal helpers.
+- `src/terminal.js`: terminal helpers; interactive runs draw on the alternate screen, left on every exit so the player's console comes back untouched.
 - `src/dwarf_identity.js`: shared deterministic dwarf identity resolver and named-event formatter with
   bounded caches, historical snapshot lookup, collision disambiguation, and explicit fallbacks.
 - `src/place_identity.js`: bounded authoritative registry for deterministic place names, compact
@@ -190,7 +201,8 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/audit_narrative_producers.js`: deterministic source audit that reports direct legacy-only `pushEvent` producers outside approved structured boundaries.
 - `scripts/test_narrative_contracts.js`: deterministic structured-event, identity, legacy, retention, serialization, renderer, and isolation contract suite (included in `npm test`).
 - `scripts/test_time_controls.js`: deterministic E4.3 speed, pause, single-step, auto-protection,
-  supported-width rendering, manual precedence, and AI/headless isolation suite (included in `npm test`).
+  supported-width rendering, manual precedence, inset vitals, key bar, first-game tour and tip panel, and
+  AI/headless isolation suite (included in `npm test`).
 - `scripts/test_chronicle_contracts.js`: deterministic E5 ledger, biography, Chronicle integrity,
   reset, export-hash, density-bound, and AI-observation isolation suite (included in `npm test`).
 - `scripts/test_world_legacy_contracts.js`: deterministic E6 schema, migration, retention, remapping,
@@ -237,6 +249,17 @@ This file defines how to implement new features in a consistent, stable way.
 - New economic effects from any system enter through `src/simulation/modifier_ledger.js` with a named factor, never as a new inline multiplier.
 - Decision chain: policy, then council (steward), then engine defaults; the engine may only add last-resort guards (today: emergency gathering), never adjust a policy's choices.
 - Before deleting config keys, trace real reads with `scripts/config_trace.js` and `scripts/audit_config.js`; a key absent from the trace may be content that never triggered.
+
+## Saves and game versions
+
+- Saves belong to a game version (`package.json` `version`), never to a code build: refactors, tuning and UI
+  work keep every save of the same version loadable.
+- A release that changes the saved session graph (new or renamed state, dwarf or session fields) raises the
+  version, adds a migration to `MIGRATIONS` in `src/game_version.js` that lifts older sessions, and pins the
+  new `SESSION_SHAPE` digest; the save contract fails until all three are done.
+- Loaded colonies (same version or upgraded) keep their saved config values and gain only new keys from the default
+  `config.json`, so new display keys such as colours reach existing saves without a version bump.
+- Never delete or rewrite player saves to work around a load error; fix the migration instead.
 
 ## Simulation rules
 

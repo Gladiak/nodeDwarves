@@ -8,6 +8,12 @@ const { buildRuntime } = require('../src/runtime');
 const { createInitialState } = require('../src/state');
 const { buildObservation } = require('../src/ai/observation');
 const { renderFrame } = require('../src/render');
+const { buildLegendPanel } = require('../src/render/legend_panel');
+const { buildMapInsetLines } = require('../src/render/map_inset_panel');
+const { createGameSession, advanceGameSession } = require('../src/game_session');
+const { buildKeyBarEdge, resolveKeyBarKeys } = require('../src/render/key_bar');
+const { canShowTip, buildTipPanel } = require('../src/render/tip_panel');
+const { TIPS, getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('../src/runtime/onboarding');
 const {
   changeSpeedLevel,
   consumeSimulationAdvance,
@@ -178,7 +184,18 @@ function validatePresentationAndIsolation() {
   const snapshotBefore = JSON.stringify(snapshot);
   const frame = stripAnsi(renderFrame(state, config, runtime, { timeControls: snapshot }));
   assert(frame.includes('AUTO:0.5x'), 'Ops Snapshot did not expose active auto-slow status.');
-  assert(frame.includes('[−][+]') && frame.includes('.›'), 'Ops Snapshot omitted speed/step control hints.');
+  assert(frame.includes('Legend') && frame.includes('Report'), 'The key bar must point to the legend and the report.');
+  assert(!frame.includes('Legend & keys'), 'The dashboard must not repeat the key bar.');
+  // The speed and step keys live in the legend's KEYS section, after the symbols.
+  const legendState = { ...state, ui: { ...state.ui, legend: { open: true, page: 0 } } };
+  const legendPages = buildLegendPanel(legendState, config, runtime).pageCount;
+  let legendFrame = '';
+  for (let page = 0; page < legendPages; page += 1) {
+    legendState.ui.legend.page = page;
+    legendFrame += stripAnsi(renderFrame(legendState, config, runtime, { timeControls: snapshot }));
+  }
+  assert(legendFrame.includes('KEYS') && legendFrame.includes('Slower or faster') && legendFrame.includes('One step while paused'),
+    'Legend omitted the speed/step keys.');
   assert(JSON.stringify(snapshot) === snapshotBefore, 'Renderer mutated the time-control snapshot.');
   assert(
     JSON.stringify(buildObservation(state, config)) === observationBefore,
@@ -218,6 +235,103 @@ function validatePresentationAndIsolation() {
   }
 }
 
+// The inset's vital counters: output against need only once measured, hungry/sick/avoidable-death
+// counts from the state, a status that names the trouble, and no state writes or RNG draws.
+function validateInsetVitals() {
+  const config = loadConfig();
+  const session = createGameSession(config, buildRuntime(config.display, { columns: 120, rows: 40 }), { seed: 7 });
+  advanceGameSession(session);
+  const state = session.state;
+  const text = () => buildMapInsetLines(state, session.config, 36, 6, null, {}).lines.map((line) => line.text);
+  const originalRandom = Math.random;
+  Math.random = () => { throw new Error('Inset rendering consumed simulation RNG'); };
+  try {
+    const before = JSON.stringify(state);
+    const fresh = text();
+    assert(JSON.stringify(state) === before, 'Inset rendering mutated the state.');
+    assert(fresh.some((line) => line.startsWith('Food --  Water --')), 'Unmeasured output must read as --, not 0%.');
+    assert(fresh.some((line) => line.includes('All is well')), 'A fresh colony must not raise an alarm.');
+    assert(!fresh.some((line) => /Morale|━/.test(line)), 'The inset must not draw the old bars.');
+    state.tick = Number(state.production.windowTicks);
+    state.production.needPerTick = { food: 1, water: 1 };
+    state.production.supplyPerTick = { food: 1.12, water: 0.5 };
+    state.production.sufficiency = { food: 1.12, water: 0.5 };
+    state.dwarves.slice(0, Math.ceil(state.dwarves.length / 2)).forEach((dwarf) => { dwarf.needs.thirst = 0.9; });
+    state.dwarves[0].sick = { until: state.tick + 100 };
+    state.deathsByCause = { starvation: 2, oldAge: 5 };
+    const stressed = text();
+    const hungry = Math.ceil(state.dwarves.length / 2);
+    assert(stressed.some((line) => line.startsWith('Food 112%  Water 50%')), `Output counters wrong: ${stressed.join(' | ')}`);
+    assert(stressed.some((line) => line.startsWith(`Hungry ${hungry}  Sick 1  Avoidable deaths 2`)), `People counters wrong: ${stressed.join(' | ')}`);
+    assert(stressed.some((line) => line.includes('Danger: hunger')), `Status must name the worst trouble: ${stressed.join(' | ')}`);
+  } finally { Math.random = originalRandom; }
+}
+
+// The key bar fills the frame's bottom edge exactly, names the keys of the open panel or the map, shows
+// PAUSED while paused, falls back to [key] marks without colours, and never touches the state or RNG.
+function validateKeyBar() {
+  const config = loadConfig();
+  const session = createGameSession(config, buildRuntime(config.display, { columns: 120, rows: 40 }), { seed: 7 });
+  const state = session.state;
+  const frame = { horizontal: '═', bottomLeft: '╚', bottomRight: '╝' };
+  const colors = { enabled: true, reset: '\x1b[0m', map: { frame: '\x1b[33m', menu_key: '\x1b[1m', menu_key_background: '\x1b[44m', menu_muted: '\x1b[2m', alert_warning: '\x1b[31m' } };
+  const originalRandom = Math.random;
+  Math.random = () => { throw new Error('Key bar consumed simulation RNG'); };
+  try {
+    const before = JSON.stringify(state);
+    for (const width of [12, 40, 78, 118, 200]) {
+      for (const paused of [false, true]) {
+        const edge = stripAnsi(buildKeyBarEdge(state, config, width, frame, colors, { timeControls: { paused }, menuAvailable: true }));
+        assert(Array.from(edge).length === width + 2, `Key bar must fill the edge exactly at width ${width}.`);
+        assert(edge.startsWith('╚') && edge.endsWith('╝'), 'Key bar must keep the frame corners.');
+        if (width >= 78) assert(edge.includes(paused ? 'Resume' : 'Pause') && edge.includes('Report'), `Map keys missing: ${edge}`);
+        if (width >= 40) assert(edge.includes('PAUSED') === paused, 'PAUSED shows only while paused.');
+      }
+    }
+    assert(JSON.stringify(state) === before, 'Key bar rendering mutated the state.');
+    state.ui.telemetryPanel = { open: true, page: 0 };
+    assert(resolveKeyBarKeys(state, {}).some(([key, label]) => key === 'h' && label === 'Close'), 'An open report offers its own keys.');
+    state.ui.telemetryPanel.open = false;
+    assert(!resolveKeyBarKeys(state, { menuAvailable: false }).some(([key]) => key === 'Esc'), 'Esc is offered only when the menu exists.');
+    const plain = buildKeyBarEdge(state, config, 118, frame, { enabled: false }, {});
+    assert(!plain.includes('\x1b') && plain.includes('[h] Report'), `Without colours keys read as [key]: ${plain}`);
+    const off = structuredClone(config);
+    off.display.key_bar.enabled = false;
+    assert(stripAnsi(buildKeyBarEdge(state, off, 50, frame, colors, {})) === `╚${'═'.repeat(50)}╝`, 'A disabled key bar leaves the plain edge.');
+  } finally { Math.random = originalRandom; }
+}
+
+// The first-game tour: the suggested key or Tab moves it on, time counts only while the tip is visible,
+// it ends after the last tip, and the tip panel shows only with no other panel open.
+function validateTour() {
+  const config = loadConfig();
+  const settings = getTourSettings(config);
+  assert(settings.enabled === true && settings.secondsPerTip > 0, 'Tips must be on by default with a positive time per tip.');
+  const tour = createTour(settings);
+  assert(currentTip(tour).index === 0, 'The tour starts at the welcome tip.');
+  assert(noteTourKey(tour, 'x') === false && tour.index === 0, 'Other keys leave the tip in place.');
+  assert(noteTourKey(tour, '\t') === true && tour.index === 1, 'Tab skips a tip and is consumed.');
+  assert(noteTourKey(tour, 'h') === false && tour.index === 2, 'The suggested key moves the tour on without being consumed.');
+  tickTour(tour, 0, true);
+  tickTour(tour, settings.secondsPerTip * 1000 * 5, false);
+  assert(tour.index === 2, 'Time with the tip hidden does not count.');
+  tickTour(tour, settings.secondsPerTip * 1000 * 5 + settings.secondsPerTip * 1000, true);
+  assert(tour.index === 3, 'A visible tip moves on when its time is up.');
+  while (!tour.done) noteTourKey(tour, '\t');
+  assert(currentTip(tour) === null && tour.index === TIPS.length, 'The tour ends after the last tip.');
+  const state = { ui: { telemetryPanel: { open: false } } };
+  assert(canShowTip(state), 'A tip shows over the bare map.');
+  state.ui.telemetryPanel.open = true;
+  assert(!canShowTip(state), 'A tip hides while a panel is open.');
+  for (const [index, tip] of TIPS.entries()) {
+    const panel = buildTipPanel({ ...tip, index, count: TIPS.length }, { gridWidth: 118, gridHeight: 38 });
+    assert(panel && panel.x + panel.width <= 118 && panel.lines.length === panel.height, `Tip ${index + 1} must fit the map.`);
+    const rows = panel.lines.map((line) => line.text.replace('[Tab] next tip', ''));
+    assert(!rows.some((row) => /\[[A-Za-z]+\]/.test(row)), `Tip ${index + 1} must draw its keys as keycaps: ${rows.join(' | ')}`);
+  }
+  assert(buildTipPanel({ ...TIPS[0], index: 0, count: TIPS.length }, { gridWidth: 30, gridHeight: 8 }) === null, 'No tip on a tiny map.');
+}
+
 // Execute the dedicated E4.3 runtime-control gate.
 function main() {
   if (process.argv.length > 2) throw new Error('Usage: node scripts/test_time_controls.js');
@@ -225,7 +339,10 @@ function main() {
   validateManualControlFlow();
   validateAutomaticProtectionFlow();
   validatePresentationAndIsolation();
-  console.log('[test:time-controls] PASS config levels pause speed step critical_slow legendary_hold expiry manual_override inset_status ai_isolation headless_isolation');
+  validateInsetVitals();
+  validateKeyBar();
+  validateTour();
+  console.log('[test:time-controls] PASS config levels pause speed step critical_slow legendary_hold expiry manual_override inset_status inset_vitals key_bar tour ai_isolation headless_isolation');
 }
 
 main();

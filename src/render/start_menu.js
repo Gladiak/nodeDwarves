@@ -4,25 +4,77 @@ const defaultConfig = require('../../config.json');
 const { createTerrain } = require('../state/terrain');
 const { createSessionRandom, withSessionRandom } = require('../session_random');
 const { updateSeason } = require('../simulation/season');
+const { PREVIEW_CODES } = require('../persistence');
 const { buildGridBase } = require('./grid');
-const { applyColor, getColorConfig } = require('./colors');
+const { applyColor, getColorConfig, dimCell } = require('./colors');
 const { buildSeasonalColorContext, resolveSeasonalTerrainColorKey } = require('./seasonal_colors');
 
-const LOGO = [
-  ' _   _           _      ____                                  ',
-  '| \\ | | ___   __| | ___|  _ \\__      ____ _ _ ____   _____  ___ ',
-  "|  \\| |/ _ \\ / _` |/ _ \\ | | \\ \\ /\\ / / _` | '__\\ \\ / / _ \\/ __|",
-  '| |\\  | (_) | (_| |  __/ |_| |\\ V  V / (_| | |   \\ V /  __/\\__ \\',
-  '|_| \\_|\\___/ \\__,_|\\___|____/  \\_/\\_/ \\__,_|_|    \\_/ \\___||___/',
-];
-const LOGO_WIDTH = Math.max(...LOGO.map((entry) => entry.length));
-const DIAMOND = '\u25c6';
+// Three-row block letters for the title; each glyph is drawn with half blocks.
+const LOGO_FONT = {
+  N: ['█▄ █', '█ ▀█', '▀  ▀'],
+  O: ['▄▀▀▄', '█  █', ' ▀▀ '],
+  D: ['█▀▀▄', '█  █', '▀▀▀ '],
+  E: ['█▀▀▀', '█▀▀ ', '▀▀▀▀'],
+  W: ['█   █', '█ █ █', ' ▀ ▀ '],
+  A: ['▄▀▀▄', '█▀▀█', '▀  ▀'],
+  R: ['█▀▀▄', '█▀▀▄', '▀  ▀'],
+  V: ['█   █', ' █ █ ', '  ▀  '],
+  S: ['▄▀▀▀', ' ▀▀▄', '▀▀▀ '],
+  ' ': [' ', ' ', ' '],
+};
+const LOGO = [0, 1, 2].map((row) => Array.from('NODE DWARVES').map((letter) => LOGO_FONT[letter][row]).join(' '));
+const LOGO_WIDTH = Math.max(...LOGO.map((entry) => Array.from(entry).length));
+const LOGO_KEYS = ['menu_logo_top', 'menu_logo_mid', 'menu_logo_low'];
+const SMALL_TITLE = 'N O D E D W A R V E S';
+const TAGLINE = 'DIG DEEP · DRINK HARD · REMEMBER THE HOLD';
+const DIAMOND = '◆';
+const POINTER = '►';
+const SPARK = '▁▂▃▄▅▆▇█';
+const TORCH_KEYS = ['menu_torch_a', 'menu_torch_b', 'menu_torch_c', 'menu_torch_b'];
+const PREVIEW_TYPES = Object.fromEntries(Object.entries(PREVIEW_CODES).map(([type, code]) => [code, type]).reverse());
+const WET = new Set(['river', 'lake']);
 let atlasCache = null;
 
-// Build a decorative atlas with the same terrain generator, symbols and palette as the game.
-function buildAtlas(config, width, height, colors) {
+// Read the menu presentation settings with safe bounds.
+function getMenuSettings(config) {
+  const raw = (config && config.startup && config.startup.menu) || {};
+  const unit = (value, fallback) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback);
+  const whole = (value, fallback, min) => (Number.isFinite(value) ? Math.max(min, Math.floor(value)) : fallback);
+  const animations = raw.animations || {};
+  return {
+    backgroundDim: unit(raw.background_dim, 0.5),
+    shadowDim: unit(raw.shadow_dim, 0.3),
+    mainMaxWidth: whole(raw.main_max_width, 70, 24),
+    listMaxWidth: whole(raw.list_max_width, 112, 30),
+    listMaxHeight: whole(raw.list_max_height, 34, 10),
+    animations: animations.enabled !== false,
+    frameMs: whole(animations.frame_ms, 250, 60),
+    difficulty: Array.isArray(raw.difficulty) ? raw.difficulty : [],
+  };
+}
+
+// Map a scenario difficulty label to its group, pip count and color key.
+function resolveDifficulty(config, label) {
+  const entry = getMenuSettings(config).difficulty.find((item) => item && item.label === label);
+  return {
+    label: String(label || 'Standard'),
+    group: String(entry && entry.group || label || 'Standard'),
+    pips: Math.max(0, Math.min(5, Math.floor(Number(entry && entry.pips) || 0))),
+    color: String(entry && entry.color || 'menu_text'),
+  };
+}
+
+// Small deterministic hash for decorative animation; never touches gameplay randomness.
+function cellHash(x, y, frame) {
+  let value = (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ Math.imul(frame + 1, 83492791)) >>> 0;
+  value = Math.imul(value ^ (value >>> 13), 1274126177) >>> 0;
+  return value ^ (value >>> 16);
+}
+
+// Build the decorative world with the same terrain generator, symbols and seasonal palette as the game.
+function buildAtlas(config, width, height, colors, dim) {
   if (atlasCache && atlasCache.config === config && atlasCache.width === width && atlasCache.height === height
-      && atlasCache.colored === colors.enabled) return atlasCache.grid;
+      && atlasCache.colored === colors.enabled && atlasCache.dim === dim) return atlasCache;
   const atlasConfig = { ...config, display: { ...config.display,
     terrain: { ...config.display.terrain, enabled: true, seed: config.startup?.background_seed || 707 } } };
   const runtime = { gridWidth: width, gridHeight: height, mapInset: null };
@@ -31,58 +83,43 @@ function buildAtlas(config, width, height, colors) {
   const atlasState = { terrain, tick: 1, roads: null };
   updateSeason(atlasState, atlasConfig);
   const seasonal = buildSeasonalColorContext(atlasState, atlasConfig, terrain, colors);
-  const grid = buildGridBase(atlasState, atlasConfig, runtime, colors, '.');
-  const tile = (x, y, symbol, key) => {
-    if (x > 0 && y > 0 && x < width - 1 && y < height - 1) grid[y][x] = applyColor(symbol, key, colors);
-  };
-  const text = (x, y, value, key) => Array.from(value).forEach((symbol, index) => tile(x + index, y, symbol, key));
-  const villages = [
-    { x: Math.round(width * 0.15), y: Math.round(height * 0.37), name: 'COPPERHEARTH' },
-    { x: Math.round(width * 0.83), y: Math.round(height * 0.65), name: 'OLD STONEGATE' },
-    { x: Math.round(width * 0.49), y: Math.round(height * 0.88), name: 'THE LOWER HALLS' },
-  ];
-  const road = (x, y) => {
-    const wet = ['river', 'lake'].includes(terrain.types[y]?.[x]);
-    tile(x, y, wet ? '=' : '+', wet ? 'terrain_bridge' : 'terrain_road');
-  };
-  for (let index = 1; index < villages.length; index += 1) {
-    const a = villages[index - 1]; const b = villages[index];
-    for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x += 1) road(x, a.y);
-    for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y += 1) road(b.x, y);
-  }
-  for (const village of villages) {
-    const { x, y } = village;
-    text(x - 5, y - 3, village.name, 'world_legacy_echo');
-    text(x - 4, y - 2, '+---+---+', 'terrain_stone');
-    text(x - 4, y - 1, '|   |   |', 'terrain_stone');
-    text(x - 4, y, '+---+---+', 'terrain_stone');
-    tile(x - 2, y - 1, config.symbols.house, 'house');
-    tile(x + 2, y - 1, config.symbols.brewery, 'brewery');
-    tile(x, y + 1, config.symbols.dwarf, 'dwarf');
-    tile(x + 4, y + 1, config.symbols.dwarf, 'dwarf');
-    for (let dx = -4; dx <= 3; dx += 1) {
-      const key = resolveSeasonalTerrainColorKey(seasonal, 'fertile', x + dx, y + 2, 'terrain_fertile');
-      tile(x + dx, y + 2, ':', key);
-    }
-  }
-  atlasCache = { config, width, height, colored: colors.enabled, grid };
-  return grid;
+  const grid = buildGridBase(atlasState, atlasConfig, runtime, colors, '.').map((row) => row.map((cell) => dimCell(cell, dim)));
+  atlasCache = { config, width, height, colored: colors.enabled, dim, grid, terrain, seasonal };
+  return atlasCache;
 }
 
-// Wrap a plain UI string within its carved panel, excluding terminal controls.
+// Wrap a plain UI string to a width, excluding terminal controls.
 function wrapText(value, width) {
-  const words = String(value || '').replace(/[\x00-\x1f\x7f]/g, ' ').split(/\s+/);
+  const words = String(value || '').replace(/[\x00-\x1f\x7f]/g, ' ').split(/\s+/).filter(Boolean);
   const lines = [''];
   for (const word of words) {
     const last = lines.length - 1;
     if (lines[last] && lines[last].length + word.length + 1 > width) lines.push('');
     const index = lines.length - 1;
-    lines[index] = `${lines[index]}${lines[index] ? ' ' : ''}${word}`.slice(0, width);
+    lines[index] = `${lines[index]}${lines[index] ? ' ' : ''}${word}`.slice(0, Math.max(1, width));
   }
   return lines;
 }
 
-// Carve the welcome panel into an illustrated world without creating a game session.
+// Cut a string to a visible width, marking the cut with an ellipsis.
+function clip(value, width) {
+  const chars = Array.from(String(value || '').replace(/[\x00-\x1f\x7f]/g, ' '));
+  if (width <= 0) return '';
+  return chars.length <= width ? chars.join('') : `${chars.slice(0, Math.max(0, width - 1)).join('')}…`;
+}
+
+// Resample a series to n points and draw it with eighth blocks.
+function sparkline(values, width) {
+  const list = (Array.isArray(values) ? values : []).map(Number).filter(Number.isFinite);
+  if (!list.length || width <= 0) return '';
+  const count = Math.min(width, list.length);
+  const points = Array.from({ length: count }, (_, index) =>
+    list[Math.round(index * (list.length - 1) / Math.max(1, count - 1))]);
+  const low = Math.min(...points); const high = Math.max(...points);
+  return points.map((value) => SPARK[high === low ? 3 : Math.round((value - low) / (high - low) * 7)]).join('');
+}
+
+// Draw one frame of the start menu over the illustrated world without creating a game session.
 function renderStartMenu(model, width, height, suppliedConfig) {
   width = Math.max(1, Math.floor(width)); height = Math.max(1, Math.floor(height));
   if (width < 12 || height < 8) {
@@ -90,105 +127,492 @@ function renderStartMenu(model, width, height, suppliedConfig) {
   }
   const config = suppliedConfig || defaultConfig;
   const colors = suppliedConfig ? getColorConfig(config) : { enabled: false };
-  const rows = buildAtlas(config, width, height, colors).map((row) => row.slice());
-  const frame = config.display.frame || {};
+  const menu = getMenuSettings(config);
+  const frameIndex = Number.isFinite(model.frame) ? model.frame : null;
+  const atlas = buildAtlas(config, width, height, colors, colors.enabled ? menu.backgroundDim : 1);
+  const rows = atlas.grid.map((row) => row.slice());
+  const frameStyle = config.display.frame || {};
+  const framed = width >= 30 && height >= 16;
   const put = (x, y, value, key = 'menu_text', backgroundKey = null) => {
     if (y < 0 || y >= height) return;
-    const chars = Array.from(String(value).replace(/[\x00-\x1f\x7f]/g, ' '));
-    chars.forEach((char, index) => {
+    Array.from(String(value).replace(/[\x00-\x1f\x7f]/g, ' ')).forEach((char, index) => {
       if (x + index < 0 || x + index >= width) return;
       if (!colors.enabled || !backgroundKey) {
         rows[y][x + index] = applyColor(char, key, colors);
         return;
       }
-      // Apply background after foreground so a custom foreground reset cannot expose the terminal default.
-      const foreground = colors.map[key] || colors.map.hud_header || '';
+      // Background after foreground, so a custom foreground reset cannot expose the terminal default.
+      const foreground = colors.map[key] || colors.map.menu_text || '';
       const background = colors.map[backgroundKey] || colors.map.menu_background || '';
       rows[y][x + index] = foreground + background + char + colors.reset;
     });
   };
-  const panelPut = (x, y, value, key = 'menu_text', backgroundKey = 'menu_background') => put(x, y, value, key, backgroundKey);
-  const box = (left, top, boxWidth, boxHeight) => {
-    const horizontal = frame.horizontal || '-'; const vertical = frame.vertical || '|';
-    for (let y = top; y < top + boxHeight; y += 1) {
-      panelPut(left, y, ' '.repeat(boxWidth));
-    }
-    panelPut(left, top, (frame.topLeft || '+') + horizontal.repeat(Math.max(0, boxWidth - 2)) + (frame.topRight || '+'), 'menu_border');
-    panelPut(left, top + boxHeight - 1, (frame.bottomLeft || '+') + horizontal.repeat(Math.max(0, boxWidth - 2)) + (frame.bottomRight || '+'), 'menu_border');
-    for (let y = top + 1; y < top + boxHeight - 1; y += 1) {
-      panelPut(left, y, vertical, 'menu_border'); panelPut(left + boxWidth - 1, y, vertical, 'menu_border');
-      for (let x = left + 1; x < left + boxWidth - 1; x += 1) {
-        const seam = (x - left + ((y - top) % 8 < 4 ? 4 : 0)) % 9 === 0;
-        if ((y - top) % 4 === 0 || seam) panelPut(x, y, seam ? '\u2502' : '\u2500', 'menu_texture');
-      }
-    }
-  };
-  if (width >= 30 && height >= 16) {
-    put(0, 0, (frame.topLeft || '+') + (frame.horizontal || '-').repeat(width - 2) + (frame.topRight || '+'), 'frame');
-    put(0, height - 1, (frame.bottomLeft || '+') + (frame.horizontal || '-').repeat(width - 2) + (frame.bottomRight || '+'), 'frame');
-    for (let y = 1; y < height - 1; y += 1) { put(0, y, frame.vertical || '|', 'frame'); put(width - 1, y, frame.vertical || '|', 'frame'); }
+  const main = (model.screen || 'main') === 'main';
+  const areaTop = framed ? 1 : 0;
+  const areaHeight = height - (framed ? 2 : 0);
+  // The shadow's cell is reserved in every color mode so switching colors never moves the panel.
+  const shadow = width >= 40 ? 1 : 0;
+  const panelWidth = main ? Math.max(10, Math.min(menu.mainMaxWidth, width - (width >= 40 ? 4 : 2))) : listPanelWidth(config, width);
+  const layout = main ? planMain(model, panelWidth - 4, areaHeight - 2 - shadow) : null;
+  const listMax = Math.max(6, Math.min(menu.listMaxHeight, areaHeight - shadow - (areaHeight >= 20 ? 2 : 0)));
+  const panelHeight = main ? layout.rows + 2
+    : Math.max(Math.min(14, listMax), Math.min(listMax, Math.max(estimateListBody(model, panelWidth - 4), Number(model.minBody) || 0) + 7));
+  const left = Math.floor((width - panelWidth - shadow) / 2);
+  const top = areaTop + Math.max(0, Math.floor((areaHeight - panelHeight - shadow) / 2));
+  const panel = { left, top, width: panelWidth, height: panelHeight };
+
+  drawVillages(rows, atlas, config, colors, menu, panel, frameIndex, width, height, framed);
+  if (colors.enabled && frameIndex !== null && menu.animations) drawWaterGlints(rows, atlas, colors, menu, frameIndex, width, height);
+  if (framed) {
+    put(0, 0, (frameStyle.topLeft || '+') + (frameStyle.horizontal || '-').repeat(width - 2) + (frameStyle.topRight || '+'), 'frame');
+    put(0, height - 1, (frameStyle.bottomLeft || '+') + (frameStyle.horizontal || '-').repeat(width - 2) + (frameStyle.bottomRight || '+'), 'frame');
+    for (let y = 1; y < height - 1; y += 1) { put(0, y, frameStyle.vertical || '|', 'frame'); put(width - 1, y, frameStyle.vertical || '|', 'frame'); }
     put(3, 0, ' THE WORLD OF NODEDWARVES ', 'world_legacy_echo');
   }
-  const compact = height < 24;
-  const tiny = height < 12;
-  const panelWidth = Math.max(4, Math.min(86, width - (width >= 100 ? 16 : width >= 76 ? 4 : 2)));
-  const panelHeight = Math.min(33, height - (compact ? 2 : 4));
-  const left = Math.max(0, Math.floor((width - panelWidth) / 2));
-  const top = Math.max(0, Math.floor((height - panelHeight) / 2));
-  const pillars = panelWidth >= 44 && height >= 16;
-  const inset = pillars ? 5 : 3;
-  const innerWidth = Math.max(1, panelWidth - inset * 2);
-  const large = innerWidth >= LOGO_WIDTH && panelHeight >= 26;
-  box(left, top, panelWidth, panelHeight);
-  if (pillars) {
-    for (let y = top + 1; y < top + panelHeight - 1; y += 1) {
-      const decorated = (y - top) % 4 === 0;
-      const glyph = decorated ? DIAMOND : '\u2502';
-      for (const x of [left + 2, left + panelWidth - 3]) panelPut(x, y, glyph, decorated ? 'menu_border' : 'menu_pillar');
+  if (shadow && colors.enabled) {
+    const maxX = width - (framed ? 2 : 1); const maxY = height - (framed ? 2 : 1);
+    for (let y = top + 1; y <= Math.min(top + panelHeight, maxY); y += 1) {
+      if (left + panelWidth <= maxX) rows[y][left + panelWidth] = dimCell(rows[y][left + panelWidth], menu.shadowDim);
+    }
+    if (top + panelHeight <= maxY) {
+      for (let x = left + 1; x <= Math.min(left + panelWidth, maxX); x += 1) rows[top + panelHeight][x] = dimCell(rows[top + panelHeight][x], menu.shadowDim);
     }
   }
-  const line = (y, value, key = 'menu_text', centered = true, selected = false) => {
-    if (y <= top || y >= top + panelHeight - 1) return;
-    const text = String(value).replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, innerWidth);
-    const background = selected ? 'menu_selected_background' : 'menu_background';
-    // Clear the full text row; all glyphs and surrounding spaces share one background.
-    panelPut(left + inset, y, ' '.repeat(innerWidth), key, background);
-    panelPut(left + (centered ? Math.floor((panelWidth - text.length) / 2) : inset), y, text, key, background);
-  };
-  let row = top + 1;
-  if (!tiny) line(row++, '\u16df  THE GATEHOUSE  \u16df', 'menu_border');
-  if (large) {
-    row += 1;
-    LOGO.forEach((entry) => line(row++, entry.padEnd(LOGO_WIDTH), 'menu_border'));
-    row += 1;
-    line(row++, 'DIG DEEP. DRINK HARD. REMEMBER THE HOLD.', 'menu_muted');
-  } else line(row++, 'NodeDwarves', 'menu_border');
-  if (!compact) {
-    row += 1;
-    line(row++, `\u2500\u2500 ${DIAMOND} \u2500\u2500`, 'menu_border');
-  }
-  if (!tiny) line(row++, model.title, 'menu_text');
-  if (!compact) row += 1;
-  const availableRows = Math.max(1, top + panelHeight - row - (compact ? 3 : 8));
-  const spacing = !compact && model.items.length <= 4 && availableRows >= model.items.length * 2 - 1 ? 2 : 1;
-  const itemBudget = Math.max(1, Math.min(7, Math.floor((availableRows + spacing - 1) / spacing)));
-  const offset = Math.max(0, Math.min(model.selected - Math.floor(itemBudget / 2), model.items.length - itemBudget));
-  for (let index = offset; index < Math.min(model.items.length, offset + itemBudget); index += 1) {
-    const selected = index === model.selected;
-    line(row, `${selected ? `${DIAMOND} > ` : '    '}${model.items[index].label}`,
-      selected ? 'menu_selected' : 'menu_text', false, selected);
-    row += spacing;
-  }
-  if (!compact) {
-    line(top + panelHeight - 7, `\u2500\u2500\u2500 < + > \u2500\u2500\u2500`, 'menu_pillar');
-    const selected = model.items[model.selected];
-    const detail = wrapText(model.message || selected?.detail || '', innerWidth);
-    detail.slice(0, 2).forEach((entry, index) => line(top + panelHeight - 6 + index, entry, model.message ? 'alert_warning' : 'menu_muted'));
-    if (model.items.length > itemBudget) line(top + panelHeight - 3, `${model.selected + 1}/${model.items.length} - Up/Down to browse`, 'menu_border');
-  }
-  line(top + panelHeight - 2, compact ? 'Arrows Enter Esc Q' : 'Up/Down: choose | Enter: confirm | Esc: back | Q: quit', 'menu_muted');
-  if (height >= 32) put(Math.max(2, width - 38), height - 1, ' A MOUNTAIN KEEPS ITS STORIES ', 'world_legacy_echo');
+  drawPanelBox(put, panel, frameStyle);
+  const ui = { put, panel, colors, config, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4 };
+  if (main) drawMain(ui, model, layout);
+  else drawList(ui, model);
+  if (framed && height >= 32 && width >= 50) put(Math.max(2, width - 34), height - 1, ' A MOUNTAIN KEEPS ITS STORIES ', 'world_legacy_echo');
   return rows.map((rowCells) => rowCells.join('')).join('\n');
 }
 
-module.exports = { renderStartMenu };
+// Fill the panel with one solid background inside a double gold border.
+function drawPanelBox(put, panel, frameStyle) {
+  const { left, top, width, height } = panel;
+  const horizontal = frameStyle.horizontal || '-'; const vertical = frameStyle.vertical || '|';
+  for (let y = top; y < top + height; y += 1) put(left, y, ' '.repeat(width), 'menu_text', 'menu_background');
+  const edge = (y, a, b) => put(left, y, a + horizontal.repeat(Math.max(0, width - 2)) + b, 'menu_border', 'menu_background');
+  edge(top, frameStyle.topLeft || '+', frameStyle.topRight || '+');
+  edge(top + height - 1, frameStyle.bottomLeft || '+', frameStyle.bottomRight || '+');
+  for (let y = top + 1; y < top + height - 1; y += 1) {
+    put(left, y, vertical, 'menu_border', 'menu_background');
+    put(left + width - 1, y, vertical, 'menu_border', 'menu_background');
+  }
+  if (width >= 9) {
+    const middle = left + Math.floor(width / 2) - 1;
+    put(middle, top, ` ${DIAMOND} `, 'menu_border', 'menu_background');
+    put(middle, top + height - 1, ` ${DIAMOND} `, 'menu_border', 'menu_background');
+  }
+}
+
+// Width of the list screens' panel for a terminal width.
+function listPanelWidth(config, width) {
+  return Math.max(10, Math.min(getMenuSettings(config).listMaxWidth, width - (width >= 40 ? 4 : 2)));
+}
+
+// Choose the richest main-screen layout that fits the available rows.
+function planMain(model, innerWidth, available) {
+  const count = model.items.length;
+  const bigLogo = innerWidth >= LOGO_WIDTH + 6;
+  const modes = [
+    { name: 'full', logo: bigLogo ? 3 : 1, spaced: true, tagline: true, detail: 2, divider: true },
+    { name: 'tight', logo: bigLogo ? 3 : 1, spaced: false, tagline: true, detail: 2, divider: true },
+    { name: 'compact', logo: 1, spaced: false, tagline: false, detail: 1, divider: true },
+    { name: 'tiny', logo: 1, spaced: false, tagline: false, detail: 0, divider: false },
+  ];
+  const size = (mode, items) => (mode.spaced ? 5 : 0) + mode.logo + (mode.tagline ? 1 : 0) + (mode.divider ? 1 : 0)
+    + items + mode.detail + 1;
+  for (const mode of modes) {
+    if (size(mode, count) <= available) return { ...mode, items: count, rows: size(mode, count) };
+  }
+  const tiny = modes[modes.length - 1];
+  const items = Math.max(1, Math.min(count, available - size(tiny, 0)));
+  return { ...tiny, items, rows: Math.max(1, Math.min(available, size(tiny, items))) };
+}
+
+// Centered text inside the panel.
+function centerText(ui, y, value, key, backgroundKey = 'menu_background') {
+  const text = clip(value, ui.innerWidth);
+  ui.put(ui.x + Math.floor((ui.innerWidth - Array.from(text).length) / 2), y, text, key, backgroundKey);
+}
+
+// Title, tagline, menu bars with hints and hotkeys, detail and keycaps.
+function drawMain(ui, model, layout) {
+  const { put, panel } = ui;
+  let y = panel.top + 1 + (layout.spaced ? 1 : 0);
+  if (layout.logo === 3) {
+    const logoLeft = ui.x + Math.floor((ui.innerWidth - LOGO_WIDTH) / 2);
+    LOGO.forEach((line, index) => put(logoLeft, y + index, line, LOGO_KEYS[index], 'menu_background'));
+    const animated = ui.frameIndex !== null && ui.menu.animations;
+    [logoLeft - 3, logoLeft + LOGO_WIDTH + 2].forEach((x, side) => {
+      const phase = animated ? cellHash(side, 0, ui.frameIndex) : side;
+      put(x, y + 1, '¡', TORCH_KEYS[phase % TORCH_KEYS.length], 'menu_background');
+      put(x, y, animated && phase % 3 === 0 ? '∙' : '·', TORCH_KEYS[(phase >> 3) % TORCH_KEYS.length], 'menu_background');
+    });
+    y += 3;
+  } else {
+    centerText(ui, y, ui.innerWidth >= SMALL_TITLE.length ? SMALL_TITLE : 'NodeDwarves', 'menu_logo_mid');
+    y += 1;
+  }
+  if (layout.spaced) y += 1;
+  if (layout.tagline) { centerText(ui, y, ui.innerWidth >= TAGLINE.length ? TAGLINE : 'DIG DEEP. DRINK HARD.', 'menu_muted'); y += 1; }
+  if (layout.divider) { drawTitleDivider(ui, y, model.title); y += 1; }
+  if (layout.spaced) y += 1;
+  const offset = Math.max(0, Math.min(model.selected - Math.floor(layout.items / 2), model.items.length - layout.items));
+  for (let index = offset; index < offset + layout.items && index < model.items.length; index += 1) {
+    drawMenuBar(ui, y, model.items[index], index === model.selected, ui.x, ui.innerWidth);
+    y += 1;
+  }
+  if (layout.spaced) y += 1;
+  if (layout.detail) {
+    const item = model.items[model.selected];
+    const lines = wrapText(model.message || (item && item.detail) || '', ui.innerWidth).slice(0, layout.detail);
+    lines.forEach((line, index) => centerText(ui, y + index, line, model.message ? 'alert_warning' : 'menu_muted'));
+    y += layout.detail;
+  }
+  if (layout.spaced) y += 1;
+  drawKeycaps(ui, panel.top + panel.height - 2, model.keys);
+  // The game version sits on the bottom border, right of the centre ornament.
+  const version = model.version ? ` ${model.version} ` : '';
+  if (version && panel.width >= Array.from(version).length * 2 + 12) {
+    put(panel.left + panel.width - 3 - Array.from(version).length, panel.top + panel.height - 1, version, 'menu_muted', 'menu_background');
+  }
+}
+
+// "──── TITLE ────" heading with ornament-colored rules.
+function drawTitleDivider(ui, y, title) {
+  const text = clip(title || '', Math.max(1, ui.innerWidth - 4));
+  const length = Array.from(text).length;
+  const rule = Math.max(0, Math.min(10, Math.floor((ui.innerWidth - length - 2) / 2)));
+  const start = ui.x + Math.floor((ui.innerWidth - (length + rule * 2 + 2)) / 2);
+  ui.put(start, y, '─'.repeat(rule) + ' ', 'menu_ornament', 'menu_background');
+  ui.put(start + rule + 1, y, text, 'menu_heading', 'menu_background');
+  ui.put(start + rule + 1 + length, y, ' ' + '─'.repeat(rule), 'menu_ornament', 'menu_background');
+}
+
+// One selectable bar: pointer, label, right-aligned hint and hotkey on a shared background.
+function drawMenuBar(ui, y, item, selected, x, width, sub = false) {
+  const background = selected ? 'menu_selected_background' : 'menu_background';
+  ui.put(x, y, ' '.repeat(width), 'menu_text', background);
+  if (!item) return;
+  if (sub) {
+    ui.put(x + 3, y, clip(item.sub, width - 4), item.tone === 'danger' ? 'menu_danger' : selected ? 'menu_selected_hint' : 'menu_muted', background);
+    return;
+  }
+  const hotkey = item.hotkey ? String(item.hotkey) : '';
+  const tail = hotkey ? 4 : 1;
+  const labelKey = item.tone === 'danger' ? 'menu_danger' : selected ? 'menu_selected' : item.tone === 'muted' ? 'menu_muted' : 'menu_text';
+  if (selected) ui.put(x + 1, y, POINTER, 'menu_selected', background);
+  const label = clip(item.label, Math.max(1, width - 3 - tail));
+  ui.put(x + 3, y, label, labelKey, background);
+  const room = width - 3 - Array.from(label).length - tail - 2;
+  if (item.hint && room >= 3) {
+    const hint = clip(item.hint, room);
+    ui.put(x + width - tail - Array.from(hint).length, y, hint, item.hintColor || (selected ? 'menu_selected_hint' : 'menu_muted'), background);
+  }
+  if (hotkey) ui.put(x + width - 2, y, hotkey, selected ? 'menu_selected' : 'menu_hotkey', background);
+}
+
+// Key hints drawn as keycaps when colors are on, bracketed otherwise.
+function drawKeycaps(ui, y, keys) {
+  const list = Array.isArray(keys) && keys.length ? keys
+    : [['↑↓', 'choose'], ['Enter', 'confirm'], ['Esc', 'back'], ['Q', 'quit']];
+  const parts = list.map(([key, label]) => ({ key: ui.colors.enabled ? ` ${key} ` : `[${key}]`, label: ` ${label}` }));
+  const total = (items) => items.reduce((sum, part) => sum + Array.from(part.key).length + part.label.length, 0) + Math.max(0, items.length - 1) * 3;
+  let visible = parts;
+  while (visible.length > 1 && total(visible) > ui.innerWidth) visible = visible.slice(0, -1);
+  let x = ui.x + Math.max(0, Math.floor((ui.innerWidth - total(visible)) / 2));
+  visible.forEach((part, index) => {
+    ui.put(x, y, clip(part.key, ui.innerWidth), 'menu_key', ui.colors.enabled ? 'menu_key_background' : 'menu_background');
+    x += Array.from(part.key).length;
+    ui.put(x, y, clip(part.label, Math.max(0, ui.x + ui.innerWidth - x)), 'menu_muted', 'menu_background');
+    x += part.label.length + (index < visible.length - 1 ? 3 : 0);
+  });
+}
+
+// Column widths of a list screen for a given inner panel width.
+function listColumns(innerWidth) {
+  const twoColumns = innerWidth >= 64;
+  const listWidth = twoColumns ? Math.max(26, Math.min(44, Math.floor(innerWidth * 0.42))) : innerWidth;
+  return { twoColumns, listWidth, cardWidth: twoColumns ? innerWidth - listWidth - 3 : 0 };
+}
+
+// Rows a list screen body needs: the longer of the list and the tallest card, so the panel never jumps.
+function estimateListBody(model, innerWidth) {
+  const { twoColumns, cardWidth } = listColumns(innerWidth);
+  const groups = new Set(model.items.map((item) => item.group).filter(Boolean)).size;
+  const listRows = model.items.reduce((sum, item) => sum + (item.sub ? 2 : 1), 0) + groups;
+  if (!twoColumns) return Math.max(1, listRows) + 2;
+  const cardRows = model.items.reduce((most, item) => {
+    const card = item.card || { title: item.label, text: item.detail };
+    const rows = Array.isArray(card.rows) ? card.rows.length : 0;
+    const mapRows = cardMapRows(card);
+    const text = card.text ? 1 + Math.min(mapRows ? 3 : 6, wrapText(card.text, cardWidth).length) : 0;
+    return Math.max(most, 1 + (card.subtitle ? 1 : 0) + text + (mapRows ? mapRows + 3 : 0) + (rows ? rows + 1 : 0));
+  }, 0);
+  return Math.max(listRows, cardRows) + 1;
+}
+
+// Two-column list screen: grouped list on the left, detail card on the right.
+function drawList(ui, model) {
+  const { put, panel } = ui;
+  const titleY = panel.top + 1;
+  centerText(ui, titleY, `${DIAMOND} ${model.title} ${DIAMOND}`, 'menu_heading');
+  put(ui.x, titleY + 1, '─'.repeat(ui.innerWidth), 'menu_divider', 'menu_background');
+  const footerY = panel.top + panel.height - 2;
+  put(ui.x, footerY - 1, '─'.repeat(ui.innerWidth), 'menu_divider', 'menu_background');
+  if (model.message) centerText(ui, footerY - 1, ` ${clip(model.message, ui.innerWidth - 2)} `, 'alert_warning');
+  drawKeycaps(ui, footerY, model.keys);
+  const bodyTop = titleY + 2;
+  const bodyHeight = footerY - 1 - bodyTop;
+  if (bodyHeight <= 0) return;
+  const columns = listColumns(ui.innerWidth);
+  const twoColumns = columns.twoColumns && bodyHeight >= 6;
+  const listWidth = twoColumns ? columns.listWidth : ui.innerWidth;
+  const detailRows = twoColumns || bodyHeight < 5 ? 0 : 2;
+  drawListColumn(ui, model, ui.x, bodyTop, listWidth, bodyHeight - detailRows);
+  if (twoColumns) {
+    for (let y = bodyTop; y < bodyTop + bodyHeight; y += 1) put(ui.x + listWidth + 1, y, '│', 'menu_divider', 'menu_background');
+    const item = model.items[model.selected];
+    drawCard(ui, item && item.card, item, ui.x + listWidth + 3, bodyTop, ui.innerWidth - listWidth - 3, bodyHeight);
+  } else if (detailRows) {
+    const item = model.items[model.selected];
+    wrapText(item && item.detail, ui.innerWidth).slice(0, detailRows)
+      .forEach((line, index) => put(ui.x, bodyTop + bodyHeight - detailRows + index, line, 'menu_muted', 'menu_background'));
+  }
+}
+
+// Scrollable list with group headings; two-row entries keep their second row with them.
+function drawListColumn(ui, model, x, top, width, height) {
+  const lines = [];
+  let group = null;
+  model.items.forEach((item, index) => {
+    if (item.group && item.group !== group) {
+      group = item.group;
+      lines.push({ heading: item.group, color: item.groupColor });
+    }
+    lines.push({ item, index });
+    if (item.sub) lines.push({ item, index, sub: true });
+  });
+  if (!lines.length) {
+    ui.put(x + 1, top, clip(model.empty || 'Nothing here yet.', width - 2), 'menu_muted', 'menu_background');
+    return;
+  }
+  const first = lines.findIndex((line) => line.index === model.selected);
+  const last = lines.length - 1 - [...lines].reverse().findIndex((line) => line.index === model.selected);
+  let start = 0;
+  if (lines.length > height && first >= 0) {
+    const headingBefore = first > 0 && lines[first - 1].heading ? 1 : 0;
+    start = Math.max(0, Math.min(first - headingBefore - Math.floor((height - (last - first + 1)) / 2), lines.length - height));
+  }
+  lines.slice(start, start + height).forEach((line, offset) => {
+    const y = top + offset;
+    if (line.heading) {
+      ui.put(x, y, ' '.repeat(width), 'menu_text', 'menu_background');
+      ui.put(x + 1, y, '── ', 'menu_divider', 'menu_background');
+      ui.put(x + 4, y, clip(String(line.heading).toUpperCase(), width - 5), line.color || 'menu_ornament', 'menu_background');
+      return;
+    }
+    drawMenuBar(ui, y, line.item, line.index === model.selected, x, width, line.sub);
+  });
+  if (start > 0) ui.put(x + width - 1, top, '▲', 'menu_ornament', lines[start].index === model.selected ? 'menu_selected_background' : 'menu_background');
+  if (start + height < lines.length) {
+    const bottom = lines[start + height - 1];
+    ui.put(x + width - 1, top + height - 1, '▼', 'menu_ornament', bottom.index === model.selected ? 'menu_selected_background' : 'menu_background');
+  }
+}
+
+// Detail card: title with badge, subtitle, text, optional mini-map and labelled value rows.
+function drawCard(ui, card, item, x, top, width, height) {
+  const { put } = ui;
+  const bottom = top + height;
+  let y = top;
+  const source = card || { title: item && item.label, text: item && item.detail };
+  if (!item) return;
+  const badge = source.badge ? clip(source.badge.text, Math.max(0, width - 4)) : '';
+  put(x, y, clip(String(source.title || '').toUpperCase(), width - (badge ? Array.from(badge).length + 2 : 0)), 'menu_heading', 'menu_background');
+  if (badge) put(x + width - Array.from(badge).length, y, badge, source.badge.color || 'menu_muted', 'menu_background');
+  y += 1;
+  if (source.subtitle && y < bottom) { put(x, y, clip(source.subtitle, width), 'menu_muted', 'menu_background'); y += 1; }
+  const rows = Array.isArray(source.rows) ? source.rows : [];
+  const reserved = rows.length + (rows.length ? 1 : 0);
+  const mapRows = cardMapRows(source);
+  if (source.text && y + 1 < bottom - reserved) {
+    y += 1;
+    const room = Math.max(1, Math.min(mapRows ? 3 : 6, bottom - reserved - y));
+    wrapText(source.text, width).slice(0, room).forEach((line) => { put(x, y, line, 'menu_text', 'menu_background'); y += 1; });
+  }
+  const boxHeight = Math.min(mapRows + 2, bottom - reserved - y - 1);
+  if (mapRows && boxHeight >= 4 && width >= 12) {
+    y += 1;
+    if (Array.isArray(source.map)) drawMiniMap(ui, source.map, x, y, width, boxHeight);
+    else drawMapPlaceholder(ui, source.mapNote || '', x, y, width, boxHeight);
+    if (source.mapCaption && width >= 16) put(x + 2, y, clip(` ${source.mapCaption} `, width - 4), 'menu_ornament', 'menu_background');
+    y += boxHeight;
+  }
+  if (!rows.length) return;
+  y += 1;
+  drawCardRows(ui, rows, x, y, width, bottom);
+}
+
+// Map rows a card reserves: its map, or the size promised while the map is still being drawn.
+function cardMapRows(card) {
+  if (Array.isArray(card.map)) return card.map.length;
+  return Number.isInteger(card.mapRows) && card.mapRows > 0 ? card.mapRows : 0;
+}
+
+// Labelled value rows: plain values, bars, sparklines, icon counts and section headings.
+function drawCardRows(ui, rows, x, y, width, bottom) {
+  const { put } = ui;
+  const iconPad = rows.some((row) => row.icon) ? 2 : 0;
+  const labelWidth = Math.min(12, Math.max(...rows.map((row) => (row.heading ? 0 : String(row.label || '').length))) + 2);
+  // A fixed minimum keeps value columns still while the selection moves between cards.
+  const leadWidth = rows.some((row) => row.lead !== undefined)
+    ? Math.max(4, ...rows.map((row) => (row.lead === undefined ? 0 : String(row.lead).length))) : 0;
+  rows.forEach((row) => {
+    if (y >= bottom) return;
+    if (row.heading) {
+      put(x, y, clip(row.heading, width), 'menu_ornament', 'menu_background');
+      y += 1;
+      return;
+    }
+    if (row.icon) put(x, y, row.icon, row.iconColor || row.color || 'menu_value', 'menu_background');
+    put(x + iconPad, y, clip(row.label, labelWidth - 1), 'menu_muted', 'menu_background');
+    let valueX = x + iconPad + labelWidth;
+    if (row.lead !== undefined) {
+      put(valueX, y, String(row.lead).padStart(leadWidth), 'menu_value', 'menu_background');
+      valueX += leadWidth + 2;
+    }
+    const room = x + width - valueX;
+    if (Number.isInteger(row.icons) && row.symbol) {
+      const shown = Math.max(0, Math.min(row.icons, room - 2));
+      put(valueX, y, row.symbol.repeat(shown), row.color || 'menu_value', 'menu_background');
+      if (shown < row.icons) put(valueX + shown, y, '+', 'menu_muted', 'menu_background');
+    } else if (Number.isFinite(row.bar)) {
+      const noteWidth = row.note ? Array.from(String(row.note)).length + 1 : 0;
+      const tailWidth = row.lead !== undefined ? noteWidth : 5;
+      const cells = Math.max(4, Math.min(row.lead !== undefined ? 16 : 12, room - tailWidth - 1));
+      const filled = Math.round(Math.max(0, Math.min(1, row.bar)) * cells);
+      put(valueX, y, '\u2588'.repeat(filled), row.color || 'menu_value', 'menu_background');
+      put(valueX + filled, y, '\u2591'.repeat(cells - filled), 'menu_divider', 'menu_background');
+      const tail = row.lead !== undefined ? row.note : `${Math.round(row.bar * 100)}%`;
+      if (tail) put(valueX + cells + 1, y, clip(tail, Math.max(0, room - cells - 1)), row.lead !== undefined ? row.noteColor || 'menu_muted' : 'menu_value', 'menu_background');
+    } else if (Array.isArray(row.spark)) {
+      const line = sparkline(row.spark, Math.max(4, Math.min(16, room - 6)));
+      put(valueX, y, line, row.color || 'menu_value', 'menu_background');
+      put(valueX + Array.from(line).length + 1, y, clip(row.value, room - Array.from(line).length - 1), 'menu_value', 'menu_background');
+    } else if (row.value !== undefined) {
+      put(valueX, y, clip(row.value, room), row.color || 'menu_value', 'menu_background');
+    }
+    y += 1;
+  });
+}
+
+// Framed empty map box with a centered note, used while a preview is drawn or when none exists.
+function drawMapPlaceholder(ui, note, x, y, width, height) {
+  const { put } = ui;
+  put(x, y, '\u250c' + '\u2500'.repeat(width - 2) + '\u2510', 'menu_divider', 'menu_background');
+  put(x, y + height - 1, '\u2514' + '\u2500'.repeat(width - 2) + '\u2518', 'menu_divider', 'menu_background');
+  for (let row = 1; row < height - 1; row += 1) {
+    put(x, y + row, '\u2502', 'menu_divider', 'menu_background');
+    put(x + width - 1, y + row, '\u2502', 'menu_divider', 'menu_background');
+  }
+  const text = clip(note, width - 4);
+  put(x + Math.floor((width - Array.from(text).length) / 2), y + Math.floor(height / 2), text, 'menu_muted', 'menu_background');
+}
+
+// Framed mini-map of a save, resampled from its stored terrain codes.
+function drawMiniMap(ui, map, x, y, width, height) {
+  const { put, config, colors } = ui;
+  put(x, y, '┌' + '─'.repeat(width - 2) + '┐', 'menu_divider', 'menu_background');
+  put(x, y + height - 1, '└' + '─'.repeat(width - 2) + '┘', 'menu_divider', 'menu_background');
+  const innerWidth = width - 2; const innerHeight = height - 2;
+  const mapHeight = map.length; const mapWidth = Math.max(...map.map((row) => String(row).length));
+  const symbols = (config.display.terrain && config.display.terrain.symbols) || {};
+  for (let row = 0; row < innerHeight; row += 1) {
+    put(x, y + 1 + row, '│', 'menu_divider', 'menu_background');
+    put(x + width - 1, y + 1 + row, '│', 'menu_divider', 'menu_background');
+    const source = String(map[Math.min(mapHeight - 1, Math.floor(row * mapHeight / innerHeight))] || '');
+    for (let column = 0; column < innerWidth; column += 1) {
+      const code = source[Math.min(source.length - 1, Math.floor(column * mapWidth / innerWidth))] || '.';
+      let symbol = ' '; let key = 'menu_muted';
+      if (code === 'X') { symbol = config.symbols.house || 'H'; key = 'house'; }
+      else if (PREVIEW_TYPES[code]) {
+        const type = PREVIEW_TYPES[code];
+        const mountain = config.display.terrain && config.display.terrain.mountainSymbols;
+        // Rivers read as water at this scale; stone uses the mountain shading glyph like the map.
+        symbol = (type === 'river' ? symbols.water || symbols.lake : null) || symbols[type]
+          || (type === 'stone' && mountain && mountain.medium) || '.';
+        key = colors.map && colors.map[`terrain_${type}`] ? `terrain_${type}` : 'menu_muted';
+      }
+      put(x + 1 + column, y + 1 + row, symbol, key, 'menu_background');
+    }
+  }
+}
+
+// Villages and roads drawn only where they fit beside the panel; a dwarf walks the road when animated.
+function drawVillages(rows, atlas, config, colors, menu, panel, frameIndex, width, height, framed) {
+  const overlay = colors.enabled ? Math.sqrt(menu.backgroundDim) : 1;
+  const margin = framed ? 1 : 0;
+  const inside = (x, y) => x > margin && y > margin && x < width - 1 - margin && y < height - 1 - margin;
+  const covered = (x, y) => x >= panel.left - 1 && x <= panel.left + panel.width + 1 && y >= panel.top - 1 && y <= panel.top + panel.height + 1;
+  const tile = (x, y, symbol, key) => {
+    if (inside(x, y) && !covered(x, y)) rows[y][x] = dimCell(applyColor(symbol, key, colors), overlay);
+  };
+  const candidates = [
+    { x: 0.12, y: 0.3, name: 'COPPERHEARTH', side: 0 }, { x: 0.13, y: 0.78, name: 'THE LOWER HALLS', side: 0 },
+    { x: 0.88, y: 0.28, name: 'OLD STONEGATE', side: 1 }, { x: 0.86, y: 0.76, name: 'IRONMERE', side: 1 },
+  ].map((entry) => ({ ...entry, x: Math.round(width * entry.x), y: Math.round(height * entry.y) }));
+  const villages = candidates.filter(({ x, y, name }) => {
+    const half = Math.ceil(Math.max(name.length, 9) / 2);
+    for (let dy = -3; dy <= 2; dy += 1) {
+      for (let dx = -half; dx <= half; dx += 1) if (!inside(x + dx, y + dy) || covered(x + dx, y + dy)) return false;
+    }
+    return true;
+  });
+  const path = [];
+  for (let index = 1; index < villages.length; index += 1) {
+    const a = villages[index - 1]; const b = villages[index];
+    // Roads stay on one side of the panel: down from the upper village, then across to the lower one.
+    if (a.side !== b.side || b.y - a.y < 8) continue;
+    for (let y = a.y + 3; y <= b.y - 4; y += 1) path.push([a.x, y]);
+    const stepX = Math.sign(b.x - a.x);
+    for (let x = a.x + stepX; stepX && x !== b.x + stepX; x += stepX) path.push([x, b.y - 4]);
+  }
+  for (const [x, y] of path) {
+    const wet = WET.has(atlas.terrain.types[y] && atlas.terrain.types[y][x]);
+    tile(x, y, wet ? '=' : '+', wet ? 'terrain_bridge' : 'terrain_road');
+  }
+  for (const village of villages) {
+    const { x, y, name } = village;
+    Array.from(name).forEach((char, index) => tile(x - Math.floor(name.length / 2) + index, y - 3, char, 'world_legacy_echo'));
+    ['+---+---+', '|   |   |', '+---+---+'].forEach((line, row) => Array.from(line).forEach((char, index) => tile(x - 4 + index, y - 2 + row, char, 'terrain_stone')));
+    tile(x - 2, y - 1, config.symbols.house, 'house');
+    tile(x + 2, y - 1, config.symbols.brewery, 'brewery');
+    tile(x + 4, y + 1, config.symbols.dwarf, 'dwarf');
+    for (let dx = -4; dx <= 3; dx += 1) {
+      const key = resolveSeasonalTerrainColorKey(atlas.seasonal, 'fertile', x + dx, y + 2, 'terrain_fertile');
+      tile(x + dx, y + 2, ':', key);
+    }
+  }
+  if (frameIndex !== null && menu.animations && path.length) {
+    const step = Math.floor(frameIndex / 2) % (path.length * 2);
+    const [x, y] = path[step < path.length ? step : path.length * 2 - 1 - step];
+    tile(x, y, config.symbols.dwarf, 'dwarf');
+  }
+}
+
+// Let a few water tiles glint each frame, deterministically.
+function drawWaterGlints(rows, atlas, colors, menu, frameIndex, width, height) {
+  const types = atlas.terrain.types;
+  const level = Math.sqrt(menu.backgroundDim);
+  for (let y = 1; y < height - 1; y += 1) {
+    for (let x = 1; x < width - 1; x += 1) {
+      if (!WET.has(types[y] && types[y][x]) || cellHash(x, y, frameIndex >> 1) % 11 !== 0) continue;
+      const char = String(rows[y][x]).replace(/\x1b\[[0-9;]*m/g, '') || '≈';
+      rows[y][x] = dimCell(applyColor(char, 'menu_water_glint', colors), level);
+    }
+  }
+}
+
+module.exports = { renderStartMenu, getMenuSettings, resolveDifficulty, sparkline, dimCell, estimateListBody, listPanelWidth };

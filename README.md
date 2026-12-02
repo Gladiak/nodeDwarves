@@ -88,8 +88,8 @@ Current release: **v3.0.0 - The Living Land**: the colony now feeds itself from 
 - 🛣️ Completed regional roads guide longer trips toward useful connections, while the starter colony keeps its familiar local routes.
 - 🏛️ Witnessed construction can found an inherited Builders' Guild, giving later colonies a small, fading boost to their works.
 - 📚 Political sagas follow one bounded arc through local rituals to their witnessed outcome.
-- 🌤️ In-map Ops Snapshot shows a live weather token (`Wx:*`, e.g. `Clear`, `Rain`, `Storm`) for at-a-glance climate context.
-- 📊 In-game Colony Report (`h`): a GOOD / WATCH / BAD health check where every line says in plain words what it means, a "needs attention" list, Economy, People and Frontier pages, plus a Technical page for AI and Story Director internals.
+- 🌤️ The colony dashboard in the top-right corner shows season, year and speed, dwarves by age, the vital counters (food and water output against need, months of food in store, hungry, sick, avoidable deaths), weather and depth, and a plain-language status naming the trouble (All is well / Watch / Danger).
+- 📊 In-game Colony Report (`h`): an Overview of colour-coded tiles with five-year sparklines (food and water against need, people, health, threats, society, the year, work, frontier) and, below them, what pulls the colony down and what holds it up (with the evidence) and what next year looks like, then Economy, People and Frontier pages as cards in plain words, plus a Technical page for the colony clock and the AI and Story Director internals. The header reads like a calendar ("Year 5 · Late winter · First Age · Prestige: Unproven"); each closed cycle starts a new Age. Tabs on top show where you are; ←/→ change page and ↑/↓ scroll a long one. Every page and the map inset share one set of marks that read without colour: ▲ going well (green), ▼ slipping (amber), ! act now (red), all explained in the legend; the color-blind palette in **Options** turns them blue, yellow and vermilion.
 - 🔬 The Economy page explains what drives the colony right now: food yield x0.44 because of winter, need pace x1.07 because of schism... every economic multiplier has a name and a ceiling. It also shows whether last year's food and drink output covers what the colony eats, and where it came from (fields, wild land, hunts, camps...).
 - 🤖 Deterministic PPO training in Python with JS runtime inference: one recipe, one command, one run
   folder; the policy steers twelve strategic levers (family policy, caste quotas, reserves, winter stores,
@@ -106,10 +106,20 @@ npm install
 npm start
 ```
 
-Choose **New colony**, **Load colony** or **Continue latest** in the opening menu.
+🏔️ The opening menu greets you with torch-lit gold letters over the living world map. Pick
+**New colony** (`n`), **Continue** (`c`, the latest save), **Load colony** (`l`), **Options** (`o`) or
+**Quit** (`q`) with the arrows and Enter; Esc goes back. In the archive, `d` asks to delete the selected
+colony and `d` again deletes it (its checkpoint and backup) for good.
 Try the free colony or choose among eleven themed presets, from Green Valley's generous supplies
-to The Long Emergency's overlapping crises. Each preset shows its focus and difficulty in the menu.
-Press `s` to save; autosave and a final save on Ctrl+C keep each colony in `saves/`.
+to The Long Emergency's overlapping crises: they are grouped by difficulty (◆◇◇◇◇ to ◆◆◆◆◆), and
+each card shows a mini-map of the very world its seed founds and the founding caravan compared
+with the standard colony. The free colony's world is drawn as soon as the menu opens: `r` rolls
+another one, and the hold is founded on exactly the world you see. The archive shows every save with a mini-map of the
+colony, its population trend, food and water stores, season and year.
+⚙️ **Options** (←/→ to change) set the starting speed, colors, a color-blind palette, menu animations, autosave interval,
+save on exit and the tips for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
+Press `s` to save and `Esc` twice to save and go back to the menu; autosave and a final save on
+Ctrl+C keep each colony in `saves/`.
 
 Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`, `--resume`,
 `--load saves/COLONY_ID.json` or `--config /path/to/config.json`. `--seed` and `--scenario` start a
@@ -117,7 +127,7 @@ new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
 | Scenario | Difficulty | Focus |
 | --- | --- | --- |
-| `free` | Standard | Unrestricted colony, random seed |
+| `free` | Standard | Unrestricted colony, random seed (shown in the menu, `r` rolls another) |
 | `green_valley` | Gentle | Double founding supplies |
 | `lean_provisions` | Challenging | Reduced reserves |
 | `dry_stone` | Challenging | Thirst, drought and water gathering |
@@ -132,7 +142,9 @@ new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
 💾 Saves live in `saves/`: one checkpoint per colony, autosaved every 600 ticks (and at least 30 s
 apart), on `s` and on Ctrl+C, with the previous valid file kept as `.json.bak` and recovered
-automatically. Resume with the same game build and Node.js major version for identical replays.
+automatically. Each save carries the game version (`package.json`, shown on the start screen as
+`v3.0.0`): code changes within a version never invalidate a save, a colony saved by an older version
+is upgraded automatically when you load it, and a save from a newer version asks you to update the game.
 
 Run with the promoted policy 🤖 (the trained colony manager in `models/`: a patient planner that grows the colony slowly in its first years, keeps the larders full and spares lives, then builds bigger colonies than the Colony Council in the long run):
 
@@ -142,14 +154,20 @@ npm run ai:play
 
 ## Controls 🎮
 
+⌨️ The bottom edge of the map always shows the keys that work right now: the map's keys, or those of
+the open panel, with a `PAUSED` badge while time stands still. 💡 Your first game opens with a short tour
+of seven tips in the top-left corner: press the key a tip suggests, or `Tab` to skip it. The tour turns
+itself off once seen; switch it back on in **Options**.
+
 - ⏯️ `Space`: pause/resume
 - 🐢 `[` / `]` 🐇: decrease/increase visible simulation speed (`0.5x`, `1x`, `2x`, `4x`, `5x`, `25x`, `100x`; default `1x` runs five ticks per second)
 - 👣 `.`: advance exactly one tick and remain paused
 - 💾 `s`: save the current colony
-- 🗺️ `l`: legend; arrow keys browse pages when needed
+- 🚪 `Esc`: close the open panel; with none open, press it twice to save and return to the start menu
+- 🗺️ `l`: legend, ending with every game key; arrow keys browse pages when needed
 - 🔍 `i`: dwarf inspect panel
 - ⚔️ `w`: Warrior League modal
-- 📡 `h`: Colony Report (telemetry)
+- 📡 `h`: Colony Report (telemetry); ←/→ pages, ↑/↓ scroll
 - 🗺️ `o`: map overlays (districts and other markers the living map hides by default)
 - 🧾 `e`: Event Log modal
 - 🔁 `f`: switch Event Log filter
@@ -235,6 +253,8 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `src/simulation/`: colony economy, population, stories, roads and world systems.
 - `src/state/`: state creation and terrain generation.
 - `src/game_session.js`, `src/session_random.js`, `src/persistence.js`: resumable sessions and save storage.
+- `src/game_version.js`: the game version, save upgrades between versions and the pinned save shape.
+- `src/preferences.js`: the player's menu options (display and save settings only).
 - `src/render/`, `src/runtime/`, `src/telemetry/`: terminal views, controls and diagnostics.
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: tests, training recipe, scorecard, benchmarks, validation, map export and cleanup tools.
@@ -245,7 +265,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `benchmark_cache/`: shared deterministic benchmark baseline.
 - `debug/`: current JSON validation and comparison reports.
 - `chronicles/`: generated Chronicle exports (git-ignored).
-- `saves/`: local colony checkpoints and backups (git-ignored).
+- `saves/`: local colony checkpoints, backups and menu preferences (git-ignored).
 - `.cache/`: local snapshot banks and scorecard results, rebuilt on demand (git-ignored).
 
 ## Contributing 🤝

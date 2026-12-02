@@ -1,12 +1,17 @@
 'use strict';
 
 // In-game telemetry panel ([h]): a plain-language colony report.
-// Pages: Colony Status, Economy, People, Frontier & Defense, and a Technical page
-// with AI and Story Director internals. Content comes from colony_report.js.
+// Pages: Overview (tiles with trend sparklines, then what pulls the colony down and holds it up, with
+// evidence, and a one-year prognosis), Economy, People, Frontier & Defense, and a Technical page with AI
+// and Story Director internals. Facts come from colony_report.js; the Overview is drawn by
+// report_dashboard.js from report_diagnosis.js. A tab bar names every page; the other pages lay their
+// blocks out as bordered cards like the Overview tiles, and a page taller than the panel scrolls with the
+// up/down arrows (scroll position in state.ui.telemetryPanel.scroll, UI state only).
 
+const { buildFramedBox, applyFramedPanel } = require('../render/panel_frame');
 const { padRight, clamp } = require('../utils');
 const { fitLine, wrapLine } = require('../render/format');
-const { applyColor, getColorConfig } = require('../render/colors');
+const { getColorConfig } = require('../render/colors');
 const { buildTelemetrySections } = require('./telemetry');
 const {
   STATUS_GOOD,
@@ -16,50 +21,61 @@ const {
   buildColonyReport,
   buildHistorySample,
 } = require('./colony_report');
+const { buildDiagnosis } = require('./report_diagnosis');
+const { buildOverviewBody, STATUS_COLOR, STATUS_MARK } = require('./report_dashboard');
 
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
 const DEFAULT_HISTORY = {
   history_points: 32,
   snapshot_interval_ticks: 120,
 };
-const STATUS_BADGES = {
-  [STATUS_GOOD]: { text: 'GOOD', colorKey: 'weather_clear', bullet: '+' },
-  [STATUS_WATCH]: { text: 'WATCH', colorKey: 'alert_warning', bullet: '!' },
-  [STATUS_BAD]: { text: 'BAD', colorKey: 'alert_critical', bullet: '!!' },
-  [STATUS_INFO]: { text: '-', colorKey: 'menu_muted', bullet: '-' },
+// Status marks shared with the Overview and Diagnosis pages; the verdict words head every page.
+const STATUS_BADGES = Object.fromEntries([STATUS_GOOD, STATUS_WATCH, STATUS_BAD, STATUS_INFO].map((status) => [status, {
+  text: STATUS_MARK[status], colorKey: STATUS_COLOR[status], bullet: STATUS_MARK[status],
+}]));
+const VERDICTS = {
+  [STATUS_GOOD]: `${STATUS_MARK[STATUS_GOOD]} ALL WELL`,
+  [STATUS_WATCH]: `${STATUS_MARK[STATUS_WATCH]} SLIPPING`,
+  [STATUS_BAD]: `${STATUS_MARK[STATUS_BAD]} IN TROUBLE`,
+  [STATUS_INFO]: '· NO VERDICT',
 };
 const TITLE_COLOR_KEY = 'hud_header';
 const MUTED_COLOR_KEY = 'menu_muted';
+const HEADING_COLOR_KEY = 'menu_heading';
+const BORDER_COLOR_KEY = 'menu_divider';
+const VALUE_COLOR_KEY = 'menu_value';
+const TAB_COLOR_KEY = 'menu_selected';
 const LABEL_WIDTH = 14;
-const BADGE_WIDTH = 6;
+const BADGE_WIDTH = 2;
 const BAR_WIDTH = 10;
 const MAX_VALUE_WIDTH = 42;
-const COLUMN_GAP = 4;
-const MIN_COLUMN_WIDTH = 58;
+const COLUMN_GAP = 2;
+const MIN_COLUMN_WIDTH = 52;
+const SCROLLBAR_WIDTH = 2;
 const TELEMETRY_PANEL_PAGES = [
-  {
-    id: 'status',
-    title: 'Colony Status',
-    intro: 'Quick health check. GOOD = fine, WATCH = slipping, BAD = act now. Trends compare with one year ago.',
-  },
+  { id: 'overview', title: 'Overview', tab: 'Overview', drawn: true },
   {
     id: 'economy',
     title: 'Economy',
-    intro: 'Stocks against the colony targets, what the dwarves work on, and trade with neighbours.',
+    tab: 'Economy',
+    intro: 'Food and water against need, where they come from, materials, work and trade with neighbours.',
   },
   {
     id: 'people',
     title: 'People',
+    tab: 'People',
     intro: 'Mood, births and deaths, housing, friendships and the political climate.',
   },
   {
     id: 'frontier',
     title: 'Frontier & Defense',
+    tab: 'Frontier',
     intro: 'Threats to the colony and its long ventures: raids, nemeses, Underrealm, ruins and warriors.',
   },
   {
     id: 'technical',
     title: 'Technical',
+    tab: 'Technical',
     intro: 'Internal signals for debugging and AI training. Not needed to follow the colony.',
   },
 ];
@@ -139,15 +155,20 @@ function buildTelemetryPanel(state, config, runtime) {
   const pageCount = getTelemetryPanelPageCount();
   const pageIndex = normalizePanelPageIndex(telemetryState.page, pageCount);
   const page = TELEMETRY_PANEL_PAGES[pageIndex];
-  const lines = buildTelemetryPanelLines(state, config, contentWidth, innerHeight, {
+  const content = buildTelemetryPanelLines(state, config, contentWidth, innerHeight, {
     pageIndex,
     pageCount,
     page,
     history,
+    scroll: telemetryState.scroll,
     alertConfig: getColorConfig(config).alerts,
   });
   return {
-    lines: buildPanelBox(lines, innerWidth, contentWidth),
+    lines: buildPanelBox(content.lines, innerWidth, contentWidth),
+    page: pageIndex,
+    pageCount,
+    scroll: content.scroll,
+    maxScroll: content.maxScroll,
     x: Math.max(0, Math.floor((gridWidth - width) / 2)),
     y: Math.max(0, Math.floor((gridHeight - height) / 2)),
     width,
@@ -155,10 +176,57 @@ function buildTelemetryPanel(state, config, runtime) {
   };
 }
 
-// Build content lines (header, page body, controls) for the telemetry panel.
+// Move the open report's scroll position by `delta` lines, clamped to the current page; true when the
+// report is open (the arrow key belongs to it), false otherwise.
+function moveTelemetryPanelScroll(state, config, runtime, delta) {
+  const panelState = state && state.ui && state.ui.telemetryPanel;
+  if (!panelState || !panelState.open) return false;
+  const panel = buildTelemetryPanel(state, config, runtime);
+  if (!panel) return false;
+  panelState.scroll = clamp(panel.scroll + Math.trunc(Number(delta || 0)), 0, panel.maxScroll);
+  return true;
+}
+
+// Tab bar: every page by name, the open one on a selection bar like the start menu. Narrow panels drop
+// the title, then show only the open page between arrows.
+function buildTabLine(pageIndex, width) {
+  const build = (prefix) => {
+    let text = prefix;
+    const spans = prefix ? [{ start: 0, end: prefix.trimEnd().length, colorKey: TITLE_COLOR_KEY }] : [];
+    TELEMETRY_PANEL_PAGES.forEach((entry, index) => {
+      if (index > 0) text += ' ';
+      const start = text.length;
+      text += ` ${entry.tab} `;
+      spans.push({ start, end: text.length, colorKey: index === pageIndex ? TAB_COLOR_KEY : MUTED_COLOR_KEY });
+    });
+    return { text, spans };
+  };
+  for (const prefix of ['COLONY REPORT   ', '']) {
+    const line = build(prefix);
+    if (line.text.length <= width) return line;
+  }
+  const label = ` ${TELEMETRY_PANEL_PAGES[pageIndex].tab} `;
+  const text = `< ${label} >  ${pageIndex + 1}/${TELEMETRY_PANEL_PAGES.length}`;
+  return { text, spans: [{ start: 2, end: 2 + label.length, colorKey: TAB_COLOR_KEY }, { start: 2 + label.length, end: text.length, colorKey: MUTED_COLOR_KEY },
+    { start: 0, end: 1, colorKey: MUTED_COLOR_KEY }] };
+}
+
+// A scrollbar down the right edge of the visible body: a thin track and a thumb sized to the view.
+function addScrollbar(lines, width, scroll, maxScroll, total) {
+  const view = lines.length;
+  const thumb = Math.max(1, Math.round(view * view / Math.max(1, total)));
+  const top = maxScroll > 0 ? Math.round(scroll / maxScroll * (view - thumb)) : 0;
+  return lines.map((line, index) => {
+    const onThumb = index >= top && index < top + thumb;
+    const text = `${padRight(fitLine(line.text || '', width - SCROLLBAR_WIDTH), width - 1)}${onThumb ? '┃' : '│'}`;
+    return { text, spans: [...(line.spans || []), { start: width - 1, end: width, colorKey: onThumb ? HEADING_COLOR_KEY : BORDER_COLOR_KEY }] };
+  });
+}
+
+// Build content lines (tabs, header, page body) for the telemetry panel; the keys are in the map's key bar; returns the lines and
+// the clamped scroll position with its maximum.
 function buildTelemetryPanelLines(state, config, width, height, context) {
-  const controlsLine = '[<-]/[->] Page  [h] Close  [w] Warrior league  [e] Event log  [i] Dwarf info  [l] Legend  [s] Save';
-  const { page, pageIndex, pageCount } = context;
+  const { page, pageIndex } = context;
   let cachedSections = null;
   const getSections = () => {
     if (!cachedSections) {
@@ -166,7 +234,7 @@ function buildTelemetryPanelLines(state, config, width, height, context) {
     }
     return cachedSections;
   };
-  const reportPageId = page.id === 'technical' ? 'status' : page.id;
+  const reportPageId = page.id === 'technical' || page.drawn ? 'status' : page.id;
   const report = buildColonyReport(reportPageId, state, config, {
     history: context.history,
     alertConfig: context.alertConfig,
@@ -174,46 +242,77 @@ function buildTelemetryPanelLines(state, config, width, height, context) {
   });
   const badge = STATUS_BADGES[report.overall] || STATUS_BADGES[STATUS_INFO];
   const top = [];
-  top.push(entryWithSpan(`COLONY REPORT  [${pageIndex + 1}/${pageCount}] ${page.title.toUpperCase()}`, width, TITLE_COLOR_KEY));
-  const overallText = `OVERALL: ${badge.text}`;
-  const headerText = `${fitLine(report.header, Math.max(0, width - overallText.length - 2)).trimEnd()}`;
+  top.push(buildTabLine(pageIndex, width));
+  const overallText = VERDICTS[report.overall] || VERDICTS[STATUS_INFO];
+  const headerRoom = Math.max(0, width - overallText.length - 2);
+  const options = Array.isArray(report.headerOptions) && report.headerOptions.length ? report.headerOptions : [report.header];
+  const headerText = `${fitLine(options.find((option) => option.length <= headerRoom) || options[options.length - 1], headerRoom).trimEnd()}`;
   const headerLine = `${padRight(headerText, Math.max(0, width - overallText.length))}${overallText}`;
   top.push({
     text: fitLine(headerLine, width),
-    spans: [{ start: Math.max(0, width - overallText.length), end: width, colorKey: badge.colorKey }],
+    spans: [{ start: 0, end: headerText.length, colorKey: MUTED_COLOR_KEY },
+      { start: Math.max(0, width - overallText.length), end: width, colorKey: badge.colorKey }],
   });
-  for (const row of wrapLine(report.summary, width)) {
-    top.push(entryWithSpan(row, width, badge.colorKey));
-  }
-  const intro = report.trendNote && page.id !== 'technical' ? `${page.intro} ${report.trendNote}` : page.intro;
-  for (const row of wrapLine(intro, width)) {
-    top.push(entryWithSpan(row, width, MUTED_COLOR_KEY));
+  if (!page.drawn && report.summary) {
+    for (const row of wrapLine(report.summary, width)) {
+      top.push(entryWithSpan(row, width, badge.colorKey));
+    }
   }
   top.push({ separator: true });
 
-  const blocks = page.id === 'technical'
-    ? buildTechnicalBlocks(getSections())
-    : report.blocks;
-  const body = layoutBlocks(blocks, width);
-  const maxContent = Math.max(0, height - 1);
+  // Keys live in the key bar of the map frame, so every row below the header holds content.
+  const maxContent = Math.max(0, height);
   const available = Math.max(0, maxContent - top.length);
-  let bodyArea = body;
-  if (body.length > available) {
-    bodyArea = body.slice(0, Math.max(0, available - 1));
-    bodyArea.push(entryWithSpan('... more rows hidden: enlarge the terminal to see them.', width, MUTED_COLOR_KEY));
+  const layout = (bodyWidth) => {
+    if (page.drawn) {
+      return buildOverviewBody(report.facts, report.assessment, buildDiagnosis(report.facts, report.assessment), bodyWidth, available);
+    }
+    const blocks = page.id === 'technical' ? [buildClockBlock(report.facts), ...buildTechnicalBlocks(getSections())] : report.blocks;
+    return layoutBlocks(blocks, bodyWidth);
+  };
+  let body = layout(width);
+  let scroll = 0;
+  let maxScroll = 0;
+  if (body.length > available && !page.drawn && available > 0) {
+    body = layout(Math.max(1, width - SCROLLBAR_WIDTH));
+    maxScroll = Math.max(0, body.length - available);
+    const wanted = Math.floor(Number(context.scroll || 0));
+    scroll = clamp(Number.isFinite(wanted) ? wanted : 0, 0, maxScroll);
+    body = addScrollbar(body.slice(scroll, scroll + available), width, scroll, maxScroll, body.length);
   }
-  const lines = [...top, ...bodyArea];
+  const lines = [...top, ...body.slice(0, available)];
   while (lines.length < maxContent) {
     lines.push({ text: '', spans: [] });
   }
   lines.length = Math.min(lines.length, maxContent);
-  lines.push({ text: fitLine(controlsLine, width), spans: [] });
-  return lines.map((entry) => ({
-    text: fitLine(entry.text || '', width),
-    colorKey: null,
-    separator: entry.separator === true,
-    spans: clampSpans(entry.spans, width),
-  }));
+  return {
+    scroll,
+    maxScroll,
+    lines: lines.map((entry) => ({
+      text: fitLine(entry.text || '', width),
+      colorKey: null,
+      separator: entry.separator === true,
+      hint: entry.hint === true,
+      spans: clampSpans(entry.spans, width),
+    })),
+  };
+}
+
+// The colony clock behind the header's words: ticks, season length left, closed cycles and prestige points.
+function buildClockBlock(facts) {
+  const next = facts.nextRenown;
+  const prestige = next
+    ? `${facts.prestige} (${facts.prestigeRank}; ${next.name} at ${next.min})`
+    : `${facts.prestige} (${facts.prestigeRank}, the highest rank)`;
+  return {
+    title: 'Colony clock',
+    plain: [
+      `Tick ${facts.tick} (a year is ${facts.yearTicks} ticks)`,
+      `${facts.seasonLabel}: ${facts.seasonTicksLeft} ticks left in the season`,
+      `${facts.age}: ${facts.cyclesCompleted} cycles completed`,
+      `Prestige ${prestige}`,
+    ],
+  };
 }
 
 // Build Technical page blocks from the detailed telemetry sections.
@@ -227,13 +326,13 @@ function buildTechnicalBlocks(sections) {
     }));
 }
 
-// Lay out report blocks in one or two columns, keeping color spans aligned.
+// Lay out report blocks as cards in one or two columns (each card goes under the shorter column).
 function layoutBlocks(blocks, width) {
   const safeWidth = Math.max(1, Math.floor(Number(width || 1)));
   const columnCount = Math.floor((safeWidth - COLUMN_GAP) / 2) >= MIN_COLUMN_WIDTH ? 2 : 1;
   const columnWidth = columnCount === 2 ? Math.floor((safeWidth - COLUMN_GAP) / 2) : safeWidth;
   const rendered = (Array.isArray(blocks) ? blocks : [])
-    .map((block) => renderBlock(block, columnWidth))
+    .map((block) => renderCard(block, columnCount === 2 ? columnWidth : safeWidth))
     .filter((lines) => lines.length > 0);
   if (columnCount === 1) {
     return joinBlocks(rendered);
@@ -248,7 +347,7 @@ function layoutBlocks(blocks, width) {
   }
   const rows = Math.max(columns[0].length, columns[1].length);
   const merged = [];
-  const offset = columnWidth + COLUMN_GAP;
+  const offset = safeWidth - columnWidth;
   for (let index = 0; index < rows; index += 1) {
     const left = columns[0][index] || { text: '', spans: [] };
     const right = columns[1][index] || { text: '', spans: [] };
@@ -275,22 +374,52 @@ function joinBlocks(rendered) {
   return out;
 }
 
-// Render one block: title + intro, then status rows, bullet lines or plain lines.
-function renderBlock(block, width) {
+// Status of a whole card: the worst of its rows and bullet lines (info when none has a verdict).
+function cardStatus(block) {
+  const rank = { [STATUS_BAD]: 3, [STATUS_WATCH]: 2, [STATUS_GOOD]: 1 };
+  const statuses = [...(block.rows || []), ...(block.lines || [])].map((item) => item && item.status).filter((status) => rank[status]);
+  return statuses.reduce((worst, status) => (rank[status] > (rank[worst] || 0) ? status : worst), STATUS_INFO);
+}
+
+// Render one block as a card like the Overview tiles: a border titled with the card's mark, then the
+// intro, status rows, bullet lines or plain lines inside.
+function renderCard(block, width) {
   if (!block) {
     return [];
   }
+  const inner = Math.max(8, width - 4);
+  const content = renderBlockContent(block, inner);
+  const status = cardStatus(block);
+  const mark = STATUS_MARK[status] || '·';
+  const title = fitLine(String(block.title || '').toUpperCase(), Math.max(1, width - 9)).trimEnd();
+  const rule = Math.max(0, width - 7 - title.length);
+  const topText = `┌─ ${mark} ${title} ${'─'.repeat(rule)}┐`;
+  const lines = [{
+    text: topText,
+    spans: [{ start: 0, end: 2, colorKey: BORDER_COLOR_KEY }, { start: 3, end: 4, colorKey: STATUS_COLOR[status] || MUTED_COLOR_KEY },
+      { start: 5, end: 5 + title.length, colorKey: HEADING_COLOR_KEY }, { start: 5 + title.length, end: topText.length, colorKey: BORDER_COLOR_KEY }],
+  }];
+  for (const line of content) {
+    const body = padRight(fitLine(line.text || '', inner), inner);
+    lines.push({
+      text: `│ ${body} │`,
+      spans: [{ start: 0, end: 1, colorKey: BORDER_COLOR_KEY },
+        ...(line.spans || []).map((span) => ({ ...span, start: span.start + 2, end: Math.min(inner, span.end) + 2 })),
+        { start: inner + 3, end: inner + 4, colorKey: BORDER_COLOR_KEY }],
+    });
+  }
+  lines.push({ text: `└${'─'.repeat(inner + 2)}┘`, spans: [{ start: 0, end: inner + 4, colorKey: BORDER_COLOR_KEY }] });
+  return lines;
+}
+
+// Inside of a card: the intro in muted type, then status rows, bullet lines or plain lines.
+function renderBlockContent(block, width) {
   const lines = [];
-  const title = `[${block.title}]`;
-  const titleLine = block.intro ? `${title} ${block.intro}` : title;
-  const wrappedTitle = wrapLine(titleLine, width);
-  wrappedTitle.forEach((row, index) => {
-    const spans = [{ start: 0, end: row.length, colorKey: MUTED_COLOR_KEY }];
-    if (index === 0) {
-      spans.unshift({ start: 0, end: Math.min(row.length, title.length), colorKey: TITLE_COLOR_KEY });
+  if (block.intro) {
+    for (const row of wrapLine(block.intro, width)) {
+      lines.push(entryWithSpan(row, width, MUTED_COLOR_KEY));
     }
-    lines.push({ text: fitLine(row, width), spans });
-  });
+  }
   if (Array.isArray(block.rows)) {
     lines.push(...renderStatusRows(block.rows, width));
   }
@@ -310,10 +439,15 @@ function renderBlock(block, width) {
   return lines;
 }
 
-// Render aligned status rows: label, badge, (bar), value, then the meaning.
+// Colour of a row's value: its status colour, or the plain value colour for information rows.
+function valueColor(status) {
+  return status === STATUS_GOOD || status === STATUS_WATCH || status === STATUS_BAD ? STATUS_COLOR[status] : VALUE_COLOR_KEY;
+}
+
+// Render aligned status rows: label, mark, (bar), value coloured by status, then the meaning in muted type.
 function renderStatusRows(rows, width) {
   const hasBar = rows.some((row) => row && row.bar !== undefined);
-  const barWidth = hasBar ? BAR_WIDTH + 3 : 0;
+  const barWidth = hasBar ? BAR_WIDTH + 1 : 0;
   const valueWidth = Math.min(
     MAX_VALUE_WIDTH,
     Math.max(8, ...rows.map((row) => String(row && row.value || '').length)),
@@ -325,16 +459,19 @@ function renderStatusRows(rows, width) {
       continue;
     }
     const badge = STATUS_BADGES[row.status] || STATUS_BADGES[STATUS_INFO];
-    const bar = hasBar ? `[${buildBar(row.bar)}] ` : '';
     const label = padRight(fitLine(String(row.label || ''), LABEL_WIDTH - 1), LABEL_WIDTH);
     const badgeText = padRight(badge.text, BADGE_WIDTH);
     const value = String(row.value || '');
     const note = String(row.note || '');
-    const head = `${label}${badgeText}${bar}`;
+    const head = `${label}${badgeText}`;
     const spans = [{ start: LABEL_WIDTH, end: LABEL_WIDTH + badge.text.length, colorKey: badge.colorKey }];
-    const inline = `${head}${padRight(value, valueWidth)}  ${note}`.trimEnd();
+    if (hasBar) spans.push(...barSpans(row.bar, row.status, head.length));
+    const prefix = `${head}${hasBar ? buildBar(row.bar) : ''}`;
+    const valueColorKey = valueColor(row.status);
+    const inline = `${prefix}${padRight(value, valueWidth)}  ${note}`.trimEnd();
     if (inline.length <= width && value.length <= valueWidth) {
-      const noteStart = head.length + valueWidth + 2;
+      const noteStart = prefix.length + valueWidth + 2;
+      spans.push({ start: prefix.length, end: prefix.length + value.length, colorKey: valueColorKey });
       if (note) {
         spans.push({ start: noteStart, end: noteStart + note.length, colorKey: MUTED_COLOR_KEY });
       }
@@ -343,11 +480,14 @@ function renderStatusRows(rows, width) {
     }
     const valueRows = wrapLine(value, Math.max(8, width - prefixWidth));
     valueRows.forEach((valueRow, index) => {
-      const prefix = index === 0 ? head : ' '.repeat(head.length);
-      lines.push({ text: fitLine(`${prefix}${valueRow}`, width), spans: index === 0 ? spans : [] });
+      const lead = index === 0 ? prefix : ' '.repeat(prefix.length);
+      lines.push({
+        text: fitLine(`${lead}${valueRow}`, width),
+        spans: [...(index === 0 ? spans : []), { start: lead.length, end: lead.length + valueRow.length, colorKey: valueColorKey }],
+      });
     });
     if (note) {
-      const indent = Math.min(prefixWidth, Math.max(0, width - 20));
+      const indent = Math.min(LABEL_WIDTH + BADGE_WIDTH, Math.max(0, width - 20));
       for (const noteRow of wrapLine(note, Math.max(8, width - indent))) {
         const text = `${' '.repeat(indent)}${noteRow}`;
         lines.push({ text: fitLine(text, width), spans: [{ start: indent, end: text.length, colorKey: MUTED_COLOR_KEY }] });
@@ -362,10 +502,10 @@ function renderBulletLines(items, width) {
   const lines = [];
   for (const item of items) {
     const badge = STATUS_BADGES[item && item.status] || STATUS_BADGES[STATUS_INFO];
-    const marker = padRight(badge.bullet, 3);
+    const marker = padRight(badge.bullet, 2);
     const rows = wrapLine(String(item && item.text || ''), Math.max(8, width - marker.length));
     rows.forEach((row, index) => {
-      const text = `${index === 0 ? marker : '   '}${row}`;
+      const text = `${index === 0 ? marker : '  '}${row}`;
       lines.push({
         text: fitLine(text, width),
         spans: index === 0 ? [{ start: 0, end: badge.bullet.length, colorKey: badge.colorKey }] : [],
@@ -375,13 +515,30 @@ function renderBulletLines(items, width) {
   return lines;
 }
 
-// Build a fixed-width fill bar for a ratio (full at or above 100%).
-function buildBar(ratio) {
+// Filled cells of a ratio bar (full at or above 100%), or null when the ratio is unknown.
+function barFill(ratio) {
   if (ratio === null || ratio === undefined || !Number.isFinite(Number(ratio))) {
-    return ' '.repeat(BAR_WIDTH);
+    return null;
   }
-  const filled = clamp(Math.round(Number(ratio) * BAR_WIDTH), 0, BAR_WIDTH);
-  return `${'#'.repeat(filled)}${'-'.repeat(BAR_WIDTH - filled)}`;
+  return clamp(Math.round(Number(ratio) * BAR_WIDTH), 0, BAR_WIDTH);
+}
+
+// A fixed-width bar of block cells and a light track, with one trailing space.
+function buildBar(ratio) {
+  const filled = barFill(ratio);
+  if (filled === null) {
+    return ' '.repeat(BAR_WIDTH + 1);
+  }
+  return `${'█'.repeat(filled)}${'░'.repeat(BAR_WIDTH - filled)} `;
+}
+
+// Colour spans of a bar at `start`: the filled part in the row's status colour, the track muted.
+function barSpans(ratio, status, start) {
+  const filled = barFill(ratio);
+  if (filled === null) {
+    return [];
+  }
+  return [{ start, end: start + filled, colorKey: valueColor(status) }, { start: start + filled, end: start + BAR_WIDTH, colorKey: BORDER_COLOR_KEY }];
 }
 
 // Build one full-width line colored by a single span.
@@ -421,71 +578,12 @@ function clampSpans(spans, maxLength) {
 
 // Build an ASCII framed panel from content lines.
 function buildPanelBox(lines, innerWidth, contentWidth) {
-  const top = { text: `╔═╦${'═'.repeat(innerWidth)}╦═╗`, colorKey: null, separator: false };
-  const bottom = { text: `╚═╩${'═'.repeat(innerWidth)}╩═╝`, colorKey: null, separator: false };
-  const padWidth = Math.max(1, Number(contentWidth || innerWidth));
-  const body = lines.map((line) => {
-    if (line.separator) {
-      return { text: `╠═╬${'═'.repeat(innerWidth)}╬═╣`, colorKey: null, separator: false };
-    }
-    return {
-      text: `║░║ ${padRight(line.text || '', padWidth)}║░║`,
-      colorKey: line.colorKey || null,
-      spans: clampSpans(
-        (Array.isArray(line.spans) ? line.spans : []).map((span) => ({
-          start: Number(span.start || 0) + 4,
-          end: Number(span.end || 0) + 4,
-          colorKey: span.colorKey,
-        })),
-        4 + padWidth,
-      ),
-      separator: false,
-      contentStart: 4,
-      contentEnd: 4 + padWidth,
-    };
-  });
-  return [top, ...body, bottom];
+  return buildFramedBox(lines, innerWidth, contentWidth);
 }
 
 // Overlay the telemetry panel onto the current grid.
-function applyTelemetryPanel(grid, panel, colors) {
-  if (!panel || !Array.isArray(panel.lines)) {
-    return;
-  }
-  for (let row = 0; row < panel.lines.length; row += 1) {
-    const y = panel.y + row;
-    if (!grid[y]) {
-      continue;
-    }
-    const line = panel.lines[row];
-    const text = String(line.text || '');
-    const colorKey = line.colorKey || null;
-    const spans = Array.isArray(line.spans) ? line.spans : [];
-    const contentStart = Number.isFinite(line.contentStart) ? Number(line.contentStart) : null;
-    const contentEnd = Number.isFinite(line.contentEnd) ? Number(line.contentEnd) : null;
-    const hasContentRange = contentStart !== null && contentEnd !== null && contentEnd > contentStart;
-    for (let col = 0; col < text.length; col += 1) {
-      const x = panel.x + col;
-      if (grid[y][x] === undefined) {
-        continue;
-      }
-      const ch = text[col];
-      let spanColorKey = null;
-      for (const span of spans) {
-        if (col >= span.start && col < span.end) {
-          spanColorKey = span.colorKey;
-          break;
-        }
-      }
-      if (spanColorKey) {
-        grid[y][x] = applyColor(ch, spanColorKey, colors);
-      } else if (colorKey && hasContentRange && col >= contentStart && col < contentEnd) {
-        grid[y][x] = applyColor(ch, colorKey, colors);
-      } else {
-        grid[y][x] = colorKey && !hasContentRange ? applyColor(ch, colorKey, colors) : ch;
-      }
-    }
-  }
+function applyTelemetryPanel(grid, panel, colors, config) {
+  applyFramedPanel(grid, panel, colors, config);
 }
 
-module.exports = { buildTelemetryPanel, applyTelemetryPanel, getTelemetryPanelPageCount };
+module.exports = { buildTelemetryPanel, applyTelemetryPanel, getTelemetryPanelPageCount, moveTelemetryPanelScroll };

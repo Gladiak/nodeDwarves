@@ -9,6 +9,7 @@ const config = require('../config.json');
 const { buildLegendSections } = require('../src/render/legend');
 const { buildLegendPanel, applyLegendPanel, moveLegendPage } = require('../src/render/legend_panel');
 const { getColorConfig } = require('../src/render/colors');
+const { resolveKeyBarKeys } = require('../src/render/key_bar');
 const { visibleLength } = require('../src/utils');
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -26,6 +27,7 @@ function validateAllEntries() {
         const expected = [...sections.legendParts, ...sections.terrainParts];
         const first = buildLegendPanel(state, config, runtime);
         const rendered = [];
+        const firstPage = [];
         for (let page = 0; page < first.pageCount; page += 1) {
           state.ui.legend.page = page;
           const before = JSON.stringify(state);
@@ -44,11 +46,22 @@ function validateAllEntries() {
           applyLegendPanel(grid, panel, getColorConfig(config));
           assert(grid.every((row) => row.length === gridWidth));
           rendered.push(...panel.lines.map((line) => line.text));
+          if (page === 0) firstPage.push(...panel.lines.map((line) => line.text));
         }
         const text = rendered.join('\n');
         for (const entry of expected) assert(text.includes(entry.text), `unreachable ${entry.text} at ${gridWidth}x${gridHeight}`);
-        if (gridWidth >= 78 && gridHeight >= 28) assert.equal(first.pageCount, 1, 'normal popup must fit every default symbol');
-        if (first.pageCount > 1) assert(text.includes('[arrows]'), 'overflow needs visible navigation');
+        // Every symbol fits the first page of a normal popup; the KEYS section closes the legend after them.
+        if (gridWidth >= 78 && gridHeight >= 28) {
+          const opening = firstPage.join('\n');
+          for (const entry of expected) assert(opening.includes(entry.text), `normal popup must fit every default symbol (${entry.text})`);
+          assert(first.pageCount <= 2, 'the keys must follow the symbols within one more page');
+        }
+        const prose = rendered.filter((line) => !/^[╔╚]/.test(line)).map((line) => line.slice(4, -3).trim()).join(' ').replace(/\s+/g, ' ');
+        assert(prose.includes('Pause or resume') && prose.includes('Close panel (twice: menu)'), `keys unreachable at ${gridWidth}x${gridHeight}`);
+        assert(text.lastIndexOf('KEYS') > Math.max(...expected.map((entry) => text.lastIndexOf(entry.text))), 'keys must come after the symbols');
+        assert(!rendered.some((line) => line.includes('[l]')), 'the legend leaves its keys to the key bar');
+        const navigation = resolveKeyBarKeys(state, { legendPages: { page: 0, count: first.pageCount } }).map(([, label]) => label).join(' ');
+        if (first.pageCount > 1) assert(navigation.includes(`Page 1/${first.pageCount}`), 'overflow needs visible navigation in the key bar');
       }
     }
   } finally { Math.random = originalRandom; }
@@ -65,7 +78,8 @@ function validateOverflowAndNavigation() {
   moveLegendPage(state, config, small, 1);
   assert.equal(state.ui.legend.page, 0);
   state.ui.legend.page = 999;
-  assert.equal(buildLegendPanel(state, config, { gridWidth: 118, gridHeight: 38 }).page, 0);
+  const roomy = buildLegendPanel(state, config, { gridWidth: 118, gridHeight: 38 });
+  assert.equal(roomy.page, roomy.pageCount - 1, 'a stale page clamps to the last page');
   state.ui.legend.page = NaN;
   assert.equal(buildLegendPanel(state, config, small).page, 0);
   const custom = clone(config);
@@ -76,7 +90,7 @@ function validateOverflowAndNavigation() {
   const first = buildLegendPanel(state, custom, small); const pieces = [];
   for (let page = 0; page < first.pageCount; page += 1) {
     state.ui.legend.page = page;
-    pieces.push(...buildLegendPanel(state, custom, small).lines.slice(1, -2)
+    pieces.push(...buildLegendPanel(state, custom, small).lines.slice(1, -1)
       .map((line) => line.separator ? '' : line.text.slice(4, -3).trimEnd()));
   }
   assert(pieces.join('').includes(expected), 'wrapping must preserve all long-label characters across pages');
@@ -97,7 +111,7 @@ function validateArrowDispatch() {
     underrealm: { enabled: true, maxUnlockedDepth: 2, activeDepth: 0 } };
   let depthChanges = 0;
   const context = { state, config, runtime: { gridWidth: 58, gridHeight: 12 }, moveLegendPage,
-    getTransitionState: () => null, ensureEventLogState: () => {},
+    getTransitionState: () => null, ensureEventLogState: () => {}, moveTelemetryPanelScroll: () => false, tour: null, noteTourKey: () => false,
     shiftUnderrealmDepth: () => { depthChanges += 1; } };
   vm.runInNewContext(handler, context);
   for (const sequence of ['\u001b[C', '\u001b[B']) {

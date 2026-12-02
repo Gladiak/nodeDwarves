@@ -3220,11 +3220,11 @@ function validateStoryDirectorTelemetryContract() {
   assert(storyText.includes('Priority context:'), 'Telemetry section omitted priority context coverage.');
   assert(JSON.stringify(state.story) === beforeTelemetry, 'Story telemetry mutated Director state.');
 
-  state.ui = { telemetryPanel: { open: true, page: 4 } };
+  state.ui = { telemetryPanel: { open: true, page: getTelemetryPanelPageCount() - 1 } };
   const panel = buildTelemetryPanel(state, config, { gridWidth: 120, gridHeight: 40 });
   const panelText = panel.lines.map((line) => String(line.text || '')).join('\n');
   assert(getTelemetryPanelPageCount() >= 5, 'Technical telemetry page was not registered.');
-  assert(panelText.includes('TECHNICAL') && panelText.includes('[Story Director]'), 'Story Director block did not render on the Technical page.');
+  assert(panelText.includes(' Technical ') && panelText.includes('STORY DIRECTOR'), 'Story Director card did not render on the Technical page.');
   assert(panelText.includes('Current focus:'), 'Technical page omitted the Story Director focus.');
   assert(panel.lines.every((line) => String(line.text || '').length <= 120), 'Story telemetry panel overflowed.');
 

@@ -1,8 +1,8 @@
 'use strict';
 
-const { clamp, padRight } = require('../utils');
+const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
+const { clamp } = require('../utils');
 const { fitLine, wrapLine } = require('./format');
-const { applyColor } = require('./colors');
 const { buildTelemetrySections } = require('../telemetry/telemetry');
 
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
@@ -48,8 +48,8 @@ function buildWarriorPanel(state, config, runtime) {
 
 // Build wrapped content lines for Warrior League analytics.
 function buildWarriorPanelLines(state, config, width, height) {
-  const controlsLine = '[w] Close warrior panel';
-  const maxContent = Math.max(0, height - 1);
+  // Keys live in the key bar of the map frame, so every row holds content.
+  const maxContent = Math.max(0, height);
   const lines = [];
   pushLine(lines, 'NODEDWARVES WARRIOR LEAGUE', width, 'hud_header');
   pushLine(
@@ -89,11 +89,11 @@ function buildWarriorPanelLines(state, config, width, height) {
   while (trimmed.length < maxContent) {
     trimmed.push({ text: '', colorKey: null });
   }
-  trimmed.push({ text: fitLine(controlsLine, width), colorKey: null });
   return trimmed.map((entry) => ({
     text: fitLine(String(entry.text || ''), width),
     colorKey: entry.colorKey || null,
     separator: entry.separator === true,
+    hint: entry.hint === true,
   }));
 }
 
@@ -213,52 +213,12 @@ function resolveWarriorFighterRowColorKey(rowText) {
 
 // Build framed panel box from inner content lines.
 function buildPanelBox(lines, innerWidth, contentWidth) {
-  const top = { text: `╔═╦${'═'.repeat(innerWidth)}╦═╗`, colorKey: null };
-  const bottom = { text: `╚═╩${'═'.repeat(innerWidth)}╩═╝`, colorKey: null };
-  const padWidth = Math.max(1, Number(contentWidth || innerWidth));
-  const contentStart = 4;
-  const contentEnd = contentStart + padWidth;
-  const body = lines.map((line) => {
-    if (line.separator) {
-      return { text: `╠═╬${'═'.repeat(innerWidth)}╬═╣`, colorKey: null };
-    }
-    return {
-      text: `║░║ ${padRight(line.text || '', padWidth)}║░║`,
-      colorKey: line.colorKey || null,
-      colorStart: line.colorKey ? contentStart : null,
-      colorEnd: line.colorKey ? contentEnd : null,
-    };
-  });
-  return [top, ...body, bottom];
+  return buildFramedBox(lines, innerWidth, contentWidth);
 }
 
 // Overlay warrior panel content onto the active grid.
-function applyWarriorPanel(grid, panel, colors) {
-  if (!panel || !Array.isArray(panel.lines)) {
-    return;
-  }
-  const startY = panel.y;
-  const startX = panel.x;
-  for (let row = 0; row < panel.lines.length; row += 1) {
-    const y = startY + row;
-    if (!grid[y]) {
-      continue;
-    }
-    const line = panel.lines[row];
-    const text = String(line.text || '');
-    const colorKey = line.colorKey || null;
-    const colorStart = Number.isFinite(line.colorStart) ? Number(line.colorStart) : null;
-    const colorEnd = Number.isFinite(line.colorEnd) ? Number(line.colorEnd) : null;
-    for (let col = 0; col < text.length; col += 1) {
-      const x = startX + col;
-      if (grid[y][x] === undefined) {
-        continue;
-      }
-      const ch = text[col];
-      const shouldColor = colorKey && (colorStart === null || (col >= colorStart && col < colorEnd));
-      grid[y][x] = shouldColor ? applyColor(ch, colorKey, colors) : ch;
-    }
-  }
+function applyWarriorPanel(grid, panel, colors, config) {
+  applyFramedPanel(grid, panel, colors, config);
 }
 
 module.exports = { buildWarriorPanel, applyWarriorPanel };

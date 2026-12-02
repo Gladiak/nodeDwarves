@@ -14,6 +14,8 @@ const { getSocialDramaStatus } = require('../simulation/social_drama');
 const { getEpicConflictStatus } = require('../simulation/epic_conflicts');
 const { getLandmarkStatus } = require('../simulation/landmarks');
 const { getProductionSummary } = require('../simulation/production_ledger');
+const { collectVitals, resolveYearTicks } = require('./vitals');
+const { ageName, seasonLabel, nextRenown } = require('./calendar');
 
 const STATUS_GOOD = 'good';
 const STATUS_WATCH = 'watch';
@@ -40,6 +42,12 @@ const DEFAULT_THRESHOLDS = {
   conflict_bad: 0.5,
   sufficiency_watch: 1.05,
   sufficiency_bad: 0.95,
+  store_watch_months: 3,
+  store_bad_months: 1,
+  hungry_watch_share: 0.1,
+  hungry_bad_share: 0.25,
+  sick_watch_share: 0.1,
+  sick_bad_share: 0.25,
 };
 const MAX_ATTENTION_ITEMS = 5;
 const CRITICAL_STOCK_EFFECTS = {
@@ -81,6 +89,9 @@ function resolveReportThresholds(config, alertConfig) {
   resolved.housing_watch_ratio = Math.max(resolved.housing_bad_ratio, resolved.housing_watch_ratio);
   resolved.conflict_bad = Math.max(resolved.conflict_watch, resolved.conflict_bad);
   resolved.sufficiency_watch = Math.max(resolved.sufficiency_bad, resolved.sufficiency_watch);
+  resolved.store_watch_months = Math.max(resolved.store_bad_months, resolved.store_watch_months);
+  resolved.hungry_bad_share = Math.max(resolved.hungry_watch_share, resolved.hungry_bad_share);
+  resolved.sick_bad_share = Math.max(resolved.sick_watch_share, resolved.sick_bad_share);
   return resolved;
 }
 
@@ -92,18 +103,23 @@ function worstStatus(...statuses) {
 }
 
 // Resolve the length of one in-game year in ticks (used as the trend window).
-function resolveYearTicks(config) {
-  const seasons = (config && config.seasons) || {};
-  const order = Array.isArray(seasons.order) && seasons.order.length > 0 ? seasons.order.length : 4;
-  return Math.max(1, Number(seasons.durationTicks || 200)) * order;
-}
-
-// Return one history-sample payload: tracked stock ratios, morale and population.
+// Return one history-sample payload: the vital signs (output against need, months in store, hungry and
+// sick shares, avoidable deaths), tracked stock ratios, morale and population. Output figures stay null
+// until the production ledger has measured a full year.
 function buildHistorySample(state, config) {
+  const vitals = collectVitals(state, config);
+  const share = (count) => (vitals.population > 0 ? count / vitals.population : 0);
   const sample = {
     tick: Math.max(0, Math.floor(Number(state && state.tick || 0))),
     morale: averageDwarfValue(state, (dwarf) => dwarf.state && dwarf.state.morale),
-    population: Array.isArray(state && state.dwarves) ? state.dwarves.length : 0,
+    population: vitals.population,
+    foodNeed: vitals.food,
+    waterNeed: vitals.water,
+    foodMonths: vitals.foodMonths,
+    waterMonths: vitals.waterMonths,
+    hungryShare: share(vitals.hungry),
+    sickShare: share(vitals.sick),
+    avoidableDeaths: vitals.avoidableDeaths,
   };
   for (const id of TRACKED_HISTORY_RESOURCES) {
     sample[id] = resolveStock(state, config, id).ratio;
@@ -302,13 +318,18 @@ function collectColonyFacts(state, config, context = {}) {
     tick,
     year: Math.floor(Math.max(0, tick - 1) / yearTicks) + 1,
     season: season.name ? String(season.name).charAt(0).toUpperCase() + String(season.name).slice(1) : '-',
+    seasonLabel: seasonLabel(season) || '-',
     seasonTicksLeft: Math.max(0, Number(season.duration || 0) - Number(season.tickInSeason || 0)),
+    age: ageName(safeState.cycleStats && safeState.cycleStats.count),
     cyclesCompleted: Math.max(0, Number(safeState.cycleStats && safeState.cycleStats.count || 0)),
     prestige: Math.round(Math.max(0, Number(safeState.prestige && safeState.prestige.total || 0))),
     prestigeRank: safeState.prestige && safeState.prestige.rank ? String(safeState.prestige.rank) : 'Unproven',
+    nextRenown: nextRenown(safeState.prestige && safeState.prestige.total, safeConfig),
     yearTicks,
     configForText: safeConfig,
+    history,
     historyKnown: history.length >= 2,
+    vitals: collectVitals(safeState, safeConfig),
     thresholds,
     stocks,
     morale: averageDwarfValue(safeState, (dwarf) => dwarf.state && dwarf.state.morale),
@@ -496,25 +517,93 @@ const SOURCE_LABELS = {
   merchant: 'merchants', camps: 'camps', events: 'events', brewing: 'breweries', work: 'other work',
 };
 
-// Production against need (STRATEGY.md G0): sufficiency over the last year and the main sources.
+// Production (STRATEGY.md G0): where last year's food or drink came from. Informational: the Food and
+// Water rows above carry the verdict, so the two never disagree.
 function assessProduction(facts, resource, label, effect) {
   const production = facts.production;
   if (!production) {
     return null;
   }
   const t = facts.thresholds;
-  const ratio = Number(production.sufficiency[resource] || 0);
+  const ratio = facts.vitals[resource];
   const sources = Object.entries(production.sources[resource] || {})
     .sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([kind, share]) => `${SOURCE_LABELS[kind] || kind} ${pct(share)}`);
-  const from = sources.length > 0 ? ` Mostly ${sources.join(', ')}.` : '';
-  if (ratio < t.sufficiency_bad) {
-    return { label, status: STATUS_BAD, value: `${pct(ratio)} of need`, note: `Producing less than the colony needs: ${effect}.${from}` };
+  const value = sources.length > 0 ? sources.join(', ') : 'nothing brought in yet';
+  if (ratio === null) {
+    return { label, status: STATUS_INFO, value, note: 'Measured after the first year.' };
+  }
+  const note = ratio < t.sufficiency_bad ? `${pct(ratio)} of need: ${effect}.` : `${pct(ratio)} of need.`;
+  return { label, status: STATUS_INFO, value, note };
+}
+
+// Describe a span of months in words ("4.2 months", "3 years").
+function describeMonths(months) {
+  if (months === null || !Number.isFinite(months)) {
+    return '-';
+  }
+  if (months >= 24) {
+    return `${Math.round(months / 12)} years`;
+  }
+  return `${months >= 10 ? Math.round(months) : months.toFixed(1)} months`;
+}
+
+// Food or water against what the colony needs: output over the last year and months in store (the
+// numbers the outcome reward judges; stock targets of the old game are not used here).
+function assessSupply(facts, resource) {
+  const t = facts.thresholds;
+  const v = facts.vitals;
+  const label = resource === 'food' ? 'Food' : 'Water';
+  const ratio = v[resource];
+  const months = v[`${resource}Months`];
+  const net = v[`${resource}NetPerYear`];
+  if (facts.population === 0) {
+    return { label, status: STATUS_INFO, value: '-', note: 'No dwarves left.' };
+  }
+  const stored = months === null ? 'nothing measured yet' : `${describeMonths(months)} in store`;
+  const value = ratio === null ? stored : `${pct(ratio)} of need, ${stored}`;
+  const emptyIn = net !== null && net < 0 && months !== null ? (v[`${resource}Store`] / -net) * 12 : null;
+  if (months !== null && months < t.store_bad_months) {
+    return { label, status: STATUS_BAD, value, note: `The store is nearly empty: ${CRITICAL_STOCK_EFFECTS[resource]}.` };
+  }
+  if (ratio !== null && ratio < t.sufficiency_bad) {
+    const runway = emptyIn !== null ? ` The store empties in about ${describeMonths(emptyIn)}.` : '';
+    return {
+      label,
+      status: months !== null && months < t.store_watch_months ? STATUS_BAD : STATUS_WATCH,
+      value,
+      note: `Output is below need.${runway}`,
+    };
+  }
+  if (months !== null && months < t.store_watch_months) {
+    return { label, status: STATUS_WATCH, value, note: 'Little in store: a hard winter would bite.' };
+  }
+  if (ratio === null) {
+    return { label, status: STATUS_GOOD, value, note: 'Output against need is measured after the first year.' };
   }
   if (ratio < t.sufficiency_watch) {
-    return { label, status: STATUS_WATCH, value: `${pct(ratio)} of need`, note: `Barely covers the colony; little room for more mouths.${from}` };
+    return { label, status: STATUS_WATCH, value, note: 'Output barely covers the colony; little room for more mouths.' };
   }
-  return { label, status: STATUS_GOOD, value: `${pct(ratio)} of need`, note: `Production covers the colony with room to grow.${from}` };
+  return { label, status: STATUS_GOOD, value, note: 'Output covers the colony with room to grow.' };
+}
+
+// Dwarves in distress now: hungry or thirsty (the reward's distress term) and sick.
+function assessHealth(facts) {
+  const t = facts.thresholds;
+  const v = facts.vitals;
+  const value = `${v.hungry} hungry, ${v.sick} sick`;
+  if (facts.population === 0) {
+    return { label: 'Health', status: STATUS_INFO, value: '-', note: 'No dwarves left.' };
+  }
+  const hungry = v.hungry / facts.population;
+  const sick = v.sick / facts.population;
+  if ((v.hungry > 0 && hungry >= t.hungry_bad_share) || (v.sick > 0 && sick >= t.sick_bad_share)) {
+    return { label: 'Health', status: STATUS_BAD, value, note: hungry >= sick ? 'Many dwarves go hungry or thirsty: deaths follow.' : 'Sickness is spreading: the sick stop working.' };
+  }
+  if ((v.hungry > 0 && hungry >= t.hungry_watch_share) || (v.sick > 0 && sick >= t.sick_watch_share)) {
+    return { label: 'Health', status: STATUS_WATCH, value, note: hungry >= sick ? 'Some dwarves go hungry or thirsty.' : 'Some dwarves are sick.' };
+  }
+  return { label: 'Health', status: STATUS_GOOD, value, note: 'Dwarves are fed and well.' };
 }
 
 // Evaluate average morale.
@@ -704,14 +793,18 @@ function assessCouncil(facts) {
 // Build the overall verdict and the "needs attention" list.
 function assessColony(facts, config) {
   const vitals = [
-    ...ESSENTIAL_RESOURCES.map((id) => assessStock(facts.stocks[id], facts, config, true)),
-    assessMorale(facts),
+    assessSupply(facts, 'food'),
+    assessSupply(facts, 'water'),
+    assessHealth(facts),
     assessPopulation(facts),
     assessHousing(facts),
     assessSafety(facts),
     assessWorkforce(facts),
   ];
-  const extras = [assessSchism(facts), assessConflict(facts), assessCouncil(facts)].filter(Boolean);
+  // Morale has secondary effects in game v2: it can raise a WATCH but never the BAD verdict alone.
+  const morale = assessMorale(facts);
+  const extras = [{ ...morale, status: morale.status === STATUS_BAD ? STATUS_WATCH : morale.status },
+    assessSchism(facts), assessConflict(facts), assessCouncil(facts)].filter(Boolean);
   const overall = worstStatus(...vitals.map((row) => row.status), ...extras.map((row) => row.status));
   const attention = [];
   for (const row of [...vitals, ...extras]) {
@@ -736,7 +829,7 @@ function assessColony(facts, config) {
   } else if (overall === STATUS_WATCH) {
     summary = 'Mostly fine, but a few areas are slipping; see the yellow items.';
   } else {
-    summary = 'Healthy colony: stocks on target, dwarves content, no attack under way.';
+    summary = 'Healthy colony: food and water cover the need, dwarves well, no attack under way.';
   }
   if (attention.length === 0) {
     attention.push({
@@ -746,7 +839,7 @@ function assessColony(facts, config) {
         : 'Nothing urgent. Spare effort goes into upgrades, landmarks and the Underrealm.',
     });
   }
-  return { overall, summary, vitals, extras, attention: attention.slice(0, MAX_ATTENTION_ITEMS) };
+  return { overall, summary, vitals, extras, morale, attention: attention.slice(0, MAX_ATTENTION_ITEMS) };
 }
 
 // Build the long-term progress rows shown on the status page.
@@ -828,9 +921,14 @@ function buildStatusPage(facts, assessment) {
 function buildEconomyPage(facts, config) {
   const blocks = [];
   blocks.push({
-    title: 'Essentials',
-    intro: '100% = the stock the colony aims to keep.',
-    rows: ESSENTIAL_RESOURCES.map((id) => ({ ...assessStock(facts.stocks[id], facts, config, true), bar: facts.stocks[id].ratio })),
+    title: 'Food and water',
+    intro: 'Output over the last year against need, and months in store.',
+    rows: [assessSupply(facts, 'food'), assessSupply(facts, 'water'), {
+      label: 'Beer',
+      status: STATUS_INFO,
+      value: `${compact(facts.stocks.beer.current)} in store`,
+      note: 'Brewed only when food and water are safe.',
+    }],
   });
   // Game v2 provisions (V5): preserved food in store, in months of the colony's food need.
   if (config && config.preservation && config.preservation.enabled === true && facts.production) {
@@ -860,7 +958,7 @@ function buildEconomyPage(facts, config) {
     });
   }
   if (productionRows.length > 0) {
-    blocks.push({ title: 'Production', intro: 'Last year of food and drink brought in vs what the colony eats.', rows: productionRows });
+    blocks.push({ title: 'Production', intro: 'Where last year\'s food and drink came from.', rows: productionRows });
   }
   const modifierRows = [
     describeModifierRow('Food yield', facts.modifiers.foodYield, 'Per gathering trip'),
@@ -962,7 +1060,7 @@ function buildPeoplePage(facts, assessment) {
   const blocks = [];
   const pick = (label) => assessment.vitals.find((row) => row.label === label);
   const festival = facts.festival || {};
-  const moodRows = [pick('Morale')];
+  const moodRows = [assessment.morale];
   moodRows.push({
     label: 'Festival',
     status: STATUS_INFO,
@@ -1147,11 +1245,21 @@ function buildColonyReport(pageId, state, config, context = {}) {
   } else if (pageId === 'frontier') {
     blocks = buildFrontierPage(facts, assessment);
   }
+  // The date and standing in the player's words, longest first; the clock numbers are on the Technical page.
+  const headerOptions = [
+    `Year ${facts.year} · ${facts.seasonLabel} · ${facts.age} · Prestige: ${facts.prestigeRank}`,
+    `Year ${facts.year} · ${facts.seasonLabel} · ${facts.age}`,
+    `Year ${facts.year} · ${facts.seasonLabel}`,
+    `Y${facts.year} · ${facts.season}`,
+  ];
   return {
-    header: `Year ${facts.year}, ${facts.season} | tick ${facts.tick} | cycles completed ${facts.cyclesCompleted} | prestige ${facts.prestige} (${facts.prestigeRank})`,
+    header: headerOptions[0],
+    headerOptions,
     overall: assessment.overall,
     summary: assessment.summary,
     trendNote: facts.historyKnown ? '' : 'Trends need about a year of play to appear.',
+    facts,
+    assessment,
     blocks: blocks.map((block) => ({
       ...block,
       rows: Array.isArray(block.rows) ? block.rows.filter(Boolean) : undefined,
