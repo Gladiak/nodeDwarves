@@ -23,7 +23,8 @@ function getOutpostSettings(config) {
   return {
     enabled: raw.enabled === true && Boolean(config.agriculture && config.agriculture.enabled === true),
     minDistance: Math.max(4, num(raw.minDistance, 15)),
-    maxOutposts: Math.max(0, Math.floor(num(raw.maxOutposts, 4))),
+    // X2 (S5): null means no cap; outposts then stop where no site keeps `minDistance` from every settlement.
+    maxOutposts: raw.maxOutposts === null ? Infinity : Math.max(0, Math.floor(num(raw.maxOutposts, 4))),
     minPopulationPer: Math.max(1, num(raw.minPopulationPer, 70)),
     expandLow: num(raw.expandBelowLow, 1.0),
     expandHigh: num(raw.expandBelowHigh, 1.4),

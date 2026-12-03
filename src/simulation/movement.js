@@ -204,10 +204,20 @@ function moveWithField(entity, targetX, targetY, runtime, state, config, pathKey
     entity.pathDetourTicks = 0;
   }
 
-  const fieldConfig = getFieldConfig(pathing);
-  const field = fieldConfig.radius > 0
+  const baseFieldConfig = getFieldConfig(pathing);
+  // Travel-time fields (X2 D-d): a step costs 1 plus the entered cell's terrain delay, so walkers take the easy way
+  // round slow ground whenever it is quicker.
+  const fieldConfig = baseFieldConfig.weighted ? { ...baseFieldConfig, delays: getTerrainDelays(config) } : baseFieldConfig;
+  let field = fieldConfig.radius > 0
     ? getPathField(state, runtime, targetX, targetY, key, fieldConfig)
     : null;
+  // A walker outside the target's window, or cut off from the target inside it, walks on a field over the whole
+  // map instead of stepping straight at the target.
+  if (field && fieldConfig.wideFallback && getFieldDistance(field, entity.x, entity.y) === null) {
+    const wideRadius = Math.max(runtime.gridWidth, runtime.gridHeight);
+    const wide = getPathField(state, runtime, targetX, targetY, `${key}|wide`, { ...fieldConfig, radius: wideRadius });
+    if (wide && getFieldDistance(wide, entity.x, entity.y) !== null) field = wide;
+  }
 
   const beforeDistance = getTargetDistance(field, targetX, targetY, entity.x, entity.y);
   const stallThreshold = Math.max(1, Number(pathing.stallThreshold || 6));
@@ -319,12 +329,14 @@ function moveWithFieldStep(entity, targetX, targetY, runtime, state, config, fie
   for (const pos of candidates) {
     const dist = getTargetDistance(field, targetX, targetY, pos.x, pos.y);
     let cost = dist;
-    const delay = fieldConfig.terrainWeight > 0 || guardedRouting
+    const delay = fieldConfig.terrainWeight > 0 || fieldConfig.weighted || guardedRouting
       ? getTerrainMoveDelay(state, config, pos.x, pos.y) : 0;
     const crowd = occupancy ? getOccupancyCount(occupancy, pos.x, pos.y, entity) : 0;
 
-    if (fieldConfig.terrainWeight > 0) {
-      cost += fieldConfig.terrainWeight * delay;
+    // On a travel-time field a step costs the full delay of the cell it enters (the field counts the rest).
+    const delayWeight = fieldConfig.weighted ? 1 : fieldConfig.terrainWeight;
+    if (delayWeight > 0) {
+      cost += delayWeight * delay;
     }
 
     if (occupancy && fieldConfig.crowdWeight > 0) {
@@ -552,6 +564,8 @@ function getFieldConfig(pathing) {
   );
   return {
     radius,
+    weighted: field.weighted === true,
+    wideFallback: field.wideFallback === true,
     ttlTicks,
     temperature,
     terrainWeight,
@@ -588,8 +602,10 @@ function getPathField(state, runtime, targetX, targetY, key, fieldConfig) {
     return null;
   }
   const ttlTicks = Math.max(0, Number(fieldConfig.ttlTicks || 0));
+  const delays = fieldConfig.delays || null;
+  const delayKey = delays ? delays.key : '';
   if (ttlTicks <= 0) {
-    return buildPathField(state, runtime, targetX, targetY, fieldConfig.radius);
+    return buildPathField(state, runtime, targetX, targetY, fieldConfig.radius, delays);
   }
   const tick = Number(state.tick || 0);
   const pathing = ensurePathingState(state);
@@ -599,13 +615,14 @@ function getPathField(state, runtime, targetX, targetY, key, fieldConfig) {
     && existing.targetX === targetX
     && existing.targetY === targetY
     && existing.radius === fieldConfig.radius
+    && (existing.delayKey || '') === delayKey
     && existing.width === runtime.gridWidth
     && existing.height === runtime.gridHeight;
   if (sameTarget && tick - existing.builtTick <= ttlTicks) {
     existing.lastUsed = tick;
     return existing;
   }
-  const built = buildPathField(state, runtime, targetX, targetY, fieldConfig.radius);
+  const built = buildPathField(state, runtime, targetX, targetY, fieldConfig.radius, delays);
   if (!built) {
     if (fields[key]) {
       delete fields[key];
@@ -615,6 +632,7 @@ function getPathField(state, runtime, targetX, targetY, key, fieldConfig) {
   built.targetX = targetX;
   built.targetY = targetY;
   built.radius = fieldConfig.radius;
+  if (delayKey) built.delayKey = delayKey;
   built.builtTick = tick;
   built.lastUsed = tick;
   fields[key] = built;
@@ -656,7 +674,7 @@ function prunePathFields(fields, tick, ttlTicks) {
 }
 
 // Build a BFS distance field centered on the target.
-function buildPathField(state, runtime, targetX, targetY, radius) {
+function buildPathField(state, runtime, targetX, targetY, radius, delays = null) {
   recordPathRebuild(state, 'field');
   const width = runtime.gridWidth;
   const height = runtime.gridHeight;
@@ -687,10 +705,19 @@ function buildPathField(state, runtime, targetX, targetY, radius) {
   // the same fields hundreds of times per tick). Callers always get their own distances array.
   const walkableGrid = state && state.terrain && state.terrain.walkable;
   const memo = walkableGrid ? getFieldMemo(walkableGrid) : null;
-  const memoKey = memo ? `${anchorX},${anchorY},${minX},${minY},${maxX},${maxY}` : null;
+  const memoKey = memo ? `${anchorX},${anchorY},${minX},${minY},${maxX},${maxY}${delays ? `|${delays.key}` : ''}` : null;
   const cached = memo ? memo.get(memoKey) : null;
   if (cached) {
     return { minX, minY, width: localWidth, height: localHeight, distances: cached.slice() };
+  }
+
+  if (delays) {
+    const travel = buildTravelTimes(state, anchorX, anchorY, minX, minY, localWidth, localHeight, delays);
+    if (memo) {
+      if (memo.size >= MAX_FIELD_MEMO_ENTRIES) memo.delete(memo.keys().next().value);
+      memo.set(memoKey, travel.slice());
+    }
+    return { minX, minY, width: localWidth, height: localHeight, distances: travel };
   }
 
   const distances = new Array(total).fill(-1);
@@ -763,6 +790,117 @@ function buildPathField(state, runtime, targetX, targetY, radius) {
     height: localHeight,
     distances,
   };
+}
+
+// Terrain move delays of `display.terrain.movementDelay` (whole ticks, as getTerrainMoveDelay reads them), with a key.
+function getTerrainDelays(config) {
+  const raw = (config && config.display && config.display.terrain && config.display.terrain.movementDelay) || {};
+  const byType = {};
+  for (const [type, value] of Object.entries(raw)) {
+    const delay = Math.max(0, Math.floor(Number(value || 0)));
+    if (delay > 0) byType[type] = delay;
+  }
+  const key = Object.keys(byType).sort().map((type) => `${type}:${byType[type]}`).join(',') || 'flat';
+  return { byType, key };
+}
+
+// Travel time to the anchor from every cell of a window (Dijkstra; a step costs 1 plus the delay of the cell it
+// enters), -1 where the anchor cannot be reached. Distances are unique, so the result does not depend on queue order.
+function buildTravelTimes(state, anchorX, anchorY, minX, minY, localWidth, localHeight, delays) {
+  const total = localWidth * localHeight;
+  const types = state && state.terrain && state.terrain.types;
+  const walkable = state && state.terrain && state.terrain.walkable;
+  const open = new Uint8Array(total);
+  const cost = new Int32Array(total);
+  for (let ly = 0; ly < localHeight; ly += 1) {
+    const y = ly + minY;
+    const row = walkable ? walkable[y] : null;
+    const typeRow = types ? types[y] : null;
+    for (let lx = 0; lx < localWidth; lx += 1) {
+      const x = lx + minX;
+      const index = ly * localWidth + lx;
+      open[index] = (walkable ? (!row || Boolean(row[x])) : isWalkableTile(state, x, y)) ? 1 : 0;
+      cost[index] = 1 + (typeRow ? (delays.byType[typeRow[x]] || 0) : 0);
+    }
+  }
+  const distances = new Array(total).fill(-1);
+  const best = new Float64Array(total).fill(Infinity);
+  // Binary heap of (distance, index); every cell enters at most four times.
+  const heapD = new Float64Array(total * 4 + 4);
+  const heapI = new Int32Array(total * 4 + 4);
+  let size = 0;
+  const push = (d, i) => {
+    let k = size;
+    size += 1;
+    while (k > 0) {
+      const parent = (k - 1) >> 1;
+      if (heapD[parent] <= d) break;
+      heapD[k] = heapD[parent];
+      heapI[k] = heapI[parent];
+      k = parent;
+    }
+    heapD[k] = d;
+    heapI[k] = i;
+  };
+  const pop = () => {
+    const top = heapI[0];
+    size -= 1;
+    const lastD = heapD[size];
+    const lastI = heapI[size];
+    let k = 0;
+    for (;;) {
+      let child = 2 * k + 1;
+      if (child >= size) break;
+      if (child + 1 < size && heapD[child + 1] < heapD[child]) child += 1;
+      if (heapD[child] >= lastD) break;
+      heapD[k] = heapD[child];
+      heapI[k] = heapI[child];
+      k = child;
+    }
+    heapD[k] = lastD;
+    heapI[k] = lastI;
+    return top;
+  };
+  const start = (anchorY - minY) * localWidth + (anchorX - minX);
+  best[start] = 0;
+  push(0, start);
+  while (size > 0) {
+    const d = heapD[0];
+    const index = pop();
+    if (distances[index] !== -1) continue;
+    distances[index] = d;
+    const lx = index % localWidth;
+    const ly = (index - lx) / localWidth;
+    // A neighbour reaches the anchor through this cell for this cell's entry cost.
+    const step = d + cost[index];
+    if (lx + 1 < localWidth) visitTravel(index + 1, step, open, distances, best, push);
+    if (lx > 0) visitTravel(index - 1, step, open, distances, best, push);
+    if (ly + 1 < localHeight) visitTravel(index + localWidth, step, open, distances, best, push);
+    if (ly > 0) visitTravel(index - localWidth, step, open, distances, best, push);
+  }
+  return distances;
+}
+
+// Relax one neighbour of the travel-time search.
+function visitTravel(next, step, open, distances, best, push) {
+  if (open[next] === 1 && distances[next] === -1 && step < best[next]) {
+    best[next] = step;
+    push(step, next);
+  }
+}
+
+// Travel times from a cell over the whole map (a memoized field), or null when the cell is not walkable.
+function getTravelField(state, config, x, y) {
+  const types = state && state.terrain && state.terrain.types;
+  if (!types || !types.length) return null;
+  const width = types[0].length;
+  const height = types.length;
+  return buildPathField(state, { gridWidth: width, gridHeight: height }, x, y, Math.max(width, height), getTerrainDelays(config));
+}
+
+// Travel time to a cell on a field from getTravelField (null when it cannot be reached).
+function getTravelTime(field, x, y) {
+  return getFieldDistance(field, x, y);
 }
 
 // Per-walkability-grid memo of BFS distance arrays (pure cache: eviction never changes results).
@@ -1335,4 +1473,6 @@ module.exports = {
   findEdgeSpawnPosition,
   getEdgePositions,
   getAdjacentPositions,
+  getTravelField,
+  getTravelTime,
 };

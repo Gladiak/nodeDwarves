@@ -16,7 +16,8 @@
 //   cost stay. The family-policy lever moves the ramp (`demography.prosperity.shift`,
 //   negative = bolder). With `prosperity.realized` (E70) the capacity is also capped by what the colony really
 //   produces (ledger sufficiency plus the same store term), so births follow harvests, not land that could be farmed.
-//   Foraging and trade enter the potential only up to `forageCap` x the need (E69). RNG-free.
+//   Foraging and trade enter the potential only up to `forageCap` x the need (E69). With `prosperity.labor` (W2) births
+//   also slow once fetching food and water takes most of the able hands. RNG-free.
 
 const { getLeverSetting } = require('./levers');
 
@@ -47,7 +48,49 @@ function getDemographySettings(config) {
     freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
     landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
     forageCap: Math.max(0, num(prosperity.forageCap, 0.5)),
+    // W2: births also follow the hands. Once fetching food and water takes more than `fullBelow` of the able adults
+    // (a `smoothTicks` average) prosperity shrinks, and it reaches the floor at `zeroAbove`.
+    labor: {
+      enabled: Boolean(prosperity.labor && prosperity.labor.enabled === true),
+      smoothTicks: Math.max(1, num(prosperity.labor && prosperity.labor.smoothTicks, 400)),
+      fullBelow: Math.min(1, Math.max(0, num(prosperity.labor && prosperity.labor.fullBelow, 0.65))),
+      zeroAbove: Math.min(1, Math.max(0, num(prosperity.labor && prosperity.labor.zeroAbove, 0.85))),
+    },
   };
+}
+
+const SUBSISTENCE_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve']);
+
+// Share of the able adults fetching food and water this tick (gathering both, field, herd, hunt and preserving tasks).
+function subsistenceShare(state, config) {
+  const { canWork } = require('./jobs');
+  let able = 0;
+  let subsistence = 0;
+  for (const dwarf of state.dwarves || []) {
+    if (!canWork(dwarf, config)) continue;
+    able += 1;
+    const job = dwarf.job;
+    if (!job) continue;
+    if ((job.type === 'gather' && (job.resource === 'food' || job.resource === 'water'))
+      || (job.type === 'task' && SUBSISTENCE_TASKS.has(job.task) && !(job.data && job.data.action === 'build'))) subsistence += 1;
+  }
+  return able > 0 ? subsistence / able : 0;
+}
+
+// Labor factor of prosperity in [0, 1] from the slow subsistence share (W2), with that share; factor 1 while off.
+function laborFactor(state, config, settings) {
+  const labor = settings.labor;
+  if (!labor.enabled) return { factor: 1, share: null, tick: null };
+  const tick = Number(state.tick || 0);
+  const now = subsistenceShare(state, config);
+  const prev = state.demography && Number.isFinite(state.demography.laborShare) ? state.demography : null;
+  let share = now;
+  if (prev) {
+    const keep = Math.pow(1 - 1 / labor.smoothTicks, Math.max(0, tick - num(prev.laborTick)));
+    share = prev.laborShare * keep + now * (1 - keep);
+  }
+  const span = Math.max(1e-6, labor.zeroAbove - labor.fullBelow);
+  return { factor: Math.min(1, Math.max(0, (labor.zeroAbove - share) / span)), share, tick };
 }
 
 function demographyEnabled(config) {
@@ -330,10 +373,12 @@ function computeProsperity(state, config) {
   const ramp = Math.min(1, Math.max(0, (capacity - low) / (high - low)));
   const floorShare = settings.floorFadeBelow > 0 && capacity < settings.sLow
     ? Math.min(1, Math.max(0, (capacity - settings.floorFadeBelow) / Math.max(1e-6, settings.sLow - settings.floorFadeBelow))) : 1;
-  const prosperity = settings.floor * floorShare + (1 - settings.floor) * ramp;
+  const labor = laborFactor(state, config, settings);
+  const prosperity = settings.floor * floorShare + (1 - settings.floor) * ramp * labor.factor;
   state.demography = { capacity, potential, need, storeYears, prosperity, foodCapacity, waterCapacity,
     slowSupply: Number.isFinite(slowSupply) ? slowSupply : null, slowTick: Number(state.tick || 0), future,
     realizedFood: Number.isFinite(realizedFood) ? realizedFood : null };
+  if (settings.labor.enabled) Object.assign(state.demography, { laborShare: labor.share, laborTick: labor.tick, labor: labor.factor });
   return prosperity;
 }
 
@@ -347,5 +392,5 @@ function updateDemography(state, config) {
 module.exports = {
   updateDemography,
   getDemographySettings, demographyEnabled, getStageNeedFactor, getWorkEfficiency, getNeedPopulation, computeProsperity,
-  potentialWaterPerTick,
+  potentialWaterPerTick, subsistenceShare,
 };

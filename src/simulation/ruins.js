@@ -229,7 +229,9 @@ function buildExpeditionStartContext(state, config, ruinsConfig, rooms, action) 
   if (minPopulation > 0 && state.dwarves.length < minPopulation) {
     return null;
   }
-  const idleAdults = getIdleAdults(state, config);
+  // X2 D-c: with `guardPool` the free-dwarf and party-size checks count the dwarves the party is picked from (the
+  // guards when castes are on), so a party is never smaller than `partySizeMin`; without it every caste is counted.
+  const idleAdults = expeditionConfig.guardPool === true ? getPartyPool(state, config, getIdleAdults(state, config)) : getIdleAdults(state, config);
   const minIdle = Math.max(0, Number(expeditionConfig.minIdleAdults || 0));
   if (minIdle > 0 && idleAdults.length < minIdle) {
     return null;
@@ -475,11 +477,11 @@ function evaluateExpeditionReadinessGate(
     return defaultGate;
   }
   const floor = resolveUnderrealmCombatFloor(combat, depth);
-  const minScore = Math.max(
+  let minScore = Math.max(
     0,
     Number(floor && floor.readiness ? floor.readiness.minScore : 0),
   );
-  const recommendedScore = Math.max(
+  let recommendedScore = Math.max(
     minScore,
     Number(floor && floor.readiness ? floor.readiness.recommendedScore : minScore),
   );
@@ -509,12 +511,13 @@ function evaluateExpeditionReadinessGate(
     kitCoverage * Math.max(0, Number(formula.supportKitFullScale ?? 8))
       + armoryLevel * Math.max(0, Number(formula.supportArmoryLevelScale ?? 1)),
   );
-  const baseScore = Math.max(
+  const weighScore = (offensePart, defensePart, supportPart) => Math.max(
     0,
-    offense * Math.max(0, Number(weights.offense ?? 1))
-      + defense * Math.max(0, Number(weights.defense ?? 1))
-      + support * Math.max(0, Number(weights.support ?? 0.8)),
+    offensePart * Math.max(0, Number(weights.offense ?? 1))
+      + defensePart * Math.max(0, Number(weights.defense ?? 1))
+      + supportPart * Math.max(0, Number(weights.support ?? 0.8)),
   );
+  const baseScore = weighScore(offense, defense, support);
   const dwarfChampionStrategic = resolveDwarfChampionStrategicBonus(state, combat);
   const dwarfChampionReadinessBonus = Math.max(
     0,
@@ -538,6 +541,20 @@ function evaluateExpeditionReadinessGate(
     0,
     (baseScore + dwarfChampionReadinessBonus) * schismReadinessFactor * schismDepthRiskFactor,
   );
+  // X3 (rule set with the user, 2026-12-03): with `cap_at_reachable` no threshold asks for more than the colony
+  // scores with all the gear it can make (every tier up to its armory stock limit, full kits, the top armory level),
+  // its current champion and its current schism. A fully equipped colony is never blocked for ever.
+  const capConfig = config && config.underrealm && config.underrealm.combat && config.underrealm.combat.readiness;
+  const reachable = capConfig && capConfig.cap_at_reachable === true
+    ? Math.max(0, (weighScore(
+      reachableTierAvg(config, 'weapon', maxTier, safePartySize) * Math.max(0, Number(formula.weaponAvgTierScale ?? 6)),
+      reachableTierAvg(config, 'armor', maxTier, safePartySize) * Math.max(0, Number(formula.armorAvgTierScale ?? 6)),
+      Math.max(0, Number(formula.supportKitFullScale ?? 8))
+        + Math.max(armoryLevel, reachableArmoryLevel(config)) * Math.max(0, Number(formula.supportArmoryLevelScale ?? 1)),
+    ) + dwarfChampionReadinessBonus) * schismReadinessFactor * schismDepthRiskFactor)
+    : Infinity;
+  minScore = Math.min(minScore, reachable);
+  recommendedScore = Math.min(recommendedScore, reachable);
 
   let status = 'ready';
   let reason = 'recommended_ready';
@@ -571,7 +588,7 @@ function evaluateExpeditionReadinessGate(
       0,
       1,
     );
-    warningDeepGuardThreshold = Math.max(0, recommendedScore * hardGuardMinRecommendedScoreRatio);
+    warningDeepGuardThreshold = Math.min(Math.max(0, recommendedScore * hardGuardMinRecommendedScoreRatio), reachable);
     if (
       hardGuardEnabled
       && depth >= hardGuardMinDepth
@@ -1074,6 +1091,27 @@ function resolveMaxEquipmentTier(config, combat) {
 }
 
 // Sum the strongest available tier power for a fixed number of equipment slots.
+// Average tier of the best party gear the armory can hold: each tier up to its recipe's stock limit (`max_stock`, 0 =
+// no limit), best tiers first (X3 `cap_at_reachable`).
+function reachableTierAvg(config, type, maxTier, slots) {
+  const recipes = (config && config.structures && config.structures.armory && config.structures.armory.equipment
+    && config.structures.armory.equipment.recipes) || {};
+  const stock = {};
+  for (const recipe of Object.values(recipes)) {
+    if (!recipe || recipe.type !== type) continue;
+    const tier = Math.max(0, Math.floor(Number(recipe.tier || 0)));
+    const limit = Math.max(0, Math.floor(Number(recipe.max_stock || 0)));
+    stock[`${type}_tier_${tier}`] = limit > 0 ? limit : slots;
+  }
+  return slots > 0 ? collectTopTierPower(stock, `${type}_tier_`, maxTier, slots) / slots : 0;
+}
+
+// The top armory level (X3 `cap_at_reachable`).
+function reachableArmoryLevel(config) {
+  const armory = (config && config.structures && config.structures.armory) || {};
+  return Math.max(1, Math.floor(Number(armory.levelMax || 1)));
+}
+
 function collectTopTierPower(stockpile, prefix, maxTier, slots) {
   const safeSlots = Math.max(0, Math.floor(Number(slots || 0)));
   const safeTier = Math.max(1, Math.floor(Number(maxTier || 1)));
@@ -1113,16 +1151,20 @@ function startExpedition(state, config, ruinsConfig, rooms, startContext = null,
     partySize,
     readinessGate,
   } = context;
-  if (Object.keys(cost).length > 0) {
-    if (!hasInputs(state.stockpile, cost)) {
-      return;
-    }
-    consumeInputs(state.stockpile, cost);
+  // Game v2 castes (V9): expeditions are for guards. X2 D-a: the party is picked before anything is spent, so a
+  // colony with no guard free keeps its room cost, kit and mithril instead of paying for an expedition that never leaves.
+  const partyPool = getPartyPool(state, config, idleAdults);
+  const selected = selectExpeditionParty(state, config, partyPool, partySize, readinessGate);
+  if (selected.length <= 0) {
+    return;
   }
-
+  if (Object.keys(cost).length > 0 && !hasInputs(state.stockpile, cost)) {
+    return;
+  }
   if (Number(state.stockpile[kitResource] || 0) < 1) {
     return;
   }
+  if (Object.keys(cost).length > 0) consumeInputs(state.stockpile, cost);
   state.stockpile[kitResource] = Number(state.stockpile[kitResource] || 0) - 1;
 
   let useMithril = false;
@@ -1139,12 +1181,6 @@ function startExpedition(state, config, ruinsConfig, rooms, startContext = null,
     }
   }
 
-  // Game v2 castes (V9): expeditions are for guards.
-  const partyPool = config && config.castes && config.castes.enabled === true ? idleAdults.filter((dwarf) => dwarf.caste === 'guards') : idleAdults;
-  const selected = selectExpeditionParty(state, config, partyPool, partySize, readinessGate);
-  if (selected.length <= 0) {
-    return;
-  }
   const dwarfIds = selected.map((dwarf) => dwarf.id);
   state.jobs = Array.isArray(state.jobs) ? state.jobs : [];
   for (const dwarf of selected) {
@@ -2320,6 +2356,22 @@ function selectExpeditionParty(state, config, idleAdults, partySize, readinessGa
   return candidates.slice(0, desired);
 }
 
+const DRAFTABLE_JOBS = new Set(['gather', 'mine', 'sawmill', 'brewery']);
+const DRAFTABLE_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve']);
+
+// The dwarves a party is picked from: the guards among the free adults when castes are on (V9), else all of them.
+function getPartyPool(state, config, idleAdults) {
+  return config && config.castes && config.castes.enabled === true ? idleAdults.filter((dwarf) => dwarf.caste === 'guards') : idleAdults;
+}
+
+// Ordinary work a dwarf may leave for an expedition (W2 `draftWorkers`).
+function isDraftableJob(job) {
+  if (!job) return true;
+  if (DRAFTABLE_JOBS.has(job.type)) return true;
+  return job.type === 'task' && DRAFTABLE_TASKS.has(job.task) && !(job.data && job.data.action === 'build');
+}
+
+// Adults free for an expedition: no job (or, with `draftWorkers`, ordinary work), not away, not elders when excluded.
 function getIdleAdults(state, config) {
   const requiredChampionId = resolveRequiredPartyChampionId(state);
   const championRuntime = getUnderrealmDwarfChampionRuntime(state);
@@ -2327,8 +2379,11 @@ function getIdleAdults(state, config) {
   // way (seven-hundred-tick Sanctum runs came back with four of seven alive and lost to its guardian).
   const expeditionConfig = (config.ruins && config.ruins.expedition) || {};
   const excludeElders = expeditionConfig.excludeElders === true;
+  // W2: with `draftWorkers` a dwarf at ordinary work (gathering, field, herd, hunt and preserving tasks, mine, logging
+  // and brewery shifts) leaves it to join; construction is never interrupted. Without it, only dwarves without a job.
+  const draft = expeditionConfig.draftWorkers === true;
   const adults = state.dwarves.filter((dwarf) => (
-    !dwarf.job
+    (!dwarf.job || (draft && isDraftableJob(dwarf.job)))
     && !dwarf.expedition
     && !(dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false)
     && isAdult(dwarf, config)
@@ -2467,4 +2522,4 @@ function emitRuinsOperationalEvent(state, config, depthRaw, phase, message, valu
   });
 }
 
-module.exports = { updateRuins, recomputeBonuses, resolveContestedFrontierDepth, evaluateExpeditionReadinessGate, getIdleAdults };
+module.exports = { updateRuins, recomputeBonuses, resolveContestedFrontierDepth, evaluateExpeditionReadinessGate, getIdleAdults, startExpedition, buildExpeditionStartContext };

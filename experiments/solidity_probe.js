@@ -12,7 +12,8 @@ the state (a tracked game is identical to an untracked one).
 
 Usage:
   node experiments/solidity_probe.js --player default|policy:<file> [--profile '{"family":{"u":0,"from":9600}}']
-    [--horizon 20k] [--ticks <n>] [--games 48] [--seed-base 2800001] [--stop-at-cycle] [--workers 10] --out <file>
+    [--horizon 20k] [--ticks <n>] [--games 48] [--seed-base 2800001] [--stride 1] [--stop-at-cycle] [--workers 10] --out <file>
+  (--stride k plays every k-th game of the plan: set D with --stride 2 keeps 12 standard games and 4 of each hard scenario)
   node experiments/solidity_probe.js --report <file> [<file> ...]
 */
 
@@ -40,7 +41,7 @@ const THRESHOLDS = {
 };
 
 function parseArgs(argv) {
-  const options = { player: 'default', profile: '', horizon: '20k', ticks: null, games: null, seedBase: 2800001,
+  const options = { player: 'default', profile: '', horizon: '20k', ticks: null, games: null, seedBase: 2800001, stride: 1,
     stopAtCycle: false, set: [], workers: Math.max(1, Math.min(10, os.cpus().length - 2)), out: null };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '').replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -49,7 +50,7 @@ function parseArgs(argv) {
     options[key] = argv[i + 1];
     i += 1;
   }
-  for (const key of ['ticks', 'games', 'seedBase', 'workers']) if (options[key] !== null) options[key] = Number(options[key]);
+  for (const key of ['ticks', 'games', 'seedBase', 'workers', 'stride']) if (options[key] !== null) options[key] = Number(options[key]);
   if (!options.out) throw new Error('--out is required');
   return options;
 }
@@ -115,7 +116,9 @@ function createTracker(config, profile, stopAtCycle) {
   });
   const openSeason = (index) => ({ s: index, n: 0, pop: 0, adults: 0, children: 0, elders: 0, able: 0, busy: 0, open: 0,
     distress: 0, hungry: 0, thirsty: 0, levy: 0, needFood: 0, needDrink: 0, food: 0, drink: 0, avoidable: 0, deaths: {}, births: 0,
-    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0 });
+    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0 });
+  const seenParties = new WeakSet();
+  const partyMin = Math.max(1, Math.floor(Number(config.ruins && config.ruins.expedition && config.ruins.expedition.partySizeMin || 1)));
   const hooks = {
     action(state, cfg, tick, action) {
       if (!names.length) return action;
@@ -165,6 +168,15 @@ function createTracker(config, profile, stopAtCycle) {
       if (artifacts > 0 && !milestones.artifacts[`${cycle}:${artifacts}`]) milestones.artifacts[`${cycle}:${artifacts}`] = tick;
       cur.depth = depth;
       cur.cycle = cycle;
+      // X2 D-c: the size of every party that leaves, and how many leave below `partySizeMin`.
+      for (const expedition of (state.ruins && state.ruins.expeditions) || []) {
+        if (!expedition || seenParties.has(expedition)) continue;
+        seenParties.add(expedition);
+        const size = Array.isArray(expedition.dwarfIds) ? expedition.dwarfIds.length : 0;
+        cur.parties += 1;
+        cur.members += size;
+        if (size < partyMin) cur.short += 1;
+      }
       if (tick % SAMPLE !== 0) return;
       const dwarves = state.dwarves || [];
       const ledger = state.production || {};
@@ -202,6 +214,13 @@ function createTracker(config, profile, stopAtCycle) {
       cur.foodMonths = Number(need.food) > 0 ? food / (Number(need.food) * monthTicks) : null;
       cur.drinkMonths = Number(need.water) > 0 ? drink / (Number(need.water) * monthTicks) : null;
       cur.beerMonths = Number(need.water) > 0 ? Math.max(0, Number(stock.beer || 0)) * beerWeight / (Number(need.water) * monthTicks) : null;
+      cur.wells = (state.structures || []).filter((structure) => structure.type === 'well').length;
+      // Use of the X2 caps: settlements, and the most structure upgrades, build sites and lodges at once in the season.
+      cur.settlements = Array.isArray(state.villages) ? state.villages.length : 1;
+      const jobs = state.jobs || [];
+      cur.upgrades = Math.max(cur.upgrades, jobs.filter((job) => job.type === 'upgrade_structure').length);
+      cur.sites = Math.max(cur.sites, jobs.filter((job) => job.type === 'build' || job.type === 'upgrade').length);
+      cur.lodges = (state.structures || []).filter((structure) => structure.type === 'lodge').length;
     },
     stop(state) {
       return stopAtCycle && milestones.cycles.length > 0;
@@ -320,7 +339,8 @@ function seasonRows(seasons) {
       distress: +(s.distress / Math.max(1, s.pop)).toFixed(3), food: +(s.needFood > 0 ? s.food / s.needFood : 0).toFixed(3),
       drink: +(s.needDrink > 0 ? s.drink / s.needDrink : 0).toFixed(3), foodMo: s.foodMonths === null ? null : +s.foodMonths.toFixed(1),
       drinkMo: s.drinkMonths === null ? null : +s.drinkMonths.toFixed(1), beerMo: s.beerMonths === null ? null : +s.beerMonths.toFixed(2),
-      brewed: +s.brewed.toFixed(1), drawn: +s.drawn.toFixed(1), avoid: s.avoidable, births: s.births, depth: s.depth, cycle: s.cycle };
+      brewed: +s.brewed.toFixed(1), drawn: +s.drawn.toFixed(1), avoid: s.avoidable, births: s.births, depth: s.depth, cycle: s.cycle,
+      wells: s.wells, settlements: s.settlements, upgrades: s.upgrades, sites: s.sites, lodges: s.lodges, parties: s.parties, members: s.members, short: s.short };
   });
 }
 
@@ -342,7 +362,8 @@ async function run(options) {
   const config = loadConfig();
   const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
   const popts = probeOptions(options, config);
-  const tasks = probe.buildTasks(popts, config);
+  const stride = Math.max(1, Math.floor(options.stride || 1));
+  const tasks = probe.buildTasks(popts, config).filter((_, index) => index % stride === 0);
   const profile = options.profile ? JSON.parse(options.profile) : {};
   const results = [];
   let next = 0;

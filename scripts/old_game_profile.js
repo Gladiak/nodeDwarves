@@ -72,6 +72,14 @@ const OLD_SETS = [
   "demography.prosperity.floorFadeBelow=0",
   "demography.prosperity.futureNeed=false",
   "agriculture.irrigation.buffersWeather=false",
+  "population.pathing.field.weighted=false",
+  "population.pathing.field.wideFallback=false",
+  "resources.nearestByTravel=false",
+  "ruins.expedition.guardPool=false",
+  "ruins.expedition.draftWorkers=false",
+  "underrealm.combat.readiness.cap_at_reachable=false",
+  "jobs.buildQueue.maxConcurrent=2",
+  "jobs.buildQueue.maxPerTick=2",
 ];
 
 // A fresh copy of config.json with the old game restored.

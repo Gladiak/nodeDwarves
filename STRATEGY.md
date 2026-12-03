@@ -219,6 +219,12 @@ Paired by seed. "Pop" = final population; "avoidable" = deaths excluding old age
 | E108 | 12-02 | Q1 solid base: the structural bugs of the survival economy fixed in one batch; avoidable deaths -85%, every set-D game stable, no extinction; adopted | Rules fixed under Q before any number; findings and dispositions in Q. Session `experiments/runs/2026-12-02_q1`. Council on set D (48 games, endgame on) against the fair-order council (E100), paired per game. `npm test` passes; new fingerprint reference; the save shape digest re-pinned at 3.1.0 (no key changed in code: the reference game no longer ends with an idle dwarf, so the optional `idleTarget*` keys are absent). First run (`council_q1_rot.json`, with rotting food booked as lost supply): avoidable deaths 209 -> 11 per game but second-half population 415 -> 69 and births 1,134 -> 190. Trace of 2800001: the ledger need matched eating within 3% (163 vs 159 a year), but with rot subtracted a fed colony's food sufficiency sits at 1 by construction (rot grows with the stock), so the slow realized-food term stayed near 0.95 and births stopped; that change was withdrawn. Second run (`council_q1.json`, adopted batch): rate 3.93 -> 0.58 per 100 dwarf-years (z -5.61; standard 1.94 -> 0.41, z -10.0; hard 5.93 -> 0.76, z -4.83), avoidable per game 209 -> 31 (z -8.99), starvation 35.5 -> 0.7 (z -2.79), raid 82.6 -> 3.1 (z -7.54), disease 77.9 -> 20.8 (z -7.05), ruins 7.0 -> 0.9, deep raids 2.8 -> 3.0 (z +0.74), extinctions 1 -> 0, thirsty samples 1.2% -> 0.0%, seasons with avoidable deaths > 5% of the population 147 -> 40, stability pass 24 -> 48 (games with drops 11 -> 0, variation 0.102 -> 0.044). Read-alongs: second-half population 415 -> 320 (z -6.19; peak 503 -> 359: the boom-and-collapse games are gone), births 1,134 -> 840; worst season food 0.65 -> 0.42, food months min 12.7 -> 9.3; workforce axis 65% -> 0%: idle adults 0.07 -> 0.53, able/asked 1.00 -> 2.28, levy share 0.19 -> 0.04; advance: depth 1.29 -> 1.25, expeditions 9.8 -> 2.1 (lost 9.2 -> 1.1), rooms 0.5 -> 1.0, artifacts 0.1 -> 0.1, cycle ends 0 -> 0 | Adopted: every guard holds by a wide margin (rate z -5.6, extinctions down, hard rate z -4.8). The idle half of the workforce is the next question: with gather claims a dwarf no longer walks to a node others already empty, so work that used to be wasted walking now shows as idle; whether that labour can feed growth and the advance is measured next. No set-D game ends a cycle yet; the champion and the council floor are rescored on this game before any gate |
 | E109 | 12-02 | Q2 advance path: readiness judged where the party fights, delvers shared by the open depths, rare-mineral mine shifts; Ages end in about half the games, but deep raids become the main avoidable death; held for a crew-placement fix | Design and findings in Q (Q2). Session `experiments/runs/2026-12-02_q2`. `npm test` passes; new fingerprint reference. Council on set D (48 games, endgame on) against E108 (`council_q1.json`), paired per game. 20,000 ticks (`council_q2.json`): depth 1.25 -> 5.17, rooms 1.0 -> 4.2, artifacts 0.1 -> 1.9, expeditions 2.1 -> 21.4 (won 1.0 -> 7.4), cycle ends 0 -> 1; rate 0.58 -> 1.08 per 100 dwarf-years (z +6.49; standard 0.41 -> 0.93, z +5.77; hard 0.76 -> 1.24, z +3.77), avoidable per game 31 -> 59 (z +6.12), deep-raid deaths 3.0 -> 27.4 (z +5.83), ruins deaths 0.9 -> 2.1, starvation 0.7 -> 3.2 (z +1.00), disease 20.8 -> 20.0, extinctions 0 -> 0, second-half population 320 -> 318 (z -0.52), stability pass 48 -> 44. Long run (`council_q2_long.json`, 40,000 ticks, stopped at the first cycle end): an Age ends in 23 of 48 games (standard 16/24, compound_crisis 4/8, full_sim 3/8, underrealm_late_gauntlet 0/8) at tick 32,515 on average (about 41 years); depth 8.56, rooms 5.0, artifacts 7.1 of 10, expeditions 61.6 (won 21.0, lost 40.0); deaths per game: deep raid 247.7, disease 34.6, raid 7.1, hunt 3.9, starvation 3.2, ruins 2.1; rate 2.35, no extinction, second-half population 326. Cause of the deep-raid deaths: every unlocked depth is staffed (the depth weight grows with depth), and each depth with at least `min_crew_for_spawn` (4) dwarves draws its own raids, stronger with depth, against about one guard in five | Held: the advance is unblocked as intended (Ages end for the first time), but the avoidable-rate guard fails (z +6.5 at 20k) and deep raids are 85% of avoidable deaths in the long run. Next, with the user: place crews where the advance needs them (the frontier and the depths whose minerals the armory still lacks) instead of on every open depth, then measure again |
 | E110 | 12-03 | Q3 one Age in about 25 years on a safe base: crews at the frontier, capped home spread, advance-first upgrades, richer mines and ruins, hospitals and deep guards; in the standard game an Age ends at a median of 19,475 ticks (about 24 years) and avoidable deaths fall back to the E108 level; adopted | Design and findings in Q (Q3). Session `experiments/runs/2026-12-02_q3`. Point changes measured from the set-D snapshots (`bank/`, ticks 6,000/10,000/14,000; `ab/`, paired per snapshot, stopped at the first Age end): from 6,000 for 8,000 ticks, elders + advance upgrades + 4 home contacts lift rooms 3.08 -> 3.81, and the mine in the advance list (Y) lifts the ready-gate share 21% -> 43%, depth 3.44 -> 5.15, rooms 4.35; mine rare drops x3 alone small (rooms 4.00), x10 no further gain; 4 home contacts: one endemic game 316 -> 68 disease deaths, others unchanged. From 6,000 for 14,000 ticks: Y artifacts at the end 3.67 -> 7.94 with mines x3 and the new ruins yields (P1), 10 artifacts in 25 of 48 games at tick 16,707 (standard 18/24); hospitals on P1: disease deaths 20.4 -> 1.9 per game (z -4.29), avoidable 56.9 -> 38.0 (z -3.85), Ages ended 19 -> 24 of 48; guard share 0.1 on that: deep-raid deaths 31.6 -> 14.5 (z -7.80), avoidable 38.0 -> 25.1 (z -3.24), tenth artifact +28 +/- 506 ticks, depth 7-8 about 270 ticks later. Full games with the adopted defaults, council on set D against Q3 frontier-only (`council_q3.json`), paired per game: 20,000 ticks (`council_q3c.json`): rate 1.00 -> 0.56 per 100 dwarf-years (z -2.41; standard 0.66 -> 0.41, z -3.66; hard 1.35 -> 0.70, z -1.77), avoidable per game 53.9 -> 27.5 (z -2.61), disease 27.5 -> 2.9 (z -2.65), ruins 2.1 -> 0.6 (z -5.62), deep raids 14.6 -> 17.2 (z +1.20; hard 12.1 -> 19.5, z +2.42, at depth 8 instead of 5), extinctions 0 -> 0, Ages ended 1 -> 18 of 48 (standard 13/24), depth 5.9 -> 8.3, rooms 4.2 -> 4.9, artifacts 2.0 -> 6.4; population in the first Age (ticks 10,000-20,000) 319.9 -> 322.3 (z +0.87), second-half population 320 -> 301 only because a new Age starts from a founding colony. 40,000 ticks stopped at the first Age end (`council_q3c_long.json`) against E109 (`council_q2_long.json`): Ages ended 23 -> 41 of 48 (standard 16 -> 23 of 24, compound_crisis 4 -> 8, full_sim 3 -> 8, underrealm_late_gauntlet 0 -> 2 of 8), Age end mean 32,515 -> 21,671 ticks (standard median 31,701 -> 19,475, p25-p75 17,962-22,105), rate 2.35 -> 0.62 (z -10.5), deep-raid deaths 247.7 -> 27.6 per game, disease 34.6 -> 3.5, stability pass 34 -> 44, second-half population 326 -> 330 (z +1.02). The probes now judge drops and year-to-year variation within one Age. `npm test` passes; new fingerprint reference; the save shape is unchanged (save contracts pass). | Adopted as the defaults: the Age lasts about 24 years in the standard game, as asked, with the avoidable rate at the E108 level and no extinction. Hard scenarios end an Age later (underrealm_late_gauntlet rarely within 40,000 ticks). Loaded colonies of this version gain the new keys (hospitals, advance upgrades, no elders on expeditions, home contacts) but keep their saved mine, ruins and crew values. The champion and the council floor are rescored on this game before any gate |
+| E111 | 12-03 | W water and work: lifting the well cap grows the colony by about a hundred dwarves with fewer avoidable deaths, but a new Age's founders starved out once; heavier work lowers idle hands only to 41% safely; both held, method changed to plan X | Session `experiments/runs/2026-12-03_w1` (bank of the E110 game at 6,000/8,000/10,000/12,000; `ab/`; `council_w1.json`, `council_w2.json`). Snapshot probe extended with workforce metrics (mean population, idle share, hungry-or-thirsty share, avoidable rate). Diagnosis: from tick 10,000 water binds births in 42 of 48 games (35 at 40 wells); idle 72-91%. Snapshot A/B (paired, 48): maxWells 120 from 8,000 over 6,000 ticks births +111 (z 8.2), mean population +42 (z 8.3), rate z -2.4; help alone no effect; heavier fields (sow 90, harvest 120) idle 0.62 -> 0.55 with starvation in 2 games and artifacts -1.0 (z -2.6); everything heavier idle 0.42, starvation 33 per game, one extinction; water trips 6 ticks idle -0.07, no deaths; build queue 6 no effect; from 6,000 over 8,000 the safe package idle 0.60 -> 0.46, rate z +1.3, artifacts -0.96 (z -2.4), with guards drafted from ordinary work +0.19 (z 0.5); drafting alone +0.50 (z 1.4); labor-limited births no effect; heavier sowing and harvesting with drafting: expeditions -3.2 (z -5.4), artifacts -1.0. Full games 20,000 ticks: W1 vs E110 rate 0.56 -> 0.38 (z -3.72), avoidable 27.5 -> 22.4 (z -2.68), deep raid 17.2 -> 9.2, births +177 (z 7.2), first-Age population 322 -> 423 (z 8.2), Ages ended 18 -> 23 (median 18,669 -> 17,801), depth -0.3, extinctions 0 -> 1 (standard 2800001: Age end at 16,540, 30 founders starved by 17,982); package vs W1 idle 0.54 -> 0.41 (z -13.9), able/asked 2.58 -> 1.89, rate z -0.68, starvation 2.9 -> 0, first-Age population -9 (z -1.2), Ages ended 23 -> 19, extinctions 1 -> 0. Fingerprint of the off-by-default code IDENTICAL to E110 | Held by the fixed rules: W1 adds an extinction (a new-Age founders defect), W2 misses idle <= 30%. Defaults stay E110; the new options stay off. With the user the method moves to plan X: specification, inventory, calibration, decisions to the policy |
+| E112 | 12-03 | X2 defects D-a and D-d: an expedition picks its party before it pays; no surface tile blocks walkers (rock faces slow, never blocking) and walking is planned by travel time; a new Age's founders no longer die of thirst; adopted | Session `experiments/runs/2026-12-03_w1` (`ab/da_8k.json`, `council_x2_base.json`, `council_x2_travel.json`, `council_x2_w1travel.json`). Diagnosis of D-b: water carriers stuck in a gorge between rock faces (jobs held over 1,000 ticks); 3.3% of job samples stuck in the first Age of set D (snapshots at 6,000, 400 ticks played). D-a, snapshots from 8,000 over 6,000 ticks (paired, 48): expeditions won +0.71 (z 2.8), artifacts +0.50 (z 2.05), avoidable +0.33 (z 0.4). A first patch that kept blocking rock faces: avoidable -0.40 (z -2.1); replaced by the user's rule. D-d, full 20,000-tick council games, travel-time walking with open rock faces against blocked rock faces (both with D-a): extinctions 0 -> 0, avoidable 25.2 -> 26.0 (z 0.42), first-Age population +3 (z 0.7), Ages ended 17 -> 16 (median 17,680 -> 17,427), artifacts -0.25 (z -0.7), depth -0.35 (z -1.3), second-Age founders never below 25 in either. With the well cap at 120 (W1): against E111's W1 the extinction goes (1 -> 0), starvation 2.9 -> 0, avoidable -1.6 (z -0.6), artifacts -1.2 (z -2.5), Ages ended 23 -> 19; against the adopted game avoidable -5.2 (z -3.8), births +191 (z 7.9), first-Age population +98 (z 8.2), Ages ended 16 -> 19, extinctions 0 -> 0. Fingerprint: with the switches off and rock faces blocked IDENTICAL to E110 (D-a aside); speed unchanged | Adopted by the fixed rules (no extinction added, avoidable deaths within one SE, founders survive). The well cap of 40 (S5) no longer hides a founders' defect: lifting it is the next X2 decision. The slower advance under the well cap of 120 (artifacts z -2.5) is watched in X3 |
+| E113 | 12-03 | X2 (S5): the well cap lifted; wells stop where the capacity covers the need; avoidable deaths -20%, about a hundred more dwarves, more Ages ended; adopted | Session `experiments/runs/2026-12-03_w1` (`council_x2_nocap.json` against `council_x2_travel.json`, the E112 game; 48 full 20,000-tick council games, set D). `waterWorks.maxWells` null = no cap. Paired: rate 0.517 -> 0.351 (z -5.66), avoidable 26.0 -> 20.8 (z -3.80), deep raid -5.9 (z -4.95), disease +0.8 (z 1.58), births +191 (z 7.85), first-Age population 326 -> 424 (z 8.16), second-half population +90 (z 7.46), idle 0.537 -> 0.545, artifacts -0.08 (z -0.33), depth -0.13, extinctions 0 -> 0, stability passes 39 -> 36, Ages ended 16 -> 19 (median 17,427 both), second-Age founders never below 25. Wells dug per game: median 66, 90th percentile 100, most 121 (37 of 48 games pass 40); the result matches a cap of 120 to the last digit except one game. The solidity probe records the wells at each season end | Adopted by the fixed rule (no extinction, avoidable deaths lower, founders survive). The colony is now near the top of the S3 band (300-600) and S2 holds in standard; three games fewer pass the stability axis (faster growth), watched in X3 |
+| E116 | 12-03 | X3: the specification judged on set D to the first Age end; the gauntlet's unreachable readiness threshold capped at the score the colony's best gear reaches; underrealm_late_gauntlet ends its Age in 7 of 8 games (was 0), 18 of 22 targets met, total gap 2.66 -> 1.62; adopted | Session `experiments/runs/2026-12-03_x3`; 48 council games played to 40,000 ticks and stopped at the first Age end, judged by `experiments/spec_probe.js` (founders from the E115 20,000-tick run). Baseline `spec_base_age.json`: see the X3 notes. Cap (`spec_cap_age.json`) against it, paired: avoidable rate 0.255 -> 0.252 (z -0.44), extinctions 0 -> 0, Ages ended within 40,000 ticks 35 -> 43 (z 3.07; standard 21 -> 22, hard 14 -> 21), artifacts +0.56 (z 2.65; hard +1.08), gauntlet Age ends at 17,741-38,560 in 7 of 8 games. Spec: standard median Age end 19,251, hard 1.13 x; standard population 692 (was 737); standard year-to-year variation 0.105 (was 0.100, now just above 0.1); idle 0.645 standard and 0.549 hard (unchanged). Trace of gauntlet seed 2800040: all 10 artifacts by 16,000 ticks (was 8, stuck from 14,500) | Adopted by the fixed rule: `underrealm.combat.readiness.cap_at_reachable` on (the old game keeps it off). Left for the X3 search (written, postponed by the user): idle, standard population and the variation target |
+| E115 | 12-03 | X2 D-c: expedition parties are counted from the guards and a guard at ordinary work may join; no party leaves short any more, more artifacts in the hard tier, deaths and Ages ended unchanged; adopted; `CORE_KEYS` rebuilt for the v2 game | Session `experiments/runs/2026-12-03_w1`; 48 full 20,000-tick council games, `guardPool` and `draftWorkers` on (`council_x2_dc.json`) against both off (`council_x2_dcoff.json`; its game summaries are identical to `council_x2_oq.json`, so the new probe counters are read-only). Parties 1,104 -> 881, mean size 5.11 -> 6.07, parties below `partySizeMin` 215 -> 0. All 48: rate 0.295 -> 0.281 (z -0.53), avoidable 19.5 -> 18.4 (z -0.96), first-Age population 561 -> 561, idle 0.525 -> 0.518, Ages ended 19 -> 19 (median 18,632 -> 17,301), artifacts +0.27 (z 0.81), depth +0.02, extinctions 0 -> 0, stability passes 35 -> 28, second-Age founders never below 24. Standard: Ages ended 15 -> 12 (z -1.37), artifacts -0.46 (z -1.0), avoidable -2.3 (z -1.26). Hard: Ages ended 4 -> 7 (z 1.37), artifacts +1.0 (z 2.18). `CORE_KEYS`: 4 traced set-D games; all 28 sizing keys read, 8 old keys unread | Adopted by the fixed rules: `ruins.expedition.guardPool` and `draftWorkers` on (the old game keeps both off). `CORE_KEYS` is the v2 sizing surface for X3, the frozen list keeps the R6 keys still read. Watched in X3: standard Age ends and the stability passes |
+| E114 | 12-03 | X2 (S5): the outpost cap and the build queue lifted; parallel structure upgrades rejected (a decision, not a cap); one lodge per route does not bind; about 140 more dwarves, avoidable deaths and Ages ended unchanged; adopted | Session `experiments/runs/2026-12-03_w1`; 48 full 20,000-tick council games each, paired against E113 (`council_x2_nocap.json`). All three lifts together (`council_x2_caps.json`): first-Age population 424 -> 539 (z 5.74), idle 0.545 -> 0.449 (z -12.8), disease -2.1 (z -2.0), avoidable -1.1 (z -0.6), but Ages ended 19 -> 5 (z -3.47) and artifacts -1.33 (z -2.67): rule failed. Settlements per game median 8 (most 12), upgrades at once median 8, build sites at once median 95 (most 232). Lodge probe, 3 per route on top (`council_x2_lodges.json`): population -9 (z -0.65), avoidable -0.2, artifacts +0.6 (z 1.27): not binding. Each lift alone: outposts (`council_x2_outposts.json`) population +188 (z 8.68), rate z -5.29, avoidable -0.6, Ages ended 19 -> 20, artifacts -0.02, stability passes 36 -> 27, settlements median 8 (most 13); build queue (`council_x2_queue.json`) population -16 (z -3.71), disease -2.3 (z -2.2), Ages ended 19 -> 18, sites at once median 63; parallel upgrades (`council_x2_upgrades.json`) avoidable +6.7 (z 1.22), Ages ended 19 -> 15, extinctions 0 -> 1: rule failed. Outposts and queue together (`council_x2_oq.json`): rate 0.351 -> 0.295 (z -1.61), avoidable 20.8 -> 19.5 (z -0.72), births +383 (z 8.74), first-Age population 424 -> 561 (z 7.49; standard 458 -> 624, hard 390 -> 499), idle 0.545 -> 0.525, Ages ended 19 -> 19 (standard 11 -> 15, hard 8 -> 4, z -1.45), artifacts -0.06, extinctions 0 -> 0, second-Age founders never below 25; settlements median 7 (most 13), sites at once median 114 | Adopted by the fixed rules: `outposts.maxOutposts` null and `jobs.buildQueue` null. `workPlan.parallelUpgrades` stays off: how many builders upgrade at once is an investment decision for X4, not a cap. One lodge per route stays (not binding). Watched in X3: standard population above the S3 band (624 > 600) and fewer hard-tier Age ends |
 | E21 | 11-25 | Evaluation speed is not the bottleneck | 24 games x 8,000 ticks: `eval_paired.py` 61 s, in-process JS 60 s; per worker ~270 ticks/s at late-game population (3.7 ms/tick) | Keep `eval_paired.py` as the reference evaluator; noise, not speed, limits decisions |
 
 E19, 24 games x 8,000 ticks (seed base 100000):
@@ -1759,6 +1765,287 @@ whether the population is reported only or kept as a minor term.
     judged the new Age's founding colony as a population drop; drops and year-to-year variation are now
     judged within one Age.
 
+### W. Water to grow and real work (user, 2026-12-03, after E110)
+
+The direction "water + real work" was chosen with the user after the E110 workforce reading: half the able
+adults stood idle over 20,000 ticks, 72-91% from tick 10,000 on.
+
+- Findings, from the set-D snapshots of the E110 game at ticks 6,000-12,000 (session `experiments/runs/2026-12-03_w1`):
+  - Growth stops on water. From tick 8,000 water is the binding term of the birth capacity in 20-24 of 24 games
+    per group: capacity about 1.0, food capacity about 3.0, prosperity 0.13-0.29. By tick 10,000, 35 of 48
+    games have reached the global cap of 40 wells, although they have grown to 2.5-3 villages.
+  - The work asked is a small share of the hands. In the standard game 2800001 from tick 8,000 over two years:
+    idle 71%, water fetching 12.5%, fields 8.8%, everything else 7.7%. One farmer feeds about 20 dwarves, and
+    the wood and stone targets (8 and 6) fill at once.
+- Rules, fixed before any number. Each step is paired per snapshot from the set-D bank, then the batch is
+  validated in full games.
+  - W1, water to grow. Adopted when:
+    - the mean population over the run rises with z >= 2;
+    - the avoidable rate per 100 dwarf-years does not rise (z < +2);
+    - the hungry-or-thirsty share does not rise above 1%;
+    - no extinction is added.
+  - W2, real work: heavier work per unit of food, water and materials, set in config, so the hands the colony
+    has are the hands it needs. Adopted when:
+    - the idle share over the run falls to 30% or less (the P0 workforce band, able over asked at most 1.2,
+      stays the long-term target);
+    - the avoidable rate does not rise against W1 (z < +2);
+    - the hungry-or-thirsty share stays at 1% or less;
+    - no extinction is added;
+    - the mean population stays at or above the E110 game (the colony may be smaller than under W1);
+    - in full games, the standard Age still ends at a median of 17,000-23,000 ticks.
+- Snapshot A/B (bank of the E110 game at ticks 6,000-12,000, paired per snapshot; E111):
+  - W1: the well cap at 120 adds 111 births (z 8.2) and 42 mean dwarves (z 8.3) from tick 8,000 over 6,000 ticks,
+    with a lower avoidable rate (z -2.4) and no hunger. A per-settlement cap was written and dropped: lifting the
+    global cap was enough.
+  - Heavier fields (sow 90, harvest 120), with or without help from the other castes, and heavier fields, water and
+    herds together, starve the labor-short worlds. In compound_crisis 2800028 91% of the able adults were already
+    at work (food gathering 41%, water 37%), and it died out in one variant. They also slow the advance.
+  - Three causes behind the slower advance:
+    - Rotting harvests leave the colony unsafe more often, so surplus work stops.
+    - Expedition parties came only from guards with no job (`getIdleAdults`), and busier guards meant weaker
+      parties: ready 58% -> 41% of the time.
+    - Longer sowing and harvesting cut expeditions by about 3 even with drafting.
+  - The safe package, from tick 6,000 over 8,000 ticks (help from the other castes, water trips 6 ticks, tending
+    60 ticks at 0.7, preserving 36, herd tending 24, guards drafted from ordinary work): idle 60% -> 46%,
+    avoidable rate z +1.3, no hunger, mean population -2.4%, artifacts 4.48 -> 4.67. Drafting alone: +0.5
+    artifacts (z 1.4).
+  - Births limited by labor (`demography.prosperity.labor`) changed nothing measurable: the subsistence share
+    rarely passes 65%.
+- Full set-D games, 20,000 ticks:
+  - W1 against E110: rate 0.56 -> 0.38 (z -3.7), first-Age population 322 -> 423 (z 8.2), deep-raid deaths
+    17.2 -> 9.2, Ages ended 18 -> 23, one extinction added. Standard 2800001 ended its Age at 16,540, and the
+    30 founders of the second Age starved out by tick 17,982. Second-Age colonies stay at 30-100 dwarves in
+    every run.
+  - The safe package against W1: idle 54% -> 41% (z -13.9), rate z -0.7, no hunger, no extinction, first-Age
+    population -9 (z -1.2), Ages ended 23 -> 19.
+- Verdict, by the rules fixed above:
+  - W1 is held. It fails only "no extinction added", and the extinction comes from the new Age's founders, a
+    defect of its own.
+  - W2 is held. Idle at 41% misses the 30% rule.
+  - The default game stays the E110 game. The new code is off by default and bit-identical:
+    `workPlan.helpProviders`, `agriculture.tend`, `demography.prosperity.labor`, `ruins.expedition.draftWorkers`.
+  - The method changed with the user after this step (plan X): the well cap and the founders' defect go to the X2
+    inventory, the work weights to the X3 calibration, and helping and drafting are decision candidates for X4.
+
+### X. A specification, calibrated sizing and learned decisions (user, 2026-12-03, after W)
+
+The user stopped the micro-fixes. Since E99 about 25 single changes (Q1, Q2, Q3 and W) mixed three different kinds
+of problem:
+- broken rules of the world: bugs and arbitrary caps;
+- sizing: how heavy work is, how rich mines and ruins are, how deadly the risks are;
+- decisions: who goes below ground, how many guards, what to upgrade first, who helps the fields.
+
+The decisions are written into the work plan and the council, while the policy steers only 12 coarse levers. This
+is the D1 diagnosis again. Every change to the world also invalidated the champion: the last training was E86.
+
+Plan, in order:
+- X1. Game specification, agreed with the user: target values per tier (standard, hard) for the Age length,
+  survival, population, labor, advance and the gap between tiers, measured by one probe. The rule "no arbitrary
+  caps; limits come from costs" also holds.
+- X2. Inventory: every rule from P, Q, W, the council and the work plan, classed as a world defect, sizing,
+  decision or last-resort guard. Defects are fixed by hand. `scripts/audit_config.js` `CORE_KEYS` is rebuilt for the v2
+  game (it still lists old-game keys).
+- X3. Calibration: one command measures the specification from the snapshot bank (early, middle, late) for a set
+  of sizing values. A budgeted automatic search over 10-15 sizing keys then moves the game towards the
+  specification with the council as player, and replaces the one-knob A/B.
+- X4. Decisions to the policy: the hand-written decisions found in X2 become lever heads, with the council's
+  values as their defaults and the signals they need in the observation. Then the game is frozen and trained from
+  fresh with `ai:train`, gated against the council. From then on, world changes come in batches.
+- X3 calibration (started 2026-12-03):
+  - One command judges the specification: `experiments/spec_probe.js` reads a solidity-probe run of set D played to
+    40,000 ticks and stopped at the first Age end (`--ticks 40000 --stop-at-cycle`) and the 20,000-tick run for the
+    new-Age founders. It gives every target its gap (0 inside the band, else the relative distance from it) and the
+    total gap. Idle is the able-weighted idle share over the whole first Age; population is the median of the
+    per-game first-Age means from tick 10,000.
+  - Baseline, the E115 game (`experiments/runs/2026-12-03_x3/spec_base_age.json`): 18 of 22 targets met, total gap
+    2.66. S1: standard median Age end 19,725, hard 1.30 x standard; standard, compound_crisis and full_sim end an
+    Age within 40,000 ticks in 7 of 8 games (21 of 24 standard), underrealm_late_gauntlet in 0 of 8. S2: 0.14
+    avoidable deaths per 100 dwarf-years standard, hard 1.22 x; no extinction; founders never die out. S3: standard
+    first-Age population 737 (games 284-1,184), hard 580; no 20% drop; variation 0.100 and 0.046. S4: idle 0.650
+    standard and 0.551 hard; hungry or thirsty 0.1%.
+  - The gauntlet's dead end, found by tracing seed 2800040 to 40,000 ticks: every room is cleared by 11,500 and 8
+    artifacts are found by 14,500; then the repeat expeditions are judged at depth 9, where its deep guard asks for
+    1.02 x the recommended score, 138. The best the colony can field is 3 tier-10 and 4 tier-9 pieces (the armory's
+    stock limits), full kits and armory level 10: 126.6 before the champion and the schism. Expeditions stop for 25,000
+    ticks, so no Age can end.
+  - Rule set with the user: no readiness threshold asks for more than the colony scores with all the gear it can
+    make (every tier up to its armory stock limit, full kits, the top armory level), with its current champion and
+    schism (`underrealm.combat.readiness.cap_at_reachable`; the old game keeps it off). Rule for adoption, fixed
+    before the numbers: set D to 40,000 ticks stopped at the first Age end, against the baseline; adopted when
+    extinctions do not rise, the avoidable rate is not worse beyond one SE and gauntlet games end their Age.
+  - Search budget agreed with the user: about 8 hours, 12 sizing keys chosen from the missed targets, confirmed on
+    the same 48 games and on 48 fresh ones.
+  - The search tool is `experiments/calibrate.js`.
+    - It plays half of set D (`--stride 2`: 12 standard games and 4 of each hard scenario) to the first Age end, at
+      the current config and with each key moved one step.
+    - From those runs it fits a linear model of the judged metrics: idle, population, Age end and avoidable rate
+      per tier.
+    - It then aims ridge minimum-norm moves (at most 2.5 steps per key, within bounds) at the bands with a margin
+      (idle 0.20-0.30, population 375-525, standard Age end 19,000-21,000, hard at most 28,000), for 3 rounds with a
+      Broyden update.
+    - Keys: food and water gathering ticks, sowing, harvesting, preserving and herd-tending ticks, harvest per field,
+      water yield, hunger and thirst decay, the birth chance and rare drops per depth.
+  - Result of the cap (E116): adopted. The gauntlet ends its Age in 7 of 8 games; 18 of 22 targets met, total gap
+    1.62. Missed: idle (0.645 standard, 0.549 hard), standard population 692, standard variation 0.105.
+    - Postponed by the user on 2026-12-03 (no time for an 8-hour run); written and not yet run.
+- X1 specification v1, agreed with the user on 2026-12-03:
+  - Measured on set D: 48 games, 24 standard and 24 hard (compound_crisis, underrealm_late_gauntlet and full_sim,
+    8 each), endgame on, the council as player. Played to 40,000 ticks and stopped at the first Age end, plus the
+    20,000-tick horizon.
+  - Every value is judged per tier.
+
+| # | Target | Standard | Hard |
+|---|---|---|---|
+| S1 | Age length: tick of the first Age end | median 18,000-22,000 (about 22-28 years) | median at most 1.5 x the standard median; an Age ends within 40,000 ticks in at least 6 of 8 games of each scenario |
+| S2 | Survival | avoidable deaths at most 1.0 per 100 dwarf-years; no extinction; the founders of a new Age never die out | avoidable rate at most 2 x the standard rate; at most 1 extinction in 24 |
+| S3 | Population and stability | first-Age population (tick 10,000 to the Age end) 300-600; no 20% drop within an Age (the Age reset excluded); year-to-year variation at most 0.1 | as standard |
+| S4 | Labor | idle share of the able adults 15-35% over the Age; hungry or thirsty at most 1% of the dwarves | as standard |
+| S5 | Limits | a cap stands only when a cost or simulation speed explains it; otherwise limits come from costs | as standard |
+
+  The E110 game against the specification (from E110 and E111):
+  - S1 holds for standard (median 19,475) and for the hard median (24,335, within 1.5 x).
+  - S1 fails for underrealm_late_gauntlet: an Age ends in only 2 of 8 games.
+  - S2 passes in standard: 0.41 per 100 dwarf-years at 20,000 ticks. A second-Age colony died out under W1.
+  - S3 passes: first-Age population 322.
+  - S4 fails: idle 54%.
+  - S5 fails: wells capped at 40, wood and stone targets of 8 and 6.
+- X2 inventory (2026-12-03): every hand-written rule and cap of the v2 systems, read from the code; each claimed
+  defect checked by hand before it is listed.
+  - World defects, fixed by hand and measured:
+    - D-a: an expedition spends its room cost, kit and mithril before picking its party. The idle and party-size
+      checks count every caste, but the party is guards only, so with no idle guard the cost is lost and nobody
+      leaves (`ruins.js` `startExpedition`). Fixed and adopted (E112): the party is picked first.
+    - D-b: the founders of a new Age can starve out. Under W1, standard 2800001 lost its 30 founders about 1,400
+      ticks after the Age end, and second-Age colonies stay at 30-100 dwarves in every run. Cause and fix: D-d (E112).
+    - D-c: expedition parties come only from adults with no job (`getIdleAdults`), so a working colony fields weaker
+      parties (E111). `ruins.expedition.draftWorkers` is written and off.
+      - Checked by hand: with castes on the party is guards only, but the free-dwarf check (`minIdleAdults`) and the
+        party size count the free adults of every caste. With 2 free guards and 6 free delvers a room asking for 3
+        sends 2. Guards gather materials in peacetime, so they are rarely free.
+      - Fix: `ruins.expedition.guardPool` makes both checks count the dwarves the party is picked from (the
+        guards), so no party leaves below `partySizeMin`; `draftWorkers` on lets a guard at ordinary work
+        (gathering, fields, herds, hunting, preserving, mine, logging and brewery shifts) leave it to join, never a
+        build site. The old game keeps both off. The solidity probe records every party's size and the parties
+        that leave short.
+      - Rule, fixed before the numbers: 48 full 20,000-tick council games with both switches on against the same
+        games with both off (E114 defaults). Adopted when extinctions do not rise, avoidable deaths, Ages ended
+        and artifacts are not worse beyond one SE, the second Age's founders survive and no party leaves short.
+      - Result (E115): adopted; no party leaves short (215 -> 0), mean party 5.1 -> 6.1, deaths and Ages ended
+        unchanged overall, hard-tier artifacts +1.0.
+    - D-d (found while tracing D-b): rock faces (`scarp`) blocked walkers.
+      - It was the only surface terrain that could not be walked. Movement follows a path field only within 18
+        tiles of the target; farther out it steps greedily, with a local detour of 14 tiles. Gather targets are the
+        nearest ready tile in a straight line from home.
+      - D-b is this defect. In standard 2800001 the new Age's river runs in a gorge between rock faces 20 tiles long.
+        With the near river tiles cooling down, water carriers picked gorge tiles that look close, could not climb
+        out, and held their jobs for over 1,000 ticks. Water reached 0 at tick 900 of the Age and 31 dwarves died of
+        thirst.
+      - Wells were not planned: the capacity estimate counts the gorge tiles too.
+      - Across the first Age of the 48 set-D games (snapshots at 6,000 ticks, 400 ticks played), 3.3% of job samples
+        were stuck: the same walking job for over 150 ticks, still away from its target. Most were water (26,000)
+        and food (18,000) gatherers; standard 2800018 had 30.7%.
+      - A first fix kept the rock faces and patched around them, with a whole-map path field and gather targets by
+        walking distance. Set-D snapshots from 8,000 ticks, 6,000 ticks played: avoidable deaths -0.40 per game
+        (z -2.1), mean population +1.7.
+      - The user set the rule instead: no map tile ever blocks a walker; terrain only changes how fast a dwarf
+        crosses it.
+      - The user added: walkers should still prefer easy ground whenever it is quicker.
+      - Fix, part one: rock faces are walkable with a movement delay of 3 ticks (mountains and marshes 1). The new
+        `display.terrain.unbuildable` keeps them free of buildings and spawns. The rock-face delay is an X3 sizing
+        key.
+      - Fix, part two: walking is planned by travel time.
+        - `population.pathing.field.weighted`: path fields are travel times (Dijkstra; a step costs 1 plus the
+          delay of the cell it enters), and the step choice counts the full delay of the next cell. Before, the
+          fields counted steps and the step choice counted 0.3 of the delay.
+        - `population.pathing.field.wideFallback`: a walker outside the target's 18-tile window walks on a
+          whole-map field instead of stepping straight at the target.
+        - `resources.nearestByTravel`: gather targets are the quickest tile to reach from home.
+        - The old game profile keeps all three off.
+        - With the three switches off and rock faces blocked, the game is bit-identical to E110 (fingerprint, D-a
+          aside). Simulation speed is unchanged (fingerprint 25.6 s against 26.5 s).
+      - Saved colonies keep the terrain they were founded on; a new Age founds its map with the rule.
+      - Underground walls, chasms and magma (`underrealm.walkable`) still block. They are the cave walls.
+      - Rules, fixed before the numbers. D-a and D-d are accepted as defect fixes when all of these hold:
+        - D-a on set-D snapshots from 8,000 ticks, played 6,000 ticks: the avoidable rate is not worse beyond one
+          SE, and the Age-end rate and the median Age end are not worse;
+        - D-d in full 20,000-tick council games (the snapshots keep their old terrain), open rock faces with
+          travel-time walking against blocked rock faces with step-count walking, both with D-a: no more
+          extinctions, avoidable deaths not worse beyond one SE, and the second Age's founders survive at least as
+          often.
+  - The well cap, lifted with the user after E112: `waterWorks.maxWells` null means no cap. Wells then stop where the
+    capacity covers 1.3 x the need or no site is left within 10 tiles of a village centre. Rule, fixed before the
+    numbers: 48 full 20,000-tick council games without the cap against the E112 game. It is adopted when extinctions
+    do not rise, avoidable deaths are not worse beyond one SE and the second Age's founders survive. The solidity
+    probe now records the wells at each season end, so the most wells any game digs is reported.
+    Result (E113): adopted; wells per game median 66, most 121.
+  - The other caps, classed with the user's go-ahead after E113:
+    - True caps, lifted behind switches:
+      - `outposts.maxOutposts` (null = no cap; outposts then stop where no site keeps `minDistance` 15 from every
+        settlement);
+      - one structure upgrade in the whole colony at a time (`workPlan.parallelUpgrades`: spare builders start
+        upgrades while materials last, each structure once);
+      - the build queue of 2 sites (`jobs.buildQueue` null; the old game keeps 2).
+    - Not caps, kept with their reason:
+      - tool upgrades: one colony-wide tool level, which can only rise one level at a time;
+      - expeditions before the rooms are cleared: the rooms are fought in order;
+      - logging camps (`ecology.camps.max` 6): spent camps are abandoned and replaced, so live camps are never
+        capped;
+      - one queued site per type (logging camp, mine, brewery): the planner wants one more of a kind, and the guard
+        keeps it from planning the same need twice.
+    - Decisions, not caps (X4 lever candidates): `outposts.minPopulationPer` 120, the expansion trigger. The 3
+      hunting routes are world content: the number of migration routes.
+    - Result (E114): outposts and the build queue lifted; parallel upgrades rejected (an extinction, fewer Ages)
+      and moved to the X4 decisions with `outposts.minPopulationPer`; one lodge per route not binding.
+    - Unclear: one hunting lodge per route (`hunting.plan.lodgesPerRoute`). It caps hunters at 3 per route, but the
+      take is bounded by the hunting intensity. Probed at 3 lodges per route to see whether it binds.
+    - Rules, fixed before the numbers. 48 full 20,000-tick council games against E113 (`council_x2_nocap.json`). The
+      lifted caps are adopted together when:
+      - extinctions do not rise;
+      - avoidable deaths are not worse beyond one SE;
+      - Ages ended and artifacts are not worse beyond one SE;
+      - the second Age's founders survive.
+      The lodge probe (3 per route, on top of the batch) shows the cap binds when hunting food or population moves
+      beyond one SE. If it does not, the rule of one lodge per route stays, with "not binding" as its reason.
+      The solidity probe records, per season, the settlements and the most upgrades, build sites and lodges at once.
+    - The batch failed its rule (E114), so each cap was then lifted alone against E113 under the same rules. The
+      lifts that pass alone are adopted only once the same rules hold for them together.
+  - Caps without a cost or speed reason (S5), inventory of E112, settled by E113 and E114: the well cap, the
+    outpost cap and the build queue are lifted; one structure upgrade at a time stays as an X4 decision; tool
+    levels, ordered rooms, recycled logging camps, one queued site per type and one lodge per route stay with
+    their reasons; 120 dwarves per settlement and the hunting routes are a decision and world content.
+  - `CORE_KEYS` rebuilt (2026-12-03): the 28 sizing keys below, each read by 4 traced set-D council games (standard,
+    compound_crisis, underrealm_late_gauntlet, full_sim; `scripts/config_trace.js`). Four old core keys (growth cap
+    rate and floor, water per capita for births, emergency role ratio) and four frozen ones (field node capacity,
+    food per capita for births, soft cap, manager ratio) are no longer read and were dropped; five old core keys
+    still read but not sizing (gather triggers, need thresholds, the birth food floor, the housing target) joined
+    the frozen keys. The v2 sections are classed as core in the audit. Per-room ruins chances are content.
+  - Sizing (X3 calibration keys, to replace the old-game `CORE_KEYS`): work per unit (`jobs.gatherTicks`, sow,
+    harvest and tend ticks, preserve and herd-tend ticks), yields (`agriculture.harvestPerField`,
+    `jobs.gatherYield`, herd yield, mine rare drops, ruins hazard and artifact chances), risks (deep-raid
+    strength and casualty rate, outbreak rates, raid defense per guard), the helper pace (`castes.levy.efficiency`),
+    and the time scale of births and ageing.
+  - Decisions written by hand (X4 lever candidates; each also exists as a council rule):
+    - the safe gate for surplus work (`workPlan.safe`);
+    - the levy trigger (`castes.levy`);
+    - field coverage 1.5 and the herd share 0.4;
+    - the upgrade and surplus build order;
+    - the crew's size, placement and roles;
+    - expedition readiness and dispatch;
+    - houses at 1.7 beds per dwarf;
+    - the well coverage of 1.3;
+    - hospital timing (outside the health lever);
+    - helping the providers and drafting;
+    - the steward's permanent restraint of trade, contracts, festivals and warrior training.
+  - Levers that are partly inert:
+    - `ventures` moves only the governor biases of the Underrealm crew (±0.1), not its size or placement.
+    - `family` beyond about 0.9 changes nothing (the ramp's floor at 0.8, E71 by design).
+    - `guards` barely changes raid defense: about 32 adults of other castes saturate it.
+  - Dead or harmless: the council's cautious posture changes no group (`cautiousGroups` is empty), and the forced
+    tribute on a critical shortage can never be paid.
+  - A claim checked and rejected: the wood and stone targets (8 and 6, plus 0.08 and 0.06 per dwarf) were thought to
+    keep the stock below the armory's cost. In the bank the stock is 111 wood and 205 stone at tick 6,000, every game
+    has an armory, and forges and alchemy labs follow.
+
 ### S5. Two-level policy and chained improvement (D3, D4)
 - Cadence, snapshot starts and the 20,000-tick gate moved into S4 (S4c, S4d, S4f); what stays here
   is the two-level policy, the snapshot A/B and the chained-run improvement test.
@@ -1890,7 +2177,7 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | Steward | `ai.steward` | on; decisions every 20 ticks; all 9 governor groups restrained; safe reserve 3 per dwarf and 30 dwarves for future cautious groups |
 | Emergency reflex | `population.roles.emergencyMinRatio` | 0.15, last resort (E29) |
 | Modifier bounds | `simulation.modifierBounds` | gather yield 0.35-1.6, need decay 0.8-1.4 |
-| Core keys | `scripts/audit_config.js` `CORE_KEYS` / `FROZEN_KEYS` | 20 tuned keys: 18 from the R6 screen (E28) plus the growth cap rate and floor (E29); 32 screened keys frozen |
+| Core keys | `scripts/audit_config.js` `CORE_KEYS` / `FROZEN_KEYS` | 28 sizing keys of the v2 game (X2, 2026-12-03): work per unit, yields, risks, pace, biology and lifespans, all read by set-D council games; 32 screened R6 keys frozen (the 8 the v2 game no longer reads dropped). Was 20 old-game keys from R6 (E28, E29) |
 
 ---
 
@@ -2007,6 +2294,12 @@ Deterministic regression of the no-AI game: `npm run bench:candidate` then `npm 
 | 2026-12-02 | Q1 | The structural-bug batch adopted (E108): avoidable deaths -85% and every set-D game stable. Booking rot as lost supply was withdrawn after measurement (it stopped births). Next: the idle workforce, then the endgame (rooms, artifacts, ending an Age) on this base |
 | 2026-12-02 | Q2 | The advance path unblocked (E109): two gating defects fixed and rare-mineral mine shifts added; an Age ends in 23 of 48 long games. Held, not adopted yet: deep-raid deaths fail the guard; crew placement is next |
 | 2026-12-03 | Q3 | One Age in about 25 years on a safe base adopted (E110): crews at the frontier, home spread capped, no elders on expeditions, advance-first upgrades, mine rare drops x3, reshaped ruins yields, hospitals (the user's idea) and a deep guard share of 0.1. Point changes chosen from snapshot A/B, the batch validated on full set-D games at 20,000 and 40,000 ticks |
+| 2026-12-03 | W, X | W held (E111): the well cap and the new-Age founders' defect go to the X2 inventory, the work weights to X3, helping and drafting to X4. Plan X agreed with the user: a game specification first, then the inventory of rules, automatic calibration of the sizing on snapshots, and the hand-written decisions turned into policy levers before a fresh training, instead of one-knob micro-fixes |
+| 2026-12-03 | X2 | D-a and D-d adopted (E112). The user set two rules for the map: no surface tile ever blocks a walker, terrain only changes the walking speed, and walkers prefer easy ground whenever it is quicker. Underground walls stay as they are. The patch that walked round blocking rock faces was dropped for these rules |
+| 2026-12-03 | X2 | The well cap lifted with the user (E113): `waterWorks.maxWells` null, wells stop at the capacity rule or when no site is left |
+| 2026-12-03 | X3 | Specification judge and baseline; readiness thresholds never above the reachable score, adopted (E116). The 8-hour calibration search is written (`experiments/calibrate.js`) and postponed |
+| 2026-12-03 | X2 | D-c fixed (E115): expedition checks count the guards and working guards may be drafted. `CORE_KEYS` rebuilt as the 28 sizing keys of the v2 game; X2 closed |
+| 2026-12-03 | X2 | The outpost cap and the build queue lifted (E114). Parallel upgrades rejected and moved to the X4 decisions; one lodge per route kept as not binding; tool levels, ordered rooms, recycled logging camps and one queued site per type kept with their reasons |
 | 2026-12-02 | E97 | Map water motion (Options `Map animations`, colour only, clarity contract at the extremes); lowland relief shading rejected by the clarity contract |
 | 2026-12-02 | E98 | Weather on the map as particles (Options `Weather on the map`, on by default); weather tints rejected by the clarity contract |
 | 2026-12-02 | E101 | Day and night with lantern light (Options `Day and night`, on by default; about 30 s of day and 10 s of night at 1x, 8 s dusk and dawn; daylight at 25x and above); weather particles thinned to about half |

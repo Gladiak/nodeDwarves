@@ -1717,6 +1717,215 @@ test('work plan: under the levy builders still dig a planned well and raise a pl
   });
 });
 
+test('W2: spare hands help providers, summer tending, births follow the hands, guards drafted from ordinary work', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const base = applySets(clone(config), V2_SETS);
+  const { planWork } = require('../src/simulation/work_plan');
+  const { levyActive } = require('../src/simulation/castes');
+  const tendConfig = clone(base);
+  tendConfig.agriculture.tend = { workTicks: 60, untendedYield: 0.7 };
+  // Tending: tasks only in summer, the off game demands none and records no tending factor.
+  const play = (cfg) => seeded(3131, () => {
+    const s = createInitialState(cfg, runtime);
+    const seasons = new Set();
+    for (let tick = 0; tick < 1700; tick += 1) {
+      stepState(s, cfg, runtime, null, { suppressEndgameReset: true });
+      for (const job of s.jobs) if (job.type === 'task' && job.task === 'farm' && job.data.action === 'tend') seasons.add(s.season.name);
+    }
+    return { s, seasons };
+  });
+  const on = play(tendConfig);
+  assert.deepEqual([...on.seasons], ['summer'], 'tending only in summer');
+  assert(Number(on.s.agriculture.stats.tended) > 0, 'fields were tended');
+  const off = play(base);
+  assert.equal(off.seasons.size, 0, 'tending off: no tend tasks');
+  assert.equal(off.s.agriculture.stats.tended, undefined, 'tending off: no tended count');
+  // Help: with every provider sick, a summer field left untended goes to a builder only with `helpProviders`.
+  const helpCase = (help) => {
+    const cfg = clone(tendConfig);
+    cfg.workPlan.helpProviders = help;
+    const s = structuredClone(on.s);
+    s.stockpile.food = 1e5; s.stockpile.water = 1e5; s.stockpile.provisions = 0;
+    s.season = { ...s.season, name: 'summer' };
+    for (const field of s.structures.filter((x) => x.type === 'field')) { field.crop.stage = 'growing'; field.crop.resting = false; delete field.crop.tended; }
+    s.jobs = [];
+    for (const d of s.dwarves) { d.job = null; if (d.caste === 'providers') d.sick = true; }
+    assert(!levyActive(s, cfg), 'full stores: no levy');
+    planWork(s, cfg, runtime, null);
+    return s.dwarves.filter((d) => d.caste !== 'providers' && d.job && d.job.type === 'task' && d.job.task === 'farm').length;
+  };
+  assert(helpCase(true) > 0, 'helpProviders: spare hands tend the fields');
+  assert.equal(helpCase(false), 0, 'without helpProviders only providers take provider tasks');
+  // Labor: a colony whose every able hand fetches food or water has the floor prosperity, never more than without it.
+  const { computeProsperity, subsistenceShare } = require('../src/simulation/demography');
+  const J = require('../src/simulation/jobs');
+  const laborConfig = clone(base);
+  laborConfig.demography.prosperity.labor = { enabled: true, smoothTicks: 400, fullBelow: 0.65, zeroAbove: 0.85 };
+  const busy = structuredClone(on.s);
+  for (const d of busy.dwarves) d.job = J.canWork(d, base) ? { type: 'gather', resource: 'water' } : null;
+  assert.equal(subsistenceShare(busy, base), 1, 'every able hand fetching water: share 1');
+  const plain = computeProsperity(structuredClone(busy), base);
+  busy.demography = { ...(busy.demography || {}), laborShare: 1, laborTick: busy.tick };
+  const limited = computeProsperity(busy, laborConfig);
+  assert(limited <= plain + 1e-12 && busy.demography.labor === 0, `labor share 1: factor 0 (${limited} vs ${plain})`);
+  // Draft: a gatherer may join an expedition with `draftWorkers`, a builder at a site never.
+  const ruins = require('../src/simulation/ruins');
+  const partyConfig = clone(base);
+  const adultAge = Number(partyConfig.population.aging.adultAge || 0);
+  const partyState = { tick: 0, dwarves: [
+    { id: 'g1', ageTicks: adultAge + 10, lifeStage: 'adult', job: { type: 'gather', resource: 'wood' } },
+    { id: 'b1', ageTicks: adultAge + 10, lifeStage: 'adult', job: { type: 'build' } },
+    { id: 'i1', ageTicks: adultAge + 10, lifeStage: 'adult' }], underrealm: {}, ruins: {} };
+  partyConfig.ruins.expedition.draftWorkers = false;
+  assert.deepEqual(ruins.getIdleAdults(partyState, partyConfig).map((d) => d.id), ['i1'], 'without draft: only the idle');
+  partyConfig.ruins.expedition.draftWorkers = true;
+  assert.deepEqual(ruins.getIdleAdults(partyState, partyConfig).map((d) => d.id).sort(), ['g1', 'i1'], 'draft: ordinary work, never a build site');
+});
+
+test('X2 D-d, D-a and D-c: no surface tile blocks walkers, rock faces are slow and unbuildable, no party no cost, parties from guards', (config, state) => {
+  // D-d: on maps with rock faces every surface cell outside the reserved inset is walkable; rock faces cost more
+  // time than mountains and are never spawnable.
+  const { getTerrainMoveDelay } = require('../src/simulation/terrain');
+  let checked = 0;
+  const current = require('../src/config').loadConfig();
+  for (let seed = 1; seed <= 40 && checked < 2; seed += 1) {
+    const cfg = clone(current);
+    cfg.display.terrain.seed = seed;
+    cfg.display.terrain.relief.archetypeWeights = Object.fromEntries(Object.keys(cfg.display.terrain.relief.archetypeWeights).map((k) => [k, k === 'canyon_plateau' ? 1 : 0]));
+    const s = seeded(seed, () => createInitialState(cfg, runtime));
+    const cells = [];
+    s.terrain.types.forEach((row, y) => row.forEach((type, x) => { if (type === 'scarp') cells.push([x, y]); }));
+    if (!cells.length) continue;
+    checked += 1;
+    for (const [x, y] of cells) {
+      assert.equal(s.terrain.walkable[y][x], true, `rock face ${x},${y} walkable`);
+      assert.equal(s.terrain.spawnable[y][x], false, `rock face ${x},${y} not buildable`);
+    }
+    const mountain = s.terrain.types.flatMap((row, y) => row.map((type, x) => [type, x, y])).find(([type]) => type === 'mountain');
+    const [, sx, sy] = [null, ...cells[0]];
+    assert(getTerrainMoveDelay(s, cfg, sx, sy) > (mountain ? getTerrainMoveDelay(s, cfg, mountain[1], mountain[2]) : 0), 'rock faces slower than mountains');
+    const blocked = Object.entries(cfg.display.terrain.walkable).filter(([, open]) => open === false);
+    assert.deepEqual(blocked, [], 'no surface terrain type blocks walkers');
+  }
+  assert(checked > 0, 'some seed draws rock faces');
+  // Travel time: a short thick band of rock faces is walked round when that is quicker, crossed by step-count fields.
+  flatMap(state);
+  for (let y = 10; y <= 20; y += 1) for (let x = 8; x <= 14; x += 1) state.terrain.types[y][x] = 'scarp';
+  const walkCfg = clone(current);
+  Object.assign(walkCfg.population.pathing.field, { temperature: 0, terrainWeight: 0, crowdWeight: 0, inertiaWeight: 0 });
+  delete walkCfg.population.pathing.field.roadAffinity;
+  walkCfg.population.pathing.field.road_affinity = { enabled: false, profile: 'pragmatic' };
+  const walkRoute = (weighted) => seeded(303, () => {
+    const cfg = clone(walkCfg);
+    cfg.population.pathing.field.weighted = weighted;
+    const local = clone(state);
+    const dwarf = { id: 'walker', x: 5, y: 15 };
+    let onRock = 0;
+    for (let tick = 0; tick < 200 && !(dwarf.x === 18 && dwarf.y === 15); tick += 1) {
+      local.tick = tick;
+      moveWithDetour(dwarf, 18, 15, runtime, local, cfg);
+      if (local.terrain.types[dwarf.y][dwarf.x] === 'scarp') onRock += 1;
+    }
+    return { onRock, arrived: dwarf.x === 18 && dwarf.y === 15 };
+  });
+  const weightedWalk = walkRoute(true);
+  assert(weightedWalk.arrived && weightedWalk.onRock === 0, `travel-time field goes round the rock (${JSON.stringify(weightedWalk)})`);
+  assert(walkRoute(false).onRock > 0, 'step-count field crosses the rock');
+  // Gather targets: a river tile behind the rock is near in steps, one down the open valley is quicker on foot.
+  const { pickTerrainResourceTarget } = require('../src/simulation/terrain');
+  for (let y = 10; y <= 20; y += 1) for (let x = 8; x <= 14; x += 1) state.terrain.types[y][x] = 'scarp';
+  state.terrain.types[15][16] = 'river';
+  state.terrain.types[28][5] = 'river';
+  delete state.terrainIndex;
+  state.terrainCooldowns = {};
+  const pickTarget = (byTravel) => {
+    const cfg = clone(walkCfg);
+    cfg.resources.nearestByTravel = byTravel;
+    return pickTerrainResourceTarget(state, cfg, 'water', { x: 5, y: 15 }, {});
+  };
+  assert.deepEqual(pickTarget(false), { x: 16, y: 15 }, 'straight lines pick the tile behind the rock');
+  assert.deepEqual(pickTarget(true), { x: 5, y: 28 }, 'travel time picks the tile down the valley');
+  // S5: a null well cap is no cap, a number still caps.
+  const { getWaterWorksSettings } = require('../src/simulation/water_works');
+  assert.equal(getWaterWorksSettings({ waterWorks: { maxWells: null } }).maxWells, Infinity, 'null: no well cap');
+  assert.equal(getWaterWorksSettings({ waterWorks: { maxWells: 40 } }).maxWells, 40, 'a number caps the wells');
+  // S5: null outpost and build-queue caps are no caps; parallel upgrades start one per structure while materials last.
+  const { getOutpostSettings } = require('../src/simulation/outposts');
+  assert.equal(getOutpostSettings({ outposts: { maxOutposts: null } }).maxOutposts, Infinity, 'null: no outpost cap');
+  const J = require('../src/simulation/jobs');
+  assert.equal(J.createBuildQueueState({ jobs: [] }, { jobs: { buildQueue: { maxConcurrent: null, maxPerTick: null } } }).remaining, Infinity, 'null: no build queue cap');
+  assert.equal(J.createBuildQueueState({ jobs: [] }, { jobs: { buildQueue: { maxConcurrent: 2, maxPerTick: 2 } } }).remaining, 2, 'a number caps the queue');
+  const upgradeCfg = clone(current);
+  const upgradeState = { jobs: [], jobCounter: 0, stockpile: { wood: 1e6, stone: 1e6, iron: 1e6, gold: 1e6, mithril: 1e6, coal: 1e6, beer: 1e6, food: 1e6 },
+    structures: [{ id: 's1', type: 'mine', level: 1, x: 1, y: 1 }, { id: 's2', type: 'mine', level: 1, x: 3, y: 1 }, { id: 's3', type: 'sawmill', level: 1, x: 5, y: 1 }] };
+  const workers = () => [{ id: 'b1' }, { id: 'b2' }, { id: 'b3' }, { id: 'b4' }];
+  const one = structuredClone(upgradeState);
+  const crew = workers();
+  J.assignStructureUpgradeJob(one, upgradeCfg, crew, { enabled: false }, false, {});
+  J.assignStructureUpgradeJob(one, upgradeCfg, crew, { enabled: false }, false, {});
+  assert.equal(one.jobs.length, 1, 'without parallel: one upgrade in the colony');
+  const many = structuredClone(upgradeState);
+  const crew2 = workers();
+  while (J.assignStructureUpgradeJob(many, upgradeCfg, crew2, { enabled: false }, false, { parallel: true }));
+  assert.equal(many.jobs.length, 3, 'parallel: one upgrade per structure');
+  assert.equal(new Set(many.jobs.map((job) => job.structureId)).size, 3, 'parallel: never two upgrades of one structure');
+  // D-a: with castes on and no guard free, an expedition spends neither its room cost nor its kit.
+  const ruins = require('../src/simulation/ruins');
+  const cfg = clone(config);
+  cfg.castes = { ...(cfg.castes || {}), enabled: true };
+  const adultAge = Number(cfg.population.aging.adultAge || 0);
+  const expeditionState = { tick: 0, jobs: [], stockpile: { wood: 50, stone: 50, kit: 3 }, underrealm: {}, ruins: {},
+    dwarves: [{ id: 'p1', caste: 'providers', ageTicks: adultAge + 10, lifeStage: 'adult' }] };
+  const before = JSON.stringify(expeditionState.stockpile);
+  ruins.startExpedition(expeditionState, cfg, cfg.ruins || {}, [], {
+    expeditionConfig: {}, kitResource: 'kit', roomIndex: 0, room: { expeditionTicks: 10 }, cost: { wood: 10, stone: 10 },
+    idleAdults: expeditionState.dwarves, partySize: 1, readinessGate: { status: 'ready' } });
+  assert.equal(JSON.stringify(expeditionState.stockpile), before, 'no guard free: nothing spent');
+  // D-c: the free-dwarf and party-size checks count the guards the party comes from, and with `draftWorkers` a
+  // guard at ordinary work joins; without `guardPool` other castes fill the count and the party falls short.
+  const dcConfig = clone(config);
+  dcConfig.castes = { ...(dcConfig.castes || {}), enabled: true };
+  Object.assign(dcConfig.ruins.expedition, { requiresArmory: false, minStockpileRatio: {}, minPopulation: 0 });
+  const dcRooms = dcConfig.ruins.rooms || [];
+  const dcState = (guards) => ({ tick: 5000, jobs: [], stockpile: { expedition_kit: 3, wood: 999, stone: 999, food: 999, water: 999 },
+    structures: [{ id: 'r', type: 'ruins', x: 5, y: 5, level: 1 }], underrealm: {}, ruins: { roomsCleared: 0 }, dwarves: [
+      ...Array.from({ length: guards }, (_, i) => ({ id: `g${i}`, caste: 'guards', ageTicks: adultAge + 10, lifeStage: 'adult',
+        job: i === 0 ? { type: 'gather', resource: 'wood' } : null })),
+      ...Array.from({ length: 6 }, (_, i) => ({ id: `d${i}`, caste: 'delvers', ageTicks: adultAge + 10, lifeStage: 'adult' }))] });
+  const dcContext = (guardPool, draftWorkers, guards) => {
+    Object.assign(dcConfig.ruins.expedition, { guardPool, draftWorkers });
+    return ruins.buildExpeditionStartContext(dcState(guards), dcConfig, dcConfig.ruins, dcRooms, null);
+  };
+  const minParty = Number(dcConfig.ruins.expedition.partySizeMin || 1);
+  assert(dcContext(false, false, minParty) && dcContext(false, false, minParty).idleAdults.length > minParty, 'without guardPool: every caste counted');
+  assert.equal(dcContext(true, false, minParty), null, 'guardPool: a working guard is not free, the party would be short');
+  const drafted = dcContext(true, true, minParty);
+  assert(drafted && drafted.partySize === minParty && drafted.idleAdults.every((d) => d.caste === 'guards'), 'draft: the working guard joins');
+});
+
+test('X3 readiness cap: no expedition threshold asks for more than the gear the colony can make', () => {
+  // The underrealm_late_gauntlet deep guard (beat the recommended score by 2%) at depth 9 asks for more than a colony
+  // with every tier at its armory stock limit, full kits and the top armory level can score.
+  const ruins = require('../src/simulation/ruins');
+  const gate = (cap) => {
+    const cfg = require('../src/config').loadConfig();
+    cfg.underrealm.combat.readiness.warning_zone_hard_guard.min_recommended_score_ratio = 1.02;
+    Object.assign(cfg.underrealm.combat.floors.defaults.readiness, { recommended_score_base: 34, recommended_score_per_depth: 13 });
+    cfg.underrealm.combat.readiness.cap_at_reachable = cap;
+    const state = seeded(101, () => createInitialState(cfg, runtime));
+    state.structures.push({ id: 'arm', type: 'armory', x: 1, y: 1, level: cfg.structures.armory.levelMax });
+    for (const recipe of Object.values(cfg.structures.armory.equipment.recipes)) state.stockpile[`${recipe.type}_tier_${recipe.tier}`] = recipe.max_stock || 7;
+    state.stockpile.expedition_kit = 7;
+    return ruins.evaluateExpeditionReadinessGate(state, cfg, 4, 7, 'expedition_kit', 9, 9);
+  };
+  const open = gate(true);
+  const shut = gate(false);
+  assert.equal(shut.status, 'blocked', 'without the cap a fully equipped colony is blocked at depth 9');
+  assert(shut.warningDeepGuardThreshold > shut.score, 'the old threshold is above the reachable score');
+  assert.equal(open.status, 'ready', 'with the cap a fully equipped colony may go');
+  assert(Math.abs(open.recommendedScore - open.score) < 1e-9, 'the threshold is the reachable score');
+});
+
 test('v2 alignment: real rivers, provisions in store, births capped by real supply, finite deep veins (G1 E70)', (config) => {
   const { V2_SETS, applySets } = require('./v2_profile');
   const local = applySets(clone(config), V2_SETS);

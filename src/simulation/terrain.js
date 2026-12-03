@@ -320,17 +320,40 @@ function pickTerrainResourceTarget(state, config, resourceId, anchor, options) {
   if (!anchor) {
     return samples[Math.floor(Math.random() * samples.length)];
   }
+  // With `resources.nearestByTravel` the nearest tile is the quickest to reach from the anchor on foot (terrain delays
+  // counted), and tiles that cannot be reached are left out (X2 D-d).
+  const travel = resources.nearestByTravel === true ? travelFieldFrom(state, config, anchor) : null;
+  const distanceOf = travel
+    ? (pos) => {
+      const value = require('./movement').getTravelTime(travel, pos.x, pos.y);
+      return value === null ? Infinity : value;
+    }
+    : (pos) => Math.abs(pos.x - anchor.x) + Math.abs(pos.y - anchor.y);
   let best = samples[0];
-  let bestDistance = Math.abs(best.x - anchor.x) + Math.abs(best.y - anchor.y);
+  let bestDistance = distanceOf(best);
   for (let i = 1; i < samples.length; i += 1) {
     const candidate = samples[i];
-    const dist = Math.abs(candidate.x - anchor.x) + Math.abs(candidate.y - anchor.y);
+    const dist = distanceOf(candidate);
     if (dist < bestDistance) {
       best = candidate;
       bestDistance = dist;
     }
   }
-  return best;
+  return travel && bestDistance === Infinity ? null : best;
+}
+
+// Travel-time field from an anchor (a home or a dwarf): from its own cell, or from the first walkable neighbour when
+// the anchor stands on a cell that cannot be walked; null when neither works (the caller keeps straight lines).
+function travelFieldFrom(state, config, anchor) {
+  const { getTravelField } = require('./movement');
+  const x = Math.floor(Number(anchor.x));
+  const y = Math.floor(Number(anchor.y));
+  for (const [cx, cy] of [[x, y], [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+    if (!isWalkableTile(state, cx, cy)) continue;
+    const field = getTravelField(state, config, cx, cy);
+    if (field) return field;
+  }
+  return null;
 }
 
 // Check whether a terrain tile is a valid resource source.

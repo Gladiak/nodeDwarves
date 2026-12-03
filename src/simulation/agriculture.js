@@ -7,7 +7,7 @@
 // fertility, a year of rest restores it, and fields below `fallowBelow` rest the next year. Irrigation
 // comes from the distance to rivers and lakes (canals, V2, add to it); a dry field still yields its
 // rain-fed share (`irrigation.rainfedYield`), irrigation lifts it to the full harvest. A planner keeps enough fields
-// for the colony's yearly need. Sowing and harvesting are v2 tasks (visible dwarf work). The old field
+// for the colony's yearly need. Sowing, summer tending (W2, `tend`) and harvesting are v2 tasks (visible dwarf work). The old field
 // nodes and the 14-field cap are not used while agriculture is on. RNG-free.
 
 const { registerTaskProvider } = require('./v2_tasks');
@@ -31,6 +31,7 @@ function getAgricultureSettings(config) {
   const fertility = raw.fertility || {};
   const plan = raw.plan || {};
   const irrigation = raw.irrigation || {};
+  const tend = raw.tend || {};
   return {
     enabled: raw.enabled === true && Boolean(config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true),
     allowedTerrain: new Set(Array.isArray(raw.allowedTerrain) ? raw.allowedTerrain : ['fertile', 'plain']),
@@ -53,6 +54,9 @@ function getAgricultureSettings(config) {
     maxPerCheck: Math.max(1, num(plan.maxPerCheck, 2)),
     buildCost: plan.buildCost || {},
     buildTicks: Math.max(1, num(plan.buildTicks, 20)),
+    // W2: summer tending (weeding, watering): a growing field left untended yields `untendedYield` of its harvest.
+    tendTicks: Math.max(0, num(tend.workTicks, 0)),
+    untendedYield: Math.min(1, Math.max(0, num(tend.untendedYield, 1))),
   };
 }
 
@@ -161,6 +165,7 @@ function onSeasonChange(state, settings, season) {
       crop.growth = 0;
       crop.growthTicks = 0;
       crop.harvestedThisYear = false;
+      delete crop.tended;
     } else if (season === 'summer') {
       if (crop.stage === 'sown') crop.stage = 'growing';
     } else if (season === 'autumn') {
@@ -295,6 +300,8 @@ registerTaskProvider({
       const crop = field.crop;
       if (season === 'spring' && crop.stage === 'idle' && !crop.resting) {
         out.push({ key: `sow:${field.id}`, target: { x: field.x, y: field.y }, workTicks: settings.sowTicks, priority: 2, data: { fieldId: field.id, action: 'sow' } });
+      } else if (season === 'summer' && crop.stage === 'growing' && settings.tendTicks > 0 && !crop.tended) {
+        out.push({ key: `tend:${field.id}`, target: { x: field.x, y: field.y }, workTicks: settings.tendTicks, priority: 1, data: { fieldId: field.id, action: 'tend' } });
       } else if (season === 'autumn' && crop.stage === 'ripe') {
         out.push({ key: `harvest:${field.id}`, target: { x: field.x, y: field.y }, workTicks: settings.harvestTicks, priority: 3, data: { fieldId: field.id, action: 'harvest' } });
       }
@@ -312,6 +319,7 @@ registerTaskProvider({
     const season = state.season && state.season.name;
     if (job.data.action === 'sow' && (season !== 'spring' || field.crop.stage !== 'idle')) return null;
     if (job.data.action === 'harvest' && field.crop.stage !== 'ripe') return null;
+    if (job.data.action === 'tend' && (season !== 'summer' || field.crop.stage !== 'growing' || field.crop.tended)) return null;
     return { x: field.x, y: field.y };
   },
   complete(state, config, job, dwarf, runtime) {
@@ -342,6 +350,11 @@ registerTaskProvider({
       stats.sown += 1;
       return;
     }
+    if (job.data.action === 'tend') {
+      crop.tended = true;
+      stats.tended = num(stats.tended) + 1;
+      return;
+    }
     const layers = state.mapLayers;
     const index = layerIndex(layers, field.x, field.y);
     const quality = crop.growthTicks > 0 ? crop.growth / crop.growthTicks : 0;
@@ -352,6 +365,7 @@ registerTaskProvider({
     const amount = composeModifiers(state, config, 'harvestYield', 'food', settings.harvestPerField, [
       ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ...sky,
       ['colony', getFoodWorkMultiplier(state, config)],
+      ...(settings.tendTicks > 0 ? [['tending', crop.tended ? 1 : settings.untendedYield]] : []),
     ]);
     state.stockpile.food = num(state.stockpile.food) + amount;
     recordWorkFlow(state, 'food', 'field', amount);

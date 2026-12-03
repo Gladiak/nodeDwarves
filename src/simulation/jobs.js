@@ -438,10 +438,9 @@ function cloneCost(cost) {
 function getBuildQueueConfig(config) {
   const jobsConfig = (config && config.jobs) || {};
   const queue = jobsConfig.buildQueue || {};
-  const maxConcurrentRaw = Number(queue.maxConcurrent ?? 1);
-  const maxConcurrent = Math.max(1, Math.floor(maxConcurrentRaw));
-  const maxPerTickRaw = Number(queue.maxPerTick ?? maxConcurrent);
-  const maxPerTick = Math.max(1, Math.floor(maxPerTickRaw));
+  // X2 (S5): null means no limit; sites are then bounded by builders, materials and the planners.
+  const maxConcurrent = queue.maxConcurrent === null ? Infinity : Math.max(1, Math.floor(Number(queue.maxConcurrent ?? 1)));
+  const maxPerTick = queue.maxPerTick === null ? Infinity : Math.max(1, Math.floor(Number(queue.maxPerTick ?? maxConcurrent)));
   return { maxConcurrent, maxPerTick };
 }
 
@@ -1672,11 +1671,14 @@ function assignStructureUpgradeJob(
   if (roleConfig.enabled && emergency) {
     return;
   }
-  if (state.jobs.some((job) => job.type === "upgrade_structure")) {
+  // X2 (S5): with `options.parallel` several structures may be upgraded at once (each one once); otherwise one
+  // upgrade in the whole colony at a time.
+  const upgrading = new Set(state.jobs.filter((job) => job.type === "upgrade_structure").map((job) => job.structureId));
+  if (!options.parallel && upgrading.size > 0) {
     return;
   }
   const candidates = (state.structures || []).filter(
-    (structure) => (
+    (structure) => !upgrading.has(structure.id) && (
       structure.type === "mine"
       || structure.type === "sawmill"
       || structure.type === "brewery"
@@ -1748,8 +1750,9 @@ function assignStructureUpgradeJob(
     applyClanBuildTicks(job, dwarf, config, state);
     dwarf.job = job;
     state.jobs.push(job);
-    return;
+    return job;
   }
+  return null;
 }
 
 // Resolve action weights from AI or defaults.

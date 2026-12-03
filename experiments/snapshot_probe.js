@@ -9,7 +9,8 @@ only a solid batch is then validated with full games (experiments/solidity_probe
   run      plays `--ticks` ticks from every snapshot of one tick with the council, the snapshot's own config plus
            `--set path=value` variants (code changes apply as they are); it stops a game at its first Age end.
   compare  paired per snapshot: deaths by cause, births, population, Underrealm depth, ruins rooms, artifacts,
-           expeditions, Age ends and the tick of the last artifact.
+           expeditions, Age ends, the tick of the last artifact and the workforce within the Age (mean population,
+           idle share of the able adults, hungry-or-thirsty share, avoidable deaths per 100 dwarf-years).
 
 Usage:
   node experiments/snapshot_probe.js build --out <dir> [--at 10000,14000] [--games 48] [--seed-base 2800001] [--workers 8]
@@ -32,6 +33,8 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 
 const ROOT = path.resolve(__dirname, '..');
 const AVOIDABLE = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease'];
+const WORK_SAMPLE = 20;
+const DISTRESS = 0.6;
 
 function parseArgs(argv) {
   const options = { mode: argv[0], at: '10000,14000', games: 48, seedBase: 2800001, workers: 8, set: [], files: [] };
@@ -107,8 +110,25 @@ function runWorker() {
   // readiness-gate state, so a run shows where the advance waits.
   const milestones = { rooms: {}, artifacts: {}, depth: {} };
   const gate = {};
+  // Workforce and distress every `WORK_SAMPLE` ticks within the Age: population, able adults, those at work,
+  // hungry or thirsty dwarves (the solidity probe's distress threshold).
+  const { canWork } = require(path.join(ROOT, 'src', 'simulation', 'jobs'));
+  const work = { n: 0, pop: 0, able: 0, busy: 0, distress: 0, yearTicks: null };
   const episode = probe.runEpisode(task, options, {
-    after(state) {
+    after(state, config) {
+      if (cycleCount(state) <= task.start.cycles && Number(state.tick || 0) % WORK_SAMPLE === 0) {
+        work.n += 1;
+        if (!work.yearTicks) {
+          const seasons = config.seasons || {};
+          work.yearTicks = Number(seasons.durationTicks || 200) * (Array.isArray(seasons.order) ? seasons.order.length : 4);
+        }
+        for (const dwarf of state.dwarves) {
+          work.pop += 1;
+          if (canWork(dwarf, config)) { work.able += 1; if (dwarf.job) work.busy += 1; }
+          const needs = dwarf.needs || {};
+          if (Number(needs.hunger || 0) >= DISTRESS || Number(needs.thirst || 0) >= DISTRESS) work.distress += 1;
+        }
+      }
       if (cycleCount(state) > task.start.cycles) {
         // The reset replaced the state (tick 0): the Age ended on the tick after the last one recorded.
         if (cycleEndTick === null) cycleEndTick = last ? last.tick + 1 : task.start.tick + 1;
@@ -127,7 +147,7 @@ function runWorker() {
   const summary = probe.summarize(episode);
   const deaths = summary.deaths || {};
   parentPort.postMessage({ file: task.file, seed: task.seed, scenario: task.scenario, start: task.start, end: last,
-    played: episode.stoppedTick || options.ticks, cycleEndTick, lastArtifactTick, milestones, gate, births: summary.births, deaths,
+    played: episode.stoppedTick || options.ticks, cycleEndTick, lastArtifactTick, milestones, gate, work, births: summary.births, deaths,
     avoidable: AVOIDABLE.reduce((a, cause) => a + Number(deaths[cause] || 0), 0), finalPop: summary.final_pop });
 }
 
@@ -211,6 +231,12 @@ const METRICS = [
   ['raid', (r) => Number(r.deaths.raid || 0)],
   ['births', (r) => Number(r.births || 0)],
   ['finalPop', (r) => Number(r.finalPop || 0)],
+  // Workforce (runs recorded before these fields read 0): mean population, share of able adults without a job,
+  // share of dwarves hungry or thirsty, avoidable deaths per 100 dwarf-years within the Age.
+  ['meanPop', (r) => (r.work && r.work.n ? r.work.pop / r.work.n : 0)],
+  ['idleShare', (r) => (r.work && r.work.able ? 1 - r.work.busy / r.work.able : 0)],
+  ['distressShare', (r) => (r.work && r.work.pop ? r.work.distress / r.work.pop : 0)],
+  ['avoidRate', (r) => (r.work && r.work.pop ? (100 * r.avoidable) / ((r.work.pop * WORK_SAMPLE) / (r.work.yearTicks || 800)) : 0)],
 ];
 
 const mean = (list) => (list.length ? list.reduce((a, v) => a + v, 0) / list.length : 0);

@@ -22,7 +22,8 @@ function getWaterWorksSettings(config) {
     siteRadius: Math.max(2, Math.floor(num(raw.siteRadius, 10))),
     buildCost: raw.buildCost || { wood: 12, stone: 10 },
     buildTicks: Math.max(1, num(raw.buildTicks, 45)),
-    maxWells: Math.max(0, Math.floor(num(raw.maxWells, 40))),
+    // X2 (S5): null means no cap; wells stop where the capacity covers the need or no site is left.
+    maxWells: raw.maxWells === null ? Infinity : Math.max(0, Math.floor(num(raw.maxWells, 40))),
     minSourceDistance: Math.max(0, Math.floor(num(raw.minSourceDistance, 0))),
   };
 }

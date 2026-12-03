@@ -14,6 +14,7 @@
 //   upgrades. Nothing here takes wood or stone before houses and v2 construction.
 // - Shifts: mine, logging-camp and brewery work lasts `shiftTicks`, then the dwarf is free again; a shift
 //   ends at once when its inputs are gone (grain, forest).
+// - Help (W2, `helpProviders`): provider tasks the providers left open go to the spare hands of every caste.
 // - Gathering: providers food and water; builders, delvers and (in peacetime) guards wood and stone, then
 //   spare builders and guards food and water.
 // Old wells, managed structures and the stock-triggered paths are not used. RNG-free.
@@ -50,6 +51,9 @@ function getWorkPlanSettings(config) {
     minWaterCapacity: Math.max(0, num(brewing.minWaterCapacity, 1.2)),
     brewerShare: Math.min(1, Math.max(0, num(brewing.builderShare, 0.2))),
     guardsGather: raw.guardsGather !== false,
+    // W2: outside the levy, spare hands of every caste take the provider tasks the providers left open.
+    helpProviders: raw.helpProviders === true,
+    parallelUpgrades: raw.parallelUpgrades === true,
     // Q2: spare builders work mines that are deep enough for rare drops while the advance still needs them.
     rareMinerals: !(raw.rareMinerals && raw.rareMinerals.enabled === false),
     upgradeOrder: String(raw.upgradeOrder || 'listed'),
@@ -270,7 +274,12 @@ function planWork(state, config, runtime, action) {
       const upgradeOptions = settings.upgradeOrder === 'advance' && advanceNeedsRareMinerals(state, config)
         ? { priority: settings.advanceStructures, climb: settings.climbStructures }
         : {};
-      if (builders.length) J.assignStructureUpgradeJob(state, config, builders, noRoles, false, upgradeOptions);
+      // X2 (S5) `parallelUpgrades`: spare builders keep starting upgrades while materials last.
+      if (settings.parallelUpgrades) {
+        while (builders.length && J.assignStructureUpgradeJob(state, config, builders, noRoles, false, { ...upgradeOptions, parallel: true })) {
+          builders = builders.filter((dwarf) => !dwarf.job);
+        }
+      } else if (builders.length) J.assignStructureUpgradeJob(state, config, builders, noRoles, false, upgradeOptions);
       builders = builders.filter((dwarf) => !dwarf.job);
       if (builders.length) J.assignArmoryJobs(state, config, builders, noRoles, false);
       builders = builders.filter((dwarf) => !dwarf.job);
@@ -278,6 +287,14 @@ function planWork(state, config, runtime, action) {
         J.assignMineJobs(state, config, builders, noRoles, false, { minLevel: rareDropMinLevel(config) });
       }
     }
+  }
+  // W2: harvests, sowing and the other provider tasks are everyone's work once the providers are all busy (outside
+  // the levy, which already calls every caste): builders after their own work, delvers above ground, guards in
+  // peacetime, each at the helper pace (`castes.levy.efficiency`).
+  if (!levy && settings.helpProviders) {
+    const peaceful = !(state.raid && state.raid.active);
+    const helpers = idleOf().filter((dwarf) => dwarf.caste && dwarf.caste !== 'providers' && (dwarf.caste !== 'guards' || peaceful));
+    if (helpers.length) assignV2Tasks(state, config, runtime, helpers, () => true, (task) => taskIsProviderWork(task));
   }
   stampShifts(state, settings);
 

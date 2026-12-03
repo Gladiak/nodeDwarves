@@ -47,6 +47,7 @@ function createReliefTerrain(runtime, settings, seed, config) {
   const walkable = buildWalkableMap(types, settings.walkable);
   applyRuntimeInsetMask(walkable, runtime);
   const spawnable = buildSpawnableMap(walkable);
+  applyUnbuildableMask(spawnable, types, settings.unbuildable);
   return {
     width,
     height,
@@ -654,6 +655,7 @@ function createValleyTerrain(runtime, settings, seed, config) {
   const walkable = buildWalkableMap(types, settings.walkable);
   applyRuntimeInsetMask(walkable, runtime);
   const spawnable = buildSpawnableMap(walkable);
+  applyUnbuildableMask(spawnable, types, settings.unbuildable);
 
   const terrain = {
     width,
@@ -1586,6 +1588,7 @@ function normalizeTerrainSettings(terrainConfig) {
       lacunarity,
     }),
     walkable: normalizeWalkableSettings(terrainConfig.walkable || {}),
+    unbuildable: Array.isArray(terrainConfig.unbuildable) ? terrainConfig.unbuildable.map(String) : [],
     symbols: normalizeTerrainSymbols(terrainConfig.symbols || {}),
     minimumTiles: normalizeMinimumTiles(terrainConfig.minimumTiles || {}),
   };
@@ -3244,6 +3247,18 @@ function buildWalkableMap(types, walkableConfig) {
     }
   }
   return map;
+}
+
+// Terrain types walked over but never built on or spawned on (`display.terrain.unbuildable`, X2 D-d: rock faces
+// slow walkers down instead of blocking them, and stay free of buildings).
+function applyUnbuildableMask(spawnable, types, unbuildable) {
+  if (!spawnable || !Array.isArray(unbuildable) || unbuildable.length === 0) return;
+  const blocked = new Set(unbuildable);
+  for (let y = 0; y < types.length; y += 1) {
+    const row = spawnable[y];
+    if (!row) continue;
+    for (let x = 0; x < types[y].length; x += 1) if (blocked.has(types[y][x])) row[x] = false;
+  }
 }
 
 // Function: buildSpawnableMap.

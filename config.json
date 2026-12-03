@@ -930,12 +930,14 @@
         "stone": true,
         "marsh": true,
         "steppe": true,
-        "scarp": false
+        "scarp": true
       },
       "movementDelay": {
         "mountain": 1,
-        "marsh": 1
+        "marsh": 1,
+        "scarp": 3
       },
+      "unbuildable": ["scarp"],
       "minimumTiles": {
         "food": 200,
         "pasture": 70,
@@ -3890,6 +3892,10 @@
     "harvestPerField": 28,
     "sowTicks": 36,
     "harvestTicks": 48,
+    "tend": {
+      "workTicks": 0,
+      "untendedYield": 0.7
+    },
     "fertility": {
       "start": {
         "fertile": 1,
@@ -4124,7 +4130,13 @@
       "realized": true,
       "realizedTicks": 2400,
       "floorFadeBelow": 0.8,
-      "futureNeed": true
+      "futureNeed": true,
+      "labor": {
+        "enabled": false,
+        "smoothTicks": 400,
+        "fullBelow": 0.65,
+        "zeroAbove": 0.85
+      }
     }
   },
   "workPlan": {
@@ -4164,7 +4176,9 @@
     "upgradeOrder": "advance",
     "advanceStructures": ["armory", "mithril_forge", "mine"],
     "climbStructures": ["mine"],
-    "guardsGather": true
+    "guardsGather": true,
+    "helpProviders": false,
+    "parallelUpgrades": false
   },
   "castes": {
     "enabled": true,
@@ -4204,7 +4218,7 @@
   "outposts": {
     "enabled": true,
     "minDistance": 15,
-    "maxOutposts": 2,
+    "maxOutposts": null,
     "minPopulationPer": 120,
     "expandBelowLow": 1.0,
     "expandBelowHigh": 1.4,
@@ -4246,7 +4260,7 @@
       "stone": 10
     },
     "buildTicks": 45,
-    "maxWells": 40,
+    "maxWells": null,
     "honestCapacity": {
       "enabled": false,
       "laborShare": 0.45,
@@ -4379,6 +4393,7 @@
       "progression_mode": "champion_gate",
       "readiness": {
         "hard_min_gate": true,
+        "cap_at_reachable": true,
         "warning_zone_risk_multiplier": 1.1,
         "warning_zone_hard_guard": {
           "enabled": true,
@@ -4903,6 +4918,7 @@
     },
     "useTerrainTiles": true,
     "nearestSource": true,
+    "nearestByTravel": true,
     "defaultNodeCapacity": 12,
     "nodeCapacity": {
       "food": 14,
@@ -6247,7 +6263,9 @@
       },
       "failureLossMin": 1,
       "failureLossMax": 3,
-      "excludeElders": true
+      "excludeElders": true,
+      "guardPool": true,
+      "draftWorkers": true
     },
     "mithrilReinforcement": {
       "enabled": true,
@@ -6930,6 +6948,8 @@
       "bfsRadius": 14,
       "field": {
         "radius": 18,
+        "weighted": true,
+        "wideFallback": true,
         "ttlTicks": 6,
         "temperature": 0.25,
         "terrainWeight": 0.3,
@@ -8331,8 +8351,8 @@
       "water": 1.28
     },
     "buildQueue": {
-      "maxConcurrent": 2,
-      "maxPerTick": 2
+      "maxConcurrent": null,
+      "maxPerTick": null
     },
     "mineQueue": {
       "maxConcurrent": 1,

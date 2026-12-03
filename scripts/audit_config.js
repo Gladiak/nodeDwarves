@@ -20,6 +20,9 @@ const SECTION_CLASS = {
   seasons: 'core', weather: 'core', raids: 'core', structures: 'core', morale: 'core', dwarves: 'core',
   tools: 'core', merchant: 'core', pasture: 'core', wildlife: 'core', underrealm: 'core',
   ai: 'core', simulation: 'core', variety: 'core',
+  agriculture: 'core', canals: 'core', herding: 'core', hunting: 'core', trade: 'core', preservation: 'core',
+  climate: 'core', health: 'core', demography: 'core', workPlan: 'core', castes: 'core', knowledge: 'core',
+  outposts: 'core', ecology: 'core', waterWorks: 'core',
   schism: 'narrative', warriors: 'narrative', myths: 'narrative', alchemy: 'narrative',
   landmarks: 'narrative', epic_conflicts: 'narrative', world_legacy: 'narrative',
   experience_ledger: 'narrative', chronicle: 'narrative', story_director: 'narrative', clans: 'narrative',
@@ -28,33 +31,41 @@ const SECTION_CLASS = {
   display: 'presentation', symbols: 'presentation', events: 'presentation',
   startup: 'infrastructure', persistence: 'infrastructure', scenarios: 'infrastructure',
 };
-// The tuning surface (STRATEGY.md R6, E28): core keys whose +/-25% change moved final population,
-// avoidable deaths or progress with |z| >= 2 on the 24-game plan. Only these are changed when
-// balancing the economy; a measured step may add a key here.
+// The tuning surface of the v2 game (STRATEGY.md X2, rebuilt 2026-12-03): the sizing keys the X3 calibration moves
+// towards the specification, each read by set-D council games (config trace). Sizing only: decisions (gates,
+// triggers, shares, orders) become policy levers in X4, and per-room ruins chances are content. A measured step
+// may add a key here.
 const CORE_KEYS = [
-  'jobs.gatherYield.food', 'jobs.gatherYield.water', 'jobs.gatherTicks.food', 'jobs.gatherTriggerRatio.food',
-  'needs.decayPerTick.hunger', 'needs.decayPerTick.thirst',
-  'consumption.rawFoodRelief', 'consumption.waterRelief', 'consumption.hungerThreshold', 'consumption.thirstThreshold',
-  'population.reproduction.baseChance', 'population.reproduction.resourcePerCapita.water',
-  'population.reproduction.minStockpileRatio.food', 'population.aging.oldAgeStart', 'population.aging.maxAge',
-  'population.housing.buildTargetRatio', 'population.roles.emergencyMinRatio', 'raids.chance.max',
-  // S3-0 growth cap (E29/E30): measured when added.
-  'population.reproduction.growthCap.maxAnnualGrowth', 'population.reproduction.growthCap.minBirthsPerYear',
+  // Work per unit.
+  'jobs.gatherTicks.food', 'jobs.gatherTicks.water', 'agriculture.sowTicks', 'agriculture.harvestTicks',
+  'preservation.preserveTicks', 'herding.tendTicks',
+  // Yields.
+  'agriculture.harvestPerField', 'jobs.gatherYield.food', 'jobs.gatherYield.water', 'herding.yieldPerAnimalTick',
+  'hunting.yieldMax', 'underrealm.rare_drop_per_depth',
+  // Risks.
+  'underrealm.hostiles.strength_base', 'underrealm.hostiles.casualty_rate', 'underrealm.hostiles.guard_mitigation_per_guard',
+  'health.outbreak.baseChance', 'health.outbreak.mortalityPerInterval', 'raids.castes.defenseAdults', 'raids.chance.max',
+  // Pace.
+  'castes.levy.efficiency', 'display.terrain.movementDelay.scarp',
+  // Biology and the time scale of lives.
+  'needs.decayPerTick.hunger', 'needs.decayPerTick.thirst', 'consumption.rawFoodRelief', 'consumption.waterRelief',
+  'population.reproduction.baseChance', 'population.aging.oldAgeStart', 'population.aging.maxAge',
 ];
-// Economic keys screened in R6 without a measurable effect at +/-25%: frozen at their values.
-// The raid minimums act only below difficulty 1 (training curriculum); the steward reserve acts only
-// when a group is cautious (none today).
+// Economic keys of the R6 screen (E28) still read by the v2 game and not sizing keys above: frozen at their values
+// and, like the core keys, never restated by training overrides. The screened keys the v2 game no longer reads
+// (growth cap, per-capita birth resources, soft cap, role ratios, field node capacity) were dropped.
 const FROZEN_KEYS = [
-  'jobs.gatherYield.wood', 'jobs.gatherYield.stone', 'jobs.gatherTicks.water', 'jobs.gatherTriggerRatio.water',
+  'jobs.gatherTriggerRatio.food', 'consumption.hungerThreshold', 'consumption.thirstThreshold',
+  'population.reproduction.minStockpileRatio.food', 'population.housing.buildTargetRatio',
+  'jobs.gatherYield.wood', 'jobs.gatherYield.stone', 'jobs.gatherTriggerRatio.water',
   'consumption.beerRelief', 'resources.targets.food', 'resources.targets.water',
   'resources.targetsPerCapita.food', 'resources.targetsPerCapita.water', 'resources.stockpile.food',
   'resources.stockpile.water', 'dwarves.count',
   'seasons.modifiers.winter.gatherYield', 'seasons.modifiers.winter.needDecay', 'seasons.modifiers.winter.reproductionChance',
   'seasons.modifiers.autumn.gatherYield',
   'structures.brewery.outputPerTick.beer', 'structures.brewery.foodCostPerTick', 'structures.brewery.stopWhenBeerReserveRatioAbove',
-  'structures.field.nodeCapacity', 'population.reproduction.resourcePerCapita.food', 'population.reproduction.softCap',
   'population.aging.fertileEnd', 'population.death.starvationTicks', 'population.roles.builderRatio',
-  'population.roles.managerRatio', 'raids.chance.min', 'raids.deathRate.min', 'raids.deathRate.max',
+  'raids.chance.min', 'raids.deathRate.min', 'raids.deathRate.max',
   'raids.resourceLoss.max', 'ai.steward.safeReservePerCapita', 'ai.priorityBoosts.water.multiplier',
 ];
 
