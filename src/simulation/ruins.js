@@ -2323,11 +2323,16 @@ function selectExpeditionParty(state, config, idleAdults, partySize, readinessGa
 function getIdleAdults(state, config) {
   const requiredChampionId = resolveRequiredPartyChampionId(state);
   const championRuntime = getUnderrealmDwarfChampionRuntime(state);
+  // Q3: elders are the idlest dwarves, so without this guard they filled the parties and died of old age on the
+  // way (seven-hundred-tick Sanctum runs came back with four of seven alive and lost to its guardian).
+  const expeditionConfig = (config.ruins && config.ruins.expedition) || {};
+  const excludeElders = expeditionConfig.excludeElders === true;
   const adults = state.dwarves.filter((dwarf) => (
     !dwarf.job
     && !dwarf.expedition
     && !(dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false)
     && isAdult(dwarf, config)
+    && !(excludeElders && dwarf.lifeStage === 'elder')
   ));
   if (
     championRuntime
@@ -2462,4 +2467,4 @@ function emitRuinsOperationalEvent(state, config, depthRaw, phase, message, valu
   });
 }
 
-module.exports = { updateRuins, recomputeBonuses, resolveContestedFrontierDepth, evaluateExpeditionReadinessGate };
+module.exports = { updateRuins, recomputeBonuses, resolveContestedFrontierDepth, evaluateExpeditionReadinessGate, getIdleAdults };

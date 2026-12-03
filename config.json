@@ -501,7 +501,8 @@
         "mine": { "radius": 4, "strength": 0.6 },
         "farm": { "radius": 4, "strength": 0.45 },
         "well": { "radius": 2.5, "strength": 0.3 },
-        "latrine": { "radius": 2.5, "strength": 0.3 }
+        "latrine": { "radius": 2.5, "strength": 0.3 },
+        "hospital": { "radius": 3, "strength": 0.45 }
       }
     },
     "autoSize": true,
@@ -1208,6 +1209,7 @@
             "lodge": "\u001b[38;2;178;91;26m",
             "granary": "\u001b[38;2;230;191;116m",
             "latrine": "\u001b[38;2;198;129;184m",
+            "hospital": "\u001b[38;2;237;135;150m",
             "outpost": "\u001b[38;2;255;244;213m",
             "forest_cleared": "\u001b[38;2;130;98;22m",
             "forest_thin": "\u001b[38;2;80;138;43m",
@@ -1409,6 +1411,7 @@
         "lodge": "\u001b[38;5;130m",
         "granary": "\u001b[38;5;214m",
         "latrine": "\u001b[38;2;206;120;206m",
+        "hospital": "\u001b[38;2;236;96;108m",
         "outpost": "\u001b[38;5;226m",
         "forest_cleared": "\u001b[38;5;94m",
         "forest_thin": "\u001b[38;5;64m",
@@ -4063,6 +4066,7 @@
       "minPopulation": 30,
       "seedShare": 0.03,
       "homeSpread": 0.15,
+      "homeContacts": 4,
       "colonySpread": 0.02,
       "sickTicks": 100,
       "mortalityPerInterval": 0.008,
@@ -4083,6 +4087,20 @@
       },
       "buildTicks": 15,
       "siteRadius": 12
+    },
+    "hospital": {
+      "enabled": true,
+      "beds": 8,
+      "perHospital": 80,
+      "minPopulation": 40,
+      "treatedMortality": 0.35,
+      "treatedRecovery": 0.6,
+      "buildCost": {
+        "wood": 20,
+        "stone": 16
+      },
+      "buildTicks": 120,
+      "siteRadius": 10
     }
   },
   "demography": {
@@ -4143,6 +4161,9 @@
         "leanSeasons": ["winter"]
       }
     },
+    "upgradeOrder": "advance",
+    "advanceStructures": ["armory", "mithril_forge", "mine"],
+    "climbStructures": ["mine"],
     "guardsGather": true
   },
   "castes": {
@@ -4750,13 +4771,14 @@
       "enabled": true,
       "surface_reserve_ratio": 0.58,
       "max_underrealm_ratio": 0.28,
+      "placement": "frontier",
       "depth_weight_growth": 0.12,
       "population_bonus_per_assigned": 0.24,
       "unlock_population_bonus_per_depth": 14,
       "roles": {
         "miner_ratio": 0.12,
         "hauler_ratio": 0.08,
-        "guard_ratio": 0.05
+        "guard_ratio": 0.1
       }
     }
   },
@@ -5981,27 +6003,27 @@
       "rareDrops": {
         "mithril": {
           "minLevel": 5,
-          "chance": 0.005,
+          "chance": 0.015,
           "amount": 1
         },
         "adamantio": {
           "minLevel": 7,
-          "chance": 0.003,
+          "chance": 0.009,
           "amount": 1
         },
         "mana_crystal": {
           "minLevel": 9,
-          "chance": 0.002,
+          "chance": 0.006,
           "amount": 1
         },
         "embersteel": {
           "minLevel": 10,
-          "chance": 0.0025,
+          "chance": 0.0075,
           "amount": 1
         },
         "ironshade": {
           "minLevel": 12,
-          "chance": 0.002,
+          "chance": 0.006,
           "amount": 1
         }
       }
@@ -6224,7 +6246,8 @@
         "stone": 0.5
       },
       "failureLossMin": 1,
-      "failureLossMax": 3
+      "failureLossMax": 3,
+      "excludeElders": true
     },
     "mithrilReinforcement": {
       "enabled": true,
@@ -6252,7 +6275,7 @@
         "hazardChance": 0.1,
         "guardianChance": 0,
         "guardianPower": 0,
-        "artifactChance": 0.05,
+        "artifactChance": 0.1,
         "artifactRolls": 1
       },
       {
@@ -6269,7 +6292,7 @@
         "hazardChance": 0.18,
         "guardianChance": 0.1,
         "guardianPower": 3,
-        "artifactChance": 0.11,
+        "artifactChance": 0.22,
         "artifactRolls": 1
       },
       {
@@ -6287,7 +6310,7 @@
         "hazardChance": 0.28,
         "guardianChance": 0.35,
         "guardianPower": 5,
-        "artifactChance": 0.2,
+        "artifactChance": 0.4,
         "artifactRolls": 1
       },
       {
@@ -6302,10 +6325,10 @@
           "stone": 5,
           "iron": 3
         },
-        "hazardChance": 0.4,
+        "hazardChance": 0.3,
         "guardianChance": 0.55,
         "guardianPower": 7,
-        "artifactChance": 0.28,
+        "artifactChance": 0.56,
         "artifactRolls": 1
       },
       {
@@ -6320,10 +6343,10 @@
           "stone": 6,
           "iron": 4
         },
-        "hazardChance": 0.55,
+        "hazardChance": 0.35,
         "guardianChance": 0.75,
         "guardianPower": 9,
-        "artifactChance": 0.36,
+        "artifactChance": 0.72,
         "artifactRolls": 1
       }
     ],
@@ -8348,6 +8371,7 @@
     "lodge": "Γ",
     "granary": "◘",
     "latrine": "○",
+    "hospital": "♥",
     "outpost": "⌂",
     "field_idle": "∙",
     "field_sown": "÷",

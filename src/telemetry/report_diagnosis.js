@@ -91,8 +91,9 @@ function collectForces(facts, assessment) {
         evidence: `food ${v.food === null ? '-' : pct(v.food)}, water ${v.water === null ? '-' : pct(v.water)} of need` });
     } else {
       const latrines = Number(facts.structureCounts.latrine || 0);
+      const hospitals = Number(facts.structureCounts.hospital || 0);
       out.down.push({ status: health.status, text: `${count(v.sick, 'dwarf', 'dwarves')} sick`,
-        evidence: `${count(latrines, 'latrine', 'latrines')} for ${facts.population}` });
+        evidence: `${count(latrines, 'latrine', 'latrines')}${hospitals ? `, ${count(hospitals, 'hospital', 'hospitals')}` : ''} for ${facts.population}` });
     }
   }
 

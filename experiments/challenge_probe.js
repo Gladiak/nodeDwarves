@@ -115,12 +115,25 @@ function applySets(config, sets) {
     try { value = JSON.parse(value); } catch (error) { /* keep raw string */ }
     let node = config;
     for (const key of keys.slice(0, -1)) {
-      if (!isPlainObject(node[key])) node[key] = {};
+      // Arrays stay arrays, so `ruins.rooms.4.hazardChance=0.4` sets one room's field.
+      if (!node[key] || typeof node[key] !== 'object') node[key] = {};
       node = node[key];
     }
     node[keys[keys.length - 1]] = value;
   }
   return config;
+}
+
+// Snapshot files of experiments/snapshot_probe.js: gzip v8 { version, task, config, runtime, state }.
+const SNAPSHOT_VERSION = 1;
+function readSnapshot(filePath) {
+  const zlib = require('zlib');
+  const v8 = require('v8');
+  const snapshot = v8.deserialize(zlib.gunzipSync(fs.readFileSync(filePath)));
+  if (!snapshot || snapshot.version !== SNAPSHOT_VERSION || !snapshot.state || !snapshot.config || !snapshot.runtime) {
+    throw new Error(`unsupported snapshot ${filePath}`);
+  }
+  return snapshot;
 }
 
 // Build the per-episode task list for a plan.
@@ -281,8 +294,20 @@ function runEpisode(task, options, hooks = {}) {
   try {
     let config;
     let runtime;
+    let snapshotState = null;
+    // A mid-game snapshot (experiments/snapshot_probe.js): its own config, terminal and state, plus `--set` variants.
+    if (task.snapshot) {
+      const snapshot = readSnapshot(task.snapshot);
+      config = snapshot.config;
+      // `state.<path>=value` sets change the saved state itself (settings a game copies into its state at
+      // creation, such as the Underrealm crew roles); every other set changes the config.
+      const sets = Array.isArray(options.set) ? options.set : [];
+      applySets(config, sets.filter((entry) => !String(entry).startsWith('state.')));
+      runtime = snapshot.runtime;
+      snapshotState = snapshot.state;
+      applySets(snapshotState, sets.filter((entry) => String(entry).startsWith('state.')).map((entry) => String(entry).slice(6)));
+    } else if (task.scenario === 'standard') {
     // The npm start game for 'standard' tasks (standard and mixed plans), the eval reset otherwise.
-    if (task.scenario === 'standard') {
       config = JSON.parse(JSON.stringify(base));
       config.display = config.display || {};
       config.display.terrain = { ...(config.display.terrain || {}), seed: task.seed };
@@ -297,7 +322,7 @@ function runEpisode(task, options, hooks = {}) {
       const display = config.display || {};
       runtime = buildRuntime(display, { columns: Number(display.width || 80), rows: Number(display.height || 24) });
     }
-    const state = createInitialState(config, runtime);
+    const state = snapshotState || createInitialState(config, runtime);
     const flows = Object.fromEntries(TRACKED.map((key) => [key, { inflow: 0, outflow: 0 }]));
     const actionRng = mulberry32((task.seed ^ 0x9e3779b9) >>> 0);
     const targets = { ...(config.resources.targets || {}) };
@@ -557,7 +582,7 @@ async function main() {
 }
 
 // Episode runner shared with scripts/scorecard.js (the single evaluator, STRATEGY.md T3).
-module.exports = { buildTasks, runPool, summarize, standardSize, runEpisode };
+module.exports = { buildTasks, runPool, summarize, standardSize, runEpisode, readSnapshot, SNAPSHOT_VERSION };
 
 if (isMainThread) {
   if (require.main === module) main().catch((error) => { console.error(error); process.exit(1); });

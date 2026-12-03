@@ -1667,6 +1667,7 @@ function assignStructureUpgradeJob(
   idleDwarves,
   roleConfig,
   emergency,
+  options = {},
 ) {
   if (roleConfig.enabled && emergency) {
     return;
@@ -1685,6 +1686,19 @@ function assignStructureUpgradeJob(
   );
   if (candidates.length === 0) {
     return;
+  }
+  // Q3: with `options.priority` (types, most urgent first) the listed types come first, then every candidate by
+  // lowest level (highest for `options.climb` types). Without it the first affordable structure in placement order wins, which let sawmills, breweries and
+  // mines take the single upgrade slot up to level 13 while the armory stayed at level 1.
+  if (Array.isArray(options.priority)) {
+    const rank = (structure) => {
+      const index = options.priority.indexOf(structure.type);
+      return index >= 0 ? index : options.priority.length;
+    };
+    // Types in `options.climb` raise their highest structure first (a mine climbs to its rare-drop levels).
+    const climb = new Set(Array.isArray(options.climb) ? options.climb : []);
+    const level = (structure) => Math.max(1, Number(structure.level || 1)) * (climb.has(structure.type) ? -1 : 1);
+    candidates.sort((a, b) => (rank(a) - rank(b)) || (level(a) - level(b)) || String(a.id).localeCompare(String(b.id)));
   }
 
   for (const structure of candidates) {

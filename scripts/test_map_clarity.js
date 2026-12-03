@@ -50,7 +50,7 @@ const WATER_MOTION_GROUP_MIN = 8; // moving water at its extremes vs open land, 
 const activeTheme = ((config.display || {}).themes || {})[(config.display || {}).theme] || {};
 const BACKGROUND = Array.isArray(activeTheme.background) && activeTheme.background.length === 3 ? activeTheme.background.map(Number) : [24, 24, 27];
 const GAMEPLAY = ['dwarf', 'house', 'mine', 'ruins', 'workshop', 'sawmill', 'watchtower', 'brewery', 'armory', 'granary', 'farm',
-  'lodge', 'latrine', 'beast', 'herd', 'terrain_road'];
+  'lodge', 'latrine', 'hospital', 'beast', 'herd', 'terrain_road'];
 
 // Typical dark-terminal ANSI 16 palette (VS Code / xterm-like).
 const ANSI16 = { 30: [0, 0, 0], 31: [205, 49, 49], 32: [13, 188, 121], 33: [229, 229, 16], 34: [36, 114, 200], 35: [188, 63, 188],

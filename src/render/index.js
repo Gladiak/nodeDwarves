@@ -658,7 +658,7 @@ function renderUnderrealmLifts(grid, state, config, colors, depth) {
 
 // Render a full frame including map, telemetry overlays, header, and footer.
 // Single-tile building types drawn with their configured glyph rather than the one stored at build time.
-const CONFIGURED_GLYPH_TYPES = new Set(['watchtower', 'ruins', 'alchemy_lab', 'lodge', 'granary', 'latrine', 'outpost', 'workshop', 'sawmill',
+const CONFIGURED_GLYPH_TYPES = new Set(['watchtower', 'ruins', 'alchemy_lab', 'lodge', 'granary', 'latrine', 'hospital', 'outpost', 'workshop', 'sawmill',
   'mine', 'brewery', 'mithril_forge', 'armory', 'well', 'farm', 'canal']);
 
 function renderFrame(state, config, runtime, options = {}) {

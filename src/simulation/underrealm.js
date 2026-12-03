@@ -1512,11 +1512,17 @@ function updateCrewAssignments(state, config, action = null) {
   // Q2: the depths share the dwarves who can actually go down. Sized on every adult, the first depth took the whole
   // delver caste and an opened frontier never got a miner, so its survey and every later depth stood still.
   const assignable = Math.max(0, Math.min(adults.length - reserveCount, deepLimit, pool.length));
-  const perDepthCounts = splitCrewAcrossDepths(
-    assignable,
-    maxDepth,
-    Number(governorDecision.depthWeightGrowth ?? crew.depthWeightGrowth ?? 0.18),
-  );
+  // Q3: `placement` "frontier" sends the whole crew to the deepest open floor, the only one the advance needs (survey,
+  // Deep Lift, mined cost): each staffed floor draws its own deep raids, so one well-guarded floor replaces many
+  // thinly guarded ones. "spread" keeps the depth-weighted split over every open floor.
+  const placement = String((config && config.underrealm && config.underrealm.crew && config.underrealm.crew.placement) || 'spread');
+  const perDepthCounts = placement === 'frontier'
+    ? { [maxDepth]: assignable }
+    : splitCrewAcrossDepths(
+      assignable,
+      maxDepth,
+      Number(governorDecision.depthWeightGrowth ?? crew.depthWeightGrowth ?? 0.18),
+    );
   const membersByDepth = {};
   const rolesByDepth = {};
   const assignedByDepth = {};

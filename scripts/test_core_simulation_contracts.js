@@ -519,7 +519,7 @@ test('solid base: gather claims spread trips over nodes, raids strike with the b
   assert(full.deaths >= 1, 'a raid at full strength still kills');
 });
 
-test('advance path: readiness judged where the party fights, delvers shared by the open depths, rare-mineral shifts (Q2)', (config) => {
+test('advance path: readiness judged where the party fights, delvers shared by the open depths, rare-mineral shifts (Q2), crews at the frontier, no elders on expeditions, advance-first upgrades (Q3)', (config) => {
   const { V2_SETS, applySets } = require('./v2_profile');
   const local = applySets(clone(config), V2_SETS);
   const ruins = require('../src/simulation/ruins');
@@ -546,10 +546,22 @@ test('advance path: readiness judged where the party fights, delvers shared by t
   const deep = { tick: 0, dwarves, structures: [], stockpile: {},
     underrealm: { enabled: true, maxUnlockedDepth: 2, discovery: { enabled: true, found: true },
       crew: { enabled: true, maxUnderrealmRatio: 0.6, depthWeightGrowth: 0.18, roles: {} }, combat: {} } };
-  updateCrewAssignments(deep, local, null);
+  const spread = structuredClone(local);
+  spread.underrealm.crew.placement = 'spread';
+  updateCrewAssignments(deep, spread, null);
   const byDepth = deep.underrealm.crew.assignedByDepth;
-  assert(Number(byDepth['1'] || 0) > 0 && Number(byDepth['2'] || 0) > 0, `both depths staffed: ${JSON.stringify(byDepth)}`);
+  assert(Number(byDepth['1'] || 0) > 0 && Number(byDepth['2'] || 0) > 0, `spread: both depths staffed: ${JSON.stringify(byDepth)}`);
   assert(dwarves.every((d) => !d.underrealmDuty || d.caste === 'delvers'), 'only delvers go below ground');
+  // Q3 frontier placement: the whole crew works the deepest open floor, the cleared depths above stay quiet.
+  const frontier = structuredClone(local);
+  frontier.underrealm.crew.placement = 'frontier';
+  for (const d of dwarves) delete d.underrealmDuty;
+  const front = structuredClone(deep);
+  front.underrealm.crew = { enabled: true, maxUnderrealmRatio: 0.6, depthWeightGrowth: 0.18, roles: {} };
+  updateCrewAssignments(front, frontier, null);
+  const frontByDepth = front.underrealm.crew.assignedByDepth;
+  assert(Number(frontByDepth['2'] || 0) > 0 && !Number(frontByDepth['1'] || 0), `frontier: only depth 2 staffed: ${JSON.stringify(frontByDepth)}`);
+  assert(front.dwarves.every((d) => !d.underrealmDuty || (d.caste === 'delvers' && Number(d.underrealmDuty.depth) === 2)), 'frontier crew: delvers at depth 2');
   // Rare minerals: only mines at a rare-drop level, only while the ruins or artifacts are unfinished.
   const plan = require('../src/simulation/work_plan');
   const minLevel = plan.rareDropMinLevel(local);
@@ -564,6 +576,33 @@ test('advance path: readiness judged where the party fights, delvers shared by t
   const idle = [{ id: 'b1', role: 'builder' }, { id: 'b2', role: 'builder' }];
   J.assignMineJobs(mineState, local, idle, { enabled: false }, false, { minLevel });
   assert(mineState.jobs.length >= 1 && mineState.jobs.every((job) => job.structureId === 'm2'), 'only the rare-drop mine is staffed');
+  // Q3: expedition parties leave the elders home (they died of old age on the long runs).
+  const partyConfig = structuredClone(local);
+  partyConfig.ruins.expedition.excludeElders = true;
+  const adultAge = Number(partyConfig.population.aging.adultAge || 0);
+  const partyState = { tick: 0, dwarves: [
+    { id: 'p1', ageTicks: adultAge + 10, lifeStage: 'adult' }, { id: 'p2', ageTicks: adultAge * 6, lifeStage: 'elder' },
+    { id: 'p3', ageTicks: adultAge + 20, lifeStage: 'adult', job: { type: 'gather' } }], underrealm: {}, ruins: {} };
+  assert.deepEqual(ruins.getIdleAdults(partyState, partyConfig).map((d) => d.id), ['p1'], 'only idle non-elder adults join a party');
+  partyConfig.ruins.expedition.excludeElders = false;
+  assert.deepEqual(ruins.getIdleAdults(partyState, partyConfig).map((d) => d.id).sort(), ['p1', 'p2'], 'the switch off keeps the elders');
+  // Q3: advance-first upgrades: the armory before a higher sawmill, then the lowest level.
+  const upgradeState = { jobs: [], jobCounter: 0, stockpile: Object.fromEntries(['wood', 'stone', 'iron', 'mithril', 'mana_crystal', 'adamantio'].map((r) => [r, 1e4])),
+    structures: [{ id: 's1', type: 'sawmill', x: 1, y: 1, level: 9 }, { id: 'a1', type: 'armory', x: 4, y: 4, level: 1 }, { id: 'b1', type: 'brewery', x: 6, y: 1, level: 3 }] };
+  J.assignStructureUpgradeJob(structuredClone(upgradeState), local, [{ id: 'u0' }], { enabled: false }, false);
+  const listed = structuredClone(upgradeState);
+  J.assignStructureUpgradeJob(listed, local, [{ id: 'u1' }], { enabled: false }, false);
+  assert.equal(listed.jobs[0].structureId, 's1', 'listed order: the first affordable structure in placement order');
+  const advance = structuredClone(upgradeState);
+  J.assignStructureUpgradeJob(advance, local, [{ id: 'u2' }], { enabled: false }, false, { priority: ['armory', 'mithril_forge'] });
+  assert.equal(advance.jobs[0].structureId, 'a1', 'advance order: the armory first');
+  const lowest = structuredClone(upgradeState);
+  J.assignStructureUpgradeJob(lowest, local, [{ id: 'u3' }], { enabled: false }, false, { priority: [] });
+  assert.equal(lowest.jobs[0].structureId, 'a1', 'no priority left: the lowest level first');
+  lowest.structures.find((x) => x.id === 'a1').level = 5;
+  lowest.jobs = [];
+  J.assignStructureUpgradeJob(lowest, local, [{ id: 'u4' }], { enabled: false }, false, { priority: [] });
+  assert.equal(lowest.jobs[0].structureId, 'b1', 'then the brewery at level 3');
 });
 
 test('solid base: every caste answers the levy, scholars only while something is left to learn, wells wait for materials (Q1)', (config) => {
@@ -1355,6 +1394,48 @@ test('health: the investment lever plans latrines and never shrinks the built on
   const low = sanitationDeficit(colony(0), settings);
   assert.equal(sanitationDeficit(colony(1), settings), low, 'raising the lever changed the capacity of standing latrines');
   assert.equal(low, Math.min(2, Math.max(0, 100 / (4 * settings.capacityPerLatrine) - 1)));
+});
+
+test('health: hospitals take the frail first, shorten and isolate their illness, and get built (Q3)', (config) => {
+  const { getHealthSettings, admitPatients, updateHealth } = require('../src/simulation/health');
+  const local = clone(config);
+  local.health.enabled = true;
+  Object.assign(local.health.hospital, { enabled: true, beds: 2, treatedRecovery: 0.5 });
+  const settings = getHealthSettings(local);
+  const sick = (id, stage, until) => ({ id, lifeStage: stage, homeId: 'h1', needs: {}, state: { health: 1 }, sick: { until } });
+  const state = { tick: 100, dwarves: [sick('a', 'adult', 200), sick('b', 'elder', 200), sick('c', 'child', 160), { id: 'd', lifeStage: 'adult', homeId: 'h1', needs: {}, state: { health: 1 } }],
+    structures: [{ id: 'x', type: 'hospital', x: 1, y: 1 }], jobs: [], deathsByCause: {} };
+  admitPatients(state, settings, 100);
+  const treated = state.dwarves.filter((d) => d.sick && d.sick.treated).map((d) => d.id).sort();
+  assert.deepEqual(treated, ['b', 'c'], 'the two beds go to the frail');
+  assert.equal(state.dwarves.find((d) => d.id === 'b').sick.until, 150, 'the remaining illness halves');
+  assert.equal(state.dwarves.find((d) => d.id === 'a').sick.treated, undefined, 'no bed left for the adult');
+  // Lost beds and patients who leave the village give their beds back.
+  state.dwarves.find((d) => d.id === 'c').expedition = { id: 'e1' };
+  admitPatients(state, settings, 101);
+  assert(!state.dwarves.find((d) => d.id === 'c').sick.treated, 'a patient sent away leaves the bed');
+  assert(state.dwarves.find((d) => d.id === 'a').sick.treated, 'the freed bed goes to the next patient');
+  state.structures = [];
+  admitPatients(state, settings, 102);
+  assert.equal(state.dwarves.filter((d) => d.sick && d.sick.treated).length, 0, 'no hospital, no patients');
+  // Isolation: with only treated patients at home, a healthy housemate cannot catch it even at full home spread.
+  local.health.outbreak.homeSpread = 1;
+  local.health.outbreak.mortalityPerInterval = 0;
+  const ward = { tick: 110, season: { name: 'spring' }, dwarves: [sick('p', 'elder', 400), { id: 'q', lifeStage: 'adult', homeId: 'h1', needs: {}, state: { health: 1 } }],
+    structures: [{ id: 'x', type: 'hospital', x: 1, y: 1 }], jobs: [], deathsByCause: {}, health: { season: 'spring', outbreak: null, planned: [], stats: { outbreaks: 0, infected: 0, deaths: 0, recovered: 0, built: 0 } } };
+  seeded(7, () => updateHealth(ward, local, runtime));
+  assert(ward.dwarves[0].sick.treated, 'the patient takes the bed');
+  assert(!ward.dwarves[1].sick, 'the housemate stays healthy');
+  // A colony with the hospital on builds one.
+  const build = clone(config);
+  build.health.enabled = true;
+  Object.assign(build.health.hospital, { enabled: true, minPopulation: 5, perHospital: 10, buildCost: {} });
+  const grown = seeded(2121, () => {
+    const colony = createInitialState(build, runtime);
+    for (let tick = 0; tick < 3000; tick += 1) stepState(colony, build, runtime, null, { suppressEndgameReset: true });
+    return colony;
+  });
+  assert(grown.structures.some((s) => s.type === 'hospital'), 'a hospital is built');
 });
 
 test('demography: stage-weighted need, slower apprentices and elders, births from land capacity (G1 V8)', (config) => {

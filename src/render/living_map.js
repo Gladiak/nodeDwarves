@@ -72,7 +72,7 @@ function livingLegendEntries(config) {
     [s.field_idle, 'field idle', 'field_idle'], [s.field_resting, 'field fallow', 'field_resting'],
     [s.canal, 'canal', 'canal'], [s.farm, 'farm', 'farm'], [s.livestock, 'livestock', 'livestock'],
     [s.lodge, 'hunting lodge', 'lodge'], [s.granary, 'granary', 'granary'], [s.latrine, 'latrine', 'latrine'],
-    [s.outpost, 'outpost hall', 'outpost'], [s.forest_cleared, 'cleared forest', 'forest_cleared'],
+    [s.hospital, 'hospital', 'hospital'], [s.outpost, 'outpost hall', 'outpost'], [s.forest_cleared, 'cleared forest', 'forest_cleared'],
   ];
   return entries.filter(([symbol]) => symbol);
 }

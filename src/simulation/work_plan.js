@@ -52,6 +52,9 @@ function getWorkPlanSettings(config) {
     guardsGather: raw.guardsGather !== false,
     // Q2: spare builders work mines that are deep enough for rare drops while the advance still needs them.
     rareMinerals: !(raw.rareMinerals && raw.rareMinerals.enabled === false),
+    upgradeOrder: String(raw.upgradeOrder || 'listed'),
+    advanceStructures: Array.isArray(raw.advanceStructures) ? raw.advanceStructures.map(String) : ['armory', 'mithril_forge'],
+    climbStructures: Array.isArray(raw.climbStructures) ? raw.climbStructures.map(String) : [],
     // v2 construction builders still take under the levy (wells, latrines: the works that end it, E82).
     levyWorks: new Set(Array.isArray(raw.levyWorks) ? raw.levyWorks.map(String) : ['water', 'sanitation']),
   };
@@ -261,7 +264,13 @@ function planWork(state, config, runtime, action) {
       const noRoles = { enabled: false };
       if (builders.length) J.assignToolUpgradeJob(state, config, builders, noRoles, false);
       builders = builders.filter((dwarf) => !dwarf.job);
-      if (builders.length) J.assignStructureUpgradeJob(state, config, builders, noRoles, false);
+      // Q3 `upgradeOrder` "advance": while the ruins or artifacts are unfinished, `advanceStructures` first (one mine
+      // of `climbStructures` climbing to the rare-drop levels), then the lowest-level structure; otherwise and with
+      // "listed" the placement order.
+      const upgradeOptions = settings.upgradeOrder === 'advance' && advanceNeedsRareMinerals(state, config)
+        ? { priority: settings.advanceStructures, climb: settings.climbStructures }
+        : {};
+      if (builders.length) J.assignStructureUpgradeJob(state, config, builders, noRoles, false, upgradeOptions);
       builders = builders.filter((dwarf) => !dwarf.job);
       if (builders.length) J.assignArmoryJobs(state, config, builders, noRoles, false);
       builders = builders.filter((dwarf) => !dwarf.job);

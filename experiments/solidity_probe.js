@@ -171,7 +171,7 @@ function createTracker(config, profile, stopAtCycle) {
       const need = ledger.needPerTick || {};
       cur.n += 1;
       cur.pop += dwarves.length;
-      pops.push([tick, dwarves.length]);
+      pops.push([tick, dwarves.length, cycle]);
       let able = 0;
       let busy = 0;
       for (const dwarf of dwarves) {
@@ -229,19 +229,23 @@ function judgeGame(tracker, episode) {
   let inDrop = false;
   const window = Math.round(yearTicks / SAMPLE);
   for (let i = 0; i < pops.length; i += 1) {
-    const [tick, pop] = pops[i];
+    const [tick, pop, cycleOf] = pops[i];
     if (tick <= SETTLED_FROM_TICK) continue;
+    // A new Age starts again from a founding colony: a drop is judged within one Age only.
     let high = 0;
-    for (let j = Math.max(0, i - window); j < i; j += 1) high = Math.max(high, pops[j][1]);
+    for (let j = Math.max(0, i - window); j < i; j += 1) if (pops[j][2] === cycleOf) high = Math.max(high, pops[j][1]);
     const dropping = high > 0 && pop < THRESHOLDS.dropShare * high;
     if (dropping && !inDrop) drops += 1;
     inDrop = dropping;
   }
-  const yearMeans = years.filter((list) => list.length === perYear).map((list) => mean(list.map((s) => (s.n ? s.pop / s.n : 0))));
+  const fullYears = years.filter((list) => list.length === perYear);
+  const yearMeans = fullYears.map((list) => mean(list.map((s) => (s.n ? s.pop / s.n : 0))));
   const changes = [];
   const halfYear = Math.floor(ticks / 2 / yearTicks);
   for (let y = Math.max(1, halfYear); y < yearMeans.length; y += 1) {
-    if (yearMeans[y - 1] > 0) changes.push(Math.abs(yearMeans[y] - yearMeans[y - 1]) / yearMeans[y - 1]);
+    // Year pairs across an Age end compare two different colonies and are left out.
+    const ages = new Set([...fullYears[y - 1], ...fullYears[y]].map((s) => s.cycle));
+    if (yearMeans[y - 1] > 0 && ages.size === 1) changes.push(Math.abs(yearMeans[y] - yearMeans[y - 1]) / yearMeans[y - 1]);
   }
   const variation = mean(changes);
   const extinct = Boolean(episode.extinctionTick);

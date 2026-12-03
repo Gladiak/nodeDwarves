@@ -9,7 +9,12 @@
 // and survivors stay immune for `immunityTicks`. Latrines are planned from the health-investment lever
 // (`health.sanitation.investment`: planned dwarves per latrine between `perLatrineLow` and `perLatrineHigh`);
 // a built latrine always serves `capacityPerLatrine` dwarves, so raising the lever adds latrines and never
-// shrinks the ones standing (E82). Draws come from the health stream.
+// shrinks the ones standing (E82). Close contacts at home are capped at `outbreak.homeContacts` sick housemates
+// (Q3: in a forty-bed hall every resident caught it at once and the outbreak never ended). With
+// `health.hospital.enabled` (Q3, the user's idea) a hospital is planned for every `perHospital` dwarves and built
+// as a task; each has `beds`: the frail sick first, a patient keeps the bed until recovered, recovers in
+// `treatedRecovery` of the remaining time, dies at `treatedMortality` of the usual rate and infects nobody.
+// Draws come from the health stream.
 
 const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
@@ -23,6 +28,7 @@ function getHealthSettings(config) {
   const raw = (config && config.health) || {};
   const outbreak = raw.outbreak || {};
   const sanitation = raw.sanitation || {};
+  const hospital = raw.hospital || {};
   return {
     enabled: raw.enabled === true,
     interval: Math.max(1, Math.floor(num(raw.intervalTicks, 10))),
@@ -33,6 +39,8 @@ function getHealthSettings(config) {
     minPopulation: Math.max(0, num(outbreak.minPopulation, 30)),
     seedShare: Math.min(1, Math.max(0, num(outbreak.seedShare, 0.03))),
     homeSpread: Math.min(1, Math.max(0, num(outbreak.homeSpread, 0.15))),
+    // Q3: close contacts per home; null keeps every sick housemate a contact (a forty-bed hall then fell ill at once).
+    homeContacts: outbreak.homeContacts === null || outbreak.homeContacts === undefined ? Infinity : Math.max(0, num(outbreak.homeContacts, Infinity)),
     colonySpread: Math.max(0, num(outbreak.colonySpread, 0.04)),
     sickTicks: Math.max(1, num(outbreak.sickTicks, 100)),
     mortality: Math.min(1, Math.max(0, num(outbreak.mortalityPerInterval, 0.008))),
@@ -47,6 +55,17 @@ function getHealthSettings(config) {
     siteRadius: Math.max(2, num(sanitation.siteRadius, 12)),
     marshRadius: Math.max(0, Math.floor(num(outbreak.marsh && outbreak.marsh.radius, 0))),
     marshFactor: Math.max(0, num(outbreak.marsh && outbreak.marsh.factor, 0)),
+    hospital: {
+      enabled: hospital.enabled === true,
+      beds: Math.max(0, Math.floor(num(hospital.beds, 8))),
+      perHospital: Math.max(1, num(hospital.perHospital, 80)),
+      minPopulation: Math.max(0, num(hospital.minPopulation, 40)),
+      treatedMortality: Math.min(1, Math.max(0, num(hospital.treatedMortality, 0.35))),
+      treatedRecovery: Math.min(1, Math.max(0.05, num(hospital.treatedRecovery, 0.6))),
+      buildCost: hospital.buildCost || { wood: 20, stone: 16 },
+      buildTicks: Math.max(1, num(hospital.buildTicks, 120)),
+      siteRadius: Math.max(2, num(hospital.siteRadius, 10)),
+    },
   };
 }
 
@@ -89,6 +108,10 @@ function marshExposure(state, settings) {
 
 function latrines(state) {
   return (state.structures || []).filter((structure) => structure && structure.type === 'latrine');
+}
+
+function hospitals(state) {
+  return (state.structures || []).filter((structure) => structure && structure.type === 'hospital');
 }
 
 function ensureHealthState(state) {
@@ -166,10 +189,12 @@ function updateHealth(state, config, runtime) {
   }
   if (tick % settings.interval !== 0) return;
   const winterCold = season === 'winter';
+  admitPatients(state, settings, tick);
   let sick = 0;
   const sickByHome = new Map();
   for (const dwarf of state.dwarves) {
-    if (dwarf.sick) {
+    // A patient in a hospital bed is kept apart: no housemate or colony contact.
+    if (dwarf.sick && !dwarf.sick.treated) {
       sick += 1;
       if (dwarf.homeId) sickByHome.set(dwarf.homeId, num(sickByHome.get(dwarf.homeId)) + 1);
     }
@@ -186,7 +211,8 @@ function updateHealth(state, config, runtime) {
       : current + settings.recovery;
     if (dwarf.state) dwarf.state.health = Math.min(1, Math.max(0, next));
     if (dwarf.sick) {
-      if (Math.random() < settings.mortality * (isFrail(dwarf) ? settings.frailtyFactor : 1) * getTechniqueFactor(state, config, 'herbal_healing')) {
+      const care = dwarf.sick.treated ? settings.hospital.treatedMortality : 1;
+      if (Math.random() < settings.mortality * care * (isFrail(dwarf) ? settings.frailtyFactor : 1) * getTechniqueFactor(state, config, 'herbal_healing')) {
         killByDisease(state, dwarf, record);
         continue;
       }
@@ -199,33 +225,83 @@ function updateHealth(state, config, runtime) {
       continue;
     }
     if (sick === 0) continue;
-    const housemates = dwarf.homeId ? num(sickByHome.get(dwarf.homeId)) : 0;
+    const housemates = dwarf.homeId ? Math.min(settings.homeContacts, num(sickByHome.get(dwarf.homeId))) : 0;
     const chance = 1 - (1 - settings.homeSpread) ** housemates * (1 - colonyPressure);
     if (Math.random() < chance) infect(state, dwarf, settings, record);
   }
-  if (sick === 0) record.outbreak = null;
+  if (sick === 0 && !state.dwarves.some((dwarf) => dwarf.sick)) record.outbreak = null;
   // Latrine planning from the investment lever.
   if (tick % (settings.interval * 10) === 0) {
     record.planned = record.planned.filter((site) => isBuildableCell(state, runtime, site.x, site.y));
     const wanted = Math.ceil(state.dwarves.length / perLatrine(state, settings));
     if (record.planned.length === 0 && latrines(state).length < wanted) {
-      const center = getVillageCenter(state, runtime) || { x: 0, y: 0 };
-      let best = null;
-      let bestDistance = Infinity;
-      const r = Math.floor(settings.siteRadius);
-      for (let y = center.y - r; y <= center.y + r; y += 1) {
-        for (let x = center.x - r; x <= center.x + r; x += 1) {
-          const distance = Math.abs(x - center.x) + Math.abs(y - center.y);
-          if (distance > r || distance < 3 || distance >= bestDistance) continue;
-          const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
-          if (!type || type === 'fertile') continue;
-          if (!isBuildableCell(state, runtime, x, y)) continue;
-          best = { x, y };
-          bestDistance = distance;
-        }
-      }
+      const best = findSite(state, runtime, record, settings.siteRadius);
       if (best) record.planned.push(best);
     }
+    planHospital(state, runtime, settings, record);
+  }
+}
+
+// Nearest buildable non-fertile cell 3 to `radius` steps from the village centre, apart from planned sites.
+function findSite(state, runtime, record, radius) {
+  const center = getVillageCenter(state, runtime) || { x: 0, y: 0 };
+  const taken = new Set([...record.planned, ...(record.hospitalPlanned || [])].map((site) => `${site.x},${site.y}`));
+  let best = null;
+  let bestDistance = Infinity;
+  const r = Math.floor(radius);
+  for (let y = center.y - r; y <= center.y + r; y += 1) {
+    for (let x = center.x - r; x <= center.x + r; x += 1) {
+      const distance = Math.abs(x - center.x) + Math.abs(y - center.y);
+      if (distance > r || distance < 3 || distance >= bestDistance) continue;
+      if (taken.has(`${x},${y}`)) continue;
+      const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
+      if (!type || type === 'fertile') continue;
+      if (!isBuildableCell(state, runtime, x, y)) continue;
+      best = { x, y };
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+// Hospitals (Q3, the user's idea): one per `perHospital` dwarves once the colony has `minPopulation`.
+// A site no longer needed (the colony shrank, the switch went off) is dropped. The planned list exists only once a
+// hospital was planned, so a colony with hospitals off keeps its old state shape.
+function planHospital(state, runtime, settings, record) {
+  const care = settings.hospital;
+  const needed = care.enabled && state.dwarves.length >= care.minPopulation
+    && hospitals(state).length < Math.ceil(state.dwarves.length / care.perHospital);
+  if (!needed) {
+    if (record.hospitalPlanned) record.hospitalPlanned = [];
+    return;
+  }
+  record.hospitalPlanned = (record.hospitalPlanned || []).filter((site) => isBuildableCell(state, runtime, site.x, site.y));
+  if (record.hospitalPlanned.length > 0) return;
+  const best = findSite(state, runtime, record, care.siteRadius);
+  if (best) record.hospitalPlanned.push(best);
+}
+
+// Fill the hospital beds: patients keep their bed until they recover; free beds go to the frail first, then in
+// dwarf order. A patient's remaining illness shortens by `treatedRecovery`.
+function admitPatients(state, settings, tick) {
+  const care = settings.hospital;
+  const away = (dwarf) => dwarf.expedition || (dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false);
+  const beds = care.enabled ? hospitals(state).length * care.beds : 0;
+  // Discharge patients who left the village, then any beyond the beds still standing (a hospital lost or the switch off).
+  const patients = state.dwarves.filter((dwarf) => dwarf.sick && dwarf.sick.treated);
+  let used = 0;
+  for (const dwarf of patients.sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+    if (away(dwarf) || used >= beds) delete dwarf.sick.treated;
+    else used += 1;
+  }
+  if (used >= beds) return;
+  const waiting = state.dwarves.filter((dwarf) => dwarf.sick && !dwarf.sick.treated && !away(dwarf))
+    .sort((a, b) => (Number(isFrail(b)) - Number(isFrail(a))) || String(a.id).localeCompare(String(b.id)));
+  for (const dwarf of waiting) {
+    if (used >= beds) break;
+    dwarf.sick.treated = true;
+    dwarf.sick.until = tick + Math.ceil(Math.max(0, num(dwarf.sick.until) - tick) * care.treatedRecovery);
+    used += 1;
   }
 }
 
@@ -260,4 +336,38 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getHealthSettings, updateHealth, latrines, sanitationDeficit };
+registerTaskProvider({
+  name: 'hospital',
+  demand(state, config) {
+    const settings = getHealthSettings(config);
+    if (!settings.enabled || !settings.hospital.enabled) return [];
+    const cost = settings.hospital.buildCost;
+    if (Object.keys(cost).length && !hasInputs(state.stockpile, cost)) return [];
+    return (ensureHealthState(state).hospitalPlanned || []).map((site) => ({ key: `hospital:${site.x},${site.y}`, target: site,
+      workTicks: settings.hospital.buildTicks, priority: 1, data: { site } }));
+  },
+  resolve(state, config, job) {
+    const { site } = job.data;
+    return (ensureHealthState(state).hospitalPlanned || []).some((entry) => entry.x === site.x && entry.y === site.y) ? site : null;
+  },
+  complete(state, config, job) {
+    const settings = getHealthSettings(config);
+    const record = ensureHealthState(state);
+    const { site } = job.data;
+    const unplan = () => { record.hospitalPlanned = (record.hospitalPlanned || []).filter((entry) => entry.x !== site.x || entry.y !== site.y); };
+    if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) {
+      unplan();
+      return;
+    }
+    const cost = settings.hospital.buildCost;
+    if (Object.keys(cost).length) {
+      if (!hasInputs(state.stockpile, cost)) return;
+      consumeInputs(state.stockpile, cost);
+    }
+    unplan();
+    state.structures.push(createStructure(state, config, 'hospital', site.x, site.y));
+    record.stats.hospitals = num(record.stats.hospitals) + 1;
+  },
+});
+
+module.exports = { getHealthSettings, updateHealth, latrines, hospitals, sanitationDeficit, admitPatients };
