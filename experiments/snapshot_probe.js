@@ -14,7 +14,7 @@ only a solid batch is then validated with full games (experiments/solidity_probe
 
 Usage:
   node experiments/snapshot_probe.js build --out <dir> [--at 10000,14000] [--games 48] [--seed-base 2800001] [--workers 8]
-  node experiments/snapshot_probe.js run --bank <dir> --from 14000 --ticks 4000 [--set path=value ...] [--set state.path=value ...] [--sets-file <json>] [--workers 8] --out <file>
+  node experiments/snapshot_probe.js run --bank <dir> --from 14000 --ticks 4000 [--set path=value ...] [--set state.path=value ...] [--sets-file <json>] [--profile '{"guards":{"u":1}}'] [--workers 8] --out <file>
   node experiments/snapshot_probe.js compare <a.json> <b.json>
   node experiments/snapshot_probe.js summary <run.json> [...]
 
@@ -114,7 +114,15 @@ function runWorker() {
   // hungry or thirsty dwarves (the solidity probe's distress threshold).
   const { canWork } = require(path.join(ROOT, 'src', 'simulation', 'jobs'));
   const work = { n: 0, pop: 0, able: 0, busy: 0, distress: 0, yearTicks: null };
+  // `--profile '{"guards":{"u":1}}'`: lever heads held at u (0 low, 1 high) over the council's choice, as in solidity_probe.
+  const profile = options.profile || {};
+  const forced = {};
+  for (const [name, entry] of Object.entries(profile)) forced[name] = Number(entry.u);
   const episode = probe.runEpisode(task, options, {
+    action(state, config, tick, action) {
+      if (!Object.keys(forced).length) return action;
+      return { ...(action || {}), levers: { ...((action && action.levers) || {}), ...forced } };
+    },
     after(state, config) {
       if (cycleCount(state) <= task.start.cycles && Number(state.tick || 0) % WORK_SAMPLE === 0) {
         work.n += 1;
@@ -200,7 +208,7 @@ async function run(options) {
   if (manifest.configDigest !== sourceDigest()) console.log('[snapshot] note: config.json changed since the bank was built; snapshots keep their own config');
   const config = loadConfig();
   const base = setDOptions(config, options, options.ticks);
-  const popts = { ...base, set: options.set };
+  const popts = { ...base, set: options.set, ...(options.profile ? { profile: JSON.parse(options.profile) } : {}) };
   const entries = manifest.entries.filter((e) => e.tick === options.from);
   if (!entries.length) throw new Error(`no snapshot at tick ${options.from} in ${options.bank}`);
   const jobs = entries.map((e) => ({ mode: 'run', options: popts,
@@ -282,7 +290,7 @@ function compare(files) {
   const byFile = new Map(a.results.map((r) => [r.file, r]));
   const pairs = b.results.filter((r) => byFile.has(r.file)).map((r) => [byFile.get(r.file), r]);
   console.log(`${path.basename(files[0])} -> ${path.basename(files[1])}: ${pairs.length} paired snapshots, ${b.options.ticks} ticks from t${b.options.from}; `
-    + `variant ${(b.options.set || []).join(' ') || '(none)'} vs ${(a.options.set || []).join(' ') || '(none)'}`);
+    + `variant ${(b.options.set || []).join(' ') || '(none)'}${b.options.profile ? ` profile ${b.options.profile}` : ''} vs ${(a.options.set || []).join(' ') || '(none)'}${a.options.profile ? ` profile ${a.options.profile}` : ''}`);
   for (const [name, list] of [['all', pairs], ['standard', pairs.filter(([, r]) => r.scenario === 'standard')], ['hard', pairs.filter(([, r]) => r.scenario !== 'standard')]]) {
     if (!list.length) continue;
     console.log(`\n[${name}, ${list.length}]`);

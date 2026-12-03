@@ -1926,6 +1926,50 @@ test('X3 readiness cap: no expedition threshold asks for more than the gear the 
   assert(Math.abs(open.recommendedScore - open.score) < 1e-9, 'the threshold is the reachable score');
 });
 
+test('I1 escorts: guard-caste guards join the frontier crew on top of the delvers, never below the surface reserve', () => {
+  const { updateCrewAssignments } = require('../src/simulation/underrealm');
+  const build = (enabled, setup = () => {}) => {
+    const cfg = require('../src/config').loadConfig();
+    cfg.underrealm.crew.escort = { ...cfg.underrealm.crew.escort, enabled };
+    const state = seeded(101, () => createInitialState(cfg, runtime));
+    const template = state.dwarves[0];
+    state.dwarves = [];
+    for (let index = 0; index < 64; index += 1) {
+      const caste = index < 24 ? 'delvers' : index < 54 ? 'guards' : 'providers';
+      state.dwarves.push({ ...clone(template), id: `d${index}`, caste, job: null, sick: false, expedition: null,
+        ageTicks: Number(cfg.population.aging.adultAge || 0) + 100, lifeStage: 'adult' });
+    }
+    state.underrealm.discovery = { ...(state.underrealm.discovery || {}), found: true };
+    state.underrealm.maxUnlockedDepth = 9;
+    state.production = { sufficiency: { food: 2 }, needPerTick: { food: 0, water: 0 } };
+    setup(state, cfg);
+    updateCrewAssignments(state, cfg, null);
+    const crew = state.underrealm.crew;
+    const escorts = state.dwarves.filter((d) => d.caste === 'guards' && d.underrealmDuty && d.underrealmDuty.active);
+    return { cfg, crew, escorts, state };
+  };
+  const off = build(false);
+  const on = build(true);
+  const depth = String(on.state.underrealm.maxUnlockedDepth);
+  assert.equal(off.escorts.length, 0, 'no guard-caste dwarf goes down without escorts');
+  assert(on.escorts.length > 0, 'escorts go down with the crew');
+  assert.equal(on.crew.rolesByDepth[depth].miner, off.crew.rolesByDepth[depth].miner, 'no miner is replaced');
+  assert.equal(on.crew.rolesByDepth[depth].guard, off.crew.rolesByDepth[depth].guard + on.escorts.length, 'escorts count as guards');
+  const hostiles = on.cfg.underrealm.hostiles;
+  const layer = (on.state.underrealm.layers || []).find((entry) => Number(entry.depth) === Number(depth));
+  const strength = (hostiles.strength_base + hostiles.strength_per_depth * (Number(depth) - 1)) * Math.max(1, Number(layer && layer.difficultyMultiplier || 1));
+  const wanted = Math.ceil((1 - on.cfg.underrealm.crew.escort.residual_strength / strength) / hostiles.guard_mitigation_per_guard - 1e-9);
+  assert.equal(on.crew.rolesByDepth[depth].guard, Math.max(Math.min(wanted, Math.ceil(0.9 / hostiles.guard_mitigation_per_guard - 1e-9)), off.crew.rolesByDepth[depth].guard), 'mitigation brought to the level the floor asks for');
+  const surface = 30 - on.escorts.length;
+  assert(surface >= on.cfg.raids.castes.defenseAdults + on.cfg.ruins.expedition.partySizeMax, 'surface defense and one ruins party stay up');
+  // Few guards: the surface reserve wins.
+  const few = build(true, (state) => { state.dwarves.filter((d) => d.caste === 'guards').slice(12).forEach((d) => { d.caste = 'providers'; }); });
+  assert.equal(few.escorts.length, 0, 'with 12 guards none leaves the surface reserve');
+  // A surface raid or the food levy keeps every guard up.
+  assert.equal(build(true, (state) => { state.raid = { active: true }; }).escorts.length, 0, 'no escort during a surface raid');
+  assert.equal(build(true, (state) => { state.production = { sufficiency: { food: 0.1 }, needPerTick: { food: 1, water: 1 } }; }).escorts.length, 0, 'no escort under the food levy');
+});
+
 test('v2 alignment: real rivers, provisions in store, births capped by real supply, finite deep veins (G1 E70)', (config) => {
   const { V2_SETS, applySets } = require('./v2_profile');
   const local = applySets(clone(config), V2_SETS);

@@ -57,12 +57,13 @@ function median(values) {
 }
 // Gap of a value from a band [min, max]: 0 inside, else the distance relative to the edge it missed.
 // A value that cannot be measured (null, NaN) has no gap and never passes; Infinity (not within the horizon) misses an
-// upper bound by a gap of 1.
+// upper bound by a gap of 1. An edge of 0 (no extinction, no drop) gives the plain distance.
 function bandGap(value, min, max) {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
   if (value === Infinity) return max !== null ? 1 : 0;
-  if (min !== null && value < min) return (min - value) / Math.max(1e-9, Math.abs(min));
-  if (max !== null && value > max) return (value - max) / Math.max(1e-9, Math.abs(max));
+  const scale = (edge) => (Math.abs(edge) > 0 ? Math.abs(edge) : 1);
+  if (min !== null && value < min) return (min - value) / scale(min);
+  if (max !== null && value > max) return (value - max) / scale(max);
   return 0;
 }
 const tierOf = (result) => (result.scenario === 'standard' ? 'standard' : 'hard');

@@ -4178,7 +4178,8 @@
     "climbStructures": ["mine"],
     "guardsGather": true,
     "helpProviders": false,
-    "parallelUpgrades": false
+    "parallelUpgrades": false,
+    "advanceFirst": false
   },
   "castes": {
     "enabled": true,
@@ -4794,6 +4795,12 @@
         "miner_ratio": 0.12,
         "hauler_ratio": 0.08,
         "guard_ratio": 0.1
+      },
+      "escort": {
+        "enabled": false,
+        "residual_strength": 0.1,
+        "max_guard_share": 0.6,
+        "surface_guards": null
       }
     }
   },

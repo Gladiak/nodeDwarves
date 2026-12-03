@@ -54,6 +54,9 @@ function getWorkPlanSettings(config) {
     // W2: outside the levy, spare hands of every caste take the provider tasks the providers left open.
     helpProviders: raw.helpProviders === true,
     parallelUpgrades: raw.parallelUpgrades === true,
+    // X3 idle study: spare builders forge the armory's gear and mine the rare minerals of the advance before they
+    // start upgrades (with parallel upgrades the later steps found no builder left).
+    advanceFirst: raw.advanceFirst === true,
     // Q2: spare builders work mines that are deep enough for rare drops while the advance still needs them.
     rareMinerals: !(raw.rareMinerals && raw.rareMinerals.enabled === false),
     upgradeOrder: String(raw.upgradeOrder || 'listed'),
@@ -266,6 +269,15 @@ function planWork(state, config, runtime, action) {
         commitBuild(create(state, config, runtime, reserved), builders);
       }
       const noRoles = { enabled: false };
+      const advanceWork = () => {
+        if (builders.length) J.assignArmoryJobs(state, config, builders, noRoles, false);
+        builders = builders.filter((dwarf) => !dwarf.job);
+        if (builders.length && settings.rareMinerals && advanceNeedsRareMinerals(state, config)) {
+          J.assignMineJobs(state, config, builders, noRoles, false, { minLevel: rareDropMinLevel(config) });
+        }
+        builders = builders.filter((dwarf) => !dwarf.job);
+      };
+      if (settings.advanceFirst) advanceWork();
       if (builders.length) J.assignToolUpgradeJob(state, config, builders, noRoles, false);
       builders = builders.filter((dwarf) => !dwarf.job);
       // Q3 `upgradeOrder` "advance": while the ruins or artifacts are unfinished, `advanceStructures` first (one mine
@@ -276,16 +288,15 @@ function planWork(state, config, runtime, action) {
         : {};
       // X2 (S5) `parallelUpgrades`: spare builders keep starting upgrades while materials last.
       if (settings.parallelUpgrades) {
-        while (builders.length && J.assignStructureUpgradeJob(state, config, builders, noRoles, false, { ...upgradeOptions, parallel: true })) {
+        // X3 (`advanceFirst`): each further upgrade only while wood and stone stay at `materialRatio` of target, so the
+        // upgrades never take what houses, fields and wells will need.
+        const more = () => !settings.advanceFirst || materialsSpare(state, config, settings);
+        while (builders.length && more() && J.assignStructureUpgradeJob(state, config, builders, noRoles, false, { ...upgradeOptions, parallel: true })) {
           builders = builders.filter((dwarf) => !dwarf.job);
         }
       } else if (builders.length) J.assignStructureUpgradeJob(state, config, builders, noRoles, false, upgradeOptions);
       builders = builders.filter((dwarf) => !dwarf.job);
-      if (builders.length) J.assignArmoryJobs(state, config, builders, noRoles, false);
-      builders = builders.filter((dwarf) => !dwarf.job);
-      if (builders.length && settings.rareMinerals && advanceNeedsRareMinerals(state, config)) {
-        J.assignMineJobs(state, config, builders, noRoles, false, { minLevel: rareDropMinLevel(config) });
-      }
+      if (!settings.advanceFirst) advanceWork();
     }
   }
   // W2: harvests, sowing and the other provider tasks are everyone's work once the providers are all busy (outside
