@@ -228,8 +228,8 @@ or `kill <pid>` (the running training stops too) and run it again with the same 
 practices, is [TRAINING.md](TRAINING.md). Worker counts adapt to the chip by themselves 🖥️ (Apple M4 and M4 Pro
 measured).
 
-🧭 Where the simulation and the AI stand, what was measured and the step plan to improve both live in
-[STRATEGY.md](STRATEGY.md), together with the measurement tools in `experiments/`.
+🧭 The game specification, what was measured (idle hands, avoidable deaths) and the open steps live in
+[EVIDENCE.md](EVIDENCE.md), together with the measurement tools in `experiments/`.
 
 ## Checks & Benchmarks ⚖️
 
@@ -238,7 +238,7 @@ npm test                                   # every contract suite (or node scrip
 npm run bench:candidate -- --set path=value
 npm run bench:diff                         # refreshes the cached baseline when the profile changed
 npm run debug:clean
-node scripts/audit_config.js --trace <trace.jsonl>   # config audit (see STRATEGY.md, step R)
+node scripts/audit_config.js --trace <trace.jsonl>   # config audit (CORE_KEYS / FROZEN_KEYS)
 ```
 
 Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs resumed worlds) and
@@ -247,7 +247,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 
 ## Documentation 📚
 
-- [STRATEGY.md](STRATEGY.md): state of the art, evidence, measurement protocol and step plan.
+- [EVIDENCE.md](EVIDENCE.md): game specification, evidence, measurement protocol and open steps.
 - [TRAINING.md](TRAINING.md): how to train the AI: routine, commands, reading the console, theory.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
@@ -266,7 +266,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: tests, training recipe, scorecard, benchmarks, validation, map export and cleanup tools.
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
-- `experiments/`: measurement tools for STRATEGY.md 🧪 (outputs in git-ignored `experiments/runs/`).
+- `experiments/`: measurement tools for EVIDENCE.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate
   registry `registry.jsonl` and the git-ignored archive of previous champions `history/`.
 - `benchmark_cache/`: shared deterministic benchmark baseline.
@@ -278,7 +278,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 ## Contributing 🤝
 
 PRs are welcome for simulation design, AI quality, and terminal UX.
-Start with `AGENTS.md` for standards and `STRATEGY.md` for the current plan and how to measure a change.
+Start with `AGENTS.md` for standards and `EVIDENCE.md` for the current plan and how to measure a change.
 
 ## License 📄
 

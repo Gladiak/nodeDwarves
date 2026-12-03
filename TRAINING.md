@@ -2,7 +2,7 @@
 
 How the colony AI learns, how to run training on your own Mac, how to read what the console says, and the
 routine that gets the most out of the hours you have. Numbers, measurements and the decision history
-live in [STRATEGY.md](STRATEGY.md); the game itself is described in [README.md](README.md).
+live in [EVIDENCE.md](EVIDENCE.md) (the history up to 2026-12-03 in the archived `STRATEGY.md`, commit 350f27d); the game itself is described in [README.md](README.md).
 
 Contents:
 
@@ -103,7 +103,7 @@ The cycles follow the order `continue, focus, continue, focus, fresh` within one
    not luck, and more training of the same kind will not fix it.
 3. **Daytime short slots (2-3 h):** `npm run ai:train -- --hours 3` for one more cycle.
 4. **After four nights without progress** the loop stops by itself (`patience`). This is the moment for
-   a change (reward, recipe, observation), measured as `STRATEGY.md` describes, not for more of the same.
+   a change (reward, recipe, observation), measured as `EVIDENCE.md` describes, not for more of the same.
 5. **Weekly:** `npm run debug:clean`; `npm run ai:preflight` (full) after any code or dependency change.
 
 ### Resuming
@@ -225,7 +225,7 @@ A training run stopped by a guardrail is orange too:
 
 A stopped run counts as a cycle without progress; the loop goes on with the next cycle. Repeated stops of
 the same rule mean a bug or a recipe that is too aggressive: run `npm run ai:preflight` and check
-`STRATEGY.md` before training again.
+`EVIDENCE.md` before training again.
 
 ### The end
 
@@ -267,7 +267,7 @@ The rule (`ai.training.recipe.autoWorkers`): usable cores = performance cores + 
 cores (`efficiencyShare` 0.5); training uses one less (`trainingReserve` 1, for the PPO update),
 evaluation all of them (`evaluationReserve` 0); at most (memory - 4 GB) / 1 GB workers and at most 16.
 
-Measured on an M4 Pro 12-core (STRATEGY.md E85): 48 training episodes of 8,000 ticks took 242 s with 6
+Measured on an M4 Pro 12-core (archived STRATEGY.md E85): 48 training episodes of 8,000 ticks took 242 s with 6
 workers, 226 s with 8, 229 s with 10 and 221 s with 12, with bit-identical weights every time; 48
 evaluation games of 4,000 ticks took 42 s with 4 workers, 37 s with 8, 35 s with 10, 38 s with 12. Beyond
 the performance cores the speed stops improving (the batch of 8 episodes and the memory bandwidth become
@@ -354,8 +354,8 @@ Training uses Proximal Policy Optimization:
   games of the gate horizon (standard world and the hard scenarios, endgame on) played by the council and,
   when continuing, half by the champion, saved every 2,000 ticks up to 40,000. Snapshots teach the late
   game without playing 40,000 ticks per episode. A snapshot start draws uniformly from the bank; the
-  phase key `snapshotWindow` (`null` today, under test in `STRATEGY.md` step L) can favour snapshots of
-  one colony age. The phase key `rewardOverrides` (`null` today, under test in `STRATEGY.md` step M) changes
+  phase key `snapshotWindow` (`null` today, under test in the archived `STRATEGY.md` step L) can favour snapshots of
+  one colony age. The phase key `rewardOverrides` (`null` today, under test in the archived `STRATEGY.md` step M) changes
   reward weights for that phase only (for example `{"deaths": 15}`); the snapshot bank keeps the config's reward.
 - **finetune**: 50 episodes of the full game at full difficulty, lower learning rate.
 - **Determinism**: every episode's seed and scenario are pure functions of (seed base, replicate, phase,
@@ -416,7 +416,7 @@ and player content: the champion and the council are scored once per game versio
   even when the policy only exploits the reward; the gate plays paired whole games.
 - **Read the reasons, not only the colour.** A run of NOT PROMOTED with "lower bound not above zero"
   is the search working; the same "more avoidable deaths at 8k" five times is a signal to act on.
-- **Change one thing at a time** and measure it with the `STRATEGY.md` protocol (evidence row and
+- **Change one thing at a time** and measure it with the `EVIDENCE.md` protocol (evidence row and
   decision log in the same change).
 - **Never stop a run just because it is slow.** Statistics need their games; an early stop wastes the
   whole cycle.

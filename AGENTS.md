@@ -18,13 +18,16 @@ This file defines how to implement new features in a consistent, stable way.
 - When implementation details are unclear, ask for clarifications before coding changes.
 - The repository keeps exactly four Markdown files: `README.md` (product overview, quick start,
   controls, essential commands; technical but playful, with emojis), `AGENTS.md` (these rules),
-  `STRATEGY.md` (state of the art, evidence, measurement protocol, step plan and decision log) and
+  `EVIDENCE.md` (game specification, evidence, measurement protocol, open steps and decision log) and
   `TRAINING.md` (the training guide: routine, commands, console output and how to read it, hardware,
   theory and best practices; keep it aligned with `ai:train`'s output and the `ai.training` settings).
   Do not add other Markdown files, manuals, workbooks or completion reports; scripts write JSON reports.
 - Every simulation, reward, action/observation or training-recipe change is measured with the
-  `STRATEGY.md` protocol and recorded there (evidence row + decision log) in the same change set.
-- Update `README.md` only for player-facing or command changes; keep formulas and numbers in `STRATEGY.md`.
+  `EVIDENCE.md` protocol and recorded there (evidence row + decision log) in the same change set.
+- `STRATEGY.md` was archived on 2026-12-03 (`git show 350f27d:STRATEGY.md`); section tags such as
+  `STRATEGY.md G1 V3`, `E69` or `plan X` in this file and in code comments point to that archive, and new
+  evidence rows in `EVIDENCE.md` continue from E122.
+- Update `README.md` only for player-facing or command changes; keep formulas and numbers in `EVIDENCE.md`.
 - Keep the project structure below, README's Project layout and the files on disk aligned whenever
   files or folders are added, renamed, moved or removed.
 - Always write documentation in English.
@@ -42,7 +45,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `.nvmrc`: the pinned Node.js major (26), kept equal to `package.json` `engines.node` (E89).
 - `README.md`: product overview, quick start, controls and essential commands.
 - `AGENTS.md`: contributor and agent guidelines.
-- `STRATEGY.md`: state of the art, evidence, measurement protocol, step plan and decision log.
+- `EVIDENCE.md`: game specification, reference run, evidence on idle hands and avoidable deaths, measurement protocol, open steps, tuning surface and decision log (replaced `STRATEGY.md`, archived at commit 350f27d).
 - `TRAINING.md`: training guide: routine, npm commands, annotated console output, hardware auto-sensing, theory and best practices.
 - `scripts/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
 - `scripts/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
@@ -234,7 +237,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `python/v2/`: trainer modules: `env.py` (ai_server compact protocol, action ids, pure per-episode settings), `model.py` (actor-critic, running statistics, PopArt rescaling, policy JSON), `ppo.py` (GAE, PPO update), `rollout.py` (versioned-weight workers, lever noise hold, stored log-prob read-back check), `guardrails.py` (live stop rules with thresholds from `ai.training.recipe.guardrails`, STRATEGY.md step A).
 - `python/test_trainer_v2.py`: JS/Python inference parity, policy round trip and pure episode settings (run by `scripts/test_recipe_contracts.js`).
 - `python/agent.py`: example Python agent for the `ai_server.js` JSON transport.
-- `experiments/`: measurement tools used by the `STRATEGY.md` protocol.
+- `experiments/`: measurement tools used by the `EVIDENCE.md` protocol.
   - `challenge_probe.js`: in-process scorecard for synthetic players and trained policies (`policy:<file>`, game JS inference): stock flows, reserve autonomy, labor mix, deaths, outcome-reward score, progress; eval plan, the `npm start` game or a mixed list of both (`--plan mixed --scenarios`), with `--set` A/B overrides; optional per-decision signal rows (`recordSignals`) for the reward screen; `runEpisode` is exported with optional read-only hooks (`action`, `after`, `stop`) for other probes and starts from a saved snapshot when the task names one (`task.snapshot`, snapshot_probe).
   - `snapshot_probe.js`: snapshot A/B for point changes (STRATEGY.md Q3): `build` saves mid-game states of the scorecard's games at fixed ticks (gzip v8, manifest with the advance at each tick), `run` plays a variant from those states with `--set`/`--sets-file` up to the first Age end and records milestones (rooms, artifacts, depth), readiness-gate time shares, deaths and the workforce (mean population, idle and hungry-or-thirsty shares, avoidable rate per 100 dwarf-years, W), `compare` gives paired effects overall and per tier.
   - `solidity_probe.js`: solidity scorecard of plan P (STRATEGY.md P0): plays the scorecard's episodes with a read-only tracker (every 20 ticks, closed per season) and judges stability, self-sufficiency, workforce and advance with the fixed P0 thresholds, population reported only; season rows also carry wells, settlements, upgrades and build sites at once and lodges; forced lever profiles (`--profile`), long runs stopped at the first cycle end (`--stop-at-cycle`), every k-th game of the plan (`--stride`), `--report` prints the axis tables.
@@ -249,7 +252,7 @@ This file defines how to implement new features in a consistent, stable way.
 ## Config-first changes
 
 - Add new parameters to `config.json` with sensible defaults.
-- Record difficulty, reward, gate and trainer knobs in the `STRATEGY.md` tuning surface; keep only player-facing impact in `README.md`. The authoritative complete parameter set is `config.json`.
+- Record difficulty, reward, gate and trainer knobs in the `EVIDENCE.md` tuning surface; keep only player-facing impact in `README.md`. The authoritative complete parameter set is `config.json`.
 - Avoid comments in JSON.
 - Keep ratios in [0, 1] where possible to simplify tuning.
 - `ai.training.configOverrides` and `evalOverrides` hold profile keys only (`events`, `ai`, `merchant`, `endgame`); the economy comes from the base config and scenarios (enforced by a core contract).
@@ -279,12 +282,12 @@ This file defines how to implement new features in a consistent, stable way.
   - `src/state/` (initial stockpile, nodes, terrain source constraints)
   - `src/simulation/` (gathering, regen, consumption, shortages/jobs)
   - `src/render/` (legend, telemetry, symbols/colors usage)
-  - `STRATEGY.md` (measured effect) + `README.md` (high-level player-facing mention only if relevant)
+  - `EVIDENCE.md` (measured effect) + `README.md` (high-level player-facing mention only if relevant)
 - New structures must update:
   - `config.json` (`structures.*`, costs, build ticks, guardrails, `symbols.*`, `display.colors.map` when colors are enabled)
   - `src/simulation/` (build jobs, placement, upgrades/effects)
   - `src/render/` (symbols, legend, telemetry counts)
-  - `STRATEGY.md` (measured effect) + `README.md` (high-level player-facing mention only if relevant)
+  - `EVIDENCE.md` (measured effect) + `README.md` (high-level player-facing mention only if relevant)
 - Guardrails should use stockpile ratios, not absolute counts.
 
 ## Modularization and refactoring
@@ -297,7 +300,7 @@ This file defines how to implement new features in a consistent, stable way.
 ## AI training
 
 - PPO only (2x128 MLP). Keep JSON weights for JS inference. Training is `python/trainer_v2.py` / `python/v2/` driven by `scripts/train_recipe.js`; only v2 policies (factored layout, job-weight and lever heads, own `stepTicks`) load anywhere.
-- Measurements and training run on the pinned Node.js major only (`package.json` `engines.node`, `.nvmrc`): V8's `Math.pow` differs in the last digit between majors (E89), so the major is part of every cache key (snapshot banks, scorecards, benchmark baseline) and the entry points refuse another major. Changing the pin is a measured change (fingerprint, council and champion rescored, STRATEGY.md row).
+- Measurements and training run on the pinned Node.js major only (`package.json` `engines.node`, `.nvmrc`): V8's `Math.pow` differs in the last digit between majors (E89), so the major is part of every cache key (snapshot banks, scorecards, benchmark baseline) and the entry points refuse another major. Changing the pin is a measured change (fingerprint, council and champion rescored, `EVIDENCE.md` row).
 - Training runs must be deterministic: episode settings are pure functions of the run seed and episode number, each episode reseeds its RNG, and each episode plays a weight version fixed by rule (`policyLagBatches`), never whatever a worker happens to hold. Two runs of the same recipe must give identical weights.
 - Observations for training come only from the JS server (compact transport); never re-implement observation features in Python.
 - Every run-shape knob (cadence, gamma, episodes, episode ticks, snapshot starts, entropy and learning-rate schedules, noise hold) lives in `ai.training.recipe` and reaches the trainer only through `scripts/train_recipe.js`; never pass them as ad-hoc flags in a measured run.
@@ -306,7 +309,7 @@ This file defines how to implement new features in a consistent, stable way.
 - Chained runs start from a policy file (`scripts/train_recipe.js --from`, e.g. the promoted `models/policy_best.json`).
 - If observation/action shapes change, require `--fresh` training.
 - Keep the observation layout identical across `ai_server.js`, `src/ai/policy.js` and `python/v2/env.py` (shared plan in `src/ai/observation_layout.js`); the observed stockpile resources travel as `observedResources` in the policy file and the transport, separate from the action heads (E53).
-- Training and in-game inference must see the same observation values: share helpers between `ai_server.js` and `src/ai/observation.js` (e.g. `getObservationNodeRatio`) and re-run the `STRATEGY.md` S1 parity check after any observation change.
+- Training and in-game inference must see the same observation values: share helpers between `ai_server.js` and `src/ai/observation.js` (e.g. `getObservationNodeRatio`) and re-run the S1 parity check (archived `STRATEGY.md` S1, `full_observation_parity` in `npm test`) after any observation change.
 - The critic predicts normalized returns with output-preserving rescaling; only true terminal states (extinction) cut bootstrap, time limits bootstrap.
 - The reward is the compact outcome reward (`src/ai/outcome_reward.js`, weights in `ai.reward`); keep it short and tied to colony outcomes. Every life counts: an avoidable death must cost more than a new life can earn, so growth never offsets deaths (E73). Check new terms with `experiments/challenge_probe.js` (score vs final population and avoidable deaths) before training.
 - Promotion judges the long game (E78): the `rpp` (reward per planned tick, so an early extinction scores zero for the ticks it did not live) gain over 20,000 ticks (standard game plus the hard tier, endgame on) must reach `minImprove` with its lower bound above zero, and over 8,000 ticks the candidate may grow more slowly but may not have more extinctions or avoidable deaths beyond one SE (a prudent early colony is a choice, not a fault, E77); a pass on the fixed games must be confirmed on fresh, candidate-specific games (`ai.evaluation.gate.confirm`: the 20k gain on fresh games, the 8k guards once on fixed and fresh games together) before promotion. Against a champion the candidate must also stay above the council floor (`gate.councilFloor`: not worse than the council at 20k on the fixed games), so champions never drift below the hand-written rules; while no champion exists, a candidate not worse than the council over the fixed and fresh 20k games and within the 8k guards may become the first champion (`gate.baseline`), recorded as such and never presented as a win over the council. v2 policies are scored and promoted only through `scripts/scorecard.js` (one evaluator, settings in `ai.evaluation`).
@@ -324,7 +327,7 @@ This file defines how to implement new features in a consistent, stable way.
 - Keep `debug/` clean and ordered after every development/optimization cycle.
 - Retain only current JSON reports (benchmark, scenario validation) and at
   most the latest 2-3 `debug/run_*` folders; delete reports that describe a superseded game or policy.
-- Remove transient artifacts once their numbers are in `STRATEGY.md`: smoke logs, per-seed
+- Remove transient artifacts once their numbers are in `EVIDENCE.md`: smoke logs, per-seed
   regression folders (`debug/regression_eval_*`, `debug/regression_random_*`), finished
   `experiments/runs/` sessions.
 - Cleanup commands: `npm run debug:clean` (keeps 3 runs; `--keep-runs 2`, `--dry-run`),
@@ -350,8 +353,8 @@ This file defines how to implement new features in a consistent, stable way.
   `npm run bench:candidate -- --set path=value && npm run bench:diff`.
 - Always compare against `benchmark_cache/headless_benchmark_baseline.json` instead of writing ad-hoc baseline copies in `debug/`.
 - Do not stop long-running validations early just because they take longer than expected; keep them running when they are making progress so results remain statistically reliable over wide horizons.
-- Colonies may shrink or die out after bad play by design; judge collapses against the `STRATEGY.md`
-  scorecard targets (default, steward and trained play) rather than treating every collapse as a bug.
+- Colonies may shrink or die out after bad play by design; judge collapses against the `EVIDENCE.md`
+  specification (section 1) rather than treating every collapse as a bug.
 - Confirm no crashes on resize and no negative stockpile values.
 - Check that shortages drive gathering priorities as expected.
 
