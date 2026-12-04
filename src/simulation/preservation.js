@@ -37,8 +37,8 @@ function getPreservationSettings(config) {
     buildCost: plan.buildCost || { wood: 8, stone: 4 },
     buildTicks: Math.max(1, num(plan.buildTicks, 50)),
     siteRadius: Math.max(2, num(plan.siteRadius, 10)),
-    // E143: when no site is left within `siteRadius` (a large village fills it), search out to this radius.
-    // Equal to `siteRadius` (the default) keeps the old planner: a big colony then stops adding granaries.
+    // E143-E144: when no site is left within `siteRadius` (a large village fills it), search out to this radius
+    // (25 adopted); equal to `siteRadius` keeps the old planner, where a big colony stops adding granaries.
     maxSiteRadius: Math.max(2, num(plan.maxSiteRadius, num(plan.siteRadius, 10))),
     avoidTerrain: new Set(Array.isArray(plan.avoidTerrain) ? plan.avoidTerrain : ['fertile']),
   };
