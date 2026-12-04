@@ -1121,6 +1121,35 @@ test('random streams: deterministic, resumable, isolated per system, off = untou
   assert.equal(Math.random, before);
 });
 
+test('seasonal weather: no snow in summer, no drought in winter, off = weather runs across seasons', (config, state) => {
+  const { updateWeather } = require('../src/simulation/weather');
+  const seen = (season, ticks) => {
+    state.season = { ...(state.season || {}), name: season };
+    const types = new Set();
+    for (let tick = 0; tick < ticks; tick += 1) {
+      updateWeather(state, config);
+      types.add(state.weather.type);
+    }
+    return types;
+  };
+  // Off: a cold spell carried into summer runs to its end.
+  config.weather.seasonal.enabled = false;
+  state.weather = { type: 'cold', ticksRemaining: 150, duration: 200 };
+  seen('summer', 1);
+  assert.equal(state.weather.type, 'cold', 'off: the cold spell keeps running into summer');
+  assert.equal(state.weather.ticksRemaining, 149);
+  // On: the season ends it at once, and the season never draws it again.
+  config.weather.seasonal.enabled = true;
+  seen('summer', 1);
+  assert.notEqual(state.weather.type, 'cold', 'on: a cold spell ends when summer begins');
+  assert.ok(!seen('summer', 20000).has('cold'), 'on: no cold weather in summer');
+  state.weather = { type: 'drought', ticksRemaining: 150, duration: 200 };
+  const winter = seen('winter', 20000);
+  assert.ok(!winter.has('drought'), 'on: no drought in winter');
+  assert.ok(winter.has('cold'), 'on: winter still has cold weather');
+  assert.ok(seen('spring', 20000).has('cold'), 'on: spring keeps its late frosts');
+});
+
 test('fractional portions: eating matches the nominal need, off = whole units (G1 V0b)', (config) => {
   const eaten = (fractional) => seeded(606, () => {
     const local = clone(config);

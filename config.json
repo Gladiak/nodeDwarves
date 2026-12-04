@@ -8795,6 +8795,13 @@
         "irrigation": 0.9
       }
     },
+    "seasonal": {
+      "enabled": true,
+      "exclude": {
+        "summer": ["cold"],
+        "winter": ["drought"]
+      }
+    },
     "seasonBias": {
       "spring": {
         "rain": 1.25

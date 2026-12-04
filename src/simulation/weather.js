@@ -21,8 +21,11 @@ function updateWeather(state, config) {
     };
   }
 
+  // Seasonal weather (`weather.seasonal`): a type the new season excludes (snow in summer, drought in
+  // winter) ends at the turn of the season instead of running into it.
+  const excluded = isExcludedInSeason(state, config, state.weather.type);
   const remaining = Number(state.weather.ticksRemaining || 0);
-  if (remaining > 0) {
+  if (remaining > 0 && !excluded) {
     state.weather.ticksRemaining = Math.max(0, remaining - 1);
     return;
   }
@@ -106,7 +109,22 @@ function getWeatherNeedMultipliers(state, config) {
   return Object.keys(result).length > 0 ? result : null;
 }
 
-// Choose the next weather type based on weights and season bias.
+// Weather types the current season never has (`weather.seasonal.exclude.<season>`), or an empty set when
+// seasonal weather is off.
+function seasonExclusions(state, config) {
+  const seasonal = config && config.weather && config.weather.seasonal;
+  const seasonName = state && state.season ? state.season.name : null;
+  if (!seasonal || seasonal.enabled !== true || !seasonName) return new Set();
+  const list = seasonal.exclude && seasonal.exclude[seasonName];
+  return new Set(Array.isArray(list) ? list.map(String) : []);
+}
+
+// Whether a weather type is excluded from the current season.
+function isExcludedInSeason(state, config, type) {
+  return seasonExclusions(state, config).has(String(type || ''));
+}
+
+// Choose the next weather type based on weights and season bias, never one the season excludes.
 function pickWeatherType(state, config) {
   const weatherConfig = (config && config.weather) || {};
   const states = weatherConfig.states || {};
@@ -114,10 +132,14 @@ function pickWeatherType(state, config) {
   const seasonBias = seasonName && weatherConfig.seasonBias
     ? (weatherConfig.seasonBias[seasonName] || {})
     : {};
+  const excluded = seasonExclusions(state, config);
   const entries = [];
   let total = 0;
 
   for (const [type, def] of Object.entries(states)) {
+    if (excluded.has(type)) {
+      continue;
+    }
     const baseWeight = Number(def && def.weight !== undefined ? def.weight : 1);
     if (!Number.isFinite(baseWeight) || baseWeight <= 0) {
       continue;
@@ -163,6 +185,7 @@ function getWeatherDuration(weatherConfig, weatherType) {
 
 module.exports = {
   updateWeather,
+  isExcludedInSeason,
   getWeatherModifier,
   getWeatherNeedMultipliers,
 };
