@@ -202,7 +202,7 @@ function resolveResourceLabel(config, resourceId) {
 
 // Count adults by what they are doing right now.
 function collectWorkforce(dwarves) {
-  const counts = { adults: 0, idle: 0, working: 0, underrealm: 0, expedition: 0 };
+  const counts = { adults: 0, idle: 0, working: 0, underrealm: 0, expedition: 0, guild: 0 };
   for (const dwarf of dwarves) {
     if (!dwarf || (dwarf.lifeStage && dwarf.lifeStage !== 'adult')) {
       continue;
@@ -213,6 +213,9 @@ function collectWorkforce(dwarves) {
       && Number(dwarf.underrealmDuty.depth || 0) > 0;
     if (deepDuty) {
       counts.underrealm += 1;
+    } else if (dwarf.guildPartyId) {
+      // Explorers' Guild parties: away from the map, counted at work (EVIDENCE.md 6.1).
+      counts.guild += 1;
     } else if (dwarf.expedition) {
       counts.expedition += 1;
     } else if (dwarf.job) {
@@ -694,7 +697,7 @@ function assessSafety(facts) {
 // Evaluate how much of the adult workforce is busy.
 function assessWorkforce(facts) {
   const w = facts.workforce;
-  const busy = w.working + w.underrealm + w.expedition;
+  const busy = w.working + w.underrealm + w.expedition + (w.guild || 0);
   const share = w.adults > 0 ? busy / w.adults : 0;
   const value = `${busy} of ${w.adults} adults busy (${pct(share)})`;
   const topShortage = facts.shortages[0];
@@ -990,7 +993,7 @@ function buildEconomyPage(facts, config) {
       label: 'Adults',
       status: STATUS_INFO,
       value: `${w.working} working, ${w.idle} idle`,
-      note: `${w.underrealm} below ground, ${w.expedition} on expeditions.`,
+      note: `${w.underrealm} below ground, ${w.expedition} on expeditions${w.guild ? `, ${w.guild} with the Explorers' Guild` : ''}.`,
     },
     {
       label: 'Jobs',

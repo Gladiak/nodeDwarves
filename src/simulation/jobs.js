@@ -320,6 +320,15 @@ function canWork(dwarf, config) {
   return isAdult(dwarf, config) && !dwarf.expedition && !underrealmDutyActive && !dwarf.sick && !dwarf.scholar;
 }
 
+// Workforce state of a dwarf as the measurements count it: 'busy', 'idle' or null (not able to work).
+// Explorers' Guild members away count as able adults at work even off the map (EVIDENCE.md 6.1 rule); the
+// job assignment itself still uses `canWork`, which leaves everyone away out.
+function workforceState(dwarf, config) {
+  if (dwarf && dwarf.guildPartyId && isAdult(dwarf, config)) return 'busy';
+  if (!canWork(dwarf, config)) return null;
+  return dwarf.job ? 'busy' : 'idle';
+}
+
 // Release persistent structure jobs when emergency gather should take priority.
 function releaseEmergencyStructureJobs(state, config) {
   const structures = (config && config.structures) || {};
@@ -2224,6 +2233,7 @@ module.exports = {
   assignStructureUpgradeJob,
   assignArmoryJobs,
   canWork,
+  workforceState,
   takeIdleDwarf,
   orderIdleDwarves,
   assignBuildJobIfNeeded,

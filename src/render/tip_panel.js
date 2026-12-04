@@ -9,7 +9,7 @@ const { fitLine, wrapLine } = require('./format');
 
 const MAX_WIDTH = 52;
 const MIN_WIDTH = 30;
-const OVERLAYS = ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'eventLog', 'saveMap'];
+const OVERLAYS = ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'guildPanel', 'eventLog', 'saveMap'];
 
 // Whether a tip can show: no overlay open and no cycle transition under way.
 function canShowTip(state) {

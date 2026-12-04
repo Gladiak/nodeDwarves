@@ -4,7 +4,8 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v3.1.0 - A Clearer Hold**: a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
+Current release: **v3.2.0 - The Explorers' Guild**: once the colony has grown, parties of idle dwarves take missions off the map and come home with boons that keep the colony safer. 🧭⛏️
+Before it, **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
 Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
@@ -45,6 +46,11 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   mentorships, rivalries, and grudges leave slow, bounded memories that shape mood and colony climate.
 - 🕳️ Underrealm exploration with depth progression, combat pressure, and endgame cadence.
 - 🏅 Warrior League with hero progression, tournaments, injuries, and lineage memory.
+- 🧭 Explorers' Guild (`guild.enabled`, on since v3.2.0): a mission board of scouting trips, surveys and
+  Underrealm missions; once the colony has grown (150 able adults), parties of idle adults leave the map, earn
+  guild points and climb seven ranks, and come home when food runs short. Raider watches, hunting-route
+  surveys and herb gathering leave the colony safer for a while: fewer deaths in raids, hunts and outbreaks.
+  Deeper in, sealed burrows and frontier charts keep the Underrealm crews safer on the floors the guild served.
 - 📜 Deterministic structured events preserve who/where/why facts behind the compact terminal log,
   including lifecycle milestones, social incidents, battles, tournament legacies, council decrees,
   ritual transitions, diplomacy, world/culture shifts, construction milestones, relic recovery, and
@@ -174,6 +180,7 @@ itself off once seen; switch it back on in **Options**.
 - 🗺️ `l`: legend, ending with every game key; arrow keys browse pages when needed
 - 🔍 `i`: dwarf inspect panel
 - ⚔️ `w`: Warrior League modal
+- 🧭 `g`: Explorers' Guild board (when the guild is on): mission cards with a trip bar for every party on the road; the arrow keys move over the cards, `Enter` opens the mission's profile (emblem, lore, timeline, party roster, reward and the route on a map or down the Underrealm shaft), ↑/↓ scroll it, ←/→ flip to the next mission, `Esc` goes back
 - 📡 `h`: Colony Report (telemetry); ←/→ pages, ↑/↓ scroll
 - 🗺️ `o`: map overlays (districts and other markers the living map hides by default)
 - 🧾 `e`: Event Log modal

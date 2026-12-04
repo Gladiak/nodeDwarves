@@ -53,6 +53,10 @@ const { getCostGuardedRoadConfig, isRoadTravelCell, isProtectedRoadGather } = re
 
 // Process the dwarf's per-tick action (panic, job, or idle).
 function processDwarfAction(dwarf, state, config, runtime, legacyEffects) {
+  // Explorers' Guild parties are off the map until they come home.
+  if (dwarf && dwarf.guildPartyId) {
+    return;
+  }
   if (dwarf && dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false) {
     if (dwarf.job && dwarf.job.id) {
       removeJob(state, dwarf.job.id);

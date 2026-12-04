@@ -1105,6 +1105,30 @@
     "dwarves": {
       "maxVisible": 60
     },
+    "guild_gate": {"enabled": true, "animations": true, "frame_ms": 160, "rune_period_ms": 4200, "twinkle_share": 0.12},
+    "guild_panel": {
+      "card_min_width": 44,
+      "card_gap": 2,
+      "max_columns": 3,
+      "returns_shown": 5,
+      "emblem_min_height": 24,
+      "map_min_width": 30,
+      "missions": {
+        "reconnaissance": {"icon": "\u263c", "emblem": "peaks"},
+        "valley_patrol": {"icon": "\u2194", "emblem": "peaks"},
+        "hunting_survey": {"icon": "\u2660", "emblem": "forest"},
+        "herb_gathering": {"icon": "\u2663", "emblem": "forest"},
+        "raider_watch": {"icon": "\u203c", "emblem": "tower"},
+        "trade_approach": {"icon": "\u00a3", "emblem": "peaks"},
+        "ruins_scouting": {"icon": "\u2229", "emblem": "ruins"},
+        "seal_burrows": {"icon": "\u25a0", "emblem": "deep"},
+        "frontier_chart": {"icon": "\u00a7", "emblem": "deep"},
+        "clear_floor": {"icon": "\u00b6", "emblem": "deep"},
+        "terror_marks": {"icon": "\u0398", "emblem": "deep"},
+        "long_expedition": {"icon": "\u25ba", "emblem": "peaks"},
+        "ruins_revisit": {"icon": "\u03c0", "emblem": "ruins"}
+      }
+    },
     "theme": "catppuccin_macchiato",
     "themes": {
       "forge_default": {
@@ -1170,6 +1194,24 @@
             "menu_torch_a": "\u001b[38;2;228;190;122m",
             "menu_torch_b": "\u001b[38;2;233;136;80m",
             "menu_torch_c": "\u001b[38;2;249;215;144m",
+            "guild_star": "\u001b[38;2;110;115;141m",
+            "guild_star_bright": "\u001b[38;2;244;219;214m",
+            "guild_far": "\u001b[38;2;104;109;138m",
+            "guild_far_snow": "\u001b[38;2;140;147;178m",
+            "guild_mid": "\u001b[38;2;128;135;162m",
+            "guild_mid_snow": "\u001b[38;2;184;192;224m",
+            "guild_rock": "\u001b[38;2;173;167;178m",
+            "guild_far_shade": "\u001b[38;2;80;84;108m",
+            "guild_mid_shade": "\u001b[38;2;98;103;128m",
+            "guild_rock_shade": "\u001b[38;2;128;123;140m",
+            "guild_snow_shade": "\u001b[38;2;170;176;205m",
+            "guild_snow": "\u001b[38;2;236;239;252m",
+            "guild_pine": "\u001b[38;2;112;164;112m",
+            "guild_stone": "\u001b[38;2;184;192;224m",
+            "guild_rune": "\u001b[38;2;207;172;103m",
+            "guild_rune_glow": "\u001b[1m\u001b[38;2;249;218;146m",
+            "guild_door": "\u001b[38;2;168;110;78m",
+            "guild_metal": "\u001b[38;2;202;211;245m",
             "menu_water_glint": "\u001b[38;2;145;215;227m",
             "menu_tier_gentle": "\u001b[38;2;166;218;149m",
             "menu_tier_standard": "\u001b[38;2;125;196;228m",
@@ -1372,6 +1414,24 @@
         "menu_torch_a": "\u001b[38;2;255;179;71m",
         "menu_torch_b": "\u001b[38;2;255;120;20m",
         "menu_torch_c": "\u001b[38;2;255;214;122m",
+        "guild_star": "\u001b[38;2;120;132;150m",
+        "guild_star_bright": "\u001b[38;2;232;226;208m",
+        "guild_far": "\u001b[38;2;74;90;110m",
+        "guild_far_snow": "\u001b[38;2;122;138;160m",
+        "guild_mid": "\u001b[38;2;102;110;122m",
+        "guild_mid_snow": "\u001b[38;2;178;188;204m",
+        "guild_rock": "\u001b[38;2;150;142;134m",
+        "guild_far_shade": "\u001b[38;2;52;64;80m",
+        "guild_mid_shade": "\u001b[38;2;72;78;90m",
+        "guild_rock_shade": "\u001b[38;2;104;98;94m",
+        "guild_snow_shade": "\u001b[38;2;170;178;196m",
+        "guild_snow": "\u001b[38;2;238;242;250m",
+        "guild_pine": "\u001b[38;2;72;128;84m",
+        "guild_stone": "\u001b[38;2;176;170;164m",
+        "guild_rune": "\u001b[38;2;154;120;52m",
+        "guild_rune_glow": "\u001b[1m\u001b[38;2;255;224;138m",
+        "guild_door": "\u001b[38;2;138;92;54m",
+        "guild_metal": "\u001b[38;2;206;198;178m",
         "menu_water_glint": "\u001b[38;2;170;214;245m",
         "menu_tier_gentle": "\u001b[38;2;127;196;106m",
         "menu_tier_standard": "\u001b[38;2;201;185;138m",
@@ -4046,6 +4106,7 @@
       },
       "buildTicks": 50,
       "siteRadius": 10,
+      "maxSiteRadius": 10,
       "avoidTerrain": ["fertile"]
     }
   },
@@ -6237,6 +6298,471 @@
           }
         }
       ]
+    }
+  },
+  "guild": {
+    "enabled": true,
+    "dispatch": {
+      "checkEveryTicks": 10,
+      "minAbleAdults": 150,
+      "foodMonths": 3,
+      "waterMonths": 2,
+      "minFoodSufficiency": 1.2,
+      "homeIdleReserve": 0.2,
+      "maxDeparturesPerCheck": 3,
+      "excludeCastes": [
+        "guards",
+        "providers"
+      ],
+      "excludeElders": true,
+      "holdDuringRaid": true,
+      "busySeasons": [
+        "spring",
+        "autumn"
+      ],
+      "busySeasonSlackTicks": 0,
+      "holdAfterRecallTicks": 200,
+      "busySeason": {
+        "departures": true,
+        "settleTicks": 20,
+        "awayCapShare": 0.5,
+        "homeIdleReserve": 0.3,
+        "minFoodSufficiency": 1.3
+      },
+      "startTick": 0,
+      "awayCapScale": 0.5
+    },
+    "recall": {
+      "onLevy": true,
+      "foodMonths": 1.5,
+      "waterMonths": 1,
+      "foodSufficiency": 1,
+      "onSurfaceRaid": false
+    },
+    "board": {
+      "refreshEveryTicks": 25,
+      "baseOffers": 6,
+      "offersPerRank": 2,
+      "offerLifetimeTicks": 400
+    },
+    "travel": {
+      "ticksPerStep": 1.25,
+      "underrealmEntryTicks": 20,
+      "ticksPerDepth": 12
+    },
+    "points": {
+      "explorerTicksPerPoint": 75,
+      "repeatFactor": 0.5
+    },
+    "risk": {
+      "deathChancePerMember": 0
+    },
+    "testMinRank": null,
+    "effects": {
+      "raider_watch": {
+        "enabled": true,
+        "factor": 0.6,
+        "durationTicks": 400
+      },
+      "hunting_survey": {
+        "enabled": true,
+        "factor": 0.6,
+        "durationTicks": 400
+      },
+      "herb_gathering": {
+        "enabled": true,
+        "factor": 0.7,
+        "durationTicks": 400
+      },
+      "seal_burrows": {
+        "enabled": true,
+        "factor": 0.5,
+        "maxSeals": 3,
+        "erodeTicks": 1200
+      },
+      "frontier_chart": {
+        "enabled": true,
+        "factor": 0.6,
+        "durationTicks": 800
+      }
+    },
+    "ranks": [
+      {
+        "id": "scouts",
+        "label": "Scouts",
+        "points": 0,
+        "awayCap": 0.2
+      },
+      {
+        "id": "pathfinders",
+        "label": "Pathfinders",
+        "points": 150,
+        "awayCap": 0.3
+      },
+      {
+        "id": "outriders",
+        "label": "Outriders",
+        "points": 600,
+        "awayCap": 0.4
+      },
+      {
+        "id": "delvewardens",
+        "label": "Delvewardens",
+        "points": 1500,
+        "awayCap": 0.5
+      },
+      {
+        "id": "brood_breakers",
+        "label": "Brood-breakers",
+        "points": 3000,
+        "awayCap": 0.5
+      },
+      {
+        "id": "dread_wardens",
+        "label": "Dread-wardens",
+        "points": 5500,
+        "awayCap": 0.5
+      },
+      {
+        "id": "frontier_masters",
+        "label": "Frontier Masters",
+        "points": 9000,
+        "awayCap": 0.5
+      }
+    ],
+    "missions": {
+      "reconnaissance": {
+        "rank": 1,
+        "place": "surface",
+        "label": "Local reconnaissance",
+        "weight": 1,
+        "size": [
+          4,
+          8
+        ],
+        "steps": [
+          16,
+          40
+        ],
+        "workTicks": [
+          30,
+          60
+        ],
+        "titles": [
+          "Walk the edge of {place}",
+          "Count the paths through {place}",
+          "Mark the cairns of {place}"
+        ],
+        "lore": [
+          "Old maps stop a day's walk from the hearth. The scouts go to see what the map forgot: a ford, a cave mouth, a slope that slides in spring.",
+          "Every guild begins with a muddy boot. The party will chalk its marks on stones and come back with a sketch the elders can argue about."
+        ],
+        "outcome": "Route notes for the guild board."
+      },
+      "valley_patrol": {
+        "rank": 1,
+        "place": "surface",
+        "label": "Valley patrol",
+        "weight": 1,
+        "size": [
+          4,
+          8
+        ],
+        "steps": [
+          8,
+          24
+        ],
+        "workTicks": [
+          40,
+          80
+        ],
+        "titles": [
+          "Patrol the tracks to {place}",
+          "Walk the boundary at {place}"
+        ],
+        "lore": [
+          "Beasts leave signs before they come: broken fences, scattered bones, tracks in the clay. A patrol learns to read them.",
+          "The patrol walks the colony's outer tracks, clearing fallen trees and noting where the path floods."
+        ],
+        "outcome": "Knowledge of the valley paths."
+      },
+      "hunting_survey": {
+        "rank": 2,
+        "place": "surface",
+        "label": "Hunting-route survey",
+        "weight": 1,
+        "size": [
+          6,
+          10
+        ],
+        "steps": [
+          20,
+          50
+        ],
+        "workTicks": [
+          60,
+          100
+        ],
+        "titles": [
+          "Follow the herds through {place}",
+          "Survey the game trails of {place}"
+        ],
+        "lore": [
+          "Hunters die where they do not know the ground. The pathfinders follow the migrating herds and mark the gullies, the bogs and the safe stands.",
+          "A survey party sleeps on the trails for days, counting hooves and noting where the herds turn in autumn."
+        ],
+        "outcome": "Maps of the herd routes."
+      },
+      "herb_gathering": {
+        "rank": 2,
+        "place": "surface",
+        "label": "Herb gathering",
+        "weight": 1,
+        "size": [
+          6,
+          10
+        ],
+        "steps": [
+          16,
+          45
+        ],
+        "workTicks": [
+          50,
+          90
+        ],
+        "titles": [
+          "Seek bitterroot in {place}",
+          "Gather fever-moss from {place}"
+        ],
+        "lore": [
+          "The healers ask for roots that grow only on cold slopes. The party carries baskets, trowels and a list written in three hands.",
+          "Fever-moss grows under north-facing stones. It must be picked before the frost and dried before it rots."
+        ],
+        "outcome": "Herbs for the healers."
+      },
+      "raider_watch": {
+        "rank": 3,
+        "place": "surface",
+        "label": "Raider watch",
+        "weight": 1,
+        "size": [
+          8,
+          14
+        ],
+        "steps": [
+          24,
+          60
+        ],
+        "workTicks": [
+          80,
+          140
+        ],
+        "titles": [
+          "Watch the raider paths beyond {place}",
+          "Hold the lookout over {place}"
+        ],
+        "lore": [
+          "From a high rock the outriders can see three valleys. They light no fires and speak in whispers, watching for packs on the move.",
+          "Raiders come along the same dry riverbeds every year. The outriders camp above them and count what passes."
+        ],
+        "outcome": "Warning of raider movements."
+      },
+      "trade_approach": {
+        "rank": 3,
+        "place": "surface",
+        "label": "Trade approach",
+        "weight": 1,
+        "size": [
+          8,
+          14
+        ],
+        "steps": [
+          30,
+          70
+        ],
+        "workTicks": [
+          60,
+          120
+        ],
+        "titles": [
+          "Open a road to {place}",
+          "Meet the strangers camped at {place}"
+        ],
+        "lore": [
+          "A road is first a promise. The outriders carry gifts and good manners to whoever camps beyond the hills.",
+          "Strangers have been seen near the far water. The party will learn who they are, what they trade and whom they fear."
+        ],
+        "outcome": "A known approach for future caravans."
+      },
+      "ruins_scouting": {
+        "rank": 3,
+        "place": "surface",
+        "label": "Ruins scouting",
+        "weight": 1,
+        "size": [
+          8,
+          14
+        ],
+        "steps": [
+          20,
+          60
+        ],
+        "workTicks": [
+          80,
+          140
+        ],
+        "titles": [
+          "Scout the fallen stones at {place}",
+          "Map the old walls of {place}"
+        ],
+        "lore": [
+          "Before the warriors go down into a ruin, someone must find its doors. The scouts measure the halls and note where the floor is hollow.",
+          "Older peoples built here and left in a hurry. The scouts look for their marks and for what made them leave."
+        ],
+        "outcome": "Plans of the ruins."
+      },
+      "seal_burrows": {
+        "rank": 4,
+        "place": "underrealm",
+        "label": "Seal the burrows",
+        "weight": 1,
+        "size": [
+          10,
+          20
+        ],
+        "workTicks": [
+          100,
+          180
+        ],
+        "titles": [
+          "Seal the burrows of {place}",
+          "Wall up the crawlways of {place}"
+        ],
+        "lore": [
+          "The deep things do not dig their own halls; they use old crawlways. The delvewardens find them by the draught and fill them with stone and iron pins.",
+          "Each sealed burrow is one less road for the brood. The wardens work by lamplight, listening for scratching behind the rock."
+        ],
+        "outcome": "Sealed passages: fewer raids on the floor while the seals hold."
+      },
+      "frontier_chart": {
+        "rank": 4,
+        "place": "underrealm",
+        "label": "Frontier chart",
+        "weight": 1,
+        "size": [
+          10,
+          16
+        ],
+        "workTicks": [
+          90,
+          160
+        ],
+        "titles": [
+          "Chart the escape ways of {place}",
+          "Draw the frontier of {place}"
+        ],
+        "lore": [
+          "A delver who knows three ways out comes home. The chart-makers walk every side tunnel of the frontier and paint arrows on the walls.",
+          "The frontier changes with every week of mining. The chart must be redrawn before the old one lies."
+        ],
+        "outcome": "A current chart of the floor: delvers find their way out of a raid."
+      },
+      "clear_floor": {
+        "rank": 5,
+        "place": "underrealm",
+        "label": "Clear a floor",
+        "weight": 1,
+        "size": [
+          16,
+          30
+        ],
+        "workTicks": [
+          140,
+          240
+        ],
+        "titles": [
+          "Break the brood of {place}",
+          "Clear the lairs below {place}"
+        ],
+        "lore": [
+          "The brood-breakers go where the raiders nest. They move in a shield wall, burn the nests and drive whatever lives there deeper into the dark.",
+          "A cleared floor stays quiet for a season. The breakers know it will not last, and that is why they go back."
+        ],
+        "outcome": "A quiet floor (no effect yet in this trial)."
+      },
+      "terror_marks": {
+        "rank": 6,
+        "place": "underrealm",
+        "label": "Terror marks",
+        "weight": 1,
+        "size": [
+          16,
+          30
+        ],
+        "workTicks": [
+          120,
+          220
+        ],
+        "titles": [
+          "Hang the trophies at {place}",
+          "Raise the dread-stones of {place}"
+        ],
+        "lore": [
+          "The deep folk fear their own dead. The dread-wardens hang skulls and broken blades at every crossing, so that whatever comes up hesitates.",
+          "Runes of warning are carved where the tunnels meet. Even the boldest raiders slow down when they see them."
+        ],
+        "outcome": "Raiders hesitate on the floor (no effect yet in this trial)."
+      },
+      "long_expedition": {
+        "rank": 7,
+        "place": "surface",
+        "label": "Long expedition",
+        "weight": 1,
+        "size": [
+          20,
+          40
+        ],
+        "steps": [
+          50,
+          110
+        ],
+        "workTicks": [
+          160,
+          300
+        ],
+        "titles": [
+          "Cross the far country beyond {place}",
+          "Seek the lost roads past {place}"
+        ],
+        "lore": [
+          "Beyond the last cairn lie lands no one in the colony has seen. The masters take the strongest walkers, the best maps and a song for every night.",
+          "Long expeditions come back changed: thinner, wiser, with stories that the children will repeat for years."
+        ],
+        "outcome": "Tales, routes and rare finds (no effect yet in this trial)."
+      },
+      "ruins_revisit": {
+        "rank": 7,
+        "place": "underrealm",
+        "label": "Ruins revisit",
+        "weight": 1,
+        "size": [
+          20,
+          30
+        ],
+        "workTicks": [
+          160,
+          260
+        ],
+        "titles": [
+          "Return to the cleared halls of {place}",
+          "Search the silent vaults of {place}"
+        ],
+        "lore": [
+          "A cleared room still hides things: a loose stone, a false floor, a key in a dead hand. The masters search slowly, with charts in hand.",
+          "The first party fought; this one reads. Every scratch on the walls may point to something older."
+        ],
+        "outcome": "A careful search of cleared rooms (no effect yet in this trial)."
+      }
     }
   },
   "ruins": {

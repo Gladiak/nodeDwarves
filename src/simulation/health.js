@@ -21,6 +21,7 @@ const { createStructure, getVillageCenter, isBuildableCell } = require('./struct
 const { hasInputs, consumeInputs } = require('./resources');
 const { getLeverSetting } = require('./levers');
 const { getTechniqueFactor, addPractice } = require('./knowledge');
+const { guildFactor } = require('./guild_effects');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -200,6 +201,8 @@ function updateHealth(state, config, runtime) {
     }
   }
   const population = Math.max(1, state.dwarves.length);
+  // Stage 2 guild herbs (1 without them); read once per health step, before any sick dwarf rolls.
+  const herbs = guildFactor(state, config, 'herb_gathering', 'colony');
   const colonyPressure = settings.colonySpread * (sick / population) * Math.max(0.5, crowding(state)) * (1 + sanitationDeficit(state, settings));
   for (const dwarf of state.dwarves.slice()) {
     const needs = dwarf.needs || {};
@@ -212,7 +215,7 @@ function updateHealth(state, config, runtime) {
     if (dwarf.state) dwarf.state.health = Math.min(1, Math.max(0, next));
     if (dwarf.sick) {
       const care = dwarf.sick.treated ? settings.hospital.treatedMortality : 1;
-      if (Math.random() < settings.mortality * care * (isFrail(dwarf) ? settings.frailtyFactor : 1) * getTechniqueFactor(state, config, 'herbal_healing')) {
+      if (Math.random() < settings.mortality * care * (isFrail(dwarf) ? settings.frailtyFactor : 1) * getTechniqueFactor(state, config, 'herbal_healing') * herbs) {
         killByDisease(state, dwarf, record);
         continue;
       }

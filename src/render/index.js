@@ -20,6 +20,7 @@ const { buildKeyBarEdge } = require('./key_bar');
 const { canShowTip, buildTipPanel, applyTipPanel } = require('./tip_panel');
 const { buildInspectPanel, applyInspectPanel } = require('./inspect');
 const { buildWarriorPanel, applyWarriorPanel } = require('./warrior_panel');
+const { buildGuildPanel, applyGuildPanel } = require('./guild_panel');
 const { buildSavePanel, applySavePanel } = require('./save_panel');
 const { buildEventLogPanel, applyEventLogPanel } = require('./event_log_panel');
 const { applyTransitionMask, buildTransitionPanel, applyTransitionPanel } = require('./transition');
@@ -745,6 +746,8 @@ function renderFrame(state, config, runtime, options = {}) {
 
     const visibleDwarves = selectPriorityVisibleDwarves(state, config);
     for (const dwarf of visibleDwarves) {
+      // Explorers' Guild parties are off the map.
+      if (dwarf.guildPartyId) continue;
       const draw = resolveDwarfRenderPosition(
         dwarf,
         state.structures,
@@ -867,6 +870,11 @@ function renderFrame(state, config, runtime, options = {}) {
   const warriorPanel = buildWarriorPanel(state, config, runtime);
   if (warriorPanel) {
     applyWarriorPanel(grid, warriorPanel, panelColors, config);
+  }
+
+  const guildPanel = buildGuildPanel(state, config, runtime, { animationMs: options.animationMs });
+  if (guildPanel) {
+    applyGuildPanel(grid, guildPanel, panelColors, config);
   }
 
   const inspectPanel = buildInspectPanel(state, config, runtime);

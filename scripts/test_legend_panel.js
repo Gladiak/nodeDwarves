@@ -111,7 +111,7 @@ function validateArrowDispatch() {
     underrealm: { enabled: true, maxUnlockedDepth: 2, activeDepth: 0 } };
   let depthChanges = 0;
   const context = { state, config, runtime: { gridWidth: 58, gridHeight: 12 }, moveLegendPage,
-    getTransitionState: () => null, ensureEventLogState: () => {}, moveTelemetryPanelScroll: () => false, tour: null, noteTourKey: () => false,
+    getTransitionState: () => null, ensureEventLogState: () => {}, moveTelemetryPanelScroll: () => false, moveGuildSelection: () => false, tour: null, noteTourKey: () => false,
     shiftUnderrealmDepth: () => { depthChanges += 1; } };
   vm.runInNewContext(handler, context);
   for (const sequence of ['\u001b[C', '\u001b[B']) {

@@ -17,7 +17,7 @@ const SOURCE_LABELS = {
 };
 const CAUSE_LABELS = {
   starvation: 'starvation', raid: 'raids', deepRaid: 'deep raids', ruins: 'ruins', hunt: 'hunting',
-  warriorLeague: 'the League', disease: 'disease',
+  warriorLeague: 'the League', disease: 'disease', guild: 'guild missions',
 };
 
 // Whole percentage of a ratio.

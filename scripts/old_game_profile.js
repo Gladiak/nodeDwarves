@@ -80,6 +80,8 @@ const OLD_SETS = [
   "underrealm.combat.readiness.cap_at_reachable=false",
   "jobs.buildQueue.maxConcurrent=2",
   "jobs.buildQueue.maxPerTick=2",
+  // Not in the v2 release: the Explorers' Guild came later (E142 turned it on); the old game never had it.
+  "guild.enabled=false",
 ];
 
 // A fresh copy of config.json with the old game restored.

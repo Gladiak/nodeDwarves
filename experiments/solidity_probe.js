@@ -25,7 +25,8 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 const ROOT = path.resolve(__dirname, '..');
 const SAMPLE = 20;
 const SETTLED_FROM_TICK = 1600;
-const AVOIDABLE = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease'];
+// The reward's avoidable causes, the single definition (src/ai/outcome_reward.js; guild missions included, EVIDENCE.md 6.1).
+const { AVOIDABLE_CAUSES: AVOIDABLE } = require('../src/ai/outcome_reward');
 // Thresholds fixed with the user on 2026-12-02 (STRATEGY.md P0), before any number.
 const THRESHOLDS = {
   avoidablePer100DwarfYears: 3.0,
@@ -116,8 +117,9 @@ function createTracker(config, profile, stopAtCycle) {
   });
   const openSeason = (index) => ({ s: index, n: 0, pop: 0, adults: 0, children: 0, elders: 0, able: 0, busy: 0, open: 0,
     distress: 0, hungry: 0, thirsty: 0, levy: 0, needFood: 0, needDrink: 0, food: 0, drink: 0, avoidable: 0, deaths: {}, births: 0,
-    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0 });
+    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0, explorers: 0, rank: null, boons: {} });
   const seenParties = new WeakSet();
+  const guild = {};
   const partyMin = Math.max(1, Math.floor(Number(config.ruins && config.ruins.expedition && config.ruins.expedition.partySizeMin || 1)));
   const hooks = {
     action(state, cfg, tick, action) {
@@ -186,14 +188,18 @@ function createTracker(config, profile, stopAtCycle) {
       pops.push([tick, dwarves.length, cycle]);
       let able = 0;
       let busy = 0;
+      let explorers = 0;
       for (const dwarf of dwarves) {
         if (dwarf.lifeStage === 'child') cur.children += 1;
         else if (dwarf.lifeStage === 'elder') cur.elders += 1;
         else cur.adults += 1;
-        if (sim.jobs.canWork(dwarf, cfg)) {
+        // Explorers' Guild members away count as able adults at work (EVIDENCE.md 6.1 rule).
+        const work = sim.jobs.workforceState(dwarf, cfg);
+        if (work) {
           able += 1;
-          if (dwarf.job) busy += 1;
+          if (work === 'busy') busy += 1;
         }
+        if (dwarf.guildPartyId) explorers += 1;
         const needs = dwarf.needs || {};
         const hungry = Number(needs.hunger || 0) >= THRESHOLDS.distress;
         const thirsty = Number(needs.thirst || 0) >= THRESHOLDS.distress;
@@ -203,6 +209,7 @@ function createTracker(config, profile, stopAtCycle) {
       }
       cur.able += able;
       cur.busy += busy;
+      cur.explorers += explorers;
       cur.open += sim.tasks.openTaskCount(state, cfg, runtime);
       if (sim.castes.levyActive(state, cfg)) cur.levy += 1;
       cur.needFood += Number(need.food || 0) * SAMPLE;
@@ -221,12 +228,27 @@ function createTracker(config, profile, stopAtCycle) {
       cur.upgrades = Math.max(cur.upgrades, jobs.filter((job) => job.type === 'upgrade_structure').length);
       cur.sites = Math.max(cur.sites, jobs.filter((job) => job.type === 'build' || job.type === 'upgrade').length);
       cur.lodges = (state.structures || []).filter((structure) => structure.type === 'lodge').length;
+      // Explorers' Guild (EVIDENCE.md 6.1): its counters and measured recalls in the first Age.
+      cur.rank = state.guild ? state.guild.rank : null;
+      // Stage 2 boons in force at this sample (timed: before their end tick).
+      if (state.guild && state.guild.boons) {
+        for (const [mission, boon] of Object.entries(state.guild.boons)) {
+          const active = Number(boon.until || 0) > tick || Number(boon.charges || 0) > 0;
+          if (active) cur.boons[mission] = (cur.boons[mission] || 0) + 1;
+        }
+      }
+      if (state.guild && cycle === 0) {
+        guild.points = state.guild.points;
+        guild.rank = state.guild.rank;
+        guild.stats = { ...state.guild.stats };
+        guild.recalls = (state.guild.recalls || []).map((record) => ({ ...record }));
+      }
     },
     stop(state) {
       return stopAtCycle && milestones.cycles.length > 0;
     },
   };
-  return { hooks, seasons, milestones, pops, yearTicks, seasonTicks };
+  return { hooks, seasons, milestones, pops, yearTicks, seasonTicks, guild };
 }
 
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
@@ -335,12 +357,15 @@ function seasonRows(seasons) {
   return seasons.map((s) => {
     const k = Math.max(1, s.n);
     return { s: s.s, pop: +(s.pop / k).toFixed(1), adults: +(s.adults / k).toFixed(1), dep: +((s.children + s.elders) / k).toFixed(1),
-      able: +(s.able / k).toFixed(1), busy: +(s.busy / k).toFixed(1), open: +(s.open / k).toFixed(1), levy: +(s.levy / k).toFixed(2),
+      able: +(s.able / k).toFixed(1), busy: +(s.busy / k).toFixed(1), open: +(s.open / k).toFixed(1), explorers: +(s.explorers / k).toFixed(1), levy: +(s.levy / k).toFixed(2),
       distress: +(s.distress / Math.max(1, s.pop)).toFixed(3), food: +(s.needFood > 0 ? s.food / s.needFood : 0).toFixed(3),
       drink: +(s.needDrink > 0 ? s.drink / s.needDrink : 0).toFixed(3), foodMo: s.foodMonths === null ? null : +s.foodMonths.toFixed(1),
       drinkMo: s.drinkMonths === null ? null : +s.drinkMonths.toFixed(1), beerMo: s.beerMonths === null ? null : +s.beerMonths.toFixed(2),
       brewed: +s.brewed.toFixed(1), drawn: +s.drawn.toFixed(1), avoid: s.avoidable, births: s.births, depth: s.depth, cycle: s.cycle,
-      wells: s.wells, settlements: s.settlements, upgrades: s.upgrades, sites: s.sites, lodges: s.lodges, parties: s.parties, members: s.members, short: s.short };
+      wells: s.wells, settlements: s.settlements, upgrades: s.upgrades, sites: s.sites, lodges: s.lodges, parties: s.parties, members: s.members, short: s.short,
+      // Avoidable deaths by cause and the guild rank at the last sample (stage 2 sizing, EVIDENCE.md 6.1).
+      causes: Object.fromEntries(Object.entries(s.deaths || {}).filter(([cause, count]) => count > 0 && AVOIDABLE.includes(cause))), rank: s.rank,
+      boons: Object.fromEntries(Object.entries(s.boons || {}).map(([mission, count]) => [mission, +(count / k).toFixed(2)])) };
   });
 }
 
@@ -354,7 +379,8 @@ function runWorker() {
   parentPort.postMessage({ seed: task.seed, scenario: task.scenario, player: task.player, summary: {
     final_pop: summary.final_pop, avoidable_deaths: summary.avoidable_deaths, mean_pop_second_half: summary.mean_pop_second_half,
     extinction_tick: summary.extinction_tick, outcome_score: summary.outcome_score, births: summary.births, deaths: summary.deaths },
-  stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons) });
+  stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons),
+  ...(tracker.guild.stats ? { guild: tracker.guild } : {}) });
 }
 
 async function run(options) {

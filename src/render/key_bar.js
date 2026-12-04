@@ -1,7 +1,7 @@
 'use strict';
 
 // Context key bar drawn into the bottom edge of the map frame: the keys that do something right now
-// (on the map, or in the open report, event log, inspect, legend or League panel) as keycaps, most useful
+// (on the map, or in the open report, event log, inspect, legend, League or Guild panel) as keycaps, most useful
 // first and fitted to the width, with a PAUSED badge on the right while the game stands still. It lives in
 // the frame's own border row, so the map keeps every cell. Read-only: no RNG, no state writes.
 
@@ -32,13 +32,20 @@ function resolveKeyBarKeys(state, options = {}) {
   }
   if (isOpen(ui, 'inspect')) return [['←→', 'Next dwarf'], ['i', 'Close']];
   if (isOpen(ui, 'warriorPanel')) return [['w', 'Close']];
+  if (isOpen(ui, 'guildPanel')) {
+    return ui.guildPanel.detail
+      ? [['Esc', 'Back'], ['←→', 'Mission'], ['↑↓', 'Scroll'], ['g', 'Close']]
+      : [['←↑↓→', 'Select'], ['Enter', 'Profile'], ['g', 'Close']];
+  }
   const paused = Boolean(options.timeControls && options.timeControls.paused);
   const keys = [['Space', paused ? 'Resume' : 'Pause']];
   if (paused) keys.push(['.', 'Step']);
   keys.push(['[ ]', 'Speed'], ['h', 'Report'], ['e', 'Events'], ['i', 'Dwarves'], ['l', 'Legend']);
   const underrealm = (state && state.underrealm) || {};
   if (underrealm.enabled && Number(underrealm.maxUnlockedDepth || 0) > 0) keys.push(['↑↓', 'Depth']);
-  keys.push(['w', 'League'], ['s', 'Save']);
+  keys.push(['w', 'League']);
+  if (state && state.guild) keys.push(['g', 'Guild']);
+  keys.push(['s', 'Save']);
   if (options.menuAvailable) keys.push(['Esc', 'Menu']);
   return keys;
 }

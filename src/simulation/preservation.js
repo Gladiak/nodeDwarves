@@ -37,6 +37,9 @@ function getPreservationSettings(config) {
     buildCost: plan.buildCost || { wood: 8, stone: 4 },
     buildTicks: Math.max(1, num(plan.buildTicks, 50)),
     siteRadius: Math.max(2, num(plan.siteRadius, 10)),
+    // E143: when no site is left within `siteRadius` (a large village fills it), search out to this radius.
+    // Equal to `siteRadius` (the default) keeps the old planner: a big colony then stops adding granaries.
+    maxSiteRadius: Math.max(2, num(plan.maxSiteRadius, num(plan.siteRadius, 10))),
     avoidTerrain: new Set(Array.isArray(plan.avoidTerrain) ? plan.avoidTerrain : ['fertile']),
   };
 }
@@ -63,12 +66,19 @@ function reserveTarget(state, config, settings) {
   return Math.min(granaries(state).length * settings.granaryCapacity, yearNeed(state, config) * years);
 }
 
+// The nearest buildable granary site within `siteRadius`, else within `maxSiteRadius` when that is larger.
 function pickGranarySite(state, runtime, settings, reserved) {
+  const near = pickGranarySiteWithin(state, runtime, settings, reserved, settings.siteRadius);
+  if (near || settings.maxSiteRadius <= settings.siteRadius) return near;
+  return pickGranarySiteWithin(state, runtime, settings, reserved, settings.maxSiteRadius);
+}
+
+function pickGranarySiteWithin(state, runtime, settings, reserved, radius) {
   const center = getVillageCenter(state, runtime);
   if (!center) return null;
   let best = null;
   let bestDistance = Infinity;
-  const r = Math.floor(settings.siteRadius);
+  const r = Math.floor(radius);
   for (let y = center.y - r; y <= center.y + r; y += 1) {
     for (let x = center.x - r; x <= center.x + r; x += 1) {
       const distance = Math.abs(x - center.x) + Math.abs(y - center.y);
