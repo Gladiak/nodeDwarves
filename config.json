@@ -7483,6 +7483,7 @@
         "radius": 18,
         "weighted": true,
         "wideFallback": true,
+        "stayInWindow": true,
         "ttlTicks": 6,
         "temperature": 0.25,
         "terrainWeight": 0.3,

@@ -325,8 +325,10 @@ function moveWithFieldStep(entity, targetX, targetY, runtime, state, config, fie
     ? ensureRoadDistanceMap(state, runtime) : null;
   const scored = [];
   let bestCost = Infinity;
+  const inWindow = fieldConfig.stayInWindow && getFieldDistance(field, entity.x, entity.y) !== null;
 
   for (const pos of candidates) {
+    if (inWindow && getFieldDistance(field, pos.x, pos.y) === null) continue;
     const dist = getTargetDistance(field, targetX, targetY, pos.x, pos.y);
     let cost = dist;
     const delay = fieldConfig.terrainWeight > 0 || fieldConfig.weighted || guardedRouting
@@ -566,6 +568,10 @@ function getFieldConfig(pathing) {
     radius,
     weighted: field.weighted === true,
     wideFallback: field.wideFallback === true,
+    // A walker with a distance on the target's window field steps only to cells inside it: a cell outside has no
+    // field distance and was scored by its straight distance, which a travel-time field always exceeds, so walkers
+    // on the window's edge stepped out and were sent back by the wide field for ever (hard Ages study).
+    stayInWindow: field.stayInWindow === true,
     ttlTicks,
     temperature,
     terrainWeight,
