@@ -1457,6 +1457,31 @@ function updateUnderrealmProgression(state, config) {
   );
 }
 
+// E148 (`underrealm.crew.placement` "held"): the floor a single crew works. The frontier while it still has an advance to
+// make (survey, Deep Lift); once its champion contests it or the last floor is reached, the deepest floor whose raid
+// strength, after the crew's own guards (`guard_mitigation_per_guard` each, at most 0.9), stays at or below
+// `held_residual_strength` (depth 1 when none does). Large crews reach the cap and stay at the frontier.
+function resolveHeldCrewDepth(state, config, crew, governorDecision, assignable, maxDepth) {
+  const underrealm = state.underrealm;
+  if (maxDepth <= 1 || assignable <= 0) return maxDepth;
+  const floor = underrealm.combat && underrealm.combat.floorsByDepth ? underrealm.combat.floorsByDepth[String(maxDepth)] : null;
+  const contested = Boolean(floor && floor.state === 'contested' && !(floor.unlock && floor.unlock.cleared === true));
+  const lastFloor = maxDepth >= Math.max(1, Math.floor(Number(underrealm.maxDepth || 0)));
+  if (!contested && !lastFloor) return maxDepth;
+  const hostiles = getUnderrealmHostileConfig(config);
+  const crewConfig = (config.underrealm && config.underrealm.crew) || {};
+  const residual = Math.max(0, Number(crewConfig.held_residual_strength ?? 0.3));
+  const guards = splitCrewRoles(assignable, governorDecision.roles || crew.roles || {}).guard;
+  const mitigation = clamp(guards * hostiles.guardMitigationPerGuard, 0, 0.9);
+  for (let depth = maxDepth; depth >= 1; depth -= 1) {
+    const layer = findUnderrealmLayer(underrealm, depth);
+    const difficulty = Math.max(1, Number(layer && layer.difficultyMultiplier || 1));
+    const strength = (hostiles.strengthBase + hostiles.strengthPerDepth * Math.max(0, depth - 1)) * difficulty;
+    if (strength * (1 - mitigation) <= residual) return depth;
+  }
+  return 1;
+}
+
 // Assign a real set of adult dwarves to Underrealm duties.
 function updateCrewAssignments(state, config, action = null) {
   const underrealm = state && state.underrealm;
@@ -1516,9 +1541,15 @@ function updateCrewAssignments(state, config, action = null) {
   // Q3: `placement` "frontier" sends the whole crew to the deepest open floor, the only one the advance needs (survey,
   // Deep Lift, mined cost): each staffed floor draws its own deep raids, so one well-guarded floor replaces many
   // thinly guarded ones. "spread" keeps the depth-weighted split over every open floor.
+  // E148 `held`: as `frontier`, but while the frontier waits for its champion (or no deeper floor is left) the crew works
+  // the deepest floor its guards can hold, so a small crew is not thrown at the strongest raids while there is no
+  // advance to make below.
   const placement = String((config && config.underrealm && config.underrealm.crew && config.underrealm.crew.placement) || 'spread');
-  const perDepthCounts = placement === 'frontier'
-    ? { [maxDepth]: assignable }
+  const crewDepth = placement === 'held'
+    ? resolveHeldCrewDepth(state, config, crew, governorDecision, assignable, maxDepth)
+    : maxDepth;
+  const perDepthCounts = placement === 'frontier' || placement === 'held'
+    ? { [crewDepth]: assignable }
     : splitCrewAcrossDepths(
       assignable,
       maxDepth,

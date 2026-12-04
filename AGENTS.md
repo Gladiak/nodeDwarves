@@ -99,7 +99,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/simulation/warrior_events.js`: structured Warrior League marks, vows, injuries, retirements, deaths, tournament crowns, Hall of Fame, and command-transition event builders.
 - `src/simulation/political_events.js`: structured schism doctrine, phase, ritual, decree, and climax event builders with committed state evidence.
 - `src/simulation/endgame_events.js`: structured artifact, cycle-transition, cycle-closure, and Warrior Company carry-over event builders.
-- `src/simulation/underrealm.js`: underrealm crew assignment (the dwarves who may go down, sent to the deepest open floor with `underrealm.crew.placement` `frontier` or spread over the open depths with `spread`), deep economy, exploration unlocks, and hostile deep raids.
+- `src/simulation/underrealm.js`: underrealm crew assignment (the dwarves who may go down, sent to the deepest open floor with `underrealm.crew.placement` `frontier`, with `held` (the default, E148) to the frontier only while it has an advance to make and otherwise to the deepest floor the crew's guards can hold (`held_residual_strength`), or spread over the open depths with `spread`), deep economy, exploration unlocks, and hostile deep raids.
 - `src/simulation/world_events.js`: world event lifecycle, timed opportunities, and temporary world modifiers.
 - `src/simulation/external_camps.js`: long-lived external faction camps with trade, militia support, and raider pressure.
 - `src/simulation/random_streams.js`: per-subsystem random streams (STRATEGY.md G1 V0a): each system of a tick draws from its own stream reseeded from (game seed, system, tick), only the seed is saved; `simulation.randomStreams.enabled` (off = Math.random untouched).
