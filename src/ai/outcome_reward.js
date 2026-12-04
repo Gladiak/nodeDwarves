@@ -3,7 +3,8 @@
 // Compact outcome-tied reward (redesign R1, drawdown added in T5). Seven explainable terms, all read from simulation state:
 //   population  + weight x population / populationScale        (sustained colony size, every step)
 //   deaths      - weight x avoidable deaths this step         (starvation, raids, deep raids, ruins,
-//                                                               hunts, Warrior League; not old age)
+//                                                               hunts, Warrior League, disease, guild
+//                                                               missions; not old age)
 //   distress    - weight x share of dwarves with hunger or thirst >= distressThreshold
 //   reserves    + weight x min over food/water of stock / (reservePerCapita x population), capped at 1
 //   progress    + depthWeight per Underrealm depth unlocked, landmarkWeight per landmark stage built,
@@ -16,7 +17,7 @@
 
 const { getPopulationPeak } = require('../simulation/population');
 
-const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease'];
+const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease', 'guild'];
 
 const DEFAULTS = {
   population: 1,

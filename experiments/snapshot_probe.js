@@ -13,7 +13,7 @@ only a solid batch is then validated with full games (experiments/solidity_probe
            idle share of the able adults, hungry-or-thirsty share, avoidable deaths per 100 dwarf-years).
 
 Usage:
-  node experiments/snapshot_probe.js build --out <dir> [--at 10000,14000] [--games 48] [--seed-base 2800001] [--workers 8]
+  node experiments/snapshot_probe.js build --out <dir> [--at 10000,14000] [--games 48] [--seed-base 2800001] [--set path=value ...] [--workers 8]
   node experiments/snapshot_probe.js run --bank <dir> --from 14000 --ticks 4000 [--set path=value ...] [--set state.path=value ...] [--sets-file <json>] [--profile '{"guards":{"u":1}}'] [--workers 8] --out <file>
   node experiments/snapshot_probe.js compare <a.json> <b.json>
   node experiments/snapshot_probe.js summary <run.json> [...]
@@ -32,7 +32,8 @@ const { execSync } = require('child_process');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
 const ROOT = path.resolve(__dirname, '..');
-const AVOIDABLE = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease'];
+// The reward's avoidable causes, the single definition (src/ai/outcome_reward.js; guild missions included, EVIDENCE.md 6.1).
+const { AVOIDABLE_CAUSES: AVOIDABLE } = require('../src/ai/outcome_reward');
 const WORK_SAMPLE = 20;
 const DISTRESS = 0.6;
 
@@ -112,7 +113,7 @@ function runWorker() {
   const gate = {};
   // Workforce and distress every `WORK_SAMPLE` ticks within the Age: population, able adults, those at work,
   // hungry or thirsty dwarves (the solidity probe's distress threshold).
-  const { canWork } = require(path.join(ROOT, 'src', 'simulation', 'jobs'));
+  const { workforceState } = require(path.join(ROOT, 'src', 'simulation', 'jobs'));
   const work = { n: 0, pop: 0, able: 0, busy: 0, distress: 0, yearTicks: null };
   // `--profile '{"guards":{"u":1}}'`: lever heads held at u (0 low, 1 high) over the council's choice, as in solidity_probe.
   const profile = options.profile || {};
@@ -132,7 +133,9 @@ function runWorker() {
         }
         for (const dwarf of state.dwarves) {
           work.pop += 1;
-          if (canWork(dwarf, config)) { work.able += 1; if (dwarf.job) work.busy += 1; }
+          // Explorers' Guild members away count as able adults at work (EVIDENCE.md 6.1 rule).
+          const role = workforceState(dwarf, config);
+          if (role) { work.able += 1; if (role === 'busy') work.busy += 1; }
           const needs = dwarf.needs || {};
           if (Number(needs.hunger || 0) >= DISTRESS || Number(needs.thirst || 0) >= DISTRESS) work.distress += 1;
         }
@@ -190,13 +193,15 @@ async function build(options) {
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
   const config = loadConfig();
-  const popts = setDOptions(config, options, options.at[options.at.length - 1]);
+  const base = setDOptions(config, options, options.at[options.at.length - 1]);
+  // `--set` values reach the games the bank is built from (and stay in each snapshot's config).
+  const popts = { ...base, set: [...base.set, ...options.set] };
   const tasks = probe.buildTasks(popts, config);
   fs.mkdirSync(options.out, { recursive: true });
   const results = await pool(tasks.map((task) => ({ mode: 'build', task, options: popts, at: options.at, out: path.resolve(options.out) })), options.workers, 'build');
   const entries = results.flatMap((r) => r.saved);
   const manifest = { version: probe.SNAPSHOT_VERSION, gameVersion: require(path.join(ROOT, 'package.json')).version, head: gitHead(),
-    configDigest: sourceDigest(), node: process.versions.node, at: options.at, games: options.games, seedBase: options.seedBase, entries };
+    configDigest: sourceDigest(), node: process.versions.node, at: options.at, games: options.games, seedBase: options.seedBase, set: popts.set, entries };
   fs.writeFileSync(path.join(options.out, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`);
   console.log(`[snapshot] ${entries.length} snapshots in ${options.out} (commit ${manifest.head}, config ${manifest.configDigest})`);
 }

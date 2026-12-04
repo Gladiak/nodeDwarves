@@ -69,6 +69,7 @@ const { updateOutposts } = require('./outposts');
 const { updateEcology } = require('./ecology');
 const { withCouncilLevers } = require('./council_levers');
 const { updateWaterWorks } = require('./water_works');
+const { updateGuild } = require('./explorers_guild');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -181,6 +182,8 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   }
   measureFlow(state, 'underrealm', () => inStream('updateUnderrealm', () => updateUnderrealm(state, config, resolvedAction)));
   measureFlow(state, 'ruins', () => inStream('updateRuins', () => updateRuins(state, config, runtime, resolvedAction)));
+  // Explorers' Guild (EVIDENCE.md 6.1): recalls, parties on the road, the board and dispatch; off by default.
+  inStream('updateGuild', () => updateGuild(state, config));
   measureFlow(state, 'sieges', () => inStream('updateEpicConflicts', () => updateEpicConflicts(state, config)));
   inStream('updateLandmarks', () => updateLandmarks(state, config, runtime));
   inStream('assignHousing', () => assignHousing(state, config));

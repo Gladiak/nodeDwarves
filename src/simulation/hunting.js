@@ -19,6 +19,7 @@ const { getLeverSetting } = require('./levers');
 const { getClimateIndex } = require('./climate');
 const { getRouteHabitatFactor } = require('./ecology');
 const { getTechniqueFactor } = require('./knowledge');
+const { guildFactor } = require('./guild_effects');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -397,7 +398,8 @@ registerTaskProvider({
     const herd = herdsNear(state, settings, lodge).find((entry) => entry.taken < entry.initial * intensity);
     if (!herd) return;
     const roll = Math.random();
-    const risk = settings.deathChance * (1 - settings.experienceRelief * huntingExperience(dwarf)) * getTechniqueFactor(state, config, 'tracking');
+    const risk = settings.deathChance * (1 - settings.experienceRelief * huntingExperience(dwarf)) * getTechniqueFactor(state, config, 'tracking')
+      * guildFactor(state, config, 'hunting_survey', 'hunt');
     if (roll < risk) {
       state.deathsByCause.hunt = num(state.deathsByCause.hunt) + 1;
       state.deathsCount = num(state.deathsCount) + 1;

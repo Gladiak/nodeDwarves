@@ -9,14 +9,19 @@ const LEGACY_SAVE_VERSION = '3.0.0';
 // Save upgrades, oldest first. Each entry lifts a session saved by any earlier version to `to`;
 // `upgradeSession` runs every step above the save's version up to the running game version.
 // Add one whenever a release changes the saved session graph (new state, renamed or removed fields).
-const MIGRATIONS = [];
+const MIGRATIONS = [
+  // 3.2.0: the Explorers' Guild is on (E142). A 3.1.0 colony has no guild state and no `guild` config: it gains
+  // the section from the defaults on load (`fillMissingConfig`) and its guild starts empty (rank I, no parties,
+  // `ensureGuildState`) on its next tick, so nothing in the saved graph needs lifting.
+  { to: '3.2.0', migrate: () => {} },
+];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
 // fixed reference game (`scripts/test_save_contracts.js` recomputes it). A change to that shape needs a
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.1.0', digest: '97fffeb529f96ca1' };
+const SESSION_SHAPE = { version: '3.2.0', digest: '9ddc216d33d26691' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

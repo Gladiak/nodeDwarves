@@ -17,6 +17,7 @@ const { getAlchemyMultiplier } = require('./alchemy');
 const { getSchismModifier } = require('./schism');
 const { clearDeadSocialLinks } = require('./social_drama');
 const { buildPlaceLocation, registerPlace } = require('../place_identity');
+const { floorFactor } = require('./guild_effects');
 
 const DEFAULT_NODE_TEMPLATES = {
   stone: {
@@ -3008,7 +3009,8 @@ function updateUnderrealmHostiles(state, config) {
     const chance = clamp(
       (hostiles.spawnChanceBase + hostiles.spawnChancePerDepth * Math.max(0, depth - 1))
       * difficulty
-      * (1 + assigned / 24),
+      * (1 + assigned / 24)
+      * floorFactor(state, config, 'seal_burrows', depth),
       0,
       0.95,
     );
@@ -3120,7 +3122,8 @@ function tickDeepRaid(state, config, hostiles, raid) {
   );
   if (members.length > 0) {
     const casualtyChance = clamp(
-      hostiles.casualtyRate * raid.strength * (1 - mitigation) * schismCasualtyMultiplier,
+      hostiles.casualtyRate * raid.strength * (1 - mitigation) * schismCasualtyMultiplier
+        * floorFactor(state, config, 'frontier_chart', raid.depth),
       0,
       0.95,
     );

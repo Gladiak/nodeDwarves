@@ -17,6 +17,7 @@ const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = requi
 const { canShowTip } = require('./src/render/tip_panel');
 const { renderFrame } = require('./src/render');
 const { moveLegendPage } = require('./src/render/legend_panel');
+const { listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('./src/render/guild_panel');
 const { getTelemetryPanelPageCount, moveTelemetryPanelScroll } = require('./src/telemetry/telemetry_panel');
 const { clearScreen, moveCursorHome, hideCursor, showCursor, enterAlternateScreen, leaveAlternateScreen } = require('./src/terminal');
 const { loadPolicy } = require('./src/ai_policy');
@@ -225,7 +226,7 @@ function finishTour() {
 // Close any open overlay; returns true when one was open.
 function closeOverlays(state) {
   const ui = state.ui || {};
-  const open = ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'eventLog'].filter((key) => ui[key] && ui[key].open);
+  const open = ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'guildPanel', 'eventLog'].filter((key) => ui[key] && ui[key].open);
   for (const key of open) ui[key].open = false;
   return open.length > 0;
 }
@@ -567,6 +568,7 @@ function openInspect(state) {
   state.ui.legend.open = false;
   state.ui.telemetryPanel.open = false;
   state.ui.warriorPanel.open = false;
+  closeGuildPanel(state);
   state.ui.eventLog.open = false;
   closeSaveMap(state);
   state.ui.inspect.ids = getSpawnOrderedIds(state.dwarves || []);
@@ -595,6 +597,7 @@ function toggleLegend(state) {
     state.ui.inspect.open = false;
     state.ui.telemetryPanel.open = false;
     state.ui.warriorPanel.open = false;
+    closeGuildPanel(state);
     state.ui.eventLog.open = false;
     closeSaveMap(state);
   }
@@ -627,6 +630,7 @@ function toggleTelemetryPanel(state) {
     state.ui.inspect.open = false;
     state.ui.legend.open = false;
     state.ui.warriorPanel.open = false;
+    closeGuildPanel(state);
     state.ui.eventLog.open = false;
     closeSaveMap(state);
   }
@@ -651,6 +655,103 @@ function toggleWarriorPanel(state) {
   }
 }
 
+// Explorers' Guild panel state (UI only): open, the selected row and the mission shown in detail.
+function ensureGuildPanelState(state) {
+  if (!state.ui) {
+    state.ui = {};
+  }
+  if (!state.ui.guildPanel) {
+    state.ui.guildPanel = { open: false, selected: null, detail: null, scroll: 0 };
+  }
+}
+
+// Close the Explorers' Guild panel.
+function closeGuildPanel(state) {
+  if (state.ui && state.ui.guildPanel) {
+    state.ui.guildPanel.open = false;
+    state.ui.guildPanel.detail = null;
+  }
+}
+
+// Open or close the Explorers' Guild panel ([g]); opening closes the other panels.
+function toggleGuildPanel(state) {
+  ensureGuildPanelState(state);
+  ensureTelemetryPanelState(state);
+  ensureInspectState(state);
+  ensureLegendState(state);
+  ensureWarriorPanelState(state);
+  ensureEventLogState(state);
+  ensureSaveMapState(state);
+  const next = !state.ui.guildPanel.open;
+  if (!next) {
+    closeGuildPanel(state);
+    return;
+  }
+  state.ui.guildPanel.open = true;
+  state.ui.guildPanel.detail = null;
+  state.ui.inspect.open = false;
+  state.ui.legend.open = false;
+  state.ui.telemetryPanel.open = false;
+  state.ui.warriorPanel.open = false;
+  state.ui.eventLog.open = false;
+  closeSaveMap(state);
+}
+
+// Arrow keys on the guild panel: on the board, move over the cards (dx along the board, dy one card row); on a
+// mission profile, up and down scroll it and left and right open the previous or next mission. False when closed.
+function moveGuildSelection(state, config, runtime, dx, dy) {
+  const panel = state.ui && state.ui.guildPanel;
+  if (!panel || !panel.open) return false;
+  const items = listGuildItems(state, config);
+  if (!items.length) return true;
+  if (panel.detail) {
+    if (dy) {
+      const max = guildDetailMaxScroll(state, config, runtime);
+      panel.scroll = clampIndex(Math.max(0, Number(panel.scroll) || 0) + dy, max + 1);
+      return true;
+    }
+    const current = Math.max(0, items.findIndex((item) => item.key === panel.detail));
+    const next = items[clampIndex(current + dx, items.length)].key;
+    if (next !== panel.detail) {
+      panel.detail = next;
+      panel.selected = next;
+      panel.scroll = 0;
+    }
+    return true;
+  }
+  const key = guildNeighbour(state, config, runtime, dx, dy);
+  if (key) panel.selected = key;
+  return true;
+}
+
+// Index kept inside [0, length).
+function clampIndex(index, length) {
+  return Math.max(0, Math.min(length - 1, index));
+}
+
+// Enter on the guild panel: show the selected mission in detail.
+function openGuildDetail(state, config) {
+  const panel = state.ui && state.ui.guildPanel;
+  if (!panel || !panel.open || panel.detail) return false;
+  const items = listGuildItems(state, config);
+  const selected = items.find((item) => item.key === panel.selected) || items[0];
+  if (selected) {
+    panel.selected = selected.key;
+    panel.detail = selected.key;
+    panel.scroll = 0;
+  }
+  return true;
+}
+
+// Esc or Backspace on a mission detail: back to the guild list.
+function closeGuildDetail(state) {
+  const panel = state.ui && state.ui.guildPanel;
+  if (!panel || !panel.open || !panel.detail) return false;
+  panel.detail = null;
+  panel.scroll = 0;
+  return true;
+}
+
 // Function: toggleEventLogPanel.
 function toggleEventLogPanel(state) {
   ensureEventLogState(state);
@@ -668,6 +769,7 @@ function toggleEventLogPanel(state) {
     state.ui.legend.open = false;
     state.ui.telemetryPanel.open = false;
     state.ui.warriorPanel.open = false;
+    closeGuildPanel(state);
     closeSaveMap(state);
   }
 }
@@ -774,6 +876,7 @@ function openSaveMap(state, config, message, options = {}) {
   state.ui.legend.open = false;
   state.ui.telemetryPanel.open = false;
   state.ui.warriorPanel.open = false;
+  closeGuildPanel(state);
   state.ui.eventLog.open = false;
 }
 
@@ -798,6 +901,7 @@ function triggerMapExport(state, config, runtime, options = {}) {
   state.ui.inspect.open = false;
   state.ui.legend.open = false;
   state.ui.warriorPanel.open = false;
+  closeGuildPanel(state);
   state.ui.eventLog.open = false;
   openSaveMap(
     state,
@@ -1144,6 +1248,7 @@ function startEndgameTransition(state, config, runtime) {
   state.ui.legend.open = false;
   state.ui.telemetryPanel.open = false;
   state.ui.warriorPanel.open = false;
+  if (state.ui.guildPanel) state.ui.guildPanel.open = false;
   state.ui.eventLog.open = false;
   closeSaveMap(state);
   session.controller.currentAction = null;
@@ -1335,6 +1440,21 @@ function handleInput(text) {
       i += 1;
       continue;
     }
+    if (char === 'g' || char === 'G') {
+      toggleGuildPanel(state);
+      i += 1;
+      continue;
+    }
+    if (char === '\r' || char === '\n') {
+      openGuildDetail(state, config);
+      i += 1;
+      continue;
+    }
+    if (char === '\u007f' || char === '\b') {
+      closeGuildDetail(state);
+      i += 1;
+      continue;
+    }
     if (char === 'e' || char === 'E') {
       toggleEventLogPanel(state);
       i += 1;
@@ -1364,7 +1484,8 @@ function handleInput(text) {
       continue;
     }
     if (char === '\u001b' && text[i + 1] !== '[' && text[i + 1] !== 'O') {
-      // A lone Esc (not the start of an arrow-key sequence).
+      // A lone Esc (not the start of an arrow-key sequence): back from a guild mission detail first.
+      if (closeGuildDetail(state)) { i += 1; continue; }
       handleMenuEscape();
       if (!running) return;
       i += 1;
@@ -1373,6 +1494,7 @@ function handleInput(text) {
     if (char === '\u001b') {
       const seq = text.slice(i, i + 3);
       if (seq === '\u001b[A') {
+        if (moveGuildSelection(state, config, runtime, 0, -1)) { i += 3; continue; }
         if (moveLegendPage(state, config, runtime, -1)) { i += 3; continue; }
         ensureEventLogState(state);
         if (state.ui.eventLog.open) {
@@ -1386,6 +1508,7 @@ function handleInput(text) {
         continue;
       }
       if (seq === '\u001b[B') {
+        if (moveGuildSelection(state, config, runtime, 0, 1)) { i += 3; continue; }
         if (moveLegendPage(state, config, runtime, 1)) { i += 3; continue; }
         ensureEventLogState(state);
         if (state.ui.eventLog.open) {
@@ -1399,6 +1522,7 @@ function handleInput(text) {
         continue;
       }
       if (seq === '\u001b[C') {
+        if (moveGuildSelection(state, config, runtime, 1, 0)) { i += 3; continue; }
         if (moveLegendPage(state, config, runtime, 1)) { i += 3; continue; }
         ensureEventLogState(state);
         if (state.ui.eventLog.open) {
@@ -1420,6 +1544,7 @@ function handleInput(text) {
         continue;
       }
       if (seq === '\u001b[D') {
+        if (moveGuildSelection(state, config, runtime, -1, 0)) { i += 3; continue; }
         if (moveLegendPage(state, config, runtime, -1)) { i += 3; continue; }
         ensureEventLogState(state);
         if (state.ui.eventLog.open) {

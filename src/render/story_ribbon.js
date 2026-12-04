@@ -125,6 +125,7 @@ function hasBlockingOverlay(state) {
     || (ui.legend && ui.legend.open)
     || (ui.telemetryPanel && ui.telemetryPanel.open)
     || (ui.warriorPanel && ui.warriorPanel.open)
+    || (ui.guildPanel && ui.guildPanel.open)
     || (ui.eventLog && ui.eventLog.open)
     || (ui.saveMap && ui.saveMap.open)
     || (ui.transition && (ui.transition.active || ui.transition.showPanel)),

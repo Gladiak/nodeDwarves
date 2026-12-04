@@ -24,6 +24,7 @@ const GAME_KEYS = [
   ['i', 'Dwarf info (\u2190 \u2192 browse)'],
   ['e', 'Event log (f filter)'],
   ['w', 'Warrior league'],
+  ['g', "Explorers' Guild (arrows: cards, Enter: profile)"],
   ['c', 'Export the chronicle'],
   ['m M', 'Export map (M: with buildings)'],
   ['o', 'Map overlays'],

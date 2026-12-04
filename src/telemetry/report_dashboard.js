@@ -277,7 +277,7 @@ function buildTiles(facts, assessment) {
   });
 
   const w = facts.workforce;
-  const busy = w.working + w.underrealm + w.expedition;
+  const busy = w.working + w.underrealm + w.expedition + (w.guild || 0);
   const mix = facts.jobMix || {};
   const workforce = row('Workforce');
   const castes = facts.castes && facts.castes.counts ? facts.castes.counts : null;

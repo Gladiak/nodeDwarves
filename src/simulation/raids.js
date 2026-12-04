@@ -16,6 +16,7 @@ const { getTempleRaidDefenseBonus } = require('./temple');
 const { getSchismModifier } = require('./schism');
 const { shuffleInPlace } = require('./random');
 const { isAdult } = require('./population');
+const { guildFactor } = require('./guild_effects');
 const { moveDwarf, findEdgeWalkablePosition, findAnyWalkablePosition } = require('./movement');
 
 const RAID_SIDES = ['north', 'south', 'west', 'east'];
@@ -173,8 +174,10 @@ function finishRaid(state, config, raidState) {
   const houses = (state.structures || []).filter((structure) => structure.type === 'house');
   const houseMap = new Map(houses.map((house) => [house.id, house]));
   const exposed = [];
+  // Explorers' Guild parties are off the map: neither victims nor defenders of the valley.
+  const present = state.dwarves.filter((dwarf) => !dwarf.guildPartyId);
 
-  for (const dwarf of state.dwarves) {
+  for (const dwarf of present) {
     const home = dwarf.homeId ? houseMap.get(dwarf.homeId) : null;
     const sheltered = Boolean(home && dwarf.x === home.x && dwarf.y === home.y);
     if (!sheltered) {
@@ -183,13 +186,13 @@ function finishRaid(state, config, raidState) {
   }
 
   const exposedCount = exposed.length;
-  const population = Math.max(1, state.dwarves.length);
+  const population = Math.max(1, present.length);
   // Game v2 castes (E70): guards defend in full, other adults in part (`raids.castes.otherShare`), against
   // `raids.castes.defenseAdults` guard-equivalents.
   const casteDefense = config.castes && config.castes.enabled === true ? (raidConfig.castes || {}) : null;
   const adults = casteDefense
-    ? state.dwarves.filter((dwarf) => isAdult(dwarf, config)).reduce((sum, dwarf) => sum + (dwarf.caste === 'guards' ? 1 : Number(casteDefense.otherShare ?? 0.25)), 0)
-    : state.dwarves.filter((dwarf) => isAdult(dwarf, config)).length;
+    ? present.filter((dwarf) => isAdult(dwarf, config)).reduce((sum, dwarf) => sum + (dwarf.caste === 'guards' ? 1 : Number(casteDefense.otherShare ?? 0.25)), 0)
+    : present.filter((dwarf) => isAdult(dwarf, config)).length;
   const defenseAdults = Math.max(1, Number((casteDefense && casteDefense.defenseAdults) || raidConfig.defenseAdults || population));
   const defenseMax = clamp(Number(raidConfig.defenseMax ?? 0), 0, 1);
   const defense = clamp(adults / defenseAdults, 0, defenseMax);
@@ -228,6 +231,7 @@ function finishRaid(state, config, raidState) {
       * getSchismModifier(state, 'raidDeathRate', 1)
       * externalDeathMultiplier
       * (1 - contractReduction)
+      * guildFactor(state, config, 'raider_watch', 'surface')
       * surviving,
     0,
     1,
