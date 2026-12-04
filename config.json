@@ -4106,7 +4106,7 @@
       },
       "buildTicks": 50,
       "siteRadius": 10,
-      "maxSiteRadius": 10,
+      "maxSiteRadius": 25,
       "avoidTerrain": ["fertile"]
     }
   },

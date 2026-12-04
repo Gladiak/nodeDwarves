@@ -12,8 +12,9 @@ the state (a tracked game is identical to an untracked one).
 
 Usage:
   node experiments/solidity_probe.js --player default|policy:<file> [--profile '{"family":{"u":0,"from":9600}}']
-    [--horizon 20k] [--ticks <n>] [--games 48] [--seed-base 2800001] [--stride 1] [--stop-at-cycle] [--workers 10] --out <file>
-  (--stride k plays every k-th game of the plan: set D with --stride 2 keeps 12 standard games and 4 of each hard scenario)
+    [--horizon 20k] [--ticks <n>] [--games 48] [--seed-base 2800001] [--stride 1] [--seeds a,b,...] [--stop-at-cycle] [--workers 10] --out <file>
+  (--stride k plays every k-th game of the plan: set D with --stride 2 keeps 12 standard games and 4 of each hard scenario;
+  --seeds plays only the listed games of the plan, each the same game it is in the full set)
   node experiments/solidity_probe.js --report <file> [<file> ...]
 */
 
@@ -42,7 +43,7 @@ const THRESHOLDS = {
 };
 
 function parseArgs(argv) {
-  const options = { player: 'default', profile: '', horizon: '20k', ticks: null, games: null, seedBase: 2800001, stride: 1,
+  const options = { player: 'default', profile: '', horizon: '20k', ticks: null, games: null, seedBase: 2800001, stride: 1, seeds: null,
     stopAtCycle: false, set: [], workers: Math.max(1, Math.min(10, os.cpus().length - 2)), out: null };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '').replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -389,7 +390,8 @@ async function run(options) {
   const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
   const popts = probeOptions(options, config);
   const stride = Math.max(1, Math.floor(options.stride || 1));
-  const tasks = probe.buildTasks(popts, config).filter((_, index) => index % stride === 0);
+  const only = options.seeds ? new Set(String(options.seeds).split(',').map(Number)) : null;
+  const tasks = probe.buildTasks(popts, config).filter((task, index) => index % stride === 0 && (!only || only.has(Number(task.seed))));
   const profile = options.profile ? JSON.parse(options.profile) : {};
   const results = [];
   let next = 0;
