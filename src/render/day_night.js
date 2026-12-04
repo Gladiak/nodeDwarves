@@ -4,7 +4,8 @@
 // and lantern light pools around the settlements. Village centres, houses and workshops glow warm gold,
 // roads become gold threads through the dark, dwarves away from the light fade to dim dots and the land
 // far from any light turns a dark grey (STRATEGY.md E101). Buildings keep their colours, so the hubs read
-// at a glance. The hour comes from the simulation tick (a pure function of `state.tick`: pausing stops the
+// at a glance; everything else drawn on the map (fields, wild herds, livestock, the merchant, camps and
+// caravans, raiding beasts) darkens with the land or fades like the dwarves. The hour comes from the simulation tick (a pure function of `state.tick`: pausing stops the
 // sky): a long day, a shorter night and a slow, soft dusk and dawn between them; the renderer only reads the
 // state. It is drawn only in a live game (a presentation clock is given), never in exports, the menu atlas
 // or below ground, and the map stays in daylight when a whole day would pass in under `min_cycle_seconds`
@@ -188,15 +189,16 @@ const scale = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
 const toCode = (c) => c.map((v) => Math.min(255, Math.max(0, Math.round(v)))).join(';');
 const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
 
-// Night colour of a cell's glyph by kind: `land` (terrain, resources and weather far from light turn dark
-// grey, warm gold near it, with a few window lights), `road` (gold threads), `dwarf` (dim in the dark, warm
-// near lanterns), `particle` (rain and snow caught by the light) or `keep` (buildings: unchanged).
+// Night colour of a cell's glyph by kind: `land` (terrain, resources, fields and weather far from light turn
+// dark grey, warm gold near it, with a few window lights), `road` (gold threads), `figure` (dwarves, herds,
+// livestock, the merchant, camps and beasts: dim in the dark, warm near lanterns), `particle` (rain and snow
+// caught by the light) or `keep` (buildings: unchanged).
 function nightForeground(rgb, kind, settings, darkness, light, spark) {
   if (kind === 'keep') return rgb;
   let night;
   if (kind === 'road') {
     night = mix(scale(settings.roadColor, settings.roadBrightness), settings.sparkColor, light);
-  } else if (kind === 'dwarf') {
+  } else if (kind === 'figure') {
     const unlit = scale(rgb, settings.dwarfBrightness);
     const lit = scale(mix(rgb, settings.lightColor, 0.3), 0.55 + 0.3 * light);
     night = mix(unlit, lit, light ** 0.7);
@@ -235,15 +237,22 @@ function nightCell(cell, kind, settings, darkness, light, spark) {
 }
 
 // Darken the composed surface map for the night. `base` is the terrain layer as drawn before any gameplay
-// glyph (to tell land from what stands on it), `structures` and `dwarves` are the "x,y" keys of the cells
-// they were drawn on, and `particle` the weather particle cell (or null).
+// glyph (to tell land from what stands on it), `structures` the "x,y" keys of the building cells (kept in
+// their colours; fields among them darken with the land), `keep` other cells kept the same way (the
+// Underrealm gate) and `particle` the weather particle cell (or null). Every other glyph drawn over the
+// terrain (dwarves, herds, livestock, merchant, camps, caravans, beasts) fades as a figure.
 function applyDayNight(grid, base, night, context) {
   if (!night) return grid;
-  const { state, width, height, structures, dwarves, particle } = context;
+  const { state, width, height, structures, particle } = context;
+  const keep = context.keep || new Set();
   const { settings, darkness } = night;
   const light = lightMap(state, settings, width, height);
   const roads = state.roads && state.roads.types && state.roads.width === width ? state.roads.types : null;
   const nodes = new Set((state.nodes || []).map((node) => `${node.x},${node.y}`));
+  const fields = new Set();
+  for (const structure of state.structures || []) {
+    if (structure && structure.type === 'field') fields.add(`${structure.x},${structure.y}`);
+  }
   for (let y = 0; y < height; y += 1) {
     const row = grid[y];
     if (!row) continue;
@@ -251,9 +260,9 @@ function applyDayNight(grid, base, night, context) {
       const cell = row[x];
       if (cell === undefined) continue;
       const at = `${x},${y}`;
-      let kind = 'keep';
-      if (structures.has(at)) kind = 'keep';
-      else if (dwarves.has(at)) kind = 'dwarf';
+      let kind = 'figure';
+      if (fields.has(at)) kind = 'land';
+      else if (structures.has(at) || keep.has(at)) kind = 'keep';
       else if (base[y] && cell === base[y][x]) {
         if (particle && cell === particle) kind = 'particle';
         else kind = roads && roads[y] && roads[y][x] ? 'road' : 'land';

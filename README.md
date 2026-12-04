@@ -128,7 +128,7 @@ colony, its population trend, food and water stores, season and year.
 the classic Forge palette), a color-blind palette, menu animations, map animations
 (🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (🌧️ rain, ⛈️ storm gusts, 🔥 drought
 heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top), day and night (☀️ a long day and 🌙 a shorter
-night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land darkens and 🏮 lantern light glows
+night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land, fields, herds and travellers darken and 🏮 lantern light glows
 warm around villages, houses and roads; the map stays in daylight at the highest speeds), autosave interval, save on exit and the tips
 for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
 Press `s` to save and `Esc` twice to save and go back to the menu; autosave and a final save on

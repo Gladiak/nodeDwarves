@@ -685,6 +685,8 @@ function renderFrame(state, config, runtime, options = {}) {
   const overlays = !livingMap || overlaysOn(state);
   // The surface night (null by day and underground): the panels darken with it.
   let surfaceNight = null;
+  // Cells kept in their day colours at night besides the buildings (the Underrealm gate).
+  const nightKeep = new Set();
   if (!underrealmViewActive) {
     if (livingMap) applyLivingTerrain(grid, state, config, colors);
     // Day and night (display.day_night): the terrain layer as drawn before any gameplay glyph tells land from
@@ -739,6 +741,7 @@ function renderFrame(state, config, runtime, options = {}) {
         underrealmGate.colorKey,
         colors,
       );
+      nightKeep.add(`${underrealmGate.x},${underrealmGate.y}`);
     }
 
     renderExternalCamps(grid, state, config, colors, symbols);
@@ -806,7 +809,7 @@ function renderFrame(state, config, runtime, options = {}) {
         width: runtime.gridWidth,
         height: runtime.gridHeight,
         structures: structurePositions,
-        dwarves: dwarfPositions,
+        keep: nightKeep,
         particle: weather ? weatherParticleCell(weather) : null,
       });
     }

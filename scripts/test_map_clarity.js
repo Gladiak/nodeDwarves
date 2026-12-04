@@ -14,10 +14,10 @@
 // and never calls Math.random.
 // Day and night (`display.day_night`) on a real world: nothing without a clock, with the option off, in
 // daylight or at speeds where a whole day would pass in under `min_cycle_seconds`; the day lasts longer than
-// the night; at night only colours change (never a glyph), buildings keep their colours, roads glow gold and
-// lantern light is warm, every building, road and lit cell stays readable on its night background, dusk and
-// dawn change softly from tick to tick, no speed level flashes, the same tick and clock draw the same frame,
-// and no Math.random.
+// the night; at night only colours change (never a glyph), buildings keep their colours while fields, herds
+// and the merchant darken, roads glow gold and lantern light is warm, every building, road and lit cell stays
+// readable on its night background, dusk and dawn change softly from tick to tick, no speed level flashes, the
+// same tick and clock draw the same frame, and no Math.random.
 
 const assert = require('assert');
 const path = require('path');
@@ -314,6 +314,11 @@ for (const [type, look] of weatherTypes) {
   state.villages = [{ id: 'v1', center: { x: 60, y: 20 }, foundedTick: 0, founders: [] }];
   for (let x = 54; x <= 66; x += 3) state.structures.push({ id: `test_house_${x}`, type: 'house', x, y: 18, symbol: world.symbols.house });
   if (roads) for (let x = 20; x < 100; x += 1) if (roads[22]) roads[22][x] = 'road';
+  // Far from any light: a growing field, a wild herd and the merchant, which darken with the night.
+  const figures = new Map([['10,34', 'field'], ['13,34', 'herd'], ['16,34', 'merchant']]);
+  state.structures.push({ id: 'test_field', type: 'field', x: 10, y: 34, symbol: world.symbols.field, crop: { stage: 'growing' } });
+  state.wildlife = { ...(state.wildlife || {}), herds: [{ id: 'test_herd', x: 13, y: 34, remaining: 5, offsets: [{ dx: 0, dy: 0 }] }] };
+  state.merchant = { ...(state.merchant || {}), phase: 'arriving', x: 16, y: 34 };
   state.season = { name: 'summer', index: 1, tickInSeason: 0, duration: world.seasons.durationTicks };
   const length = settings.cycleTicks;
   const dayTick = [...Array(length).keys()].find((t) => darknessAt(settings, t) === 0);
@@ -388,8 +393,8 @@ for (const [type, look] of weatherTypes) {
   const nightLines = night.split('\n');
   const offLines = off.split('\n');
   const top = offLines.findIndex((line) => line.replace(/\x1b\[[0-9;]*m/g, '').startsWith('╔')) + 1;
-  const structures = new Set(state.structures.map((s) => `${s.x},${s.y}`));
-  let lit = 0; let dark = 0; let roadCells = 0;
+  const structures = new Set(state.structures.filter((s) => s.type !== 'field').map((s) => `${s.x},${s.y}`));
+  let lit = 0; let dark = 0; let roadCells = 0; let dimmed = 0;
   for (let y = 0; y < runtime.gridHeight; y += 1) {
     const n = parse(nightLines[top + y]);
     const d = parse(offLines[top + y]);
@@ -400,6 +405,10 @@ for (const [type, look] of weatherTypes) {
       if (b.bg || !a.bg || a.ch === ' ' || underInset(x, y)) continue;
       const at = `${x},${y}`;
       const dayContrast = b.fg ? contrast(b.fg, BACKGROUND) : 0;
+      if (figures.has(at) && a.fg && b.fg) {
+        dimmed += 1;
+        check(luminance(a.fg) < 0.5 * luminance(b.fg), `the ${figures.get(at)} at ${at} keeps its day colour at night`);
+      }
       if (structures.has(at)) {
         check(String(a.fg) === String(b.fg), `the building at ${at} changed colour at night`);
         check(contrast(a.fg, a.bg) >= Math.min(CONTRAST_MIN, dayContrast), `the building at ${at} is unreadable at night (${contrast(a.fg, a.bg).toFixed(2)})`);
@@ -422,6 +431,7 @@ for (const [type, look] of weatherTypes) {
   check(lit > 0, 'no lantern light around the village at night');
   check(dark > 0, 'no dark land far from the village at night');
   check(roadCells > 0, 'no road drawn at night');
+  check(dimmed === figures.size, `only ${dimmed} of the ${figures.size} field, herd and merchant cells drawn at night`);
 
   // The panels (map dashboard and overlays): on the theme's panel colour by day, not darker than the map,
   // darkening towards `panel_background` at night; every text and status colour readable at both ends.
