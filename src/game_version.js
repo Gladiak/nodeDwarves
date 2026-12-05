@@ -14,6 +14,11 @@ const MIGRATIONS = [
   // the section from the defaults on load (`fillMissingConfig`) and its guild starts empty (rank I, no parties,
   // `ensureGuildState`) on its next tick, so nothing in the saved graph needs lifting.
   { to: '3.2.0', migrate: () => {} },
+  // 3.3.0: no saved field changed (presentation, gate and tuning). A 3.2.0 colony keeps its saved values (its crew
+  // placement and weather included) and gains the new keys from the defaults on load: seasonal weather
+  // (`weather.seasonal`), the walker window (`population.pathing.field.stayInWindow`), the wider well search
+  // (`waterWorks.maxSiteRadius`), the house and household switches (off), the interface language and the lens.
+  { to: '3.3.0', migrate: () => {} },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -21,7 +26,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.2.0', digest: '9ddc216d33d26691' };
+const SESSION_SHAPE = { version: '3.3.0', digest: '9ddc216d33d26691' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

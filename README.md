@@ -4,8 +4,8 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v3.2.0 - The Explorers' Guild**: once the colony has grown, parties of idle dwarves take missions off the map and come home with boons that keep the colony safer. 🧭⛏️
-Before it, **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
+Current release: **v3.3.0 - A Hold in Two Tongues**: the whole game in English or Italian, a lens to look at any tile of the map, seasonal weather, safer Underrealm crews, wells beyond a full village and a smarter AI steward. 🇮🇹🔎
+Before it, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
 Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
