@@ -1,12 +1,12 @@
 {
-  "session": "experiments/runs/2026-12-01_window",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-01_window",
-  "pid": 17382,
+  "session": "experiments/runs/2026-12-05_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-05_train",
+  "pid": 17916,
   "status": "finished",
-  "stopReason": "1 cycles done",
-  "startedAt": "2026-12-01T20:49:57.059Z",
+  "stopReason": "time budget: 5 h 24 min used of 7 h, the next cycle needs about 2 h 14 min",
+  "startedAt": "2026-12-05T00:51:44.747Z",
   "resumedAt": null,
-  "hours": 3,
+  "hours": 7,
   "patience": 4,
   "cycle": [
     "continue",
@@ -19,26 +19,44 @@
     {
       "cycle": 1,
       "kind": "continue",
-      "rep": 133,
-      "dir": "experiments/runs/2026-12-01_window/c01_continue",
-      "startedAt": "2026-12-01T20:57:04.725Z",
-      "trainingSeconds": 3827,
+      "rep": 134,
+      "dir": "experiments/runs/2026-12-05_train/c01_continue",
+      "startedAt": "2026-12-05T00:54:39.619Z",
+      "trainingSeconds": 3865,
+      "episodes": 530,
+      "verdict": "promoted",
+      "lowerBound": 0.02993,
+      "progress": true,
+      "rppVsAgainst": 0.04459,
+      "reasons": [
+        "better at 20k on the fixed games (reward per tick +0.0446, lower bound +0.0299)",
+        "confirmed on 48 fresh games (reward per tick +0.0377, lower bound +0.0240 at z 1) and not worse at 8k over all 72 games, fixed and fresh"
+      ],
+      "hours": 2.324
+    },
+    {
+      "cycle": 2,
+      "kind": "focus",
+      "rep": 135,
+      "dir": "experiments/runs/2026-12-05_train/c02_focus",
+      "startedAt": "2026-12-05T03:14:07.836Z",
+      "trainingSeconds": 5770,
       "episodes": 530,
       "verdict": "fail",
-      "lowerBound": 0.02388,
-      "progress": false,
-      "rppVsAgainst": 0.04302,
+      "lowerBound": 0.07705,
+      "progress": true,
+      "rppVsAgainst": 0.09584,
       "reasons": [
         "8k not played: the 20k test failed first",
-        "below the council floor at 20k on the fixed games (rpp, avoidable worse than the council)"
+        "below the council floor at 20k on the fixed games (avoidable worse than the council)"
       ],
-      "hours": 1.835
+      "hours": 3.023
     }
   ],
-  "stale": 1,
+  "stale": 0,
   "current": null,
   "models": "models",
-  "logFile": "experiments/runs/2026-12-01_window/train.log",
+  "logFile": "experiments/runs/2026-12-05_train/train.log",
   "resumedWith": 0,
-  "finishedAt": "2026-12-01T22:47:14.915Z"
+  "finishedAt": "2026-12-05T06:15:32.830Z"
 }
