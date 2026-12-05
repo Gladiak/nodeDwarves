@@ -11,6 +11,7 @@ const { buildRuntime } = require("../src/runtime");
 const { renderFrame } = require("../src/render");
 const { updateSeason } = require("../src/simulation/season");
 const { stepState } = require("../src/simulation");
+const { normalizeDayNight } = require("../src/render/day_night");
 
 // Paper sizes in millimetres (portrait), for --paper.
 const PAPER_MM = {
@@ -153,8 +154,10 @@ async function main() {
     args.allSeasons === true
     || String(args.seasons || "").toLowerCase() === "all"
     || seasonInput === "all";
+  // Default 1: the end of the season, when its colours have spread over the whole map (the seasonal
+  // transition runs patch by patch through the season).
   const seasonProgress =
-    args.seasonProgress !== undefined ? Number(args.seasonProgress) : 0.5;
+    args.seasonProgress !== undefined ? Number(args.seasonProgress) : 1;
   const snapshot = loadExportSnapshot(args.state);
   const includeStructures =
     args.includeStructures === true
@@ -164,6 +167,9 @@ async function main() {
   // --ticks: play the colony (council, no policy) for this many ticks before drawing, so fields,
   // buildings and roads stand on the map; every season export then follows the same colony forward.
   const playTicks = Math.max(0, Math.floor(Number(args.ticks || 0)));
+  // --time=day|night|both (default both): the night version is the same map at the middle of the night,
+  // lit by its villages, buildings and roads (surface layers only; none when display.day_night is off).
+  const times = resolveTimes(args.time);
   const seasonList = resolveSeasonList(config, seasonInput, allSeasons);
   const underrealmOverrides = resolveUnderrealmExportOverrides(config, args, snapshot);
   const layerSpecs = resolveLayerSpecs(
@@ -174,9 +180,12 @@ async function main() {
   );
   const totalExports = Math.max(
     1,
-    seeds.length * seasonList.length * layerSpecs.length,
+    seeds.length * seasonList.length * layerSpecs.length * times.length,
   );
   let exportIndex = 0;
+  // Batch numbering counts maps (seed x season x layer), not their day and night versions.
+  let mapIndex = 0;
+  const mapTotal = Math.max(1, seeds.length * seasonList.length * layerSpecs.length);
 
   for (let index = 0; index < seeds.length; index += 1) {
     // One played colony per seed, carried from season to season.
@@ -205,13 +214,21 @@ async function main() {
         if (!played) {
           played = createPlayedColony(exportConfig, runtime, seeds[index]);
         }
-        const target = nextSeasonTick(
-          exportConfig,
-          seasonInfo.tick,
-          Math.max(playTicks, played.state.tick + 1),
-        );
+        // With a season asked for, play on to that point of the year; otherwise to the first settled spring
+        // or summer (its transition finished) at or after --ticks, so no part of the map is between seasons.
+        const target = seasonInput || allSeasons
+          ? nextSeasonTick(
+            exportConfig,
+            seasonInfo.tick,
+            Math.max(playTicks, played.state.tick + 1),
+          )
+          : nextSettledTick(exportConfig, playTicks, seasonProgress);
         playColony(played, exportConfig, runtime, target);
         state = renderView(played);
+        if (!seasonInput && !allSeasons) {
+          const current = state.season && typeof state.season === "object" ? state.season.name : state.season;
+          if (current) seasonInfo.name = String(current).toLowerCase();
+        }
       } else {
         state = createInitialState(exportConfig, runtime);
         state.tick = seasonInfo.tick;
@@ -228,112 +245,128 @@ async function main() {
       for (const layerSpec of layerSpecs) {
         applyLayerSelection(state, layerSpec);
         const renderedTerrain = getRenderedTerrain(state, layerSpec);
-        const frame = renderFrame(state, exportConfig, runtime);
-        const lines = normalizeFrameLines(frame, outputHeight);
+        for (const timeOfDay of times) {
+          const nightView = timeOfDay === "night" ? nightRenderView(state, exportConfig, layerSpec) : null;
+          if (timeOfDay === "night" && !nightView) {
+            continue;
+          }
+          const frame = nightView
+            ? renderFrame(nightView, exportConfig, runtime, { animationMs: 0 })
+            : renderFrame(state, exportConfig, runtime);
+          const pageBackground = nightView ? nightBackgroundColor(exportConfig, background) : background;
+          const lines = normalizeFrameLines(frame, outputHeight);
 
-        const parsed = parseAnsiLines(lines, {
-          defaultColor: foreground,
-          width: outputWidth,
-        });
+          const parsed = parseAnsiLines(lines, {
+            defaultColor: foreground,
+            width: outputWidth,
+          });
 
-        const pngResult = await renderToPng(parsed, {
-          width,
-          height,
-          scale,
-          baseFontSize,
-          lineHeightRatio,
-          fontFamily,
-          background,
-          foreground,
-          columns: outputWidth,
-          rows: outputHeight,
-          resolution,
-        });
-
-        const terrainSummary = summarizeTerrain(renderedTerrain);
-        const metadata = buildMetadata({
-          width,
-          height,
-          season: state.season,
-          terrain: renderedTerrain,
-          terrainSummary,
-          config: exportConfig,
-          tick: state.tick,
-          layer: layerSpec,
-          render: {
-            scale: pngResult.scale || scale,
-            ...(resolution ? { resolution: `${resolution.width}x${resolution.height}` } : {}),
-            fontSize: baseFontSize,
-            lineHeight: lineHeightRatio,
+          const pngResult = await renderToPng(parsed, {
+            width,
+            height,
+            scale,
+            baseFontSize,
+            lineHeightRatio,
             fontFamily,
-            background: background.css,
-            foreground: foreground.css,
-          },
-        });
+            background: pageBackground,
+            foreground,
+            columns: outputWidth,
+            rows: outputHeight,
+            resolution,
+          });
 
-        const withMeta = insertTextChunk(
-          pngResult.buffer,
-          "NodeDwarves",
-          JSON.stringify(metadata),
-        );
-        const svg = renderToSvg(parsed, {
-          columns: outputWidth,
-          rows: outputHeight,
-          baseFontSize,
-          lineHeightRatio,
-          fontFamily,
-          background,
-          foreground,
-          metrics: pngResult.metrics,
-          metadata,
-          pixelScale: pngResult.scale || scale,
-          canvas: pngResult.canvas || null,
-        });
-        const outputName = buildLayeredName(
-          buildSeasonalName(
-            buildBatchName(args.name, exportIndex, totalExports),
-            seasonInfo.name,
-            seasonList.length,
-          ),
-          layerSpec,
-          layerSpecs.length,
-        );
-        const layerSeed = Number.isFinite(renderedTerrain && renderedTerrain.seed)
-          ? renderedTerrain.seed
-          : (state.terrain ? state.terrain.seed : 0);
-        const layerTag = getLayerTag(layerSpec);
-        const layerTagForFile =
-          layerSpecs.length > 1 || Number(layerSpec && layerSpec.depth || 0) > 0
-            ? layerTag
-            : null;
-        const pngPath = writeOutput(withMeta, outputDir, outputName, {
-          width,
-          height,
-          season: seasonInfo.name,
-          seed: layerSeed,
-          layerTag: layerTagForFile,
-          resolution,
-          format: "png",
-        });
-        const svgPath = writeOutput(svg, outputDir, outputName, {
-          width,
-          height,
-          season: seasonInfo.name,
-          seed: layerSeed,
-          layerTag: layerTagForFile,
-          resolution,
-          format: "svg",
-        });
+          const terrainSummary = summarizeTerrain(renderedTerrain);
+          const metadata = buildMetadata({
+            width,
+            height,
+            season: state.season,
+            terrain: renderedTerrain,
+            terrainSummary,
+            config: exportConfig,
+            tick: state.tick,
+            layer: layerSpec,
+            render: {
+              scale: pngResult.scale || scale,
+              ...(resolution ? { resolution: `${resolution.width}x${resolution.height}` } : {}),
+              fontSize: baseFontSize,
+              lineHeight: lineHeightRatio,
+              fontFamily,
+              background: pageBackground.css,
+              foreground: foreground.css,
+            },
+          });
 
-        exportIndex += 1;
-        const prefix =
-          totalExports > 1 ? `[${exportIndex}/${totalExports}] ` : "";
-        if (playTicks > 0) {
-          console.log(`${prefix}Colony played to tick ${state.tick} (${played.population} dwarves, ${played.structures} structures).`);
+          metadata.time = timeOfDay;
+          const withMeta = insertTextChunk(
+            pngResult.buffer,
+            "NodeDwarves",
+            JSON.stringify(metadata),
+          );
+          const svg = renderToSvg(parsed, {
+            columns: outputWidth,
+            rows: outputHeight,
+            baseFontSize,
+            lineHeightRatio,
+            fontFamily,
+            background: pageBackground,
+            foreground,
+            metrics: pngResult.metrics,
+            metadata,
+            pixelScale: pngResult.scale || scale,
+            canvas: pngResult.canvas || null,
+          });
+          const outputName = buildTimedName(
+            buildLayeredName(
+              buildSeasonalName(
+                buildBatchName(args.name, mapIndex, mapTotal),
+                seasonInfo.name,
+                seasonList.length,
+              ),
+              layerSpec,
+              layerSpecs.length,
+            ),
+            timeOfDay,
+          );
+          const layerSeed = Number.isFinite(renderedTerrain && renderedTerrain.seed)
+            ? renderedTerrain.seed
+            : (state.terrain ? state.terrain.seed : 0);
+          const layerTag = getLayerTag(layerSpec);
+          const layerTagForFile =
+            layerSpecs.length > 1 || Number(layerSpec && layerSpec.depth || 0) > 0
+              ? layerTag
+              : null;
+          const pngPath = writeOutput(withMeta, outputDir, outputName, {
+            width,
+            height,
+            season: seasonInfo.name,
+            seed: layerSeed,
+            layerTag: layerTagForFile,
+            resolution,
+            timeOfDay,
+            format: "png",
+          });
+          const svgPath = writeOutput(svg, outputDir, outputName, {
+            width,
+            height,
+            season: seasonInfo.name,
+            seed: layerSeed,
+            layerTag: layerTagForFile,
+            resolution,
+            timeOfDay,
+            format: "svg",
+          });
+
+          exportIndex += 1;
+          const prefix =
+            totalExports > 1 ? `[${exportIndex}/${totalExports}] ` : "";
+          if (playTicks > 0) {
+            console.log(`${prefix}Colony played to tick ${state.tick} (${played.population} dwarves, ${played.structures} structures).`);
+          }
+          console.log(`${prefix}Map exported to ${pngPath}`);
+          console.log(`${prefix}Map exported to ${svgPath}`);
+          console.log(`${prefix}Signature: ${metadata.signature}`);
         }
-        console.log(`${prefix}Map exported to ${pngPath}`);
-        console.log(`${prefix}Map exported to ${svgPath}`);
-        console.log(`${prefix}Signature: ${metadata.signature}`);
+        mapIndex += 1;
       }
     }
   }
@@ -364,7 +397,7 @@ function printUsage() {
     "  --season            Season name (spring, summer, autumn, winter).",
   );
   console.log("                    Use --season=all to export all seasons.");
-  console.log("  --seasonProgress    Season progress (0..1, default 0.5).");
+  console.log("  --seasonProgress    Season progress (0..1, default 1: the season's colours everywhere).");
   console.log("  --allSeasons        Export all seasons (same as --season=all).");
   console.log(
     "  --includeStructures Include structures/roads from a snapshot (no dwarves).",
@@ -381,7 +414,13 @@ function printUsage() {
   );
   console.log("  --seed              Override terrain seed (number).");
   console.log(
-    "  --ticks             Play the colony this many ticks first (fields, buildings, roads; no dwarves).",
+    "  --ticks             Play the colony this many ticks first (fields, buildings, roads; no dwarves);",
+  );
+  console.log(
+    "                      without --season it stops at the next settled spring or summer.",
+  );
+  console.log(
+    "  --time              day, night or both (default both: a night version beside every surface map).",
   );
   console.log("  --scale             Render scale multiplier (default 2; with --resolution it sets the glyph size).");
   console.log(
@@ -518,6 +557,42 @@ function buildBatchName(name, index, total) {
   const digits = Math.max(2, String(total).length);
   const suffix = String(index + 1).padStart(digits, "0");
   return ext ? `${base}_${suffix}${ext}` : `${base}_${suffix}`;
+}
+
+// The times of day to export: "day", "night" or "both" (the default).
+function resolveTimes(value) {
+  const picked = value === undefined || value === true ? "both" : String(value).toLowerCase();
+  if (picked === "both" || picked === "all") return ["day", "night"];
+  if (picked === "day" || picked === "night") return [picked];
+  throw new Error(`Unknown time "${value}". Available: day, night, both`);
+}
+
+// The night version of a surface map: the same state at the middle of the night of its day (render copy,
+// only the tick moves within the day cycle). Null underground or when display.day_night is off.
+function nightRenderView(state, exportConfig, layerSpec) {
+  if (Number(layerSpec && layerSpec.depth || 0) > 0) return null;
+  const settings = normalizeDayNight(exportConfig);
+  if (!settings) return null;
+  const tick = Math.max(0, Math.floor(Number(state.tick) || 0));
+  const phase = tick % settings.cycleTicks;
+  const middle = settings.dayTicks + settings.transitionTicks + Math.floor(settings.nightTicks / 2);
+  return { ...state, tick: tick - phase + middle };
+}
+
+// The page colour of a night export: the night sky behind the map (the theme's night background).
+function nightBackgroundColor(exportConfig, fallback) {
+  const settings = normalizeDayNight(exportConfig);
+  if (!settings) return fallback;
+  const [r, g, b] = settings.nightBackground;
+  return { r, g, b, css: `rgb(${r}, ${g}, ${b})` };
+}
+
+// "<name>_night" for the night version of a named export.
+function buildTimedName(name, timeOfDay) {
+  if (!name || timeOfDay !== "night") return name;
+  const ext = path.extname(name);
+  const base = ext ? name.slice(0, -ext.length) : name;
+  return ext ? `${base}_night${ext}` : `${base}_night`;
 }
 
 // Function: buildSeasonalName.
@@ -862,6 +937,9 @@ function buildExportConfig(source, options) {
   // Map only: no frame or key bar, no dashboard (the whole grid is land), no story ribbon or focus cues.
   cloned.display.frame = { ...(cloned.display.frame || {}), enabled: false };
   cloned.display.mapInset = { ...(cloned.display.mapInset || {}), enabled: false };
+  // Still pictures: no weather particles or water shimmer (the night render passes a clock for the dark).
+  if (cloned.display.weather_effects) cloned.display.weather_effects = { ...cloned.display.weather_effects, enabled: false };
+  if (cloned.display.map_animations) cloned.display.map_animations = { ...cloned.display.map_animations, enabled: false };
   if (cloned.display.storyRibbon) cloned.display.storyRibbon = { ...cloned.display.storyRibbon, enabled: false };
   if (cloned.display.storyFocusOverlay) cloned.display.storyFocusOverlay = { ...cloned.display.storyFocusOverlay, enabled: false };
   cloned.display.colors = cloned.display.colors || {};
@@ -920,6 +998,18 @@ function renderView(played) {
   if (view.temple && typeof view.temple === "object") view.temple = { ...view.temple };
   if (view.underrealm && typeof view.underrealm === "object") view.underrealm = { ...view.underrealm };
   return view;
+}
+
+// The first tick at or after `from` at the end of a spring or a summer (the seasons shown by default).
+function nextSettledTick(currentConfig, from, seasonProgress) {
+  const order = (currentConfig.seasons && Array.isArray(currentConfig.seasons.order) ? currentConfig.seasons.order : [])
+    .map((name) => String(name).toLowerCase());
+  const shown = ["spring", "summer"].filter((name) => order.length === 0 || order.includes(name));
+  return Math.min(...shown.map((name) => nextSeasonTick(
+    currentConfig,
+    resolveSeasonTick(currentConfig, name, seasonProgress).tick,
+    from,
+  )));
 }
 
 // The first tick at or after `from` that sits at the same point of the year as `seasonTick`.
@@ -1185,7 +1275,7 @@ function parseAnsiLines(lines, options) {
   const defaultColor = options.defaultColor;
   for (const line of lines) {
     const row = [];
-    let currentColor = defaultColor;
+    let style = { color: defaultColor, background: null };
     let index = 0;
     while (index < line.length) {
       const codePoint = line.codePointAt(index);
@@ -1194,16 +1284,16 @@ function parseAnsiLines(lines, options) {
         const end = line.indexOf("m", index + 2);
         if (end !== -1) {
           const sequence = line.slice(index + 2, end);
-          currentColor = applySgr(sequence, currentColor, defaultColor);
+          style = applySgr(sequence, style, defaultColor);
           index = end + 1;
           continue;
         }
       }
-      row.push({ char, color: currentColor });
+      row.push({ char, color: style.color, background: style.background });
       index += char.length;
     }
     while (row.length < options.width) {
-      row.push({ char: " ", color: defaultColor });
+      row.push({ char: " ", color: defaultColor, background: null });
     }
     if (row.length > options.width) {
       rows.push(row.slice(0, options.width));
@@ -1214,37 +1304,50 @@ function parseAnsiLines(lines, options) {
   return rows;
 }
 
-// Function: applySgr.
-function applySgr(sequence, currentColor, defaultColor) {
+// Function: applySgr. Foreground and background colours of one SGR sequence ({ color, background }).
+function applySgr(sequence, current, defaultColor) {
   if (!sequence) {
-    return defaultColor;
+    return { color: defaultColor, background: null };
   }
   const codes = sequence
     .split(";")
     .map((value) => Number(value))
     .filter(Number.isFinite);
   if (codes.length === 0) {
-    return defaultColor;
+    return { color: defaultColor, background: null };
   }
-  let color = currentColor;
+  let color = current.color;
+  let background = current.background;
   for (let i = 0; i < codes.length; i += 1) {
     const code = codes[i];
-    if (code === 0 || code === 39) {
+    if (code === 0) {
+      color = defaultColor;
+      background = null;
+      continue;
+    }
+    if (code === 39) {
       color = defaultColor;
       continue;
     }
-    if (code === 38 && i + 1 < codes.length) {
+    if (code === 49) {
+      background = null;
+      continue;
+    }
+    if ((code === 38 || code === 48) && i + 1 < codes.length) {
       const mode = codes[i + 1];
+      let picked = null;
       if (mode === 2 && i + 4 < codes.length) {
-        color = rgbColor(codes[i + 2], codes[i + 3], codes[i + 4]);
+        picked = rgbColor(codes[i + 2], codes[i + 3], codes[i + 4]);
         i += 4;
-        continue;
-      }
-      if (mode === 5 && i + 2 < codes.length) {
-        color = xtermColor(codes[i + 2]);
+      } else if (mode === 5 && i + 2 < codes.length) {
+        picked = xtermColor(codes[i + 2]);
         i += 2;
-        continue;
       }
+      if (picked) {
+        if (code === 38) color = picked;
+        else background = picked;
+      }
+      continue;
     }
     if (code >= 30 && code <= 37) {
       color = xtermColor(code - 30);
@@ -1252,9 +1355,17 @@ function applySgr(sequence, currentColor, defaultColor) {
     }
     if (code >= 90 && code <= 97) {
       color = xtermColor(code - 90 + 8);
+      continue;
+    }
+    if (code >= 40 && code <= 47) {
+      background = xtermColor(code - 40);
+      continue;
+    }
+    if (code >= 100 && code <= 107) {
+      background = xtermColor(code - 100 + 8);
     }
   }
-  return color;
+  return { color, background };
 }
 
 // Function: rgbColor.
@@ -1545,12 +1656,25 @@ function buildSvg(rows, options) {
   const metadata = options.metadata
     ? `<metadata id="NodeDwarves">${escapeXml(JSON.stringify(options.metadata))}</metadata>`
     : "";
+  const fills = [];
+  rows.forEach((row, index) => {
+    let start = 0;
+    for (let col = 1; col <= row.length; col += 1) {
+      const runFill = row[start] && row[start].background ? row[start].background.css : null;
+      const nextFill = col < row.length && row[col] && row[col].background ? row[col].background.css : null;
+      if (col < row.length && nextFill === runFill) continue;
+      if (runFill) {
+        fills.push(`<rect x="${formatSvgNumber(offsetX + safeCellWidth * start)}" y="${formatSvgNumber(offsetY + cellHeight * index)}" width="${formatSvgNumber(safeCellWidth * (col - start))}" height="${formatSvgNumber(cellHeight)}" fill="${escapeXml(runFill)}" />`);
+      }
+      start = col;
+    }
+  });
   const lines = rows.map((row, index) => {
     const y = formatSvgNumber(offsetY + cellHeight * (index + 1));
     const content = buildSvgLine(row, foreground);
     return `<text x="${formatSvgNumber(offsetX)}" y="${y}" xml:space="preserve" dominant-baseline="text-after-edge">${content}</text>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${pixelWidth}" height="${pixelHeight}" viewBox="0 0 ${width} ${height}" overflow="visible">\n  <rect width="100%" height="100%" fill="${escapeXml(background)}" />\n  ${metadata}\n  <g id="map" style="${style}">\n    ${lines.join("\n    ")}\n  </g>\n</svg>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${pixelWidth}" height="${pixelHeight}" viewBox="0 0 ${width} ${height}" overflow="visible">\n  <rect width="100%" height="100%" fill="${escapeXml(background)}" />\n  ${metadata}\n  ${fills.length ? `<g id="cells" shape-rendering="crispEdges">${fills.join("")}</g>` : ""}\n  <g id="map" style="${style}">\n    ${lines.join("\n    ")}\n  </g>\n</svg>\n`;
 }
 
 // Function: buildSvgLine.
@@ -1586,7 +1710,11 @@ function buildSvgLine(row, defaultColor) {
 
 // Function: buildHtml.
 function buildHtml(rows, options) {
-  const lines = rows.map((row) => buildHtmlLine(row, options.foreground.css));
+  // Cell backgrounds (the night map) need whole-height lines: each line is a block of one line height and
+  // its runs inline blocks, so backgrounds meet without gaps. Maps without backgrounds keep plain lines.
+  const blocks = rows.some((row) => row.some((cell) => cell && cell.background));
+  const htmlLines = rows.map((row) => buildHtmlLine(row, options.foreground.css));
+  const lines = blocks ? htmlLines.map((line) => `<div class="l">${line}</div>`) : htmlLines;
   const style = `
     html, body {
       margin: 0;
@@ -1617,6 +1745,16 @@ function buildHtml(rows, options) {
       font-feature-settings: \"liga\" 0;
       letter-spacing: 0;
     }
+    #map .l {
+      display: block;
+      height: ${options.lineHeightRatio}em;
+      white-space: pre;
+    }
+    #map .l span {
+      display: inline-block;
+      height: 100%;
+      vertical-align: top;
+    }
   `;
   return `<!doctype html>
 <html>
@@ -1626,7 +1764,7 @@ function buildHtml(rows, options) {
   </head>
   <body>
     <div id=\"viewport\">
-      <pre id=\"map\">${lines.join("\n")}</pre>
+      <pre id=\"map\">${lines.join(blocks ? "" : "\n")}</pre>
     </div>
   </body>
 </html>`;
@@ -1640,23 +1778,28 @@ function buildHtmlLine(row, defaultColor) {
   let output = "";
   let buffer = "";
   let current = null;
+  let currentBackground = null;
   const flush = () => {
     if (!buffer) {
       return;
     }
     const color = current ? current.css : defaultColor;
-    output += `<span style=\"color: ${color}\">${buffer}</span>`;
+    const fill = currentBackground ? `; background-color: ${currentBackground.css}` : "";
+    output += `<span style=\"color: ${color}${fill}\">${buffer}</span>`;
     buffer = "";
   };
   for (const cell of row) {
     const next = cell && cell.color ? cell.color : null;
+    const nextBackground = cell && cell.background ? cell.background : null;
     const char = cell ? cell.char : " ";
-    if (current && next && current.css === next.css) {
+    const sameBackground = (currentBackground && currentBackground.css) === (nextBackground && nextBackground.css);
+    if (current && next && current.css === next.css && sameBackground) {
       buffer += escapeHtml(char);
       continue;
     }
     flush();
     current = next;
+    currentBackground = nextBackground;
     buffer += escapeHtml(char);
   }
   flush();
@@ -1815,6 +1958,7 @@ function writeOutput(buffer, outDir, name, options) {
         options.seed,
         options.layerTag,
         options.resolution,
+        options.timeOfDay,
       );
   const outputPath = path.join(outputDir, `${filenameBase}.${format}`);
   fs.writeFileSync(outputPath, buffer);
@@ -1822,11 +1966,12 @@ function writeOutput(buffer, outDir, name, options) {
 }
 
 // Function: buildFilenameBase.
-function buildFilenameBase(width, height, season, seed, layerTag, resolution) {
+function buildFilenameBase(width, height, season, seed, layerTag, resolution, timeOfDay) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const layerPart = layerTag ? `_${sanitizeFilename(String(layerTag))}` : "";
   const sizePart = resolution ? `${resolution.width}x${resolution.height}px_` : "";
-  return `map_${sizePart}${width}x${height}_${season}_${seed}${layerPart}_${stamp}`;
+  const timePart = timeOfDay === "night" ? "_night" : "";
+  return `map_${sizePart}${width}x${height}_${season}_${seed}${layerPart}${timePart}_${stamp}`;
 }
 
 // Function: sanitizeFilename.

@@ -258,9 +258,11 @@ measured).
 ## Maps & Posters 🖼️
 
 The game's own renderer draws the map alone (no panels, frame or key bar) into PNG + SVG (in `maps/`,
-git-ignored), ready for a dwarven poster 🧔🏔️. The presets first play the colony for 12,000 ticks (about
-15 years, the council at the helm) so fields, houses, roads, canals and mines stand on the land; dwarves
-and wandering herds are left out. The PNG and SVG come out at exactly the size asked for, and the map keeps
+git-ignored), ready for a dwarven poster 🧔🏔️, each one by day and by night 🌙 (lit by its villages,
+buildings and roads; `--time=day` or `--time=night` for one of them). The presets first play the colony for
+12,000 ticks (about 15 years, the council at the helm) so fields, houses, roads, canals and mines stand on
+the land; dwarves and wandering herds are left out. Without `--season` the picture is taken at the next end
+of spring or summer, when the season's colours have reached the whole map. The PNG and SVG come out at exactly the size asked for, and the map keeps
 about 90 rows at any size: more pixels mean sharper glyphs, not a smaller piece of the world. `--rows=<n>`
 shows more or less of it, `--fontPx=<px>` fixes the row height in pixels instead:
 
@@ -269,14 +271,18 @@ npm run map:screen            # 🖥️ 1920 x 1080 px
 npm run map:4k                # 🖥️ 3840 x 2160 px
 npm run map:poster:a3         # 🖨️ A3 landscape at 300 dpi (4961 x 3508 px)
 npm run map:poster:a2         # 🖨️ A2 landscape at 300 dpi (7016 x 4961 px)
-npm run map:poster:seasons    # 🍂 the A3 poster through one year of the same colony
+npm run map:poster:seasons    # 🍂 the A3 poster at the end of each season of one year of the same colony
 npm run map:export -- --resolution=2560x1440 --ticks=12000             # 📐 any size in pixels
 npm run map:export -- --paper=a1 --dpi=200 --portrait --rows=140 --ticks=12000   # 📜 any paper (a0-a4), dpi and detail
 npm run map:export -- --help  # every option: cells, scale, font, colours, Underrealm layers, a saved state
 ```
 
 Add `--seed=<n>` for a chosen world, `--season=winter` (or `all`) for its mood and `--ticks=0` for the
-untouched land.
+untouched land. A phone wallpaper, for example (iPhone 15 Pro Max):
+
+```bash
+npm run map:export -- --resolution=1290x2796 --seed=7 --ticks=12000 --outDir=maps/phone
+```
 
 ## Checks & Benchmarks ⚖️
 
