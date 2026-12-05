@@ -4410,7 +4410,7 @@
   "endgame": {
     "enabled": true,
     "resetPopulation": 30,
-    "minTicksAfterArtifacts": 0,
+    "minTicksAfterArtifacts": 1800,
     "transition": {
       "enabled": true,
       "fadeOutTicks": 80,
