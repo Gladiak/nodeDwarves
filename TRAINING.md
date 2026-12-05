@@ -2,7 +2,7 @@
 
 How the colony AI learns, how to run training on your own Mac, how to read what the console says, and the
 routine that gets the most out of the hours you have. Numbers, measurements and the decision history
-live in [EVIDENCE.md](EVIDENCE.md) (the history up to 2026-12-03 in the archived `STRATEGY.md`, commit 350f27d); the game itself is described in [README.md](README.md).
+live in [DEVELOPMENT.md](DEVELOPMENT.md) (the history in the archived `STRATEGY.md`, commit 350f27d, and `EVIDENCE.md`, commit e7c6c35); the game itself is described in [README.md](README.md).
 
 Contents:
 
@@ -103,7 +103,7 @@ The cycles follow the order `continue, focus, continue, focus, fresh` within one
    not luck, and more training of the same kind will not fix it.
 3. **Daytime short slots (2-3 h):** `npm run ai:train -- --hours 3` for one more cycle.
 4. **After four nights without progress** the loop stops by itself (`patience`). This is the moment for
-   a change (reward, recipe, observation), measured as `EVIDENCE.md` describes, not for more of the same.
+   a change (reward, recipe, observation), measured as `DEVELOPMENT.md` describes, not for more of the same.
 5. **Weekly:** `npm run debug:clean`; `npm run ai:preflight` (full) after any code or dependency change.
 
 ### Resuming
@@ -225,7 +225,7 @@ A training run stopped by a guardrail is orange too:
 
 A stopped run counts as a cycle without progress; the loop goes on with the next cycle. Repeated stops of
 the same rule mean a bug or a recipe that is too aggressive: run `npm run ai:preflight` and check
-`EVIDENCE.md` before training again.
+`DEVELOPMENT.md` before training again.
 
 ### The end
 
@@ -416,7 +416,7 @@ and player content: the champion and the council are scored once per game versio
   even when the policy only exploits the reward; the gate plays paired whole games.
 - **Read the reasons, not only the colour.** A run of NOT PROMOTED with "lower bound not above zero"
   is the search working; the same "more avoidable deaths at 8k" five times is a signal to act on.
-- **Change one thing at a time** and measure it with the `EVIDENCE.md` protocol (evidence row and
+- **Change one thing at a time** and measure it with the `DEVELOPMENT.md` protocol (evidence row and
   decision log in the same change).
 - **Never stop a run just because it is slow.** Statistics need their games; an early stop wastes the
   whole cycle.

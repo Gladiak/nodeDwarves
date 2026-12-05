@@ -10,7 +10,19 @@ const { createInitialState } = require("../src/state");
 const { buildRuntime } = require("../src/runtime");
 const { renderFrame } = require("../src/render");
 const { updateSeason } = require("../src/simulation/season");
+const { stepState } = require("../src/simulation");
 
+// Paper sizes in millimetres (portrait), for --paper.
+const PAPER_MM = {
+  a0: [841, 1189],
+  a1: [594, 841],
+  a2: [420, 594],
+  a3: [297, 420],
+  a4: [210, 297],
+};
+
+// Map rows of an export sized by --resolution or --paper when neither --fontPx nor --scale is given.
+const EXPORT_DEFAULT_ROWS = 90;
 const EXPORT_DEFAULT_BACKGROUND = "#24273a";
 const EXPORT_DEFAULT_FOREGROUND = "#cad3f5";
 const EXPORT_ANSI_16_PALETTE = [
@@ -85,20 +97,36 @@ main().catch((err) => {
 
 // Function: main.
 async function main() {
-  const width = normalizeDimension(
-    args.width ?? args.w ?? config.display.width,
-    "width",
-  );
-  const height = normalizeDimension(
-    args.height ?? args.h ?? config.display.height,
-    "height",
-  );
   const scale = Math.max(1, Number(args.scale || 2));
   const baseFontSize = Math.max(6, Number(args.fontSize || 14));
   const lineHeightRatio = clampNumber(Number(args.lineHeight || 1.2), 1, 2.5);
   const fontFamily = String(
     args.font ||
       'Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace',
+  );
+  // --resolution=WxH (pixels) or --paper=a3 [--dpi=300] [--portrait]: the PNG comes out exactly that
+  // size. Without --width/--height the map gets as many cells as fit: rows of --fontPx pixels, or at an
+  // explicit --scale, or by default about --rows (90) rows at any resolution, so more pixels mean
+  // sharper glyphs over the same share of the world rather than bigger ones.
+  const resolution = resolveResolution(args);
+  const cellsGiven = (args.width ?? args.w) !== undefined && (args.height ?? args.h) !== undefined;
+  const fitted = resolution && !cellsGiven
+    ? await fitCellsToResolution(resolution, {
+      baseFontSize,
+      lineHeightRatio,
+      fontFamily,
+      fontPx: args.fontPx !== undefined ? Number(args.fontPx) : null,
+      scale: args.scale !== undefined ? scale : null,
+      rows: args.rows !== undefined ? Number(args.rows) : EXPORT_DEFAULT_ROWS,
+    })
+    : null;
+  const width = normalizeDimension(
+    fitted ? fitted.columns : (args.width ?? args.w ?? config.display.width),
+    "width",
+  );
+  const height = normalizeDimension(
+    fitted ? fitted.rows : (args.height ?? args.h ?? config.display.height),
+    "height",
   );
   const count = normalizeCount(args.count ?? 1);
   const outputDir = String(args.outDir || "maps");
@@ -133,6 +161,9 @@ async function main() {
     || (snapshot && (Array.isArray(snapshot.structures) || snapshot.roads));
   const seedOverride = args.seed !== undefined ? Number(args.seed) : null;
   const seeds = buildSeedList(count, seedOverride);
+  // --ticks: play the colony (council, no policy) for this many ticks before drawing, so fields,
+  // buildings and roads stand on the map; every season export then follows the same colony forward.
+  const playTicks = Math.max(0, Math.floor(Number(args.ticks || 0)));
   const seasonList = resolveSeasonList(config, seasonInput, allSeasons);
   const underrealmOverrides = resolveUnderrealmExportOverrides(config, args, snapshot);
   const layerSpecs = resolveLayerSpecs(
@@ -148,6 +179,8 @@ async function main() {
   let exportIndex = 0;
 
   for (let index = 0; index < seeds.length; index += 1) {
+    // One played colony per seed, carried from season to season.
+    let played = null;
     for (const seasonName of seasonList) {
       const exportConfig = buildExportConfig(config, {
         width,
@@ -162,22 +195,35 @@ async function main() {
       const outputWidth = runtime.totalWidth;
       const outputHeight = runtime.totalHeight;
 
-      const state = createInitialState(exportConfig, runtime);
-
       const seasonInfo = resolveSeasonTick(
         exportConfig,
         seasonName,
         seasonProgress,
       );
-      state.tick = seasonInfo.tick;
-      updateSeason(state, exportConfig);
+      let state;
+      if (playTicks > 0) {
+        if (!played) {
+          played = createPlayedColony(exportConfig, runtime, seeds[index]);
+        }
+        const target = nextSeasonTick(
+          exportConfig,
+          seasonInfo.tick,
+          Math.max(playTicks, played.state.tick + 1),
+        );
+        playColony(played, exportConfig, runtime, target);
+        state = renderView(played);
+      } else {
+        state = createInitialState(exportConfig, runtime);
+        state.tick = seasonInfo.tick;
+        updateSeason(state, exportConfig);
+      }
 
       if (snapshot) {
         applyExportSnapshot(state, snapshot, exportConfig.symbols || {});
       }
 
       applyUnderrealmExportOverrides(state, underrealmOverrides);
-      stripNonMapEntities(state, { includeStructures });
+      stripNonMapEntities(state, { includeStructures: includeStructures || playTicks > 0 });
 
       for (const layerSpec of layerSpecs) {
         applyLayerSelection(state, layerSpec);
@@ -201,6 +247,7 @@ async function main() {
           foreground,
           columns: outputWidth,
           rows: outputHeight,
+          resolution,
         });
 
         const terrainSummary = summarizeTerrain(renderedTerrain);
@@ -214,7 +261,8 @@ async function main() {
           tick: state.tick,
           layer: layerSpec,
           render: {
-            scale,
+            scale: pngResult.scale || scale,
+            ...(resolution ? { resolution: `${resolution.width}x${resolution.height}` } : {}),
             fontSize: baseFontSize,
             lineHeight: lineHeightRatio,
             fontFamily,
@@ -238,6 +286,8 @@ async function main() {
           foreground,
           metrics: pngResult.metrics,
           metadata,
+          pixelScale: pngResult.scale || scale,
+          canvas: pngResult.canvas || null,
         });
         const outputName = buildLayeredName(
           buildSeasonalName(
@@ -262,6 +312,7 @@ async function main() {
           season: seasonInfo.name,
           seed: layerSeed,
           layerTag: layerTagForFile,
+          resolution,
           format: "png",
         });
         const svgPath = writeOutput(svg, outputDir, outputName, {
@@ -270,12 +321,16 @@ async function main() {
           season: seasonInfo.name,
           seed: layerSeed,
           layerTag: layerTagForFile,
+          resolution,
           format: "svg",
         });
 
         exportIndex += 1;
         const prefix =
           totalExports > 1 ? `[${exportIndex}/${totalExports}] ` : "";
+        if (playTicks > 0) {
+          console.log(`${prefix}Colony played to tick ${state.tick} (${played.population} dwarves, ${played.structures} structures).`);
+        }
         console.log(`${prefix}Map exported to ${pngPath}`);
         console.log(`${prefix}Map exported to ${svgPath}`);
         console.log(`${prefix}Signature: ${metadata.signature}`);
@@ -325,7 +380,22 @@ function printUsage() {
     "  --underrealmMaxDepth       Override max underrealm depth bound.",
   );
   console.log("  --seed              Override terrain seed (number).");
-  console.log("  --scale             Render scale multiplier (default 2; PNG only).");
+  console.log(
+    "  --ticks             Play the colony this many ticks first (fields, buildings, roads; no dwarves).",
+  );
+  console.log("  --scale             Render scale multiplier (default 2; with --resolution it sets the glyph size).");
+  console.log(
+    "  --resolution        Exact PNG size in pixels, e.g. 3840x2160 (cells fitted at --scale).",
+  );
+  console.log(
+    "  --paper             Paper size a0-a4 at --dpi (default 300), landscape unless --portrait.",
+  );
+  console.log(
+    "  --rows              Map rows fitted to --resolution/--paper (default 90; columns follow).",
+  );
+  console.log(
+    "  --fontPx            Row height in output pixels for --resolution/--paper (instead of --rows).",
+  );
   console.log("  --fontSize          Base font size in px (default 14).");
   console.log("  --lineHeight        Line height ratio (default 1.2).");
   console.log("  --font              Font family list (CSS format).");
@@ -789,7 +859,11 @@ function buildExportConfig(source, options) {
     enabled: false,
     height: 0,
   };
-  cloned.display.frame = { ...(cloned.display.frame || {}) };
+  // Map only: no frame or key bar, no dashboard (the whole grid is land), no story ribbon or focus cues.
+  cloned.display.frame = { ...(cloned.display.frame || {}), enabled: false };
+  cloned.display.mapInset = { ...(cloned.display.mapInset || {}), enabled: false };
+  if (cloned.display.storyRibbon) cloned.display.storyRibbon = { ...cloned.display.storyRibbon, enabled: false };
+  if (cloned.display.storyFocusOverlay) cloned.display.storyFocusOverlay = { ...cloned.display.storyFocusOverlay, enabled: false };
   cloned.display.colors = cloned.display.colors || {};
   cloned.display.colors.enabled = true;
   if (!cloned.display.colors.reset) {
@@ -808,6 +882,66 @@ function buildExportConfig(source, options) {
     cloned.display.terrain.seed = Math.floor(options.seedOverride);
   }
   return cloned;
+}
+
+// A seeded colony played without a policy (the council decides), with Math.random pinned to the
+// seed so the same arguments always draw the same poster.
+function createPlayedColony(exportConfig, runtime, seed) {
+  const nativeRandom = Math.random;
+  Math.random = mulberry32(Number.isFinite(seed) ? seed : 1);
+  try {
+    const state = createInitialState(exportConfig, runtime);
+    const ui = JSON.parse(JSON.stringify(state.ui || {}));
+    return { state, ui, random: Math.random, population: 0, structures: 0 };
+  } finally {
+    Math.random = nativeRandom;
+  }
+}
+
+// Advance a played colony to `target` ticks with its own pinned random stream.
+function playColony(played, exportConfig, runtime, target) {
+  const nativeRandom = Math.random;
+  Math.random = played.random;
+  try {
+    while (played.state.tick < target) {
+      stepState(played.state, exportConfig, runtime, null);
+    }
+  } finally {
+    Math.random = nativeRandom;
+  }
+  played.population = Array.isArray(played.state.dwarves) ? played.state.dwarves.length : 0;
+  played.structures = Array.isArray(played.state.structures) ? played.state.structures.length : 0;
+}
+
+// A render copy of a played colony: the map pieces are shared read-only, the entity lists are
+// replaced on the copy, and the interface state is the fresh one (no panel, ribbon or transition).
+function renderView(played) {
+  const view = { ...played.state, ui: JSON.parse(JSON.stringify(played.ui)) };
+  if (view.temple && typeof view.temple === "object") view.temple = { ...view.temple };
+  if (view.underrealm && typeof view.underrealm === "object") view.underrealm = { ...view.underrealm };
+  return view;
+}
+
+// The first tick at or after `from` that sits at the same point of the year as `seasonTick`.
+function nextSeasonTick(currentConfig, seasonTick, from) {
+  const seasons = currentConfig.seasons || {};
+  const count = Array.isArray(seasons.order) && seasons.order.length > 0 ? seasons.order.length : 4;
+  const year = Math.max(1, Number(seasons.durationTicks || 200)) * count;
+  const offset = ((seasonTick % year) + year) % year;
+  const base = Math.floor(from / year) * year + offset;
+  return base >= from ? base : base + year;
+}
+
+// Small seeded PRNG (same as the fingerprint's) for played exports.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 // Function: resolveSeasonTick.
@@ -1186,6 +1320,9 @@ async function renderToPng(rows, options) {
     if (!size) {
       throw new Error("Failed to measure map size for export.");
     }
+    if (options.resolution) {
+      return await screenshotAtResolution(page, size, options);
+    }
     await page.setViewport({
       width: size.width,
       height: size.height,
@@ -1221,6 +1358,123 @@ async function renderToPng(rows, options) {
   }
 }
 
+// Exact-size PNG: the map scaled to fit the resolution, centred on the background (any spare space is
+// under one cell when the cells were fitted to the resolution).
+async function screenshotAtResolution(page, size, options) {
+  const target = options.resolution;
+  const scale = Math.min(target.width / size.width, target.height / size.height);
+  const canvasWidth = target.width / scale;
+  const canvasHeight = target.height / scale;
+  await page.setViewport({
+    width: Math.ceil(canvasWidth),
+    height: Math.ceil(canvasHeight),
+    deviceScaleFactor: scale,
+  });
+  await page.evaluate((left, top) => {
+    const map = document.getElementById("map");
+    map.style.left = `${left}px`;
+    map.style.top = `${top}px`;
+  }, (canvasWidth - size.width) / 2, (canvasHeight - size.height) / 2);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  const metrics = await page.evaluate((columns, rows) => {
+    const rect = document.getElementById("map").getBoundingClientRect();
+    return {
+      width: Math.max(1, Math.ceil(rect.width)),
+      height: Math.max(1, Math.ceil(rect.height)),
+      cellWidth: rect.width / Math.max(1, columns),
+      cellHeight: rect.height / Math.max(1, rows),
+    };
+  }, options.columns, options.rows);
+  // The capture rounds fractional device pixels either way: take one pixel more, then cut the image to the
+  // exact size on a plain canvas.
+  const captured = await page.screenshot({
+    type: "png",
+    clip: { x: 0, y: 0, width: canvasWidth + 1 / scale, height: canvasHeight + 1 / scale },
+  });
+  const cropPage = await page.browser().newPage();
+  await cropPage.setViewport({ width: 64, height: 64, deviceScaleFactor: 1 });
+  const dataUrl = await cropPage.evaluate(async (source, width, height) => {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    return canvas.toDataURL("image/png");
+  }, `data:image/png;base64,${Buffer.from(captured).toString("base64")}`, target.width, target.height);
+  await cropPage.close();
+  const buffer = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
+  const canvas = {
+    width: canvasWidth,
+    height: canvasHeight,
+    left: (canvasWidth - size.width) / 2,
+    top: (canvasHeight - size.height) / 2,
+  };
+  return { buffer, metrics, scale, canvas };
+}
+
+// The requested output size in pixels: --resolution=WxH, or --paper (landscape unless --portrait) at
+// --dpi (default 300); null when neither is given.
+function resolveResolution(options) {
+  if (options.resolution !== undefined) {
+    const match = String(options.resolution).trim().toLowerCase().match(/^(\d+)\s*[x*]\s*(\d+)$/);
+    if (!match || Number(match[1]) < 64 || Number(match[2]) < 64) {
+      throw new Error(`Invalid resolution "${options.resolution}": use WIDTHxHEIGHT in pixels, e.g. 3840x2160.`);
+    }
+    return { width: Number(match[1]), height: Number(match[2]) };
+  }
+  if (options.paper === undefined) {
+    return null;
+  }
+  const paper = PAPER_MM[String(options.paper).toLowerCase()];
+  if (!paper) {
+    throw new Error(`Unknown paper "${options.paper}". Available: ${Object.keys(PAPER_MM).join(", ")}`);
+  }
+  const dpi = Math.max(36, Number(options.dpi || 300));
+  const [shortSide, longSide] = paper.map((mm) => Math.round((mm / 25.4) * dpi));
+  return options.portrait === true
+    ? { width: shortSide, height: longSide }
+    : { width: longSide, height: shortSide };
+}
+
+// Map cells that fill a resolution at a render scale: one cell's size measured with the export font.
+async function fitCellsToResolution(resolution, options) {
+  const sampleColumns = 100;
+  const sampleRows = 20;
+  const sampleRow = Array.from({ length: sampleColumns }, () => ({ char: "n", color: null }));
+  const rows = Array.from({ length: sampleRows }, () => sampleRow);
+  const foreground = { r: 255, g: 255, b: 255, css: "rgb(255, 255, 255)" };
+  const background = { r: 0, g: 0, b: 0, css: "rgb(0, 0, 0)" };
+  const html = buildHtml(rows, { ...options, foreground, background });
+  const browser = await puppeteer.launch({ headless: "new", args: ["--disable-gpu", "--disable-dev-shm-usage"] });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: "load" });
+    const rect = await page.evaluate(() => {
+      const box = document.getElementById("map").getBoundingClientRect();
+      return { width: box.width, height: box.height };
+    });
+    const cellWidth = rect.width / sampleColumns;
+    const cellHeight = rect.height / sampleRows;
+    let scale;
+    if (Number.isFinite(options.fontPx) && options.fontPx > 0) {
+      scale = options.fontPx / cellHeight;
+    } else if (Number.isFinite(options.scale) && options.scale > 0) {
+      scale = options.scale;
+    } else {
+      const rows = Math.max(12, Number.isFinite(options.rows) ? options.rows : EXPORT_DEFAULT_ROWS);
+      scale = resolution.height / rows / cellHeight;
+    }
+    return {
+      columns: Math.max(24, Math.floor(resolution.width / scale / cellWidth)),
+      rows: Math.max(12, Math.floor(resolution.height / scale / cellHeight)),
+    };
+  } finally {
+    await browser.close();
+  }
+}
+
 // Function: renderToSvg.
 function renderToSvg(rows, options) {
   const metrics = options.metrics || {};
@@ -1249,6 +1503,8 @@ function renderToSvg(rows, options) {
     background: options.background,
     foreground: options.foreground,
     metadata: options.metadata,
+    pixelScale: options.pixelScale,
+    canvas: options.canvas,
   });
 }
 
@@ -1262,9 +1518,19 @@ function buildSvg(rows, options) {
   const safeCellWidth = Number.isFinite(cellWidth) && cellWidth > 0
     ? cellWidth
     : fallbackCellWidth;
-  const pad = Math.max(0, Math.ceil(safeCellWidth * 0.5));
-  const width = formatSvgNumber(widthValue + pad * 2);
-  const height = formatSvgNumber(heightValue + pad * 2);
+  // With an exact resolution the SVG frames the same canvas as the PNG (the map centred, no padding);
+  // otherwise half a cell of padding. Either way it opens at the PNG's pixel size (viewBox in CSS units).
+  const canvas = options.canvas || null;
+  const pad = canvas ? 0 : Math.max(0, Math.ceil(safeCellWidth * 0.5));
+  const offsetX = canvas ? canvas.left : pad;
+  const offsetY = canvas ? canvas.top : pad;
+  const viewWidth = canvas ? canvas.width : widthValue + pad * 2;
+  const viewHeight = canvas ? canvas.height : heightValue + pad * 2;
+  const pixelScale = Math.max(1e-6, Number(options.pixelScale || 1));
+  const width = formatSvgNumber(viewWidth);
+  const height = formatSvgNumber(viewHeight);
+  const pixelWidth = Math.round(viewWidth * pixelScale);
+  const pixelHeight = Math.round(viewHeight * pixelScale);
   const background = options.background
     ? options.background.css
     : "rgb(0, 0, 0)";
@@ -1280,11 +1546,11 @@ function buildSvg(rows, options) {
     ? `<metadata id="NodeDwarves">${escapeXml(JSON.stringify(options.metadata))}</metadata>`
     : "";
   const lines = rows.map((row, index) => {
-    const y = formatSvgNumber(pad + cellHeight * (index + 1));
+    const y = formatSvgNumber(offsetY + cellHeight * (index + 1));
     const content = buildSvgLine(row, foreground);
-    return `<text x="${formatSvgNumber(pad)}" y="${y}" xml:space="preserve" dominant-baseline="text-after-edge">${content}</text>`;
+    return `<text x="${formatSvgNumber(offsetX)}" y="${y}" xml:space="preserve" dominant-baseline="text-after-edge">${content}</text>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="visible">\n  <rect width="100%" height="100%" fill="${escapeXml(background)}" />\n  ${metadata}\n  <g id="map" style="${style}">\n    ${lines.join("\n    ")}\n  </g>\n</svg>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${pixelWidth}" height="${pixelHeight}" viewBox="0 0 ${width} ${height}" overflow="visible">\n  <rect width="100%" height="100%" fill="${escapeXml(background)}" />\n  ${metadata}\n  <g id="map" style="${style}">\n    ${lines.join("\n    ")}\n  </g>\n</svg>\n`;
 }
 
 // Function: buildSvgLine.
@@ -1548,6 +1814,7 @@ function writeOutput(buffer, outDir, name, options) {
         options.season,
         options.seed,
         options.layerTag,
+        options.resolution,
       );
   const outputPath = path.join(outputDir, `${filenameBase}.${format}`);
   fs.writeFileSync(outputPath, buffer);
@@ -1555,10 +1822,11 @@ function writeOutput(buffer, outDir, name, options) {
 }
 
 // Function: buildFilenameBase.
-function buildFilenameBase(width, height, season, seed, layerTag) {
+function buildFilenameBase(width, height, season, seed, layerTag, resolution) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const layerPart = layerTag ? `_${sanitizeFilename(String(layerTag))}` : "";
-  return `map_${width}x${height}_${season}_${seed}${layerPart}_${stamp}`;
+  const sizePart = resolution ? `${resolution.width}x${resolution.height}px_` : "";
+  return `map_${sizePart}${width}x${height}_${season}_${seed}${layerPart}_${stamp}`;
 }
 
 // Function: sanitizeFilename.

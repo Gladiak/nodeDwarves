@@ -253,7 +253,30 @@ practices, is [TRAINING.md](TRAINING.md). Worker counts adapt to the chip by the
 measured).
 
 🧭 The game specification, what was measured (idle hands, avoidable deaths) and the open steps live in
-[EVIDENCE.md](EVIDENCE.md), together with the measurement tools in `experiments/`.
+[DEVELOPMENT.md](DEVELOPMENT.md), together with the measurement tools in `experiments/`.
+
+## Maps & Posters 🖼️
+
+The game's own renderer draws the map alone (no panels, frame or key bar) into PNG + SVG (in `maps/`,
+git-ignored), ready for a dwarven poster 🧔🏔️. The presets first play the colony for 12,000 ticks (about
+15 years, the council at the helm) so fields, houses, roads, canals and mines stand on the land; dwarves
+and wandering herds are left out. The PNG and SVG come out at exactly the size asked for, and the map keeps
+about 90 rows at any size: more pixels mean sharper glyphs, not a smaller piece of the world. `--rows=<n>`
+shows more or less of it, `--fontPx=<px>` fixes the row height in pixels instead:
+
+```bash
+npm run map:screen            # 🖥️ 1920 x 1080 px
+npm run map:4k                # 🖥️ 3840 x 2160 px
+npm run map:poster:a3         # 🖨️ A3 landscape at 300 dpi (4961 x 3508 px)
+npm run map:poster:a2         # 🖨️ A2 landscape at 300 dpi (7016 x 4961 px)
+npm run map:poster:seasons    # 🍂 the A3 poster through one year of the same colony
+npm run map:export -- --resolution=2560x1440 --ticks=12000             # 📐 any size in pixels
+npm run map:export -- --paper=a1 --dpi=200 --portrait --rows=140 --ticks=12000   # 📜 any paper (a0-a4), dpi and detail
+npm run map:export -- --help  # every option: cells, scale, font, colours, Underrealm layers, a saved state
+```
+
+Add `--seed=<n>` for a chosen world, `--season=winter` (or `all`) for its mood and `--ticks=0` for the
+untouched land.
 
 ## Checks & Benchmarks ⚖️
 
@@ -271,7 +294,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 
 ## Documentation 📚
 
-- [EVIDENCE.md](EVIDENCE.md): game specification, evidence, measurement protocol and open steps.
+- [DEVELOPMENT.md](DEVELOPMENT.md): game specification, where the game stands, measurement protocol and open steps.
 - [TRAINING.md](TRAINING.md): how to train the AI: routine, commands, reading the console, theory.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
@@ -293,7 +316,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: tests, training recipe, scorecard, benchmarks, validation, map export and cleanup tools.
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
-- `experiments/`: measurement tools for EVIDENCE.md 🧪 (outputs in git-ignored `experiments/runs/`).
+- `experiments/`: measurement tools for DEVELOPMENT.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate
   registry `registry.jsonl` and the git-ignored archive of previous champions `history/`.
 - `benchmark_cache/`: shared deterministic benchmark baseline.
@@ -305,7 +328,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 ## Contributing 🤝
 
 PRs are welcome for simulation design, AI quality, and terminal UX.
-Start with `AGENTS.md` for standards and `EVIDENCE.md` for the current plan and how to measure a change.
+Start with `AGENTS.md` for standards and `DEVELOPMENT.md` for the current plan and how to measure a change.
 
 ## License 📄
 

@@ -16,6 +16,12 @@
     "ai:scorecard": "node scripts/scorecard.js",
     "ai:promote": "node scripts/scorecard.js --promote",
     "sim:fingerprint": "node scripts/sim_fingerprint.js",
+    "map:export": "node scripts/export_map.js",
+    "map:screen": "node scripts/export_map.js --resolution=1920x1080 --ticks=12000 --outDir=maps/screen",
+    "map:4k": "node scripts/export_map.js --resolution=3840x2160 --ticks=12000 --outDir=maps/4k",
+    "map:poster:a3": "node scripts/export_map.js --paper=a3 --ticks=12000 --outDir=maps/posters",
+    "map:poster:a2": "node scripts/export_map.js --paper=a2 --ticks=12000 --outDir=maps/posters",
+    "map:poster:seasons": "node scripts/export_map.js --paper=a3 --ticks=12000 --season=all --outDir=maps/posters",
     "bench:candidate": "node scripts/headless_benchmark.js --ticks 8000 --seeds 101,202,303,404 --variant candidate --output table --report-json debug/headless_benchmark_candidate.json --progress --progress-every 2000",
     "bench:diff": "node scripts/ensure_benchmark_baseline.js --baseline-json benchmark_cache/headless_benchmark_baseline.json --candidate-report debug/headless_benchmark_candidate.json && node scripts/compare_benchmark_reports.js --baseline benchmark_cache/headless_benchmark_baseline.json --candidate debug/headless_benchmark_candidate.json --output table --report-json debug/headless_benchmark_diff.json",
     "debug:clean": "node scripts/clean_debug.js"
