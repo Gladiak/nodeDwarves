@@ -147,6 +147,16 @@
         ]
       },
       {
+        "id": "lens_pause",
+        "label": "Lens pauses the game",
+        "path": "display.lens.auto_pause",
+        "detail": "Opening the lens (x) pauses the game, and closing it lets time run again. Off: the lens looks around while time runs.",
+        "choices": [
+          { "label": "On", "value": true },
+          { "label": "Off", "value": false }
+        ]
+      },
+      {
         "id": "tips",
         "label": "Tips for new players",
         "path": "startup.tips.enabled",
@@ -620,6 +630,29 @@
       "marginRight": 1,
       "title": "ᚦ NodeDwarves ᛞ",
       "reserveSimulationSpace": true
+    },
+    "lens": {
+      "enabled": true,
+      "auto_pause": true,
+      "shift_step": 5,
+      "panel_width": 46,
+      "panel_min_width": 34,
+      "panel_width_share": 0.3,
+      "panel_max_rows": 18,
+      "margin": 1,
+      "dwarves_listed": 4,
+      "reasons_listed": 2,
+      "cursor_symbol": "+",
+      "low_share": 0.2,
+      "theme_strength": 0.75,
+      "themes": [
+        { "id": "fertility", "key": "1", "low": [74, 56, 34], "high": [44, 120, 46], "accent": [40, 96, 150] },
+        { "id": "water", "key": "2", "low": [96, 70, 40], "high": [34, 92, 160], "max_steps": 30 },
+        { "id": "forest", "key": "3", "low": [70, 64, 48], "high": [22, 96, 36] },
+        { "id": "pasture", "key": "4", "low": [70, 64, 52], "high": [128, 146, 44] },
+        { "id": "danger", "key": "5", "low": [48, 60, 48], "high": [168, 36, 30], "radius": 12 },
+        { "id": "work", "key": "6", "low": [44, 44, 52], "high": [196, 150, 40], "accent": [70, 140, 200] }
+      ]
     },
     "storyRibbon": {
       "enabled": false,

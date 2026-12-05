@@ -22,7 +22,15 @@
     "league": "Lega",
     "guild": "Gilda",
     "save": "Salva",
-    "menu": "Menu"
+    "menu": "Menu",
+    "lens": "Lente",
+    "move": "Muovi",
+    "next_spot": "Punto succ.",
+    "sheet": "Scheda nano",
+    "follow": "Segui",
+    "unfollow": "Smetti di seguire",
+    "tints": "Colori",
+    "show_on_map": "Mostra sulla mappa"
   },
   "paused": "IN PAUSA",
   "tip_heading": "CONSIGLIO {index}/{count}",
@@ -45,8 +53,8 @@
       "text": "Premi [e] per il Registro eventi: nascite, incursioni e leggende mentre accadono."
     },
     "4": {
-      "title": "Nani",
-      "text": "Premi [i] per seguire un nano; le frecce scelgono il seguente."
+      "title": "Lente e nani",
+      "text": "Premi [x] per la lente: spostala su qualsiasi casella per vedere cosa c'è e perché. [i] apre le schede dei nani."
     },
     "5": {
       "title": "Legenda",

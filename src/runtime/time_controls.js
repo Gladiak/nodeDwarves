@@ -138,6 +138,14 @@ function toggleManualPause(controls) {
   return controls.manualPaused;
 }
 
+// Set the manual pause to a given value (the lens pauses on opening and resumes on closing).
+function setManualPause(controls, paused) {
+  if (!controls || !controls.settings) return false;
+  if (Boolean(controls.manualPaused) !== Boolean(paused)) toggleManualPause(controls);
+  if (Boolean(controls.manualPaused) !== Boolean(paused)) toggleManualPause(controls);
+  return controls.manualPaused;
+}
+
 // Move to an adjacent configured speed and cancel any active automatic protection.
 function changeSpeedLevel(controls, delta) {
   if (!controls || !controls.settings || !controls.settings.enabled) return null;
@@ -354,5 +362,6 @@ module.exports = {
   queueSingleStep,
   resetTimeControlsForTransition,
   resolveTimeControlsConfig,
+  setManualPause,
   toggleManualPause,
 };

@@ -17,6 +17,8 @@ const { resolveDayNight, applyDayNight, nightPanelColors } = require('./day_nigh
 const { resolveWeatherEffects, weatherParticleCell } = require('./weather_effects');
 const { formatMapLine } = require('./format');
 const { buildKeyBarEdge } = require('./key_bar');
+const { buildLensPanel, applyLensPanel } = require('./lens_panel');
+const { applyLensTheme, applyLensCursor } = require('./lens_map');
 const { canShowTip, buildTipPanel, applyTipPanel } = require('./tip_panel');
 const { buildInspectPanel, applyInspectPanel } = require('./inspect');
 const { buildWarriorPanel, applyWarriorPanel } = require('./warrior_panel');
@@ -841,6 +843,13 @@ function renderFrame(state, config, runtime, options = {}) {
     applyStoryFocusOverlay(grid, storyFocusOverlay, colors);
   }
 
+  // The lens (options.lens from the app, never game state): thematic tint and cursor under every panel.
+  const lens = options.lens && options.lens.open ? options.lens : null;
+  if (lens) {
+    applyLensTheme(grid, state, config, runtime, lens, colors.enabled !== false);
+    applyLensCursor(grid, config, lens, colors.enabled !== false);
+  }
+
   applyTransitionMask(grid, state.ui ? state.ui.transition : null, runtime);
   const panelColors = nightPanelColors(colors, surfaceNight);
   applyMapInsetPanel(grid, state, config, runtime, panelColors, frameSymbols, {
@@ -855,9 +864,14 @@ function renderFrame(state, config, runtime, options = {}) {
   }
 
   // First-game tour tip (options.tip from the app), only while no other panel is open.
-  const tipPanel = canShowTip(state) ? buildTipPanel(options.tip, runtime, config) : null;
+  const tipPanel = !lens && canShowTip(state) ? buildTipPanel(options.tip, runtime, config) : null;
   if (tipPanel) {
     applyTipPanel(grid, tipPanel, panelColors, config);
+  }
+
+  const lensPanel = lens ? buildLensPanel(state, config, runtime, lens) : null;
+  if (lensPanel) {
+    applyLensPanel(grid, lensPanel, panelColors, config);
   }
 
   const legendPanel = buildLegendPanel(state, config, runtime);
@@ -930,6 +944,7 @@ function renderFrame(state, config, runtime, options = {}) {
       menuAvailable: options.menuAvailable === true,
       legendPages: legendPanel ? { page: legendPanel.page, count: legendPanel.pageCount } : null,
       reportScrolls: telemetryPanel ? telemetryPanel.maxScroll > 0 : null,
+      lens,
     });
     lines.push(formatMapLine(bottomLine, '', runtime));
   }

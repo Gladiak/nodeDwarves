@@ -1,0 +1,222 @@
+{
+  "title": "LENTE · {x},{y}",
+  "title_depth": "LENTE · {x},{y} · livello {depth}",
+  "title_follow": "LENTE · segue {name}",
+  "terrain": {
+    "plain": "Pianura",
+    "pasture": "Pascolo",
+    "forest": "Bosco",
+    "hill": "Collina",
+    "stone": "Pietraia",
+    "mountain": "Montagna",
+    "food": "Cibo selvatico",
+    "steppe": "Steppa",
+    "fertile": "Terra fertile",
+    "marsh": "Palude",
+    "lake": "Lago",
+    "river": "Fiume",
+    "scarp": "Scarpata",
+    "cherry": "Ciliegeto",
+    "grass": "Prato",
+    "land": "Terra aperta",
+    "ford": "Guado",
+    "bridge": "Ponte",
+    "road": "Strada",
+    "wall": "Parete di roccia",
+    "cave": "Fondo di grotta",
+    "crystal": "Vena di cristallo",
+    "chasm": "Voragine",
+    "corridor": "Galleria",
+    "magma": "Magma",
+    "shrine": "Santuario profondo",
+    "unknown": "Terreno ignoto"
+  },
+  "tile": {
+    "floor": "Sottoregno, livello {depth}",
+    "water_steps_one": "{count} passo dall'acqua",
+    "water_steps_other": "{count} passi dall'acqua",
+    "water_here": "acqua qui",
+    "fertile": "Fertile {pct}%",
+    "irrigated": "irrigato {pct}%",
+    "forest": "Bosco {pct}%",
+    "pasture": "Pascolo {pct}%",
+    "herd_route": "rotta delle mandrie",
+    "village_here": "centro di V{id}",
+    "village_one": "a {count} passo da V{id}",
+    "village_other": "a {count} passi da V{id}"
+  },
+  "roads": {
+    "road": "strada",
+    "bridge": "ponte"
+  },
+  "sections": {
+    "here": "QUI",
+    "dwarves": "NANI ({count})",
+    "why": "PERCHÉ"
+  },
+  "here": {
+    "crew_one": "{count} nano lavora su questo livello",
+    "crew_other": "{count} nani lavorano su questo livello",
+    "level": "livello {level}",
+    "beds": "letti {occupants}/{beds}",
+    "growth": "{ticks}t di crescita",
+    "herd_one": "{count} capo",
+    "herd_other": "{count} capi",
+    "herd_up": "al pascolo in quota",
+    "condition": "stato {pct}%",
+    "route_stock": "selvaggina {stock}/{capacity}",
+    "node": "{resource} {remaining}/{capacity}",
+    "node_left": "{remaining}/{capacity} rimasti",
+    "workers_one": "{count} al lavoro",
+    "workers_other": "{count} al lavoro",
+    "merchant": "Mercante",
+    "trades_left_one": "{count} scambio rimasto",
+    "trades_left_other": "{count} scambi rimasti",
+    "wild_herd": "Mandria selvatica",
+    "beast": "Belve",
+    "site": "Cantiere: {structure}"
+  },
+  "crop": {
+    "idle": "campo spoglio",
+    "sown": "seminato",
+    "growing": "in crescita",
+    "ripe": "maturo",
+    "stubble": "mietuto"
+  },
+  "structures": {
+    "mine": "Miniera",
+    "ruins": "Rovine",
+    "house": "Casa",
+    "field": "Campo",
+    "latrine": "Latrina",
+    "farm": "Fattoria",
+    "sawmill": "Campo dei taglialegna",
+    "lodge": "Capanno di caccia",
+    "hunting_lodge": "Capanno di caccia",
+    "logging_camp": "Campo dei taglialegna",
+    "granary": "Granaio",
+    "workshop": "Laboratorio",
+    "brewery": "Birrificio",
+    "armory": "Armeria",
+    "watchtower": "Torre di guardia",
+    "hospital": "Ospedale",
+    "well": "Pozzo",
+    "canal": "Canale",
+    "outpost": "Sala dell'avamposto",
+    "outpost_hall": "Sala dell'avamposto",
+    "mithril_forge": "Forgia del mithril",
+    "alchemy_lab": "Laboratorio alchemico",
+    "temple_of_ancestors": "Tempio degli Antenati"
+  },
+  "resources": {
+    "food": "cibo",
+    "water": "acqua",
+    "beer": "birra",
+    "wood": "legno",
+    "stone": "pietra",
+    "iron": "ferro",
+    "mithril": "mithril",
+    "adamantio": "adamantio",
+    "mana_crystal": "cristallo di mana",
+    "embersteel": "acciaio di brace",
+    "ironshade": "ferrombra",
+    "void_shard": "scheggia del vuoto",
+    "ember_resin": "resina di brace",
+    "meal": "pasto",
+    "provisions": "provviste"
+  },
+  "camp_roles": {
+    "trade": "accampamento di mercanti",
+    "militia": "accampamento della milizia",
+    "raider": "accampamento di predoni"
+  },
+  "camp_phases": {
+    "setting_up": "in allestimento",
+    "active": "attivo",
+    "withdrawing": "in partenza",
+    "returning": "di ritorno",
+    "to_village": "in cammino",
+    "idle": "fermo"
+  },
+  "jobs": {
+    "idle": "senza lavoro",
+    "gather": "prende {resource}",
+    "task": "{task}",
+    "build": "costruisce: {structure}",
+    "building": "costruisce",
+    "upgrade": "migliora",
+    "upgrade_structure": "migliora: {structure}",
+    "upgrade_tools": "fa attrezzi",
+    "mine": "scava in miniera",
+    "sawmill": "taglia legna",
+    "brewery": "fa la birra",
+    "armory": "forgia equipaggiamento",
+    "craft": "lavora all'officina",
+    "hunt": "caccia",
+    "kit": "prepara kit"
+  },
+  "tasks": {
+    "build": "costruisce",
+    "dig": "scava un canale",
+    "repair": "ripara un canale",
+    "down": "riporta giù la mandria",
+    "up": "porta su la mandria",
+    "harvest": "miete",
+    "hunt": "caccia",
+    "preserve": "conserva il cibo",
+    "sow": "semina",
+    "tend": "cura un campo",
+    "till": "dissoda",
+    "sanitation": "costruisce latrine",
+    "hospital": "costruisce un ospedale",
+    "water": "scava un pozzo",
+    "farm": "bada alla mandria",
+    "herd": "bada alla mandria",
+    "canal": "scava un canale",
+    "outpost": "costruisce un avamposto"
+  },
+  "dwarf": {
+    "hunger": "fame",
+    "thirst": "sete",
+    "sick": "malato",
+    "more": "+{count} altri qui"
+  },
+  "why": {
+    "house_full": "Casa piena: {occupants}/{beds} letti",
+    "source_dry": "La fonte è esaurita",
+    "source_low": "La fonte si sta esaurendo",
+    "field_resting": "Il campo riposa quest'anno: terra sfruttata",
+    "field_untended": "Campo non ancora curato quest'estate",
+    "field_untended_levy": "Campo non curato: tutti al prelievo per il cibo",
+    "field_rotting": "Raccolto maturo lasciato nel campo: marcisce",
+    "canal_worn": "Canale usurato ({pct}%): irriga meno finché non è riparato",
+    "raider_camp": "Qui sono accampati i predoni",
+    "beasts": "Belve in giro",
+    "deep_raid": "Un'incursione dal profondo è in corso su questo livello",
+    "hungry": "Affamato: oltre la soglia del Rapporto",
+    "thirsty": "Assetato: oltre la soglia del Rapporto",
+    "sick": "Malato: fermo finché non guarisce",
+    "idle": "Senza lavoro: nessun compito aperto fa per lui",
+    "idle_levy": "Senza lavoro mentre il prelievo chiama tutti"
+  },
+  "themes": {
+    "fertility": {
+      "legend": "1 Fertilità: arida → ricca, blu: irrigata"
+    },
+    "water": {
+      "legend": "2 Acqua: lontana → vicina"
+    },
+    "forest": {
+      "legend": "3 Bosco: niente → fitto"
+    },
+    "pasture": {
+      "legend": "4 Pascolo: niente → ricco"
+    },
+    "danger": {
+      "legend": "5 Pericolo: belve, predoni, incursioni"
+    },
+    "work": {
+      "legend": "6 Lavoro: oro verso il lavoro, blu a casa"
+    }
+  }
+}

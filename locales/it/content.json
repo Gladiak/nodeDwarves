@@ -81,6 +81,14 @@
         "false": "No"
       }
     },
+    "lens_pause": {
+      "label": "La Lente mette in pausa",
+      "detail": "Aprire la Lente (x) mette in pausa il gioco, chiuderla lo fa ripartire. No: la Lente osserva mentre il tempo scorre.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
     "tips": {
       "label": "Consigli per chi inizia",
       "detail": "Un breve giro dei tasti nella prossima partita. Si disattiva da solo dopo che l'hai visto.",

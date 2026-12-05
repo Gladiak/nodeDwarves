@@ -112,7 +112,9 @@ function validateArrowDispatch() {
   let depthChanges = 0;
   const context = { state, config, runtime: { gridWidth: 58, gridHeight: 12 }, moveLegendPage,
     getTransitionState: () => null, ensureEventLogState: () => {}, moveTelemetryPanelScroll: () => false, moveGuildSelection: () => false, tour: null, noteTourKey: () => false,
-    shiftUnderrealmDepth: () => { depthChanges += 1; } };
+    shiftUnderrealmDepth: () => { depthChanges += 1; },
+    // The lens is closed here: its key handler (defined above handleInput in app.js) takes no key.
+    lens: { open: false }, handleLensKey: () => 0 };
   vm.runInNewContext(handler, context);
   for (const sequence of ['\u001b[C', '\u001b[B']) {
     const before = state.ui.legend.page; context.handleInput(sequence);

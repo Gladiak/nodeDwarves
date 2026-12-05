@@ -1,0 +1,222 @@
+{
+  "title": "LENS · {x},{y}",
+  "title_depth": "LENS · {x},{y} · depth {depth}",
+  "title_follow": "LENS · following {name}",
+  "terrain": {
+    "plain": "Plain",
+    "pasture": "Pasture",
+    "forest": "Forest",
+    "hill": "Hill",
+    "stone": "Stone field",
+    "mountain": "Mountain",
+    "food": "Wild food",
+    "steppe": "Steppe",
+    "fertile": "Fertile land",
+    "marsh": "Marsh",
+    "lake": "Lake",
+    "river": "River",
+    "scarp": "Scarp",
+    "cherry": "Cherry grove",
+    "grass": "Meadow",
+    "land": "Open land",
+    "ford": "Ford",
+    "bridge": "Bridge",
+    "road": "Road",
+    "wall": "Rock wall",
+    "cave": "Cave floor",
+    "crystal": "Crystal vein",
+    "chasm": "Chasm",
+    "corridor": "Tunnel",
+    "magma": "Magma",
+    "shrine": "Deep shrine",
+    "unknown": "Unknown ground"
+  },
+  "tile": {
+    "floor": "Underrealm depth {depth}",
+    "water_steps_one": "{count} step from water",
+    "water_steps_other": "{count} steps from water",
+    "water_here": "water here",
+    "fertile": "Fertile {pct}%",
+    "irrigated": "irrigated {pct}%",
+    "forest": "Forest {pct}%",
+    "pasture": "Pasture {pct}%",
+    "herd_route": "wild herd route",
+    "village_here": "centre of V{id}",
+    "village_one": "{count} step from V{id}",
+    "village_other": "{count} steps from V{id}"
+  },
+  "roads": {
+    "road": "road",
+    "bridge": "bridge"
+  },
+  "sections": {
+    "here": "HERE",
+    "dwarves": "DWARVES ({count})",
+    "why": "WHY"
+  },
+  "here": {
+    "crew_one": "{count} dwarf works this floor",
+    "crew_other": "{count} dwarves work this floor",
+    "level": "level {level}",
+    "beds": "beds {occupants}/{beds}",
+    "growth": "{ticks}t of growth",
+    "herd_one": "{count} head",
+    "herd_other": "{count} head",
+    "herd_up": "on the hill pasture",
+    "condition": "condition {pct}%",
+    "route_stock": "route stock {stock}/{capacity}",
+    "node": "{resource} {remaining}/{capacity}",
+    "node_left": "{remaining}/{capacity} left",
+    "workers_one": "{count} at work",
+    "workers_other": "{count} at work",
+    "merchant": "Merchant",
+    "trades_left_one": "{count} trade left",
+    "trades_left_other": "{count} trades left",
+    "wild_herd": "Wild herd",
+    "beast": "Beasts",
+    "site": "Building site: {structure}"
+  },
+  "crop": {
+    "idle": "bare field",
+    "sown": "sown",
+    "growing": "growing",
+    "ripe": "ripe",
+    "stubble": "harvested"
+  },
+  "structures": {
+    "mine": "Mine",
+    "ruins": "Ruins",
+    "house": "House",
+    "field": "Field",
+    "latrine": "Latrine",
+    "farm": "Farm",
+    "sawmill": "Logging camp",
+    "lodge": "Hunting lodge",
+    "hunting_lodge": "Hunting lodge",
+    "logging_camp": "Logging camp",
+    "granary": "Granary",
+    "workshop": "Workshop",
+    "brewery": "Brewery",
+    "armory": "Armory",
+    "watchtower": "Watchtower",
+    "hospital": "Hospital",
+    "well": "Well",
+    "canal": "Canal",
+    "outpost": "Outpost hall",
+    "outpost_hall": "Outpost hall",
+    "mithril_forge": "Mithril forge",
+    "alchemy_lab": "Alchemy lab",
+    "temple_of_ancestors": "Temple of Ancestors"
+  },
+  "resources": {
+    "food": "food",
+    "water": "water",
+    "beer": "beer",
+    "wood": "wood",
+    "stone": "stone",
+    "iron": "iron",
+    "mithril": "mithril",
+    "adamantio": "adamantio",
+    "mana_crystal": "mana crystal",
+    "embersteel": "embersteel",
+    "ironshade": "ironshade",
+    "void_shard": "void shard",
+    "ember_resin": "ember resin",
+    "meal": "meal",
+    "provisions": "provisions"
+  },
+  "camp_roles": {
+    "trade": "trading camp",
+    "militia": "militia camp",
+    "raider": "raider camp"
+  },
+  "camp_phases": {
+    "setting_up": "setting up",
+    "active": "active",
+    "withdrawing": "leaving",
+    "returning": "returning",
+    "to_village": "on the way",
+    "idle": "idle"
+  },
+  "jobs": {
+    "idle": "idle",
+    "gather": "fetching {resource}",
+    "task": "{task}",
+    "build": "building a {structure}",
+    "building": "building",
+    "upgrade": "upgrading",
+    "upgrade_structure": "upgrading the {structure}",
+    "upgrade_tools": "making tools",
+    "mine": "mining",
+    "sawmill": "logging",
+    "brewery": "brewing",
+    "armory": "forging gear",
+    "craft": "crafting",
+    "hunt": "hunting",
+    "kit": "packing kits"
+  },
+  "tasks": {
+    "build": "building",
+    "dig": "digging a canal",
+    "repair": "repairing a canal",
+    "down": "bringing the herd down",
+    "up": "driving the herd up",
+    "harvest": "harvesting",
+    "hunt": "hunting",
+    "preserve": "preserving food",
+    "sow": "sowing",
+    "tend": "tending a field",
+    "till": "tilling",
+    "sanitation": "building latrines",
+    "hospital": "building a hospital",
+    "water": "digging a well",
+    "farm": "herding",
+    "herd": "herding",
+    "canal": "digging a canal",
+    "outpost": "building an outpost"
+  },
+  "dwarf": {
+    "hunger": "hunger",
+    "thirst": "thirst",
+    "sick": "sick",
+    "more": "+{count} more here"
+  },
+  "why": {
+    "house_full": "House full: {occupants}/{beds} beds",
+    "source_dry": "The source is dry",
+    "source_low": "The source is running low",
+    "field_resting": "The field rests this year: worn-out soil",
+    "field_untended": "Field not tended yet this summer",
+    "field_untended_levy": "Field untended: every hand is on the food levy",
+    "field_rotting": "Ripe crop left in the field: it rots",
+    "canal_worn": "Canal worn ({pct}%): it irrigates less until repaired",
+    "raider_camp": "Raiders camp here",
+    "beasts": "Beasts on the prowl",
+    "deep_raid": "A deep raid is under way on this floor",
+    "hungry": "Hungry: below the line the report counts",
+    "thirsty": "Thirsty: below the line the report counts",
+    "sick": "Sick: off work until well",
+    "idle": "Idle: no open work fits this dwarf",
+    "idle_levy": "Idle while the food levy calls every hand"
+  },
+  "themes": {
+    "fertility": {
+      "legend": "1 Fertility: dry → rich, blue: irrigated"
+    },
+    "water": {
+      "legend": "2 Water: far → near"
+    },
+    "forest": {
+      "legend": "3 Forest: none → dense"
+    },
+    "pasture": {
+      "legend": "4 Pasture: none → rich"
+    },
+    "danger": {
+      "legend": "5 Danger: beasts, raider camps, raids"
+    },
+    "work": {
+      "legend": "6 Work: gold to the work, blue home"
+    }
+  }
+}

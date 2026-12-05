@@ -175,6 +175,14 @@ function filterEventEntries(entries, filter) {
   return entries;
 }
 
+// The entry at the top of the Event Log view (the one the lens jumps to with Enter), or null.
+function eventLogEntryAt(state, panelState) {
+  const entries = filterEventEntries(collectEventEntries(state), normalizeFilterId(panelState && panelState.filter));
+  if (!entries.length) return null;
+  const offset = clamp(Math.floor(Number(panelState && panelState.offset || 0)), 0, entries.length - 1);
+  return entries[offset];
+}
+
 // Push one colored line entry.
 function pushLine(lines, value, width, colorKey = null) {
   lines.push({
@@ -325,4 +333,4 @@ function applyEventLogPanel(grid, panel, colors, config) {
   applyFramedPanel(grid, panel, colors, config);
 }
 
-module.exports = { buildEventLogPanel, applyEventLogPanel };
+module.exports = { buildEventLogPanel, applyEventLogPanel, eventLogEntryAt };

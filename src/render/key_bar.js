@@ -32,7 +32,7 @@ function resolveKeyIds(state, options) {
   if (isOpen(ui, 'telemetryPanel')) {
     return options.reportScrolls === false ? [['←→', 'pages'], ['h', 'close']] : [['←→', 'pages'], ['↑↓', 'scroll'], ['h', 'close']];
   }
-  if (isOpen(ui, 'eventLog')) return [['↑↓', 'scroll'], ['←→', 'filter'], ['e', 'close']];
+  if (isOpen(ui, 'eventLog')) return [['↑↓', 'scroll'], ['←→', 'filter'], ['Enter', 'show_on_map'], ['e', 'close']];
   if (isOpen(ui, 'legend')) {
     const pages = options.legendPages;
     return pages && pages.count > 1 ? [['←→', 'page', { page: pages.page + 1, count: pages.count }], ['l', 'close']] : [['l', 'close']];
@@ -45,15 +45,30 @@ function resolveKeyIds(state, options) {
       : [['←↑↓→', 'select'], ['Enter', 'profile'], ['g', 'close']];
   }
   const paused = Boolean(options.timeControls && options.timeControls.paused);
+  if (options.lens && options.lens.open) return lensKeys(state, options.lens, paused);
   const keys = [['Space', paused ? 'resume' : 'pause']];
   if (paused) keys.push(['.', 'step']);
-  keys.push(['[ ]', 'speed'], ['h', 'report'], ['e', 'events'], ['i', 'dwarves'], ['l', 'legend']);
+  keys.push(['[ ]', 'speed'], ['x', 'lens'], ['h', 'report'], ['e', 'events'], ['i', 'dwarves'], ['l', 'legend']);
   const underrealm = (state && state.underrealm) || {};
   if (underrealm.enabled && Number(underrealm.maxUnlockedDepth || 0) > 0) keys.push(['↑↓', 'depth']);
   keys.push(['w', 'league']);
   if (state && state.guild) keys.push(['g', 'guild']);
   keys.push(['s', 'save']);
   if (options.menuAvailable) keys.push(['Esc', 'menu']);
+  return keys;
+}
+
+// The lens keys, most useful first: move, jump, the dwarf sheet and following when a dwarf stands under the
+// cursor, the tints, time and closing.
+function lensKeys(state, lens, paused) {
+  const dwarfHere = (state && Array.isArray(state.dwarves) ? state.dwarves : [])
+    .some((dwarf) => dwarf && !dwarf.guildPartyId && dwarf.x === lens.x && dwarf.y === lens.y);
+  // Most useful first: the bar drops keys from the end on narrow terminals, and closing must stay in view.
+  const keys = [['←↑↓→', 'move'], ['x', 'close'], ['Tab', 'next_spot']];
+  if (dwarfHere) keys.push(['Enter', 'sheet']);
+  if (lens.followId) keys.push(['f', 'unfollow']);
+  else if (dwarfHere) keys.push(['f', 'follow']);
+  keys.push(['1-6', 'tints'], ['Space', paused ? 'resume' : 'pause']);
   return keys;
 }
 

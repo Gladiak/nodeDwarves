@@ -24,6 +24,7 @@ const GAME_KEYS = [
   ['h', 'report'],
   ['l', 'legend'],
   ['i', 'inspect'],
+  ['x', 'lens'],
   ['e', 'events'],
   ['w', 'league'],
   ['g', 'guild'],

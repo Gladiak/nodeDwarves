@@ -17,6 +17,12 @@ const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = requi
 const { canShowTip } = require('./src/render/tip_panel');
 const { renderFrame } = require('./src/render');
 const { moveLegendPage } = require('./src/render/legend_panel');
+const {
+  getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
+  setLensTheme, lensTargetOfEvent, dwarvesAt, lensCellAllowed, nearestAllowedCell,
+} = require('./src/render/lens');
+const { viewDepth } = require('./src/render/lens_panel');
+const { eventLogEntryAt } = require('./src/render/event_log_panel');
 const { listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('./src/render/guild_panel');
 const { getTelemetryPanelPageCount, moveTelemetryPanelScroll } = require('./src/telemetry/telemetry_panel');
 const { clearScreen, moveCursorHome, hideCursor, showCursor, enterAlternateScreen, leaveAlternateScreen } = require('./src/terminal');
@@ -36,6 +42,7 @@ const {
   observeStoryFocus,
   queueSingleStep,
   resetTimeControlsForTransition,
+  setManualPause,
   toggleManualPause,
 } = require('./src/runtime/time_controls');
 const {
@@ -65,6 +72,8 @@ let menuConfirmUntilMs = 0;
 const MENU_CONFIRM_MS = 3000;
 // First-game tour (startup.tips): app state only, never saved with a colony.
 let tour = null;
+// The lens ([x]): app state only, never part of the game state or a save.
+let lens = createLens();
 let tourSeen = false;
 const EVENT_LOG_FILTERS = ['all', 'drama'];
 
@@ -163,6 +172,7 @@ function startSession(choice) {
   lastSaveAdvance = session.controller.advances;
   lastSaveAtMs = Date.now();
   menuConfirmUntilMs = 0;
+  lens = createLens();
   removeResizeHandler = setupResizeHandler(config.display, () => {
     if (!isResizeHandlingEnabled(config)) return;
 
@@ -203,7 +213,7 @@ function startSession(choice) {
 // tour ends the "Tips for new players" option turns itself off, so the tour shows once.
 function visibleTip(nowMs) {
   if (!tour) return null;
-  const visible = canShowTip(state);
+  const visible = canShowTip(state) && !lens.open;
   tickTour(tour, nowMs, visible);
   if (tour.done) {
     finishTour();
@@ -235,6 +245,10 @@ function closeOverlays(state) {
 // Esc: close an overlay, otherwise ask once, then save (when allowed) and go back to the start menu.
 function handleMenuEscape() {
   if (closeOverlays(state)) return;
+  if (lens.open) {
+    closeLensMode();
+    return;
+  }
   if (!isMenuAvailable(fileConfig)) return;
   const nowMs = Date.now();
   if (nowMs > menuConfirmUntilMs) {
@@ -309,7 +323,12 @@ function loop() {
       && session.controller.advances - lastSaveAdvance >= saveSettings.intervalTicks
       && nowMs - lastSaveAtMs >= saveSettings.minIntervalMs) checkpointGame('autosave');
 
+  if (lens.open) {
+    syncLens(lens, state, runtime);
+    if (!lensCellAllowed(runtime, lens.x, lens.y)) Object.assign(lens, nearestAllowedCell(runtime, lens.x, lens.y));
+  }
   const frame = renderFrame(state, config, runtime, {
+    lens,
     timeControls: getTimeControlsSnapshot(timeControls, nowMs),
     menuAvailable: isMenuAvailable(fileConfig),
     tip: visibleTip(nowMs),
@@ -399,6 +418,8 @@ function checkpointGame(reason) {
   try {
     session.runtime = runtime;
     session.presentation = capturePresentation(timeControls);
+    // A pause the lens made is not the player's: the colony resumes running when loaded.
+    if (lens.pausedByLens) session.presentation.manualPaused = false;
     const filePath = saveGame(session, saveSettings, reason);
     lastSaveAdvance = session.controller.advances;
     saveFailure = '';
@@ -1366,6 +1387,93 @@ function shiftUnderrealmDepth(state, delta) {
   return true;
 }
 
+// Whether any in-game overlay panel is open (the lens keys wait while one is).
+function overlayOpen(state) {
+  const ui = state.ui || {};
+  return ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'guildPanel', 'eventLog'].some((key) => ui[key] && ui[key].open);
+}
+
+// Open the lens ([x]) over the map, pausing the game when the option asks for it and the player has not paused.
+function openLensMode() {
+  const settings = getLensSettings(config);
+  if (!settings.enabled) return false;
+  closeOverlays(state);
+  openLens(lens, state, runtime);
+  if (settings.autoPause && !timeControls.manualPaused) {
+    setManualPause(timeControls, true);
+    lens.pausedByLens = true;
+  }
+  return true;
+}
+
+// Close the lens; time runs again only when the lens paused it and it is still paused.
+function closeLensMode() {
+  if (closeLens(lens) && timeControls.manualPaused) setManualPause(timeControls, false);
+}
+
+// [x]: open the lens, or close it together with any panel opened from it.
+function toggleLensMode() {
+  if (!lens.open) {
+    openLensMode();
+    return;
+  }
+  closeOverlays(state);
+  closeLensMode();
+}
+
+// Enter on the lens: the dwarf sheet of the dwarf followed or standing under the cursor.
+function openLensSheet() {
+  const here = viewDepth(state) === 0 ? dwarvesAt(state, lens.x, lens.y)[0] : null;
+  const id = lens.followId || (here && here.id);
+  if (!id) return false;
+  openInspect(state);
+  const index = state.ui.inspect.ids.indexOf(id);
+  state.ui.inspect.index = Math.max(0, index);
+  return true;
+}
+
+// Enter in the Event Log: put the lens on the event's place (or the dwarf it names) and follow that dwarf.
+function jumpLensToEvent() {
+  ensureEventLogState(state);
+  const entry = eventLogEntryAt(state, state.ui.eventLog);
+  const target = entry && lensTargetOfEvent(entry, state, runtime);
+  if (!target) return false;
+  const bounds = getUnderrealmDepthBounds(state);
+  if (bounds) state.underrealm.activeDepth = Math.min(bounds.maxUnlockedDepth, target.depth);
+  if (!lens.open && !openLensMode()) return false;
+  closeOverlays(state);
+  Object.assign(lens, { x: target.x, y: target.y, followId: target.followId, poi: null });
+  return true;
+}
+
+const LENS_SHIFT_ARROWS = [['\u001b[1;2A', 0, -1], ['\u001b[1;2B', 0, 1], ['\u001b[1;2C', 1, 0], ['\u001b[1;2D', -1, 0]];
+const LENS_ARROWS = [['\u001b[A', 0, -1], ['\u001b[B', 0, 1], ['\u001b[C', 1, 0], ['\u001b[D', -1, 0]];
+const LENS_HOME = ['\u001b[H', '\u001bOH', '\u001b[1~', '\u001b[7~'];
+
+// The lens keys (while it is open and no panel covers it); returns how many characters were used (0: not a lens key).
+function handleLensKey(text, i) {
+  if (!lens.open || overlayOpen(state)) return 0;
+  const char = text[i];
+  const settings = getLensSettings(config);
+  if (char === '\t') { cycleLensTarget(lens, state, runtime, 1); return 1; }
+  if (char === '\r' || char === '\n') { openLensSheet(); return 1; }
+  if (char === 'f' || char === 'F') { toggleLensFollow(lens, state); return 1; }
+  if (char === '0') { lens.theme = null; return 1; }
+  if (settings.themes.some((theme) => theme.key === char)) { setLensTheme(lens, config, char); return 1; }
+  if (char !== '\u001b') return 0;
+  for (const [seq, dx, dy] of LENS_SHIFT_ARROWS) {
+    if (text.startsWith(seq, i)) { moveLens(lens, runtime, dx, dy, settings.shiftStep); return seq.length; }
+  }
+  for (const [seq, dx, dy] of LENS_ARROWS) {
+    if (text.startsWith(seq, i)) { moveLens(lens, runtime, dx, dy, 1); return seq.length; }
+  }
+  for (const seq of LENS_HOME) {
+    if (text.startsWith(seq, i)) { lensGoHome(lens, state, runtime); return seq.length; }
+  }
+  if (text.startsWith('\u001b[Z', i)) { cycleLensTarget(lens, state, runtime, -1); return 3; }
+  return 0;
+}
+
 // Function: handleInput.
 function handleInput(text) {
   if (!text) {
@@ -1381,7 +1489,7 @@ function handleInput(text) {
       return;
     }
     // The tour moves on with the key its tip suggests; Tab skips a tip and does nothing else.
-    if (tour && char !== '\u001b' && noteTourKey(tour, char)) {
+    if (tour && char !== '\u001b' && !(lens.open && char === '\t') && noteTourKey(tour, char)) {
       i += 1;
       continue;
     }
@@ -1394,7 +1502,19 @@ function handleInput(text) {
       i += 1;
       continue;
     }
+    const lensUsed = handleLensKey(text, i);
+    if (lensUsed) {
+      i += lensUsed;
+      continue;
+    }
+    if (char === 'x' || char === 'X') {
+      toggleLensMode();
+      i += 1;
+      continue;
+    }
     if (char === ' ') {
+      // A pause or resume by the player makes the pause theirs: closing the lens leaves it alone.
+      lens.pausedByLens = false;
       toggleManualPause(timeControls);
       i += 1;
       continue;
@@ -1447,7 +1567,9 @@ function handleInput(text) {
       continue;
     }
     if (char === '\r' || char === '\n') {
-      openGuildDetail(state, config);
+      ensureEventLogState(state);
+      if (state.ui.eventLog.open && !(state.ui.guildPanel && state.ui.guildPanel.open)) jumpLensToEvent();
+      else openGuildDetail(state, config);
       i += 1;
       continue;
     }

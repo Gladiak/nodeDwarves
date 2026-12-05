@@ -131,8 +131,8 @@ the classic Forge palette), a color-blind palette, menu animations, map animatio
 (🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (🌧️ rain, ⛈️ storm gusts, 🔥 drought
 heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top), day and night (☀️ a long day and 🌙 a shorter
 night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land, fields, herds and travellers darken and 🏮 lantern light glows
-warm around villages, houses and roads; the map stays in daylight at the highest speeds), autosave interval, save on exit and the tips
-for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
+warm around villages, houses and roads; the map stays in daylight at the highest speeds), whether the lens pauses the game,
+autosave interval, save on exit and the tips for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
 Press `s` to save and `Esc` twice to save and go back to the menu; autosave and a final save on
 Ctrl+C keep each colony in `saves/`.
 
@@ -181,6 +181,16 @@ itself off once seen; switch it back on in **Options**.
 - 🚪 `Esc`: close the open panel; with none open, press it twice to save and return to the start menu
 - 🗺️ `l`: legend, ending with every game key; arrow keys browse pages when needed
 - 🔍 `i`: dwarf inspect panel
+- 🔎 `x`: the lens, a cursor over the map (the game pauses while it is open, an **Options** choice). A panel in the
+  bottom corner names the tile (terrain, season, water distance, fertility, forest, pasture, roads, nearest village),
+  what stands on it (beds in a house, a field's crop, a herd, a well's water, a building site and its workers, camps,
+  the merchant, wild herds and beasts), the dwarves there with their caste, work, hunger and thirst, and **why**
+  something is off (a full house, a dry well, an untended field, idle hands under the food levy, raiders nearby).
+  Arrows move it (`Shift`+arrows 5 cells, `Home` back to the village), `Tab` / `Shift+Tab` jump to the next dwarf,
+  building or creature, `Enter` opens the sheet of the dwarf under it, `f` follows that dwarf, and `1`-`6` tint the
+  map: 🌾 fertility and irrigation, 💧 distance from water, 🌲 forest, 🐑 pasture, ⚠️ danger, 🧭 a dwarf's way to work
+  and home (`0` clears). It also works on the Underrealm floor in view, and `Enter` in the Event Log puts the lens on
+  the event's place or dwarf.
 - ⚔️ `w`: Warrior League modal
 - 🧭 `g`: Explorers' Guild board (when the guild is on): mission cards with a trip bar for every party on the road; the arrow keys move over the cards, `Enter` opens the mission's profile (emblem, lore, timeline, party roster, reward and the route on a map or down the Underrealm shaft), ↑/↓ scroll it, ←/→ flip to the next mission, `Esc` goes back
 - 📡 `h`: Colony Report (telemetry); ←/→ pages, ↑/↓ scroll
@@ -273,7 +283,8 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `src/preferences.js`: the player's menu options (display and save settings only).
 - `src/i18n.js` and `locales/`: interface translations (one folder per language, English the source and fallback);
   `src/render/event_text.js` translates event texts on screen.
-- `src/render/`, `src/runtime/`, `src/telemetry/`: terminal views, controls and diagnostics.
+- `src/render/`, `src/runtime/`, `src/telemetry/`: terminal views, controls and diagnostics (the lens in
+  `src/render/lens*.js`).
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: tests, training recipe, scorecard, benchmarks, validation, map export and cleanup tools.
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.

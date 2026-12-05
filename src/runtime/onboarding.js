@@ -10,7 +10,7 @@ const TIPS = [
   { title: 'Colony Report', text: 'Press [h] for the Colony Report: how the colony is doing, and why.', keys: ['h', 'H'] },
   { title: 'Time', text: '[Space] pauses and resumes the game; [[] and []] change its speed.', keys: [' ', '[', ']', '{', '}'] },
   { title: 'Event Log', text: 'Press [e] for the Event Log: births, raids and legends as they happen.', keys: ['e', 'E'] },
-  { title: 'Dwarves', text: 'Press [i] to follow a dwarf; the arrows pick the next one.', keys: ['i', 'I'] },
+  { title: 'Lens and dwarves', text: 'Press [x] for the lens: move it over any tile to see what is there and why. [i] opens the dwarf sheets.', keys: ['x', 'X', 'i', 'I'] },
   { title: 'Legend', text: 'Press [l] for the legend: every map symbol and every key.', keys: ['l', 'L'] },
   { title: 'Saving', text: 'The colony saves itself as you play; [s] saves now and [Esc] returns to the menu. Good luck!', keys: ['s', 'S'] },
 ];
