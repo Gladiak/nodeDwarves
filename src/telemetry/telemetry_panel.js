@@ -23,6 +23,7 @@ const {
 } = require('./colony_report');
 const { buildDiagnosis } = require('./report_diagnosis');
 const { buildOverviewBody, STATUS_COLOR, STATUS_MARK } = require('./report_dashboard');
+const { translator } = require('../i18n');
 
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
 const DEFAULT_HISTORY = {
@@ -33,12 +34,7 @@ const DEFAULT_HISTORY = {
 const STATUS_BADGES = Object.fromEntries([STATUS_GOOD, STATUS_WATCH, STATUS_BAD, STATUS_INFO].map((status) => [status, {
   text: STATUS_MARK[status], colorKey: STATUS_COLOR[status], bullet: STATUS_MARK[status],
 }]));
-const VERDICTS = {
-  [STATUS_GOOD]: `${STATUS_MARK[STATUS_GOOD]} ALL WELL`,
-  [STATUS_WATCH]: `${STATUS_MARK[STATUS_WATCH]} SLIPPING`,
-  [STATUS_BAD]: `${STATUS_MARK[STATUS_BAD]} IN TROUBLE`,
-  [STATUS_INFO]: '· NO VERDICT',
-};
+const VERDICT_STATUSES = [STATUS_GOOD, STATUS_WATCH, STATUS_BAD, STATUS_INFO];
 const TITLE_COLOR_KEY = 'hud_header';
 const MUTED_COLOR_KEY = 'menu_muted';
 const HEADING_COLOR_KEY = 'menu_heading';
@@ -52,37 +48,24 @@ const MAX_VALUE_WIDTH = 42;
 const COLUMN_GAP = 2;
 const MIN_COLUMN_WIDTH = 52;
 const SCROLLBAR_WIDTH = 2;
+// Report pages in tab order; their tab names are the locale keys report.tabs.<id>.
 const TELEMETRY_PANEL_PAGES = [
-  { id: 'overview', title: 'Overview', tab: 'Overview', drawn: true },
-  {
-    id: 'economy',
-    title: 'Economy',
-    tab: 'Economy',
-    intro: 'Food and water against need, where they come from, materials, work and trade with neighbours.',
-  },
-  {
-    id: 'people',
-    title: 'People',
-    tab: 'People',
-    intro: 'Mood, births and deaths, housing, friendships and the political climate.',
-  },
-  {
-    id: 'frontier',
-    title: 'Frontier & Defense',
-    tab: 'Frontier',
-    intro: 'Threats to the colony and its long ventures: raids, nemeses, Underrealm, ruins and warriors.',
-  },
-  {
-    id: 'technical',
-    title: 'Technical',
-    tab: 'Technical',
-    intro: 'Internal signals for debugging and AI training. Not needed to follow the colony.',
-  },
+  { id: 'overview', drawn: true },
+  { id: 'economy' },
+  { id: 'people' },
+  { id: 'frontier' },
+  { id: 'technical' },
 ];
 const TECHNICAL_BLOCKS = [
-  { key: 'explainability', title: 'AI decisions', intro: 'Latest governor choices and their drivers.' },
-  { key: 'storyDirector', title: 'Story Director', intro: 'Narrative focus, sagas and selection counters.' },
+  { key: 'explainability', text: 'explainability' },
+  { key: 'storyDirector', text: 'story_director' },
 ];
+
+// The overall verdict with its mark ("▲ ALL WELL"), in the config's language.
+function verdictText(status, config) {
+  const known = VERDICT_STATUSES.includes(status) ? status : STATUS_INFO;
+  return `${STATUS_MARK[known]} ${translator(config)(`report.verdict.${known}`)}`;
+}
 
 // Return the number of telemetry panel pages.
 function getTelemetryPanelPageCount() {
@@ -189,23 +172,25 @@ function moveTelemetryPanelScroll(state, config, runtime, delta) {
 
 // Tab bar: every page by name, the open one on a selection bar like the start menu. Narrow panels drop
 // the title, then show only the open page between arrows.
-function buildTabLine(pageIndex, width) {
+function buildTabLine(pageIndex, width, config = null) {
+  const tr = translator(config);
+  const tab = (entry) => tr(`report.tabs.${entry.id}`);
   const build = (prefix) => {
     let text = prefix;
     const spans = prefix ? [{ start: 0, end: prefix.trimEnd().length, colorKey: TITLE_COLOR_KEY }] : [];
     TELEMETRY_PANEL_PAGES.forEach((entry, index) => {
       if (index > 0) text += ' ';
       const start = text.length;
-      text += ` ${entry.tab} `;
+      text += ` ${tab(entry)} `;
       spans.push({ start, end: text.length, colorKey: index === pageIndex ? TAB_COLOR_KEY : MUTED_COLOR_KEY });
     });
     return { text, spans };
   };
-  for (const prefix of ['COLONY REPORT   ', '']) {
+  for (const prefix of [`${tr('report.title')}   `, '']) {
     const line = build(prefix);
     if (line.text.length <= width) return line;
   }
-  const label = ` ${TELEMETRY_PANEL_PAGES[pageIndex].tab} `;
+  const label = ` ${tab(TELEMETRY_PANEL_PAGES[pageIndex])} `;
   const text = `< ${label} >  ${pageIndex + 1}/${TELEMETRY_PANEL_PAGES.length}`;
   return { text, spans: [{ start: 2, end: 2 + label.length, colorKey: TAB_COLOR_KEY }, { start: 2 + label.length, end: text.length, colorKey: MUTED_COLOR_KEY },
     { start: 0, end: 1, colorKey: MUTED_COLOR_KEY }] };
@@ -242,8 +227,8 @@ function buildTelemetryPanelLines(state, config, width, height, context) {
   });
   const badge = STATUS_BADGES[report.overall] || STATUS_BADGES[STATUS_INFO];
   const top = [];
-  top.push(buildTabLine(pageIndex, width));
-  const overallText = VERDICTS[report.overall] || VERDICTS[STATUS_INFO];
+  top.push(buildTabLine(pageIndex, width, config));
+  const overallText = verdictText(report.overall, config);
   const headerRoom = Math.max(0, width - overallText.length - 2);
   const options = Array.isArray(report.headerOptions) && report.headerOptions.length ? report.headerOptions : [report.header];
   const headerText = `${fitLine(options.find((option) => option.length <= headerRoom) || options[options.length - 1], headerRoom).trimEnd()}`;
@@ -267,7 +252,7 @@ function buildTelemetryPanelLines(state, config, width, height, context) {
     if (page.drawn) {
       return buildOverviewBody(report.facts, report.assessment, buildDiagnosis(report.facts, report.assessment), bodyWidth, available);
     }
-    const blocks = page.id === 'technical' ? [buildClockBlock(report.facts), ...buildTechnicalBlocks(getSections())] : report.blocks;
+    const blocks = page.id === 'technical' ? [buildClockBlock(report.facts, config), ...buildTechnicalBlocks(getSections(), config)] : report.blocks;
     return layoutBlocks(blocks, bodyWidth);
   };
   let body = layout(width);
@@ -299,29 +284,31 @@ function buildTelemetryPanelLines(state, config, width, height, context) {
 }
 
 // The colony clock behind the header's words: ticks, season length left, closed cycles and prestige points.
-function buildClockBlock(facts) {
+function buildClockBlock(facts, config = null) {
+  const tr = translator(config);
   const next = facts.nextRenown;
   const prestige = next
-    ? `${facts.prestige} (${facts.prestigeRank}; ${next.name} at ${next.min})`
-    : `${facts.prestige} (${facts.prestigeRank}, the highest rank)`;
+    ? tr('report.technical.prestige', { points: facts.prestige, rank: facts.prestigeRank, next: next.name, min: next.min })
+    : tr('report.technical.prestige_top', { points: facts.prestige, rank: facts.prestigeRank });
   return {
-    title: 'Colony clock',
+    title: tr('report.technical.clock'),
     plain: [
-      `Tick ${facts.tick} (a year is ${facts.yearTicks} ticks)`,
-      `${facts.seasonLabel}: ${facts.seasonTicksLeft} ticks left in the season`,
-      `${facts.age}: ${facts.cyclesCompleted} cycles completed`,
-      `Prestige ${prestige}`,
+      tr('report.technical.tick', { tick: facts.tick, year: facts.yearTicks }),
+      tr('report.technical.season_left', { season: facts.seasonLabel, ticks: facts.seasonTicksLeft }),
+      tr('report.technical.cycles', { age: facts.age, count: facts.cyclesCompleted }),
+      prestige,
     ],
   };
 }
 
 // Build Technical page blocks from the detailed telemetry sections.
-function buildTechnicalBlocks(sections) {
+function buildTechnicalBlocks(sections, config = null) {
+  const tr = translator(config);
   return TECHNICAL_BLOCKS
     .filter((spec) => sections && sections[spec.key])
     .map((spec) => ({
-      title: spec.title,
-      intro: spec.intro,
+      title: tr(`report.technical.${spec.text}.title`),
+      intro: tr(`report.technical.${spec.text}.intro`),
       plain: (sections[spec.key].rows || []).map((row) => String(row || '').replace(ANSI_PATTERN, '')),
     }));
 }

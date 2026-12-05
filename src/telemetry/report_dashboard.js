@@ -6,6 +6,7 @@
 // Read-only: lines are { text, spans } inside the panel content width.
 
 const { fitLine } = require('../render/format');
+const { translator, maybeT } = require('../i18n');
 
 // One mark set for every status in the report and the map inset, readable without colour: ▲ green = going
 // well, ▼ amber = slipping, ! red = act now, · = information only. The shape alone tells the three apart
@@ -66,10 +67,11 @@ function ceilingStatus(value, watch, bad) {
 }
 
 // A span of months in words ("4.2 mo", "3 yr").
-function shortMonths(value) {
+function shortMonths(value, config = null) {
   if (value === null || value === undefined || !Number.isFinite(value)) return '--';
-  if (value >= 24) return `${Math.round(value / 12)} yr`;
-  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} mo`;
+  const tr = translator(config);
+  if (value >= 24) return tr('report.span.short_years', { count: Math.round(value / 12) });
+  return tr('report.span.short_months', { count: value >= 10 ? Math.round(value) : value.toFixed(1) });
 }
 
 // Whole percentage, or -- when unknown.
@@ -88,10 +90,10 @@ function series(history, key, current) {
 }
 
 // Years covered by the history window ("5 yr"), or '' when under a year.
-function spanLabel(history, tick, yearTicks) {
+function spanLabel(history, tick, yearTicks, config = null) {
   const first = Array.isArray(history) && history[0] ? Number(history[0].tick || 0) : tick;
   const years = Math.floor((tick - first) / Math.max(1, yearTicks));
-  return years >= 1 ? `${years} yr` : '';
+  return years >= 1 ? translator(config)('report.tiles.span', { count: years }) : '';
 }
 
 // Sparkline segments: one block per sample, scaled to [min, max], coloured per point by statusOf.
@@ -146,33 +148,40 @@ function sparkRow(spark, label, width) {
   return [...segments, { text: `${' '.repeat(pad)}${label}`, colorKey: MUTED_KEY }];
 }
 
+// A schism phase in words ("fracture"); unknown phases pass through.
+function schismPhase(phase, config) {
+  return maybeT(config, `report.schism_phases.${phase}`) || phase;
+}
+
 // The Overview tiles from the report facts, in priority order.
 function buildTiles(facts, assessment) {
+  const tr = translator(facts.configForText);
+  const muted = (key, before = '', after = '', params = null) => ({ text: `${before}${tr(`report.tiles.${key}`, params)}${after}`, colorKey: MUTED_KEY });
   const v = facts.vitals;
   const t = facts.thresholds;
   const history = facts.history || [];
   const tick = facts.tick;
   const yearTicks = facts.yearTicks;
-  const span = spanLabel(history, tick, yearTicks);
-  const row = (label) => [...assessment.vitals, ...assessment.extras].find((entry) => entry && entry.label === label);
+  const span = spanLabel(history, tick, yearTicks, facts.configForText);
+  const row = (id) => [...assessment.vitals, ...assessment.extras].find((entry) => entry && entry.id === id);
   const needStatus = (value) => floorStatus(value, t.sufficiency_watch, t.sufficiency_bad);
   const tiles = [];
 
   for (const resource of ['food', 'water']) {
     const values = series(history, `${resource}Need`, v[resource]);
-    const assessed = row(resource === 'food' ? 'Food' : 'Water');
+    const assessed = row(resource === 'food' ? 'food' : 'water');
     const stored = v[`${resource}Months`];
     tiles.push({
-      title: resource === 'food' ? 'FOOD' : 'WATER',
+      title: tr(resource === 'food' ? 'report.tiles.food' : 'report.tiles.water'),
       status: assessed ? assessed.status : 'info',
       rows: [
         v[resource] === null
-          ? [{ text: '--', colorKey: MUTED_KEY }, { text: ' of need, first year', colorKey: MUTED_KEY }]
-          : [{ text: percent(v[resource]), colorKey: STATUS_COLOR[needStatus(v[resource])] }, { text: ' of need', colorKey: MUTED_KEY },
+          ? [{ text: '--', colorKey: MUTED_KEY }, muted('first_year', ' ')]
+          : [{ text: percent(v[resource]), colorKey: STATUS_COLOR[needStatus(v[resource])] }, muted('of_need', ' '),
             trendArrow(values, history, tick, yearTicks, true, 0.05, needStatus(v[resource]))],
         (width) => sparkRow((room) => sparkline(values, room, needScale(values), needStatus), span, width),
-        [{ text: 'store ', colorKey: MUTED_KEY },
-          { text: shortMonths(stored), colorKey: STATUS_COLOR[floorStatus(stored, t.store_watch_months, t.store_bad_months)] }],
+        [muted('store', '', ' '),
+          { text: shortMonths(stored, facts.configForText), colorKey: STATUS_COLOR[floorStatus(stored, t.store_watch_months, t.store_bad_months)] }],
       ],
     });
   }
@@ -181,15 +190,15 @@ function buildTiles(facts, assessment) {
   const trend = facts.populationTrend;
   const change = trend && trend.known ? Math.round(trend.delta) : null;
   tiles.push({
-    title: 'PEOPLE',
-    status: worst(row('Population') && row('Population').status, row('Housing') && row('Housing').status),
+    title: tr('report.tiles.people'),
+    status: worst(row('population') && row('population').status, row('housing') && row('housing').status),
     rows: [
-      [{ text: String(facts.population), colorKey: VALUE_KEY }, { text: ' dwarves', colorKey: MUTED_KEY },
-        change === null ? null : { text: `  ${change > 0 ? '+' : ''}${change}/yr`, colorKey: change < 0 ? STATUS_COLOR.watch : STATUS_COLOR.good }],
+      [{ text: String(facts.population), colorKey: VALUE_KEY }, muted('dwarves', ' '),
+        change === null ? null : { text: `  ${tr('report.tiles.per_year', { change: `${change > 0 ? '+' : ''}${change}` })}`, colorKey: change < 0 ? STATUS_COLOR.watch : STATUS_COLOR.good }],
       (width) => sparkRow((room) => sparkline(populationValues, room, null, null, 'menu_bar_water'), span, width),
-      [{ text: `${facts.stages.adult}`, colorKey: VALUE_KEY }, { text: ' adult ', colorKey: MUTED_KEY },
-        { text: `${facts.stages.child}`, colorKey: VALUE_KEY }, { text: ' kid ', colorKey: MUTED_KEY },
-        { text: `${facts.stages.elder}`, colorKey: VALUE_KEY }, { text: ' old', colorKey: MUTED_KEY }],
+      [{ text: `${facts.stages.adult}`, colorKey: VALUE_KEY }, muted('adult', ' ', ' '),
+        { text: `${facts.stages.child}`, colorKey: VALUE_KEY }, muted('kid', ' ', ' '),
+        { text: `${facts.stages.elder}`, colorKey: VALUE_KEY }, muted('old', ' ')],
     ],
   });
 
@@ -198,62 +207,63 @@ function buildTiles(facts, assessment) {
   const distress = series(history, 'hungryShare', v.hungry / population)
     .map((value, index) => (value === null ? null : value + (sickShares[index] || 0)));
   const distressStatus = (value) => ceilingStatus(value, t.hungry_watch_share, t.hungry_bad_share);
-  const health = row('Health');
+  const health = row('health');
   tiles.push({
-    title: 'HEALTH',
+    title: tr('report.tiles.health'),
     status: worst(health && health.status, v.avoidableDeaths > 0 ? 'watch' : 'good'),
     rows: [
       [{ text: String(v.hungry), colorKey: STATUS_COLOR[ceilingStatus(v.hungry / population, t.hungry_watch_share, t.hungry_bad_share)] },
-        { text: ' hungry  ', colorKey: MUTED_KEY },
+        muted('hungry', ' ', '  '),
         { text: String(v.sick), colorKey: STATUS_COLOR[ceilingStatus(v.sick / population, t.sick_watch_share, t.sick_bad_share)] },
-        { text: ' sick', colorKey: MUTED_KEY }],
+        muted('sick', ' ')],
       (width) => sparkRow((room) => sparkline(distress, room, { min: 0, max: Math.max(t.hungry_bad_share, ...distress.filter((x) => x !== null)) }, distressStatus), span, width),
-      [{ text: 'lost ', colorKey: MUTED_KEY }, { text: String(v.avoidableDeaths), colorKey: v.avoidableDeaths > 0 ? STATUS_COLOR.watch : VALUE_KEY },
-        { text: '  born ', colorKey: MUTED_KEY }, { text: String(v.births), colorKey: VALUE_KEY }],
+      [muted('lost', '', ' '), { text: String(v.avoidableDeaths), colorKey: v.avoidableDeaths > 0 ? STATUS_COLOR.watch : VALUE_KEY },
+        muted('born', '  ', ' '), { text: String(v.births), colorKey: VALUE_KEY }],
     ],
   });
 
-  const safety = row('Safety');
+  const safety = row('safety');
   const epic = facts.epic || {};
   const epicStats = epic.stats || {};
   const raidStats = (facts.raid && facts.raid.stats) || {};
   const nemeses = Math.max(0, Number(epic.activeNemeses || 0));
   tiles.push({
-    title: 'THREATS',
+    title: tr('report.tiles.threats'),
     status: worst(safety && safety.status, nemeses > 0 ? 'watch' : 'good'),
     rows: [
-      [{ text: safety ? safety.value : 'no attack under way', colorKey: STATUS_COLOR[safety ? safety.status : 'good'] }],
-      [{ text: 'nemeses ', colorKey: MUTED_KEY }, { text: String(nemeses), colorKey: nemeses > 0 ? STATUS_COLOR.watch : VALUE_KEY },
-        { text: '  sieges ', colorKey: MUTED_KEY },
+      [{ text: safety ? safety.value : tr('report.safety.calm'), colorKey: STATUS_COLOR[safety ? safety.status : 'good'] }],
+      [muted('nemeses', '', ' '), { text: String(nemeses), colorKey: nemeses > 0 ? STATUS_COLOR.watch : VALUE_KEY },
+        muted('sieges', '  ', ' '),
         { text: `${Number(epicStats.colonyVictories || 0)}/${Number(epicStats.siegesCompleted || 0)}`, colorKey: VALUE_KEY },
-        { text: ' held', colorKey: MUTED_KEY }],
-      [{ text: 'raids ', colorKey: MUTED_KEY }, { text: String(Number(raidStats.count || 0)), colorKey: VALUE_KEY },
-        { text: '  raid deaths ', colorKey: MUTED_KEY }, { text: String(Number(raidStats.deaths || 0)), colorKey: VALUE_KEY }],
+        muted('held', ' ')],
+      [muted('raids', '', ' '), { text: String(Number(raidStats.count || 0)), colorKey: VALUE_KEY },
+        muted('raid_deaths', '  ', ' '), { text: String(Number(raidStats.deaths || 0)), colorKey: VALUE_KEY }],
     ],
   });
 
   const schism = facts.schism && facts.schism.enabled !== false ? facts.schism : null;
-  const schismRow = row('Schism');
-  const relations = row('Relations');
+  const schismRow = row('schism');
+  const relations = row('relations');
   const morale = assessment.morale;
   const pressure = schism ? Math.max(0, Math.min(1, Number(schism.pressure || 0))) : 0;
   tiles.push({
-    title: 'SOCIETY',
+    title: tr('report.tiles.society'),
     status: worst(schismRow && schismRow.status, relations && relations.status, morale && morale.status === 'bad' ? 'watch' : morale && morale.status),
     rows: [
       schism
-        ? [{ text: 'schism ', colorKey: MUTED_KEY }, { text: String(schism.phase || 'concord'), colorKey: STATUS_COLOR[schismRow ? schismRow.status : 'good'] }]
-        : [{ text: 'no schism', colorKey: MUTED_KEY }],
+        ? [muted('schism', '', ' '), { text: schismPhase(String(schism.phase || 'concord'), facts.configForText), colorKey: STATUS_COLOR[schismRow ? schismRow.status : 'good'] }]
+        : [muted('no_schism')],
       (width) => {
         const label = ` ${percent(pressure)}`;
-        const cells = Math.max(1, width - 'pressure '.length - label.length);
+        const head = muted('pressure', '', ' ');
+        const cells = Math.max(1, width - head.text.length - label.length);
         const filled = Math.round(pressure * cells);
         const key = STATUS_COLOR[schismRow ? schismRow.status : 'good'];
-        return [{ text: 'pressure ', colorKey: MUTED_KEY }, { text: '█'.repeat(filled), colorKey: key },
+        return [head, { text: '█'.repeat(filled), colorKey: key },
           { text: '░'.repeat(cells - filled), colorKey: BORDER_KEY }, { text: label, colorKey: MUTED_KEY }];
       },
-      [{ text: 'morale ', colorKey: MUTED_KEY }, { text: percent(facts.morale), colorKey: STATUS_COLOR[morale ? morale.status : 'info'] },
-        facts.social && facts.social.enabled ? { text: '  feud ', colorKey: MUTED_KEY } : null,
+      [muted('morale', '', ' '), { text: percent(facts.morale), colorKey: STATUS_COLOR[morale ? morale.status : 'info'] },
+        facts.social && facts.social.enabled ? muted('feud', '  ', ' ') : null,
         facts.social && facts.social.enabled ? { text: percent(facts.social.conflictPressure), colorKey: STATUS_COLOR[relations ? relations.status : 'info'] } : null],
     ],
   });
@@ -263,52 +273,52 @@ function buildTiles(facts, assessment) {
   const omen = climate && Number.isFinite(Number(climate.omen)) ? Number(climate.omen) : null;
   const climateStatus = (value) => (value === null ? 'info' : value >= 0.9 ? 'good' : value >= 0.75 ? 'watch' : 'bad');
   tiles.push({
-    title: 'YEAR',
+    title: tr('report.tiles.year'),
     status: climateStatus(index),
     rows: [
-      [{ text: `Year ${facts.year}`, colorKey: VALUE_KEY }, { text: ` · ${facts.seasonLabel || facts.season}`, colorKey: MUTED_KEY }],
-      index === null ? [{ text: 'steady climate', colorKey: MUTED_KEY }]
-        : [{ text: 'climate ', colorKey: MUTED_KEY }, { text: `x${index.toFixed(2)}`, colorKey: STATUS_COLOR[climateStatus(index)] },
-          climate.current.drought ? { text: ' drought', colorKey: STATUS_COLOR.bad } : null],
-      omen === null ? [{ text: `prestige ${facts.prestige}`, colorKey: MUTED_KEY }]
-        : [{ text: 'omen ', colorKey: MUTED_KEY }, { text: `x${omen.toFixed(2)}`, colorKey: STATUS_COLOR[climateStatus(omen)] },
-          { text: ' next year', colorKey: MUTED_KEY }],
+      [{ text: tr('report.tiles.year_value', { year: facts.year }), colorKey: VALUE_KEY }, { text: ` · ${facts.seasonLabel || facts.season}`, colorKey: MUTED_KEY }],
+      index === null ? [muted('steady_climate')]
+        : [muted('climate', '', ' '), { text: `x${index.toFixed(2)}`, colorKey: STATUS_COLOR[climateStatus(index)] },
+          climate.current.drought ? { text: ` ${tr('report.tiles.drought')}`, colorKey: STATUS_COLOR.bad } : null],
+      omen === null ? [muted('prestige', '', ` ${facts.prestige}`)]
+        : [muted('omen', '', ' '), { text: `x${omen.toFixed(2)}`, colorKey: STATUS_COLOR[climateStatus(omen)] },
+          muted('next_year', ' ')],
     ],
   });
 
   const w = facts.workforce;
   const busy = w.working + w.underrealm + w.expedition + (w.guild || 0);
   const mix = facts.jobMix || {};
-  const workforce = row('Workforce');
+  const workforce = row('workforce');
   const castes = facts.castes && facts.castes.counts ? facts.castes.counts : null;
   tiles.push({
-    title: 'WORK',
+    title: tr('report.tiles.work'),
     status: workforce ? workforce.status : 'info',
     rows: [
-      [{ text: `${busy}`, colorKey: VALUE_KEY }, { text: ` of ${w.adults} adults busy`, colorKey: MUTED_KEY }],
-      [{ text: 'gather ', colorKey: MUTED_KEY }, { text: String(mix.gather || 0), colorKey: VALUE_KEY },
-        { text: '  build ', colorKey: MUTED_KEY }, { text: String(mix.build || 0), colorKey: VALUE_KEY },
-        { text: '  other ', colorKey: MUTED_KEY }, { text: String((mix.mine || 0) + (mix.craft || 0) + (mix.other || 0)), colorKey: VALUE_KEY }],
+      [{ text: `${busy}`, colorKey: VALUE_KEY }, muted('busy', ' ', '', { adults: w.adults })],
+      [muted('gather', '', ' '), { text: String(mix.gather || 0), colorKey: VALUE_KEY },
+        muted('build', '  ', ' '), { text: String(mix.build || 0), colorKey: VALUE_KEY },
+        muted('other', '  ', ' '), { text: String((mix.mine || 0) + (mix.craft || 0) + (mix.other || 0)), colorKey: VALUE_KEY }],
       castes
-        ? [{ text: 'providers ', colorKey: MUTED_KEY }, { text: String(castes.providers), colorKey: VALUE_KEY },
-          { text: '  builders ', colorKey: MUTED_KEY }, { text: String(castes.builders), colorKey: VALUE_KEY }]
-        : [{ text: `${w.idle} idle`, colorKey: MUTED_KEY }],
+        ? [muted('providers', '', ' '), { text: String(castes.providers), colorKey: VALUE_KEY },
+          muted('builders', '  ', ' '), { text: String(castes.builders), colorKey: VALUE_KEY }]
+        : [muted('idle', '', '', { count: w.idle })],
     ],
   });
 
   const u = facts.underrealm;
   tiles.push({
-    title: 'FRONTIER',
+    title: tr('report.tiles.frontier'),
     status: 'info',
     rows: [
-      !u.enabled ? [{ text: 'no Underrealm', colorKey: MUTED_KEY }]
-        : u.gateFound ? [{ text: 'depth ', colorKey: MUTED_KEY }, { text: `${u.unlocked}/${u.maxDepth}`, colorKey: VALUE_KEY }, { text: ' open', colorKey: MUTED_KEY }]
-          : [{ text: 'gate at ', colorKey: MUTED_KEY }, { text: String(u.gatePopulation), colorKey: VALUE_KEY }, { text: ' dwarves', colorKey: MUTED_KEY }],
-      [facts.temple ? { text: 'temple ', colorKey: MUTED_KEY } : null,
+      !u.enabled ? [muted('no_underrealm')]
+        : u.gateFound ? [muted('depth', '', ' '), { text: `${u.unlocked}/${u.maxDepth}`, colorKey: VALUE_KEY }, muted('open', ' ')]
+          : [muted('gate_at', '', ' '), { text: String(u.gatePopulation), colorKey: VALUE_KEY }, muted('dwarves', ' ')],
+      [facts.temple ? muted('temple', '', ' ') : null,
         facts.temple ? { text: `${facts.temple.stage}/${facts.temple.maxStage}`, colorKey: VALUE_KEY } : null,
-        facts.ruins ? { text: `${facts.temple ? '  ' : ''}ruins `, colorKey: MUTED_KEY } : null,
+        facts.ruins ? muted('ruins', facts.temple ? '  ' : '', ' ') : null,
         facts.ruins ? { text: `${facts.ruins.cleared}/${facts.ruins.rooms}`, colorKey: VALUE_KEY } : null],
-      [{ text: 'prestige ', colorKey: MUTED_KEY }, { text: String(facts.prestige), colorKey: VALUE_KEY },
+      [muted('prestige', '', ' '), { text: String(facts.prestige), colorKey: VALUE_KEY },
         { text: ` ${facts.prestigeRank}`, colorKey: MUTED_KEY }],
     ],
   });
@@ -377,7 +387,7 @@ function columnItem(item, width, markChar, mode) {
 }
 
 // A titled column section; `limit` cuts the items, the rest counted in a muted "+N more" line.
-function columnSection(title, items, width, markChar, mode, limit, empty) {
+function columnSection(title, items, width, markChar, mode, limit, empty, config = null) {
   const lines = [heading(title, width)];
   if (items.length === 0) {
     lines.push(segLine([{ text: `  ${empty}`, colorKey: MUTED_KEY }], width));
@@ -385,7 +395,9 @@ function columnSection(title, items, width, markChar, mode, limit, empty) {
   }
   const shown = items.slice(0, limit);
   for (const item of shown) lines.push(...columnItem(item, width, markChar, mode));
-  if (items.length > shown.length) lines.push(segLine([{ text: `    +${items.length - shown.length} more`, colorKey: MUTED_KEY }], width));
+  if (items.length > shown.length) {
+    lines.push(segLine([{ text: `    ${translator(config)('report.diagnosis.more', { count: items.length - shown.length })}`, colorKey: MUTED_KEY }], width));
+  }
   return lines;
 }
 
@@ -402,8 +414,8 @@ function stack(sections, width) {
 // Lay out one column of sections in `room` lines: full evidence first, then inline evidence, then fewer
 // items, cutting the lowest-priority section first (spec.priority, higher kept longer), so every section
 // keeps its heading and its worst items.
-function fitColumn(specs, width, room) {
-  const render = (mode, limits) => stack(specs.map((spec, index) => columnSection(spec.title, spec.items, width, spec.mark, mode, limits[index], spec.empty)), width);
+function fitColumn(specs, width, room, config = null) {
+  const render = (mode, limits) => stack(specs.map((spec, index) => columnSection(spec.title, spec.items, width, spec.mark, mode, limits[index], spec.empty, config)), width);
   for (const mode of ['full', 'compact']) {
     const lines = render(mode, specs.map(() => Infinity));
     if (lines.length <= room) return lines;
@@ -438,17 +450,18 @@ function joinColumns(left, right, leftWidth, width) {
 
 // The diagnosis under the tiles: what pulls the colony down, what holds it up and next year, in two
 // columns on wide panels and stacked on narrow ones, fitted to `room` lines.
-function buildDiagnosisArea(diagnosis, width, room) {
-  const down = { title: 'WHAT PULLS IT DOWN', items: diagnosis.down, mark: null, empty: 'nothing right now', priority: 2 };
-  const up = { title: 'WHAT HOLDS IT UP', items: diagnosis.up, mark: '▲', empty: 'nothing yet', priority: 0 };
-  const next = { title: 'NEXT YEAR', items: diagnosis.prognosis, mark: '→', empty: 'known after the first year', priority: 1 };
+function buildDiagnosisArea(diagnosis, width, room, config = null) {
+  const tr = translator(config);
+  const down = { title: tr('report.diagnosis.down'), items: diagnosis.down, mark: null, empty: tr('report.diagnosis.down_empty'), priority: 2 };
+  const up = { title: tr('report.diagnosis.up'), items: diagnosis.up, mark: '▲', empty: tr('report.diagnosis.up_empty'), priority: 0 };
+  const next = { title: tr('report.diagnosis.next'), items: diagnosis.prognosis, mark: '→', empty: tr('report.diagnosis.next_empty'), priority: 1 };
   if (room <= 0) return [];
   if (width >= 84) {
     const leftWidth = Math.floor((width - 3) / 2);
     const rightWidth = width - leftWidth - 3;
-    return joinColumns(fitColumn([down], leftWidth, room), fitColumn([up, next], rightWidth, room), leftWidth, width);
+    return joinColumns(fitColumn([down], leftWidth, room, config), fitColumn([up, next], rightWidth, room, config), leftWidth, width);
   }
-  return fitColumn([down, up, next], width, room);
+  return fitColumn([down, up, next], width, room, config);
 }
 
 // Overview page body: the status tiles in as many rows as fit, then the diagnosis in the space left.
@@ -469,7 +482,7 @@ function buildOverviewBody(facts, assessment, diagnosis, width, height) {
     if (gap && row < tileRows - 1) lines.push(segLine([], width));
   }
   if (lines.length > 0 && lines.length + 1 < height) lines.push(segLine([], width));
-  return [...lines, ...buildDiagnosisArea(diagnosis, width, Math.max(0, height - lines.length))];
+  return [...lines, ...buildDiagnosisArea(diagnosis, width, Math.max(0, height - lines.length), facts.configForText)];
 }
 
 module.exports = { buildOverviewBody, sparkline, STATUS_COLOR, STATUS_MARK };

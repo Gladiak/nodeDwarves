@@ -5,7 +5,8 @@ const { dimCell } = require('./colors');
 const { getShadowDim } = require('./panel_frame');
 const { resolveReportThresholds } = require('../telemetry/colony_report');
 const { collectVitals } = require('../telemetry/vitals');
-const { ageName, ageShort, seasonLabel } = require('../telemetry/calendar');
+const { ageName, ageShort, seasonLabel, seasonName } = require('../telemetry/calendar');
+const { translator, slugKey } = require('../i18n');
 const { STATUS_COLOR, STATUS_MARK } = require('../telemetry/report_dashboard');
 
 const DEFAULT_FOCUS = {
@@ -181,11 +182,12 @@ function resolveInsetAlertState(state, facts) {
 
 // Status row: a coloured mark (the Colony Report's set) and a short sentence ("All is well", "Danger: hunger, sickness"); as many
 // reasons as fit the width, then the rest counted ("+2") when the count still fits.
-function describeInsetStatus(alertState, width = Infinity) {
-  if (!alertState || alertState.level === 'stable') return { marker: STATUS_MARK.good, text: 'All is well', colorKey: STATUS_COLOR.good };
+function describeInsetStatus(alertState, width = Infinity, tr = translator(null)) {
+  if (!alertState || alertState.level === 'stable') return { marker: STATUS_MARK.good, text: tr('hud.inset.all_well'), colorKey: STATUS_COLOR.good };
   const critical = alertState.level === 'critical';
-  const prefix = critical ? 'Danger: ' : 'Watch: ';
-  const reasons = Array.isArray(alertState.reasons) && alertState.reasons.length > 0 ? alertState.reasons : ['trouble'];
+  const prefix = `${tr(critical ? 'hud.inset.danger' : 'hud.inset.watch')} `;
+  const reasons = (Array.isArray(alertState.reasons) && alertState.reasons.length > 0 ? alertState.reasons : ['trouble'])
+    .map((reason) => tr(`hud.inset.troubles.${slugKey(reason)}`, null, reason));
   const room = width - 2 - prefix.length;
   let text = reasons[0];
   let shown = 1;
@@ -224,19 +226,22 @@ function collectInsetFacts(state, config, themeState, options) {
   const underrealmEnabled = Boolean(underrealm && underrealm.enabled !== false);
   const activeDepth = Math.max(0, Number(underrealm && underrealm.activeDepth || 0));
   const weatherType = resolveInsetWeatherType(state, config);
+  const tr = translator(config);
   const facts = {
+    config,
+    tr,
     tick: Math.max(0, Number(state && state.tick || 0)),
-    season: capitalize(state && state.season && state.season.name ? state.season.name : seasonOrder[seasonGlobal % seasonOrder.length]),
+    season: capitalize(seasonName(state && state.season && state.season.name ? state.season.name : seasonOrder[seasonGlobal % seasonOrder.length], config)),
     year: Math.floor(seasonGlobal / Math.max(1, seasonOrder.length)) + 1,
     cycle: Math.max(0, Number(state && state.cycleStats && state.cycleStats.count || 0)),
-    seasonLabel: state && state.season && state.season.name ? seasonLabel(state.season) : '',
+    seasonLabel: state && state.season && state.season.name ? seasonLabel(state.season, config) : '',
     population: dwarves.length,
     ages,
     vitals: collectVitals(state, config),
     reportThresholds: resolveReportThresholds(config, themeState && themeState.alerts),
     weatherToken: resolveInsetWeatherToken(weatherType),
     weatherColorKey: resolveInsetWeatherColorKey(weatherType),
-    view: activeDepth > 0 ? `Depth ${activeDepth}` : 'Surface',
+    view: activeDepth > 0 ? tr('hud.inset.depth', { depth: activeDepth }) : tr('hud.inset.surface'),
     deep: underrealmEnabled ? `${Math.max(0, Number(underrealm.maxUnlockedDepth || 0))}/${Math.max(0, Number(underrealm.maxDepth || 0))}` : null,
     timeToken: resolveTimeControlsToken(options.timeControls),
     timeControls: options.timeControls || null,
@@ -289,14 +294,16 @@ function insetCounterRow(variants, width) {
 function buildSupplyRow(facts, width) {
   const { vitals, reportThresholds: report } = facts;
   const percent = (value) => (value === null ? '--' : `${Math.round(value * 100)}%`);
-  const months = vitals.foodMonths === null ? '--' : `${vitals.foodMonths >= 10 ? Math.round(vitals.foodMonths) : vitals.foodMonths.toFixed(1)}mo`;
+  const months = vitals.foodMonths === null ? '--' : facts.tr('hud.inset.months', {
+    value: vitals.foodMonths >= 10 ? Math.round(vitals.foodMonths) : vitals.foodMonths.toFixed(1) });
   const food = { value: percent(vitals.food), colorKey: floorColorKey(vitals.food, report.sufficiency_watch, report.sufficiency_bad) };
   const water = { value: percent(vitals.water), colorKey: floorColorKey(vitals.water, report.sufficiency_watch, report.sufficiency_bad) };
   const store = { value: months, colorKey: floorColorKey(vitals.foodMonths, report.store_watch_months, report.store_bad_months) };
+  const label = (key) => facts.tr(`hud.inset.${key}`);
   return insetCounterRow([
-    [{ label: 'Food ', ...food }, { label: '  Water ', ...water }, { label: '  Store ', ...store }],
-    [{ label: 'Food ', ...food }, { label: ' Water ', ...water }, { label: ' Store ', ...store }],
-    [{ label: 'F ', ...food }, { label: ' W ', ...water }, { label: ' S ', ...store }],
+    [{ label: `${label('food')} `, ...food }, { label: `  ${label('water')} `, ...water }, { label: `  ${label('store')} `, ...store }],
+    [{ label: `${label('food')} `, ...food }, { label: ` ${label('water')} `, ...water }, { label: ` ${label('store')} `, ...store }],
+    [{ label: `${label('food_short')} `, ...food }, { label: ` ${label('water_short')} `, ...water }, { label: ` ${label('store_short')} `, ...store }],
   ], width);
 }
 
@@ -306,10 +313,11 @@ function buildPeopleRow(facts, width) {
   const hungry = { value: String(vitals.hungry), colorKey: shareColorKey(vitals.hungry, population, counters.hungry_watch_share, counters.hungry_bad_share) };
   const sick = { value: String(vitals.sick), colorKey: shareColorKey(vitals.sick, population, counters.sick_watch_share, counters.sick_bad_share) };
   const deaths = { value: String(vitals.avoidableDeaths), colorKey: 'menu_value' };
+  const label = (key) => facts.tr(`hud.inset.${key}`);
   return insetCounterRow([
-    [{ label: 'Hungry ', ...hungry }, { label: '  Sick ', ...sick }, { label: '  Avoidable deaths ', ...deaths }],
-    [{ label: 'Hungry ', ...hungry }, { label: ' Sick ', ...sick }, { label: ' Avoidable deaths ', ...deaths }],
-    [{ label: 'Hungry ', ...hungry }, { label: ' Sick ', ...sick }, { label: ' Lost ', ...deaths }],
+    [{ label: `${label('hungry')} `, ...hungry }, { label: `  ${label('sick')} `, ...sick }, { label: `  ${label('avoidable_deaths')} `, ...deaths }],
+    [{ label: `${label('hungry')} `, ...hungry }, { label: ` ${label('sick')} `, ...sick }, { label: ` ${label('avoidable_deaths')} `, ...deaths }],
+    [{ label: `${label('hungry')} `, ...hungry }, { label: ` ${label('sick')} `, ...sick }, { label: ` ${label('lost')} `, ...deaths }],
   ], width);
 }
 
@@ -318,25 +326,32 @@ function buildInsetRows(facts, width, focusCritical) {
   const alertState = facts.alertState;
   const timeKey = facts.timeControls && facts.timeControls.autoProtection
     || facts.timeToken === 'PAUSE' || facts.timeToken === 'HOLD' ? 'alert_warning' : 'menu_value';
-  const time = facts.timeToken ? `▶ ${facts.timeToken}` : '';
+  const tr = facts.tr || translator(null);
+  const token = facts.timeToken && /^(STEP|PAUSE|HOLD)$/.test(facts.timeToken) ? tr(`hud.inset.time.${facts.timeToken.toLowerCase()}`)
+    : facts.timeToken && facts.timeToken.startsWith('AUTO:') ? `${tr('hud.inset.time.auto')}:${facts.timeToken.slice(5)}` : facts.timeToken;
+  const time = token ? `▶ ${token}` : '';
+  const year = tr('hud.inset.year', { year: facts.year });
+  const yearShort = tr('hud.inset.year_short', { year: facts.year });
   const dateOptions = [
-    `${facts.seasonLabel || facts.season} · Year ${facts.year} · ${ageName(facts.cycle)}`,
-    `${facts.seasonLabel || facts.season} · Y${facts.year} · ${ageShort(facts.cycle)}`,
-    `${facts.season} · Y${facts.year} · ${ageShort(facts.cycle)}`,
-    `${facts.season} Y${facts.year}`,
+    `${facts.seasonLabel || facts.season} · ${year} · ${ageName(facts.cycle, facts.config)}`,
+    `${facts.seasonLabel || facts.season} · ${yearShort} · ${ageShort(facts.cycle, facts.config)}`,
+    `${facts.season} · ${yearShort} · ${ageShort(facts.cycle, facts.config)}`,
+    `${facts.season} ${yearShort}`,
   ];
   const date = dateOptions.find((option) => option.length + time.length + 2 <= width) || dateOptions[dateOptions.length - 1];
   const dateGap = Math.max(1, width - date.length - time.length);
   const { adults, children, elders } = facts.ages;
-  const ageOptions = [`  (${adults} adult ${children} kid ${elders} old)`, `  (${adults}/${children}/${elders})`, ''];
-  const head = `Dwarves ${facts.population}`;
+  const ageOptions = [`  (${tr('hud.inset.ages', { adults, children, elders })})`, `  (${adults}/${children}/${elders})`, ''];
+  const head = `${tr('hud.inset.dwarves')} ${facts.population}`;
   const ages = ageOptions.find((option) => head.length + option.length <= width);
-  const weather = [facts.weatherToken === 'Clear' ? 'Clear sky' : facts.weatherToken, facts.view, facts.deep ? `Deep ${facts.deep}` : null]
+  const weatherLabel = tr(`hud.inset.weather.${slugKey(facts.weatherToken === 'Clear' ? 'Clear sky' : facts.weatherToken)}`, null,
+    facts.weatherToken === 'Clear' ? 'Clear sky' : facts.weatherToken);
+  const weather = [weatherLabel, facts.view, facts.deep ? tr('hud.inset.deep', { deep: facts.deep }) : null]
     .filter(Boolean);
-  const status = describeInsetStatus(alertState, width);
+  const status = describeInsetStatus(alertState, width, tr);
   const rows = [
     { priority: 0, line: insetRow([{ text: date, colorKey: 'menu_heading' }, { text: ' '.repeat(dateGap) }, { text: time, colorKey: timeKey }], width) },
-    { priority: 2, line: insetRow([{ text: 'Dwarves ', colorKey: 'menu_muted' }, { text: String(facts.population), colorKey: 'menu_value' },
+    { priority: 2, line: insetRow([{ text: `${tr('hud.inset.dwarves')} `, colorKey: 'menu_muted' }, { text: String(facts.population), colorKey: 'menu_value' },
       { text: ages, colorKey: 'menu_muted' }], width) },
     { priority: 3, line: buildSupplyRow(facts, width) },
     { priority: 4, line: buildPeopleRow(facts, width) },

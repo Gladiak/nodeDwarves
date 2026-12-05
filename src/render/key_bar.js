@@ -5,6 +5,8 @@
 // first and fitted to the width, with a PAUSED badge on the right while the game stands still. It lives in
 // the frame's own border row, so the map keeps every cell. Read-only: no RNG, no state writes.
 
+const { t } = require('../i18n');
+
 const SEPARATOR = '  ';
 
 // Whether a UI overlay is open.
@@ -18,35 +20,40 @@ function getKeyBarSettings(config) {
   return { enabled: raw.enabled !== false };
 }
 
-// The keys that matter now, most useful first: [key, label] pairs.
+// The keys that matter now, most useful first: [key, label] pairs, labels in `options.config`'s language.
 function resolveKeyBarKeys(state, options = {}) {
+  return resolveKeyIds(state, options).map(([key, id, params]) => [key, t(options.config, `hud.keys.${id}`, params || null)]);
+}
+
+// The keys that matter now as [key, label id, params] triples.
+function resolveKeyIds(state, options) {
   const ui = (state && state.ui) || {};
   if (ui.transition && ui.transition.active) return [];
   if (isOpen(ui, 'telemetryPanel')) {
-    return options.reportScrolls === false ? [['←→', 'Pages'], ['h', 'Close']] : [['←→', 'Pages'], ['↑↓', 'Scroll'], ['h', 'Close']];
+    return options.reportScrolls === false ? [['←→', 'pages'], ['h', 'close']] : [['←→', 'pages'], ['↑↓', 'scroll'], ['h', 'close']];
   }
-  if (isOpen(ui, 'eventLog')) return [['↑↓', 'Scroll'], ['←→', 'Filter'], ['e', 'Close']];
+  if (isOpen(ui, 'eventLog')) return [['↑↓', 'scroll'], ['←→', 'filter'], ['e', 'close']];
   if (isOpen(ui, 'legend')) {
     const pages = options.legendPages;
-    return pages && pages.count > 1 ? [['←→', `Page ${pages.page + 1}/${pages.count}`], ['l', 'Close']] : [['l', 'Close']];
+    return pages && pages.count > 1 ? [['←→', 'page', { page: pages.page + 1, count: pages.count }], ['l', 'close']] : [['l', 'close']];
   }
-  if (isOpen(ui, 'inspect')) return [['←→', 'Next dwarf'], ['i', 'Close']];
-  if (isOpen(ui, 'warriorPanel')) return [['w', 'Close']];
+  if (isOpen(ui, 'inspect')) return [['←→', 'next_dwarf'], ['i', 'close']];
+  if (isOpen(ui, 'warriorPanel')) return [['w', 'close']];
   if (isOpen(ui, 'guildPanel')) {
     return ui.guildPanel.detail
-      ? [['Esc', 'Back'], ['←→', 'Mission'], ['↑↓', 'Scroll'], ['g', 'Close']]
-      : [['←↑↓→', 'Select'], ['Enter', 'Profile'], ['g', 'Close']];
+      ? [['Esc', 'back'], ['←→', 'mission'], ['↑↓', 'scroll'], ['g', 'close']]
+      : [['←↑↓→', 'select'], ['Enter', 'profile'], ['g', 'close']];
   }
   const paused = Boolean(options.timeControls && options.timeControls.paused);
-  const keys = [['Space', paused ? 'Resume' : 'Pause']];
-  if (paused) keys.push(['.', 'Step']);
-  keys.push(['[ ]', 'Speed'], ['h', 'Report'], ['e', 'Events'], ['i', 'Dwarves'], ['l', 'Legend']);
+  const keys = [['Space', paused ? 'resume' : 'pause']];
+  if (paused) keys.push(['.', 'step']);
+  keys.push(['[ ]', 'speed'], ['h', 'report'], ['e', 'events'], ['i', 'dwarves'], ['l', 'legend']);
   const underrealm = (state && state.underrealm) || {};
-  if (underrealm.enabled && Number(underrealm.maxUnlockedDepth || 0) > 0) keys.push(['↑↓', 'Depth']);
-  keys.push(['w', 'League']);
-  if (state && state.guild) keys.push(['g', 'Guild']);
-  keys.push(['s', 'Save']);
-  if (options.menuAvailable) keys.push(['Esc', 'Menu']);
+  if (underrealm.enabled && Number(underrealm.maxUnlockedDepth || 0) > 0) keys.push(['↑↓', 'depth']);
+  keys.push(['w', 'league']);
+  if (state && state.guild) keys.push(['g', 'guild']);
+  keys.push(['s', 'save']);
+  if (options.menuAvailable) keys.push(['Esc', 'menu']);
   return keys;
 }
 
@@ -66,13 +73,13 @@ function buildKeyBarEdge(state, config, width, frameSymbols, colors, options = {
   if (!getKeyBarSettings(config).enabled || width < 12) return edge(plainEdge);
   const colored = !colors || colors.enabled !== false;
   const paused = Boolean(options.timeControls && options.timeControls.paused);
-  const badgeText = ' ❚❚ PAUSED ';
+  const badgeText = ` ❚❚ ${t(config, 'hud.paused')} `;
   const badge = paused && width >= badgeText.length + 4 ? badgeText : '';
   const room = width - 3 - (badge ? badge.length + 1 : 0);
   // Coloured keycaps read " h " on a key background; without colours they read "[h]".
   const pieces = [];
   let used = 0;
-  for (const [key, label] of resolveKeyBarKeys(state, options)) {
+  for (const [key, label] of resolveKeyBarKeys(state, { ...options, config })) {
     const cap = colored ? ` ${key} ` : `[${key}]`;
     const length = (pieces.length ? SEPARATOR.length : 0) + cap.length + 1 + label.length;
     if (used + length > room) break;

@@ -1,0 +1,639 @@
+{
+  "title": "RAPPORTO DELLA COLONIA",
+  "tabs": {
+    "overview": "Panoramica",
+    "economy": "Economia",
+    "people": "Popolo",
+    "frontier": "Frontiera",
+    "technical": "Tecnica"
+  },
+  "verdict": {
+    "good": "TUTTO BENE",
+    "watch": "IN CALO",
+    "bad": "NEI GUAI",
+    "info": "SENZA GIUDIZIO"
+  },
+  "header": {
+    "full": "Anno {year} · {season} · {age} · Prestigio: {rank}",
+    "age": "Anno {year} · {season} · {age}",
+    "season": "Anno {year} · {season}",
+    "short": "A{year} · {season}"
+  },
+  "summary": {
+    "bad": "Guai: risolvi prima le voci rosse qui sotto, l'espansione può aspettare.",
+    "watch": "Quasi tutto bene, ma alcune aree sono in calo: guarda le voci gialle.",
+    "good": "Colonia sana: cibo e acqua coprono il fabbisogno, nani in salute, nessun attacco in corso."
+  },
+  "trend_note": "Le tendenze compaiono dopo circa un anno di gioco.",
+  "prestige": {
+    "unproven": "Ignoti",
+    "stonebound": "Legapietra",
+    "hallkeeper": "Guardasale",
+    "ancestor_voice": "Voce degli Avi",
+    "eternal_citadel": "Rocca Eterna"
+  },
+  "resources": {
+    "food": "Cibo",
+    "water": "Acqua",
+    "beer": "Birra",
+    "wood": "Legno",
+    "stone": "Pietra",
+    "iron": "Ferro",
+    "mithril": "Mithril",
+    "adamantium": "Adamantio",
+    "mana_crystal": "Cristallo di mana",
+    "embersteel": "Acciaio di brace",
+    "ironshade": "Ferrombra",
+    "void_shard": "Scheggia del vuoto",
+    "ember_resin": "Resina di brace",
+    "expedition_kit": "Kit spedizione"
+  },
+  "span": {
+    "ticks": "{count} tick",
+    "seasons_one": "~{count} stagione",
+    "seasons_other": "~{count} stagioni",
+    "years": "{count} anni",
+    "months": "{count} mesi",
+    "short_years": "{count} anni",
+    "short_months": "{count} mesi"
+  },
+  "effects": {
+    "food": "i nani possono morire di fame",
+    "water": "i nani possono morire di sete",
+    "beer": "il morale crollerà",
+    "default": "la colonia ne risentirà",
+    "stores_run_down": "le scorte caleranno"
+  },
+  "trend": {
+    "steady": "stabile nell'anno",
+    "up": "+{points} punti in un anno",
+    "down": "-{points} punti in un anno"
+  },
+  "stock": {
+    "in_store": "{amount} in scorta",
+    "no_target": "Nessun obiettivo per questa risorsa.",
+    "of_target": "{pct} dell'obiettivo",
+    "critical": "Livello critico: {effect};",
+    "very_low": "Molto basso: costruzioni e migliorie si fermano;",
+    "below_half": "Sotto metà obiettivo, i raccoglitori ci pensano;",
+    "falling": "In calo: sotto metà obiettivo tra {span}.",
+    "close": "Vicino all'obiettivo;",
+    "comfortable": "Buona riserva;"
+  },
+  "sources": {
+    "field": "campi",
+    "farm": "mandrie",
+    "lodge": "capanni",
+    "terrain": "campagna",
+    "pasture": "pascoli",
+    "node": "pozzi e fonti",
+    "hunt": "cacce",
+    "merchant": "mercanti",
+    "camps": "accamp.",
+    "events": "eventi",
+    "brewing": "birrerie",
+    "work": "altri lavori",
+    "wells": "pozzi"
+  },
+  "causes": {
+    "oldAge": "vecchiaia",
+    "deepRaid": "incursioni dal profondo",
+    "raid": "incursioni",
+    "hunt": "caccia",
+    "ruins": "rovine",
+    "starvation": "fame",
+    "disease": "malattia",
+    "guild": "gilda",
+    "warriorLeague": "lega dei guerrieri"
+  },
+  "avoidable_causes": {
+    "starvation": "fame",
+    "raid": "incursioni",
+    "deepRaid": "dal profondo",
+    "ruins": "rovine",
+    "hunt": "caccia",
+    "warriorLeague": "la Lega",
+    "disease": "malattia",
+    "guild": "missioni di gilda"
+  },
+  "factors": {
+    "environment": "ambiente",
+    "tools": "attrezzi",
+    "forge": "forgia",
+    "beer": "birra",
+    "contracts": "contratti",
+    "temple": "tempio",
+    "world": "mondo",
+    "season": "stagione",
+    "weather": "meteo",
+    "myths": "miti",
+    "worldEvents": "eventi del mondo",
+    "festival": "festa",
+    "schism": "scisma",
+    "housing": "alloggi",
+    "endgame": "fine gioco",
+    "clan": "clan",
+    "alchemy": "alchimia",
+    "climate": "clima",
+    "guild": "gilda",
+    "experience": "esperienza"
+  },
+  "schism_phases": {
+    "concord": "concordia",
+    "murmurs": "mormorii",
+    "fracture": "frattura",
+    "reckoning": "resa dei conti"
+  },
+  "doctrines": {
+    "austerity": "austerità",
+    "revelry": "baldoria"
+  },
+  "siege_stages": {
+    "warning": "allarme",
+    "approach": "avvicinamento",
+    "demand": "ultimatum",
+    "breach": "breccia",
+    "battle": "battaglia",
+    "retreat": "ritirata",
+    "victory": "vittoria",
+    "aftermath": "dopo l'assedio"
+  },
+  "rows": {
+    "food": "Cibo",
+    "water": "Acqua",
+    "beer": "Birra",
+    "provisions": "Provviste",
+    "health": "Salute",
+    "morale": "Morale",
+    "population": "Popolazione",
+    "housing": "Alloggi",
+    "safety": "Sicurezza",
+    "workforce": "Forza lavoro",
+    "schism": "Scisma",
+    "relations": "Rapporti",
+    "council": "Consiglio",
+    "underrealm": "Sottoregno",
+    "temple": "Tempio",
+    "landmarks": "Monumenti",
+    "ruins": "Rovine",
+    "tools": "Attrezzi",
+    "food_output": "Prod. cibo",
+    "drink_output": "Prod. bevande",
+    "climate": "Clima",
+    "food_yield": "Resa cibo",
+    "water_yield": "Resa acqua",
+    "need_pace": "Ritmo consumi",
+    "adults": "Adulti",
+    "jobs": "Lavori",
+    "top_priority": "Priorità",
+    "merchants": "Mercanti",
+    "contracts": "Contratti",
+    "camps": "Accampamenti",
+    "festival": "Festa",
+    "trades": "Mestieri",
+    "ages": "Età",
+    "births_deaths": "Nascite/morti",
+    "ties": "Legami",
+    "doctrine": "Dottrina",
+    "raid_record": "Incursioni",
+    "nemeses": "Nemesi",
+    "next_depth": "Livello succ.",
+    "deep_raids": "Dal profondo",
+    "expedition": "Spedizione",
+    "league": "Lega",
+    "champion": "Campione",
+    "now": "Ora"
+  },
+  "common": {
+    "no_dwarves": "Non restano nani.",
+    "none": "nessuno",
+    "of_need": "{pct} del fabbisogno"
+  },
+  "production": {
+    "nothing_yet": "ancora nulla raccolto",
+    "after_first_year": "Misurato dopo il primo anno.",
+    "short": "{pct} del fabbisogno: {effect}."
+  },
+  "supply": {
+    "nothing_measured": "ancora nulla misurato",
+    "in_store": "{span} di scorte",
+    "value": "{pct} del fabbisogno, {stored}",
+    "nearly_empty": "Le scorte sono quasi finite: {effect}.",
+    "empties_in": "Le scorte finiscono in circa {span}.",
+    "below_need": "La produzione è sotto il fabbisogno.",
+    "little": "Poche scorte: un inverno duro farebbe male.",
+    "first_year": "La produzione rispetto al fabbisogno si misura dopo il primo anno.",
+    "barely": "La produzione basta appena; poco spazio per altre bocche.",
+    "covers": "La produzione copre la colonia con margine per crescere."
+  },
+  "health": {
+    "value": "{hungry} affamati, {sick} malati",
+    "hunger_bad": "Molti nani soffrono fame o sete: seguiranno morti.",
+    "sick_bad": "La malattia si diffonde: i malati smettono di lavorare.",
+    "hunger_watch": "Alcuni nani soffrono fame o sete.",
+    "sick_watch": "Alcuni nani sono malati.",
+    "good": "I nani sono sazi e in salute."
+  },
+  "morale": {
+    "value": "{morale} (stress {stress})",
+    "bad": "Disperati: servono subito birra, cibo e feste.",
+    "watch": "Scontenti: tenete la birra in circolo ed evitate carenze.",
+    "good": "I nani sono contenti."
+  },
+  "population": {
+    "value_one": "{count} nano{change}",
+    "value_other": "{count} nani{change}",
+    "change": " ({change} in un anno)",
+    "died_out": "La colonia si è estinta.",
+    "shrinking_fast": "Cala in fretta: guarda le morti nella pagina Popolo.",
+    "shrinking": "Cala lentamente: più morti che nascite.",
+    "paced": "Cresce a ritmo misurato, così le generazioni non invecchiano tutte insieme.",
+    "growing": "In crescita.",
+    "stable": "Stabile.",
+    "no_trend": "La tendenza compare dopo un po'."
+  },
+  "housing": {
+    "disabled": "disattivati",
+    "off": "Le regole sugli alloggi sono disattivate.",
+    "value": "{beds} letti per {population}",
+    "bad": "Sovraffollamento: meno nascite e inverni più duri.",
+    "watch": "Alcuni nani dormono fuori: meno nascite, inverni più duri.",
+    "good": "Tutti hanno un letto."
+  },
+  "safety": {
+    "siege": "assedio di {name}",
+    "siege_note": "Assedio della nemesi in corso ({stage}).",
+    "raid": "incursione in corso",
+    "raid_note": "I predoni attaccano per altri {ticks} tick.",
+    "deep_raids_one": "{count} incursione dal profondo",
+    "deep_raids_other": "{count} incursioni dal profondo",
+    "deep_note": "Le squadre del Sottoregno sono sotto attacco.",
+    "last_raid": "Ultima incursione {span} fa, {deaths} morti.",
+    "no_raid": "Nessuna incursione finora.",
+    "calm": "nessun attacco in corso"
+  },
+  "workforce": {
+    "value": "{busy} adulti su {adults} occupati ({pct})",
+    "short": "{label}: carenza mentre {idle} adulti sono inattivi.",
+    "free_hands": "Molte braccia libere: il limite sono i lavori, non i lavoratori.",
+    "busy": "Quasi tutti gli adulti lavorano."
+  },
+  "schism": {
+    "value": "{phase} (pressione {pressure}, legittimità {legitimacy})",
+    "climax": "Crisi aperta: le fazioni si scontrano proprio ora.",
+    "reckoning": "Vicini al punto di rottura: può scoppiare una crisi.",
+    "fracture": "Le fazioni si allontanano; riti e decreti le calmano.",
+    "murmurs": "Qualche mugugno, niente di serio per ora.",
+    "concord": "La colonia è unita."
+  },
+  "relations": {
+    "value": "conflitto {conflict}, legami {bonds}",
+    "bad": "Rivalità e rancori dominano la vita quotidiana.",
+    "watch": "Le rivalità si diffondono.",
+    "good": "Pochi litigi; le amicizie tengono unita la colonia."
+  },
+  "modifiers": {
+    "mover": "{name} x{value}",
+    "capped": " (limitato)",
+    "note": "{meaning}: {movers}.",
+    "none": "{meaning}: nessun modificatore attivo.",
+    "per_trip": "Per viaggio di raccolta",
+    "need_speed": "Velocità di fame e sete"
+  },
+  "council": {
+    "held_one": "{count} gruppo di imprese trattenuto",
+    "held_other": "{count} gruppi di imprese trattenuti",
+    "nothing_held": "nulla trattenuto",
+    "sources": "; decisi da politica {policy}, consiglio {council}, predefiniti {defaults}",
+    "cautious": "prudente",
+    "cautious_note": "Riserve {reserve} per nano (ne servono {threshold}): imprese rischiose sospese; {held}.",
+    "restrained": "trattenuto",
+    "open": "aperto",
+    "posture": "Linea del consiglio: {held}."
+  },
+  "attention": {
+    "row": "{label}: {note}",
+    "world_event": "Evento del mondo \"{label}\" aperto per {ticks} tick{request}.",
+    "calm": "Niente di urgente. Le energie libere vanno in migliorie e nel Sottoregno.",
+    "calm_landmarks": "Niente di urgente. Le energie libere vanno in migliorie, monumenti e Sottoregno."
+  },
+  "progress": {
+    "gate_hidden": "porta non trovata",
+    "gate_appears": "La porta nascosta appare quando la colonia si avvicina a {count} nani.",
+    "gate_unknown": "La porta nascosta non è ancora stata trovata.",
+    "depth": "livello {unlocked} di {max} aperto",
+    "crew_one": "{count} nano lavora sotto.",
+    "crew_other": "{count} nani lavorano sotto.",
+    "no_crew": "Nessuna squadra assegnata.",
+    "temple": "fase {stage} di {max}",
+    "temple_note": "Ogni fase aggiunge prestigio e bonus alla colonia.",
+    "landmarks": "{done} di {total} completati",
+    "landmarks_damaged": "{count} danneggiati o abbandonati.",
+    "landmarks_note": "Grandi opere che crescono per fasi.",
+    "ruins": "{cleared} di {rooms} stanze esplorate",
+    "artifacts_one": "{count} reperto recuperato.",
+    "artifacts_other": "{count} reperti recuperati.",
+    "tools": "livello {level} di {max}",
+    "tools_note": "Attrezzi migliori velocizzano ogni lavoro."
+  },
+  "blocks": {
+    "vitals": {
+      "title": "Segni vitali",
+      "intro": "Le basi che tengono in vita la colonia."
+    },
+    "attention": {
+      "title": "Da seguire",
+      "intro": "Prima le più urgenti."
+    },
+    "progress": {
+      "title": "Progressi a lungo termine",
+      "intro": "Obiettivi che maturano negli anni."
+    },
+    "supply": {
+      "title": "Cibo e acqua",
+      "intro": "Produzione dell'ultimo anno rispetto al fabbisogno, e mesi di scorte."
+    },
+    "production": {
+      "title": "Produzione",
+      "intro": "Da dove sono venuti cibo e bevande dell'ultimo anno."
+    },
+    "modifiers": {
+      "title": "Cosa muove l'economia",
+      "intro": "Moltiplicatori attivi, prima i più forti."
+    },
+    "materials": {
+      "title": "Materiali da costruzione",
+      "intro": "Servono per nuove strutture e migliorie."
+    },
+    "rare": {
+      "title": "Beni rari",
+      "intro": "Materiali profondi e lavorati per equipaggiamento e grandi opere."
+    },
+    "work": {
+      "title": "Lavoro",
+      "intro": "Cosa fanno gli adulti."
+    },
+    "trade": {
+      "title": "Commercio e vicini",
+      "intro": "Mercanti, contratti con le fazioni e accampamenti vicini."
+    },
+    "buildings": {
+      "title": "Edifici",
+      "intro": "Le strutture principali del villaggio."
+    },
+    "mood": {
+      "title": "Umore",
+      "intro": "Come si sentono i nani."
+    },
+    "castes": {
+      "title": "Caste",
+      "intro": "Mestieri a vita; l'esperienza rende il lavoro più rapido."
+    },
+    "population": {
+      "title": "Popolazione",
+      "intro": "Chi vive qui e come finiscono le vite."
+    },
+    "community": {
+      "title": "Comunità",
+      "intro": "Amicizie, rivalità e clima politico."
+    },
+    "threats": {
+      "title": "Minacce",
+      "intro": "Chi può fare del male alla colonia."
+    },
+    "underrealm": {
+      "title": "Sottoregno",
+      "intro": "I livelli profondi sotto la colonia."
+    },
+    "ruins": {
+      "title": "Rovine",
+      "intro": "Spedizioni nelle rovine antiche."
+    },
+    "warriors": {
+      "title": "Guerrieri",
+      "intro": "Premi [w] per la Lega dei Guerrieri completa."
+    },
+    "world_events": {
+      "title": "Eventi del mondo",
+      "intro": "Richieste e occasioni a tempo."
+    }
+  },
+  "economy": {
+    "beer_note": "Prodotta solo quando cibo e acqua sono al sicuro.",
+    "provisions": "{amount} ({months} mesi)",
+    "provisions_good": "Cibo affumicato ed essiccato messo da parte per l'inverno e gli anni magri.",
+    "provisions_low": "Poco cibo da parte: un inverno duro farebbe male.",
+    "year_good": "un anno buono",
+    "year_ordinary": "un anno normale",
+    "year_poor": "un anno magro",
+    "drought": " siccità",
+    "climate_note": "È {now} per raccolti e mandrie; per il prossimo gli anziani prevedono {next}.",
+    "no_rare": "Ancora nulla in scorta.",
+    "adults": "{working} al lavoro, {idle} inattivi",
+    "adults_note": "{below} sottoterra, {away} in spedizione{guild}.",
+    "adults_guild": ", {count} con la Gilda degli Esploratori",
+    "jobs_one": "{count} attivo",
+    "jobs_other": "{count} attivi",
+    "jobs_note": "raccolta {gather}, miniera {mine}, costruzione {build}, artigianato {craft}, altro {other}.",
+    "priority": "{label} (urgenza {urgency})",
+    "priority_routine": "Rifornimento ordinario, niente di urgente.",
+    "priority_real": "Sopra {score} è una vera carenza; i raccoglitori ci pensano.",
+    "priority_none": "Nessuna carenza guida il lavoro ora.",
+    "trades_one": "{count} scambio",
+    "trades_other": "{count} scambi",
+    "trades_note": "Le eccedenze si scambiano con ciò che manca.",
+    "contracts": "{won} vinti, {failed} falliti",
+    "contracts_none": "ancora nessuno",
+    "contract_open": "Al lavoro per {label} (mancano {ticks} tick).",
+    "contract_closed": "Nessun contratto aperto ora.",
+    "camps": "{trade} commercio, {militia} milizia, {raider} predoni",
+    "camps_raiders": "Gli accampamenti di predoni aumentano il rischio di attacchi.",
+    "camps_calm": "Nessun accampamento ostile nei dintorni.",
+    "no_buildings": "Ancora nessuna struttura.",
+    "no_priority": "nessuna"
+  },
+  "buildings": {
+    "house_one": "{count} casa",
+    "house_other": "{count} case",
+    "field_one": "{count} campo",
+    "field_other": "{count} campi",
+    "well_one": "{count} pozzo",
+    "well_other": "{count} pozzi",
+    "mine_one": "{count} miniera",
+    "mine_other": "{count} miniere",
+    "brewery_one": "{count} birreria",
+    "brewery_other": "{count} birrerie",
+    "workshop_one": "{count} laboratorio",
+    "workshop_other": "{count} laboratori",
+    "sawmill_one": "{count} segheria",
+    "sawmill_other": "{count} segherie",
+    "armory_one": "{count} armeria",
+    "armory_other": "{count} armerie",
+    "watchtower_one": "{count} torre",
+    "watchtower_other": "{count} torri"
+  },
+  "people": {
+    "festival_default": "festa",
+    "festival_on": "{label} in corso",
+    "festival_left": "mancano {ticks} tick; solleva il morale.",
+    "festival_none": "Le feste sollevano il morale quando le scorte lo permettono.",
+    "trades": "{providers} fornitori, {builders} muratori",
+    "trades_note": "{guards} guardie, {delvers} scavatori (fornitori {share}); {elders} anziani istruiscono i giovani.",
+    "ages": "{adults} adulti, {children} bambini",
+    "elders_one": "{count} anziano.",
+    "elders_other": "{count} anziani.",
+    "deaths": "Morti: {causes}.",
+    "no_deaths": "Nessuna morte finora.",
+    "rite": "rito \"{label}\"",
+    "decree": "decreto \"{label}\"",
+    "in_force": "In vigore: {acts}.",
+    "nothing_in_force": "Nessun rito o decreto in vigore.",
+    "no_festival": "nessuna"
+  },
+  "frontier": {
+    "raids": "{raids} incursioni, {deaths} morti",
+    "raids_note": "Torri di guardia, armerie e milizia riducono le perdite.",
+    "nemeses": "{count} attive",
+    "sieges": "Assedi respinti {held}, persi {lost}.",
+    "deep_raids": "{count} attive",
+    "deep_note": "Le squadre profonde combattono.",
+    "party": "forza del gruppo {score} / {min} richiesti",
+    "party_weak": "Troppo debole per scendere: servono equipaggiamento e combattenti migliori.",
+    "party_ready": "Pronta a spingersi più a fondo.",
+    "event": "{label} (mancano {ticks} tick)",
+    "event_note": "Soddisfa la richiesta prima che scada il tempo.",
+    "next_event": "Il prossimo tra circa {ticks} tick."
+  },
+  "technical": {
+    "explainability": {
+      "title": "Decisioni dell'IA",
+      "intro": "Ultime scelte dei governatori e i loro motivi."
+    },
+    "story_director": {
+      "title": "Regista della storia",
+      "intro": "Focus narrativo, saghe e contatori di selezione."
+    },
+    "clock": "Orologio della colonia",
+    "tick": "Tick {tick} (un anno dura {year} tick)",
+    "season_left": "{season}: mancano {ticks} tick alla fine della stagione",
+    "cycles": "{age}: {count} cicli completati",
+    "prestige": "Prestigio {points} ({rank}; {next} a {min})",
+    "prestige_top": "Prestigio {points} ({rank}, il grado più alto)"
+  },
+  "tiles": {
+    "food": "CIBO",
+    "water": "ACQUA",
+    "people": "POPOLO",
+    "health": "SALUTE",
+    "threats": "MINACCE",
+    "society": "SOCIETÀ",
+    "year": "ANNO",
+    "work": "LAVORO",
+    "frontier": "FRONTIERA",
+    "of_need": "del fabbisogno",
+    "first_year": "dopo il 1° anno",
+    "store": "scorte",
+    "dwarves": "nani",
+    "per_year": "{change}/anno",
+    "adult": "adulti",
+    "kid": "bimbi",
+    "old": "anz.",
+    "hungry": "affamati",
+    "sick": "malati",
+    "lost": "persi",
+    "born": "nati",
+    "nemeses": "nemesi",
+    "sieges": "assedi",
+    "held": "vinti",
+    "raids": "incursioni",
+    "raid_deaths": "morti",
+    "schism": "scisma",
+    "no_schism": "nessuno scisma",
+    "pressure": "pressione",
+    "morale": "morale",
+    "feud": "faide",
+    "year_value": "Anno {year}",
+    "steady_climate": "clima stabile",
+    "climate": "clima",
+    "drought": "siccità",
+    "prestige": "prestigio",
+    "omen": "presagio",
+    "next_year": "prossimo anno",
+    "busy": "su {adults} adulti occupati",
+    "gather": "racc.",
+    "build": "costr.",
+    "other": "altro",
+    "providers": "fornitori",
+    "builders": "muratori",
+    "idle": "{count} inattivi",
+    "no_underrealm": "niente Sottoregno",
+    "depth": "livello",
+    "open": "aperto",
+    "gate_at": "porta a",
+    "temple": "tempio",
+    "ruins": "rovine",
+    "span_one": "{count} anno",
+    "span_other": "{count} anni"
+  },
+  "diagnosis": {
+    "down": "COSA LA TIRA GIÙ",
+    "up": "COSA LA SOSTIENE",
+    "next": "PROSSIMO ANNO",
+    "down_empty": "nulla al momento",
+    "up_empty": "ancora nulla",
+    "next_empty": "noto dopo il primo anno",
+    "more_one": "+{count} altro",
+    "more_other": "+{count} altri",
+    "food": "cibo",
+    "water": "acqua",
+    "output": "{name} al {pct} del fabbisogno",
+    "from": "da {sources}",
+    "wells_one": "{count} pozzo per {population}",
+    "wells_other": "{count} pozzi per {population}",
+    "nothing_in": "nulla raccolto",
+    "store": "scorte di {name}: {span}",
+    "uses": "la colonia consuma {amount} al mese",
+    "in_store": "{span} di {name} in scorta",
+    "cushion": "riserva per anni magri",
+    "hungry_one": "{count} nano affamato o assetato",
+    "hungry_other": "{count} nani affamati o assetati",
+    "hungry_evidence": "cibo {food}, acqua {water} del fabbisogno",
+    "sick_one": "{count} nano malato",
+    "sick_other": "{count} nani malati",
+    "latrines_one": "{count} latrina",
+    "latrines_other": "{count} latrine",
+    "hospitals_one": "{count} ospedale",
+    "hospitals_other": "{count} ospedali",
+    "for_population": "{what} per {population}",
+    "avoidable_one": "{count} morte evitabile nel ciclo",
+    "avoidable_other": "{count} morti evitabili nel ciclo",
+    "no_avoidable": "zero morti evitabili nel ciclo",
+    "every_life": "ogni vita salvata",
+    "population_change": "popolazione {change} in un anno",
+    "births_deaths": "nascite {births}, morti {deaths} finora",
+    "growth_one": "+{count} nano in un anno",
+    "growth_other": "+{count} nani in un anno",
+    "beds": "letti insufficienti",
+    "nemeses_one": "{count} nemesi in libertà",
+    "nemeses_other": "{count} nemesi in libertà",
+    "sieges": "assedi respinti {held}, persi {lost}",
+    "schism": "scisma: {phase}",
+    "schism_evidence": "pressione {pressure}, legittimità {legitimacy}",
+    "rivalries": "rivalità e rancori si diffondono",
+    "rivalries_evidence": "faide {feud}, legami {bonds}",
+    "morale": "morale {morale}",
+    "stress": "stress {stress}",
+    "idle": "braccia inattive durante una carenza",
+    "drought": "un anno di siccità",
+    "poor_year": "un anno magro per i raccolti",
+    "good_year": "un anno buono per i raccolti",
+    "climate": "clima x{index}",
+    "balance_unknown": "{resource}: bilancio noto dopo il primo anno",
+    "store_grows": "scorte di {resource} in crescita di ~{amount} l'anno",
+    "store_runs_out": "scorte di {resource} esaurite in ~{span}",
+    "population_next": "~{count} nani tra un anno",
+    "omen": "presagio: {year} (x{omen})",
+    "headline_calm": "nulla fa calare la colonia",
+    "headline_dead": "la colonia si è estinta"
+  }
+}

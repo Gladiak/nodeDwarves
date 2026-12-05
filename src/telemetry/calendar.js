@@ -3,19 +3,30 @@
 // The colony's calendar in the player's words: the part of the season ("Late winter"), the Age (one per
 // cycle: the First Age until the first cycle closes) and the renown rank with the next one to reach. Shared
 // by the Colony Report header, the map dashboard and the save cards so they all name time the same way.
-// Read-only: no RNG, no state writes.
+// Read-only: no RNG, no state writes. Every label is in the language of the optional `config` (English
+// without one, see src/i18n.js).
 
-const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'];
+const { t } = require('../i18n');
+
+const ORDINAL_COUNT = 12;
 
 // The Age a colony lives in after `cyclesCompleted` closed cycles: "First Age", ..., then "Age 13".
-function ageName(cyclesCompleted) {
+function ageName(cyclesCompleted, config = null) {
   const index = Math.max(0, Math.floor(Number(cyclesCompleted) || 0));
-  return index < ORDINALS.length ? `${ORDINALS[index]} Age` : `Age ${index + 1}`;
+  return index < ORDINAL_COUNT
+    ? t(config, 'calendar.age', { ordinal: t(config, `calendar.ordinals.${index}`) })
+    : t(config, 'calendar.age_number', { number: index + 1 });
 }
 
 // Short form of the Age for tight rows: "Age 1".
-function ageShort(cyclesCompleted) {
-  return `Age ${Math.max(0, Math.floor(Number(cyclesCompleted) || 0)) + 1}`;
+function ageShort(cyclesCompleted, config = null) {
+  return t(config, 'calendar.age_short', { number: Math.max(0, Math.floor(Number(cyclesCompleted) || 0)) + 1 });
+}
+
+// A season's name in the config's language, lower case ("winter"); unknown names pass through.
+function seasonName(name, config = null) {
+  const key = String(name || '').toLowerCase();
+  return key ? t(config, `calendar.seasons.${key}`, null, key) : '';
 }
 
 // "Early", "Mid" or "Late" from how far the season has run (thirds of its length); '' when unknown.
@@ -30,12 +41,12 @@ function seasonPhase(season) {
 }
 
 // "Early winter", "Mid-winter", "Late winter" (or "Winter" when the phase is unknown, '' without a season name).
-function seasonLabel(season) {
-  const name = season && season.name ? String(season.name).toLowerCase() : '';
+function seasonLabel(season, config = null) {
+  const name = season && season.name ? seasonName(season.name, config) : '';
   if (!name) return '';
   const phase = seasonPhase(season);
-  if (phase === 'Mid') return `Mid-${name}`;
-  return phase ? `${phase} ${name}` : `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  return phase ? t(config, `calendar.phase.${phase.toLowerCase()}`, { season: name })
+    : `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
 // The next prestige rank above `points` in the prestige tiers ({ name, min }), or null at the top.
@@ -48,4 +59,4 @@ function nextRenown(points, config) {
     .map((tier) => ({ name: String(tier.name), min: Number(tier.min) }))[0] || null;
 }
 
-module.exports = { ageName, ageShort, seasonPhase, seasonLabel, nextRenown };
+module.exports = { ageName, ageShort, seasonName, seasonPhase, seasonLabel, nextRenown };

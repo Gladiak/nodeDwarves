@@ -125,7 +125,8 @@ each card shows a mini-map of the very world its seed founds and the founding ca
 with the standard colony. The free colony's world is drawn as soon as the menu opens: `r` rolls
 another one, and the hold is founded on exactly the world you see. The archive shows every save with a mini-map of the
 colony, its population trend, food and water stores, season and year.
-⚙️ **Options** (←/→ to change) set the starting speed, colors, the color theme (🎨 Catppuccin Macchiato by default, or
+⚙️ **Options** (←/→ to change) set the language (🇬🇧 English or 🇮🇹 Italiano for every menu, panel, event, the Colony Report, the dwarf
+sheet's lore and the map dashboard; names of dwarves, places and factions stay as they are), the starting speed, colors, the color theme (🎨 Catppuccin Macchiato by default, or
 the classic Forge palette), a color-blind palette, menu animations, map animations
 (🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (🌧️ rain, ⛈️ storm gusts, 🔥 drought
 heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top), day and night (☀️ a long day and 🌙 a shorter
@@ -270,6 +271,8 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `src/game_session.js`, `src/session_random.js`, `src/persistence.js`: resumable sessions and save storage.
 - `src/game_version.js`: the game version, save upgrades between versions and the pinned save shape.
 - `src/preferences.js`: the player's menu options (display and save settings only).
+- `src/i18n.js` and `locales/`: interface translations (one folder per language, English the source and fallback);
+  `src/render/event_text.js` translates event texts on screen.
 - `src/render/`, `src/runtime/`, `src/telemetry/`: terminal views, controls and diagnostics.
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: tests, training recipe, scorecard, benchmarks, validation, map export and cleanup tools.

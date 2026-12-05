@@ -20,6 +20,7 @@ const { resolvePlaceLabel } = require('../place_identity');
 const { buildStoryDirectorSectionRows } = require('./story_director');
 const { getColorConfig, applyColor } = require("../render/colors");
 const { fitLine, wrapLine } = require("../render/format");
+const { translator, languageOf } = require("../i18n");
 
 const TELEMETRY_LAYOUT = [
   {
@@ -75,7 +76,7 @@ function buildTelemetryColumns(state, config, columnWidth, options = {}) {
     options,
   );
   const sectionModels = buildTelemetrySectionModels(snapshot);
-  return renderTelemetryColumns(sectionModels, snapshot.colors);
+  return renderTelemetryColumns(sectionModels, snapshot.colors, snapshot.tr);
 }
 
 // Collect normalized telemetry snapshot data in one place.
@@ -123,8 +124,10 @@ function collectTelemetrySnapshot(state, config, columnWidth, options = {}) {
     : 0;
   const seasonLabel = formatSeasonLabel(safeState.season);
   const yearLabel = formatYearLabel(safeState, safeConfig);
+  const tr = translator(safeConfig);
   const underrealmRows = buildStableUnderrealmRows(
-    getUnderrealmTelemetryLines(safeState),
+    getUnderrealmTelemetryLines(safeState, tr),
+    tr,
   );
   const stageCounts = countLifeStages(dwarves);
   const targets =
@@ -248,6 +251,7 @@ function collectTelemetrySnapshot(state, config, columnWidth, options = {}) {
   return {
     state: safeState,
     config: safeConfig,
+    tr,
     columnWidth,
     colors,
     includeRuins,
@@ -373,7 +377,7 @@ function buildTelemetrySectionModels(snapshot) {
       column: "left",
       key: "social",
       label: "Social",
-      rows: buildSocialSectionRows(snapshot.socialSnapshot),
+      rows: buildSocialSectionRows(snapshot.socialSnapshot, snapshot.tr),
     },
     {
       column: "left",
@@ -509,6 +513,7 @@ function buildTelemetrySectionModels(snapshot) {
         snapshot.governorSignals,
         snapshot.shortages,
         snapshot.resourceLabels,
+        snapshot.config,
       ),
     },
     {
@@ -545,15 +550,17 @@ function buildTelemetrySectionModels(snapshot) {
       key: "storyDirector",
       label: "Story Director",
       rows: [
-        ...buildEpicConflictSectionRows(snapshot.epicConflictStatus),
+        ...buildEpicConflictSectionRows(snapshot.epicConflictStatus, snapshot.tr),
         ...buildStoryDirectorSectionRows(snapshot.state, snapshot.config),
       ],
     },
   ];
 }
 
-// Render section models into colored left/right columns plus plain section map.
-function renderTelemetryColumns(sectionModels, colors) {
+// Render section models into colored left/right columns plus plain section map. Each section carries its rows,
+// a parallel `rowIds` list (the stable id of a tagged row, else null) and the `values` of its labelled rows by id,
+// so readers pick and colour rows the same way in every language.
+function renderTelemetryColumns(sectionModels, colors, tr = null) {
   const left = [];
   const right = [];
   const sections = {};
@@ -563,43 +570,93 @@ function renderTelemetryColumns(sectionModels, colors) {
     if (!model || !model.key || !model.label) {
       continue;
     }
+    const label = tr
+      ? tr(`telemetry.sections.${model.key}`, null, String(model.label))
+      : String(model.label);
     const column = model.column === "right" ? right : left;
     if (column.length > 0 && column[column.length - 1] !== "") {
       column.push("");
     }
-    column.push(header(model.label));
-    const rows = normalizeTelemetryRows(model.rows);
+    column.push(header(label));
+    const entries = normalizeTelemetryRows(model.rows);
+    const rows = entries.map((entry) => entry.text);
+    const values = {};
+    for (const entry of entries) {
+      if (entry.id && entry.value !== null) {
+        values[entry.id] = entry.value;
+      }
+    }
     column.push(...rows);
     sections[model.key] = {
-      label: String(model.label),
+      label,
       rows,
+      rowIds: entries.map((entry) => entry.id),
+      values,
     };
   }
 
   return { left, right, sections };
 }
 
-// Normalize telemetry rows and avoid sterile repeated placeholders.
+// Normalize telemetry rows (plain strings or tagged rows) into { text, id, value } entries and avoid sterile
+// repeated placeholders.
 function normalizeTelemetryRows(rows) {
   const normalized = Array.isArray(rows)
     ? rows.map((row) => {
-        if (row === null || row === undefined || row === "") {
-          return "-";
+        if (isTaggedRow(row)) {
+          return { text: row.text || "-", id: row.id, value: row.value };
         }
-        return String(row);
+        if (row === null || row === undefined || row === "") {
+          return { text: "-", id: null, value: null };
+        }
+        return { text: String(row), id: null, value: null };
       })
     : [];
   if (normalized.length === 0) {
-    return ["-"];
+    return [{ text: "-", id: null, value: null }];
   }
   while (
     normalized.length > 1 &&
-    normalized[normalized.length - 1] === "-" &&
-    normalized[normalized.length - 2] === "-"
+    normalized[normalized.length - 1].text === "-" &&
+    normalized[normalized.length - 2].text === "-"
   ) {
     normalized.pop();
   }
   return normalized;
+}
+
+// A telemetry row with a stable id (and, for labelled rows, the value after its label) that reads the same in
+// every language, so panels colour and pick rows without parsing their translated text.
+function taggedRow(id, text, value = null) {
+  return {
+    taggedRow: true,
+    id: String(id),
+    text: String(text),
+    value: value === null || value === undefined ? null : String(value),
+  };
+}
+
+// A tagged "<label> <value>" row: the label in the active language, the value kept apart for readers.
+function labeledRow(id, label, value) {
+  return taggedRow(id, `${label} ${value}`, value);
+}
+
+// True for a row built by taggedRow.
+function isTaggedRow(row) {
+  return Boolean(row && typeof row === "object" && row.taggedRow === true);
+}
+
+// The value of a section's labelled row by its stable id ('' when absent), in the language the sections were
+// built in: e.g. getSectionValue(sections, 'warriorLeague', 'champion').
+function getSectionValue(sections, sectionKey, rowId) {
+  const section = sections && sections[sectionKey];
+  const values = section && section.values && typeof section.values === "object" ? section.values : null;
+  return values && Object.hasOwn(values, rowId) ? String(values[rowId]) : "";
+}
+
+// A translator for rows built without a config: English, the source text.
+function englishTr() {
+  return translator(null);
 }
 
 // Count entries by one string selector value.
@@ -759,25 +816,27 @@ function buildWarriorTopFighterEntries(
 }
 
 // Build compact legend rows for top-fighter shorthand tokens.
-function buildWarriorTopFighterLegendRows() {
+function buildWarriorTopFighterLegendRows(tr = englishTr()) {
   return [
-    "Top 5 shorthand: R rating [0..1], V valor [0..1], W wins-losses, RW risky wins.",
-    "Top 5 shorthand: Mk scars/titles/vow(0|1), P league points.",
+    tr('telemetry.league.shorthand_scores'),
+    tr('telemetry.league.shorthand_marks'),
   ];
 }
 
-// Build Warrior League telemetry rows (leaderboard, top-5 fighters, and marks clarity).
+// Build Warrior League telemetry rows (leaderboard, top-5 fighters, and marks clarity) in the config's
+// language; rows the Warrior panel colours or the Colony Report reads are tagged with a stable id.
 function buildWarriorLeagueSectionRows(state, config) {
+  const tr = translator(config);
   const runtime = resolveWarriorRuntimeState(state);
   if (!runtime || runtime.enabled !== true) {
     return [
-      "Warrior League: disabled (set warriors.enabled=true).",
-      "Company identity: -",
-      "Carry-over hooks: -",
-      "Marks (Scars/Titles/Vows): -",
-      "Marks = persistent progression tags: scars (wounds), titles (honors), vows (active oath effects).",
-      "Top 5 fighters: -",
-      ...buildWarriorTopFighterLegendRows(),
+      taggedRow("disabled", tr('telemetry.league.disabled')),
+      taggedRow("company_identity", tr('telemetry.league.company_identity_none')),
+      taggedRow("carry_over", tr('telemetry.league.carry_over_none')),
+      taggedRow("marks", tr('telemetry.league.marks_none')),
+      taggedRow("marks_help", tr('telemetry.league.marks_help')),
+      taggedRow("top_fighters", tr('telemetry.league.top_none')),
+      ...buildWarriorTopFighterLegendRows(tr),
     ];
   }
   const league =
@@ -811,8 +870,11 @@ function buildWarriorLeagueSectionRows(state, config) {
     0,
     Math.floor(Number(league.lastTournamentSeasonId || 0)),
   );
-  const seasonName = league.lastTournamentSeasonName
+  const seasonNameId = league.lastTournamentSeasonName
     ? String(league.lastTournamentSeasonName)
+    : "";
+  const seasonName = seasonNameId
+    ? tr(`calendar.seasons.${seasonNameId}`, null, seasonNameId)
     : "";
   const leagueName = league.lastTournamentLeagueName
     ? String(league.lastTournamentLeagueName)
@@ -824,7 +886,7 @@ function buildWarriorLeagueSectionRows(state, config) {
       : "";
   const championLabel = championId
     ? formatWarriorDisplayNameById(championId, state, config, nameCache)
-    : "none";
+    : tr('telemetry.league.none');
   const ranking = Array.isArray(league.ranking) ? league.ranking : [];
   const championStanding = championId
     ? ranking.find(
@@ -891,11 +953,18 @@ function buildWarriorLeagueSectionRows(state, config) {
   const hallEntry =
     hallOfFame[0] && typeof hallOfFame[0] === "object" ? hallOfFame[0] : null;
   const hallLine = hallEntry
-    ? `Hall of fame: S${Math.max(0, Math.floor(Number(hallEntry.seasonId || 0)))} ${hallEntry.leagueName || resolveWarriorLeagueEpicName(state, config, hallEntry.seasonId)} -> ${formatWarriorDisplayNameById(hallEntry.dwarfId, state, config, nameCache)}`
-    : "Hall of fame: -";
+    ? tr('telemetry.league.hall', {
+        season: Math.max(0, Math.floor(Number(hallEntry.seasonId || 0))),
+        league: hallEntry.leagueName || resolveWarriorLeagueEpicName(state, config, hallEntry.seasonId),
+        champion: String(formatWarriorDisplayNameById(hallEntry.dwarfId, state, config, nameCache)),
+      })
+    : tr('telemetry.league.hall_none');
   const identityName = identity.name ? String(identity.name) : "-";
-  const identityFocus = identity.focus ? String(identity.focus) : "balanced";
-  const identityMotto = identity.motto ? String(identity.motto) : "-";
+  const identityFocusId = identity.focus ? String(identity.focus) : "balanced";
+  const identityFocus = tr(`telemetry.league.focus.${identityFocusId}`, null, identityFocusId);
+  const identityMotto = identity.motto
+    ? tr(`telemetry.league.mottos.${identityFocusId}`, null, String(identity.motto))
+    : "-";
   const identityRenown = clamp(Number(identity.renown || 0), 0, 1);
   const sourceChampionId = carryover.sourceChampionId
     ? String(carryover.sourceChampionId)
@@ -907,31 +976,73 @@ function buildWarriorLeagueSectionRows(state, config) {
     cycleHistory.length > 0 && cycleHistory[cycleHistory.length - 1]
       ? cycleHistory[cycleHistory.length - 1]
       : null;
+  const memoryFocusId = lastMemory && lastMemory.focus ? String(lastMemory.focus) : "balanced";
   const memoryLine = lastMemory
-    ? `Lineage memory: C${Math.max(0, Math.floor(Number(lastMemory.cycle || 0)))} ${lastMemory.name || "Unknown"} (${lastMemory.focus || "balanced"}, ${(clamp(Number(lastMemory.renown || 0), 0, 1) * 100).toFixed(1)}%)`
-    : "Lineage memory: -";
+    ? tr('telemetry.league.memory', {
+        cycle: Math.max(0, Math.floor(Number(lastMemory.cycle || 0))),
+        name: lastMemory.name || tr('telemetry.league.unknown'),
+        focus: tr(`telemetry.league.focus.${memoryFocusId}`, null, memoryFocusId),
+        renown: (clamp(Number(lastMemory.renown || 0), 0, 1) * 100).toFixed(1),
+      })
+    : tr('telemetry.league.memory_none');
+  const championVowId = championWarrior && championWarrior.vow ? String(championWarrior.vow) : "";
 
   const rows = [
-    `League: ${leagueName}`,
-    `Season: S${seasonId}${seasonName ? ` ${seasonName}` : ""} | Last tournament tick ${Math.max(0, Math.floor(Number(league.lastTournamentTick || 0)))}`,
-    `Champion: ${championLabel}${championClan ? ` (${championClan})` : ""}`,
-    `Company identity: ${identityName} | focus ${identityFocus} | renown ${(identityRenown * 100).toFixed(1)}%`,
-    `Company doctrine: ${identityMotto}`,
-    `Carry-over hooks: cycle ${Math.max(0, Math.floor(Number(carryover.cycleIndex || 0)))}, retained ${(clamp(Number(carryover.retainedRenown || 0), 0, 1) * 100).toFixed(1)}%, seed ${(clamp(Number(carryover.seedBonus || 0), 0, 1) * 100).toFixed(1)}%, source ${sourceChampionLabel}`,
-    `League metrics: tournaments ${Math.max(0, Math.floor(Number(stats.tournaments || 0)))}, tie-breaks ${Math.max(0, Math.floor(Number(stats.tieBreaks || 0)))}, upsets ${Math.max(0, Math.floor(Number(stats.upsets || 0)))}, aura ${(clamp(Number(company.legacyAura || 0), 0, 1) * 100).toFixed(1)}%`,
-    `League incidents: injuries ${Math.max(0, Math.floor(Number(stats.injuries || 0)))}, retirements ${Math.max(0, Math.floor(Number(stats.retirements || 0)))}, hero turnovers ${Math.max(0, Math.floor(Number(stats.heroTurnovers || 0)))}`,
-    `Training: sessions ${Math.max(0, Math.floor(Number(stats.trainingSessions || 0)))}, participants ${Math.max(0, Math.floor(Number(stats.trainingParticipants || 0)))}, recoveries ${Math.max(0, Math.floor(Number(stats.recoveries || 0)))}`,
-    `Marks (Scars/Titles/Vows): ${totalScars}/${totalTitles}/${totalVows} | Legacy points ${formatCompactNumber(totalLegacyPoints)}`,
-    "Marks = persistent progression tags: scars (wounds), titles (honors), vows (active oath effects).",
-    championWarrior
-      ? `Champion marks: scars ${Array.isArray(championWarrior.scars) ? championWarrior.scars.length : 0}, titles ${Array.isArray(championWarrior.titles) ? championWarrior.titles.length : 0}, vow ${championWarrior.vow || "-"}, legacy ${formatCompactNumber(Math.max(0, Number(championWarrior.legacyPoints || 0)))}`
-      : "Champion marks: -",
-    "Top 5 fighters:",
-    ...buildWarriorTopFighterLegendRows(),
+    labeledRow("league", tr('telemetry.league.league'), leagueName),
+    labeledRow("season", tr('telemetry.league.season'), tr('telemetry.league.season_value', {
+      season: `S${seasonId}${seasonName ? ` ${seasonName}` : ""}`,
+      tick: Math.max(0, Math.floor(Number(league.lastTournamentTick || 0))),
+    })),
+    labeledRow("champion", tr('telemetry.league.champion'), `${championLabel}${championClan ? ` (${championClan})` : ""}`),
+    taggedRow("company_identity", tr('telemetry.league.company_identity', {
+      name: identityName,
+      focus: identityFocus,
+      renown: (identityRenown * 100).toFixed(1),
+    })),
+    taggedRow("company_doctrine", tr('telemetry.league.company_doctrine', { motto: identityMotto })),
+    taggedRow("carry_over", tr('telemetry.league.carry_over', {
+      cycle: Math.max(0, Math.floor(Number(carryover.cycleIndex || 0))),
+      retained: (clamp(Number(carryover.retainedRenown || 0), 0, 1) * 100).toFixed(1),
+      seed: (clamp(Number(carryover.seedBonus || 0), 0, 1) * 100).toFixed(1),
+      source: sourceChampionLabel,
+    })),
+    taggedRow("league_metrics", tr('telemetry.league.metrics', {
+      tournaments: Math.max(0, Math.floor(Number(stats.tournaments || 0))),
+      tieBreaks: Math.max(0, Math.floor(Number(stats.tieBreaks || 0))),
+      upsets: Math.max(0, Math.floor(Number(stats.upsets || 0))),
+      aura: (clamp(Number(company.legacyAura || 0), 0, 1) * 100).toFixed(1),
+    })),
+    taggedRow("league_incidents", tr('telemetry.league.incidents', {
+      injuries: Math.max(0, Math.floor(Number(stats.injuries || 0))),
+      retirements: Math.max(0, Math.floor(Number(stats.retirements || 0))),
+      turnovers: Math.max(0, Math.floor(Number(stats.heroTurnovers || 0))),
+    })),
+    taggedRow("training", tr('telemetry.league.training', {
+      sessions: Math.max(0, Math.floor(Number(stats.trainingSessions || 0))),
+      participants: Math.max(0, Math.floor(Number(stats.trainingParticipants || 0))),
+      recoveries: Math.max(0, Math.floor(Number(stats.recoveries || 0))),
+    })),
+    taggedRow("marks", tr('telemetry.league.marks', {
+      scars: totalScars,
+      titles: totalTitles,
+      vows: totalVows,
+      legacy: formatCompactNumber(totalLegacyPoints),
+    })),
+    taggedRow("marks_help", tr('telemetry.league.marks_help')),
+    taggedRow("champion_marks", championWarrior
+      ? tr('telemetry.league.champion_marks', {
+          scars: Array.isArray(championWarrior.scars) ? championWarrior.scars.length : 0,
+          titles: Array.isArray(championWarrior.titles) ? championWarrior.titles.length : 0,
+          vow: championVowId ? tr(`telemetry.league.vows.${championVowId}`, null, championVowId) : "-",
+          legacy: formatCompactNumber(Math.max(0, Number(championWarrior.legacyPoints || 0))),
+        })
+      : tr('telemetry.league.champion_marks_none')),
+    taggedRow("top_fighters", tr('telemetry.league.top_heading')),
+    ...buildWarriorTopFighterLegendRows(tr),
   ];
 
   if (topFighters.length === 0) {
-    rows.push("- no eligible fighters yet.");
+    rows.push(taggedRow("no_fighters", tr('telemetry.league.no_fighters')));
   } else {
     for (const fighter of topFighters) {
       const pointsToken = Number.isFinite(Number(fighter.points))
@@ -939,15 +1050,17 @@ function buildWarriorLeagueSectionRows(state, config) {
         : "";
       const clanToken = fighter.clanId ? ` (${fighter.clanId})` : "";
       const markToken = `${Math.max(0, Number(fighter.scars || 0))}/${Math.max(0, Number(fighter.titles || 0))}/${fighter.vowId ? 1 : 0}`;
-      rows.push(
-        `#${Math.max(1, Math.floor(Number(fighter.rank || 0)))} ${fighter.label}${clanToken} | R${clamp(Number(fighter.rating || 0), 0, 1).toFixed(2)} V${clamp(Number(fighter.valor || 0), 0, 1).toFixed(2)} W${Math.max(0, Math.floor(Number(fighter.wins || 0)))}-${Math.max(0, Math.floor(Number(fighter.losses || 0)))} RW${Math.max(0, Math.floor(Number(fighter.riskWins || 0)))} Mk ${markToken}${pointsToken}`,
-      );
+      const rank = Math.max(1, Math.floor(Number(fighter.rank || 0)));
+      rows.push(taggedRow(
+        `fighter_${rank}`,
+        `#${rank} ${fighter.label}${clanToken} | R${clamp(Number(fighter.rating || 0), 0, 1).toFixed(2)} V${clamp(Number(fighter.valor || 0), 0, 1).toFixed(2)} W${Math.max(0, Math.floor(Number(fighter.wins || 0)))}-${Math.max(0, Math.floor(Number(fighter.losses || 0)))} RW${Math.max(0, Math.floor(Number(fighter.riskWins || 0)))} Mk ${markToken}${pointsToken}`,
+      ));
     }
   }
-  rows.push(`Clan board: ${clanSummary || "-"}`);
-  rows.push(hallLine);
-  rows.push(`Lineage ledger: ${cycleHistory.length} archived cycle entries`);
-  rows.push(memoryLine);
+  rows.push(taggedRow("clan_board", tr('telemetry.league.clan_board', { board: clanSummary || "-" })));
+  rows.push(taggedRow("hall_of_fame", hallLine));
+  rows.push(taggedRow("lineage_ledger", tr('telemetry.league.ledger', { count: cycleHistory.length })));
+  rows.push(taggedRow("lineage_memory", memoryLine));
   return rows;
 }
 
@@ -1127,16 +1240,31 @@ function buildEndgameSectionRows(state, config, options = {}) {
 }
 
 // Present bounded nemesis identity, siege stage, rivalry branch, and recovery state.
-function buildEpicConflictSectionRows(status) {
+function buildEpicConflictSectionRows(status, tr = englishTr()) {
   const snapshot = status && typeof status === 'object' ? status : {};
   const siege = snapshot.activeSiege;
   const stats = snapshot.stats || {};
+  const stage = siege ? String(siege.stage) : '';
+  const branch = siege && siege.branch ? String(siege.branch) : '';
   return [
-    `Nemeses: ${Math.max(0, Number(snapshot.nemesisCount || 0))} remembered | ${Math.max(0, Number(snapshot.activeNemeses || 0))} active`,
+    tr('telemetry.epic.nemeses', {
+      count: Math.max(0, Number(snapshot.nemesisCount || 0)),
+      active: Math.max(0, Number(snapshot.activeNemeses || 0)),
+    }),
     siege
-      ? `Siege: ${siege.nemesisName} | ${siege.stage} ${Math.max(0, Number(siege.ticksRemaining || 0))}t | branch ${siege.branch || '-'}`
-      : `Siege: none | recovery ${Math.max(0, Number(snapshot.recoveryTicks || 0))}t`,
-    `Epic outcomes: ${Math.max(0, Number(stats.siegesCompleted || 0))} complete | hold ${Math.max(0, Number(stats.colonyVictories || 0))} / nemesis ${Math.max(0, Number(stats.nemesisVictories || 0))} | reconciled ${Math.max(0, Number(stats.reconciliations || 0))}`,
+      ? tr('telemetry.epic.siege', {
+        name: String(siege.nemesisName),
+        stage: tr(`telemetry.epic.stages.${stage}`, null, stage),
+        ticks: Math.max(0, Number(siege.ticksRemaining || 0)),
+        branch: branch ? tr(`telemetry.epic.branches.${branch}`, null, branch) : '-',
+      })
+      : tr('telemetry.epic.siege_none', { ticks: Math.max(0, Number(snapshot.recoveryTicks || 0)) }),
+    tr('telemetry.epic.outcomes', {
+      complete: Math.max(0, Number(stats.siegesCompleted || 0)),
+      hold: Math.max(0, Number(stats.colonyVictories || 0)),
+      nemesis: Math.max(0, Number(stats.nemesisVictories || 0)),
+      reconciled: Math.max(0, Number(stats.reconciliations || 0)),
+    }),
   ];
 }
 
@@ -1244,13 +1372,14 @@ function getTelemetryColumnWidth(totalWidth, columnCount, gap) {
 }
 
 // Build a stable 9-row underrealm summary to avoid row shifting.
-function buildStableUnderrealmRows(underrealmLines) {
+function buildStableUnderrealmRows(underrealmLines, tr = englishTr()) {
   const lines = Array.isArray(underrealmLines) ? underrealmLines : [];
+  const progressionFallback = labeledRow("depth_progression", tr('telemetry.underrealm.progression'), "-");
   if (lines.length === 0) {
     return [
       "Realm: Inactive",
       "Hidden gate: -",
-      "Depth progression: -",
+      progressionFallback,
       "Champion gate: -",
       "Readiness gate: -",
       "Strata: -",
@@ -1266,11 +1395,12 @@ function buildStableUnderrealmRows(underrealmLines) {
       ["Hidden gate search time:", "Hidden gate:"],
       "Hidden gate: -",
     ),
-    findLineByPrefix(
-      lines,
-      ["Depth progression:", "Deep lift progress", "Depth survey progress:"],
-      "Depth progression: -",
-    ),
+    lines.find((line) => isTaggedRow(line) && line.id === "depth_progression")
+      || findLineByPrefix(
+        lines,
+        ["Deep lift progress", "Depth survey progress:"],
+        progressionFallback,
+      ),
     findLineByPrefix(lines, ["Champion gate:"], "Champion gate: -"),
     findLineByPrefix(lines, ["Readiness gate:"], "Readiness gate: -"),
     findLineByPrefix(lines, ["Strata:"], "Strata: -"),
@@ -1295,6 +1425,9 @@ function findLineByPrefix(lines, prefixes, fallback) {
     return fallback;
   }
   for (const lineRaw of lines) {
+    if (isTaggedRow(lineRaw)) {
+      continue;
+    }
     const line = String(lineRaw || "");
     for (const prefix of prefixes) {
       if (line.startsWith(prefix)) {
@@ -1465,7 +1598,7 @@ function buildSocialTelemetrySnapshot(state, config) {
 }
 
 // Build stable social telemetry rows.
-function buildSocialSectionRows(snapshot) {
+function buildSocialSectionRows(snapshot, tr = englishTr()) {
   const social = snapshot && typeof snapshot === "object" ? snapshot : null;
   if (!social || social.enabled !== true) {
     return [
@@ -1475,7 +1608,7 @@ function buildSocialSectionRows(snapshot) {
       "Long arc climate: -",
       "Long arc memory: -",
       "Social governor: -",
-      "Status counts: -",
+      labeledRow("status_counts", tr('telemetry.social.status_counts'), "-"),
       "Incident ledger: -",
       "Last incident: -",
     ];
@@ -1491,7 +1624,12 @@ function buildSocialSectionRows(snapshot) {
       ? `Long arc memory: support ${(social.longArcSupport * 100).toFixed(1)}% | burden ${(social.longArcBurden * 100).toFixed(1)}%`
       : "Long arc memory: off",
     formatSocialGovernorLine(social.governor),
-    `Status counts: friends ${social.friendships}, rivals ${social.rivalries}, mentors ${social.mentorships}, grudges ${social.grudges}`,
+    labeledRow("status_counts", tr('telemetry.social.status_counts'), tr('telemetry.social.status_counts_value', {
+      friends: social.friendships,
+      rivals: social.rivalries,
+      mentors: social.mentorships,
+      grudges: social.grudges,
+    })),
     `Incident ledger: total ${social.incidents} | breakthrough ${social.incidentsByType.mentorshipBreakthrough} | clash ${social.incidentsByType.rivalryClash} | escalation ${social.incidentsByType.grudgeEscalation} | reconcile ${social.incidentsByType.reconciliation}`,
     formatSocialLastIncidentLine(social),
   ];
@@ -1917,7 +2055,10 @@ function buildExplainabilitySectionRows(
   governorSignals,
   shortages,
   resourceLabels,
+  config = null,
 ) {
+  const tr = translator(config);
+  const english = languageOf(config) === "en";
   const trace = getDecisionTrace(state);
   const currentGovernorSignals =
     governorSignals && typeof governorSignals === "object"
@@ -1945,75 +2086,95 @@ function buildExplainabilitySectionRows(
         : [];
 
   const rows = [];
+  const source = (value) => tr(`telemetry.explain.sources.${value}`);
   rows.push(
-    `Decision tick ${trace.tick}: jobs ${trace.governors.jobsSource}, trade ${trace.governors.tradeSource}, build ${trace.governors.buildingSource}, contracts ${trace.governors.contractsSource}, ruins ${trace.governors.ruinsSource}, underrealm ${trace.governors.underrealmSource}, camps ${trace.governors.externalCampsSource}, social ${trace.governors.socialSource}, warriors ${trace.governors.warriorsSource}`,
+    tr('telemetry.explain.decision', {
+      tick: trace.tick,
+      jobs: source(trace.governors.jobsSource),
+      trade: source(trace.governors.tradeSource),
+      build: source(trace.governors.buildingSource),
+      contracts: source(trace.governors.contractsSource),
+      ruins: source(trace.governors.ruinsSource),
+      underrealm: source(trace.governors.underrealmSource),
+      camps: source(trace.governors.externalCampsSource),
+      social: source(trace.governors.socialSource),
+      warriors: source(trace.governors.warriorsSource),
+    }),
   );
-  rows.push(formatExplainabilityDriversLine(trace.drivers, resourceLabels));
+  rows.push(formatExplainabilityDriversLine(trace.drivers, resourceLabels, tr, english));
   rows.push(
-    formatExplainabilityShortageLine(traceShortages, 0, resourceLabels),
+    formatExplainabilityShortageLine(traceShortages, 0, resourceLabels, tr),
   );
   rows.push(
-    formatExplainabilityShortageLine(traceShortages, 1, resourceLabels),
+    formatExplainabilityShortageLine(traceShortages, 1, resourceLabels, tr),
   );
-  rows.push(formatExplainabilityContextLine(trace.context));
-  rows.push(formatExplainabilitySocialContextLine(trace.context));
+  rows.push(formatExplainabilityContextLine(trace.context, tr));
+  rows.push(formatExplainabilitySocialContextLine(trace.context, tr));
   rows.push(
     formatExplainabilityContractsLine(
       trace.governors,
       currentGovernorSignals.contracts,
+      tr,
     ),
   );
   rows.push(
     formatExplainabilityRuinsLine(
       trace.governors,
       currentGovernorSignals.ruins,
+      tr,
     ),
   );
   rows.push(
     formatExplainabilityUnderrealmLine(
       trace.governors,
       currentGovernorSignals.underrealm,
+      tr,
     ),
   );
   rows.push(
     formatExplainabilityExternalCampsLine(
       trace.governors,
       currentGovernorSignals.externalCamps,
+      tr,
     ),
   );
   rows.push(
     formatExplainabilitySocialLine(
       trace.governors,
       currentGovernorSignals.social,
+      tr,
     ),
   );
   rows.push(
     formatExplainabilityWarriorsLine(
       trace.governors,
       currentGovernorSignals.warriors,
+      tr,
     ),
   );
   rows.push(
     formatExplainabilityTradeLine(
       trace.governors,
       currentGovernorSignals.trade,
+      tr,
     ),
   );
   rows.push(
     formatExplainabilityBuildLine(
       trace.governors,
       currentGovernorSignals.building,
+      tr,
     ),
   );
-  rows.push(formatExplainabilityWorkloadLine(trace.jobs));
+  rows.push(formatExplainabilityWorkloadLine(trace.jobs, tr));
   return rows;
 }
 
 // Format ranked explainability drivers in one compact line.
-function formatExplainabilityDriversLine(drivers, resourceLabels) {
+function formatExplainabilityDriversLine(drivers, resourceLabels, tr = englishTr(), english = true) {
   const ranked = Array.isArray(drivers) ? drivers.slice(0, 3) : [];
   if (ranked.length === 0) {
-    return "Drivers: no dominant pressure detected";
+    return tr('telemetry.explain.drivers_none');
   }
   const parts = ranked
     .map((entry) => {
@@ -2022,56 +2183,115 @@ function formatExplainabilityDriversLine(drivers, resourceLabels) {
       }
       if (entry.kind === "shortage") {
         const label = String(entry.key || "").replace(/^shortage:/, "");
-        const readable = getTelemetryResourceLabel(label, resourceLabels);
+        const readable = translateResourceLabel(label, getTelemetryResourceLabel(label, resourceLabels), tr);
         return `${readable} ${Number(entry.score || 0).toFixed(2)}`;
       }
       const rawLabel = String(entry.label || entry.kind).trim();
-      return `${rawLabel} ${Number(entry.score || 0).toFixed(2)}`;
+      const shown = english ? rawLabel : translateDriverLabel(entry, rawLabel, tr);
+      return `${shown} ${Number(entry.score || 0).toFixed(2)}`;
     })
     .filter(Boolean);
   if (parts.length === 0) {
-    return "Drivers: no dominant pressure detected";
+    return tr('telemetry.explain.drivers_none');
   }
-  return `Drivers: ${parts.join(" | ")}`;
+  return tr('telemetry.explain.drivers', { list: parts.join(" | ") });
+}
+
+// A driver label from the simulation's decision trace in the active language, read from its kind and the
+// numbers in its English label; the English label when its shape is unknown.
+function translateDriverLabel(entry, rawLabel, tr) {
+  const kind = String((entry && entry.kind) || "");
+  const key = String((entry && entry.key) || "");
+  if (kind === "weather" && key.startsWith("weather:")) {
+    const weather = key.slice("weather:".length);
+    return tr('telemetry.explain.driver_labels.weather', {
+      weather: tr(`telemetry.explain.weather.${weather}`, null, weather),
+    });
+  }
+  if (kind === "raid") {
+    const left = rawLabel.match(/\((\d+)t left\)/);
+    return left
+      ? tr('telemetry.explain.driver_labels.raid_left', { ticks: left[1] })
+      : tr('telemetry.explain.driver_labels.raid');
+  }
+  if (kind === "social") {
+    const parts = rawLabel.match(/coh (\d+)% \/ conf (\d+)% \/ grd (\d+)% \/ rec (\d+)%/);
+    if (parts) {
+      return tr('telemetry.explain.driver_labels.social', {
+        cohesion: parts[1], conflict: parts[2], grudge: parts[3], incident: parts[4],
+      });
+    }
+  }
+  if (kind === "policy") {
+    const count = rawLabel.match(/\((\d+)\/9\)/);
+    if (count) {
+      return tr('telemetry.explain.driver_labels.policy', { count: Number(count[1]) });
+    }
+  }
+  return rawLabel;
+}
+
+// A resource label in the active language: the configured English label stays the fallback.
+function translateResourceLabel(resourceId, englishLabel, tr) {
+  const id = String(resourceId || "").trim();
+  if (!id || !tr) {
+    return englishLabel;
+  }
+  return tr(`telemetry.explain.resources.${id}`, null, englishLabel);
 }
 
 // Format one shortage explainability line with stock/weight/boost context.
-function formatExplainabilityShortageLine(shortages, index, resourceLabels) {
+function formatExplainabilityShortageLine(shortages, index, resourceLabels, tr = englishTr()) {
   const list = Array.isArray(shortages) ? shortages : [];
   const shortage = list[index];
   if (!shortage || !shortage.resource) {
-    return index === 0 ? "Shortage #1: none" : "Shortage #2: none";
+    return tr('telemetry.explain.shortage_none', { index: index === 0 ? 1 : 2 });
   }
-  const label = getTelemetryResourceLabel(shortage.resource, resourceLabels);
+  const label = translateResourceLabel(
+    shortage.resource,
+    getTelemetryResourceLabel(shortage.resource, resourceLabels),
+    tr,
+  );
   const current = Math.max(0, Number(shortage.current || 0));
   const target = Math.max(0, Number(shortage.target || 0));
   const score = Math.max(0, Number(shortage.score || 0));
   const weight = Math.max(0, Number(shortage.weight || 0));
   const boost =
     shortage.boostApplied === true
-      ? `, boost x${Math.max(1, Number(shortage.boostMultiplier || 1)).toFixed(2)}`
+      ? tr('telemetry.explain.boost', { value: Math.max(1, Number(shortage.boostMultiplier || 1)).toFixed(2) })
       : "";
-  return `Shortage #${index + 1}: ${label} ${formatCompactNumber(current)}/${formatCompactNumber(target)} | score ${score.toFixed(2)} | w ${weight.toFixed(2)}${boost}`;
+  return tr('telemetry.explain.shortage', {
+    index: index + 1,
+    label,
+    current: formatCompactNumber(current),
+    target: formatCompactNumber(target),
+    score: score.toFixed(2),
+    weight: weight.toFixed(2),
+    boost,
+  });
 }
 
 // Format world context line for explainability.
-function formatExplainabilityContextLine(context) {
+function formatExplainabilityContextLine(context, tr = englishTr()) {
   const safeContext = context && typeof context === "object" ? context : {};
-  const weather = String(safeContext.weather || "clear");
+  const weatherId = String(safeContext.weather || "clear");
+  const weather = tr(`telemetry.explain.weather.${weatherId}`, null, weatherId);
   const raid =
     safeContext.raidActive === true
-      ? `raid active (${Math.max(0, Number(safeContext.raidTicksLeft || 0))}t)`
-      : "raid idle";
+      ? tr('telemetry.explain.raid_active', { ticks: Math.max(0, Number(safeContext.raidTicksLeft || 0)) })
+      : tr('telemetry.explain.raid_idle');
   const worldEvent =
     safeContext.worldEventActive === true
-      ? `${String(safeContext.worldEventLabel || "event")} (${Math.max(0, Number(safeContext.worldEventTicksLeft || 0))}t)`
-      : "none";
-  const festival = safeContext.festivalActive === true ? "on" : "off";
-  return `Context: weather ${weather}, ${raid}, event ${worldEvent}, festival ${festival}`;
+      ? `${String(safeContext.worldEventLabel || tr('telemetry.explain.event_default'))} (${Math.max(0, Number(safeContext.worldEventTicksLeft || 0))}t)`
+      : tr('telemetry.explain.none');
+  const festival = safeContext.festivalActive === true
+    ? tr('telemetry.explain.on')
+    : tr('telemetry.explain.off');
+  return tr('telemetry.explain.context', { weather, raid, event: worldEvent, festival });
 }
 
 // Format social context line for explainability.
-function formatExplainabilitySocialContextLine(context) {
+function formatExplainabilitySocialContextLine(context, tr = englishTr()) {
   const safeContext = context && typeof context === "object" ? context : {};
   const cohesion = Math.round(
     clamp(Number(safeContext.socialCohesion || 0), 0, 1) * 100,
@@ -2095,13 +2315,13 @@ function formatExplainabilitySocialContextLine(context) {
     mentorship <= 0 &&
     cohesion <= 0
   ) {
-    return "Social context: stable/offline";
+    return tr('telemetry.explain.social_context_off');
   }
-  return `Social context: cohesion ${cohesion}% | conflict ${conflict}% | mentorship ${mentorship}% | grudge ${grudge}% | incident recency ${incident}%`;
+  return tr('telemetry.explain.social_context', { cohesion, conflict, mentorship, grudge, incident });
 }
 
 // Format trade-governor explainability line.
-function formatExplainabilityTradeLine(governors, tradeGovernor) {
+function formatExplainabilityTradeLine(governors, tradeGovernor, tr = englishTr()) {
   const traceGovernors =
     governors && typeof governors === "object" ? governors : {};
   const source = traceGovernors.tradeSource === "action" ? "action" : "default";
@@ -2117,13 +2337,13 @@ function formatExplainabilityTradeLine(governors, tradeGovernor) {
     1,
   ).toFixed(2);
   if (!tradeGovernor || tradeGovernor.enabled === false) {
-    return `Trade explain (${source}): disabled`;
+    return tr('telemetry.explain.trade_off', { source: tr(`telemetry.explain.sources.${source}`) });
   }
-  return `Trade explain (${source}): reserve ${reserve}, contest ${contest}, opp ${opportunity}`;
+  return tr('telemetry.explain.trade', { source: tr(`telemetry.explain.sources.${source}`), reserve, contest, opportunity });
 }
 
 // Format contracts-governor explainability line.
-function formatExplainabilityContractsLine(governors, contractsGovernor) {
+function formatExplainabilityContractsLine(governors, contractsGovernor, tr = englishTr()) {
   const traceGovernors =
     governors && typeof governors === "object" ? governors : {};
   const source =
@@ -2134,13 +2354,13 @@ function formatExplainabilityContractsLine(governors, contractsGovernor) {
     1,
   ).toFixed(2);
   if (!contractsGovernor || contractsGovernor.enabled === false) {
-    return `Contracts explain (${source}): disabled`;
+    return tr('telemetry.explain.contracts_off', { source: tr(`telemetry.explain.sources.${source}`) });
   }
-  return `Contracts explain (${source}): commit ${commit}`;
+  return tr('telemetry.explain.contracts', { source: tr(`telemetry.explain.sources.${source}`), commit });
 }
 
 // Format ruins-governor explainability line.
-function formatExplainabilityRuinsLine(governors, ruinsGovernor) {
+function formatExplainabilityRuinsLine(governors, ruinsGovernor, tr = englishTr()) {
   const traceGovernors =
     governors && typeof governors === "object" ? governors : {};
   const source = traceGovernors.ruinsSource === "action" ? "action" : "default";
@@ -2155,13 +2375,13 @@ function formatExplainabilityRuinsLine(governors, ruinsGovernor) {
     1,
   ).toFixed(2);
   if (!ruinsGovernor || ruinsGovernor.enabled === false) {
-    return `Ruins explain (${source}): disabled`;
+    return tr('telemetry.explain.ruins_off', { source: tr(`telemetry.explain.sources.${source}`) });
   }
-  return `Ruins explain (${source}): warning ${warning}, mithril ${mithril}`;
+  return tr('telemetry.explain.ruins', { source: tr(`telemetry.explain.sources.${source}`), warning, mithril });
 }
 
 // Format underrealm-governor explainability line.
-function formatExplainabilityUnderrealmLine(governors, underrealmGovernor) {
+function formatExplainabilityUnderrealmLine(governors, underrealmGovernor, tr = englishTr()) {
   const traceGovernors =
     governors && typeof governors === "object" ? governors : {};
   const source =
@@ -2182,15 +2402,18 @@ function formatExplainabilityUnderrealmLine(governors, underrealmGovernor) {
     traceGovernors.underrealmGuardMixBias,
   );
   if (!underrealmGovernor || underrealmGovernor.enabled === false) {
-    return `Underrealm explain (${source}): disabled`;
+    return tr('telemetry.explain.underrealm_off', { source: tr(`telemetry.explain.sources.${source}`) });
   }
-  return `Underrealm explain (${source}): reserve ${reserve}, depth ${depth}, mix M${miner}/H${hauler}/G${guard}`;
+  return tr('telemetry.explain.underrealm', {
+    source: tr(`telemetry.explain.sources.${source}`), reserve, depth, miner, hauler, guard,
+  });
 }
 
 // Format external-camps-governor explainability line.
 function formatExplainabilityExternalCampsLine(
   governors,
   externalCampsGovernor,
+  tr = englishTr(),
 ) {
   const traceGovernors =
     governors && typeof governors === "object" ? governors : {};
@@ -2207,13 +2430,13 @@ function formatExplainabilityExternalCampsLine(
     1,
   ).toFixed(2);
   if (!externalCampsGovernor || externalCampsGovernor.enabled === false) {
-    return `External camps explain (${source}): disabled`;
+    return tr('telemetry.explain.camps_off', { source: tr(`telemetry.explain.sources.${source}`) });
   }
-  return `External camps explain (${source}): militia ${militia}, raider ${raider}`;
+  return tr('telemetry.explain.camps', { source: tr(`telemetry.explain.sources.${source}`), militia, raider });
 }
 
 // Format social-governor explainability line.
-function formatExplainabilitySocialLine(governors, socialGovernor) {
+function formatExplainabilitySocialLine(governors, socialGovernor, tr = englishTr()) {
   const traceGovernors =
     governors && typeof governors === "object" ? governors : {};
   const source =
@@ -2228,13 +2451,15 @@ function formatExplainabilitySocialLine(governors, socialGovernor) {
     traceGovernors.socialAccountabilityBias,
   );
   if (!socialGovernor || socialGovernor.enabled === false) {
-    return `Social explain (${source}): disabled`;
+    return tr('telemetry.explain.social_off', { source: tr(`telemetry.explain.sources.${source}`) });
   }
-  return `Social explain (${source}): med ${mediation}, mnt ${mentorship}, acc ${accountability}`;
+  return tr('telemetry.explain.social', {
+    source: tr(`telemetry.explain.sources.${source}`), mediation, mentorship, accountability,
+  });
 }
 
 // Format warriors-governor explainability line.
-function formatExplainabilityWarriorsLine(governors, warriorsGovernor) {
+function formatExplainabilityWarriorsLine(governors, warriorsGovernor, tr = englishTr()) {
   const traceGovernors =
     governors && typeof governors === "object" ? governors : {};
   const source =
@@ -2264,37 +2489,47 @@ function formatExplainabilityWarriorsLine(governors, warriorsGovernor) {
     0,
     1,
   ).toFixed(2);
-  const dominant = traceGovernors.warriorDominantIntent
+  const dominantId = traceGovernors.warriorDominantIntent
     ? String(traceGovernors.warriorDominantIntent)
     : "-";
+  const dominant = dominantId === "-"
+    ? dominantId
+    : tr(`telemetry.explain.intents.${dominantId}`, null, dominantId);
   if (!warriorsGovernor || warriorsGovernor.enabled === false) {
-    return `Warriors explain (${source}): disabled`;
+    return tr('telemetry.explain.warriors_off', { source: tr(`telemetry.explain.sources.${source}`) });
   }
-  return `Warriors explain (${source}): trn ${training}, rot ${rotation}, risk ${risk}, chall ${challenge}, rec ${recovery}, dom ${dominant}`;
+  return tr('telemetry.explain.warriors', {
+    source: tr(`telemetry.explain.sources.${source}`), training, rotation, risk, challenge, recovery, dominant,
+  });
 }
 
 // Format building-governor explainability line.
-function formatExplainabilityBuildLine(governors, buildingGovernor) {
+function formatExplainabilityBuildLine(governors, buildingGovernor, tr = englishTr()) {
   const traceGovernors =
     governors && typeof governors === "object" ? governors : {};
   const source =
     traceGovernors.buildingSource === "action" ? "action" : "default";
   if (!buildingGovernor || buildingGovernor.enabled === false) {
-    return `Build explain (${source}): disabled`;
+    return tr('telemetry.explain.build_off', { source: tr(`telemetry.explain.sources.${source}`) });
   }
   const classOrder = Array.isArray(traceGovernors.buildingClassOrder)
-    ? traceGovernors.buildingClassOrder.slice(0, 2).join(">")
+    ? traceGovernors.buildingClassOrder
+        .slice(0, 2)
+        .map((name) => tr(`telemetry.explain.classes.${name}`, null, String(name)))
+        .join(">")
     : "";
   const rank = classOrder || "-";
   const mineBias = formatSignedGovernorValue(traceGovernors.buildMineBias);
   const upgradeBias = formatSignedGovernorValue(
     traceGovernors.buildUpgradeBias,
   );
-  return `Build explain (${source}): ${rank}, mine ${mineBias}, upgrade ${upgradeBias}`;
+  return tr('telemetry.explain.build', {
+    source: tr(`telemetry.explain.sources.${source}`), rank, mine: mineBias, upgrade: upgradeBias,
+  });
 }
 
 // Format workload summary line using traced job counts.
-function formatExplainabilityWorkloadLine(jobs) {
+function formatExplainabilityWorkloadLine(jobs, tr = englishTr()) {
   const safeJobs = jobs && typeof jobs === "object" ? jobs : {};
   const byType =
     safeJobs.byType && typeof safeJobs.byType === "object"
@@ -2309,13 +2544,13 @@ function formatExplainabilityWorkloadLine(jobs) {
     .sort((left, right) => right.count - left.count)
     .filter((entry) => entry.count > 0);
   if (topTypeEntries.length === 0) {
-    return `Job load: ${total} active jobs`;
+    return tr('telemetry.explain.workload', { total });
   }
   const top = topTypeEntries
     .slice(0, 2)
-    .map((entry) => `${entry.type} ${entry.count}`)
+    .map((entry) => `${tr(`telemetry.explain.jobs.${entry.type}`, null, entry.type)} ${entry.count}`)
     .join(", ");
-  return `Job load: ${total} active jobs | top ${top}`;
+  return tr('telemetry.explain.workload_top', { total, top });
 }
 
 // Format one jobs-governor line from top weighted resources.
@@ -3488,21 +3723,28 @@ function formatUnderrealmDwarfChampionToken(state, underrealm) {
   return `Hero ${dwarfId} S${survivals}`;
 }
 
-// Build a compact progression status line for the current frontier depth.
+// Build a compact progression status row for the current frontier depth (tagged `depth_progression`, the
+// Colony Report reads its value).
 function formatUnderrealmProgressionLine(
   underrealm,
   frontierLayer,
   maxUnlockedDepth,
   maxDepth,
+  tr = englishTr(),
 ) {
+  const row = (value, params = null) => labeledRow(
+    "depth_progression",
+    tr('telemetry.underrealm.progression'),
+    tr(`telemetry.underrealm.progression_values.${value}`, params),
+  );
   if (maxDepth <= 0) {
-    return "Depth progression: unavailable";
+    return row("unavailable");
   }
   if (maxUnlockedDepth <= 0) {
-    return "Depth progression: gate locked";
+    return row("gate_locked");
   }
   if (maxUnlockedDepth >= maxDepth) {
-    return `Depth progression: D${maxDepth} max unlocked`;
+    return row("max_unlocked", { depth: maxDepth });
   }
 
   const lift = underrealm && underrealm.lift ? underrealm.lift : null;
@@ -3513,7 +3755,7 @@ function formatUnderrealmProgressionLine(
       0,
       Math.min(100, Math.round((1 - remainingTicks / totalTicks) * 100)),
     );
-    return `Depth progression: lift D${lift.fromDepth}->D${lift.targetDepth} ${pct}%`;
+    return row("lift", { from: String(lift.fromDepth), to: String(lift.targetDepth), pct });
   }
 
   const frontierFloor = getUnderrealmCombatFloor(underrealm, maxUnlockedDepth);
@@ -3530,7 +3772,7 @@ function formatUnderrealmProgressionLine(
     frontierFloor.unlock.cleared === true,
   );
   if (championRequired && !championCleared) {
-    return `Depth progression: D${maxUnlockedDepth + 1} locked by champion`;
+    return row("champion_locked", { depth: maxUnlockedDepth + 1 });
   }
 
   if (frontierLayer && frontierLayer.economy) {
@@ -3544,11 +3786,11 @@ function formatUnderrealmProgressionLine(
     );
     if (target > 0) {
       const pct = Math.min(100, Math.round((progress / target) * 100));
-      return `Depth progression: D${maxUnlockedDepth} survey ${pct}%`;
+      return row("survey", { depth: maxUnlockedDepth, pct });
     }
   }
 
-  return `Depth progression: D${maxUnlockedDepth}->D${maxUnlockedDepth + 1} pending`;
+  return row("pending", { from: maxUnlockedDepth, to: maxUnlockedDepth + 1 });
 }
 
 // Build a compact champion-gate status line for the frontier depth.
@@ -3659,7 +3901,7 @@ function formatUnderrealmPressureLine(
 }
 
 // Build underrealm status lines for the dedicated Underrealm telemetry section.
-function getUnderrealmTelemetryLines(state) {
+function getUnderrealmTelemetryLines(state, tr = englishTr()) {
   const underrealm = state && state.underrealm;
   if (!underrealm || underrealm.enabled === false) {
     return [];
@@ -3734,6 +3976,7 @@ function getUnderrealmTelemetryLines(state) {
       frontierLayer,
       maxUnlockedDepth,
       maxDepth,
+      tr,
     ),
   );
   lines.push(
@@ -4494,6 +4737,7 @@ function formatTempleProgressStatus(templeJob, config) {
 
 module.exports = {
   buildTelemetrySections,
+  getSectionValue,
   getTelemetryLayouts,
   formatColumns,
   getTelemetryColumnWidth,

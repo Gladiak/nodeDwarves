@@ -1,5 +1,7 @@
 'use strict';
 
+const { t, interpolate, languageOf, SOURCE_LANGUAGE } = require('./i18n');
+
 const NAME_START = [
   'Bal', 'Bor', 'Dor', 'Dur', 'Eld', 'Far', 'Gar', 'Gim',
   'Grim', 'Hild', 'Krag', 'Krom', 'Kor', 'Lod', 'Mor', 'Nain',
@@ -580,8 +582,226 @@ function buildDwarfLore(dwarf, state, config) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Localized lore (presentation only). buildDwarfLore above stays the English source read by identities, events and
+// the simulation; the dwarf sheet of another language composes the same picks (same seeds and salts) from the
+// parallel pools in `locales/<language>/lore.json` (`lore.pools.<pool>.<index>`, same length and order as the
+// English arrays below, which `locales/en/lore.json` mirrors) with that language's templates
+// (`lore.templates.<field>`). Names, houses and runes never change. Nothing here draws random numbers or writes state.
+// ---------------------------------------------------------------------------------------------------------------
+
+// The English pools by their locale name (lore.pools.<name>), for the localized sheet and its tooling.
+const LORE_POOLS = Object.freeze({
+  epithet_prefixes: EPITHET_PREFIX,
+  epithet_suffixes: EPITHET_SUFFIX,
+  ranks: RANKS,
+  archetypes: ARCHETYPES,
+  trait_adjectives: TRAIT_ADJECTIVES,
+  trait_nouns: TRAIT_NOUNS,
+  taboos: TABOOS,
+  marks: MARKS,
+  totem_adjectives: TOTEM_ADJECTIVES,
+  totem_beasts: TOTEM_BEASTS,
+  vow_verbs: VOW_VERBS,
+  vow_objects: VOW_OBJECTS,
+  vow_qualifiers: VOW_QUALIFIERS,
+  oath_objects: OATH_OBJECTS,
+  blazon_fields: BLAZON_FIELDS,
+  blazon_charges: BLAZON_CHARGES,
+  blazon_trims: BLAZON_TRIMS,
+  motto_verbs: MOTTO_VERBS,
+  motto_objects: MOTTO_OBJECTS,
+  motto_qualifiers: MOTTO_QUALIFIERS,
+  saga_templates: SAGA_TEMPLATES,
+  saga_actions: SAGA_ACTIONS,
+  saga_objects: SAGA_OBJECTS,
+  saga_places: SAGA_PLACES,
+  saga_scenes: SAGA_SCENES,
+});
+
+// The English role titles by role, plus `wayfarer` for a dwarf without a role (lore.role_titles.<role>).
+const LORE_ROLE_TITLES = Object.freeze({ ...ROLE_TITLES, wayfarer: 'Wayfarer' });
+
+// Index of the entry pickFromList returns for the same list, seed and salt (-1 for an empty list).
+function pickIndex(list, seed, salt) {
+  if (!Array.isArray(list) || list.length === 0) {
+    return -1;
+  }
+  return mixSeed(seed + salt) % list.length;
+}
+
+// Indices of the two trait picks, with buildDwarfTraits' reroll when both English traits read the same.
+function pickTraitIndices(baseSeed) {
+  const pair = (adjSalt, nounSalt) => [pickIndex(TRAIT_ADJECTIVES, baseSeed, adjSalt), pickIndex(TRAIT_NOUNS, baseSeed, nounSalt)];
+  const text = ([adj, noun]) => `${TRAIT_ADJECTIVES[adj]} ${TRAIT_NOUNS[noun]}`.trim();
+  const first = pair(31, 37);
+  let second = pair(41, 43);
+  if (text(second) === text(first)) {
+    second = pair(47, 53);
+  }
+  return [first, second];
+}
+
+// Indices of one saga line's template and words (buildSagaLine's salts).
+function pickSagaIndices(baseSeed, salt) {
+  return {
+    template: pickIndex(SAGA_TEMPLATES, baseSeed, salt),
+    action: pickIndex(SAGA_ACTIONS, baseSeed, salt + 1),
+    object: pickIndex(SAGA_OBJECTS, baseSeed, salt + 2),
+    place: pickIndex(SAGA_PLACES, baseSeed, salt + 3),
+    scene: pickIndex(SAGA_SCENES, baseSeed, salt + 4),
+  };
+}
+
+// The pool indices behind a dwarf's descriptive lore (the same picks buildDwarfLore makes), or null without a dwarf.
+function buildDwarfLorePicks(dwarf, state, config) {
+  if (!dwarf) {
+    return null;
+  }
+  const baseSeed = hashString(`${getLoreSeed(state, config)}:${dwarf.id}`);
+  return {
+    role: dwarf.role ? String(dwarf.role) : '',
+    mood: describeMorale(dwarf.state ? dwarf.state.morale : 0),
+    epithet: { prefix: pickIndex(EPITHET_PREFIX, baseSeed, 59), suffix: pickIndex(EPITHET_SUFFIX, baseSeed, 61) },
+    rank: pickIndex(RANKS, baseSeed, 83),
+    archetype: pickIndex(ARCHETYPES, baseSeed, 89),
+    traits: pickTraitIndices(baseSeed),
+    taboo: pickIndex(TABOOS, baseSeed, 131),
+    mark: pickIndex(MARKS, baseSeed, 137),
+    totem: { adjective: pickIndex(TOTEM_ADJECTIVES, baseSeed, 103), beast: pickIndex(TOTEM_BEASTS, baseSeed, 107) },
+    oath: pickIndex(OATH_OBJECTS, baseSeed, 67),
+    vow: {
+      verb: pickIndex(VOW_VERBS, baseSeed, 109),
+      object: pickIndex(VOW_OBJECTS, baseSeed, 113),
+      qualifier: pickIndex(VOW_QUALIFIERS, baseSeed, 127),
+    },
+    blazon: {
+      field: pickIndex(BLAZON_FIELDS, baseSeed, 139),
+      charge: pickIndex(BLAZON_CHARGES, baseSeed, 149),
+      trim: pickIndex(BLAZON_TRIMS, baseSeed, 157),
+    },
+    motto: {
+      verb: pickIndex(MOTTO_VERBS, baseSeed, 107),
+      object: pickIndex(MOTTO_OBJECTS, baseSeed, 109),
+      qualifier: pickIndex(MOTTO_QUALIFIERS, baseSeed, 113),
+    },
+    saga: [pickSagaIndices(baseSeed, 127), pickSagaIndices(baseSeed, 137)],
+  };
+}
+
+// Italian articulated prepositions: "di il" -> "del", "a l'" -> "all'", "su la" -> "sulla" (joins of templates and pools).
+const ITALIAN_CONTRACTIONS = {
+  di: { il: 'del', lo: 'dello', la: 'della', i: 'dei', gli: 'degli', le: 'delle', "l'": "dell'" },
+  a: { il: 'al', lo: 'allo', la: 'alla', i: 'ai', gli: 'agli', le: 'alle', "l'": "all'" },
+  da: { il: 'dal', lo: 'dallo', la: 'dalla', i: 'dai', gli: 'dagli', le: 'dalle', "l'": "dall'" },
+  in: { il: 'nel', lo: 'nello', la: 'nella', i: 'nei', gli: 'negli', le: 'nelle', "l'": "nell'" },
+  su: { il: 'sul', lo: 'sullo', la: 'sulla', i: 'sui', gli: 'sugli', le: 'sulle', "l'": "sull'" },
+};
+
+// Contract every preposition + definite article pair of an Italian text into its articulated form.
+function contractItalian(text) {
+  return String(text || '')
+    .replace(/(?<!\p{L})(di|a|da|in|su) (il|lo|la|i|gli|le) /gu, (match, prep, article) => `${ITALIAN_CONTRACTIONS[prep][article]} `)
+    .replace(/(?<!\p{L})(di|a|da|in|su) l'/gu, (match, prep) => ITALIAN_CONTRACTIONS[prep]["l'"]);
+}
+
+// Split an Italian noun written with its indefinite article ("una pietra", "un'aquila") into the bare noun and
+// its gender; a noun written without an article counts as masculine.
+function splitItalianNoun(text) {
+  const value = String(text || '').trim();
+  const match = value.match(/^(uno|una|un)\s+(.+)$/u) || value.match(/^(un')(.+)$/u);
+  if (!match) {
+    return { noun: value, feminine: false };
+  }
+  return { noun: match[2].trim(), feminine: match[1] === 'una' || match[1] === "un'" };
+}
+
+// Agree an Italian adjective (or adjectival phrase led by one) with a feminine noun: the first word's final -o
+// becomes -a ("stoico" -> "stoica", "cinto di ferro" -> "cinta di ferro"); other endings do not change.
+function agreeItalianAdjective(text, feminine) {
+  const value = String(text || '');
+  if (!feminine) {
+    return value;
+  }
+  return value.replace(/^(\p{L}{2,})o(?=\s|$)/u, '$1a');
+}
+
+// Per-language grammar of the composed lore: noun splitting, adjective agreement and contractions.
+const LORE_GRAMMAR = {
+  it: { splitNoun: splitItalianNoun, agree: agreeItalianAdjective, finish: contractItalian },
+};
+const PLAIN_GRAMMAR = {
+  splitNoun: (text) => ({ noun: String(text || ''), feminine: false }),
+  agree: (text) => String(text || ''),
+  finish: (text) => String(text || ''),
+};
+
+// Descriptive lore of a dwarf in the config's language: buildDwarfLore itself in English, otherwise the same picks
+// composed from the language's pools and templates (names, house, runes, stats, virtue and flaw stay as built).
+function buildLocalizedLore(dwarf, state, config) {
+  const lore = buildDwarfLore(dwarf, state, config);
+  const language = languageOf(config);
+  const picks = buildDwarfLorePicks(dwarf, state, config);
+  if (language === SOURCE_LANGUAGE || !picks) {
+    return lore;
+  }
+  const grammar = LORE_GRAMMAR[language] || PLAIN_GRAMMAR;
+  const pool = (name, index) => t(config, `lore.pools.${name}.${index}`, null, LORE_POOLS[name][index] || '');
+  const compose = (name, params) => grammar.finish(t(config, `lore.templates.${name}`, params)).trim();
+  // A noun and its adjective in the language's order and agreement (traits, totem).
+  const pair = (template, adjective, noun) => {
+    const split = grammar.splitNoun(noun);
+    return compose(template, { adjective: grammar.agree(adjective, split.feminine), noun: split.noun });
+  };
+  const roleTitle = picks.role
+    ? t(config, `lore.role_titles.${picks.role}`, null,
+      capitalize(t(config, `panels.inspect.roles.${picks.role}`, null, picks.role)))
+    : t(config, 'lore.role_titles.wayfarer');
+  const mood = capitalize(t(config, `panels.inspect.moods.${picks.mood}`, null, picks.mood));
+  return {
+    ...lore,
+    title: compose('title', { mood, role: roleTitle }),
+    epithet: compose('epithet', {
+      prefix: pool('epithet_prefixes', picks.epithet.prefix),
+      suffix: pool('epithet_suffixes', picks.epithet.suffix),
+    }),
+    rank: pool('ranks', picks.rank),
+    archetype: pool('archetypes', picks.archetype),
+    traits: picks.traits.map(([adjective, noun]) => pair('trait', pool('trait_adjectives', adjective), pool('trait_nouns', noun))),
+    taboo: pool('taboos', picks.taboo),
+    mark: pool('marks', picks.mark),
+    totem: pair('totem', pool('totem_adjectives', picks.totem.adjective), pool('totem_beasts', picks.totem.beast)),
+    oath: compose('oath', { target: pool('oath_objects', picks.oath) }),
+    vow: compose('vow', {
+      verb: pool('vow_verbs', picks.vow.verb),
+      object: pool('vow_objects', picks.vow.object),
+      qualifier: pool('vow_qualifiers', picks.vow.qualifier),
+    }),
+    blazon: compose('blazon', {
+      field: pool('blazon_fields', picks.blazon.field),
+      charge: pool('blazon_charges', picks.blazon.charge),
+      trim: pool('blazon_trims', picks.blazon.trim),
+    }),
+    motto: compose('motto', {
+      verb: pool('motto_verbs', picks.motto.verb),
+      object: pool('motto_objects', picks.motto.object),
+      qualifier: pool('motto_qualifiers', picks.motto.qualifier),
+    }),
+    saga: picks.saga.map((line) => grammar.finish(interpolate(pool('saga_templates', line.template), {
+      action: pool('saga_actions', line.action),
+      object: pool('saga_objects', line.object),
+      place: pool('saga_places', line.place),
+      scene: pool('saga_scenes', line.scene),
+    })).trim()),
+  };
+}
+
 module.exports = {
   buildDwarfLore,
+  buildDwarfLorePicks,
+  buildLocalizedLore,
+  LORE_POOLS,
+  LORE_ROLE_TITLES,
   capitalize,
   describeMorale,
   getLoreSeed,

@@ -855,7 +855,7 @@ function renderFrame(state, config, runtime, options = {}) {
   }
 
   // First-game tour tip (options.tip from the app), only while no other panel is open.
-  const tipPanel = canShowTip(state) ? buildTipPanel(options.tip, runtime) : null;
+  const tipPanel = canShowTip(state) ? buildTipPanel(options.tip, runtime, config) : null;
   if (tipPanel) {
     applyTipPanel(grid, tipPanel, panelColors, config);
   }

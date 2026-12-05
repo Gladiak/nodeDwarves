@@ -6,12 +6,10 @@ const { fitLine, wrapLine } = require('./format');
 const { normalizeEventLogEntry, isDramaEventCategory } = require('../simulation/events');
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../dwarf_identity');
 const { resolvePlaceLabel } = require('../place_identity');
+const { t } = require('../i18n');
+const { translateEventText, translatePhrase } = require('./event_text');
 
 const FILTER_ORDER = ['all', 'drama'];
-const FILTER_LABELS = {
-  all: 'All events',
-  drama: 'Dwarf drama',
-};
 
 const EVENT_IMPORTANCE_LABELS = {
   ambient: 'AMBIENT',
@@ -85,7 +83,7 @@ function buildEventLogLines(state, config, width, height, panelState) {
   // Keys live in the key bar of the map frame, so every row holds content.
   const maxContent = Math.max(0, height);
   const lines = [];
-  pushLine(lines, 'NODEDWARVES EVENT LOG', width, 'hud_header');
+  pushLine(lines, t(config, 'panels.event_log.title'), width, 'hud_header');
 
   const filter = normalizeFilterId(panelState && panelState.filter);
   const allEntries = collectEventEntries(state);
@@ -95,7 +93,8 @@ function buildEventLogLines(state, config, width, height, panelState) {
 
   pushLine(
     lines,
-    `Filter: ${FILTER_LABELS[filter]} | Stored ${allEntries.length} | Matched ${filteredEntries.length} | Offset ${offset}`,
+    t(config, 'panels.event_log.status', { filter: t(config, `panels.event_log.filters.${filter}`),
+      stored: allEntries.length, matched: filteredEntries.length, offset }),
     width,
     'weather_clear',
   );
@@ -106,7 +105,7 @@ function buildEventLogLines(state, config, width, height, panelState) {
   const bodyRows = [];
   const identityCache = createDwarfIdentityCache();
   if (visibleEntries.length === 0) {
-    pushLine(bodyRows, 'No events available for the selected filter.', width, null);
+    pushLine(bodyRows, t(config, 'panels.event_log.empty'), width, null);
   } else {
     for (const entry of visibleEntries) {
       if (bodyRows.length >= availableRows) {
@@ -194,10 +193,10 @@ function pushWrappedEventRows(lines, entry, width, maxRows, state, config, ident
   const colorKey = IMPORTANCE_COLOR_KEYS[importance]
     || CATEGORY_COLOR_KEYS[entry.category]
     || null;
-  const prefix = `[t${Math.max(0, Number(entry.tick || 0))}][${EVENT_IMPORTANCE_LABELS[importance]}] `;
+  const prefix = `[t${Math.max(0, Number(entry.tick || 0))}][${t(config, `panels.event_log.importance.${importance}`, null, EVENT_IMPORTANCE_LABELS[importance])}] `;
   const safeWidth = Math.max(1, Math.floor(Number(width || 1)));
   const availableMessageWidth = Math.max(1, safeWidth - prefix.length);
-  const wrapped = wrapLine(String(entry.message || ''), availableMessageWidth);
+  const wrapped = wrapLine(String(translateEventText(entry.message, config, entry) || ''), availableMessageWidth);
   if (wrapped.length === 0) {
     return;
   }
@@ -247,11 +246,11 @@ function buildEventMetadata(entry, state, config, identityCache, width) {
   const facts = [];
   const actors = formatEventActors(entry && entry.actors, state, config, identityCache);
   if (actors) {
-    facts.push(`Actors: ${actors}`);
+    facts.push(`${t(config, 'panels.event_log.actors')}: ${actors}`);
   }
-  const location = formatEventLocation(entry && entry.location, state, width);
+  const location = formatEventLocation(entry && entry.location, state, width, config);
   if (location) {
-    facts.push(`At: ${location}`);
+    facts.push(`${t(config, 'panels.event_log.at')}: ${location}`);
   }
   const sagaId = String(entry && entry.sagaId || '').trim();
   if (sagaId) {
@@ -275,7 +274,7 @@ function formatEventActors(actors, state, config, identityCache) {
         cache: identityCache,
         snapshot: actor,
       }).displayName
-      : String(actor.label || actor.id || '').trim();
+      : String(translatePhrase(actor.label, config) || actor.id || '').trim();
     if (label && !labels.includes(label)) {
       labels.push(label);
     }
@@ -286,7 +285,7 @@ function formatEventActors(actors, state, config, identityCache) {
 }
 
 // Format a canonical location as a compact human-readable scope and coordinate.
-function formatEventLocation(location, state, width) {
+function formatEventLocation(location, state, width, config = null) {
   if (!location || typeof location !== 'object') {
     return '';
   }
@@ -299,11 +298,12 @@ function formatEventLocation(location, state, width) {
   let fallback = '';
   if (scope === 'underrealm') {
     const depth = Number(location.depth);
-    fallback = Number.isSafeInteger(depth) && depth >= 1 ? `Underrealm depth ${depth}` : 'Underrealm';
+    fallback = Number.isSafeInteger(depth) && depth >= 1 ? t(config, 'panels.places.underrealm_depth', { depth })
+      : t(config, 'panels.places.underrealm');
   } else if (scope === 'surface') {
-    fallback = 'Surface';
+    fallback = t(config, 'panels.places.surface');
   } else if (scope === 'world') {
-    fallback = 'World';
+    fallback = t(config, 'panels.places.world');
   }
   const coordinates = Number.isSafeInteger(location.x)
     && location.x >= 0
@@ -311,7 +311,7 @@ function formatEventLocation(location, state, width) {
     && location.y >= 0
     ? ` (${location.x},${location.y})`
     : '';
-  const place = label || fallback;
+  const place = translatePhrase(label, config) || fallback;
   return place ? `${place}${coordinates}` : '';
 }
 

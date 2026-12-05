@@ -1,0 +1,396 @@
+{
+  "number_locale": "it-IT",
+  "title": "GILDA DEGLI ESPLORATORI",
+  "sealed_caption": "Nessuna sede della gilda sorge ancora in questa colonia: la Gilda degli Esploratori è disattivata in questa partita (guild.enabled).",
+  "more_above": "▲ altro sopra ▲",
+  "more_below": "▼ altro sotto ▼",
+  "ticks_short": "{ticks}t",
+  "at_tick": "t{tick}",
+  "depth_letter": "L",
+  "depth_short": "L{depth}",
+  "dwarves_short": "{count} nani",
+  "dwarves_short_one": "{count} nano",
+  "header": {
+    "returned": "{count} ritorni",
+    "returned_one": "{count} ritorno",
+    "recalled": "{count} richiami",
+    "recalled_one": "{count} richiamo",
+    "lost": "{count} morti",
+    "lost_one": "{count} morto",
+    "rank": "Grado",
+    "points_of": "{points} / {next} pt",
+    "highest": "{points} pt · massimo",
+    "away": "Fuori",
+    "allowed": "{used} su {cap} ammessi",
+    "able_share": "({percent}% di {able} abili)",
+    "home_idle": "liberi {idle} · riserva {reserve}",
+    "held": "Partenze sospese: {reason}",
+    "open": "Partenze aperte",
+    "field_budget": " · budget della stagione dei campi",
+    "home_before_fields": " · a casa prima dei campi ({ticks}t)",
+    "boons": "Bonus",
+    "boons_none": "nessuno attivo"
+  },
+  "sections": {
+    "on_the_road": "IN VIAGGIO",
+    "board": "BACHECA",
+    "offers": "({count} offerte)",
+    "offers_one": "({count} offerta)",
+    "latest_returns": "ULTIMI RITORNI",
+    "timeline": "CRONOLOGIA",
+    "mission": "MISSIONE",
+    "who_goes": "CHI PARTE",
+    "party": "COMPAGNIA",
+    "party_count": "({count})",
+    "party_count_lost": "({count}, caduti: {lost})"
+  },
+  "empty": {
+    "parties": "Nessuna compagnia è fuori.",
+    "board": "La bacheca è vuota.",
+    "returns": "Ancora nessuno."
+  },
+  "phases": {
+    "outbound": "in cammino",
+    "onSite": "al lavoro",
+    "returning": "verso casa"
+  },
+  "trip": {
+    "out": "via",
+    "work": "sito",
+    "back": "casa",
+    "on_the_way": "IN CAMMINO",
+    "at_work": "AL LAVORO",
+    "coming_home": "VERSO CASA",
+    "recalled_home": "RICHIAMATA",
+    "phase_index": "{phase} {index}/3"
+  },
+  "card": {
+    "ticks_left": " · {ticks}t",
+    "party_facts": "{size} nani · {percent}% · casa {ticks}t",
+    "offer_facts": "{min}-{max} nani · {ticks}t · ",
+    "offer_points": "≤{points} pt",
+    "known_ground": "terreno noto",
+    "new_ground": "terreno nuovo",
+    "expires": "scade {ticks}t"
+  },
+  "effects": {
+    "raidDeathRate": "morti da predoni",
+    "huntDeathRisk": "morti a caccia",
+    "diseaseMortality": "morti di malattia",
+    "deepRaidSpawn": "assalti profondi",
+    "deepRaidCasualty": "vittime nel profondo",
+    "text": "-{percent}% {cause}",
+    "seals_long": "{effect} su questo livello per sigillo, fino a {max}; uno si consuma ogni {ticks} tick",
+    "seals_short": "{effect}/sigillo",
+    "chart_long": "{effect} su questo livello per {ticks} tick dopo il ritorno (ridisegnata, mai cumulata)",
+    "timed_long": "{effect} per {ticks} tick dopo il ritorno (rinnovato, mai cumulato)",
+    "timed_short": "{effect}, {ticks}t"
+  },
+  "place": {
+    "wilds": "le terre selvagge",
+    "depth": "il livello {depth} del Sottoregno",
+    "surface": "{terrain} a {direction} di V{village}",
+    "surface_short": "{terrain} a {direction} di V{village}",
+    "depth_short": "il livello {depth}"
+  },
+  "terrain": {
+    "plain": "la pianura",
+    "fertile": "la terra fertile",
+    "pasture": "il pascolo",
+    "food": "i cespugli di bacche",
+    "forest": "il bosco",
+    "hill": "la collina",
+    "mountain": "la montagna",
+    "steppe": "la steppa",
+    "marsh": "la palude",
+    "scarp": "la scarpata",
+    "river": "il fiume",
+    "lake": "il lago",
+    "stone": "la pietraia",
+    "cave": "la grotta",
+    "shrine": "il santuario",
+    "wall": "la parete di roccia",
+    "road": "la strada",
+    "grass": "il prato",
+    "cherry": "il ciliegeto",
+    "ford": "il guado",
+    "bridge": "il ponte",
+    "land": "la terra"
+  },
+  "directions": {
+    "east": "est",
+    "south_east": "sud-est",
+    "south": "sud",
+    "south_west": "sud-ovest",
+    "west": "ovest",
+    "north_west": "nord-ovest",
+    "north": "nord",
+    "north_east": "nord-est"
+  },
+  "reasons": {
+    "the_guild_opens_later": "la gilda apre più tardi",
+    "surface_raid": "incursione in superficie",
+    "recent_recall": "richiamo recente",
+    "field_season": "stagione dei campi",
+    "food_levy": "leva del cibo",
+    "too_few_able_adults": "troppo pochi adulti abili",
+    "food_stores_low": "scorte di cibo basse",
+    "water_stores_low": "scorte d'acqua basse",
+    "food_output_too_lean": "produzione di cibo scarsa",
+    "food_output_below_need": "cibo sotto il fabbisogno",
+    "test": "prova"
+  },
+  "outcome": {
+    "recalled": "richiamata ({reason})",
+    "lost": "perduta",
+    "lost_dead": "perduta, {count} morti",
+    "lost_dead_one": "perduta, {count} morto",
+    "returned": "tornata",
+    "returned_lost": "tornata, {count} caduti",
+    "returned_lost_one": "tornata, {count} caduto"
+  },
+  "detail": {
+    "recalled_at": "Richiamata al tick {tick} ({reason})",
+    "on_the_road": "In viaggio: {phase}",
+    "on_the_board": "In bacheca, scade fra {ticks} tick",
+    "rank": " · grado {rank} · ",
+    "left_at": "partita t{tick}",
+    "home_in": " · a casa fra {ticks}t (≈ t{at})",
+    "if_now": "se parte ora",
+    "in_all": "{ticks}t in tutto · a casa ≈ t{at}",
+    "from_home": " · {ticks}t da casa",
+    "done": " · {done} su {length}t fatti, {left}t rimasti"
+  },
+  "facts": {
+    "destination": "Meta",
+    "party": "Compagnia",
+    "reward": "Premio",
+    "effect": "Effetto",
+    "outcome": "Esito",
+    "where_deep": "livello {depth} del Sottoregno, dove lavora la squadra",
+    "where_surface": "{place}, a {steps} passi da V{village}",
+    "dwarves": "{count} nani",
+    "dwarves_one": "{count} nano",
+    "dwarves_range": "{min}-{max} nani",
+    "who": " · adulti inattivi, niente guardie né anziani",
+    "reward_party": "+{points} pt",
+    "reward_offer": "fino a +{points} pt",
+    "rated_party": " calcolato sui {count} partiti",
+    "rated_offer": " calcolato sulla compagnia che parte",
+    "halved": " · dimezzato, terreno noto",
+    "to_next": " · {percent}% verso {rank}",
+    "route_knowledge": "Conoscenza del percorso.",
+    "who_goes": "Da {min} a {max} adulti abili inattivi, scelti alla partenza; guardie, fornitori e anziani restano a casa."
+  },
+  "route": {
+    "goal": "meta",
+    "party": "compagnia",
+    "walked": "fatto",
+    "the_way": "il cammino",
+    "title": "PERCORSO · {count} passi",
+    "title_one": "PERCORSO · {count} passo",
+    "surface_short": "Sup",
+    "delvers": "{count} scavatori",
+    "delvers_one": "{count} scavatore",
+    "seals": "sigilli",
+    "party_at": "compagnia: {where}",
+    "the_surface": "in superficie",
+    "shaft_title": "POZZO · livello {depth}"
+  },
+  "castes": {
+    "providers": "fornitori",
+    "builders": "muratori",
+    "guards": "guardie",
+    "delvers": "scavatori"
+  },
+  "stages": {
+    "adult": "adulto",
+    "child": "bambino",
+    "elder": "anziano"
+  },
+  "lines": {
+    "farming": "campi",
+    "herding": "pascolo",
+    "hunting": "caccia",
+    "preserving": "conserve",
+    "building": "edilizia"
+  },
+  "ranks": {
+    "scouts": "Vedette",
+    "pathfinders": "Apripista",
+    "outriders": "Battistrada",
+    "delvewardens": "Custodi del Fondo",
+    "brood_breakers": "Spezzanidi",
+    "dread_wardens": "Guardiani del Terrore",
+    "frontier_masters": "Maestri di Frontiera"
+  },
+  "missions": {
+    "reconnaissance": {
+      "label": "Ricognizione locale",
+      "titles": [
+        "Batti i margini presso {place}",
+        "Conta i sentieri per {place}",
+        "Segna i tumuli presso {place}"
+      ],
+      "lore": [
+        "Le vecchie mappe si fermano a un giorno di cammino dal focolare. Gli esploratori vanno a vedere ciò che la mappa ha dimenticato: un guado, l'imbocco di una grotta, un pendio che frana in primavera.",
+        "Ogni gilda comincia con uno stivale infangato. La compagnia segnerà le pietre col gesso e tornerà con uno schizzo su cui gli anziani potranno discutere."
+      ],
+      "outcome": "Note di percorso per la bacheca."
+    },
+    "valley_patrol": {
+      "label": "Pattuglia della valle",
+      "titles": [
+        "Pattuglia verso {place}",
+        "Batti il confine presso {place}"
+      ],
+      "lore": [
+        "Le bestie lasciano segni prima di arrivare: recinti rotti, ossa sparse, impronte nell'argilla. Una pattuglia impara a leggerli.",
+        "La pattuglia percorre le piste esterne della colonia, sgombra gli alberi caduti e annota dove il sentiero si allaga."
+      ],
+      "outcome": "Mappa dei sentieri della valle."
+    },
+    "hunting_survey": {
+      "label": "Rilievo delle piste di caccia",
+      "titles": [
+        "Segui le mandrie per {place}",
+        "Rileva le piste presso {place}"
+      ],
+      "lore": [
+        "I cacciatori muoiono dove non conoscono il terreno. Gli apripista seguono le mandrie in migrazione e segnano i canaloni, gli acquitrini e le poste sicure.",
+        "Una compagnia di rilievo dorme sulle piste per giorni, contando gli zoccoli e annotando dove le mandrie svoltano in autunno."
+      ],
+      "outcome": "Mappe delle rotte delle mandrie."
+    },
+    "herb_gathering": {
+      "label": "Raccolta di erbe",
+      "titles": [
+        "Cerca radici amare presso {place}",
+        "Cogli muschio oltre {place}"
+      ],
+      "lore": [
+        "I guaritori chiedono radici che crescono solo sui pendii freddi. La compagnia porta cesti, palette e una lista scritta da tre mani diverse.",
+        "Il muschio della febbre cresce sotto le pietre esposte a nord. Va colto prima del gelo e seccato prima che marcisca."
+      ],
+      "outcome": "Erbe per i guaritori."
+    },
+    "raider_watch": {
+      "label": "Vedetta sui predoni",
+      "titles": [
+        "Vedetta sui predoni oltre {place}",
+        "Veglia sopra {place}"
+      ],
+      "lore": [
+        "Da una rupe alta i battistrada vedono tre valli. Non accendono fuochi e parlano sottovoce, spiando i branchi in movimento.",
+        "I predoni arrivano ogni anno lungo gli stessi letti di fiume asciutti. I battistrada si accampano sopra di essi e contano ciò che passa."
+      ],
+      "outcome": "Avvisi sui movimenti dei predoni."
+    },
+    "trade_approach": {
+      "label": "Via commerciale",
+      "titles": [
+        "Apri una via verso {place}",
+        "Incontra stranieri presso {place}"
+      ],
+      "lore": [
+        "Una strada è prima di tutto una promessa. I battistrada portano doni e buone maniere a chiunque sia accampato oltre le colline.",
+        "Degli stranieri sono stati visti vicino all'acqua lontana. La compagnia scoprirà chi sono, cosa commerciano e chi temono."
+      ],
+      "outcome": "Una via nota per le carovane."
+    },
+    "ruins_scouting": {
+      "label": "Esplorazione delle rovine",
+      "titles": [
+        "Esplora i crolli presso {place}",
+        "Traccia le mura presso {place}"
+      ],
+      "lore": [
+        "Prima che i guerrieri scendano in una rovina, qualcuno deve trovarne le porte. Gli esploratori misurano le sale e annotano dove il pavimento suona vuoto.",
+        "Popoli più antichi costruirono qui e partirono in fretta. Gli esploratori cercano i loro segni e ciò che li fece fuggire."
+      ],
+      "outcome": "Piante delle rovine."
+    },
+    "seal_burrows": {
+      "label": "Sigillare le tane",
+      "titles": [
+        "Sigilla le tane presso {place}",
+        "Mura i cunicoli presso {place}"
+      ],
+      "lore": [
+        "Le creature del profondo non scavano le proprie sale: usano vecchi cunicoli. I custodi del fondo li trovano seguendo la corrente d'aria e li riempiono di pietra e perni di ferro.",
+        "Ogni tana sigillata è una strada in meno per la covata. I custodi lavorano al lume delle lanterne, ascoltando i graffi dietro la roccia."
+      ],
+      "outcome": "Tane sigillate: meno incursioni sul livello finché reggono."
+    },
+    "frontier_chart": {
+      "label": "Carta della frontiera",
+      "titles": [
+        "Mappa le uscite presso {place}",
+        "Mappa la frontiera presso {place}"
+      ],
+      "lore": [
+        "Uno scavatore che conosce tre vie d'uscita torna a casa. I cartografi percorrono ogni galleria laterale della frontiera e dipingono frecce sulle pareti.",
+        "La frontiera cambia a ogni settimana di scavo. La carta va ridisegnata prima che la vecchia diventi una bugia."
+      ],
+      "outcome": "Carta aggiornata: gli scavatori sfuggono alle incursioni."
+    },
+    "clear_floor": {
+      "label": "Ripulire un livello",
+      "titles": [
+        "Spezza la covata presso {place}",
+        "Ripulisci le tane sotto {place}"
+      ],
+      "lore": [
+        "Gli spezzanidi vanno dove i predoni fanno il nido. Avanzano in un muro di scudi, bruciano i nidi e ricacciano nel buio qualunque cosa viva lì.",
+        "Un livello ripulito resta quieto per una stagione. Gli spezzanidi sanno che non durerà, ed è per questo che tornano."
+      ],
+      "outcome": "Un livello quieto (per ora senza effetto)."
+    },
+    "terror_marks": {
+      "label": "Segni del terrore",
+      "titles": [
+        "Appendi trofei presso {place}",
+        "Erigi pietre-monito presso {place}"
+      ],
+      "lore": [
+        "Il popolo del profondo teme i propri morti. I guardiani del terrore appendono teschi e lame spezzate a ogni incrocio, perché qualunque cosa salga esiti.",
+        "Rune di avvertimento sono incise dove le gallerie si incontrano. Anche i predoni più audaci rallentano quando le vedono."
+      ],
+      "outcome": "I predoni esitano sul livello (per ora senza effetto)."
+    },
+    "long_expedition": {
+      "label": "Lunga spedizione",
+      "titles": [
+        "Esplora le terre oltre {place}",
+        "Cerca vie perdute oltre {place}"
+      ],
+      "lore": [
+        "Oltre l'ultimo tumulo si stendono terre che nessuno nella colonia ha mai visto. I maestri prendono i camminatori più forti, le mappe migliori e una canzone per ogni notte.",
+        "Le lunghe spedizioni tornano cambiate: più magre, più sagge, con storie che i bambini ripeteranno per anni."
+      ],
+      "outcome": "Racconti, vie e reperti rari (per ora senza effetto)."
+    },
+    "ruins_revisit": {
+      "label": "Ritorno alle rovine",
+      "titles": [
+        "Torna alle sale presso {place}",
+        "Perlustra le volte presso {place}"
+      ],
+      "lore": [
+        "Una stanza ripulita nasconde ancora qualcosa: una pietra smossa, un falso pavimento, una chiave in una mano morta. I maestri cercano lentamente, carte alla mano.",
+        "La prima compagnia ha combattuto; questa legge. Ogni graffio sulle pareti può indicare qualcosa di più antico."
+      ],
+      "outcome": "Ricerca nelle stanze ripulite (per ora senza effetto)."
+    }
+  },
+  "directions_short": {
+    "north": "N",
+    "north_east": "NE",
+    "east": "E",
+    "south_east": "SE",
+    "south": "S",
+    "south_west": "SO",
+    "west": "O",
+    "north_west": "NO"
+  }
+}

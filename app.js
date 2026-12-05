@@ -24,6 +24,7 @@ const { loadPolicy } = require('./src/ai_policy');
 const { getSpawnOrderedIds } = require('./src/dwarf_lore');
 const { shouldTriggerEndgameReset, runEndgameReset } = require('./src/simulation/endgame');
 const { exportChronicle } = require('./src/chronicle_export');
+const { t } = require('./src/i18n');
 const { buildCurrentChronicleSnapshot } = require('./src/simulation/chronicle');
 const {
   changeSpeedLevel,
@@ -190,9 +191,9 @@ function startSession(choice) {
     state.ui.saveMap.busy = false;
     closeSaveMap(state);
     const { recovered, upgradedFrom, gameVersion } = choice.loaded;
-    notifyGameSave(recovered ? 'Recovered the previous checkpoint from backup.'
-      : upgradedFrom ? `Colony upgraded from v${upgradedFrom} to v${gameVersion}. The story continues.`
-        : 'Colony loaded. The story continues.');
+    notifyGameSave(recovered ? t(config, 'notices.recovered')
+      : upgradedFrom ? t(config, 'notices.upgraded', { from: upgradedFrom, to: gameVersion })
+        : t(config, 'notices.loaded'));
   } else if (saveSettings.enabled) checkpointGame('initial');
   running = true;
   loop();
@@ -241,9 +242,8 @@ function handleMenuEscape() {
     const saving = saveSettings.enabled && saveSettings.saveOnExit;
     ensureSaveMapState(state);
     Object.assign(state.ui.saveMap, {
-      title: 'LEAVE THE COLONY', open: true, closeAtMs: menuConfirmUntilMs,
-      message: saving ? 'Press Esc again to save and return to the menu.'
-        : 'Press Esc again to return to the menu. Save on exit is off: unsaved progress is lost.',
+      title: t(config, 'notices.leave_title'), open: true, closeAtMs: menuConfirmUntilMs,
+      message: saving ? t(config, 'notices.leave_save') : t(config, 'notices.leave_nosave'),
     });
     return;
   }
@@ -402,11 +402,11 @@ function checkpointGame(reason) {
     const filePath = saveGame(session, saveSettings, reason);
     lastSaveAdvance = session.controller.advances;
     saveFailure = '';
-    if (reason === 'manual') notifyGameSave(`Colony saved: ${path.basename(filePath)}`);
+    if (reason === 'manual') notifyGameSave(t(config, 'notices.saved', { file: path.basename(filePath) }));
     return true;
   } catch (error) {
     saveFailure = error.message;
-    if (reason !== 'exit') notifyGameSave(`Save failed: ${error.message}`);
+    if (reason !== 'exit') notifyGameSave(t(config, 'notices.save_failed', { error: error.message }));
     return false;
   }
 }
@@ -415,7 +415,7 @@ function checkpointGame(reason) {
 function notifyGameSave(message) {
   ensureSaveMapState(state);
   Object.assign(state.ui.saveMap, {
-    title: 'COLONY ARCHIVE', open: true, message, closeAtMs: Date.now() + 2800,
+    title: t(config, 'notices.archive_title'), open: true, message, closeAtMs: Date.now() + 2800,
   });
 }
 
@@ -869,7 +869,7 @@ function openSaveMap(state, config, message, options = {}) {
   const autoCloseMs = Math.max(0, Number(uiConfig.autoCloseMs || 3000));
   const holdOpen = options.holdOpen === true;
   state.ui.saveMap.title = '';
-  state.ui.saveMap.message = String(message || 'Map saved.');
+  state.ui.saveMap.message = String(message || t(config, 'notices.map_saved'));
   state.ui.saveMap.open = true;
   state.ui.saveMap.closeAtMs = holdOpen ? 0 : Date.now() + autoCloseMs;
   state.ui.inspect.open = false;
@@ -893,7 +893,7 @@ function triggerMapExport(state, config, runtime, options = {}) {
   const width = Math.max(0, Number(runtime.gridWidth || 0));
   const height = Math.max(0, Number(runtime.gridHeight || 0));
   if (width <= 0 || height <= 0) {
-    openSaveMap(state, config, 'Map export unavailable.');
+    openSaveMap(state, config, t(config, 'notices.map_unavailable'));
     return;
   }
   const layerTags = getExportLayerTags(state);
@@ -917,8 +917,8 @@ function triggerMapExport(state, config, runtime, options = {}) {
     } catch (err) {
       state.ui.saveMap.busy = false;
       const message = err && err.message
-        ? `Map export failed (${err.message}).`
-        : 'Map export failed.';
+        ? t(config, 'notices.map_failed_reason', { error: err.message })
+        : t(config, 'notices.map_failed');
       openSaveMap(state, config, message);
       return;
     }
@@ -954,7 +954,7 @@ function triggerMapExport(state, config, runtime, options = {}) {
   child.on('error', (err) => {
     state.ui.saveMap.busy = false;
     cleanupSnapshot();
-    const message = err && err.message ? `Map export failed (${err.message}).` : 'Map export failed.';
+    const message = err && err.message ? t(config, 'notices.map_failed_reason', { error: err.message }) : t(config, 'notices.map_failed');
     openSaveMap(state, config, message);
   });
   child.on('close', (code) => {
@@ -972,9 +972,9 @@ function triggerChronicleExport(state, config) {
   try {
     const result = exportChronicle(state, config, { rootDir: __dirname });
     const relative = path.relative(__dirname, result.outputDir) || '.';
-    openSaveMap(state, config, `Chronicle saved: ${result.files.length} files in ${relative}.`);
+    openSaveMap(state, config, t(config, 'notices.chronicle_saved', { count: result.files.length, dir: relative }));
   } catch (error) {
-    openSaveMap(state, config, `Chronicle export failed (${error.message || 'unknown error'}).`);
+    openSaveMap(state, config, t(config, 'notices.chronicle_failed', { error: error.message || t(config, 'notices.unknown_error') }));
   }
 }
 
@@ -1084,7 +1084,7 @@ function buildSaveMessage(output) {
     matches.push(match[1].trim());
   }
   if (matches.length === 0) {
-    return 'Map saved.';
+    return t(config, 'notices.map_saved');
   }
   const pngPaths = matches.filter((value) => value.toLowerCase().endsWith('.png'));
   const svgPaths = matches.filter((value) => value.toLowerCase().endsWith('.svg'));
@@ -1095,14 +1095,14 @@ function buildSaveMessage(output) {
   if (levelCount > 1) {
     const pngDir = path.dirname(displayPath);
     if (svgPaths.length > 0) {
-      return `Map export complete: ${levelCount} layers in ${pngDir} (+ svg).`;
+      return t(config, 'notices.map_layers_svg', { count: levelCount, dir: pngDir });
     }
-    return `Map export complete: ${levelCount} layers in ${pngDir}.`;
+    return t(config, 'notices.map_layers', { count: levelCount, dir: pngDir });
   }
   if (pngPaths.length > 0 && svgPaths.length > 0) {
-    return `Map saved to ${displayPath} (+ svg).`;
+    return t(config, 'notices.map_saved_to_svg', { path: displayPath });
   }
-  return `Map saved to ${displayPath}`;
+  return t(config, 'notices.map_saved_to', { path: displayPath });
 }
 
 // Function: getExportLayerTags.
@@ -1120,8 +1120,9 @@ function getExportLayerTags(state) {
 
 // Function: formatExportLayerSummary.
 function formatExportLayerSummary(layerTags) {
+  const surface = t(config, 'panels.places.surface');
   if (!Array.isArray(layerTags) || layerTags.length === 0) {
-    return 'Surface';
+    return surface;
   }
   const hasSurface = layerTags.some((tag) => String(tag).toLowerCase() === 'surface');
   const depths = layerTags
@@ -1137,19 +1138,19 @@ function formatExportLayerSummary(layerTags) {
       : `D${depths[0]}..D${depths[depths.length - 1]}`
     : '';
   if (hasSurface && depthText) {
-    return `Surface+${depthText}`;
+    return `${surface}+${depthText}`;
   }
   if (depthText) {
     return depthText;
   }
-  return 'Surface';
+  return surface;
 }
 
 // Function: buildExportInProgressMessage.
 function buildExportInProgressMessage(layerTags, includeStructures) {
   const layers = formatExportLayerSummary(layerTags);
-  const mode = includeStructures ? 'terrain+builds' : 'terrain';
-  return `Exporting ${layers} | PNG+SVG | ${mode}`;
+  const mode = t(config, includeStructures ? 'notices.mode_builds' : 'notices.mode_terrain');
+  return t(config, 'notices.exporting', { layers, mode });
 }
 
 // Function: getTransitionState.
@@ -1322,7 +1323,7 @@ function advanceEndgameTransition(state, config, runtime) {
 function buildFailureMessage(code, errorOutput) {
   const firstLine = errorOutput.trim().split('\n')[0];
   const suffix = firstLine ? ` (${firstLine})` : '';
-  return `Map export failed${suffix} (code ${code}).`;
+  return t(config, 'notices.map_failed_code', { suffix, code });
 }
 
 // Function: clampUnit.

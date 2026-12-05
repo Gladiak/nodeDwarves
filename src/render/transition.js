@@ -3,8 +3,8 @@
 const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
 const { clamp } = require('../utils');
 const { fitLine, wrapLine } = require('./format');
-
-const TITLE_TEXT = 'NEW FRONTIER';
+const { t } = require('../i18n');
+const { translateEventText, translateChapterTitle, translateTransitionMessage } = require('./event_text');
 
 // Apply a diagonal fade mask to the map grid.
 function applyTransitionMask(grid, transition, runtime) {
@@ -75,13 +75,14 @@ function buildTransitionPanel(state, config, runtime) {
   const contentWidth = Math.max(1, innerWidth - 1);
   const innerHeight = Math.max(1, height - 2);
 
-  const message = String(transition.message || 'A new journey begins.');
+  const message = String(translateTransitionMessage(transition.message, config) || t(config, 'panels.transition.default_message'));
   const lines = buildTransitionLines(
     message,
     transition.chronicleSummary,
     transition.legacySummary,
     contentWidth,
     innerHeight,
+    config,
   );
   const panelLines = buildPanelBox(lines, innerWidth, contentWidth);
 
@@ -98,11 +99,11 @@ function buildTransitionPanel(state, config, runtime) {
 }
 
 // Build inner lines for the transition panel.
-function buildTransitionLines(message, chronicleSummary, legacySummary, width, height) {
+function buildTransitionLines(message, chronicleSummary, legacySummary, width, height, config = null) {
   const maxContent = Math.max(1, Number(height || 1));
   const content = [];
 
-  pushLine(content, TITLE_TEXT, width, 'hud_header');
+  pushLine(content, t(config, 'panels.transition.title'), width, 'hud_header');
   content.push({ text: '', colorKey: null });
 
   const wrapped = wrapLine(message, width);
@@ -115,14 +116,15 @@ function buildTransitionLines(message, chronicleSummary, legacySummary, width, h
     content.push({ text: '', colorKey: null });
     pushLine(
       content,
-      `CYCLE LEGACY · ${Number(chronicleSummary.claimCount || 0)} claims · ${Number(chronicleSummary.chapterCount || 0)} chapters`,
+      t(config, 'panels.transition.cycle_legacy', { claims: Number(chronicleSummary.claimCount || 0),
+        chapters: Number(chronicleSummary.chapterCount || 0) }),
       width,
       'hud_header',
     );
     for (const highlight of Array.isArray(chronicleSummary.highlights) ? chronicleSummary.highlights : []) {
       const legacySlots = legacySummary ? 1 : 0;
       if (content.length >= maxContent - legacySlots) break;
-      const summaryLine = `${highlight.chapter}: ${highlight.text}`;
+      const summaryLine = `${translateChapterTitle(highlight.chapter, config)}: ${translateEventText(highlight.text, config)}`;
       const summaryWrapped = wrapLine(summaryLine, width);
       for (const line of summaryWrapped) {
         if (content.length >= maxContent - legacySlots) break;
@@ -134,7 +136,9 @@ function buildTransitionLines(message, chronicleSummary, legacySummary, width, h
   if (legacySummary && content.length < maxContent) {
     pushLine(
       content,
-      `WORLD LEGACY · ${Number(legacySummary.records || 0)} records · ${Number(legacySummary.echoes || 0)} echoes · ${Number(legacySummary.memorials || 0)} memorials · ${Number(legacySummary.nemeses || 0)} nemeses`,
+      t(config, 'panels.transition.world_legacy', { records: Number(legacySummary.records || 0),
+        echoes: Number(legacySummary.echoes || 0), memorials: Number(legacySummary.memorials || 0),
+        nemeses: Number(legacySummary.nemeses || 0) }),
       width,
       'hud_header',
     );

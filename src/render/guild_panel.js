@@ -21,19 +21,93 @@ const {
   tripBar, tripLabels, markerColumn, phaseWords, phaseKey, slotGauge, buildCard, emblemBox, EMBLEM_WIDTH, PHASE_KEYS, RECALL_KEY,
 } = require('./guild_visuals');
 const { buildRouteBox } = require('./guild_route_map');
+const { t, slugKey } = require('../i18n');
 
-// Plain words for the cause each stage 2 boon lowers.
-const EFFECT_WORDS = {
-  raidDeathRate: 'surface-raid deaths',
-  huntDeathRisk: 'hunting deaths',
-  diseaseMortality: 'disease deaths',
-  deepRaidSpawn: 'deep raids',
-  deepRaidCasualty: 'deep-raid casualties',
-};
+// Causes each stage 2 boon lowers, worded under `guild.effects.<quantity>`.
+const EFFECT_QUANTITIES = new Set(['raidDeathRate', 'huntDeathRisk', 'diseaseMortality', 'deepRaidSpawn', 'deepRaidCasualty']);
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-const PHASES = { outbound: 'on the way', onSite: 'at work', returning: 'coming home' };
+const PHASES = new Set(['outbound', 'onSite', 'returning']);
 const CARD_ROWS = 4;
+
+// The patterns of the place and outcome phrases the guild simulation writes in English (translated at draw time).
+const DEEP_PLACE = /^Underrealm depth (\d+)$/;
+const SURFACE_PLACE = /^the (.+) (east|south-east|south|south-west|west|north-west|north|north-east) of V(\d+)$/;
+const RECALLED_OUTCOME = /^recalled \((.*)\)$/;
+const LOST_OUTCOME = /^lost, (\d+) dead$/;
+const RETURNED_OUTCOME = /^returned, (\d+) lost$/;
+
+// A number with the language's digit grouping ("1,234" in English).
+function formatNumber(config, value) {
+  return Number(value).toLocaleString(t(config, 'guild.number_locale'));
+}
+
+// Ticks in the short form ("42t").
+function ticksShort(config, ticks) {
+  return t(config, 'guild.ticks_short', { ticks });
+}
+
+// "D3" for a floor of the Underrealm, in the config's language.
+function depthShort(config, depth) {
+  return t(config, 'guild.depth_short', { depth });
+}
+
+// A reason the simulation gives for a hold or a recall ("food levy"), in the config's language.
+function reasonText(config, reason) {
+  const text = String(reason || '');
+  return text ? t(config, `guild.reasons.${slugKey(text)}`, null, text) : text;
+}
+
+// A place label of the simulation ("the plain south of V1", "Underrealm depth 3") in the config's language;
+// `short` gives the compact form of the mission cards (the same text in English).
+function placeText(config, place, short = false) {
+  const text = String(place || '');
+  const deep = DEEP_PLACE.exec(text);
+  if (deep) return t(config, short ? 'guild.place.depth_short' : 'guild.place.depth', { depth: deep[1] });
+  const surface = SURFACE_PLACE.exec(text);
+  if (!surface) return text;
+  const terrain = t(config, `guild.terrain.${slugKey(surface[1])}`, null, surface[1]);
+  const slug = slugKey(surface[2]);
+  const direction = short
+    ? t(config, `guild.directions_short.${slug}`, null, surface[2]) : t(config, `guild.directions.${slug}`, null, surface[2]);
+  return t(config, short ? 'guild.place.surface_short' : 'guild.place.surface', { terrain, direction, village: surface[3] });
+}
+
+// A return's outcome ("returned, 1 lost", "recalled (food levy)") in the config's language.
+function outcomeText(config, outcome) {
+  const text = String(outcome || '');
+  const recalled = RECALLED_OUTCOME.exec(text);
+  if (recalled) return t(config, 'guild.outcome.recalled', { reason: reasonText(config, recalled[1]) });
+  const lost = LOST_OUTCOME.exec(text);
+  if (lost) return t(config, 'guild.outcome.lost_dead', { count: Number(lost[1]) });
+  const returned = RETURNED_OUTCOME.exec(text);
+  if (returned) return t(config, 'guild.outcome.returned_lost', { count: Number(returned[1]) });
+  if (text === 'lost' || text === 'returned') return t(config, `guild.outcome.${text}`);
+  return text;
+}
+
+// A rank's name from config (`guild.ranks[].label`) in the config's language, looked up by the rank's id.
+function rankName(config, label) {
+  const rank = (getGuildSettings(config).ranks || []).find((entry) => entry.label === label);
+  return rank ? t(config, `guild.ranks.${rank.id}`, null, label) : String(label || '');
+}
+
+// A mission type's catalog label in the config's language.
+function missionLabel(config, type, label) {
+  return t(config, `guild.missions.${type}.label`, null, label || type);
+}
+
+// A dwarf's caste ("guards"), life stage ("adult") or line of work ("farming") in the config's language (the
+// simulation's word as fallback).
+function casteWord(config, caste) {
+  return caste ? t(config, `guild.castes.${slugKey(caste)}`, null, String(caste)) : '-';
+}
+function stageWord(config, stage) {
+  return stage ? t(config, `guild.stages.${slugKey(stage)}`, null, String(stage)) : '';
+}
+function lineWord(config, line) {
+  return line ? t(config, `guild.lines.${slugKey(line)}`, null, String(line)) : '';
+}
 
 // Panel display settings with safe bounds (`display.guild_panel`).
 function getPanelSettings(config) {
@@ -57,23 +131,23 @@ function missionArt(settings, type) {
 }
 
 // One effect in words: "-40% surface-raid deaths".
-function effectText(effect) {
-  return `-${Math.round((1 - effect.factor) * 100)}% ${EFFECT_WORDS[effect.quantity] || effect.quantity}`;
+function effectText(effect, config = null) {
+  const cause = EFFECT_QUANTITIES.has(effect.quantity) ? t(config, `guild.effects.${effect.quantity}`) : effect.quantity;
+  return t(config, 'guild.effects.text', { percent: Math.round((1 - effect.factor) * 100), cause });
 }
 
 // The effect a mission grants on return, in one short phrase (null when it grants none).
 function effectPhrase(config, type, long) {
   const effect = missionEffect(config, type);
   if (!effect) return null;
+  const text = effectText(effect, config);
   if (effect.kind === 'seals') {
     return long
-      ? `${effectText(effect)} on this floor per seal, up to ${effect.maxSeals}; one wears away every ${effect.erodeTicks} ticks`
-      : `${effectText(effect)} per seal`;
+      ? t(config, 'guild.effects.seals_long', { effect: text, max: effect.maxSeals, ticks: effect.erodeTicks })
+      : t(config, 'guild.effects.seals_short', { effect: text });
   }
-  if (effect.kind === 'chart') {
-    return long ? `${effectText(effect)} on this floor for ${effect.durationTicks} ticks after the return (redrawn, never stacked)` : `${effectText(effect)}, ${effect.durationTicks}t`;
-  }
-  return long ? `${effectText(effect)} for ${effect.durationTicks} ticks after the return (renewed, never stacked)` : `${effectText(effect)}, ${effect.durationTicks}t`;
+  if (!long) return t(config, 'guild.effects.timed_short', { effect: text, ticks: effect.durationTicks });
+  return t(config, effect.kind === 'chart' ? 'guild.effects.chart_long' : 'guild.effects.timed_long', { effect: text, ticks: effect.durationTicks });
 }
 
 // The mission catalog entry of an offer.
@@ -82,19 +156,27 @@ function missionOf(config, type) {
   return (missions && missions[type]) || {};
 }
 
-// The offer's title with its place filled in.
-function missionTitle(config, offer) {
+// The offer's title with its place filled in (`short`: the compact place of the cards).
+function missionTitle(config, offer, short = false) {
   const mission = missionOf(config, offer.type);
-  const titles = Array.isArray(mission.titles) && mission.titles.length ? mission.titles : [offer.label || offer.type];
-  const template = titles[Math.min(titles.length - 1, Math.max(0, Number(offer.titleIndex || 0)))];
-  return String(template).replace('{place}', offer.place || 'the wilds');
+  const place = offer.place ? placeText(config, offer.place, short) : t(config, 'guild.place.wilds');
+  if (!(Array.isArray(mission.titles) && mission.titles.length)) return missionLabel(config, offer.type, offer.label).replace('{place}', place);
+  const index = Math.min(mission.titles.length - 1, Math.max(0, Number(offer.titleIndex || 0)));
+  return t(config, `guild.missions.${offer.type}.titles.${index}`, null, String(mission.titles[index])).replace('{place}', place);
 }
 
 // The offer's lore paragraph.
 function missionLore(config, offer) {
   const lore = missionOf(config, offer.type).lore;
   if (!Array.isArray(lore) || !lore.length) return '';
-  return String(lore[Math.min(lore.length - 1, Math.max(0, Number(offer.loreIndex || 0)))]);
+  const index = Math.min(lore.length - 1, Math.max(0, Number(offer.loreIndex || 0)));
+  return t(config, `guild.missions.${offer.type}.lore.${index}`, null, String(lore[index]));
+}
+
+// The mission's outcome line from the catalog (null when the catalog has none).
+function missionOutcome(config, type) {
+  const outcome = missionOf(config, type).outcome;
+  return outcome ? t(config, `guild.missions.${type}.outcome`, null, outcome) : null;
 }
 
 // Selectable cards of the panel: parties on the road first, then the board's offers.
@@ -189,7 +271,7 @@ function buildGuildPanelLines(state, config, width, height, animationMs) {
     if (detail) {
       const all = detailLines(state, config, settings, summary, detail, width, height);
       const scroll = clamp(Math.floor(Number(panelState.scroll) || 0), 0, Math.max(0, all.length - height));
-      lines = scrollWindow(all, scroll, height, width);
+      lines = scrollWindow(all, scroll, height, width, config);
     } else {
       lines = listLines(state, config, settings, summary, items, selected, width, height);
     }
@@ -208,7 +290,7 @@ function clipLine(entry, width) {
 }
 
 // Rows of a long page from `scroll`, fitted to `height` with "more" rows where rows are hidden above or below.
-function scrollWindow(lines, scroll, height, width) {
+function scrollWindow(lines, scroll, height, width, config = null) {
   if (lines.length <= height) return lines;
   const start = clamp(scroll, 0, Math.max(0, lines.length - height + 1));
   const above = start > 0;
@@ -216,7 +298,7 @@ function scrollWindow(lines, scroll, height, width) {
   const below = start + room < lines.length;
   if (below) room -= 1;
   const mark = (text) => rowToLine(fitRow([seg(centre(text, width), 'menu_muted')], width));
-  return [...(above ? [mark('▲ more above ▲')] : []), ...lines.slice(start, start + room), ...(below ? [mark('▼ more below ▼')] : [])];
+  return [...(above ? [mark(t(config, 'guild.more_above'))] : []), ...lines.slice(start, start + room), ...(below ? [mark(t(config, 'guild.more_below'))] : [])];
 }
 
 // Scroll rows of the open mission profile beyond the panel height (0 when it fits or no profile is open).
@@ -236,10 +318,10 @@ function guildDetailMaxScroll(state, config, runtime) {
 // alone when the scene does not fit or is off).
 function sealedGateLines(config, width, height, animationMs) {
   const lines = [];
-  push(lines, "EXPLORERS' GUILD", width, 'hud_header');
+  push(lines, t(config, 'guild.title'), width, 'hud_header');
   lines.push(separator());
   const caption = [];
-  wrap(caption, 'No guild hall stands in this colony yet: the Explorers\' Guild is off in this game (guild.enabled).', width, 'menu_muted');
+  wrap(caption, t(config, 'guild.sealed_caption'), width, 'menu_muted');
   const scene = buildGuildGateLines(width, height - lines.length - caption.length - 1, config, animationMs);
   if (scene) {
     for (const row of scene) lines.push({ text: row.text, colorKey: null, spans: row.spans });
@@ -261,39 +343,40 @@ function headerLines(state, config, settings, summary, width) {
   const ranks = guildSettings.ranks || [];
   const stats = summary.stats;
   const lines = [];
+  const tr = (key, params) => t(config, key, params);
   const tally = [
-    seg('√ ', 'menu_better'), seg(`${stats.completed} returned  `, 'menu_muted'),
-    seg('← ', 'alert_warning'), seg(`${stats.recalled} recalled  `, 'menu_muted'),
-    seg('! ', 'menu_danger'), seg(`${stats.deaths} lost`, 'menu_muted'),
+    seg('√ ', 'menu_better'), seg(`${tr('guild.header.returned', { count: stats.completed })}  `, 'menu_muted'),
+    seg('← ', 'alert_warning'), seg(`${tr('guild.header.recalled', { count: stats.recalled })}  `, 'menu_muted'),
+    seg('! ', 'menu_danger'), seg(tr('guild.header.lost', { count: stats.deaths }), 'menu_muted'),
   ];
-  lines.push(spreadRow([seg("EXPLORERS' GUILD", 'hud_header')], tally, width));
+  lines.push(spreadRow([seg(tr('guild.title'), 'hud_header')], tally, width));
 
   const ladder = ranks.map((rank, index) => seg(index <= summary.rank ? '♦' : '∙', index <= summary.rank ? 'temple_of_ancestors' : 'menu_divider'));
-  const rankRow = [...ladder, seg('  Rank ', 'menu_muted'), seg(ROMAN[summary.rank] || String(summary.rank + 1), 'menu_heading'), seg(` ${summary.rankLabel}  `, 'menu_value')];
+  const rankRow = [...ladder, seg(`  ${tr('guild.header.rank')} `, 'menu_muted'), seg(ROMAN[summary.rank] || String(summary.rank + 1), 'menu_heading'), seg(` ${rankName(config, summary.rankLabel)}  `, 'menu_value')];
   const points = Math.round(summary.points);
   if (summary.nextRank) {
     const floor = Number((ranks[summary.rank] || {}).points) || 0;
     const share = (summary.points - floor) / Math.max(1, summary.nextRank.points - floor);
     const barWidth = clamp(Math.floor(width / 6), 8, 24);
     rankRow.push(seg('▐', 'menu_divider'), ...shareBar(share, barWidth, 'temple_of_ancestors'), seg('▌', 'menu_divider'));
-    rankRow.push(seg(` ${points.toLocaleString('en-US')} / ${summary.nextRank.points.toLocaleString('en-US')} pts`, 'menu_value'));
-    const nextLabel = seg(` ► ${summary.nextRank.label}`, 'menu_muted');
+    rankRow.push(seg(` ${tr('guild.header.points_of', { points: formatNumber(config, points), next: formatNumber(config, summary.nextRank.points) })}`, 'menu_value'));
+    const nextLabel = seg(` ► ${rankName(config, summary.nextRank.label)}`, 'menu_muted');
     if (rowLength(rankRow) + nextLabel.text.length <= width) rankRow.push(nextLabel);
   } else {
-    rankRow.push(seg(`${points.toLocaleString('en-US')} pts · highest rank`, 'menu_value'));
+    rankRow.push(seg(tr('guild.header.highest', { points: formatNumber(config, points) }), 'menu_value'));
   }
   lines.push(fitRow(rankRow, width));
 
   const w = summary.workforce;
-  const gauge = [seg('Away ', 'menu_muted'), ...slotGauge(w.explorers, summary.capCount, clamp(Math.floor(width / 6), 6, 24), 'armory'), seg(` ${w.explorers} of ${summary.capCount} allowed`, 'menu_value')];
-  const share = seg(` (${Math.round(summary.awayCap * 100)}% of ${w.able} able)`, 'menu_muted');
-  const home = [seg(`idle at home ${w.homeIdle} · reserve ${summary.reserveCount}`, 'menu_muted')];
+  const gauge = [seg(`${tr('guild.header.away')} `, 'menu_muted'), ...slotGauge(w.explorers, summary.capCount, clamp(Math.floor(width / 6), 6, 24), 'armory'), seg(` ${tr('guild.header.allowed', { used: w.explorers, cap: summary.capCount })}`, 'menu_value')];
+  const share = seg(` ${tr('guild.header.able_share', { percent: Math.round(summary.awayCap * 100), able: w.able })}`, 'menu_muted');
+  const home = [seg(tr('guild.header.home_idle', { idle: w.homeIdle, reserve: summary.reserveCount }), 'menu_muted')];
   const fits = (left, right) => rowLength(left) + rowLength(right) + 2 <= width;
   lines.push(spreadRow(fits([...gauge, share], home) ? [...gauge, share] : gauge, home, width));
 
   const status = summary.hold
-    ? [seg(`Departures held: ${summary.hold}`, 'alert_warning')]
-    : [seg('Departures open', 'menu_better'), seg(summary.fieldSeason ? ' · field season budget' : ` · home before the fields (${summary.windowTicks}t)`, 'menu_muted')];
+    ? [seg(tr('guild.header.held', { reason: reasonText(config, summary.hold) }), 'alert_warning')]
+    : [seg(tr('guild.header.open'), 'menu_better'), seg(summary.fieldSeason ? tr('guild.header.field_budget') : tr('guild.header.home_before_fields', { ticks: summary.windowTicks }), 'menu_muted')];
   const boons = boonRow(state, config, settings);
   if (boons && fits(status, boons)) lines.push(spreadRow(status, boons, width));
   else {
@@ -308,14 +391,14 @@ function boonRow(state, config, settings) {
   const boons = describeBoons(state, config);
   if (!boons.length) return null;
   const active = boons.filter((boon) => boon.active);
-  const row = [seg('Boons ', 'menu_muted')];
-  if (!active.length) row.push(seg('none in force', 'menu_muted'));
+  const row = [seg(`${t(config, 'guild.header.boons')} `, 'menu_muted')];
+  if (!active.length) row.push(seg(t(config, 'guild.header.boons_none'), 'menu_muted'));
   active.forEach((boon, index) => {
     if (index) row.push(seg(' · ', 'menu_divider'));
-    row.push(seg(`${missionArt(settings, boon.mission).icon} `, 'armory'), seg(effectText(boon), 'armory'));
-    if (boon.kind === 'seals') row.push(seg(` ${boon.floors.map((floor) => `D${floor.depth}x${floor.seals}`).join(' ')}`, 'menu_muted'));
-    else if (boon.kind === 'chart') row.push(seg(` ${boon.floors.map((floor) => `D${floor.depth} ${floor.ticksLeft}t`).join(' ')}`, 'menu_muted'));
-    else row.push(seg(` ${boon.ticksLeft}t`, 'menu_muted'));
+    row.push(seg(`${missionArt(settings, boon.mission).icon} `, 'armory'), seg(effectText(boon, config), 'armory'));
+    if (boon.kind === 'seals') row.push(seg(` ${boon.floors.map((floor) => `${depthShort(config, floor.depth)}x${floor.seals}`).join(' ')}`, 'menu_muted'));
+    else if (boon.kind === 'chart') row.push(seg(` ${boon.floors.map((floor) => `${depthShort(config, floor.depth)} ${ticksShort(config, floor.ticksLeft)}`).join(' ')}`, 'menu_muted'));
+    else row.push(seg(` ${ticksShort(config, boon.ticksLeft)}`, 'menu_muted'));
   });
   return row;
 }
@@ -327,21 +410,21 @@ function partyCard(config, settings, entry, width, selected) {
   const art = missionArt(settings, offer.type);
   const inner = width - 4;
   const info = spreadRow(
-    [seg(`► ${phaseWords(party)}`, phaseKey(party)), seg(` · ${Math.max(0, Number(party.phaseTicks) || 0)}t left`, 'menu_value')],
-    [seg(`${party.size} dw · ${Math.round(progress * 100)}% · home ${ticksToHome}t`, 'menu_muted')],
+    [seg(`► ${phaseWords(party, config)}`, phaseKey(party)), seg(t(config, 'guild.card.ticks_left', { ticks: Math.max(0, Number(party.phaseTicks) || 0) }), 'menu_value')],
+    [seg(t(config, 'guild.card.party_facts', { size: party.size, percent: Math.round(progress * 100), ticks: ticksToHome }), 'menu_muted')],
     inner,
   );
   return buildCard({
-    width, icon: art.icon, title: missionTitle(config, offer), badge: depthBadge(offer),
+    width, icon: art.icon, title: missionTitle(config, offer, true), badge: depthBadge(offer, config),
     rows: [info, tripBar(offer, party, inner)],
-    bottom: tripLabels(offer, inner, '─', selected ? 'menu_heading' : 'menu_divider', false, party),
+    bottom: tripLabels(offer, inner, '─', selected ? 'menu_heading' : 'menu_divider', false, party, config),
     selected,
   });
 }
 
 // "D3" for an Underrealm mission, null on the surface.
-function depthBadge(offer) {
-  return offer.destination && offer.destination.depth ? `D${offer.destination.depth}` : null;
+function depthBadge(offer, config = null) {
+  return offer.destination && offer.destination.depth ? depthShort(config, offer.destination.depth) : null;
 }
 
 // The card of an offer on the board.
@@ -350,22 +433,22 @@ function offerCard(state, config, settings, offer, width, selected) {
   const inner = width - 4;
   const rank = ROMAN[offer.rank - 1] || String(offer.rank);
   const facts = spreadRow(
-    [seg(`${offer.sizeMin}-${offer.sizeMax} dw · ${offer.totalTicks}t · `, 'menu_muted'), seg(`≤${offer.points} pts`, 'menu_value')],
-    [offer.repeat ? seg('known ground', 'menu_muted') : seg('new ground', 'menu_better')],
+    [seg(t(config, 'guild.card.offer_facts', { min: offer.sizeMin, max: offer.sizeMax, ticks: offer.totalTicks }), 'menu_muted'), seg(t(config, 'guild.card.offer_points', { points: offer.points }), 'menu_value')],
+    [offer.repeat ? seg(t(config, 'guild.card.known_ground'), 'menu_muted') : seg(t(config, 'guild.card.new_ground'), 'menu_better')],
     inner,
   );
   const effect = effectPhrase(config, offer.type, false);
   const expires = Math.max(0, Number(offer.expiresTick) - Number(state.tick || 0));
   const second = spreadRow(
-    effect ? [seg('+ ', 'armory'), seg(effect, 'armory')] : [seg(missionOf(config, offer.type).outcome || offer.label, 'menu_muted')],
-    [seg(`${expires}t left`, 'menu_muted')],
+    effect ? [seg('+ ', 'armory'), seg(effect, 'armory')] : [seg(missionOutcome(config, offer.type) || missionLabel(config, offer.type, offer.label), 'menu_muted')],
+    [seg(t(config, 'guild.card.expires', { ticks: expires }), 'menu_muted')],
     inner,
   );
-  const badge = [depthBadge(offer), rank].filter(Boolean).join(' ');
+  const badge = [depthBadge(offer, config), rank].filter(Boolean).join(' ');
   return buildCard({
-    width, icon: art.icon, title: missionTitle(config, offer), badge,
+    width, icon: art.icon, title: missionTitle(config, offer, true), badge,
     rows: [facts, second],
-    bottom: tripLabels(offer, inner, '─', selected ? 'menu_heading' : 'menu_divider'),
+    bottom: tripLabels(offer, inner, '─', selected ? 'menu_heading' : 'menu_divider', false, null, config),
     selected,
   });
 }
@@ -391,8 +474,8 @@ function listLines(state, config, settings, summary, items, selected, width, hei
   const body = [];
   const blank = () => body.push({ row: [], keys: [] });
 
-  body.push({ row: sectionRule('ON THE ROAD', width, `(${summary.parties.length})`), keys: [] });
-  if (!summary.parties.length) body.push({ row: [seg('  No party is away.', 'menu_muted')], keys: [] });
+  body.push({ row: sectionRule(t(config, 'guild.sections.on_the_road'), width, t(config, 'guild.sections.party_count', { count: summary.parties.length })), keys: [] });
+  if (!summary.parties.length) body.push({ row: [seg(`  ${t(config, 'guild.empty.parties')}`, 'menu_muted')], keys: [] });
   const partyCards = summary.parties.map((entry) => {
     const key = `p:${entry.party.id}`;
     return { key, rows: partyCard(config, settings, entry, layout.cardWidth, Boolean(selected && selected.key === key)) };
@@ -400,8 +483,8 @@ function listLines(state, config, settings, summary, items, selected, width, hei
   body.push(...cardBlocks(partyCards, layout));
   blank();
 
-  body.push({ row: sectionRule('BOARD', width, `(${summary.offers.length} offers)`), keys: [] });
-  if (!summary.offers.length) body.push({ row: [seg('  The board is empty.', 'menu_muted')], keys: [] });
+  body.push({ row: sectionRule(t(config, 'guild.sections.board'), width, t(config, 'guild.sections.offers', { count: summary.offers.length })), keys: [] });
+  if (!summary.offers.length) body.push({ row: [seg(`  ${t(config, 'guild.empty.board')}`, 'menu_muted')], keys: [] });
   const offerCards = summary.offers.map((offer) => {
     const key = `o:${offer.id}`;
     return { key, rows: offerCard(state, config, settings, offer, layout.cardWidth, Boolean(selected && selected.key === key)) };
@@ -410,10 +493,10 @@ function listLines(state, config, settings, summary, items, selected, width, hei
 
   if (settings.returnsShown > 0) {
     blank();
-    body.push({ row: sectionRule('LATEST RETURNS', width), keys: [] });
-    if (!summary.history.length) body.push({ row: [seg('  None yet.', 'menu_muted')], keys: [] });
+    body.push({ row: sectionRule(t(config, 'guild.sections.latest_returns'), width), keys: [] });
+    if (!summary.history.length) body.push({ row: [seg(`  ${t(config, 'guild.empty.returns')}`, 'menu_muted')], keys: [] });
     const best = Math.max(1, ...summary.history.map((entry) => Number(entry.points) || 0));
-    for (const entry of summary.history.slice(0, settings.returnsShown)) body.push({ row: returnRow(settings, entry, best, width), keys: [] });
+    for (const entry of summary.history.slice(0, settings.returnsShown)) body.push({ row: returnRow(settings, entry, best, width, config), keys: [] });
   }
 
   // Keep the selected card in view: the list scrolls to its card row (with the section rule above it).
@@ -424,18 +507,19 @@ function listLines(state, config, settings, summary, items, selected, width, hei
     const first = body.findIndex((block) => block.keys.includes(selected.key));
     if (first >= 0 && first + CARD_ROWS > room - 1) start = first > 0 && !body[first - 1].keys.length ? first - 1 : first;
   }
-  lines.push(...scrollWindow(rows, start, room, width));
+  lines.push(...scrollWindow(rows, start, room, width, config));
   return lines;
 }
 
 // One row of the latest returns: outcome mark, mission and place, points with a small bar.
-function returnRow(settings, entry, best, width) {
+function returnRow(settings, entry, best, width, config = null) {
   const points = Number(entry.points) || 0;
   const outcome = String(entry.outcome || '');
   const mark = outcome.startsWith('recalled') ? seg('← ', 'alert_warning')
     : outcome.startsWith('lost') || Number(entry.deaths) > 0 ? seg('! ', 'menu_danger') : seg('√ ', 'menu_better');
-  const left = [seg('  '), mark, seg(`${missionArt(settings, entry.type).icon} `, 'temple_of_ancestors'), seg(entry.label, 'menu_value'), seg(width >= 96 ? ` · ${entry.place} · ${entry.size} dw` : ` · ${entry.size} dw`, 'menu_muted')];
-  const right = [seg(`${outcome}  `, 'menu_muted'), seg(points ? `+${points}`.padStart(5) : '    -', points ? 'menu_value' : 'menu_muted'), seg(' '), ...shareBar(points / best, 8, 'temple_of_ancestors'), seg(`  t${Number(entry.endTick).toLocaleString('en-US')}`, 'menu_muted')];
+  const size = t(config, 'guild.dwarves_short', { count: entry.size });
+  const left = [seg('  '), mark, seg(`${missionArt(settings, entry.type).icon} `, 'temple_of_ancestors'), seg(missionLabel(config, entry.type, entry.label), 'menu_value'), seg(width >= 96 ? ` · ${placeText(config, entry.place)} · ${size}` : ` · ${size}`, 'menu_muted')];
+  const right = [seg(`${outcomeText(config, outcome)}  `, 'menu_muted'), seg(points ? `+${points}`.padStart(5) : '    -', points ? 'menu_value' : 'menu_muted'), seg(' '), ...shareBar(points / best, 8, 'temple_of_ancestors'), seg(`  ${t(config, 'guild.at_tick', { tick: formatNumber(config, entry.endTick) })}`, 'menu_muted')];
   return spreadRow(left, right, width);
 }
 
@@ -448,10 +532,13 @@ function detailLines(state, config, settings, summary, item, width, height) {
   const rows = [];
 
   // Title block: emblem beside the title, status and lore when the panel is tall and wide enough.
+  const phase = PHASES.has(party && party.phase) ? t(config, `guild.phases.${party.phase}`) : party && party.phase;
   const status = party
-    ? (party.recalled ? seg(`Recalled at tick ${party.recalled.tick} (${party.recalled.reason})`, RECALL_KEY) : seg(`On the road: ${PHASES[party.phase] || party.phase}`, phaseKey(party)))
-    : seg(`On the board, expires in ${Math.max(0, offer.expiresTick - tick)} ticks`, 'menu_muted');
-  const statusRow = [seg(`${art.icon} `, 'temple_of_ancestors'), seg(offer.label, 'menu_value'), seg(` · rank ${ROMAN[offer.rank - 1] || offer.rank} · `, 'menu_muted'), status];
+    ? (party.recalled
+      ? seg(t(config, 'guild.detail.recalled_at', { tick: party.recalled.tick, reason: reasonText(config, party.recalled.reason) }), RECALL_KEY)
+      : seg(t(config, 'guild.detail.on_the_road', { phase }), phaseKey(party)))
+    : seg(t(config, 'guild.detail.on_the_board', { ticks: Math.max(0, offer.expiresTick - tick) }), 'menu_muted');
+  const statusRow = [seg(`${art.icon} `, 'temple_of_ancestors'), seg(missionLabel(config, offer.type, offer.label), 'menu_value'), seg(t(config, 'guild.detail.rank', { rank: ROMAN[offer.rank - 1] || offer.rank }), 'menu_muted'), status];
   const withEmblem = width >= 60 && height >= settings.emblemMinHeight;
   const textWidth = withEmblem ? width - EMBLEM_WIDTH - 4 : width;
   const title = [[seg(cut(missionTitle(config, offer).toUpperCase(), textWidth), 'hud_header')], statusRow];
@@ -468,15 +555,15 @@ function detailLines(state, config, settings, summary, item, width, height) {
   }
 
   // Timeline: the trip bar across the panel, the phase lengths under it.
-  rows.push(sectionRule('TIMELINE', width));
+  rows.push(sectionRule(t(config, 'guild.sections.timeline'), width));
   const total = Number(offer.totalTicks) || 0;
   const timeline = party
-    ? spreadRow([seg(`left t${Number(party.departTick).toLocaleString('en-US')}`, 'menu_muted')],
-      [seg(`${Math.round(item.entry.progress * 100)}%`, 'menu_value'), seg(` · home in ${item.entry.ticksToHome}t (≈ t${(tick + item.entry.ticksToHome).toLocaleString('en-US')})`, 'menu_muted')], width)
-    : spreadRow([seg('if it leaves now', 'menu_muted')], [seg(`${total}t in all · home ≈ t${(tick + total).toLocaleString('en-US')}`, 'menu_muted')], width);
+    ? spreadRow([seg(t(config, 'guild.detail.left_at', { tick: formatNumber(config, party.departTick) }), 'menu_muted')],
+      [seg(`${Math.round(item.entry.progress * 100)}%`, 'menu_value'), seg(t(config, 'guild.detail.home_in', { ticks: item.entry.ticksToHome, at: formatNumber(config, tick + item.entry.ticksToHome) }), 'menu_muted')], width)
+    : spreadRow([seg(t(config, 'guild.detail.if_now'), 'menu_muted')], [seg(t(config, 'guild.detail.in_all', { ticks: total, at: formatNumber(config, tick + total) }), 'menu_muted')], width);
   rows.push(timeline);
-  if (party) rows.push(nowPointer(offer, party, width));
-  rows.push(tripBar(offer, party, width), tripLabels(offer, width, ' ', null, true, party));
+  if (party) rows.push(nowPointer(offer, party, width, config));
+  rows.push(tripBar(offer, party, width), tripLabels(offer, width, ' ', null, true, party, config));
 
   // Facts and roster on the left, the route on the right (below them on a narrow panel).
   const mapWidth = clamp(Math.floor(width * 0.42), settings.mapMinWidth, 64);
@@ -499,12 +586,14 @@ function detailLines(state, config, settings, summary, item, width, height) {
 }
 
 // The row above the trip bar pointing at the party: "▼ AT WORK 2/3 · 42 of 84t done, 42t left".
-function nowPointer(offer, party, width) {
+function nowPointer(offer, party, width, config = null) {
   const column = markerColumn(offer, party, width);
   const left = Math.max(0, Number(party.phaseTicks) || 0);
   const length = party.recalled ? left : (party.phase === 'onSite' ? Number(offer.workTicks) : Number(offer.outboundTicks)) || 0;
-  const detail = party.recalled ? ` · ${left}t from home` : ` · ${Math.max(0, length - left)} of ${length}t done, ${left}t left`;
-  const label = [seg(phaseWords(party), phaseKey(party)), seg(detail, 'menu_value')];
+  const detail = party.recalled
+    ? t(config, 'guild.detail.from_home', { ticks: left })
+    : t(config, 'guild.detail.done', { done: Math.max(0, length - left), length, left });
+  const label = [seg(phaseWords(party, config), phaseKey(party)), seg(detail, 'menu_value')];
   const size = rowLength(label);
   // The pointer sits above the party; the words run right of it, or end at it when the bar's end is near.
   if (column + 2 + size <= width) return [seg(' '.repeat(column)), seg('▼ ', 'guild_rune_glow'), ...label];
@@ -513,7 +602,7 @@ function nowPointer(offer, party, width) {
 
 // Labelled fact rows: destination, party, reward (with the share of the way to the next rank), effect, outcome.
 function factRows(state, config, summary, offer, party, width) {
-  const rows = [sectionRule('MISSION', width)];
+  const rows = [sectionRule(t(config, 'guild.sections.mission'), width)];
   const label = (name, parts) => {
     const room = Math.max(1, width - 12);
     const text = parts.map((part) => part.text).join('');
@@ -523,43 +612,49 @@ function factRows(state, config, summary, offer, party, width) {
     return rows.length;
   };
   const where = offer.destination && offer.destination.depth
-    ? `Underrealm depth ${offer.destination.depth}, the floor where the crew works`
-    : `${offer.place}, ${offer.destination ? offer.destination.steps : '?'} steps from V${offer.destination ? offer.destination.villageId : '?'}`;
-  label('Destination', [seg(where, 'menu_value')]);
-  label('Party', [seg(party ? `${party.size} dwarves` : `${offer.sizeMin}-${offer.sizeMax} dwarves`, 'menu_value'), seg(' · idle adults, no guards or elders', 'menu_muted')]);
+    ? t(config, 'guild.facts.where_deep', { depth: offer.destination.depth })
+    : t(config, 'guild.facts.where_surface', {
+      place: placeText(config, offer.place),
+      steps: offer.destination ? offer.destination.steps : '?',
+      village: offer.destination ? offer.destination.villageId : '?',
+    });
+  label(t(config, 'guild.facts.destination'), [seg(where, 'menu_value')]);
+  const size = party ? t(config, 'guild.facts.dwarves', { count: party.size }) : t(config, 'guild.facts.dwarves_range', { min: offer.sizeMin, max: offer.sizeMax });
+  label(t(config, 'guild.facts.party'), [seg(size, 'menu_value'), seg(t(config, 'guild.facts.who'), 'menu_muted')]);
   const points = party && Number.isFinite(Number(party.points)) ? Number(party.points) : Number(offer.points);
   const next = summary.nextRank;
   const toNext = next ? Math.max(1, next.points - summary.points) : 0;
-  label('Reward', [
-    seg(`${party ? '+' : 'up to +'}${points} pts`, 'temple_of_ancestors'),
-    seg(party ? ` rated on the ${party.size} who left` : ' rated on the party that leaves', 'menu_muted'),
-    seg(offer.repeat ? ' · halved, known ground' : '', 'menu_muted'),
-    seg(next ? ` · ${Math.min(100, Math.round((points / toNext) * 100))}% to ${next.label}` : '', 'menu_muted'),
+  label(t(config, 'guild.facts.reward'), [
+    seg(t(config, party ? 'guild.facts.reward_party' : 'guild.facts.reward_offer', { points }), 'temple_of_ancestors'),
+    seg(party ? t(config, 'guild.facts.rated_party', { count: party.size }) : t(config, 'guild.facts.rated_offer'), 'menu_muted'),
+    seg(offer.repeat ? t(config, 'guild.facts.halved') : '', 'menu_muted'),
+    seg(next ? t(config, 'guild.facts.to_next', { percent: Math.min(100, Math.round((points / toNext) * 100)), rank: rankName(config, next.label) }) : '', 'menu_muted'),
   ]);
   const effect = effectPhrase(config, offer.type, true);
-  if (effect) label('Effect', [seg(effect, 'armory')]);
-  label('Outcome', [seg(missionOf(config, offer.type).outcome || 'Route knowledge.', 'menu_muted')]);
+  if (effect) label(t(config, 'guild.facts.effect'), [seg(effect, 'armory')]);
+  label(t(config, 'guild.facts.outcome'), [seg(missionOutcome(config, offer.type) || t(config, 'guild.facts.route_knowledge'), 'menu_muted')]);
   return rows;
 }
 
 // The party roster: name, caste, life stage and the dwarf's best line of work; for an offer, who may go.
 function rosterRows(state, config, item, offer, party, width) {
   if (!party) {
-    const text = `${offer.sizeMin} to ${offer.sizeMax} idle able adults, chosen at departure; guards, providers and elders stay home.`;
-    return [sectionRule('WHO GOES', width), ...wrapLine(text, Math.max(1, width)).map((line) => [seg(line, 'menu_muted')])];
+    const text = t(config, 'guild.facts.who_goes', { min: offer.sizeMin, max: offer.sizeMax });
+    return [sectionRule(t(config, 'guild.sections.who_goes'), width), ...wrapLine(text, Math.max(1, width)).map((line) => [seg(line, 'menu_muted')])];
   }
   const ids = new Set(party.memberIds);
   const alive = (state.dwarves || []).filter((dwarf) => ids.has(dwarf.id));
   const lost = party.memberIds.length - alive.length;
-  const rows = [sectionRule('PARTY', width, `(${alive.length}${lost > 0 ? `, ${lost} lost` : ''})`)];
+  const count = lost > 0 ? t(config, 'guild.sections.party_count_lost', { count: alive.length, lost }) : t(config, 'guild.sections.party_count', { count: alive.length });
+  const rows = [sectionRule(t(config, 'guild.sections.party'), width, count)];
   const nameWidth = clamp(width - 34, 12, 28);
   for (const dwarf of alive) {
     const name = resolveDwarfIdentity(dwarf, state, config).displayName;
     const skill = bestSkill(dwarf);
     rows.push([
       seg('☻ ', 'guild_rune_glow'), seg(cut(name, nameWidth).padEnd(nameWidth), 'menu_value'),
-      seg(` ${String(dwarf.caste || '-').padEnd(9)}`, 'menu_muted'), seg(` ${String(dwarf.lifeStage || '').padEnd(6)}`, 'menu_muted'),
-      seg(` ${(skill ? skill.line : '').padEnd(9)} `, 'menu_muted'), ...(skill ? shareBar(skill.value, 5, 'armory') : []),
+      seg(` ${casteWord(config, dwarf.caste).padEnd(9)}`, 'menu_muted'), seg(` ${stageWord(config, dwarf.lifeStage).padEnd(6)}`, 'menu_muted'),
+      seg(` ${(skill ? lineWord(config, skill.line) : '').padEnd(9)} `, 'menu_muted'), ...(skill ? shareBar(skill.value, 5, 'armory') : []),
     ]);
   }
   return rows;

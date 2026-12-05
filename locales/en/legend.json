@@ -1,0 +1,31 @@
+{
+  "sections": {
+    "legend": "LEGEND",
+    "map": "MAP",
+    "marks": "MARKS",
+    "keys": "KEYS"
+  },
+  "marks": {
+    "good": "Going well",
+    "watch": "Slipping, keep an eye on it",
+    "bad": "Act now",
+    "info": "Information only"
+  },
+  "game_keys": {
+    "pause": "Pause or resume",
+    "speed": "Slower or faster",
+    "step": "One step while paused",
+    "save": "Save the colony",
+    "report": "Colony report",
+    "legend": "Legend and keys",
+    "inspect": "Dwarf info (← → browse)",
+    "events": "Event log (f filter)",
+    "league": "Warrior league",
+    "guild": "Explorers' Guild (arrows: cards, Enter: profile)",
+    "chronicle": "Export the chronicle",
+    "map_export": "Export map (M: with buildings)",
+    "overlays": "Map overlays",
+    "depth": "Change depth below ground",
+    "escape": "Close panel (twice: menu)"
+  }
+}

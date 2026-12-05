@@ -1,0 +1,639 @@
+{
+  "title": "COLONY REPORT",
+  "tabs": {
+    "overview": "Overview",
+    "economy": "Economy",
+    "people": "People",
+    "frontier": "Frontier",
+    "technical": "Technical"
+  },
+  "verdict": {
+    "good": "ALL WELL",
+    "watch": "SLIPPING",
+    "bad": "IN TROUBLE",
+    "info": "NO VERDICT"
+  },
+  "header": {
+    "full": "Year {year} · {season} · {age} · Prestige: {rank}",
+    "age": "Year {year} · {season} · {age}",
+    "season": "Year {year} · {season}",
+    "short": "Y{year} · {season}"
+  },
+  "summary": {
+    "bad": "Trouble: fix the red items below first, expansion can wait.",
+    "watch": "Mostly fine, but a few areas are slipping; see the yellow items.",
+    "good": "Healthy colony: food and water cover the need, dwarves well, no attack under way."
+  },
+  "trend_note": "Trends need about a year of play to appear.",
+  "prestige": {
+    "unproven": "Unproven",
+    "stonebound": "Stonebound",
+    "hallkeeper": "Hallkeeper",
+    "ancestor_voice": "Ancestor Voice",
+    "eternal_citadel": "Eternal Citadel"
+  },
+  "resources": {
+    "food": "Food",
+    "water": "Water",
+    "beer": "Beer",
+    "wood": "Wood",
+    "stone": "Stone",
+    "iron": "Iron",
+    "mithril": "Mithril",
+    "adamantium": "Adamantium",
+    "mana_crystal": "ManaCrystal",
+    "embersteel": "Embersteel",
+    "ironshade": "Ironshade",
+    "void_shard": "VoidShard",
+    "ember_resin": "EmberResin",
+    "expedition_kit": "ExpKit"
+  },
+  "span": {
+    "ticks": "{count} ticks",
+    "seasons_one": "~{count} season",
+    "seasons_other": "~{count} seasons",
+    "years": "{count} years",
+    "months": "{count} months",
+    "short_years": "{count} yr",
+    "short_months": "{count} mo"
+  },
+  "effects": {
+    "food": "dwarves may starve",
+    "water": "dwarves may die of thirst",
+    "beer": "morale will sink",
+    "default": "the colony will feel it",
+    "stores_run_down": "stores will run down"
+  },
+  "trend": {
+    "steady": "steady over the year",
+    "up": "up {points} pts in a year",
+    "down": "down {points} pts in a year"
+  },
+  "stock": {
+    "in_store": "{amount} in store",
+    "no_target": "No target set for this resource.",
+    "of_target": "{pct} of target",
+    "critical": "Critically low: {effect};",
+    "very_low": "Very low: building and upgrades stall;",
+    "below_half": "Below half of target, gatherers focus on it;",
+    "falling": "Falling: under half of target in {span}.",
+    "close": "Close to target;",
+    "comfortable": "Comfortable buffer;"
+  },
+  "sources": {
+    "field": "fields",
+    "farm": "herds",
+    "lodge": "lodges",
+    "terrain": "wild land",
+    "pasture": "pastures",
+    "node": "wells and nodes",
+    "hunt": "hunts",
+    "merchant": "merchants",
+    "camps": "camps",
+    "events": "events",
+    "brewing": "breweries",
+    "work": "other work",
+    "wells": "wells"
+  },
+  "causes": {
+    "oldAge": "old age",
+    "deepRaid": "deep raids",
+    "raid": "raids",
+    "hunt": "hunting",
+    "ruins": "ruins",
+    "starvation": "starvation",
+    "disease": "disease",
+    "guild": "guild",
+    "warriorLeague": "warrior league"
+  },
+  "avoidable_causes": {
+    "starvation": "starvation",
+    "raid": "raids",
+    "deepRaid": "deep raids",
+    "ruins": "ruins",
+    "hunt": "hunting",
+    "warriorLeague": "the League",
+    "disease": "disease",
+    "guild": "guild missions"
+  },
+  "factors": {
+    "environment": "environment",
+    "tools": "tools",
+    "forge": "forge",
+    "beer": "beer",
+    "contracts": "contracts",
+    "temple": "temple",
+    "world": "world",
+    "season": "season",
+    "weather": "weather",
+    "myths": "myths",
+    "worldEvents": "worldEvents",
+    "festival": "festival",
+    "schism": "schism",
+    "housing": "housing",
+    "endgame": "endgame",
+    "clan": "clan",
+    "alchemy": "alchemy",
+    "climate": "climate",
+    "guild": "guild",
+    "experience": "experience"
+  },
+  "schism_phases": {
+    "concord": "concord",
+    "murmurs": "murmurs",
+    "fracture": "fracture",
+    "reckoning": "reckoning"
+  },
+  "doctrines": {
+    "austerity": "austerity",
+    "revelry": "revelry"
+  },
+  "siege_stages": {
+    "warning": "warning",
+    "approach": "approach",
+    "demand": "demand",
+    "breach": "breach",
+    "battle": "battle",
+    "retreat": "retreat",
+    "victory": "victory",
+    "aftermath": "aftermath"
+  },
+  "rows": {
+    "food": "Food",
+    "water": "Water",
+    "beer": "Beer",
+    "provisions": "Provisions",
+    "health": "Health",
+    "morale": "Morale",
+    "population": "Population",
+    "housing": "Housing",
+    "safety": "Safety",
+    "workforce": "Workforce",
+    "schism": "Schism",
+    "relations": "Relations",
+    "council": "Council",
+    "underrealm": "Underrealm",
+    "temple": "Temple",
+    "landmarks": "Landmarks",
+    "ruins": "Ruins",
+    "tools": "Tools",
+    "food_output": "Food output",
+    "drink_output": "Drink output",
+    "climate": "Climate",
+    "food_yield": "Food yield",
+    "water_yield": "Water yield",
+    "need_pace": "Need pace",
+    "adults": "Adults",
+    "jobs": "Jobs",
+    "top_priority": "Top priority",
+    "merchants": "Merchants",
+    "contracts": "Contracts",
+    "camps": "Camps",
+    "festival": "Festival",
+    "trades": "Trades",
+    "ages": "Ages",
+    "births_deaths": "Births/deaths",
+    "ties": "Ties",
+    "doctrine": "Doctrine",
+    "raid_record": "Raid record",
+    "nemeses": "Nemeses",
+    "next_depth": "Next depth",
+    "deep_raids": "Deep raids",
+    "expedition": "Expedition",
+    "league": "League",
+    "champion": "Champion",
+    "now": "Now"
+  },
+  "common": {
+    "no_dwarves": "No dwarves left.",
+    "none": "none",
+    "of_need": "{pct} of need"
+  },
+  "production": {
+    "nothing_yet": "nothing brought in yet",
+    "after_first_year": "Measured after the first year.",
+    "short": "{pct} of need: {effect}."
+  },
+  "supply": {
+    "nothing_measured": "nothing measured yet",
+    "in_store": "{span} in store",
+    "value": "{pct} of need, {stored}",
+    "nearly_empty": "The store is nearly empty: {effect}.",
+    "empties_in": "The store empties in about {span}.",
+    "below_need": "Output is below need.",
+    "little": "Little in store: a hard winter would bite.",
+    "first_year": "Output against need is measured after the first year.",
+    "barely": "Output barely covers the colony; little room for more mouths.",
+    "covers": "Output covers the colony with room to grow."
+  },
+  "health": {
+    "value": "{hungry} hungry, {sick} sick",
+    "hunger_bad": "Many dwarves go hungry or thirsty: deaths follow.",
+    "sick_bad": "Sickness is spreading: the sick stop working.",
+    "hunger_watch": "Some dwarves go hungry or thirsty.",
+    "sick_watch": "Some dwarves are sick.",
+    "good": "Dwarves are fed and well."
+  },
+  "morale": {
+    "value": "{morale} (stress {stress})",
+    "bad": "Miserable: beer, food and festivals are needed now.",
+    "watch": "Unhappy: keep beer flowing and avoid shortages.",
+    "good": "Dwarves are content."
+  },
+  "population": {
+    "value_one": "{count} dwarves{change}",
+    "value_other": "{count} dwarves{change}",
+    "change": " ({change} in a year)",
+    "died_out": "The colony has died out.",
+    "shrinking_fast": "Shrinking fast: check deaths on the People page.",
+    "shrinking": "Slowly shrinking: more deaths than births.",
+    "paced": "Growing at a paced rate, so generations do not age out all at once.",
+    "growing": "Growing.",
+    "stable": "Stable.",
+    "no_trend": "Trend appears after a while."
+  },
+  "housing": {
+    "disabled": "disabled",
+    "off": "Housing rules are off.",
+    "value": "{beds} beds for {population}",
+    "bad": "Overcrowded: fewer births and harsher winters.",
+    "watch": "Some dwarves sleep outside: fewer births, harsher winters.",
+    "good": "Everyone has a bed."
+  },
+  "safety": {
+    "siege": "siege by {name}",
+    "siege_note": "Nemesis siege in progress ({stage}).",
+    "raid": "raid in progress",
+    "raid_note": "Raiders attack for {ticks} more ticks.",
+    "deep_raids_one": "{count} deep raid(s)",
+    "deep_raids_other": "{count} deep raid(s)",
+    "deep_note": "The Underrealm crews are under attack.",
+    "last_raid": "Last raid {span} ago, {deaths} died.",
+    "no_raid": "No raid so far.",
+    "calm": "no attack under way"
+  },
+  "workforce": {
+    "value": "{busy} of {adults} adults busy ({pct})",
+    "short": "{label} is short while {idle} adults are idle.",
+    "free_hands": "Plenty of free hands: jobs, not workers, are the limit.",
+    "busy": "Most adults are at work."
+  },
+  "schism": {
+    "value": "{phase} (pressure {pressure}, legitimacy {legitimacy})",
+    "climax": "Open crisis: the factions are clashing right now.",
+    "reckoning": "Close to breaking point: a crisis can erupt.",
+    "fracture": "Factions are pulling apart; rites and decrees calm them.",
+    "murmurs": "Some grumbling, nothing serious yet.",
+    "concord": "The colony is united."
+  },
+  "relations": {
+    "value": "conflict {conflict}, bonds {bonds}",
+    "bad": "Rivalries and grudges dominate daily life.",
+    "watch": "Rivalries are spreading.",
+    "good": "Few quarrels; friendships hold the colony together."
+  },
+  "modifiers": {
+    "mover": "{name} x{value}",
+    "capped": " (capped)",
+    "note": "{meaning}: {movers}.",
+    "none": "{meaning}: no active modifiers.",
+    "per_trip": "Per gathering trip",
+    "need_speed": "Hunger and thirst speed"
+  },
+  "council": {
+    "held_one": "{count} venture group held back",
+    "held_other": "{count} venture groups held back",
+    "nothing_held": "nothing held back",
+    "sources": "; decided by policy {policy}, council {council}, defaults {defaults}",
+    "cautious": "cautious",
+    "cautious_note": "Reserves {reserve} per dwarf (needs {threshold}): risky ventures paused; {held}.",
+    "restrained": "restrained",
+    "open": "open",
+    "posture": "Council posture: {held}."
+  },
+  "attention": {
+    "row": "{label}: {note}",
+    "world_event": "World event \"{label}\" is open for {ticks} ticks{request}.",
+    "calm": "Nothing urgent. Spare effort goes into upgrades and the Underrealm.",
+    "calm_landmarks": "Nothing urgent. Spare effort goes into upgrades, landmarks and the Underrealm."
+  },
+  "progress": {
+    "gate_hidden": "gate not found",
+    "gate_appears": "The hidden gate appears once the colony nears {count} dwarves.",
+    "gate_unknown": "The hidden gate has not been found yet.",
+    "depth": "depth {unlocked} of {max} open",
+    "crew_one": "{count} dwarves work below.",
+    "crew_other": "{count} dwarves work below.",
+    "no_crew": "No crew assigned yet.",
+    "temple": "stage {stage} of {max}",
+    "temple_note": "Each stage adds prestige and colony bonuses.",
+    "landmarks": "{done} of {total} complete",
+    "landmarks_damaged": "{count} damaged or abandoned.",
+    "landmarks_note": "Great works that grow in stages.",
+    "ruins": "{cleared} of {rooms} rooms explored",
+    "artifacts_one": "{count} artifact recovered.",
+    "artifacts_other": "{count} artifacts recovered.",
+    "tools": "level {level} of {max}",
+    "tools_note": "Better tools speed up every job."
+  },
+  "blocks": {
+    "vitals": {
+      "title": "Vitals",
+      "intro": "The basics that keep the colony alive."
+    },
+    "attention": {
+      "title": "Needs attention",
+      "intro": "Most urgent first."
+    },
+    "progress": {
+      "title": "Long-term progress",
+      "intro": "Goals that build up over years."
+    },
+    "supply": {
+      "title": "Food and water",
+      "intro": "Output over the last year against need, and months in store."
+    },
+    "production": {
+      "title": "Production",
+      "intro": "Where last year's food and drink came from."
+    },
+    "modifiers": {
+      "title": "What drives the economy",
+      "intro": "Active multipliers, strongest first."
+    },
+    "materials": {
+      "title": "Building materials",
+      "intro": "Needed for new structures and upgrades."
+    },
+    "rare": {
+      "title": "Rare goods",
+      "intro": "Deep and crafted materials for gear and late projects."
+    },
+    "work": {
+      "title": "Work",
+      "intro": "What the adults are doing."
+    },
+    "trade": {
+      "title": "Trade & neighbours",
+      "intro": "Merchants, faction contracts and nearby camps."
+    },
+    "buildings": {
+      "title": "Buildings",
+      "intro": "Main structures in the village."
+    },
+    "mood": {
+      "title": "Mood",
+      "intro": "How the dwarves feel."
+    },
+    "castes": {
+      "title": "Castes",
+      "intro": "Lifelong trades; experience makes work faster."
+    },
+    "population": {
+      "title": "Population",
+      "intro": "Who lives here and how lives end."
+    },
+    "community": {
+      "title": "Community",
+      "intro": "Friendships, rivalries and the political mood."
+    },
+    "threats": {
+      "title": "Threats",
+      "intro": "Who can hurt the colony."
+    },
+    "underrealm": {
+      "title": "Underrealm",
+      "intro": "The deep levels below the colony."
+    },
+    "ruins": {
+      "title": "Ruins",
+      "intro": "Expeditions into the ancient ruins."
+    },
+    "warriors": {
+      "title": "Warriors",
+      "intro": "Press [w] for the full Warrior League."
+    },
+    "world_events": {
+      "title": "World events",
+      "intro": "Timed requests and opportunities."
+    }
+  },
+  "economy": {
+    "beer_note": "Brewed only when food and water are safe.",
+    "provisions": "{amount} ({months} months)",
+    "provisions_good": "Smoked and dried food set aside for winter and bad years.",
+    "provisions_low": "Little food set aside: a hard winter would bite.",
+    "year_good": "a good year",
+    "year_ordinary": "an ordinary year",
+    "year_poor": "a poor year",
+    "drought": " drought",
+    "climate_note": "This is {now} for crops and herds; the elders foresee {next} next.",
+    "no_rare": "None stored yet.",
+    "adults": "{working} working, {idle} idle",
+    "adults_note": "{below} below ground, {away} on expeditions{guild}.",
+    "adults_guild": ", {count} with the Explorers' Guild",
+    "jobs_one": "{count} active",
+    "jobs_other": "{count} active",
+    "jobs_note": "gather {gather}, mine {mine}, build {build}, craft {craft}, other {other}.",
+    "priority": "{label} (urgency {urgency})",
+    "priority_routine": "Routine restocking, nothing pressing.",
+    "priority_real": "Above {score} means a real shortage; gatherers focus on it.",
+    "priority_none": "No shortage is driving work right now.",
+    "trades_one": "{count} trades",
+    "trades_other": "{count} trades",
+    "trades_note": "Surplus is swapped for what is missing.",
+    "contracts": "{won} won, {failed} failed",
+    "contracts_none": "none yet",
+    "contract_open": "Working for {label} ({ticks} ticks left).",
+    "contract_closed": "No contract open right now.",
+    "camps": "{trade} trade, {militia} militia, {raider} raider",
+    "camps_raiders": "Raider camps raise the risk of attacks.",
+    "camps_calm": "No hostile camp nearby.",
+    "no_buildings": "No structures yet.",
+    "no_priority": "none"
+  },
+  "buildings": {
+    "house_one": "{count} house",
+    "house_other": "{count} houses",
+    "field_one": "{count} field",
+    "field_other": "{count} fields",
+    "well_one": "{count} well",
+    "well_other": "{count} wells",
+    "mine_one": "{count} mine",
+    "mine_other": "{count} mines",
+    "brewery_one": "{count} brewery",
+    "brewery_other": "{count} breweries",
+    "workshop_one": "{count} workshop",
+    "workshop_other": "{count} workshops",
+    "sawmill_one": "{count} sawmill",
+    "sawmill_other": "{count} sawmills",
+    "armory_one": "{count} armory",
+    "armory_other": "{count} armories",
+    "watchtower_one": "{count} tower",
+    "watchtower_other": "{count} towers"
+  },
+  "people": {
+    "festival_default": "festival",
+    "festival_on": "{label} on",
+    "festival_left": "{ticks} ticks left; lifts morale.",
+    "festival_none": "Festivals lift morale when stocks allow.",
+    "trades": "{providers} providers, {builders} builders",
+    "trades_note": "{guards} guards, {delvers} delvers (providers {share}); {elders} elders teach the young.",
+    "ages": "{adults} adults, {children} children",
+    "elders_one": "{count} elders.",
+    "elders_other": "{count} elders.",
+    "deaths": "Deaths: {causes}.",
+    "no_deaths": "No deaths so far.",
+    "rite": "rite \"{label}\"",
+    "decree": "decree \"{label}\"",
+    "in_force": "In force: {acts}.",
+    "nothing_in_force": "No rite or decree in force.",
+    "no_festival": "none"
+  },
+  "frontier": {
+    "raids": "{raids} raids, {deaths} deaths",
+    "raids_note": "Watchtowers, armories and militia reduce losses.",
+    "nemeses": "{count} active",
+    "sieges": "Sieges: {held} held, {lost} lost.",
+    "deep_raids": "{count} active",
+    "deep_note": "Deep crews are fighting.",
+    "party": "party strength {score} / {min} needed",
+    "party_weak": "Too weak to go deeper: better gear and fighters help.",
+    "party_ready": "Ready to push deeper.",
+    "event": "{label} ({ticks} ticks left)",
+    "event_note": "Meet the request before time runs out.",
+    "next_event": "Next one in about {ticks} ticks."
+  },
+  "technical": {
+    "explainability": {
+      "title": "AI decisions",
+      "intro": "Latest governor choices and their drivers."
+    },
+    "story_director": {
+      "title": "Story Director",
+      "intro": "Narrative focus, sagas and selection counters."
+    },
+    "clock": "Colony clock",
+    "tick": "Tick {tick} (a year is {year} ticks)",
+    "season_left": "{season}: {ticks} ticks left in the season",
+    "cycles": "{age}: {count} cycles completed",
+    "prestige": "Prestige {points} ({rank}; {next} at {min})",
+    "prestige_top": "Prestige {points} ({rank}, the highest rank)"
+  },
+  "tiles": {
+    "food": "FOOD",
+    "water": "WATER",
+    "people": "PEOPLE",
+    "health": "HEALTH",
+    "threats": "THREATS",
+    "society": "SOCIETY",
+    "year": "YEAR",
+    "work": "WORK",
+    "frontier": "FRONTIER",
+    "of_need": "of need",
+    "first_year": "of need, first year",
+    "store": "store",
+    "dwarves": "dwarves",
+    "per_year": "{change}/yr",
+    "adult": "adult",
+    "kid": "kid",
+    "old": "old",
+    "hungry": "hungry",
+    "sick": "sick",
+    "lost": "lost",
+    "born": "born",
+    "nemeses": "nemeses",
+    "sieges": "sieges",
+    "held": "held",
+    "raids": "raids",
+    "raid_deaths": "raid deaths",
+    "schism": "schism",
+    "no_schism": "no schism",
+    "pressure": "pressure",
+    "morale": "morale",
+    "feud": "feud",
+    "year_value": "Year {year}",
+    "steady_climate": "steady climate",
+    "climate": "climate",
+    "drought": "drought",
+    "prestige": "prestige",
+    "omen": "omen",
+    "next_year": "next year",
+    "busy": "of {adults} adults busy",
+    "gather": "gather",
+    "build": "build",
+    "other": "other",
+    "providers": "providers",
+    "builders": "builders",
+    "idle": "{count} idle",
+    "no_underrealm": "no Underrealm",
+    "depth": "depth",
+    "open": "open",
+    "gate_at": "gate at",
+    "temple": "temple",
+    "ruins": "ruins",
+    "span_one": "{count} yr",
+    "span_other": "{count} yr"
+  },
+  "diagnosis": {
+    "down": "WHAT PULLS IT DOWN",
+    "up": "WHAT HOLDS IT UP",
+    "next": "NEXT YEAR",
+    "down_empty": "nothing right now",
+    "up_empty": "nothing yet",
+    "next_empty": "known after the first year",
+    "more_one": "+{count} more",
+    "more_other": "+{count} more",
+    "food": "food",
+    "water": "water",
+    "output": "{name} output {pct} of need",
+    "from": "from {sources}",
+    "wells_one": "{count} well for {population}",
+    "wells_other": "{count} wells for {population}",
+    "nothing_in": "nothing brought in",
+    "store": "{name} store {span}",
+    "uses": "the colony uses {amount} a month",
+    "in_store": "{span} of {name} in store",
+    "cushion": "a cushion for bad years",
+    "hungry_one": "{count} dwarf hungry or thirsty",
+    "hungry_other": "{count} dwarves hungry or thirsty",
+    "hungry_evidence": "food {food}, water {water} of need",
+    "sick_one": "{count} dwarf sick",
+    "sick_other": "{count} dwarves sick",
+    "latrines_one": "{count} latrine",
+    "latrines_other": "{count} latrines",
+    "hospitals_one": "{count} hospital",
+    "hospitals_other": "{count} hospitals",
+    "for_population": "{what} for {population}",
+    "avoidable_one": "{count} avoidable death this cycle",
+    "avoidable_other": "{count} avoidable deaths this cycle",
+    "no_avoidable": "no avoidable deaths this cycle",
+    "every_life": "every life kept",
+    "population_change": "population {change} in a year",
+    "births_deaths": "births {births}, deaths {deaths} so far",
+    "growth_one": "+{count} dwarf in a year",
+    "growth_other": "+{count} dwarves in a year",
+    "beds": "not enough beds",
+    "nemeses_one": "{count} nemesis at large",
+    "nemeses_other": "{count} nemeses at large",
+    "sieges": "sieges held {held}, lost {lost}",
+    "schism": "schism: {phase}",
+    "schism_evidence": "pressure {pressure}, legitimacy {legitimacy}",
+    "rivalries": "rivalries and grudges spread",
+    "rivalries_evidence": "feud {feud}, bonds {bonds}",
+    "morale": "morale {morale}",
+    "stress": "stress {stress}",
+    "idle": "idle hands during a shortage",
+    "drought": "a drought year",
+    "poor_year": "a poor year for crops",
+    "good_year": "a good year for crops",
+    "climate": "climate x{index}",
+    "balance_unknown": "{resource}: balance known after the first year",
+    "store_grows": "{resource} store grows by ~{amount} a year",
+    "store_runs_out": "{resource} store runs out in ~{span}",
+    "population_next": "~{count} dwarves a year from now",
+    "omen": "elders foresee {year} (omen x{omen})",
+    "headline_calm": "nothing pulls the colony down",
+    "headline_dead": "the colony has died out"
+  }
+}

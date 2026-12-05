@@ -1,5 +1,10 @@
 'use strict';
 
+const { t } = require('../i18n');
+const {
+  translateEventText, translatePhrase, translateFocusType, translateFallbackAction, formatConsequenceText,
+} = require('./event_text');
+
 const { padRight } = require('../utils');
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../dwarf_identity');
 const { resolvePlaceLabel } = require('../place_identity');
@@ -44,7 +49,7 @@ function buildStoryRibbon(state, config, runtime, options = {}) {
     options.focusCue,
   );
   const importance = normalizeImportance(focus.importance || (event && event.importance));
-  const title = buildRibbonTitle(importance, saga && saga.id, rect.width - 4);
+  const title = buildRibbonTitle(importance, saga && saga.id, rect.width - 4, config);
   const colorKey = IMPORTANCE_COLORS[importance] || 'hud_header';
 
   return {
@@ -147,28 +152,39 @@ function findFocusedSaga(state, sagaId) {
 
 function buildStoryRibbonFacts(state, config, focus, event, saga, width, focusCue) {
   const actor = formatActors(event && event.actors, focus && focus.actorIds, state, config, width);
-  const rawAction = String(event && event.message || saga && saga.summary || humanizeToken(focus && focus.type) || 'Major event');
+  const sagaSummary = saga && saga.summary ? translateEventText(saga.summary, config) : saga && saga.summary;
+  const rawAction = String(event && event.message && translateEventText(event.message, config, event) || sagaSummary
+    || translateFocusType(focus && focus.type, config) || translateFallbackAction(config));
   const action = removeLeadingActor(rawAction, actor);
-  const place = formatPlace(event && event.location, focus && focus.placeId, state, width);
-  const consequence = formatConsequence(event && event.consequences);
+  const place = formatPlace(event && event.location, focus && focus.placeId, state, width, config);
+  const localized = formatConsequenceText(event && event.consequences, config);
+  const consequence = localized === null ? formatConsequence(event && event.consequences) : localized;
+  const cue = translateFocusCue(focusCue, config);
   const compact = width < 56;
-  const actorLabel = compact ? 'A' : 'Actor';
-  const actionLabel = compact ? 'Do' : 'Action';
-  const resultLabel = compact ? 'Result' : 'Consequence';
+  const label = (key) => t(config, `panels.ribbon.${key}`);
+  const actorLabel = label(compact ? 'actor_short' : 'actor');
+  const actionLabel = label(compact ? 'action_short' : 'action');
+  const resultLabel = label(compact ? 'result_short' : 'result');
   const firstPrefix = actor ? `${actorLabel}: ${actor} | ${actionLabel}: ` : `${actionLabel}: `;
   const firstRow = `${firstPrefix}${truncateText(action, Math.max(1, width - firstPrefix.length))}`;
   const secondParts = [];
-  if (place) secondParts.push(`At: ${place}${focusCue ? ` [${focusCue}]` : ''}`);
-  else if (focusCue) secondParts.push(`Direction: ${focusCue}`);
+  if (place) secondParts.push(`${label('at')}: ${place}${cue ? ` [${cue}]` : ''}`);
+  else if (cue) secondParts.push(`${label('direction')}: ${cue}`);
   if (consequence) secondParts.push(`${resultLabel}: ${consequence}`);
-  if (secondParts.length === 0 && saga && saga.summary && saga.summary !== action) {
-    secondParts.push(`Beat: ${saga.summary}`);
+  if (secondParts.length === 0 && sagaSummary && sagaSummary !== action) {
+    secondParts.push(`${label('beat')}: ${sagaSummary}`);
   }
-  const secondRow = truncateText(secondParts.join(' | ') || `Focus: ${humanizeToken(focus && focus.type)}`, width);
+  const secondRow = truncateText(secondParts.join(' | ') || `${label('focus')}: ${translateFocusType(focus && focus.type, config)}`, width);
   return {
     fields: { actor, action, place, consequence },
     rows: [truncateText(firstRow, width), secondRow],
   };
+}
+
+// The overlay's direction cue ("↓ Underrealm D2") with its place words in the config's language.
+function translateFocusCue(cue, config) {
+  const match = typeof cue === 'string' ? /^(\S+) (.+)$/.exec(cue) : null;
+  return match ? `${match[1]} ${translatePhrase(match[2], config)}` : cue;
 }
 
 function removeLeadingActor(action, actor) {
@@ -194,7 +210,7 @@ function formatActors(eventActors, focusActorIds, state, config, width) {
       const identity = resolveDwarfIdentity(actor.id, state, config, { cache, snapshot: actor });
       label = identity.name !== 'Unknown' ? identity.displayName : String(actor.label || identity.label);
     } else {
-      label = String(actor.label || humanizeToken(actor.id)).trim();
+      label = String(translatePhrase(actor.label, config) || humanizeToken(actor.id)).trim();
     }
     if (label && !labels.includes(label)) labels.push(label);
     if (labels.length >= limit) break;
@@ -202,17 +218,17 @@ function formatActors(eventActors, focusActorIds, state, config, width) {
   return labels.join(' & ');
 }
 
-function formatPlace(location, focusPlaceId, state, width) {
+function formatPlace(location, focusPlaceId, state, width, config = null) {
   const compact = width < 70;
   const placeId = String(location && location.placeId || focusPlaceId || '');
   const retained = String(location && (compact ? location.shortLabel || location.label : location.label) || '');
   const resolved = placeId ? resolvePlaceLabel(state, placeId, retained, compact) : retained;
   const named = resolved === placeId ? humanizeToken(placeId) : resolved;
-  if (named) return named;
+  if (named) return translatePhrase(named, config);
   const scope = String(location && location.scope || '');
-  if (scope === 'underrealm') return `Underrealm D${Math.max(1, Number(location.depth || 1))}`;
-  if (scope === 'surface') return 'Surface';
-  if (scope === 'world') return 'World';
+  if (scope === 'underrealm') return translatePhrase(`Underrealm D${Math.max(1, Number(location.depth || 1))}`, config);
+  if (scope === 'surface') return translatePhrase('Surface', config);
+  if (scope === 'world') return translatePhrase('World', config);
   return '';
 }
 
@@ -245,9 +261,10 @@ function formatScalar(value) {
   return humanizeToken(value);
 }
 
-function buildRibbonTitle(importance, sagaId, width) {
+function buildRibbonTitle(importance, sagaId, width, config = null) {
   const saga = sagaId ? ` | ${compactSagaId(sagaId)}` : '';
-  return truncateText(`STORY | ${importance.toUpperCase()}${saga}`, width);
+  const level = t(config, `panels.event_log.importance.${importance}`, null, importance.toUpperCase());
+  return truncateText(`${t(config, 'panels.ribbon.title')} | ${level}${saga}`, width);
 }
 
 function compactSagaId(value) {

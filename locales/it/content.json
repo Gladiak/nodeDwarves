@@ -1,0 +1,164 @@
+{
+  "options": {
+    "language": {
+      "label": "Lingua",
+      "detail": "La lingua di menu, pannelli, eventi e cruscotto della mappa. I nomi di nani, luoghi e fazioni restano quelli originali."
+    },
+    "speed": {
+      "label": "Velocità iniziale",
+      "detail": "Velocità di gioco quando si fonda una nuova colonia. Le colonie caricate mantengono la velocità con cui sono state salvate."
+    },
+    "colors": {
+      "label": "Colori",
+      "detail": "Tutti i colori del terminale, o simboli semplici per i terminali con pochi colori.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
+    "colorblind": {
+      "label": "Colori per daltonici",
+      "detail": "Blu, giallo e vermiglio per va bene, sta peggiorando e intervieni ora, distinguibili con ogni tipo di daltonismo. I segni hanno comunque forme diverse.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
+    "menu_animations": {
+      "label": "Animazioni del menu",
+      "detail": "Torce che tremolano, acqua che luccica e un nano che percorre la strada in questa schermata.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
+    "theme": {
+      "label": "Tema",
+      "detail": "I colori di mappa, pannelli e menu. Catppuccin Macchiato si abbina a un terminale con il tema Catppuccin Macchiato.",
+      "choices": {
+        "forge_default": "Forgia classica"
+      }
+    },
+    "map_animations": {
+      "label": "Animazioni della mappa",
+      "detail": "I fiumi scintillano verso valle e i laghi si increspano mentre giochi. Solo colore: ogni simbolo resta al suo posto.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
+    "weather_effects": {
+      "label": "Meteo sulla mappa",
+      "detail": "Pioggia, tempeste, foschia della siccità e neve disegnate sul terreno. Nani, edifici e strade restano sempre in primo piano.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
+    "day_night": {
+      "label": "Giorno e notte",
+      "detail": "La notte scende sulla mappa: il terreno si scurisce e la luce delle lanterne brilla calda intorno a villaggi, case e strade.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
+    "autosave": {
+      "label": "Autosalvataggio",
+      "detail": "Ogni quanto la colonia viene salvata mentre giochi.",
+      "choices": {
+        "300": "Ogni 300 tick",
+        "600": "Ogni 600 tick",
+        "1200": "Ogni 1200 tick",
+        "2400": "Ogni 2400 tick"
+      }
+    },
+    "save_on_exit": {
+      "label": "Salva all'uscita",
+      "detail": "Scrive un ultimo salvataggio quando esci dal gioco.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
+    "tips": {
+      "label": "Consigli per chi inizia",
+      "detail": "Un breve giro dei tasti nella prossima partita. Si disattiva da solo dopo che l'hai visto.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    }
+  },
+  "difficulty": {
+    "gentle": "Facile",
+    "gentle_start": "Inizio facile",
+    "standard": "Standard",
+    "challenging_start": "Inizio duro",
+    "challenging": "Impegnativo",
+    "hard": "Difficile",
+    "expert": "Esperto"
+  },
+  "scenarios": {
+    "free": {
+      "name": "Colonia libera",
+      "focus": "Colonia senza obiettivi fissi",
+      "description": "Una montagna nuova, un seme casuale e le regole standard della colonia."
+    },
+    "green_valley": {
+      "name": "Valle Verde",
+      "focus": "Provviste di fondazione",
+      "description": "Seme 101. Cibo, acqua, legno e pietra in più per la carovana dei fondatori."
+    },
+    "lean_provisions": {
+      "name": "Provviste Magre",
+      "focus": "Riserve scarse",
+      "description": "Seme 303. Riserve iniziali ridotte mettono alla prova la prima raccolta."
+    },
+    "dry_stone": {
+      "name": "Pietra Arida",
+      "focus": "Acqua e siccità",
+      "description": "La sete cresce più in fretta, la siccità è più frequente e l'acqua raccolta è meno."
+    },
+    "hungry_hills": {
+      "name": "Colli Affamati",
+      "focus": "Cibo e inverno",
+      "description": "Nani più affamati, clima più freddo e raccolti più magri rendono essenziale una scorta di cibo costante."
+    },
+    "crowded_hearth": {
+      "name": "Focolare Affollato",
+      "focus": "Case e crescita",
+      "description": "Venti coloni arrivano insieme. Case più care e più lente mettono alla prova l'economia delle costruzioni."
+    },
+    "raider_frontier": {
+      "name": "Terre dei Predoni",
+      "focus": "Difesa e ripresa",
+      "description": "Incursioni più precoci e frequenti minacciano le riserve. Riprenditi tra un attacco e l'altro e proteggi la rocca."
+    },
+    "border_council": {
+      "name": "Concilio di Confine",
+      "focus": "Diplomazia e politica",
+      "description": "Più accampamenti, occasioni più rare e un consiglio inquieto mettono sotto pressione la diplomazia."
+    },
+    "divided_halls": {
+      "name": "Sale Divise",
+      "focus": "Legami sociali",
+      "description": "Rivalità e rancori più frequenti mettono alla prova la coesione di una colonia fondatrice più grande."
+    },
+    "below_the_gate": {
+      "name": "Sotto il Cancello",
+      "focus": "Frontiera del Sottoregno",
+      "description": "Scopri presto il Cancello Profondo e bilancia l'economia di superficie con una frontiera mineraria più rapida."
+    },
+    "arena_of_stone": {
+      "name": "Arena di Pietra",
+      "focus": "Campioni e ferite",
+      "description": "Tornei più grandi, ferite più gravi e allenamento più rapido mettono alla prova turni e recupero dei combattenti."
+    },
+    "compound_crisis": {
+      "name": "La Lunga Emergenza",
+      "focus": "Crisi sovrapposte",
+      "description": "Bisogni crescenti, clima ostile, case più lente e incursioni più dure mettono sotto sforzo più sistemi insieme."
+    }
+  }
+}

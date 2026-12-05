@@ -1,0 +1,111 @@
+{
+  "keys": {
+    "pages": "Pagine",
+    "scroll": "Scorri",
+    "close": "Chiudi",
+    "filter": "Filtro",
+    "page": "Pagina {page}/{count}",
+    "next_dwarf": "Nano seguente",
+    "back": "Indietro",
+    "mission": "Missione",
+    "select": "Scegli",
+    "profile": "Scheda",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "step": "Passo",
+    "speed": "Velocità",
+    "report": "Rapporto",
+    "events": "Eventi",
+    "dwarves": "Nani",
+    "legend": "Legenda",
+    "depth": "Profondità",
+    "league": "Lega",
+    "guild": "Gilda",
+    "save": "Salva",
+    "menu": "Menu"
+  },
+  "paused": "IN PAUSA",
+  "tip_heading": "CONSIGLIO {index}/{count}",
+  "tip_next": "[Tab] consiglio seguente",
+  "tips": {
+    "0": {
+      "title": "Benvenuto nella tua rocca",
+      "text": "I tuoi nani raccolgono, coltivano e costruiscono da soli. Il pannello in alto a destra mostra a colpo d'occhio cibo, acqua e salute."
+    },
+    "1": {
+      "title": "Rapporto della colonia",
+      "text": "Premi [h] per il Rapporto della colonia: come sta la colonia, e perché."
+    },
+    "2": {
+      "title": "Tempo",
+      "text": "[Space] mette in pausa e riprende il gioco; [[] e []] cambiano la velocità."
+    },
+    "3": {
+      "title": "Registro eventi",
+      "text": "Premi [e] per il Registro eventi: nascite, incursioni e leggende mentre accadono."
+    },
+    "4": {
+      "title": "Nani",
+      "text": "Premi [i] per seguire un nano; le frecce scelgono il seguente."
+    },
+    "5": {
+      "title": "Legenda",
+      "text": "Premi [l] per la legenda: ogni simbolo della mappa e ogni tasto."
+    },
+    "6": {
+      "title": "Salvataggio",
+      "text": "La colonia si salva da sola mentre giochi; [s] salva subito e [Esc] torna al menu. Buona fortuna!"
+    }
+  },
+  "inset": {
+    "all_well": "Tutto bene",
+    "danger": "Pericolo:",
+    "watch": "Attenzione:",
+    "troubles": {
+      "deep_raid": "incursione dal profondo",
+      "raid": "incursione",
+      "hunger": "fame",
+      "food_store_empty": "scorte di cibo finite",
+      "food_store_low": "scorte di cibo basse",
+      "sickness": "malattia",
+      "low_water_output": "poca acqua prodotta",
+      "low_food_output": "poco cibo prodotto",
+      "trouble": "problemi"
+    },
+    "depth": "Livello {depth}",
+    "surface": "Superficie",
+    "deep": "Profondo {deep}",
+    "food": "Cibo",
+    "water": "Acqua",
+    "store": "Scorta",
+    "food_short": "C",
+    "water_short": "A",
+    "store_short": "S",
+    "months": "{value} mesi",
+    "hungry": "Affamati",
+    "sick": "Malati",
+    "avoidable_deaths": "Morti evitabili",
+    "lost": "Persi",
+    "year": "Anno {year}",
+    "year_short": "A{year}",
+    "dwarves": "Nani",
+    "ages": "{adults} adulti {children} bimbi {elders} anz.",
+    "time": {
+      "step": "PASSO",
+      "pause": "PAUSA",
+      "hold": "ATTESA",
+      "auto": "AUTO"
+    },
+    "weather": {
+      "off": "Spento",
+      "storm": "Tempesta",
+      "rain": "Pioggia",
+      "drought": "Siccità",
+      "cold": "Freddo",
+      "fog": "Nebbia",
+      "wind": "Vento",
+      "clear_sky": "Sereno",
+      "mild": "Mite"
+    }
+  }
+}

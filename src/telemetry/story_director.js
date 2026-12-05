@@ -1,6 +1,8 @@
 'use strict';
 
 const { getStoryDirectorConfig } = require('../simulation/story_director');
+const { translator } = require('../i18n');
+const { translateEventText } = require('../render/event_text');
 
 const STORY_COUNTER_FIELDS = [
   'considered',
@@ -24,60 +26,102 @@ const STORY_COUNTER_FIELDS = [
   'chaptersCompacted',
 ];
 
-// Build the player-facing Story Director rows from bounded plain-JSON state.
+// Build the player-facing Story Director rows from bounded plain-JSON state, in the config's language
+// (ids, event types and saga summaries stay as the simulation wrote them).
 function buildStoryDirectorSectionRows(state, config) {
+  const tr = translator(config);
   const snapshot = collectStoryDirectorTelemetry(state, config);
-  if (!snapshot.enabled) return ['Director: disabled'];
+  if (!snapshot.enabled) return [tr('telemetry.story.disabled')];
   const rows = [];
   if (snapshot.focus) {
-    rows.push(
-      `Current focus: ${snapshot.focus.importance} ${snapshot.focus.type} | ${snapshot.focus.remainingTicks}t left`,
-    );
-    rows.push(
-      `Focus source: ${snapshot.focus.eventId} | score ${formatNumber(snapshot.focus.score, 0)}`,
-    );
-    rows.push(`Focus reason: ${snapshot.focus.reasonCode}`);
+    rows.push(tr('telemetry.story.focus', {
+      importance: tr(`telemetry.story.importance.${snapshot.focus.importance}`, null, snapshot.focus.importance),
+      type: snapshot.focus.type,
+      ticks: snapshot.focus.remainingTicks,
+    }));
+    rows.push(tr('telemetry.story.source', {
+      event: snapshot.focus.eventId,
+      score: formatNumber(snapshot.focus.score, 0),
+    }));
+    rows.push(tr('telemetry.story.reason', { reason: reasonLabel(tr, snapshot.focus.reasonCode) }));
   } else {
-    rows.push('Current focus: none');
+    rows.push(tr('telemetry.story.focus_none'));
   }
   if (snapshot.saga) {
-    rows.push(
-      `Current saga: ${snapshot.saga.id} | ${snapshot.saga.status} | ${snapshot.saga.eventCount} facts / ${snapshot.saga.chapterCount} chapters`,
-    );
-    rows.push(`Saga beat: ${snapshot.saga.summary || '-'}`);
+    rows.push(tr('telemetry.story.saga', {
+      id: snapshot.saga.id,
+      status: tr(`telemetry.story.statuses.${snapshot.saga.status}`, null, snapshot.saga.status),
+      facts: snapshot.saga.eventCount,
+      chapters: snapshot.saga.chapterCount,
+    }));
+    rows.push(tr('telemetry.story.saga_beat', { summary: snapshot.saga.summary ? translateEventText(snapshot.saga.summary, config) : '-' }));
   } else {
-    rows.push('Current saga: none');
+    rows.push(tr('telemetry.story.saga_none'));
   }
-  rows.push(
-    `Cooldowns: focus ${snapshot.cooldowns.focusRemainingTicks}t | escalation ${snapshot.cooldowns.escalationRemainingTicks}t`,
-  );
-  rows.push(
-    `Interruptions: ${snapshot.interruptions.used}/${snapshot.interruptions.maximum} | reset in ${snapshot.interruptions.resetRemainingTicks}t`,
-  );
+  rows.push(tr('telemetry.story.cooldowns', {
+    focus: snapshot.cooldowns.focusRemainingTicks,
+    escalation: snapshot.cooldowns.escalationRemainingTicks,
+  }));
+  rows.push(tr('telemetry.story.interruptions', {
+    used: snapshot.interruptions.used,
+    maximum: String(snapshot.interruptions.maximum),
+    reset: snapshot.interruptions.resetRemainingTicks,
+  }));
   if (snapshot.latestDecision) {
-    rows.push(
-      `Latest decision: ${snapshot.latestDecision.decision}/${snapshot.latestDecision.reasonCode} | score ${formatNumber(snapshot.latestDecision.score, 0)}`,
-    );
-    rows.push(
-      `Score parts: severity ${formatNumber(snapshot.latestDecision.severityScore, 0)}, rarity ${formatNumber(snapshot.latestDecision.rarityScore, 0)}, actors ${formatNumber(snapshot.latestDecision.namedActorScore, 0)}, effects ${formatNumber(snapshot.latestDecision.consequenceScore, 0)}, saga ${formatNumber(snapshot.latestDecision.currentSagaScore, 0)}, view ${formatNumber(snapshot.latestDecision.visibilityScore, 0)}`,
-    );
+    const decision = snapshot.latestDecision;
+    rows.push(tr('telemetry.story.decision', {
+      decision: tr(`telemetry.story.decisions.${decision.decision}`, null, decision.decision),
+      reason: reasonLabel(tr, decision.reasonCode),
+      score: formatNumber(decision.score, 0),
+    }));
+    rows.push(tr('telemetry.story.score_parts', {
+      severity: formatNumber(decision.severityScore, 0),
+      rarity: formatNumber(decision.rarityScore, 0),
+      actors: formatNumber(decision.namedActorScore, 0),
+      effects: formatNumber(decision.consequenceScore, 0),
+      saga: formatNumber(decision.currentSagaScore, 0),
+      view: formatNumber(decision.visibilityScore, 0),
+    }));
   } else {
-    rows.push('Latest decision: none');
+    rows.push(tr('telemetry.story.decision_none'));
   }
-  rows.push(
-    `Focus totals: selected ${snapshot.counters.selected}/${snapshot.counters.considered} (${formatPercent(snapshot.focusCoverage)}) | suppressed ${snapshot.counters.suppressed} | preempted ${snapshot.counters.preempted}`,
-  );
-  rows.push(
-    `Critical focus: ${snapshot.counters.criticalSelected}/${snapshot.counters.criticalConsidered} (${formatPercent(snapshot.criticalCoverage)}) | Legendary: ${snapshot.counters.legendarySelected}/${snapshot.counters.legendaryConsidered} (${formatPercent(snapshot.legendaryCoverage)})`,
-  );
-  rows.push(
-    `Priority context: critical ${snapshot.counters.criticalContextCovered}/${snapshot.counters.criticalConsidered} (${formatPercent(snapshot.criticalContextCoverage)}) | legendary ${snapshot.counters.legendaryContextCovered}/${snapshot.counters.legendaryConsidered} (${formatPercent(snapshot.legendaryContextCoverage)})`,
-  );
-  rows.push(
-    `Saga outcomes: opened ${snapshot.counters.sagasOpened} | resolved ${snapshot.counters.sagasResolved} | failed ${snapshot.counters.sagasFailed} | archived ${snapshot.counters.sagasArchived}`,
-  );
-  rows.push(`Saga registry: ${formatStatusCounts(snapshot.sagaStatuses)}`);
+  const counters = snapshot.counters;
+  rows.push(tr('telemetry.story.totals', {
+    selected: counters.selected,
+    considered: counters.considered,
+    coverage: formatPercent(snapshot.focusCoverage),
+    suppressed: counters.suppressed,
+    preempted: counters.preempted,
+  }));
+  rows.push(tr('telemetry.story.critical', {
+    criticalSelected: counters.criticalSelected,
+    criticalConsidered: counters.criticalConsidered,
+    criticalCoverage: formatPercent(snapshot.criticalCoverage),
+    legendarySelected: counters.legendarySelected,
+    legendaryConsidered: counters.legendaryConsidered,
+    legendaryCoverage: formatPercent(snapshot.legendaryCoverage),
+  }));
+  rows.push(tr('telemetry.story.priority', {
+    criticalCovered: counters.criticalContextCovered,
+    criticalConsidered: counters.criticalConsidered,
+    criticalCoverage: formatPercent(snapshot.criticalContextCoverage),
+    legendaryCovered: counters.legendaryContextCovered,
+    legendaryConsidered: counters.legendaryConsidered,
+    legendaryCoverage: formatPercent(snapshot.legendaryContextCoverage),
+  }));
+  rows.push(tr('telemetry.story.outcomes', {
+    opened: counters.sagasOpened,
+    resolved: counters.sagasResolved,
+    failed: counters.sagasFailed,
+    archived: counters.sagasArchived,
+  }));
+  rows.push(tr('telemetry.story.registry', { statuses: formatStatusCounts(snapshot.sagaStatuses, tr) }));
   return rows;
+}
+
+// A Director reason code in the active language, the code itself when untranslated.
+function reasonLabel(tr, code) {
+  return tr(`telemetry.story.reasons.${code}`, null, code);
 }
 
 // Collect a stable telemetry snapshot without repairing or mutating simulation state.
@@ -281,11 +325,15 @@ function countSagaStatuses(registry) {
   return counts;
 }
 
-function formatStatusCounts(counts) {
+// Saga statuses with their counts in a fixed order ("active 2 | open 1"), or "empty".
+function formatStatusCounts(counts, tr = translator(null)) {
   const order = ['active', 'open', 'dormant', 'resolved', 'failed', 'archived'];
   const parts = order.filter((status) => toCount(counts[status]) > 0)
-    .map((status) => `${status} ${toCount(counts[status])}`);
-  return parts.length > 0 ? parts.join(' | ') : 'empty';
+    .map((status) => tr('telemetry.story.status_count', {
+      status: tr(`telemetry.story.statuses.${status}`),
+      count: toCount(counts[status]),
+    }));
+  return parts.length > 0 ? parts.join(' | ') : tr('telemetry.story.registry_empty');
 }
 
 function normalizeCounterMap(value) {

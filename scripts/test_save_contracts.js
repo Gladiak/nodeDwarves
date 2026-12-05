@@ -286,7 +286,8 @@ async function menuContracts(settings, directory) {
   Object.assign(output, { write(text) { frames.push(text); } });
   const options = showStartMenu(baseConfig, settings, { input, output, preferencesPath });
   input.emit('data', 'o');
-  input.emit('data', '\x1b[C');
+  // Language heads the list; the speed option comes next.
+  input.emit('data', '\x1b[B\x1b[C');
   input.emit('data', '\x1b[B\r');
   assert.deepEqual(readPreferences(preferencesPath), { speed: 'fast', colors: !baseConfig.display.colors.enabled });
   assert(frames[frames.length - 1].includes('\u25c4 2x \u25ba'), 'Options screen does not show the new value');

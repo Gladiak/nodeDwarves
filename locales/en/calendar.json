@@ -1,0 +1,17 @@
+{
+  "ordinals": ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth"],
+  "age": "{ordinal} Age",
+  "age_number": "Age {number}",
+  "age_short": "Age {number}",
+  "seasons": {
+    "spring": "spring",
+    "summer": "summer",
+    "autumn": "autumn",
+    "winter": "winter"
+  },
+  "phase": {
+    "early": "Early {season}",
+    "mid": "Mid-{season}",
+    "late": "Late {season}"
+  }
+}

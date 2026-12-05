@@ -3,6 +3,8 @@
 // Plain-language colony report for the in-game telemetry panel ([h]).
 // Pure, read-only builders: they turn simulation state into short rows with a
 // GOOD / WATCH / BAD verdict and one sentence explaining what the value means.
+// Every player-facing word is in the config's language (locales/<lang>/report.json, see src/i18n.js);
+// rows carry a stable `id` so lookups never depend on the translated label.
 
 const { describeModifiers } = require('../simulation/modifier_ledger');
 const { getStockpileTarget } = require('../simulation/resources');
@@ -15,7 +17,9 @@ const { getEpicConflictStatus } = require('../simulation/epic_conflicts');
 const { getLandmarkStatus } = require('../simulation/landmarks');
 const { getProductionSummary } = require('../simulation/production_ledger');
 const { collectVitals, resolveYearTicks } = require('./vitals');
-const { ageName, seasonLabel, nextRenown } = require('./calendar');
+const { getSectionValue } = require('./telemetry');
+const { ageName, seasonLabel, seasonName, nextRenown } = require('./calendar');
+const { translator, maybeT, slugKey } = require('../i18n');
 
 const STATUS_GOOD = 'good';
 const STATUS_WATCH = 'watch';
@@ -50,11 +54,18 @@ const DEFAULT_THRESHOLDS = {
   sick_bad_share: 0.25,
 };
 const MAX_ATTENTION_ITEMS = 5;
-const CRITICAL_STOCK_EFFECTS = {
-  food: 'dwarves may starve',
-  water: 'dwarves may die of thirst',
-  beer: 'morale will sink',
-};
+const CRITICAL_STOCK_EFFECTS = ['food', 'water', 'beer'];
+
+// What a critically low essential stock does to the colony, in the config's language.
+function criticalEffect(resourceId, config) {
+  const tr = translator(config);
+  return CRITICAL_STOCK_EFFECTS.includes(resourceId) ? tr(`report.effects.${resourceId}`) : tr('report.effects.default');
+}
+
+// A prestige rank name from config.prestige.tiers in the config's language (the config text as fallback).
+function prestigeRankName(name, config) {
+  return translator(config)(`report.prestige.${slugKey(name)}`, null, name);
+}
 
 // Resolve report thresholds from config (display.telemetry_panel.status_thresholds) and color alerts.
 function resolveReportThresholds(config, alertConfig) {
@@ -187,17 +198,16 @@ function resolveStock(state, config, resourceId) {
   };
 }
 
-// Resolve the configured player-facing label for a resource.
+// Resolve the configured player-facing label for a resource, in the config's language (the config label
+// as fallback).
 function resolveResourceLabel(config, resourceId) {
   const labels = (config && config.resources && config.resources.labels) || {};
   const configured = String(labels[resourceId] || '').trim();
-  if (configured) {
-    return configured;
-  }
-  return String(resourceId || '-')
+  const english = configured || String(resourceId || '-')
     .split('_')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+  return translator(config)(`report.resources.${resourceId}`, null, english);
 }
 
 // Count adults by what they are doing right now.
@@ -270,17 +280,9 @@ function countStructures(structures) {
   return counts;
 }
 
-// Return the first telemetry-section row starting with a prefix, without the prefix.
-function findSectionValue(sections, sectionKey, prefix) {
-  const section = sections && sections[sectionKey];
-  const rows = section && Array.isArray(section.rows) ? section.rows : [];
-  for (const raw of rows) {
-    const row = String(raw || '').replace(/\u001b\[[0-9;]*m/g, '');
-    if (row.startsWith(prefix)) {
-      return row.slice(prefix.length).trim();
-    }
-  }
-  return '';
+// The value of a telemetry-section row by its stable id (language-independent), without colour codes.
+function findSectionValue(sections, sectionKey, rowId) {
+  return getSectionValue(sections, sectionKey, rowId).replace(/\u001b\[[0-9;]*m/g, '').trim();
 }
 
 // Collect every fact the report pages need in one read-only pass.
@@ -320,14 +322,14 @@ function collectColonyFacts(state, config, context = {}) {
   return {
     tick,
     year: Math.floor(Math.max(0, tick - 1) / yearTicks) + 1,
-    season: season.name ? String(season.name).charAt(0).toUpperCase() + String(season.name).slice(1) : '-',
-    seasonLabel: seasonLabel(season) || '-',
+    season: season.name ? capitalize(seasonName(season.name, safeConfig)) : '-',
+    seasonLabel: seasonLabel(season, safeConfig) || '-',
     seasonTicksLeft: Math.max(0, Number(season.duration || 0) - Number(season.tickInSeason || 0)),
-    age: ageName(safeState.cycleStats && safeState.cycleStats.count),
+    age: ageName(safeState.cycleStats && safeState.cycleStats.count, safeConfig),
     cyclesCompleted: Math.max(0, Number(safeState.cycleStats && safeState.cycleStats.count || 0)),
     prestige: Math.round(Math.max(0, Number(safeState.prestige && safeState.prestige.total || 0))),
-    prestigeRank: safeState.prestige && safeState.prestige.rank ? String(safeState.prestige.rank) : 'Unproven',
-    nextRenown: nextRenown(safeState.prestige && safeState.prestige.total, safeConfig),
+    prestigeRank: prestigeRankName(safeState.prestige && safeState.prestige.rank ? String(safeState.prestige.rank) : 'Unproven', safeConfig),
+    nextRenown: localRenown(nextRenown(safeState.prestige && safeState.prestige.total, safeConfig), safeConfig),
     yearTicks,
     configForText: safeConfig,
     history,
@@ -375,7 +377,7 @@ function collectColonyFacts(state, config, context = {}) {
     deepRaids,
     epic: getEpicConflictStatus(safeState),
     social: getSocialDramaStatus(safeState, safeConfig),
-    socialCounts: sections ? findSectionValue(sections, 'social', 'Status counts:') : '',
+    socialCounts: sections ? findSectionValue(sections, 'social', 'status_counts') : '',
     schism: getSchismStatus(safeState, safeConfig),
     schismConfig: safeConfig.schism || {},
     festival: getFestivalStatus(safeState, safeConfig),
@@ -392,7 +394,7 @@ function collectColonyFacts(state, config, context = {}) {
       unlocked: Math.max(0, Number(underrealm && underrealm.maxUnlockedDepth || 0)),
       maxDepth: Math.max(0, Number(underrealm && underrealm.maxDepth || 0)),
       crew: Math.max(0, Number(underrealm && underrealm.crew && underrealm.crew.totalAssigned || 0)),
-      progression: sections ? findSectionValue(sections, 'underrealm', 'Depth progression:') : '',
+      progression: sections ? findSectionValue(sections, 'underrealm', 'depth_progression') : '',
     },
     ruins: ruins && ruins.enabled !== false ? {
       cleared: Math.max(0, Number(ruins.roomsCleared || 0)),
@@ -412,16 +414,27 @@ function collectColonyFacts(state, config, context = {}) {
     structureCounts: countStructures(structures),
     trades: Math.max(0, Number(safeState.merchantStats && safeState.merchantStats.trades || 0)),
     contractActive: contracts && contracts.active ? {
-      label: String(contracts.active.factionLabel || contracts.active.factionId || 'Contract'),
+      label: String(contracts.active.factionLabel || contracts.active.factionId || translator(safeConfig)('report.rows.contracts')),
       ticksLeft: Math.max(0, Math.round(Number(contracts.active.expiresAt || 0) - tick)),
     } : null,
     contractStats: contracts && contracts.stats ? contracts.stats : {},
     warriors: sections ? {
-      league: findSectionValue(sections, 'warriorLeague', 'League:'),
-      champion: findSectionValue(sections, 'warriorLeague', 'Champion:').replace(/\s*<[^>]*>/g, ''),
-      season: findSectionValue(sections, 'warriorLeague', 'Season:'),
+      league: findSectionValue(sections, 'warriorLeague', 'league'),
+      champion: findSectionValue(sections, 'warriorLeague', 'champion').replace(/\s*<[^>]*>/g, ''),
+      season: findSectionValue(sections, 'warriorLeague', 'season'),
     } : null,
   };
+}
+
+// The first letter in upper case ("winter" -> "Winter").
+function capitalize(text) {
+  const value = String(text || '');
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+// The next prestige rank with its name in the config's language, or null at the top.
+function localRenown(next, config) {
+  return next ? { ...next, name: prestigeRankName(next.name, config) } : null;
 }
 
 // Format a ratio as a whole percentage.
@@ -446,79 +459,85 @@ function compact(value) {
 
 // Describe a tick span in seasons for readability ("~2 seasons").
 function describeTicks(ticks, config) {
+  const tr = translator(config);
   const seasonTicks = Math.max(1, Number(config && config.seasons && config.seasons.durationTicks || 200));
   const seasons = ticks / seasonTicks;
   if (seasons < 1) {
-    return `${Math.max(1, Math.round(ticks))} ticks`;
+    return tr('report.span.ticks', { count: Math.max(1, Math.round(ticks)) });
   }
-  const rounded = Math.round(seasons);
-  return `~${rounded} season${rounded === 1 ? '' : 's'}`;
+  return tr('report.span.seasons', { count: Math.round(seasons) });
 }
 
 // Describe a one-year ratio change in words ("up 12 pts in a year").
-function describeTrend(delta) {
+function describeTrend(delta, config) {
+  const tr = translator(config);
   const points = Math.round(Number(delta || 0) * 100);
   if (points === 0) {
-    return 'steady over the year';
+    return tr('report.trend.steady');
   }
-  return `${points > 0 ? 'up' : 'down'} ${Math.abs(points)} pts in a year`;
+  return tr(points > 0 ? 'report.trend.up' : 'report.trend.down', { points: Math.abs(points) });
 }
 
 // Evaluate one essential or building stock: status, value and meaning.
 function assessStock(stock, facts, config, essential) {
   const t = facts.thresholds;
+  const tr = translator(config);
   if (stock.ratio === null) {
     return {
+      id: stock.id,
       label: stock.label,
       status: STATUS_INFO,
-      value: `${compact(stock.current)} in store`,
-      note: 'No target set for this resource.',
+      value: tr('report.stock.in_store', { amount: compact(stock.current) }),
+      note: tr('report.stock.no_target'),
     };
   }
   const trend = stock.trend;
-  const value = `${pct(stock.ratio)} of target`;
+  const value = tr('report.stock.of_target', { pct: pct(stock.ratio) });
   const withTrend = (text) => (trend.known
-    ? `${text} ${describeTrend(trend.delta)}.`
+    ? `${text} ${describeTrend(trend.delta, config)}.`
     : `${text.replace(/[;,]\s*$/, '')}.`);
   const runway = trend.known && trend.slopePerTick < 0
     ? Math.max(0, (stock.ratio - t.stock_watch_ratio) / Math.abs(trend.slopePerTick))
     : Number.POSITIVE_INFINITY;
   if (stock.ratio <= t.stock_bad_ratio) {
     return {
+      id: stock.id,
       label: stock.label,
       status: essential ? STATUS_BAD : STATUS_WATCH,
       value,
       note: withTrend(essential
-        ? `Critically low: ${CRITICAL_STOCK_EFFECTS[stock.id] || 'the colony will feel it'};`
-        : 'Very low: building and upgrades stall;'),
+        ? tr('report.stock.critical', { effect: criticalEffect(stock.id, config) })
+        : tr('report.stock.very_low')),
     };
   }
   if (stock.ratio <= t.stock_watch_ratio) {
     return {
+      id: stock.id,
       label: stock.label,
       status: STATUS_WATCH,
       value,
-      note: withTrend('Below half of target, gatherers focus on it;'),
+      note: withTrend(tr('report.stock.below_half')),
     };
   }
   if (essential && stock.ratio < 1.5 && runway < t.runway_watch_ticks) {
     return {
+      id: stock.id,
       label: stock.label,
       status: STATUS_WATCH,
       value,
-      note: `Falling: under half of target in ${describeTicks(runway, config)}.`,
+      note: tr('report.stock.falling', { span: describeTicks(runway, config) }),
     };
   }
   if (stock.ratio < 1) {
-    return { label: stock.label, status: STATUS_GOOD, value, note: withTrend('Close to target;') };
+    return { id: stock.id, label: stock.label, status: STATUS_GOOD, value, note: withTrend(tr('report.stock.close')) };
   }
-  return { label: stock.label, status: STATUS_GOOD, value, note: withTrend('Comfortable buffer;') };
+  return { id: stock.id, label: stock.label, status: STATUS_GOOD, value, note: withTrend(tr('report.stock.comfortable')) };
 }
 
-const SOURCE_LABELS = {
-  field: 'fields', farm: 'herds', lodge: 'lodges', terrain: 'wild land', pasture: 'pastures', node: 'wells and nodes', hunt: 'hunts',
-  merchant: 'merchants', camps: 'camps', events: 'events', brewing: 'breweries', work: 'other work',
-};
+// A production source kind in words ("fields"); unknown kinds pass through.
+function sourceLabel(kind, config) {
+  return maybeT(config, `report.sources.${kind}`) || kind;
+}
 
 // Production (STRATEGY.md G0): where last year's food or drink came from. Informational: the Food and
 // Water rows above carry the verdict, so the two never disagree.
@@ -527,194 +546,194 @@ function assessProduction(facts, resource, label, effect) {
   if (!production) {
     return null;
   }
+  const tr = translator(facts.configForText);
   const t = facts.thresholds;
   const ratio = facts.vitals[resource];
   const sources = Object.entries(production.sources[resource] || {})
     .sort((a, b) => b[1] - a[1]).slice(0, 3)
-    .map(([kind, share]) => `${SOURCE_LABELS[kind] || kind} ${pct(share)}`);
-  const value = sources.length > 0 ? sources.join(', ') : 'nothing brought in yet';
+    .map(([kind, share]) => `${sourceLabel(kind, facts.configForText)} ${pct(share)}`);
+  const value = sources.length > 0 ? sources.join(', ') : tr('report.production.nothing_yet');
   if (ratio === null) {
-    return { label, status: STATUS_INFO, value, note: 'Measured after the first year.' };
+    return { label, status: STATUS_INFO, value, note: tr('report.production.after_first_year') };
   }
-  const note = ratio < t.sufficiency_bad ? `${pct(ratio)} of need: ${effect}.` : `${pct(ratio)} of need.`;
+  const note = ratio < t.sufficiency_bad ? tr('report.production.short', { pct: pct(ratio), effect })
+    : `${tr('report.common.of_need', { pct: pct(ratio) })}.`;
   return { label, status: STATUS_INFO, value, note };
 }
 
 // Describe a span of months in words ("4.2 months", "3 years").
-function describeMonths(months) {
+function describeMonths(months, config = null) {
   if (months === null || !Number.isFinite(months)) {
     return '-';
   }
+  const tr = translator(config);
   if (months >= 24) {
-    return `${Math.round(months / 12)} years`;
+    return tr('report.span.years', { count: Math.round(months / 12) });
   }
-  return `${months >= 10 ? Math.round(months) : months.toFixed(1)} months`;
+  return tr('report.span.months', { count: months >= 10 ? Math.round(months) : months.toFixed(1) });
 }
 
 // Food or water against what the colony needs: output over the last year and months in store (the
 // numbers the outcome reward judges; stock targets of the old game are not used here).
 function assessSupply(facts, resource) {
+  const tr = translator(facts.configForText);
   const t = facts.thresholds;
   const v = facts.vitals;
-  const label = resource === 'food' ? 'Food' : 'Water';
+  const id = resource === 'food' ? 'food' : 'water';
+  const row = (status, value, note) => ({ id, label: tr(`report.rows.${id}`), status, value, note });
   const ratio = v[resource];
   const months = v[`${resource}Months`];
   const net = v[`${resource}NetPerYear`];
   if (facts.population === 0) {
-    return { label, status: STATUS_INFO, value: '-', note: 'No dwarves left.' };
+    return row(STATUS_INFO, '-', tr('report.common.no_dwarves'));
   }
-  const stored = months === null ? 'nothing measured yet' : `${describeMonths(months)} in store`;
-  const value = ratio === null ? stored : `${pct(ratio)} of need, ${stored}`;
+  const stored = months === null ? tr('report.supply.nothing_measured')
+    : tr('report.supply.in_store', { span: describeMonths(months, facts.configForText) });
+  const value = ratio === null ? stored : tr('report.supply.value', { pct: pct(ratio), stored });
   const emptyIn = net !== null && net < 0 && months !== null ? (v[`${resource}Store`] / -net) * 12 : null;
   if (months !== null && months < t.store_bad_months) {
-    return { label, status: STATUS_BAD, value, note: `The store is nearly empty: ${CRITICAL_STOCK_EFFECTS[resource]}.` };
+    return row(STATUS_BAD, value, tr('report.supply.nearly_empty', { effect: criticalEffect(resource, facts.configForText) }));
   }
   if (ratio !== null && ratio < t.sufficiency_bad) {
-    const runway = emptyIn !== null ? ` The store empties in about ${describeMonths(emptyIn)}.` : '';
-    return {
-      label,
-      status: months !== null && months < t.store_watch_months ? STATUS_BAD : STATUS_WATCH,
-      value,
-      note: `Output is below need.${runway}`,
-    };
+    const runway = emptyIn !== null ? ` ${tr('report.supply.empties_in', { span: describeMonths(emptyIn, facts.configForText) })}` : '';
+    return row(months !== null && months < t.store_watch_months ? STATUS_BAD : STATUS_WATCH, value,
+      `${tr('report.supply.below_need')}${runway}`);
   }
   if (months !== null && months < t.store_watch_months) {
-    return { label, status: STATUS_WATCH, value, note: 'Little in store: a hard winter would bite.' };
+    return row(STATUS_WATCH, value, tr('report.supply.little'));
   }
   if (ratio === null) {
-    return { label, status: STATUS_GOOD, value, note: 'Output against need is measured after the first year.' };
+    return row(STATUS_GOOD, value, tr('report.supply.first_year'));
   }
   if (ratio < t.sufficiency_watch) {
-    return { label, status: STATUS_WATCH, value, note: 'Output barely covers the colony; little room for more mouths.' };
+    return row(STATUS_WATCH, value, tr('report.supply.barely'));
   }
-  return { label, status: STATUS_GOOD, value, note: 'Output covers the colony with room to grow.' };
+  return row(STATUS_GOOD, value, tr('report.supply.covers'));
 }
 
 // Dwarves in distress now: hungry or thirsty (the reward's distress term) and sick.
 function assessHealth(facts) {
+  const tr = translator(facts.configForText);
   const t = facts.thresholds;
   const v = facts.vitals;
-  const value = `${v.hungry} hungry, ${v.sick} sick`;
+  const row = (status, value, note) => ({ id: 'health', label: tr('report.rows.health'), status, value, note });
+  const value = tr('report.health.value', { hungry: v.hungry, sick: v.sick });
   if (facts.population === 0) {
-    return { label: 'Health', status: STATUS_INFO, value: '-', note: 'No dwarves left.' };
+    return row(STATUS_INFO, '-', tr('report.common.no_dwarves'));
   }
   const hungry = v.hungry / facts.population;
   const sick = v.sick / facts.population;
   if ((v.hungry > 0 && hungry >= t.hungry_bad_share) || (v.sick > 0 && sick >= t.sick_bad_share)) {
-    return { label: 'Health', status: STATUS_BAD, value, note: hungry >= sick ? 'Many dwarves go hungry or thirsty: deaths follow.' : 'Sickness is spreading: the sick stop working.' };
+    return row(STATUS_BAD, value, tr(hungry >= sick ? 'report.health.hunger_bad' : 'report.health.sick_bad'));
   }
   if ((v.hungry > 0 && hungry >= t.hungry_watch_share) || (v.sick > 0 && sick >= t.sick_watch_share)) {
-    return { label: 'Health', status: STATUS_WATCH, value, note: hungry >= sick ? 'Some dwarves go hungry or thirsty.' : 'Some dwarves are sick.' };
+    return row(STATUS_WATCH, value, tr(hungry >= sick ? 'report.health.hunger_watch' : 'report.health.sick_watch'));
   }
-  return { label: 'Health', status: STATUS_GOOD, value, note: 'Dwarves are fed and well.' };
+  return row(STATUS_GOOD, value, tr('report.health.good'));
 }
 
 // Evaluate average morale.
 function assessMorale(facts) {
+  const tr = translator(facts.configForText);
   const t = facts.thresholds;
-  const value = `${pct(facts.morale)} (stress ${pct(facts.stress)})`;
+  const row = (status, value, note) => ({ id: 'morale', label: tr('report.rows.morale'), status, value, note });
+  const value = tr('report.morale.value', { morale: pct(facts.morale), stress: pct(facts.stress) });
   if (facts.population === 0) {
-    return { label: 'Morale', status: STATUS_INFO, value: '-', note: 'No dwarves left.' };
+    return row(STATUS_INFO, '-', tr('report.common.no_dwarves'));
   }
   if (facts.morale <= t.morale_bad) {
-    return { label: 'Morale', status: STATUS_BAD, value, note: 'Miserable: beer, food and festivals are needed now.' };
+    return row(STATUS_BAD, value, tr('report.morale.bad'));
   }
   if (facts.morale <= t.morale_watch) {
-    return { label: 'Morale', status: STATUS_WATCH, value, note: 'Unhappy: keep beer flowing and avoid shortages.' };
+    return row(STATUS_WATCH, value, tr('report.morale.watch'));
   }
-  return { label: 'Morale', status: STATUS_GOOD, value, note: 'Dwarves are content.' };
+  return row(STATUS_GOOD, value, tr('report.morale.good'));
 }
 
 // Evaluate population size and its yearly trend.
 function assessPopulation(facts) {
+  const tr = translator(facts.configForText);
   const t = facts.thresholds;
+  const row = (status, value, note) => ({ id: 'population', label: tr('report.rows.population'), status, value, note });
   const trend = facts.populationTrend;
   const change = trend.known ? Math.round(trend.delta) : 0;
-  const changeText = trend.known ? ` (${change > 0 ? '+' : ''}${change} in a year)` : '';
-  const value = `${facts.population} dwarves${changeText}`;
+  const changeText = trend.known ? tr('report.population.change', { change: `${change > 0 ? '+' : ''}${change}` }) : '';
+  const value = tr('report.population.value', { count: facts.population, change: changeText });
   if (facts.population === 0) {
-    return { label: 'Population', status: STATUS_BAD, value, note: 'The colony has died out.' };
+    return row(STATUS_BAD, value, tr('report.population.died_out'));
   }
   const base = Math.max(1, facts.population - change);
   const decline = trend.known && change < 0 ? -change / base : 0;
   if (decline >= t.population_decline_bad) {
-    return { label: 'Population', status: STATUS_BAD, value, note: 'Shrinking fast: check deaths on the People page.' };
+    return row(STATUS_BAD, value, tr('report.population.shrinking_fast'));
   }
   if (decline >= t.population_decline_watch) {
-    return { label: 'Population', status: STATUS_WATCH, value, note: 'Slowly shrinking: more deaths than births.' };
+    return row(STATUS_WATCH, value, tr('report.population.shrinking'));
   }
   if (change > 0) {
-    const note = facts.birthsPaced
-      ? 'Growing at a paced rate, so generations do not age out all at once.'
-      : 'Growing.';
-    return { label: 'Population', status: STATUS_GOOD, value, note };
+    return row(STATUS_GOOD, value, tr(facts.birthsPaced ? 'report.population.paced' : 'report.population.growing'));
   }
-  return { label: 'Population', status: STATUS_GOOD, value, note: trend.known ? 'Stable.' : 'Trend appears after a while.' };
+  return row(STATUS_GOOD, value, tr(trend.known ? 'report.population.stable' : 'report.population.no_trend'));
 }
 
 // Evaluate housing (beds per dwarf).
 function assessHousing(facts) {
+  const tr = translator(facts.configForText);
   const t = facts.thresholds;
+  const row = (status, value, note) => ({ id: 'housing', label: tr('report.rows.housing'), status, value, note });
   if (!facts.housingEnabled) {
-    return { label: 'Housing', status: STATUS_INFO, value: 'disabled', note: 'Housing rules are off.' };
+    return row(STATUS_INFO, tr('report.housing.disabled'), tr('report.housing.off'));
   }
   const ratio = facts.population > 0 ? facts.beds / facts.population : 1;
-  const value = `${facts.beds} beds for ${facts.population}`;
+  const value = tr('report.housing.value', { beds: facts.beds, population: facts.population });
   if (ratio < t.housing_bad_ratio) {
-    return { label: 'Housing', status: STATUS_BAD, value, note: 'Overcrowded: fewer births and harsher winters.' };
+    return row(STATUS_BAD, value, tr('report.housing.bad'));
   }
   if (ratio < t.housing_watch_ratio) {
-    return { label: 'Housing', status: STATUS_WATCH, value, note: 'Some dwarves sleep outside: fewer births, harsher winters.' };
+    return row(STATUS_WATCH, value, tr('report.housing.watch'));
   }
-  return { label: 'Housing', status: STATUS_GOOD, value, note: 'Everyone has a bed.' };
+  return row(STATUS_GOOD, value, tr('report.housing.good'));
 }
 
 // Evaluate current physical threats (raids, deep raids, sieges).
 function assessSafety(facts) {
+  const tr = translator(facts.configForText);
+  const row = (status, value, note) => ({ id: 'safety', label: tr('report.rows.safety'), status, value, note });
   const siege = facts.epic && facts.epic.activeSiege;
   if (siege) {
-    return {
-      label: 'Safety',
-      status: STATUS_BAD,
-      value: `siege by ${siege.nemesisName}`,
-      note: `Nemesis siege in progress (${siege.stage}).`,
-    };
+    const stage = maybeT(facts.configForText, `report.siege_stages.${siege.stage}`) || siege.stage;
+    return row(STATUS_BAD, tr('report.safety.siege', { name: siege.nemesisName }), tr('report.safety.siege_note', { stage }));
   }
   if (facts.raid.active) {
-    return { label: 'Safety', status: STATUS_BAD, value: 'raid in progress', note: `Raiders attack for ${facts.raid.ticksLeft} more ticks.` };
+    return row(STATUS_BAD, tr('report.safety.raid'), tr('report.safety.raid_note', { ticks: facts.raid.ticksLeft }));
   }
   if (facts.deepRaids > 0) {
-    return { label: 'Safety', status: STATUS_BAD, value: `${facts.deepRaids} deep raid(s)`, note: 'The Underrealm crews are under attack.' };
+    return row(STATUS_BAD, tr('report.safety.deep_raids', { count: facts.deepRaids }), tr('report.safety.deep_note'));
   }
   const stats = facts.raid.stats || {};
   const lastTick = Number(stats.lastRaidTick || 0);
   const note = lastTick > 0
-    ? `Last raid ${describeTicks(Math.max(0, facts.tick - lastTick), facts.configForText)} ago, ${Math.max(0, Number(stats.lastRaidDeaths || 0))} died.`
-    : 'No raid so far.';
-  return { label: 'Safety', status: STATUS_GOOD, value: 'no attack under way', note };
+    ? tr('report.safety.last_raid', {
+      span: describeTicks(Math.max(0, facts.tick - lastTick), facts.configForText),
+      deaths: Math.max(0, Number(stats.lastRaidDeaths || 0)),
+    })
+    : tr('report.safety.no_raid');
+  return row(STATUS_GOOD, tr('report.safety.calm'), note);
 }
 
 // Evaluate how much of the adult workforce is busy.
 function assessWorkforce(facts) {
+  const tr = translator(facts.configForText);
+  const row = (status, value, note) => ({ id: 'workforce', label: tr('report.rows.workforce'), status, value, note });
   const w = facts.workforce;
   const busy = w.working + w.underrealm + w.expedition + (w.guild || 0);
   const share = w.adults > 0 ? busy / w.adults : 0;
-  const value = `${busy} of ${w.adults} adults busy (${pct(share)})`;
+  const value = tr('report.workforce.value', { busy, adults: w.adults, pct: pct(share) });
   const topShortage = facts.shortages[0];
   if (topShortage && topShortage.urgency >= facts.thresholds.shortage_watch_score && w.idle > busy) {
-    return {
-      label: 'Workforce',
-      status: STATUS_WATCH,
-      value,
-      note: `${topShortage.label} is short while ${w.idle} adults are idle.`,
-    };
+    return row(STATUS_WATCH, value, tr('report.workforce.short', { label: topShortage.label, idle: w.idle }));
   }
-  return {
-    label: 'Workforce',
-    status: STATUS_INFO,
-    value,
-    note: share < 0.35 ? 'Plenty of free hands: jobs, not workers, are the limit.' : 'Most adults are at work.',
-  };
+  return row(STATUS_INFO, value, tr(share < 0.35 ? 'report.workforce.free_hands' : 'report.workforce.busy'));
 }
 
 // Evaluate the social schism arc (pressure phases and climax).
@@ -723,21 +742,28 @@ function assessSchism(facts) {
   if (!s || s.enabled === false) {
     return null;
   }
+  const tr = translator(facts.configForText);
+  const row = (status, note) => ({ id: 'schism', label: tr('report.rows.schism'), status, value, note });
   const phase = String(s.phase || 'concord');
-  const value = `${phase} (pressure ${pct(s.pressure)}, legitimacy ${pct(s.legitimacy)})`;
+  const value = tr('report.schism.value', { phase: schismPhaseName(phase, facts.configForText), pressure: pct(s.pressure), legitimacy: pct(s.legitimacy) });
   if (s.climaxActive) {
-    return { label: 'Schism', status: STATUS_BAD, value, note: 'Open crisis: the factions are clashing right now.' };
+    return row(STATUS_BAD, tr('report.schism.climax'));
   }
   if (phase === 'reckoning') {
-    return { label: 'Schism', status: STATUS_BAD, value, note: 'Close to breaking point: a crisis can erupt.' };
+    return row(STATUS_BAD, tr('report.schism.reckoning'));
   }
   if (phase === 'fracture') {
-    return { label: 'Schism', status: STATUS_WATCH, value, note: 'Factions are pulling apart; rites and decrees calm them.' };
+    return row(STATUS_WATCH, tr('report.schism.fracture'));
   }
   if (phase === 'murmurs') {
-    return { label: 'Schism', status: STATUS_GOOD, value, note: 'Some grumbling, nothing serious yet.' };
+    return row(STATUS_GOOD, tr('report.schism.murmurs'));
   }
-  return { label: 'Schism', status: STATUS_GOOD, value, note: 'The colony is united.' };
+  return row(STATUS_GOOD, tr('report.schism.concord'));
+}
+
+// A schism phase in words ("fracture"); unknown phases pass through.
+function schismPhaseName(phase, config) {
+  return maybeT(config, `report.schism_phases.${phase}`) || phase;
 }
 
 // Evaluate social conflict between dwarves.
@@ -746,29 +772,34 @@ function assessConflict(facts) {
   if (!social || !social.enabled) {
     return null;
   }
+  const tr = translator(facts.configForText);
   const t = facts.thresholds;
-  const value = `conflict ${pct(social.conflictPressure)}, bonds ${pct(social.cohesion)}`;
+  const value = tr('report.relations.value', { conflict: pct(social.conflictPressure), bonds: pct(social.cohesion) });
+  const row = (status, note) => ({ id: 'relations', label: tr('report.rows.relations'), status, value, note });
   if (social.conflictPressure >= t.conflict_bad) {
-    return { label: 'Relations', status: STATUS_BAD, value, note: 'Rivalries and grudges dominate daily life.' };
+    return row(STATUS_BAD, tr('report.relations.bad'));
   }
   if (social.conflictPressure >= t.conflict_watch) {
-    return { label: 'Relations', status: STATUS_WATCH, value, note: 'Rivalries are spreading.' };
+    return row(STATUS_WATCH, tr('report.relations.watch'));
   }
-  return { label: 'Relations', status: STATUS_GOOD, value, note: 'Few quarrels; friendships hold the colony together.' };
+  return row(STATUS_GOOD, tr('report.relations.good'));
 }
 
 // Explain one modifier-ledger quantity: combined multiplier and its strongest factors.
-function describeModifierRow(label, entry, meaning) {
+function describeModifierRow(label, entry, meaning, config = null) {
   if (!entry) {
     return null;
   }
-  const movers = entry.movers.map(([name, value]) => `${name} x${value.toFixed(2)}`).join(', ');
-  const capped = entry.multiplier !== entry.raw ? ' (capped)' : '';
+  const tr = translator(config);
+  const movers = entry.movers
+    .map(([name, value]) => tr('report.modifiers.mover', { name: maybeT(config, `report.factors.${name}`) || name, value: value.toFixed(2) }))
+    .join(', ');
+  const capped = entry.multiplier !== entry.raw ? tr('report.modifiers.capped') : '';
   return {
     label,
     status: STATUS_INFO,
     value: `x${entry.multiplier.toFixed(2)}${capped}`,
-    note: movers ? `${meaning}: ${movers}.` : `${meaning}: no active modifiers.`,
+    note: movers ? tr('report.modifiers.note', { meaning, movers }) : tr('report.modifiers.none', { meaning }),
   };
 }
 
@@ -778,23 +809,23 @@ function assessCouncil(facts) {
   if (!council) {
     return null;
   }
+  const tr = translator(facts.configForText);
+  const row = (value, note) => ({ id: 'council', label: tr('report.rows.council'), status: STATUS_INFO, value, note });
   const held = Number(council.restrained || 0);
   const sources = council.sources || null;
-  const heldText = (held > 0 ? `${held} venture group${held === 1 ? '' : 's'} held back` : 'nothing held back')
-    + (sources ? `; decided by policy ${sources.policy}, council ${sources.council}, defaults ${sources.default}` : '');
+  const heldText = (held > 0 ? tr('report.council.held', { count: held }) : tr('report.council.nothing_held'))
+    + (sources ? tr('report.council.sources', { policy: sources.policy, council: sources.council, defaults: sources.default }) : '');
   if (council.posture === 'cautious' && Number(council.cautious || 0) > 0) {
-    return {
-      label: 'Council',
-      status: STATUS_INFO,
-      value: 'cautious',
-      note: `Reserves ${Number(council.reservePerCapita || 0).toFixed(1)} per dwarf (needs ${council.threshold}): risky ventures paused; ${heldText}.`,
-    };
+    return row(tr('report.council.cautious'), tr('report.council.cautious_note', {
+      reserve: Number(council.reservePerCapita || 0).toFixed(1), threshold: council.threshold, held: heldText,
+    }));
   }
-  return { label: 'Council', status: STATUS_INFO, value: held > 0 ? 'restrained' : 'open', note: `Council posture: ${heldText}.` };
+  return row(tr(held > 0 ? 'report.council.restrained' : 'report.council.open'), tr('report.council.posture', { held: heldText }));
 }
 
 // Build the overall verdict and the "needs attention" list.
 function assessColony(facts, config) {
+  const tr = translator(config);
   const vitals = [
     assessSupply(facts, 'food'),
     assessSupply(facts, 'water'),
@@ -812,34 +843,39 @@ function assessColony(facts, config) {
   const attention = [];
   for (const row of [...vitals, ...extras]) {
     if (row.status === STATUS_BAD) {
-      attention.push({ status: STATUS_BAD, text: `${row.label}: ${row.note}` });
+      attention.push({ status: STATUS_BAD, text: tr('report.attention.row', { label: row.label, note: row.note }) });
     }
   }
   for (const row of [...vitals, ...extras]) {
     if (row.status === STATUS_WATCH) {
-      attention.push({ status: STATUS_WATCH, text: `${row.label}: ${row.note}` });
+      attention.push({ status: STATUS_WATCH, text: tr('report.attention.row', { label: row.label, note: row.note }) });
     }
   }
   if (facts.worldEvent && facts.worldEvent.active) {
+    // The event label and request come from the world-event catalog (config text).
     attention.push({
       status: STATUS_INFO,
-      text: `World event "${facts.worldEvent.label}" is open for ${facts.worldEvent.ticksLeft} ticks${facts.worldEvent.requestSummary ? `: ${facts.worldEvent.requestSummary}` : ''}.`,
+      text: tr('report.attention.world_event', {
+        label: facts.worldEvent.label,
+        ticks: facts.worldEvent.ticksLeft,
+        request: facts.worldEvent.requestSummary ? `: ${facts.worldEvent.requestSummary}` : '',
+      }),
     });
   }
   let summary;
   if (overall === STATUS_BAD) {
-    summary = 'Trouble: fix the red items below first, expansion can wait.';
+    summary = tr('report.summary.bad');
   } else if (overall === STATUS_WATCH) {
-    summary = 'Mostly fine, but a few areas are slipping; see the yellow items.';
+    summary = tr('report.summary.watch');
   } else {
-    summary = 'Healthy colony: food and water cover the need, dwarves well, no attack under way.';
+    summary = tr('report.summary.good');
   }
   if (attention.length === 0) {
     attention.push({
       status: STATUS_GOOD,
       text: config && config.landmarks && config.landmarks.enabled === false
-        ? 'Nothing urgent. Spare effort goes into upgrades and the Underrealm.'
-        : 'Nothing urgent. Spare effort goes into upgrades, landmarks and the Underrealm.',
+        ? tr('report.attention.calm')
+        : tr('report.attention.calm_landmarks'),
     });
   }
   return { overall, summary, vitals, extras, morale, attention: attention.slice(0, MAX_ATTENTION_ITEMS) };
@@ -847,26 +883,28 @@ function assessColony(facts, config) {
 
 // Build the long-term progress rows shown on the status page.
 function buildProgressRows(facts) {
+  const tr = translator(facts.configForText);
   const rows = [];
   const u = facts.underrealm;
   if (u.enabled) {
     let value;
     let note;
     if (!u.gateFound) {
-      value = 'gate not found';
-      note = u.gatePopulation > 0 ? `The hidden gate appears once the colony nears ${u.gatePopulation} dwarves.` : 'The hidden gate has not been found yet.';
+      value = tr('report.progress.gate_hidden');
+      note = u.gatePopulation > 0 ? tr('report.progress.gate_appears', { count: u.gatePopulation }) : tr('report.progress.gate_unknown');
     } else {
-      value = `depth ${u.unlocked} of ${u.maxDepth} open`;
-      note = u.crew > 0 ? `${u.crew} dwarves work below.` : 'No crew assigned yet.';
+      value = tr('report.progress.depth', { unlocked: u.unlocked, max: u.maxDepth });
+      note = u.crew > 0 ? tr('report.progress.crew', { count: u.crew }) : tr('report.progress.no_crew');
     }
-    rows.push({ label: 'Underrealm', status: STATUS_INFO, value, note });
+    rows.push({ id: 'underrealm', label: tr('report.rows.underrealm'), status: STATUS_INFO, value, note });
   }
   if (facts.temple) {
     rows.push({
-      label: 'Temple',
+      id: 'temple',
+      label: tr('report.rows.temple'),
       status: STATUS_INFO,
-      value: `stage ${facts.temple.stage} of ${facts.temple.maxStage}`,
-      note: 'Each stage adds prestige and colony bonuses.',
+      value: tr('report.progress.temple', { stage: facts.temple.stage, max: facts.temple.maxStage }),
+      note: tr('report.progress.temple_note'),
     });
   }
   const landmarks = facts.landmarks;
@@ -874,63 +912,64 @@ function buildProgressRows(facts) {
     const entries = Array.isArray(landmarks.entries) ? landmarks.entries : [];
     const damaged = entries.filter((entry) => ['damaged', 'abandoned'].includes(entry.condition)).length;
     rows.push({
-      label: 'Landmarks',
+      id: 'landmarks',
+      label: tr('report.rows.landmarks'),
       status: damaged > 0 ? STATUS_WATCH : STATUS_INFO,
-      value: `${Math.max(0, Number(landmarks.completed || 0))} of ${entries.length} complete`,
-      note: damaged > 0 ? `${damaged} damaged or abandoned.` : 'Great works that grow in stages.',
+      value: tr('report.progress.landmarks', { done: Math.max(0, Number(landmarks.completed || 0)), total: entries.length }),
+      note: damaged > 0 ? tr('report.progress.landmarks_damaged', { count: damaged }) : tr('report.progress.landmarks_note'),
     });
   }
   if (facts.ruins) {
     rows.push({
-      label: 'Ruins',
+      id: 'ruins',
+      label: tr('report.rows.ruins'),
       status: STATUS_INFO,
-      value: `${facts.ruins.cleared} of ${facts.ruins.rooms} rooms explored`,
-      note: facts.ruins.artifacts === 1 ? '1 artifact recovered.' : `${facts.ruins.artifacts} artifacts recovered.`,
+      value: tr('report.progress.ruins', { cleared: facts.ruins.cleared, rooms: facts.ruins.rooms }),
+      note: tr('report.progress.artifacts', { count: facts.ruins.artifacts }),
     });
   }
   if (facts.tools) {
     rows.push({
-      label: 'Tools',
+      id: 'tools',
+      label: tr('report.rows.tools'),
       status: STATUS_INFO,
-      value: `level ${facts.tools.level} of ${facts.tools.maxLevel}`,
-      note: 'Better tools speed up every job.',
+      value: tr('report.progress.tools', { level: facts.tools.level, max: facts.tools.maxLevel }),
+      note: tr('report.progress.tools_note'),
     });
   }
   return rows;
 }
 
+// A report block's title and intro from its locale keys (report.blocks.<id>).
+function blockText(id, config) {
+  const tr = translator(config);
+  return { title: tr(`report.blocks.${id}.title`), intro: tr(`report.blocks.${id}.intro`) };
+}
+
 // Build the Colony Status page blocks.
 function buildStatusPage(facts, assessment) {
+  const config = facts.configForText;
   return [
+    { ...blockText('vitals', config), rows: assessment.vitals },
+    { ...blockText('attention', config), lines: assessment.attention },
     {
-      title: 'Vitals',
-      intro: 'The basics that keep the colony alive.',
-      rows: assessment.vitals,
-    },
-    {
-      title: 'Needs attention',
-      intro: 'Most urgent first.',
-      lines: assessment.attention,
-    },
-    {
-      title: 'Long-term progress',
-      intro: 'Goals that build up over years.',
-      rows: [assessment.extras.find((row) => row.label === 'Council'), ...buildProgressRows(facts)].filter(Boolean),
+      ...blockText('progress', config),
+      rows: [assessment.extras.find((row) => row.id === 'council'), ...buildProgressRows(facts)].filter(Boolean),
     },
   ];
 }
 
 // Build the Economy page blocks.
 function buildEconomyPage(facts, config) {
+  const tr = translator(config);
   const blocks = [];
   blocks.push({
-    title: 'Food and water',
-    intro: 'Output over the last year against need, and months in store.',
+    ...blockText('supply', config),
     rows: [assessSupply(facts, 'food'), assessSupply(facts, 'water'), {
-      label: 'Beer',
+      label: tr('report.rows.beer'),
       status: STATUS_INFO,
-      value: `${compact(facts.stocks.beer.current)} in store`,
-      note: 'Brewed only when food and water are safe.',
+      value: tr('report.stock.in_store', { amount: compact(facts.stocks.beer.current) }),
+      note: tr('report.economy.beer_note'),
     }],
   });
   // Game v2 provisions (V5): preserved food in store, in months of the colony's food need.
@@ -939,41 +978,40 @@ function buildEconomyPage(facts, config) {
     const monthly = Number(facts.production.needPerTick.food || 0) * resolveYearTicks(config) / 12;
     const months = monthly > 0 ? stock / monthly : 0;
     blocks[blocks.length - 1].rows.push({
-      label: 'Provisions',
+      label: tr('report.rows.provisions'),
       status: months >= 3 ? STATUS_GOOD : months >= 1 ? STATUS_WATCH : STATUS_BAD,
-      value: `${compact(stock)} (${months.toFixed(1)} months)`,
-      note: months >= 3 ? 'Smoked and dried food set aside for winter and bad years.' : 'Little food set aside: a hard winter would bite.',
+      value: tr('report.economy.provisions', { amount: compact(stock), months: months.toFixed(1) }),
+      note: tr(months >= 3 ? 'report.economy.provisions_good' : 'report.economy.provisions_low'),
     });
   }
   const productionRows = [
-    assessProduction(facts, 'food', 'Food output', 'stores will run down'),
-    assessProduction(facts, 'water', 'Drink output', 'stores will run down'),
+    assessProduction(facts, 'food', tr('report.rows.food_output'), tr('report.effects.stores_run_down')),
+    assessProduction(facts, 'water', tr('report.rows.drink_output'), tr('report.effects.stores_run_down')),
   ].filter(Boolean);
   // Game v2 climate (V6): this year's index and the elders' omen for the next one.
   const climate = facts.climate;
   if (climate && climate.current) {
-    const word = (v) => (v >= 1.1 ? 'a good year' : v >= 0.9 ? 'an ordinary year' : 'a poor year');
+    const word = (v) => tr(v >= 1.1 ? 'report.economy.year_good' : v >= 0.9 ? 'report.economy.year_ordinary' : 'report.economy.year_poor');
     productionRows.push({
-      label: 'Climate',
+      label: tr('report.rows.climate'),
       status: climate.current.index >= 0.9 ? STATUS_GOOD : climate.current.index >= 0.75 ? STATUS_WATCH : STATUS_BAD,
-      value: `x${climate.current.index.toFixed(2)}${climate.current.drought ? ' drought' : ''}`,
-      note: `This is ${word(climate.current.index)} for crops and herds; the elders foresee ${word(climate.omen)} next.`,
+      value: `x${climate.current.index.toFixed(2)}${climate.current.drought ? tr('report.economy.drought') : ''}`,
+      note: tr('report.economy.climate_note', { now: word(climate.current.index), next: word(climate.omen) }),
     });
   }
   if (productionRows.length > 0) {
-    blocks.push({ title: 'Production', intro: 'Where last year\'s food and drink came from.', rows: productionRows });
+    blocks.push({ ...blockText('production', config), rows: productionRows });
   }
   const modifierRows = [
-    describeModifierRow('Food yield', facts.modifiers.foodYield, 'Per gathering trip'),
-    describeModifierRow('Water yield', facts.modifiers.waterYield, 'Per gathering trip'),
-    describeModifierRow('Need pace', facts.modifiers.needPace, 'Hunger and thirst speed'),
+    describeModifierRow(tr('report.rows.food_yield'), facts.modifiers.foodYield, tr('report.modifiers.per_trip'), config),
+    describeModifierRow(tr('report.rows.water_yield'), facts.modifiers.waterYield, tr('report.modifiers.per_trip'), config),
+    describeModifierRow(tr('report.rows.need_pace'), facts.modifiers.needPace, tr('report.modifiers.need_speed'), config),
   ].filter(Boolean);
   if (modifierRows.length > 0) {
-    blocks.push({ title: 'What drives the economy', intro: 'Active multipliers, strongest first.', rows: modifierRows });
+    blocks.push({ ...blockText('modifiers', config), rows: modifierRows });
   }
   blocks.push({
-    title: 'Building materials',
-    intro: 'Needed for new structures and upgrades.',
+    ...blockText('materials', config),
     rows: MATERIAL_RESOURCES.map((id) => ({ ...assessStock(facts.stocks[id], facts, config, false), bar: facts.stocks[id].ratio })),
   });
   const rare = RARE_RESOURCES
@@ -981,25 +1019,26 @@ function buildEconomyPage(facts, config) {
     .filter((stock) => stock && stock.current > 0)
     .map((stock) => `${stock.label} ${compact(stock.current)}`);
   blocks.push({
-    title: 'Rare goods',
-    intro: 'Deep and crafted materials for gear and late projects.',
-    lines: [{ status: STATUS_INFO, text: rare.length > 0 ? rare.join(' | ') : 'None stored yet.' }],
+    ...blockText('rare', config),
+    lines: [{ status: STATUS_INFO, text: rare.length > 0 ? rare.join(' | ') : tr('report.economy.no_rare') }],
   });
   const w = facts.workforce;
   const mix = facts.jobMix;
   const topShortage = facts.shortages[0];
   const workRows = [
     {
-      label: 'Adults',
+      label: tr('report.rows.adults'),
       status: STATUS_INFO,
-      value: `${w.working} working, ${w.idle} idle`,
-      note: `${w.underrealm} below ground, ${w.expedition} on expeditions${w.guild ? `, ${w.guild} with the Explorers' Guild` : ''}.`,
+      value: tr('report.economy.adults', { working: w.working, idle: w.idle }),
+      note: tr('report.economy.adults_note', {
+        below: w.underrealm, away: w.expedition, guild: w.guild ? tr('report.economy.adults_guild', { count: w.guild }) : '',
+      }),
     },
     {
-      label: 'Jobs',
+      label: tr('report.rows.jobs'),
       status: STATUS_INFO,
-      value: `${mix.total} active`,
-      note: `gather ${mix.gather}, mine ${mix.mine}, build ${mix.build}, craft ${mix.craft}, other ${mix.other}.`,
+      value: tr('report.economy.jobs', { count: mix.total }),
+      note: tr('report.economy.jobs_note', { gather: mix.gather, mine: mix.mine, build: mix.build, craft: mix.craft, other: mix.other }),
     },
   ];
   if (topShortage) {
@@ -1008,81 +1047,87 @@ function buildEconomyPage(facts, config) {
       ? STATUS_BAD
       : topShortage.urgency >= t.shortage_watch_score ? STATUS_WATCH : STATUS_GOOD;
     workRows.push({
-      label: 'Top priority',
+      label: tr('report.rows.top_priority'),
       status,
-      value: `${topShortage.label} (urgency ${topShortage.urgency.toFixed(1)})`,
+      value: tr('report.economy.priority', { label: topShortage.label, urgency: topShortage.urgency.toFixed(1) }),
       note: status === STATUS_GOOD
-        ? 'Routine restocking, nothing pressing.'
-        : `Above ${t.shortage_watch_score} means a real shortage; gatherers focus on it.`,
+        ? tr('report.economy.priority_routine')
+        : tr('report.economy.priority_real', { score: t.shortage_watch_score }),
     });
   } else {
-    workRows.push({ label: 'Top priority', status: STATUS_GOOD, value: 'none', note: 'No shortage is driving work right now.' });
+    workRows.push({ label: tr('report.rows.top_priority'), status: STATUS_GOOD, value: tr('report.economy.no_priority'), note: tr('report.economy.priority_none') });
   }
-  blocks.push({ title: 'Work', intro: 'What the adults are doing.', rows: workRows });
+  blocks.push({ ...blockText('work', config), rows: workRows });
   const stats = facts.contractStats || {};
   const contractTotal = Math.max(0, Number(stats.successes || 0)) + Math.max(0, Number(stats.failures || 0));
   const camps = facts.camps && facts.camps.byRole ? facts.camps.byRole : {};
   blocks.push({
-    title: 'Trade & neighbours',
-    intro: 'Merchants, faction contracts and nearby camps.',
+    ...blockText('trade', config),
     rows: [
-      { label: 'Merchants', status: STATUS_INFO, value: `${facts.trades} trades`, note: 'Surplus is swapped for what is missing.' },
+      { label: tr('report.rows.merchants'), status: STATUS_INFO, value: tr('report.economy.trades', { count: facts.trades }), note: tr('report.economy.trades_note') },
       {
-        label: 'Contracts',
+        label: tr('report.rows.contracts'),
         status: contractTotal > 0 && Number(stats.failures || 0) / contractTotal > 0.34 ? STATUS_WATCH : STATUS_INFO,
-        value: contractTotal > 0 ? `${Number(stats.successes || 0)} won, ${Number(stats.failures || 0)} failed` : 'none yet',
+        value: contractTotal > 0
+          ? tr('report.economy.contracts', { won: Number(stats.successes || 0), failed: Number(stats.failures || 0) })
+          : tr('report.economy.contracts_none'),
         note: facts.contractActive
-          ? `Working for ${facts.contractActive.label} (${facts.contractActive.ticksLeft} ticks left).`
-          : 'No contract open right now.',
+          ? tr('report.economy.contract_open', { label: facts.contractActive.label, ticks: facts.contractActive.ticksLeft })
+          : tr('report.economy.contract_closed'),
       },
       {
-        label: 'Camps',
+        label: tr('report.rows.camps'),
         status: Number(camps.raider || 0) > Number(camps.militia || 0) ? STATUS_WATCH : STATUS_INFO,
-        value: `${Number(camps.trade || 0)} trade, ${Number(camps.militia || 0)} militia, ${Number(camps.raider || 0)} raider`,
-        note: Number(camps.raider || 0) > 0 ? 'Raider camps raise the risk of attacks.' : 'No hostile camp nearby.',
+        value: tr('report.economy.camps', { trade: Number(camps.trade || 0), militia: Number(camps.militia || 0), raider: Number(camps.raider || 0) }),
+        note: tr(Number(camps.raider || 0) > 0 ? 'report.economy.camps_raiders' : 'report.economy.camps_calm'),
       },
     ],
   });
   const counts = facts.structureCounts;
-  const named = [
-    ['house', 'house', 'houses'], ['field', 'field', 'fields'], ['well', 'well', 'wells'],
-    ['mine', 'mine', 'mines'], ['brewery', 'brewery', 'breweries'], ['workshop', 'workshop', 'workshops'],
-    ['sawmill', 'sawmill', 'sawmills'], ['armory', 'armory', 'armories'], ['watchtower', 'tower', 'towers'],
-  ].filter(([type]) => counts[type] > 0)
-    .map(([type, one, many]) => `${counts[type]} ${counts[type] === 1 ? one : many}`);
+  const named = ['house', 'field', 'well', 'mine', 'brewery', 'workshop', 'sawmill', 'armory', 'watchtower']
+    .filter((type) => counts[type] > 0)
+    .map((type) => tr(`report.buildings.${type}`, { count: counts[type] }));
   blocks.push({
-    title: 'Buildings',
-    intro: 'Main structures in the village.',
-    lines: [{ status: STATUS_INFO, text: named.length > 0 ? named.join(', ') : 'No structures yet.' }],
+    ...blockText('buildings', config),
+    lines: [{ status: STATUS_INFO, text: named.length > 0 ? named.join(', ') : tr('report.economy.no_buildings') }],
   });
   return blocks;
 }
 
 // Build the People page blocks.
 function buildPeoplePage(facts, assessment) {
+  const config = facts.configForText;
+  const tr = translator(config);
   const blocks = [];
-  const pick = (label) => assessment.vitals.find((row) => row.label === label);
+  const pick = (id) => assessment.vitals.find((row) => row.id === id);
   const festival = facts.festival || {};
   const moodRows = [assessment.morale];
+  // The festival's name comes from the festival catalog (config text).
   moodRows.push({
-    label: 'Festival',
+    label: tr('report.rows.festival'),
     status: STATUS_INFO,
-    value: festival.active ? `${festival.label || 'festival'} on` : 'none',
-    note: festival.active ? `${Math.max(0, Number(festival.ticksLeft || 0))} ticks left; lifts morale.` : 'Festivals lift morale when stocks allow.',
+    value: festival.active ? tr('report.people.festival_on', { label: festival.label || tr('report.people.festival_default') }) : tr('report.people.no_festival'),
+    note: festival.active
+      ? tr('report.people.festival_left', { ticks: Math.max(0, Number(festival.ticksLeft || 0)) })
+      : tr('report.people.festival_none'),
   });
-  blocks.push({ title: 'Mood', intro: 'How the dwarves feel.', rows: moodRows });
+  blocks.push({ ...blockText('mood', config), rows: moodRows });
   // Game v2 castes and experience (V9).
   if (facts.castes && facts.castes.adults > 0) {
     const c = facts.castes;
     const share = (k) => `${Math.round((100 * c.counts[k]) / c.adults)}%`;
     blocks.push({
-      title: 'Castes',
-      intro: 'Lifelong trades; experience makes work faster.',
+      ...blockText('castes', config),
       rows: [{
-        label: 'Trades',
+        label: tr('report.rows.trades'),
         status: STATUS_INFO,
-        value: `${c.counts.providers} providers, ${c.counts.builders} builders`,
-        note: `${c.counts.guards} guards, ${c.counts.delvers} delvers (providers ${share('providers')}); ${c.elders.providers + c.elders.builders + c.elders.guards + c.elders.delvers} elders teach the young.`,
+        value: tr('report.people.trades', { providers: c.counts.providers, builders: c.counts.builders }),
+        note: tr('report.people.trades_note', {
+          guards: c.counts.guards,
+          delvers: c.counts.delvers,
+          share: share('providers'),
+          elders: c.elders.providers + c.elders.builders + c.elders.guards + c.elders.delvers,
+        }),
       }],
     });
   }
@@ -1090,145 +1135,143 @@ function buildPeoplePage(facts, assessment) {
   const causes = Object.entries(facts.deathsByCause || {})
     .filter(([, value]) => Number(value) > 0)
     .sort((left, right) => Number(right[1]) - Number(left[1]))
-    .map(([cause, value]) => `${humanizeCause(cause)} ${value}`);
+    .map(([cause, value]) => `${humanizeCause(cause, config)} ${value}`);
   blocks.push({
-    title: 'Population',
-    intro: 'Who lives here and how lives end.',
+    ...blockText('population', config),
     rows: [
-      pick('Population'),
+      pick('population'),
       {
-        label: 'Ages',
+        label: tr('report.rows.ages'),
         status: STATUS_INFO,
-        value: `${facts.stages.adult} adults, ${facts.stages.child} children`,
-        note: `${facts.stages.elder} elders.`,
+        value: tr('report.people.ages', { adults: facts.stages.adult, children: facts.stages.child }),
+        note: tr('report.people.elders', { count: facts.stages.elder }),
       },
       {
-        label: 'Births/deaths',
+        label: tr('report.rows.births_deaths'),
         status: STATUS_INFO,
         value: `${facts.births} / ${facts.deaths}`,
-        note: causes.length > 0 ? `Deaths: ${causes.join(', ')}.` : 'No deaths so far.',
+        note: causes.length > 0 ? tr('report.people.deaths', { causes: causes.join(', ') }) : tr('report.people.no_deaths'),
       },
-      pick('Housing'),
+      pick('housing'),
     ],
   });
 
   const community = [];
-  const conflict = assessment.extras.find((row) => row.label === 'Relations');
+  const conflict = assessment.extras.find((row) => row.id === 'relations');
   if (conflict) {
     community.push(conflict);
   }
   if (facts.socialCounts) {
-    community.push({ label: 'Ties', status: STATUS_INFO, value: facts.socialCounts.replace(/,\s*/g, ', '), note: '' });
+    community.push({ label: tr('report.rows.ties'), status: STATUS_INFO, value: facts.socialCounts.replace(/,\s*/g, ', '), note: '' });
   }
-  const schism = assessment.extras.find((row) => row.label === 'Schism');
+  const schism = assessment.extras.find((row) => row.id === 'schism');
   if (schism) {
     community.push(schism);
     const s = facts.schism;
     const acts = [];
+    // Rite and decree names come from the schism catalog (config text).
     if (s.ritualActive && s.ritualLabel) {
-      acts.push(`rite "${s.ritualLabel}"`);
+      acts.push(tr('report.people.rite', { label: s.ritualLabel }));
     }
     if (s.decreeActive && s.decreeLabel) {
-      acts.push(`decree "${s.decreeLabel}"`);
+      acts.push(tr('report.people.decree', { label: s.decreeLabel }));
     }
+    const doctrine = String(s.doctrine || '-');
     community.push({
-      label: 'Doctrine',
+      label: tr('report.rows.doctrine'),
       status: STATUS_INFO,
-      value: String(s.doctrine || '-'),
-      note: acts.length > 0 ? `In force: ${acts.join(', ')}.` : 'No rite or decree in force.',
+      value: maybeT(config, `report.doctrines.${doctrine}`) || doctrine,
+      note: acts.length > 0 ? tr('report.people.in_force', { acts: acts.join(', ') }) : tr('report.people.nothing_in_force'),
     });
   }
   if (community.length > 0) {
-    blocks.push({
-      title: 'Community',
-      intro: 'Friendships, rivalries and the political mood.',
-      rows: community,
-    });
+    blocks.push({ ...blockText('community', config), rows: community });
   }
   return blocks;
 }
 
 // Turn a death-cause key into words.
-function humanizeCause(cause) {
-  const map = { oldAge: 'old age', deepRaid: 'deep raids', raid: 'raids', hunt: 'hunting', ruins: 'ruins', starvation: 'starvation' };
-  return map[cause] || String(cause).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+function humanizeCause(cause, config = null) {
+  return maybeT(config, `report.causes.${cause}`) || String(cause).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 }
 
 // Build the Frontier & Defense page blocks.
 function buildFrontierPage(facts, assessment) {
+  const config = facts.configForText;
+  const tr = translator(config);
   const blocks = [];
   const raidStats = facts.raid.stats || {};
   const epic = facts.epic || {};
   const epicStats = epic.stats || {};
-  const threatRows = [assessment.vitals.find((row) => row.label === 'Safety')];
+  const threatRows = [assessment.vitals.find((row) => row.id === 'safety')];
   threatRows.push({
-    label: 'Raid record',
+    label: tr('report.rows.raid_record'),
     status: STATUS_INFO,
-    value: `${Math.max(0, Number(raidStats.count || 0))} raids, ${Math.max(0, Number(raidStats.deaths || 0))} deaths`,
-    note: 'Watchtowers, armories and militia reduce losses.',
+    value: tr('report.frontier.raids', { raids: Math.max(0, Number(raidStats.count || 0)), deaths: Math.max(0, Number(raidStats.deaths || 0)) }),
+    note: tr('report.frontier.raids_note'),
   });
   threatRows.push({
-    label: 'Nemeses',
+    label: tr('report.rows.nemeses'),
     status: epic.activeSiege ? STATUS_BAD : STATUS_INFO,
-    value: `${Math.max(0, Number(epic.activeNemeses || 0))} active`,
-    note: `Sieges: ${Math.max(0, Number(epicStats.colonyVictories || 0))} held, ${Math.max(0, Number(epicStats.nemesisVictories || 0))} lost.`,
+    value: tr('report.frontier.nemeses', { count: Math.max(0, Number(epic.activeNemeses || 0)) }),
+    note: tr('report.frontier.sieges', {
+      held: Math.max(0, Number(epicStats.colonyVictories || 0)), lost: Math.max(0, Number(epicStats.nemesisVictories || 0)),
+    }),
   });
-  blocks.push({ title: 'Threats', intro: 'Who can hurt the colony.', rows: threatRows });
+  blocks.push({ ...blockText('threats', config), rows: threatRows });
 
   const u = facts.underrealm;
   if (u.enabled) {
-    const rows = buildProgressRows(facts).filter((row) => row.label === 'Underrealm');
+    const rows = buildProgressRows(facts).filter((row) => row.id === 'underrealm');
     if (u.gateFound && u.progression) {
-      rows.push({ label: 'Next depth', status: STATUS_INFO, value: u.progression, note: '' });
+      rows.push({ label: tr('report.rows.next_depth'), status: STATUS_INFO, value: u.progression, note: '' });
     }
     if (facts.deepRaids > 0) {
-      rows.push({ label: 'Deep raids', status: STATUS_BAD, value: `${facts.deepRaids} active`, note: 'Deep crews are fighting.' });
+      rows.push({ label: tr('report.rows.deep_raids'), status: STATUS_BAD, value: tr('report.frontier.deep_raids', { count: facts.deepRaids }), note: tr('report.frontier.deep_note') });
     }
-    blocks.push({ title: 'Underrealm', intro: 'The deep levels below the colony.', rows });
+    blocks.push({ ...blockText('underrealm', config), rows });
   }
 
   if (facts.ruins) {
     const gate = facts.ruins.gate;
-    const rows = buildProgressRows(facts).filter((row) => row.label === 'Ruins');
+    const rows = buildProgressRows(facts).filter((row) => row.id === 'ruins');
     if (gate && gate.status) {
       const blocked = String(gate.status) === 'blocked';
       rows.push({
-        label: 'Expedition',
+        label: tr('report.rows.expedition'),
         status: blocked ? STATUS_WATCH : STATUS_GOOD,
-        value: `party strength ${Number(gate.score || 0).toFixed(0)} / ${Number(gate.minScore || 0).toFixed(0)} needed`,
-        note: blocked ? 'Too weak to go deeper: better gear and fighters help.' : 'Ready to push deeper.',
+        value: tr('report.frontier.party', { score: Number(gate.score || 0).toFixed(0), min: Number(gate.minScore || 0).toFixed(0) }),
+        note: tr(blocked ? 'report.frontier.party_weak' : 'report.frontier.party_ready'),
       });
     }
-    blocks.push({ title: 'Ruins', intro: 'Expeditions into the ancient ruins.', rows });
+    blocks.push({ ...blockText('ruins', config), rows });
   }
 
   if (facts.warriors && facts.warriors.champion) {
     blocks.push({
-      title: 'Warriors',
-      intro: 'Press [w] for the full Warrior League.',
+      ...blockText('warriors', config),
       rows: [
-        { label: 'League', status: STATUS_INFO, value: facts.warriors.league || '-', note: facts.warriors.season },
-        { label: 'Champion', status: STATUS_INFO, value: facts.warriors.champion, note: '' },
+        { label: tr('report.rows.league'), status: STATUS_INFO, value: facts.warriors.league || '-', note: facts.warriors.season },
+        { label: tr('report.rows.champion'), status: STATUS_INFO, value: facts.warriors.champion, note: '' },
       ],
     });
   }
 
   const event = facts.worldEvent || {};
   blocks.push({
-    title: 'World events',
-    intro: 'Timed requests and opportunities.',
+    ...blockText('world_events', config),
     rows: [event.active
       ? {
-        label: 'Now',
+        label: tr('report.rows.now'),
         status: STATUS_WATCH,
-        value: `${event.label} (${event.ticksLeft} ticks left)`,
-        note: event.requestSummary || 'Meet the request before time runs out.',
+        value: tr('report.frontier.event', { label: event.label, ticks: event.ticksLeft }),
+        note: event.requestSummary || tr('report.frontier.event_note'),
       }
       : {
-        label: 'Now',
+        label: tr('report.rows.now'),
         status: STATUS_INFO,
-        value: 'none',
-        note: facts.worldEventNextIn > 0 ? `Next one in about ${facts.worldEventNextIn} ticks.` : '',
+        value: tr('report.common.none'),
+        note: facts.worldEventNextIn > 0 ? tr('report.frontier.next_event', { ticks: facts.worldEventNextIn }) : '',
       }],
   });
   return blocks;
@@ -1249,18 +1292,20 @@ function buildColonyReport(pageId, state, config, context = {}) {
     blocks = buildFrontierPage(facts, assessment);
   }
   // The date and standing in the player's words, longest first; the clock numbers are on the Technical page.
+  const tr = translator(config);
+  const date = { year: facts.year, season: facts.seasonLabel, age: facts.age, rank: facts.prestigeRank };
   const headerOptions = [
-    `Year ${facts.year} · ${facts.seasonLabel} · ${facts.age} · Prestige: ${facts.prestigeRank}`,
-    `Year ${facts.year} · ${facts.seasonLabel} · ${facts.age}`,
-    `Year ${facts.year} · ${facts.seasonLabel}`,
-    `Y${facts.year} · ${facts.season}`,
+    tr('report.header.full', date),
+    tr('report.header.age', date),
+    tr('report.header.season', date),
+    tr('report.header.short', { year: facts.year, season: facts.season }),
   ];
   return {
     header: headerOptions[0],
     headerOptions,
     overall: assessment.overall,
     summary: assessment.summary,
-    trendNote: facts.historyKnown ? '' : 'Trends need about a year of play to appear.',
+    trendNote: facts.historyKnown ? '' : tr('report.trend_note'),
     facts,
     assessment,
     blocks: blocks.map((block) => ({

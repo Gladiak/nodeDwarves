@@ -6,6 +6,7 @@
 
 const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
 const { fitLine, wrapLine } = require('./format');
+const { t } = require('../i18n');
 
 const MAX_WIDTH = 52;
 const MIN_WIDTH = 30;
@@ -30,8 +31,9 @@ function keycapRow(row) {
   return { text, spans };
 }
 
-// Build the tip panel for `tip` ({ title, text, index, count }), or null when it does not fit.
-function buildTipPanel(tip, runtime) {
+// Build the tip panel for `tip` ({ title, text, index, count }), or null when it does not fit. Its title
+// and text come from the tip's locale entry (`hud.tips.<index>`) in `config`'s language, else the tour's English.
+function buildTipPanel(tip, runtime, config = null) {
   if (!tip) return null;
   const gridWidth = Math.max(0, Number(runtime && runtime.gridWidth || 0));
   const gridHeight = Math.max(0, Number(runtime && runtime.gridHeight || 0));
@@ -39,10 +41,12 @@ function buildTipPanel(tip, runtime) {
   if (width < MIN_WIDTH || gridHeight < 10) return null;
   const innerWidth = width - 6;
   const contentWidth = innerWidth - 1;
-  const heading = `TIP ${tip.index + 1}/${tip.count}  ${String(tip.title).toUpperCase()}`;
+  const title = t(config, `hud.tips.${tip.index}.title`, null, tip.title);
+  const text = t(config, `hud.tips.${tip.index}.text`, null, tip.text);
+  const heading = `${t(config, 'hud.tip_heading', { index: tip.index + 1, count: tip.count })}  ${String(title).toUpperCase()}`;
   const lines = [{ text: fitLine(heading, contentWidth), spans: [{ start: 0, end: Math.min(contentWidth, heading.length), colorKey: 'hud_header' }] }];
-  for (const row of wrapLine(String(tip.text), contentWidth).slice(0, 4)) lines.push(keycapRow(row));
-  lines.push({ text: '[Tab] next tip', hint: true });
+  for (const row of wrapLine(String(text), contentWidth).slice(0, 4)) lines.push(keycapRow(row));
+  lines.push({ text: t(config, 'hud.tip_next'), hint: true });
   return { lines: buildFramedBox(lines, innerWidth, contentWidth), x: 2, y: 1, width, height: lines.length + 2 };
 }
 

@@ -1,0 +1,259 @@
+{
+  "sections": {
+    "world": "Mondo",
+    "underrealm": "Sottoregno",
+    "population": "Popolazione",
+    "social": "Società",
+    "pressure": "Pressioni",
+    "lore": "Tradizioni",
+    "structures": "Strutture",
+    "diplomacy": "Diplomazia",
+    "stockpile": "Scorte",
+    "operations": "Operazioni",
+    "explainability": "Decisioni dell'IA",
+    "endgame": "Finale",
+    "deepSignals": "Segnali profondi",
+    "warriorLeague": "Lega dei Guerrieri",
+    "storyDirector": "Regista della storia"
+  },
+  "league": {
+    "disabled": "Lega dei Guerrieri: disattivata (imposta warriors.enabled=true).",
+    "league": "Lega:",
+    "season": "Stagione:",
+    "season_value": "{season} | Ultimo torneo al tick {tick}",
+    "champion": "Campione:",
+    "none": "nessuno",
+    "unknown": "Ignota",
+    "company_identity": "Compagnia: {name} | indole {focus} | fama {renown}%",
+    "company_identity_none": "Compagnia: -",
+    "company_doctrine": "Dottrina: {motto}",
+    "carry_over": "Eredità tra le Ere: ciclo {cycle}, conservata {retained}%, semina {seed}%, fonte {source}",
+    "carry_over_none": "Eredità tra le Ere: -",
+    "metrics": "Dati della Lega: tornei {tournaments}, spareggi {tieBreaks}, sorprese {upsets}, aura {aura}%",
+    "incidents": "Incidenti della Lega: ferite {injuries}, ritiri {retirements}, cambi di eroe {turnovers}",
+    "training": "Addestramento: sessioni {sessions}, partecipanti {participants}, guarigioni {recoveries}",
+    "marks": "Segni (cicatrici/titoli/voti): {scars}/{titles}/{vows} | Punti eredità {legacy}",
+    "marks_none": "Segni (cicatrici/titoli/voti): -",
+    "marks_help": "Segni = tratti permanenti di carriera: cicatrici (ferite), titoli (onori), voti (giuramenti in vigore).",
+    "champion_marks": "Segni del campione: cicatrici {scars}, titoli {titles}, voto {vow}, eredità {legacy}",
+    "champion_marks_none": "Segni del campione: -",
+    "top_heading": "I 5 migliori combattenti:",
+    "top_none": "I 5 migliori combattenti: -",
+    "shorthand_scores": "Legenda: R valutazione [0..1], V valore [0..1], W vittorie-sconfitte, RW vittorie rischiose.",
+    "shorthand_marks": "Legenda: Mk cicatrici/titoli/voto(0|1), P punti della Lega.",
+    "no_fighters": "- ancora nessun combattente idoneo.",
+    "clan_board": "Classifica dei clan: {board}",
+    "hall": "Albo d'oro: S{season} {league} -> {champion}",
+    "hall_none": "Albo d'oro: -",
+    "ledger": "Registro della stirpe: {count} cicli archiviati",
+    "memory": "Memoria della stirpe: C{cycle} {name} ({focus}, {renown}%)",
+    "memory_none": "Memoria della stirpe: -",
+    "focus": {
+      "balanced": "equilibrata",
+      "vanguard": "avanguardia",
+      "glory": "gloria",
+      "stoic": "stoica",
+      "sentinel": "sentinella"
+    },
+    "mottos": {
+      "balanced": "Disciplina su ogni fronte.",
+      "vanguard": "Primi a entrare, ultimi a uscire.",
+      "glory": "L'onore prima della comodità.",
+      "stoic": "Le cicatrici sono memorie, non sconfitte.",
+      "sentinel": "Tieni le profondità e resisti."
+    },
+    "vows": {
+      "stone_oath": "giuramento di pietra",
+      "ember_oath": "giuramento di brace",
+      "lantern_oath": "giuramento della lanterna"
+    }
+  },
+  "explain": {
+    "decision": "Decisione al tick {tick}: lavori {jobs}, commercio {trade}, edilizia {build}, contratti {contracts}, rovine {ruins}, Sottoregno {underrealm}, accampamenti {camps}, società {social}, guerrieri {warriors}",
+    "sources": {
+      "action": "politica",
+      "default": "regole"
+    },
+    "drivers": "Fattori: {list}",
+    "drivers_none": "Fattori: nessuna pressione dominante",
+    "driver_labels": {
+      "weather": "Meteo {weather}",
+      "raid": "Incursione in corso",
+      "raid_left": "Incursione in corso (ancora {ticks}t)",
+      "social": "Pressione sociale (coe {cohesion}% / confl {conflict}% / ranc {grudge}% / rec {incident}%)",
+      "policy": "Azioni della politica ({count}/9)"
+    },
+    "shortage": "Carenza n. {index}: {label} {current}/{target} | punteggio {score} | p {weight}{boost}",
+    "shortage_none": "Carenza n. {index}: nessuna",
+    "boost": ", spinta x{value}",
+    "context": "Contesto: meteo {weather}, {raid}, evento {event}, festa {festival}",
+    "raid_active": "incursione in corso ({ticks}t)",
+    "raid_idle": "nessuna incursione",
+    "event_default": "evento",
+    "none": "nessuno",
+    "on": "sì",
+    "off": "no",
+    "social_context": "Contesto sociale: coesione {cohesion}% | conflitto {conflict}% | tutela {mentorship}% | rancore {grudge}% | incidenti recenti {incident}%",
+    "social_context_off": "Contesto sociale: stabile/inattivo",
+    "trade": "Commercio ({source}): riserva {reserve}, contesa {contest}, occasioni {opportunity}",
+    "trade_off": "Commercio ({source}): disattivato",
+    "contracts": "Contratti ({source}): impegno {commit}",
+    "contracts_off": "Contratti ({source}): disattivati",
+    "ruins": "Rovine ({source}): allerta {warning}, mithril {mithril}",
+    "ruins_off": "Rovine ({source}): disattivate",
+    "underrealm": "Sottoregno ({source}): riserva {reserve}, livello {depth}, squadra M{miner}/P{hauler}/G{guard}",
+    "underrealm_off": "Sottoregno ({source}): disattivato",
+    "camps": "Accampamenti ({source}): milizia {militia}, predoni {raider}",
+    "camps_off": "Accampamenti ({source}): disattivati",
+    "social": "Società ({source}): med {mediation}, tut {mentorship}, resp {accountability}",
+    "social_off": "Società ({source}): disattivata",
+    "warriors": "Guerrieri ({source}): add {training}, rot {rotation}, rischio {risk}, sfida {challenge}, cura {recovery}, prev {dominant}",
+    "warriors_off": "Guerrieri ({source}): disattivati",
+    "build": "Edilizia ({source}): {rank}, miniere {mine}, migliorie {upgrade}",
+    "build_off": "Edilizia ({source}): disattivata",
+    "workload": "Carico di lavoro: {total} lavori attivi",
+    "workload_top": "Carico di lavoro: {total} lavori attivi | primi {top}",
+    "intents": {
+      "training": "addestramento",
+      "rotation": "rotazione",
+      "tournamentRisk": "rischio nei tornei",
+      "championChallenge": "sfida al campione",
+      "recoveryPriority": "cura dei feriti"
+    },
+    "classes": {
+      "housing": "case",
+      "economy": "economia",
+      "defense": "difesa",
+      "special": "speciali"
+    },
+    "weather": {
+      "clear": "sereno",
+      "rain": "pioggia",
+      "storm": "tempesta",
+      "drought": "siccità",
+      "cold": "gelo",
+      "snow": "neve",
+      "fog": "nebbia",
+      "wind": "vento"
+    },
+    "jobs": {
+      "gather": "raccolta",
+      "build": "costruzione",
+      "mine": "miniera",
+      "craft": "artigianato",
+      "hunt": "caccia",
+      "task": "compiti",
+      "upgrade": "migliorie",
+      "upgrade_structure": "migliorie",
+      "upgrade_tools": "attrezzi",
+      "sawmill": "segheria",
+      "brewery": "birrificio",
+      "armory": "armeria",
+      "kit": "kit",
+      "expedition": "spedizione",
+      "other": "altro"
+    },
+    "resources": {
+      "food": "Cibo",
+      "water": "Acqua",
+      "beer": "Birra",
+      "wood": "Legna",
+      "stone": "Pietra",
+      "iron": "Ferro",
+      "mithril": "Mithril",
+      "provisions": "Provviste"
+    }
+  },
+  "story": {
+    "disabled": "Regista: disattivato",
+    "focus": "Scena attuale: {importance} {type} | ancora {ticks}t",
+    "focus_none": "Scena attuale: nessuna",
+    "source": "Origine della scena: {event} | punteggio {score}",
+    "reason": "Motivo della scena: {reason}",
+    "saga": "Saga attuale: {id} | {status} | {facts} fatti / {chapters} capitoli",
+    "saga_beat": "Momento della saga: {summary}",
+    "saga_none": "Saga attuale: nessuna",
+    "cooldowns": "Pause: scena {focus}t | crescendo {escalation}t",
+    "interruptions": "Interruzioni: {used}/{maximum} | azzerate tra {reset}t",
+    "decision": "Ultima decisione: {decision}/{reason} | punteggio {score}",
+    "decision_none": "Ultima decisione: nessuna",
+    "score_parts": "Componenti: gravità {severity}, rarità {rarity}, personaggi {actors}, effetti {effects}, saga {saga}, visibilità {view}",
+    "totals": "Totale scene: scelte {selected}/{considered} ({coverage}) | scartate {suppressed} | sostituite {preempted}",
+    "critical": "Scene critiche: {criticalSelected}/{criticalConsidered} ({criticalCoverage}) | Leggendarie: {legendarySelected}/{legendaryConsidered} ({legendaryCoverage})",
+    "priority": "Contesto prioritario: critiche {criticalCovered}/{criticalConsidered} ({criticalCoverage}) | leggendarie {legendaryCovered}/{legendaryConsidered} ({legendaryCoverage})",
+    "outcomes": "Esiti delle saghe: aperte {opened} | risolte {resolved} | fallite {failed} | archiviate {archived}",
+    "registry": "Registro delle saghe: {statuses}",
+    "registry_empty": "vuoto",
+    "status_count": "{status} {count}",
+    "importance": {
+      "ambient": "di contorno",
+      "notable": "notevole",
+      "major": "importante",
+      "critical": "critica",
+      "legendary": "leggendaria"
+    },
+    "statuses": {
+      "active": "attive",
+      "open": "aperte",
+      "dormant": "sopite",
+      "resolved": "risolte",
+      "failed": "fallite",
+      "archived": "archiviate"
+    },
+    "decisions": {
+      "selected": "scelta",
+      "suppressed": "scartata",
+      "ignored": "ignorata"
+    },
+    "reasons": {
+      "selected_focus": "scena libera",
+      "selected_escalation": "crescendo",
+      "selected_preemption": "sostituzione",
+      "below_minimum_importance": "troppo minore",
+      "focus_active": "scena già in corso",
+      "focus_cooldown": "pausa tra le scene",
+      "escalation_cooldown": "pausa dopo un crescendo",
+      "interruption_budget_exhausted": "interruzioni esaurite",
+      "director_disabled": "regista disattivato",
+      "invalid_or_processed": "già vista o non valida"
+    }
+  },
+  "epic": {
+    "nemeses": "Nemesi: {count} ricordate | {active} attive",
+    "siege": "Assedio: {name} | {stage} {ticks}t | ramo {branch}",
+    "siege_none": "Assedio: nessuno | ripresa {ticks}t",
+    "outcomes": "Esiti epici: {complete} conclusi | rocca {hold} / nemesi {nemesis} | riconciliati {reconciled}",
+    "stages": {
+      "warning": "avvisaglie",
+      "approach": "avvicinamento",
+      "demand": "ultimatum",
+      "breach": "breccia",
+      "battle": "battaglia",
+      "retreat": "ritirata",
+      "victory": "vittoria",
+      "aftermath": "conseguenze"
+    },
+    "branches": {
+      "grudge": "rancore",
+      "succession": "successione",
+      "champion": "campione",
+      "deep_champion": "campione del profondo"
+    }
+  },
+  "social": {
+    "status_counts": "Legami:",
+    "status_counts_value": "amici {friends}, rivali {rivals}, mentori {mentors}, rancori {grudges}"
+  },
+  "underrealm": {
+    "progression": "Avanzata nei livelli:",
+    "progression_values": {
+      "unavailable": "non disponibile",
+      "gate_locked": "porta chiusa",
+      "max_unlocked": "D{depth} tutti sbloccati",
+      "lift": "montacarichi D{from}->D{to} {pct}%",
+      "champion_locked": "D{depth} bloccato dal campione",
+      "survey": "D{depth} esplorazione {pct}%",
+      "pending": "D{from}->D{to} in attesa"
+    }
+  }
+}

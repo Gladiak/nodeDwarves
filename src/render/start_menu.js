@@ -8,6 +8,7 @@ const { PREVIEW_CODES } = require('../persistence');
 const { buildGridBase } = require('./grid');
 const { applyColor, getColorConfig, dimCell } = require('./colors');
 const { buildSeasonalColorContext, resolveSeasonalTerrainColorKey } = require('./seasonal_colors');
+const { t } = require('../i18n');
 
 // Three-row block letters for the title; each glyph is drawn with half blocks.
 const LOGO_FONT = {
@@ -26,7 +27,6 @@ const LOGO = [0, 1, 2].map((row) => Array.from('NODE DWARVES').map((letter) => L
 const LOGO_WIDTH = Math.max(...LOGO.map((entry) => Array.from(entry).length));
 const LOGO_KEYS = ['menu_logo_top', 'menu_logo_mid', 'menu_logo_low'];
 const SMALL_TITLE = 'N O D E D W A R V E S';
-const TAGLINE = 'DIG DEEP · DRINK HARD · REMEMBER THE HOLD';
 const DIAMOND = '◆';
 const POINTER = '►';
 const SPARK = '▁▂▃▄▅▆▇█';
@@ -123,7 +123,7 @@ function sparkline(values, width) {
 function renderStartMenu(model, width, height, suppliedConfig) {
   width = Math.max(1, Math.floor(width)); height = Math.max(1, Math.floor(height));
   if (width < 12 || height < 8) {
-    return Array.from({ length: height }, (_, index) => (index === 0 ? 'NodeDwarves' : 'Resize to view menu').slice(0, width).padEnd(width)).join('\n');
+    return Array.from({ length: height }, (_, index) => (index === 0 ? 'NodeDwarves' : t(suppliedConfig, 'menu.resize')).slice(0, width).padEnd(width)).join('\n');
   }
   const config = suppliedConfig || defaultConfig;
   const colors = suppliedConfig ? getColorConfig(config) : { enabled: false };
@@ -167,7 +167,7 @@ function renderStartMenu(model, width, height, suppliedConfig) {
     put(0, 0, (frameStyle.topLeft || '+') + (frameStyle.horizontal || '-').repeat(width - 2) + (frameStyle.topRight || '+'), 'frame');
     put(0, height - 1, (frameStyle.bottomLeft || '+') + (frameStyle.horizontal || '-').repeat(width - 2) + (frameStyle.bottomRight || '+'), 'frame');
     for (let y = 1; y < height - 1; y += 1) { put(0, y, frameStyle.vertical || '|', 'frame'); put(width - 1, y, frameStyle.vertical || '|', 'frame'); }
-    put(3, 0, ' THE WORLD OF NODEDWARVES ', 'world_legacy_echo');
+    put(3, 0, ` ${t(config, 'menu.world_title')} `, 'world_legacy_echo');
   }
   if (shadow && colors.enabled) {
     const maxX = width - (framed ? 2 : 1); const maxY = height - (framed ? 2 : 1);
@@ -182,7 +182,10 @@ function renderStartMenu(model, width, height, suppliedConfig) {
   const ui = { put, panel, colors, config, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4 };
   if (main) drawMain(ui, model, layout);
   else drawList(ui, model);
-  if (framed && height >= 32 && width >= 50) put(Math.max(2, width - 34), height - 1, ' A MOUNTAIN KEEPS ITS STORIES ', 'world_legacy_echo');
+  const stories = ` ${t(config, 'menu.stories')} `;
+  if (framed && height >= 32 && width >= Array.from(stories).length + 20) {
+    put(Math.max(2, width - Array.from(stories).length - 4), height - 1, stories, 'world_legacy_echo');
+  }
   return rows.map((rowCells) => rowCells.join('')).join('\n');
 }
 
@@ -255,7 +258,11 @@ function drawMain(ui, model, layout) {
     y += 1;
   }
   if (layout.spaced) y += 1;
-  if (layout.tagline) { centerText(ui, y, ui.innerWidth >= TAGLINE.length ? TAGLINE : 'DIG DEEP. DRINK HARD.', 'menu_muted'); y += 1; }
+  if (layout.tagline) {
+    const tagline = t(ui.config, 'menu.tagline');
+    centerText(ui, y, ui.innerWidth >= Array.from(tagline).length ? tagline : t(ui.config, 'menu.tagline_short'), 'menu_muted');
+    y += 1;
+  }
   if (layout.divider) { drawTitleDivider(ui, y, model.title); y += 1; }
   if (layout.spaced) y += 1;
   const offset = Math.max(0, Math.min(model.selected - Math.floor(layout.items / 2), model.items.length - layout.items));
@@ -316,7 +323,7 @@ function drawMenuBar(ui, y, item, selected, x, width, sub = false) {
 // Key hints drawn as keycaps when colors are on, bracketed otherwise.
 function drawKeycaps(ui, y, keys) {
   const list = Array.isArray(keys) && keys.length ? keys
-    : [['↑↓', 'choose'], ['Enter', 'confirm'], ['Esc', 'back'], ['Q', 'quit']];
+    : [['↑↓', 'choose'], ['Enter', 'confirm'], ['Esc', 'back'], ['Q', 'quit']].map(([key, id]) => [key, t(ui.config, `menu.keys.${id}`)]);
   const parts = list.map(([key, label]) => ({ key: ui.colors.enabled ? ` ${key} ` : `[${key}]`, label: ` ${label}` }));
   const total = (items) => items.reduce((sum, part) => sum + Array.from(part.key).length + part.label.length, 0) + Math.max(0, items.length - 1) * 3;
   let visible = parts;

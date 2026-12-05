@@ -3,8 +3,7 @@
 const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
 const { clamp } = require('../utils');
 const { fitLine, wrapLine } = require('./format');
-
-const TITLE_TEXT = 'ᛗ MAP ARCHIVE';
+const { t } = require('../i18n');
 
 // Build a save confirmation panel when enabled.
 function buildSavePanel(state, config, runtime) {
@@ -31,8 +30,8 @@ function buildSavePanel(state, config, runtime) {
   const contentWidth = Math.max(1, innerWidth - 1);
   const innerHeight = Math.max(1, height - 2);
 
-  const message = String(saveState.message || 'Map saved.');
-  const lines = buildSaveLines(message, contentWidth, innerHeight, saveState.title || TITLE_TEXT);
+  const message = String(saveState.message || t(config, 'notices.map_saved'));
+  const lines = buildSaveLines(message, contentWidth, innerHeight, saveState.title || `ᛗ ${t(config, 'notices.map_title')}`);
   const panelLines = buildPanelBox(lines, innerWidth, contentWidth);
 
   const x = Math.max(0, Math.floor((gridWidth - width) / 2));

@@ -1,0 +1,259 @@
+{
+  "sections": {
+    "world": "World",
+    "underrealm": "Underrealm",
+    "population": "Population",
+    "social": "Social",
+    "pressure": "Pressure",
+    "lore": "Lore",
+    "structures": "Structures",
+    "diplomacy": "Diplomacy",
+    "stockpile": "Stockpile",
+    "operations": "Operations",
+    "explainability": "AI Explainability",
+    "endgame": "Endgame",
+    "deepSignals": "Deep Signals",
+    "warriorLeague": "Warrior League",
+    "storyDirector": "Story Director"
+  },
+  "league": {
+    "disabled": "Warrior League: disabled (set warriors.enabled=true).",
+    "league": "League:",
+    "season": "Season:",
+    "season_value": "{season} | Last tournament tick {tick}",
+    "champion": "Champion:",
+    "none": "none",
+    "unknown": "Unknown",
+    "company_identity": "Company identity: {name} | focus {focus} | renown {renown}%",
+    "company_identity_none": "Company identity: -",
+    "company_doctrine": "Company doctrine: {motto}",
+    "carry_over": "Carry-over hooks: cycle {cycle}, retained {retained}%, seed {seed}%, source {source}",
+    "carry_over_none": "Carry-over hooks: -",
+    "metrics": "League metrics: tournaments {tournaments}, tie-breaks {tieBreaks}, upsets {upsets}, aura {aura}%",
+    "incidents": "League incidents: injuries {injuries}, retirements {retirements}, hero turnovers {turnovers}",
+    "training": "Training: sessions {sessions}, participants {participants}, recoveries {recoveries}",
+    "marks": "Marks (Scars/Titles/Vows): {scars}/{titles}/{vows} | Legacy points {legacy}",
+    "marks_none": "Marks (Scars/Titles/Vows): -",
+    "marks_help": "Marks = persistent progression tags: scars (wounds), titles (honors), vows (active oath effects).",
+    "champion_marks": "Champion marks: scars {scars}, titles {titles}, vow {vow}, legacy {legacy}",
+    "champion_marks_none": "Champion marks: -",
+    "top_heading": "Top 5 fighters:",
+    "top_none": "Top 5 fighters: -",
+    "shorthand_scores": "Top 5 shorthand: R rating [0..1], V valor [0..1], W wins-losses, RW risky wins.",
+    "shorthand_marks": "Top 5 shorthand: Mk scars/titles/vow(0|1), P league points.",
+    "no_fighters": "- no eligible fighters yet.",
+    "clan_board": "Clan board: {board}",
+    "hall": "Hall of fame: S{season} {league} -> {champion}",
+    "hall_none": "Hall of fame: -",
+    "ledger": "Lineage ledger: {count} archived cycle entries",
+    "memory": "Lineage memory: C{cycle} {name} ({focus}, {renown}%)",
+    "memory_none": "Lineage memory: -",
+    "focus": {
+      "balanced": "balanced",
+      "vanguard": "vanguard",
+      "glory": "glory",
+      "stoic": "stoic",
+      "sentinel": "sentinel"
+    },
+    "mottos": {
+      "balanced": "Discipline in all fronts.",
+      "vanguard": "First in, last out.",
+      "glory": "Honor before comfort.",
+      "stoic": "Scars are records, not failures.",
+      "sentinel": "Hold the depths and endure."
+    },
+    "vows": {
+      "stone_oath": "stone_oath",
+      "ember_oath": "ember_oath",
+      "lantern_oath": "lantern_oath"
+    }
+  },
+  "explain": {
+    "decision": "Decision tick {tick}: jobs {jobs}, trade {trade}, build {build}, contracts {contracts}, ruins {ruins}, underrealm {underrealm}, camps {camps}, social {social}, warriors {warriors}",
+    "sources": {
+      "action": "action",
+      "default": "default"
+    },
+    "drivers": "Drivers: {list}",
+    "drivers_none": "Drivers: no dominant pressure detected",
+    "driver_labels": {
+      "weather": "Weather {weather}",
+      "raid": "Raid active",
+      "raid_left": "Raid active ({ticks}t left)",
+      "social": "Social pressure (coh {cohesion}% / conf {conflict}% / grd {grudge}% / rec {incident}%)",
+      "policy": "Policy action envelope ({count}/9)"
+    },
+    "shortage": "Shortage #{index}: {label} {current}/{target} | score {score} | w {weight}{boost}",
+    "shortage_none": "Shortage #{index}: none",
+    "boost": ", boost x{value}",
+    "context": "Context: weather {weather}, {raid}, event {event}, festival {festival}",
+    "raid_active": "raid active ({ticks}t)",
+    "raid_idle": "raid idle",
+    "event_default": "event",
+    "none": "none",
+    "on": "on",
+    "off": "off",
+    "social_context": "Social context: cohesion {cohesion}% | conflict {conflict}% | mentorship {mentorship}% | grudge {grudge}% | incident recency {incident}%",
+    "social_context_off": "Social context: stable/offline",
+    "trade": "Trade explain ({source}): reserve {reserve}, contest {contest}, opp {opportunity}",
+    "trade_off": "Trade explain ({source}): disabled",
+    "contracts": "Contracts explain ({source}): commit {commit}",
+    "contracts_off": "Contracts explain ({source}): disabled",
+    "ruins": "Ruins explain ({source}): warning {warning}, mithril {mithril}",
+    "ruins_off": "Ruins explain ({source}): disabled",
+    "underrealm": "Underrealm explain ({source}): reserve {reserve}, depth {depth}, mix M{miner}/H{hauler}/G{guard}",
+    "underrealm_off": "Underrealm explain ({source}): disabled",
+    "camps": "External camps explain ({source}): militia {militia}, raider {raider}",
+    "camps_off": "External camps explain ({source}): disabled",
+    "social": "Social explain ({source}): med {mediation}, mnt {mentorship}, acc {accountability}",
+    "social_off": "Social explain ({source}): disabled",
+    "warriors": "Warriors explain ({source}): trn {training}, rot {rotation}, risk {risk}, chall {challenge}, rec {recovery}, dom {dominant}",
+    "warriors_off": "Warriors explain ({source}): disabled",
+    "build": "Build explain ({source}): {rank}, mine {mine}, upgrade {upgrade}",
+    "build_off": "Build explain ({source}): disabled",
+    "workload": "Job load: {total} active jobs",
+    "workload_top": "Job load: {total} active jobs | top {top}",
+    "intents": {
+      "training": "training",
+      "rotation": "rotation",
+      "tournamentRisk": "tournamentRisk",
+      "championChallenge": "championChallenge",
+      "recoveryPriority": "recoveryPriority"
+    },
+    "classes": {
+      "housing": "housing",
+      "economy": "economy",
+      "defense": "defense",
+      "special": "special"
+    },
+    "weather": {
+      "clear": "clear",
+      "rain": "rain",
+      "storm": "storm",
+      "drought": "drought",
+      "cold": "cold",
+      "snow": "snow",
+      "fog": "fog",
+      "wind": "wind"
+    },
+    "jobs": {
+      "gather": "gather",
+      "build": "build",
+      "mine": "mine",
+      "craft": "craft",
+      "hunt": "hunt",
+      "task": "task",
+      "upgrade": "upgrade",
+      "upgrade_structure": "upgrade_structure",
+      "upgrade_tools": "upgrade_tools",
+      "sawmill": "sawmill",
+      "brewery": "brewery",
+      "armory": "armory",
+      "kit": "kit",
+      "expedition": "expedition",
+      "other": "other"
+    },
+    "resources": {
+      "food": "Food",
+      "water": "Water",
+      "beer": "Beer",
+      "wood": "Wood",
+      "stone": "Stone",
+      "iron": "Iron",
+      "mithril": "Mithril",
+      "provisions": "Provisions"
+    }
+  },
+  "story": {
+    "disabled": "Director: disabled",
+    "focus": "Current focus: {importance} {type} | {ticks}t left",
+    "focus_none": "Current focus: none",
+    "source": "Focus source: {event} | score {score}",
+    "reason": "Focus reason: {reason}",
+    "saga": "Current saga: {id} | {status} | {facts} facts / {chapters} chapters",
+    "saga_beat": "Saga beat: {summary}",
+    "saga_none": "Current saga: none",
+    "cooldowns": "Cooldowns: focus {focus}t | escalation {escalation}t",
+    "interruptions": "Interruptions: {used}/{maximum} | reset in {reset}t",
+    "decision": "Latest decision: {decision}/{reason} | score {score}",
+    "decision_none": "Latest decision: none",
+    "score_parts": "Score parts: severity {severity}, rarity {rarity}, actors {actors}, effects {effects}, saga {saga}, view {view}",
+    "totals": "Focus totals: selected {selected}/{considered} ({coverage}) | suppressed {suppressed} | preempted {preempted}",
+    "critical": "Critical focus: {criticalSelected}/{criticalConsidered} ({criticalCoverage}) | Legendary: {legendarySelected}/{legendaryConsidered} ({legendaryCoverage})",
+    "priority": "Priority context: critical {criticalCovered}/{criticalConsidered} ({criticalCoverage}) | legendary {legendaryCovered}/{legendaryConsidered} ({legendaryCoverage})",
+    "outcomes": "Saga outcomes: opened {opened} | resolved {resolved} | failed {failed} | archived {archived}",
+    "registry": "Saga registry: {statuses}",
+    "registry_empty": "empty",
+    "status_count": "{status} {count}",
+    "importance": {
+      "ambient": "ambient",
+      "notable": "notable",
+      "major": "major",
+      "critical": "critical",
+      "legendary": "legendary"
+    },
+    "statuses": {
+      "active": "active",
+      "open": "open",
+      "dormant": "dormant",
+      "resolved": "resolved",
+      "failed": "failed",
+      "archived": "archived"
+    },
+    "decisions": {
+      "selected": "selected",
+      "suppressed": "suppressed",
+      "ignored": "ignored"
+    },
+    "reasons": {
+      "selected_focus": "selected_focus",
+      "selected_escalation": "selected_escalation",
+      "selected_preemption": "selected_preemption",
+      "below_minimum_importance": "below_minimum_importance",
+      "focus_active": "focus_active",
+      "focus_cooldown": "focus_cooldown",
+      "escalation_cooldown": "escalation_cooldown",
+      "interruption_budget_exhausted": "interruption_budget_exhausted",
+      "director_disabled": "director_disabled",
+      "invalid_or_processed": "invalid_or_processed"
+    }
+  },
+  "epic": {
+    "nemeses": "Nemeses: {count} remembered | {active} active",
+    "siege": "Siege: {name} | {stage} {ticks}t | branch {branch}",
+    "siege_none": "Siege: none | recovery {ticks}t",
+    "outcomes": "Epic outcomes: {complete} complete | hold {hold} / nemesis {nemesis} | reconciled {reconciled}",
+    "stages": {
+      "warning": "warning",
+      "approach": "approach",
+      "demand": "demand",
+      "breach": "breach",
+      "battle": "battle",
+      "retreat": "retreat",
+      "victory": "victory",
+      "aftermath": "aftermath"
+    },
+    "branches": {
+      "grudge": "grudge",
+      "succession": "succession",
+      "champion": "champion",
+      "deep_champion": "deep_champion"
+    }
+  },
+  "social": {
+    "status_counts": "Status counts:",
+    "status_counts_value": "friends {friends}, rivals {rivals}, mentors {mentors}, grudges {grudges}"
+  },
+  "underrealm": {
+    "progression": "Depth progression:",
+    "progression_values": {
+      "unavailable": "unavailable",
+      "gate_locked": "gate locked",
+      "max_unlocked": "D{depth} max unlocked",
+      "lift": "lift D{from}->D{to} {pct}%",
+      "champion_locked": "D{depth} locked by champion",
+      "survey": "D{depth} survey {pct}%",
+      "pending": "D{from}->D{to} pending"
+    }
+  }
+}

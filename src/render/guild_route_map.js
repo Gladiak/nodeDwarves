@@ -9,6 +9,7 @@ const { walkingSteps } = require('../simulation/explorers_guild');
 const { describeBoons, missionEffect } = require('../simulation/guild_effects');
 const { seg, rowLength, fitRow, cut } = require('./guild_visuals');
 const { clamp } = require('../utils');
+const { translator } = require('../i18n');
 
 const pathCache = new WeakMap();
 const PATH_CACHE_LIMIT = 32;
@@ -155,11 +156,12 @@ function surfaceRoute(state, config, offer, party, width, height, colorMap) {
   for (let cy = 0; cy < innerHeight; cy += 1) {
     rows.push(cells.slice(cy * innerWidth, (cy + 1) * innerWidth).map((cell) => seg(cell.symbol, cell.key)));
   }
-  const legend = [seg(' ⌂', 'menu_heading'), seg(` V${origin.id}  `, 'menu_muted'), seg('♦', 'alert_warning'), seg(' goal  ', 'menu_muted')];
-  if (party) legend.push(seg('☻', 'guild_rune_glow'), seg(' party  ', 'menu_muted'), seg('•', 'menu_heading'), seg(' walked', 'menu_muted'));
-  else legend.push(seg('∙', 'menu_value'), seg(' the way', 'menu_muted'));
+  const tr = translator(config);
+  const legend = [seg(' ⌂', 'menu_heading'), seg(` V${origin.id}  `, 'menu_muted'), seg('♦', 'alert_warning'), seg(` ${tr('guild.route.goal')}  `, 'menu_muted')];
+  if (party) legend.push(seg('☻', 'guild_rune_glow'), seg(` ${tr('guild.route.party')}  `, 'menu_muted'), seg('•', 'menu_heading'), seg(` ${tr('guild.route.walked')}`, 'menu_muted'));
+  else legend.push(seg('∙', 'menu_value'), seg(` ${tr('guild.route.the_way')}`, 'menu_muted'));
   rows.push(legend);
-  return frameBox(`ROUTE · ${path.length - 1} steps`, rows, width, height);
+  return frameBox(tr('guild.route.title', { count: path.length - 1 }), rows, width, height);
 }
 
 // The Underrealm shaft: surface, the floors down to the target, the party's depth, crew and seals.
@@ -179,26 +181,28 @@ function deepRoute(state, config, offer, party, width, height) {
   const maxSeals = sealEffect ? Math.max(0, Number(sealEffect.maxSeals) || 0) : 0;
   const shaft = Math.min(10, Math.floor(innerWidth / 3));
   const band = (text, key) => seg(text, key);
+  const tr = translator(config);
   const rows = [];
-  const surface = [seg(' Sfc ', 'menu_muted'), band('"'.repeat(shaft - 1), 'terrain_plain'), seg(partyDepth === 0 ? '☻' : '⌂', partyDepth === 0 ? 'guild_rune_glow' : 'house'), band('"'.repeat(shaft), 'terrain_plain')];
+  const surface = [seg(` ${tr('guild.route.surface_short')} `, 'menu_muted'), band('"'.repeat(shaft - 1), 'terrain_plain'), seg(partyDepth === 0 ? '☻' : '⌂', partyDepth === 0 ? 'guild_rune_glow' : 'house'), band('"'.repeat(shaft), 'terrain_plain')];
   rows.push(surface);
   for (let level = first; level <= depth; level += 1) {
     const here = level === partyDepth;
     const target = level === depth;
     const core = here ? seg('☻', 'guild_rune_glow') : target ? seg('♦', 'alert_warning') : seg('║', 'guild_stone');
-    const row = [seg(` D${String(level).padEnd(2)} `, target ? 'menu_heading' : 'menu_muted'), band('▓'.repeat(shaft - 1), 'guild_rock_shade'), core, band('▓'.repeat(shaft), 'guild_rock_shade')];
+    const row = [seg(` ${tr('guild.depth_letter')}${String(level).padEnd(2)} `, target ? 'menu_heading' : 'menu_muted'), band('▓'.repeat(shaft - 1), 'guild_rock_shade'), core, band('▓'.repeat(shaft), 'guild_rock_shade')];
     const notes = [];
-    if (target) notes.push(seg(' ◄ goal', 'alert_warning'));
+    if (target) notes.push(seg(` ◄ ${tr('guild.route.goal')}`, 'alert_warning'));
     const delvers = Number(crew[level] || 0);
-    if (delvers > 0) notes.push(seg(` ${delvers} delvers`, 'menu_muted'));
-    if (target && seals) notes.push(seg(' seals ', 'menu_muted'), seg('■'.repeat(sealsHere), 'armory'), seg('∙'.repeat(Math.max(0, maxSeals - sealsHere)), 'menu_divider'));
+    if (delvers > 0) notes.push(seg(` ${tr('guild.route.delvers', { count: delvers })}`, 'menu_muted'));
+    if (target && seals) notes.push(seg(` ${tr('guild.route.seals')} `, 'menu_muted'), seg('■'.repeat(sealsHere), 'armory'), seg('∙'.repeat(Math.max(0, maxSeals - sealsHere)), 'menu_divider'));
     rows.push([...row, ...notes]);
   }
-  const legend = [seg(' ♦', 'alert_warning'), seg(' goal  ', 'menu_muted')];
-  if (party) legend.push(seg('☻', 'guild_rune_glow'), seg(` party at ${partyDepth === 0 ? 'the surface' : `D${partyDepth}`}`, 'menu_muted'));
+  const legend = [seg(' ♦', 'alert_warning'), seg(` ${tr('guild.route.goal')}  `, 'menu_muted')];
+  const where = partyDepth === 0 ? tr('guild.route.the_surface') : tr('guild.depth_short', { depth: partyDepth });
+  if (party) legend.push(seg('☻', 'guild_rune_glow'), seg(` ${tr('guild.route.party_at', { where })}`, 'menu_muted'));
   while (rows.length < height - 3) rows.push([]);
   rows.push(legend);
-  return frameBox(`SHAFT · depth ${depth}`, rows, width, height);
+  return frameBox(tr('guild.route.shaft_title', { depth }), rows, width, height);
 }
 
 // The route box of a mission (null when it does not fit).

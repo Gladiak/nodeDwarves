@@ -5,6 +5,7 @@ const { padRight, clamp } = require('../utils');
 const { fitLine, wrapLine } = require('./format');
 const { buildLegendSections } = require('./legend');
 const { STATUS_COLOR, STATUS_MARK } = require('../telemetry/report_dashboard');
+const { t } = require('../i18n');
 
 const SECTION_RUNES = {
   LEGEND: 'ᛚ',
@@ -14,35 +15,32 @@ const SECTION_RUNES = {
 };
 
 // In-game keys, listed in the legend's last section (the map inset only points here).
+// Labels are locale ids (legend.game_keys.<id>).
 const GAME_KEYS = [
-  ['Space', 'Pause or resume'],
-  ['[ ]', 'Slower or faster'],
-  ['.', 'One step while paused'],
-  ['s', 'Save the colony'],
-  ['h', 'Colony report'],
-  ['l', 'Legend and keys'],
-  ['i', 'Dwarf info (\u2190 \u2192 browse)'],
-  ['e', 'Event log (f filter)'],
-  ['w', 'Warrior league'],
-  ['g', "Explorers' Guild (arrows: cards, Enter: profile)"],
-  ['c', 'Export the chronicle'],
-  ['m M', 'Export map (M: with buildings)'],
-  ['o', 'Map overlays'],
-  ['\u2191 \u2193', 'Change depth below ground'],
-  ['Esc', 'Close panel (twice: menu)'],
+  ['Space', 'pause'],
+  ['[ ]', 'speed'],
+  ['.', 'step'],
+  ['s', 'save'],
+  ['h', 'report'],
+  ['l', 'legend'],
+  ['i', 'inspect'],
+  ['e', 'events'],
+  ['w', 'league'],
+  ['g', 'guild'],
+  ['c', 'chronicle'],
+  ['m M', 'map_export'],
+  ['o', 'overlays'],
+  ['\u2191 \u2193', 'depth'],
+  ['Esc', 'escape'],
 ];
 
 // The report and map-dashboard status marks: each shape means one thing, the colour repeats it.
-const STATUS_MEANINGS = [
-  ['good', 'Going well'],
-  ['watch', 'Slipping, keep an eye on it'],
-  ['bad', 'Act now'],
-  ['info', 'Information only'],
-];
+const STATUS_MEANINGS = ['good', 'watch', 'bad', 'info'];
 
 // Marks section rows: the coloured mark and its meaning, in two columns when they fit.
-function buildMarkColumns(width) {
-  const entries = STATUS_MEANINGS.map(([status, label]) => ({ mark: STATUS_MARK[status], colorKey: STATUS_COLOR[status], label }));
+function buildMarkColumns(width, config = null) {
+  const entries = STATUS_MEANINGS.map((status) => ({ mark: STATUS_MARK[status], colorKey: STATUS_COLOR[status],
+    label: t(config, `legend.marks.${status}`) }));
   const longest = Math.max(...entries.map((entry) => entry.label.length + 2));
   const gap = 3;
   const columns = longest * 2 + gap <= width ? 2 : 1;
@@ -66,10 +64,11 @@ function buildMarkColumns(width) {
 }
 
 // Keys section rows: keycaps and descriptions in as many columns as fit.
-function buildKeyColumns(width) {
+function buildKeyColumns(width, config = null) {
   // Each key is a padded cap (" Space "), so it reads as a keycap in colour and as a column without.
   const keyWidth = Math.max(...GAME_KEYS.map(([key]) => key.length)) + 2;
-  const entries = GAME_KEYS.map(([key, label]) => ({ key: ` ${key} `.padEnd(keyWidth + 1), cap: key.length + 2, label }));
+  const entries = GAME_KEYS.map(([key, id]) => ({ key: ` ${key} `.padEnd(keyWidth + 1), cap: key.length + 2,
+    label: t(config, `legend.game_keys.${id}`) }));
   const longest = Math.max(...entries.map((entry) => entry.key.length + entry.label.length));
   const gap = 3;
   const columns = Math.max(1, Math.min(2, Math.floor((width + gap) / (longest + gap))));
@@ -144,10 +143,10 @@ function buildLegendPanel(state, config, runtime) {
     underrealmActive: getActiveUnderrealmDepth(state) > 0,
   });
   const content = [];
-  pushSection(content, 'LEGEND', contentWidth, buildColumns(legendParts, contentWidth, 3, 2));
-  pushSection(content, 'MAP', contentWidth, buildColumns(terrainParts, contentWidth, 3, 2));
-  pushSection(content, 'MARKS', contentWidth, buildMarkColumns(contentWidth));
-  pushSection(content, 'KEYS', contentWidth, buildKeyColumns(contentWidth));
+  pushSection(content, 'LEGEND', contentWidth, buildColumns(legendParts, contentWidth, 3, 2), config);
+  pushSection(content, 'MAP', contentWidth, buildColumns(terrainParts, contentWidth, 3, 2), config);
+  pushSection(content, 'MARKS', contentWidth, buildMarkColumns(contentWidth, config), config);
+  pushSection(content, 'KEYS', contentWidth, buildKeyColumns(contentWidth, config), config);
   const pageCapacity = Math.max(1, innerHeight);
   const pageCount = Math.max(1, Math.ceil(content.length / pageCapacity));
   const requestedPage = Number(legendState.page);
@@ -200,12 +199,12 @@ function moveLegendPage(state, config, runtime, direction) {
 }
 
 // Push a section with a colored header and separator.
-function pushSection(lines, title, width, entries) {
+function pushSection(lines, title, width, entries, config = null) {
   if (lines.length > 0) {
     lines.push({ text: '', colorKey: null, separator: true });
   }
   const rune = SECTION_RUNES[title] ? `${SECTION_RUNES[title]} ` : '';
-  pushLine(lines, `${rune}${String(title || '')}`, width, 'hud_header');
+  pushLine(lines, `${rune}${t(config, `legend.sections.${String(title || '').toLowerCase()}`, null, String(title || ''))}`, width, 'hud_header');
   lines.push({ text: '', spans: [] });
   for (const entry of entries || []) {
     if (!entry) {

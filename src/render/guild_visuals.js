@@ -5,6 +5,7 @@
 // glyph is a CP437 character and every colour a theme key; pure and RNG-free.
 
 const { clamp } = require('../utils');
+const { t } = require('../i18n');
 
 // Phase colour keys of the trip bar: the way out, the work on site and the way home.
 const PHASE_KEYS = { outbound: 'menu_bar_water', onSite: 'menu_bar_food', returning: 'menu_bar_wood' };
@@ -140,6 +141,12 @@ function phaseWidths(offer, width) {
 
 const PHASE_ORDER = ['outbound', 'onSite', 'returning'];
 const PHASE_NAMES = ['out', 'work', 'back'];
+const PHASE_WORDS = ['on_the_way', 'at_work', 'coming_home'];
+
+// The short name of a trip phase under the bar ("out", "work", "back") in the config's language.
+function phaseName(index, config = null) {
+  return t(config, `guild.trip.${PHASE_NAMES[index]}`);
+}
 
 // Index of the phase a party is in (0 way out, 1 work on site, 2 way home; a recalled party walks home).
 function phaseIndex(party) {
@@ -197,20 +204,20 @@ function tripBar(offer, party, width) {
 
 // The phase names under a trip bar, each at the start of its segment: finished phases ticked, the current one
 // pointed at in capitals and its colour, later ones muted (a name is dropped where its segment is too short).
-function tripLabels(offer, width, fill = ' ', fillKey = null, withTicks = false, party = null) {
+function tripLabels(offer, width, fill = ' ', fillKey = null, withTicks = false, party = null, config = null) {
   const widths = phaseWidths(offer, width);
   const ticks = [offer.outboundTicks, offer.workTicks, offer.outboundTicks];
   const current = phaseIndex(party);
   const row = [];
   widths.forEach((cells, index) => {
-    const tail = withTicks ? ` ${ticks[index]}t` : '';
-    const name = PHASE_NAMES[index] + tail;
+    const tail = withTicks ? ` ${t(config, 'guild.ticks_short', { ticks: ticks[index] })}` : '';
+    const name = phaseName(index, config) + tail;
     const currentKey = party && party.recalled ? RECALL_KEY : PHASE_KEYS[PHASE_ORDER[index]];
     let parts;
     if (!party) parts = [seg(name, PHASE_KEYS[PHASE_ORDER[index]])];
     // A recalled party cut its earlier phases short: no tick for them.
     else if (index < current) parts = party.recalled ? [seg(name, 'menu_muted')] : [seg('√', 'menu_better'), seg(name, 'menu_muted')];
-    else if (index === current) parts = [seg('►', currentKey), seg(PHASE_NAMES[index].toUpperCase() + tail, currentKey)];
+    else if (index === current) parts = [seg('►', currentKey), seg(phaseName(index, config).toUpperCase() + tail, currentKey)];
     else parts = [seg(name, 'menu_muted')];
     let length = rowLength(parts);
     if (length + 1 > cells) {
@@ -224,9 +231,10 @@ function tripLabels(offer, width, fill = ' ', fillKey = null, withTicks = false,
 }
 
 // Plain words for a party's phase and its place among the three ("AT WORK 2/3").
-function phaseWords(party) {
-  if (party.recalled) return 'RECALLED HOME';
-  return `${['ON THE WAY', 'AT WORK', 'COMING HOME'][phaseIndex(party)]} ${phaseIndex(party) + 1}/3`;
+function phaseWords(party, config = null) {
+  if (party.recalled) return t(config, 'guild.trip.recalled_home');
+  const phase = t(config, `guild.trip.${PHASE_WORDS[phaseIndex(party)]}`);
+  return t(config, 'guild.trip.phase_index', { phase, index: phaseIndex(party) + 1 });
 }
 
 // Key of a party's current phase colour.

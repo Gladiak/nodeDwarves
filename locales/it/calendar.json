@@ -1,0 +1,17 @@
+{
+  "ordinals": ["Prima", "Seconda", "Terza", "Quarta", "Quinta", "Sesta", "Settima", "Ottava", "Nona", "Decima", "Undicesima", "Dodicesima"],
+  "age": "{ordinal} Era",
+  "age_number": "Era {number}",
+  "age_short": "Era {number}",
+  "seasons": {
+    "spring": "primavera",
+    "summer": "estate",
+    "autumn": "autunno",
+    "winter": "inverno"
+  },
+  "phase": {
+    "early": "Inizio {season}",
+    "mid": "Metà {season}",
+    "late": "Fine {season}"
+  }
+}

@@ -27,6 +27,22 @@
     },
     "options": [
       {
+        "id": "language",
+        "label": "Language",
+        "path": "display.language",
+        "detail": "The language of every menu, panel, event and the map dashboard. Names of dwarves, places and factions stay as they are.",
+        "choices": [
+          {
+            "label": "English",
+            "value": "en"
+          },
+          {
+            "label": "Italiano",
+            "value": "it"
+          }
+        ]
+      },
+      {
         "id": "speed",
         "label": "Starting speed",
         "path": "display.time_controls.default_level",
@@ -1129,6 +1145,7 @@
         "ruins_revisit": {"icon": "\u03c0", "emblem": "ruins"}
       }
     },
+    "language": "en",
     "theme": "catppuccin_macchiato",
     "themes": {
       "forge_default": {

@@ -4,6 +4,7 @@ const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
 const { clamp } = require('../utils');
 const { fitLine, wrapLine } = require('./format');
 const { buildTelemetrySections } = require('../telemetry/telemetry');
+const { t } = require('../i18n');
 
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
 
@@ -51,10 +52,10 @@ function buildWarriorPanelLines(state, config, width, height) {
   // Keys live in the key bar of the map frame, so every row holds content.
   const maxContent = Math.max(0, height);
   const lines = [];
-  pushLine(lines, 'NODEDWARVES WARRIOR LEAGUE', width, 'hud_header');
+  pushLine(lines, t(config, 'panels.warrior.title'), width, 'hud_header');
   pushLine(
     lines,
-    'Competitive command view: champion lineage, marks, clan board, and top 5 fighters.',
+    t(config, 'panels.warrior.subtitle'),
     width,
     'weather_clear',
   );
@@ -67,7 +68,7 @@ function buildWarriorPanelLines(state, config, width, height) {
   const warriorSection = sections && sections.warriorLeague ? sections.warriorLeague : null;
   pushLine(
     lines,
-    `[${warriorSection && warriorSection.label ? warriorSection.label : 'Warrior League'}]`,
+    `[${warriorSection && warriorSection.label ? warriorSection.label : t(config, 'telemetry.sections.warriorLeague')}]`,
     width,
     'hud_header',
   );
@@ -75,7 +76,7 @@ function buildWarriorPanelLines(state, config, width, height) {
   if (rows.length === 0) {
     pushLine(lines, '-', width, null);
   } else {
-    const rowEntries = buildWarriorPanelRowEntries(rows);
+    const rowEntries = buildWarriorPanelRowEntries(rows, warriorSection.rowIds);
     for (const entry of rowEntries) {
       if (entry.separator) {
         lines.push({ text: '', colorKey: null });
@@ -120,20 +121,39 @@ function stripAnsi(value) {
   return String(value || '').replace(ANSI_PATTERN, '');
 }
 
-// Build color-aware row entries and spacing hints for Warrior League content.
-function buildWarriorPanelRowEntries(rows) {
+// Rows that open a new visual block of the panel, by their stable telemetry row id.
+const SPACER_ROW_IDS = new Set(['champion', 'company_identity', 'top_fighters', 'clan_board', 'hall_of_fame', 'lineage_ledger']);
+
+// Highlight colours of key rows, by their stable telemetry row id (the text is translated).
+const ROW_COLOR_KEYS = {
+  disabled: 'alert_warning',
+  champion: 'temple_of_ancestors',
+  company_identity: 'temple_of_ancestors',
+  carry_over: 'armory',
+  league_metrics: 'armory',
+  champion_marks: 'temple_of_ancestors',
+  fighter_1: 'temple_of_ancestors',
+  hall_of_fame: 'temple_of_ancestors',
+  lineage_ledger: 'armory',
+  lineage_memory: 'armory',
+};
+
+// Build color-aware row entries and spacing hints for Warrior League content; rows are recognised by the
+// section's parallel row ids, so colours and spacing hold in every language.
+function buildWarriorPanelRowEntries(rows, rowIds = []) {
+  const ids = Array.isArray(rowIds) ? rowIds : [];
   const entries = [];
   let hasVisibleRow = false;
   let previousBlank = true;
-  for (const rawRow of rows) {
+  rows.forEach((rawRow, index) => {
     const text = stripAnsi(rawRow);
-    const trimmed = text.trim();
-    const blankRow = trimmed.length === 0;
+    const id = ids[index] || null;
+    const blankRow = text.trim().length === 0;
     if (
       !blankRow
       && hasVisibleRow
       && !previousBlank
-      && shouldInsertWarriorSectionSpacer(trimmed)
+      && SPACER_ROW_IDS.has(id)
     ) {
       entries.push({ separator: true, text: '', colorKey: null });
       previousBlank = true;
@@ -141,74 +161,14 @@ function buildWarriorPanelRowEntries(rows) {
     entries.push({
       separator: false,
       text,
-      colorKey: resolveWarriorRowColorKey(trimmed),
+      colorKey: blankRow || !id ? null : ROW_COLOR_KEYS[id] || null,
     });
     if (!blankRow) {
       hasVisibleRow = true;
     }
     previousBlank = blankRow;
-  }
+  });
   return entries;
-}
-
-// Decide whether one row starts a new visual section in Warrior panel.
-function shouldInsertWarriorSectionSpacer(rowText) {
-  return (
-    rowText.startsWith('Champion:')
-    || rowText.startsWith('Company identity:')
-    || rowText.startsWith('Top 5 fighters:')
-    || rowText.startsWith('Clan board:')
-    || rowText.startsWith('Hall of fame:')
-    || rowText.startsWith('Lineage ledger:')
-  );
-}
-
-// Resolve selective color highlights for key Warrior panel rows.
-function resolveWarriorRowColorKey(rowText) {
-  if (!rowText) {
-    return null;
-  }
-  if (rowText.startsWith('Warrior League: disabled')) {
-    return 'alert_warning';
-  }
-  if (rowText.startsWith('Champion:')) {
-    return 'temple_of_ancestors';
-  }
-  if (rowText.startsWith('Company identity:')) {
-    return 'temple_of_ancestors';
-  }
-  if (rowText.startsWith('Carry-over hooks:')) {
-    return 'armory';
-  }
-  if (rowText.startsWith('League metrics:')) {
-    return 'armory';
-  }
-  if (rowText.startsWith('Champion marks:')) {
-    return 'temple_of_ancestors';
-  }
-  if (rowText.startsWith('#')) {
-    return resolveWarriorFighterRowColorKey(rowText);
-  }
-  if (rowText.startsWith('Hall of fame:')) {
-    return 'temple_of_ancestors';
-  }
-  if (rowText.startsWith('Lineage ledger:')) {
-    return 'armory';
-  }
-  if (rowText.startsWith('Lineage memory:')) {
-    return 'armory';
-  }
-  return null;
-}
-
-// Resolve color for one fighter row, highlighting only rank #1.
-function resolveWarriorFighterRowColorKey(rowText) {
-  const rankMatch = rowText.match(/^#(\d+)\s/);
-  const rank = rankMatch ? Math.max(0, Math.floor(Number(rankMatch[1]))) : 0;
-  if (rank === 1) {
-    return 'temple_of_ancestors';
-  }
-  return null;
 }
 
 // Build framed panel box from inner content lines.

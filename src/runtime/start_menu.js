@@ -4,23 +4,50 @@ const crypto = require('crypto');
 const { listSavedGames, loadGame, deleteSavedGame, getPreviewSize } = require('../persistence');
 const { resolveScenario } = require('../game_session');
 const { GAME_VERSION, compareVersions } = require('../game_version');
-const { ageName, ageShort } = require('../telemetry/calendar');
+const { ageName, ageShort, seasonName } = require('../telemetry/calendar');
 const { describeScenarioPreview, startPreviewWorker } = require('./scenario_preview');
 const { getMenuOptions, readPreferences, writePreferences, applyPreferences } = require('../preferences');
+const { t, slugKey, languageOf } = require('../i18n');
 const { renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth } = require('../render/start_menu');
 
 const DWARF = '☻';
 const DOT = '·';
 const MAIN_KEYS = [['↑↓', 'choose'], ['Enter', 'confirm'], ['Q', 'quit']];
 const CARAVAN = [
-  { id: 'food', label: 'Food', color: 'menu_bar_food' },
-  { id: 'water', label: 'Water', color: 'menu_bar_water' },
-  { id: 'wood', label: 'Wood', color: 'menu_bar_wood' },
-  { id: 'stone', label: 'Stone', color: 'menu_bar_stone' },
+  { id: 'food', color: 'menu_bar_food' },
+  { id: 'water', color: 'menu_bar_water' },
+  { id: 'wood', color: 'menu_bar_wood' },
+  { id: 'stone', color: 'menu_bar_stone' },
 ];
 const PREVIEW_CACHE_LIMIT = 48;
 const NEW_KEYS = [['↑↓', 'choose'], ['Enter', 'found'], ['Esc', 'back']];
-const REROLL_KEYS = [['↑↓', 'choose'], ['Enter', 'found'], ['R', 'new world'], ['Esc', 'back']];
+const REROLL_KEYS = [['↑↓', 'choose'], ['Enter', 'found'], ['R', 'new_world'], ['Esc', 'back']];
+const LOAD_KEYS = [['↑↓', 'choose'], ['Enter', 'load'], ['D', 'delete'], ['Esc', 'back']];
+const OPTION_KEYS = [['↑↓', 'choose'], ['←→', 'change'], ['Esc', 'back']];
+
+// Keycap hints in the config's language: [key, label id] pairs become [key, label].
+function keyHints(config, list) {
+  return list.map(([key, id]) => [key, t(config, `menu.keys.${id}`)]);
+}
+
+// A scenario's name, focus or description in the config's language (English from config.json otherwise).
+function scenarioText(config, scenario, field) {
+  const english = scenario && scenario[field];
+  if (!english || !scenario.id) return english;
+  return t(config, `content.scenarios.${scenario.id}.${field}`, null, english);
+}
+
+// A saved colony's scenario name in the config's language: saves keep the English name they were founded with.
+function savedScenarioName(config, name) {
+  const scenarios = (config && config.startup && config.startup.scenarios) || [];
+  const scenario = scenarios.find((entry) => entry && entry.name === name);
+  return scenario ? scenarioText(config, scenario, 'name') : name;
+}
+
+// A difficulty tier label in the config's language.
+function difficultyLabel(config, label) {
+  return t(config, `content.difficulty.${slugKey(label)}`, null, label);
+}
 // Scenario world previews by seed and grid size; pure, so eviction never changes a result.
 const previewCache = new Map();
 
@@ -30,31 +57,33 @@ function rollSeed() {
 }
 
 // Give a scenario entry its world seed and the card captions that name it.
-function seedItem(item, seed) {
+function seedItem(item, seed, config = null) {
   item.seed = seed;
-  item.card = { ...item.card, mapCaption: `World of seed ${seed}`, mapNote: `Surveying seed ${seed}…` };
+  item.card = { ...item.card, mapCaption: t(config, 'menu.scenario.map_caption', { seed }),
+    mapNote: t(config, 'menu.scenario.map_note', { seed }) };
   return item;
 }
 
 // Percent difference from the standard colony, as a short signed note.
-function compareNote(value, base) {
+function compareNote(value, base, config = null) {
   if (!Number.isFinite(value) || !Number.isFinite(base) || base <= 0) return { note: '', color: 'menu_muted' };
   const change = Math.round((value - base) / base * 100);
-  if (change === 0) return { note: 'standard', color: 'menu_muted' };
-  return { note: `${change > 0 ? '+' : '\u2212'}${Math.abs(change)}% vs standard`, color: change > 0 ? 'menu_better' : 'menu_worse' };
+  if (change === 0) return { note: t(config, 'menu.scenario.standard'), color: 'menu_muted' };
+  return { note: t(config, 'menu.scenario.vs_standard', { change: `${change > 0 ? '+' : '\u2212'}${Math.abs(change)}` }),
+    color: change > 0 ? 'menu_better' : 'menu_worse' };
 }
 
 // Plain-language age of a save ("3 hours ago"), from wall time; presentation only.
-function relativeTime(iso, nowMs) {
+function relativeTime(iso, nowMs, config = null) {
   const then = Date.parse(iso);
-  if (!Number.isFinite(then)) return 'unknown time';
+  if (!Number.isFinite(then)) return t(config, 'menu.time.unknown');
   const minutes = Math.max(0, Math.round((nowMs - then) / 60000));
-  const unit = (value, name) => `${value} ${name}${value === 1 ? '' : 's'} ago`;
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return unit(minutes, 'minute');
-  if (minutes < 60 * 24) return unit(Math.round(minutes / 60), 'hour');
-  if (minutes < 60 * 24 * 14) return unit(Math.round(minutes / 1440), 'day');
-  return unit(Math.round(minutes / 10080), 'week');
+  const unit = (count, name) => t(config, `menu.time.${name}`, { count });
+  if (minutes < 1) return t(config, 'menu.time.just_now');
+  if (minutes < 60) return unit(minutes, 'minutes');
+  if (minutes < 60 * 24) return unit(Math.round(minutes / 60), 'hours');
+  if (minutes < 60 * 24 * 14) return unit(Math.round(minutes / 1440), 'days');
+  return unit(Math.round(minutes / 10080), 'weeks');
 }
 
 // Capitalize the first letter of a label.
@@ -83,85 +112,99 @@ function buildScenarioItems(config, drawSeed = rollSeed) {
     const pips = '\u25c6'.repeat(tier.pips) + '\u25c7'.repeat(5 - tier.pips);
     const dwarves = Number(resolved[position].dwarves?.count) || 0;
     const seeded = Number.isSafeInteger(scenario.seed);
+    const name = scenarioText(config, scenario, 'name');
+    const focus = scenarioText(config, scenario, 'focus');
+    const description = scenarioText(config, scenario, 'description');
     const rows = [
-      { heading: 'FOUNDING CARAVAN' },
-      { icon: symbols.dwarf || DWARF, iconColor: 'dwarf', label: 'Dwarves', lead: dwarves, icons: dwarves,
+      { heading: t(config, 'menu.scenario.caravan') },
+      { icon: symbols.dwarf || DWARF, iconColor: 'dwarf', label: t(config, 'menu.scenario.dwarves'), lead: dwarves, icons: dwarves,
         symbol: symbols.dwarf || DWARF, color: 'dwarf' },
-      ...CARAVAN.map(({ id, label, color }) => {
+      ...CARAVAN.map(({ id, color }) => {
         const value = stockOf(position, id);
-        const compare = position === baseIndex ? { note: 'standard', color: 'menu_muted' } : compareNote(value, stockOf(baseIndex, id));
-        return { icon: symbols[id] || '*', iconColor: color, label, lead: value, bar: value / most[id], color,
-          note: compare.note, noteColor: compare.color };
+        const compare = position === baseIndex ? { note: t(config, 'menu.scenario.standard'), color: 'menu_muted' }
+          : compareNote(value, stockOf(baseIndex, id), config);
+        return { icon: symbols[id] || '*', iconColor: color, label: t(config, `menu.scenario.${id}`), lead: value,
+          bar: value / most[id], color, note: compare.note, noteColor: compare.color };
       }),
     ];
     return seedItem({
       position, rank: rank(tier.group),
-      label: scenario.name, hint: pips, hintColor: tier.color, group: tier.group, groupColor: tier.color,
-      detail: `${scenario.focus ? `${scenario.focus} | ` : ''}${scenario.description || ''}`,
+      label: name, hint: pips, hintColor: tier.color, group: difficultyLabel(config, tier.group), groupColor: tier.color,
+      detail: `${focus ? `${focus} | ` : ''}${description || ''}`,
       scenarioId: scenario.id, rerollable: !seeded, scenarioConfig: resolved[position],
       card: {
-        title: scenario.name,
-        badge: { text: `${pips} ${tier.label}`, color: tier.color },
-        subtitle: scenario.focus ? `Focus: ${String(scenario.focus).toLowerCase()}` : '',
-        text: scenario.description,
+        title: name,
+        badge: { text: `${pips} ${difficultyLabel(config, tier.label)}`, color: tier.color },
+        subtitle: focus ? t(config, 'menu.scenario.focus', { focus: String(focus).toLowerCase() }) : '',
+        text: description,
         mapRows: previewRows,
         rows,
       },
-    }, seeded ? scenario.seed : drawSeed());
+    }, seeded ? scenario.seed : drawSeed(scenario.id), config);
   }).sort((a, b) => a.rank - b.rank || a.position - b.position);
 }
 
 // Save-slot entries with a two-line summary and a preview card.
-function buildSlotItems(slots, nowMs) {
+function buildSlotItems(slots, nowMs, config = null) {
+  const tr = (key, params) => t(config, `menu.slot.${key}`, params);
   return slots.map((slot) => {
     if (slot.error) {
       return {
-        label: `✕ ${slot.id.slice(0, 8)}`, tone: 'danger', sub: /Update the game/.test(slot.error) ? 'From a newer game version' : 'Damaged save', slot,
+        label: `✕ ${slot.id.slice(0, 8)}`, tone: 'danger', sub: /Update the game/.test(slot.error) ? tr('newer') : tr('damaged'), slot,
         detail: slot.error,
-        card: { title: 'Unavailable save', subtitle: slot.id, text: `${slot.error} The file is kept untouched.` },
+        card: { title: tr('unavailable'), subtitle: slot.id, text: tr('unavailable_text', { error: slot.error }) },
       };
     }
     const preview = slot.preview || {};
     const version = slot.gameVersion || GAME_VERSION;
     const older = compareVersions(version, GAME_VERSION) < 0;
-    const year = Number.isFinite(preview.year) ? ` ${DOT} Y${preview.year}` : '';
+    const scenario = savedScenarioName(config, slot.scenario);
+    const year = Number.isFinite(preview.year) ? ` ${DOT} ${tr('year_short', { year: preview.year })}` : '';
     const rows = [
-      { label: 'Population', spark: preview.population || [slot.population], value: `${slot.population}`, color: 'menu_bar_population' },
+      { label: tr('population'), spark: preview.population || [slot.population], value: `${slot.population}`, color: 'menu_bar_population' },
     ];
-    if (Number.isFinite(preview.food)) rows.push({ label: 'Food', bar: preview.food, color: 'menu_bar_food' });
-    if (Number.isFinite(preview.water)) rows.push({ label: 'Water', bar: preview.water, color: 'menu_bar_water' });
-    rows.push({ label: 'Season', value: `${preview.season ? `${titleCase(preview.season)} ${DOT} ` : ''}${preview.year ? `Year ${preview.year} ${DOT} ` : ''}${ageName(slot.cycle)}` });
-    rows.push({ label: 'Saved', value: `${slot.savedAt.replace('T', ' ').slice(0, 16)} UTC` });
+    if (Number.isFinite(preview.food)) rows.push({ label: tr('food'), bar: preview.food, color: 'menu_bar_food' });
+    if (Number.isFinite(preview.water)) rows.push({ label: tr('water'), bar: preview.water, color: 'menu_bar_water' });
+    rows.push({ label: tr('season'), value: `${preview.season ? `${titleCase(seasonName(preview.season, config))} ${DOT} ` : ''}${preview.year ? `${tr('year', { year: preview.year })} ${DOT} ` : ''}${ageName(slot.cycle, config)}` });
+    rows.push({ label: tr('saved'), value: `${slot.savedAt.replace('T', ' ').slice(0, 16)} UTC` });
     return {
-      label: slot.scenario, hint: slot.recovered ? 'backup' : '', hintColor: 'menu_selected_hint',
-      sub: `${ageShort(slot.cycle)}${year} ${DOT} ${slot.population} ${DWARF} ${DOT} ${relativeTime(slot.savedAt, nowMs)}`,
-      detail: `${slot.savedAt.replace('T', ' ').slice(0, 19)} UTC | Seed ${slot.seed} | ${slot.width}x${slot.height} | ${slot.id.slice(0, 8)}`,
+      label: scenario, hint: slot.recovered ? tr('backup') : '', hintColor: 'menu_selected_hint',
+      sub: `${ageShort(slot.cycle, config)}${year} ${DOT} ${slot.population} ${DWARF} ${DOT} ${relativeTime(slot.savedAt, nowMs, config)}`,
+      detail: `${slot.savedAt.replace('T', ' ').slice(0, 19)} UTC | ${tr('seed', { seed: slot.seed })} | ${slot.width}x${slot.height} | ${slot.id.slice(0, 8)}`,
       slot,
       card: {
-        title: slot.scenario,
-        badge: slot.recovered ? { text: 'from backup', color: 'alert_warning' }
+        title: scenario,
+        badge: slot.recovered ? { text: tr('from_backup'), color: 'alert_warning' }
           : older ? { text: `v${version} \u2192 v${GAME_VERSION}`, color: 'menu_value' } : { text: `v${version}`, color: 'menu_muted' },
-        subtitle: `Seed ${slot.seed} ${DOT} ${slot.width}x${slot.height} ${DOT} ${slot.id.slice(0, 8)}`,
+        subtitle: `${tr('seed', { seed: slot.seed })} ${DOT} ${slot.width}x${slot.height} ${DOT} ${slot.id.slice(0, 8)}`,
         map: Array.isArray(preview.map) && preview.map.length ? preview.map : null,
-        text: [older ? `Saved by v${version}: upgraded to v${GAME_VERSION} when loaded.` : '',
-          preview.map ? '' : 'Saved before colony previews existed.'].filter(Boolean).join(' '),
+        text: [older ? tr('upgraded', { from: version, to: GAME_VERSION }) : '',
+          preview.map ? '' : tr('no_preview')].filter(Boolean).join(' '),
         rows,
       },
     };
   });
 }
 
+// An option's label, detail or choice label in the config's language (English from config.json otherwise).
+function optionText(config, option, field, choice = null) {
+  if (choice) return t(config, `content.options.${option.id}.choices.${String(choice.value)}`, null, choice.label);
+  return t(config, `content.options.${option.id}.${field}`, null, option[field]);
+}
+
 // Option entries showing the current choice, with all choices on the card.
 function buildOptionItems(options, config) {
   return options.map((option) => {
     const current = readPath(config, option.path);
-    const choice = option.choices.find((entry) => entry.value === current) || { label: String(current) };
+    const choice = option.choices.find((entry) => entry.value === current) || { label: String(current), value: current };
+    const label = optionText(config, option, 'label');
+    const detail = optionText(config, option, 'detail');
     return {
-      label: option.label, hint: `◄ ${choice.label} ►`, hintColor: 'menu_value', detail: option.detail, option,
+      label, hint: `◄ ${optionText(config, option, null, choice)} ►`, hintColor: 'menu_value', detail, option,
       card: {
-        title: option.label, text: option.detail,
+        title: label, text: detail,
         rows: option.choices.map((entry) => ({
-          label: entry.value === current ? '●' : '○', value: entry.label,
+          label: entry.value === current ? '●' : '○', value: optionText(config, option, null, entry),
           color: entry.value === current ? 'menu_selected' : 'menu_muted',
         })),
       },
@@ -184,7 +227,7 @@ function showStartMenu(config, settings, options = {}) {
   const slots = listSavedGames(settings);
   let latest = slots.find((slot) => !slot.error);
   const drawSeed = options.drawSeed || rollSeed;
-  const scenarioItems = buildScenarioItems(config, drawSeed);
+  let scenarioItems = buildScenarioItems(config, drawSeed);
   let liveConfig = config;
   let screen = 'main';
   let selected = 0;
@@ -198,45 +241,49 @@ function showStartMenu(config, settings, options = {}) {
   let items;
   const model = () => {
     let title; let keys;
+    const tr = (key, params) => t(liveConfig, key, params);
     if (screen === 'new') {
-      title = 'FOUND A NEW HOLD';
+      title = tr('menu.titles.new');
       items = scenarioItems.map((item) => withPreview(item));
       keys = scenarioItems[selected]?.rerollable ? REROLL_KEYS : NEW_KEYS;
     } else if (screen === 'load') {
-      title = 'THE HOLD ARCHIVES';
-      items = buildSlotItems(slots, Date.now());
-      keys = [['↑↓', 'choose'], ['Enter', 'load'], ['D', 'delete'], ['Esc', 'back']];
+      title = tr('menu.titles.load');
+      items = buildSlotItems(slots, Date.now(), liveConfig);
+      keys = LOAD_KEYS;
     } else if (screen === 'options') {
-      title = 'OPTIONS';
+      title = tr('menu.titles.options');
       items = buildOptionItems(menuOptions, liveConfig);
-      keys = [['↑↓', 'choose'], ['←→', 'change'], ['Esc', 'back']];
+      keys = OPTION_KEYS;
     } else {
-      title = 'A MOUNTAIN AWAITS';
+      title = tr('menu.titles.main');
       keys = MAIN_KEYS;
       const archives = slots.length;
+      const latestName = latest ? savedScenarioName(liveConfig, latest.scenario) : '';
       items = [
-        { label: 'New colony', action: 'new', hotkey: 'N',
-          detail: `Found a hold on a fresh mountain, or pick one of ${scenarioItems.length} scenarios.` },
+        { label: tr('menu.main.new_label'), action: 'new', hotkey: 'N',
+          detail: tr('menu.main.new_detail', { count: scenarioItems.length }) },
         latest
-          ? { label: 'Continue', action: 'continue', hotkey: 'C',
-            hint: `${latest.scenario} ${DOT} ${ageShort(latest.cycle)} ${DOT} ${latest.population} ${DWARF}`,
-            detail: `Resume ${latest.scenario}, saved ${relativeTime(latest.savedAt, Date.now())}.` }
-          : { label: 'Continue', action: 'continue', hotkey: 'C', tone: 'muted', hint: 'no saved colony',
-            detail: 'No saved colonies yet. Found a new hold first.' },
-        { label: 'Load colony', action: 'load', hotkey: 'L', hint: `${archives} ${archives === 1 ? 'archive' : 'archives'}`,
-          detail: 'Browse every saved colony with its map, population and stores.' },
-        { label: 'Options', action: 'options', hotkey: 'O', detail: 'Starting speed, colors and theme, menu and map animations, weather on the map, day and night, autosave and tips for new players.' },
-        { label: 'Quit', action: 'quit', hotkey: 'Q', detail: 'The mountain can wait.' },
+          ? { label: tr('menu.main.continue_label'), action: 'continue', hotkey: 'C',
+            hint: `${latestName} ${DOT} ${ageShort(latest.cycle, liveConfig)} ${DOT} ${latest.population} ${DWARF}`,
+            detail: tr('menu.main.continue_detail', { name: latestName, when: relativeTime(latest.savedAt, Date.now(), liveConfig) }) }
+          : { label: tr('menu.main.continue_label'), action: 'continue', hotkey: 'C', tone: 'muted', hint: tr('menu.main.continue_none_hint'),
+            detail: tr('menu.main.continue_none_detail') },
+        { label: tr('menu.main.load_label'), action: 'load', hotkey: 'L', hint: tr('menu.main.load_hint', { count: archives }),
+          detail: tr('menu.main.load_detail') },
+        { label: tr('menu.main.options_label'), action: 'options', hotkey: 'O', detail: tr('menu.main.options_detail') },
+        { label: tr('menu.main.quit_label'), action: 'quit', hotkey: 'Q', detail: tr('menu.main.quit_detail') },
       ];
     }
-    return { screen, title, items, selected, message, keys, version: `v${GAME_VERSION}`, frame: getMenuSettings(liveConfig).animations ? frame : null,
-      empty: screen === 'load' ? 'No saved colonies yet.' : undefined, minBody: listBody() };
+    return { screen, title, items, selected, message, keys: keyHints(liveConfig, keys), version: `v${GAME_VERSION}`,
+      frame: getMenuSettings(liveConfig).animations ? frame : null,
+      empty: screen === 'load' ? tr('menu.empty_load') : undefined, minBody: listBody() };
   };
   // Show a cached world preview on a scenario card; until it arrives the card says it is surveying.
   const withPreview = (item) => {
     const cached = previewCache.get(describeScenarioPreview(item.scenarioConfig, item.seed).key);
     if (!cached) return item;
-    return { ...item, card: { ...item.card, map: cached.map || null, mapNote: cached.map ? item.card.mapNote : 'No preview for this seed' } };
+    return { ...item, card: { ...item.card, map: cached.map || null,
+      mapNote: cached.map ? item.card.mapNote : t(liveConfig, 'menu.scenario.no_preview') } };
   };
   const requested = new Set();
   const stopWorkers = [];
@@ -260,8 +307,8 @@ function showStartMenu(config, settings, options = {}) {
   // Roll a new world for the selected free colony; scenarios with their own world keep it.
   const rerollSelected = () => {
     const item = scenarioItems[selected];
-    if (!item || !item.rerollable) { message = 'This scenario keeps its own world.'; return; }
-    seedItem(item, drawSeed());
+    if (!item || !item.rerollable) { message = t(liveConfig, 'menu.messages.own_world'); return; }
+    seedItem(item, drawSeed(), liveConfig);
     message = '';
     requestPreviews();
   };
@@ -270,7 +317,7 @@ function showStartMenu(config, settings, options = {}) {
   // All list screens share the height of the tallest one, so moving between them never resizes the panel.
   const listBody = () => {
     const innerWidth = listPanelWidth(liveConfig, output.columns || 80) - 4;
-    return Math.max(...[scenarioItems, buildSlotItems(slots, Date.now()), buildOptionItems(menuOptions, liveConfig)]
+    return Math.max(...[scenarioItems, buildSlotItems(slots, Date.now(), liveConfig), buildOptionItems(menuOptions, liveConfig)]
       .map((list) => estimateListBody({ items: list }, innerWidth)));
   };
   const resize = () => { requestPreviews(); draw(); };
@@ -303,7 +350,7 @@ function showStartMenu(config, settings, options = {}) {
       resolve(choice);
     };
     const openSlot = (slot) => {
-      if (!slot) { message = 'No saved colonies yet. Found a new hold first.'; return; }
+      if (!slot) { message = t(liveConfig, 'menu.messages.no_saves'); return; }
       try { finish({ loaded: loadGame(slot.filePath, settings) }); }
       catch (error) { message = error.message; }
     };
@@ -313,21 +360,21 @@ function showStartMenu(config, settings, options = {}) {
       if (!slot) return;
       if (confirmDelete !== slot.filePath) {
         confirmDelete = slot.filePath;
-        message = `Delete ${slot.scenario} for good? Press D again to confirm.`;
+        message = t(liveConfig, 'menu.messages.delete_confirm', { name: savedScenarioName(liveConfig, slot.scenario) });
         return;
       }
       confirmDelete = null;
       try { deleteSavedGame(slot.filePath, settings); }
-      catch (error) { message = `Could not delete: ${error.message}`; return; }
+      catch (error) { message = t(liveConfig, 'menu.messages.delete_failed', { error: error.message }); return; }
       slots.splice(slots.indexOf(slot), 1);
       latest = slots.find((entry) => !entry.error);
       if (!slots.length) {
         screen = 'main'; selected = 2;
-        message = 'Colony deleted. No saved colonies left.';
+        message = t(liveConfig, 'menu.messages.deleted_last');
         return;
       }
       selected = Math.min(selected, slots.length - 1);
-      message = `${slot.scenario} deleted.`;
+      message = t(liveConfig, 'menu.messages.deleted', { name: savedScenarioName(liveConfig, slot.scenario) });
     };
     const changeOption = (item, direction) => {
       const { option } = item;
@@ -336,8 +383,14 @@ function showStartMenu(config, settings, options = {}) {
       const next = option.choices[(Math.max(0, index) + direction + option.choices.length) % option.choices.length];
       preferences[option.id] = next.value;
       try { writePreferences(preferencesPath, preferences); }
-      catch (error) { message = `Could not save options: ${error.message}`; }
+      catch (error) { message = t(liveConfig, 'menu.messages.options_failed', { error: error.message }); }
+      const language = languageOf(liveConfig);
       liveConfig = applyPreferences(structuredClone(liveConfig), { [option.id]: next.value }, menuOptions);
+      // A new language redraws the scenario cards in it; every world keeps its seed.
+      if (languageOf(liveConfig) !== language) {
+        const seeds = new Map(scenarioItems.map((entry) => [entry.scenarioId, entry.seed]));
+        scenarioItems = buildScenarioItems(liveConfig, (id) => seeds.get(id) ?? drawSeed());
+      }
       syncAnimation();
     };
     const activate = () => {
@@ -349,7 +402,7 @@ function showStartMenu(config, settings, options = {}) {
       if (screen === 'options') { changeOption(item, 1); return; }
       if (item.action === 'quit') { finish(null); return; }
       if (item.action === 'continue') { openSlot(latest); return; }
-      if (item.action === 'load' && !slots.length) { message = 'No saved colonies yet. Found a new hold first.'; return; }
+      if (item.action === 'load' && !slots.length) { message = t(liveConfig, 'menu.messages.no_saves'); return; }
       screen = item.action;
       selected = screen === 'new' ? Math.max(0, scenarioItems.findIndex((entry) => entry.scenarioId === 'free')) : 0;
     };

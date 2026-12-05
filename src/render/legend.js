@@ -1,6 +1,7 @@
 "use strict";
 
 const { padRight } = require("../utils");
+const { maybeT, slugKey } = require("../i18n");
 const { getColorConfig, colorizeLegend, applyColor } = require("./colors");
 const { wrapLine, fitLine } = require("./format");
 
@@ -52,7 +53,9 @@ function buildLegendSections(config, options = {}) {
     typeof terrainSymbols === "object";
 
   const formatEntry = (symbol, label, key) => {
-    const text = `${symbol} ${toPascalCase(label)}`;
+    // A translated label (legend.entries.<label>) is shown as written; English keeps its PascalCase form.
+    const translated = maybeT(config, `legend.entries.${slugKey(label)}`);
+    const text = `${symbol} ${translated !== undefined ? translated : toPascalCase(label)}`;
     if (detailed) {
       return { text, colorKey: key || null };
     }
