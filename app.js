@@ -19,8 +19,9 @@ const { renderFrame } = require('./src/render');
 const { moveLegendPage } = require('./src/render/legend_panel');
 const {
   getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
-  setLensTheme, lensTargetOfEvent, dwarvesAt, lensCellAllowed, nearestAllowedCell,
+  toggleLensDetail, setLensTheme, lensTargetOfEvent, dwarvesAt, lensCellAllowed, nearestAllowedCell,
 } = require('./src/render/lens');
+const { startItem, cycleDetailItem, detailDwarfId } = require('./src/render/lens_detail');
 const { viewDepth } = require('./src/render/lens_panel');
 const { eventLogEntryAt } = require('./src/render/event_log_panel');
 const { listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('./src/render/guild_panel');
@@ -245,6 +246,10 @@ function closeOverlays(state) {
 // Esc: close an overlay, otherwise ask once, then save (when allowed) and go back to the start menu.
 function handleMenuEscape() {
   if (closeOverlays(state)) return;
+  if (lens.open && lens.detail) {
+    toggleLensDetail(lens);
+    return;
+  }
   if (lens.open) {
     closeLensMode();
     return;
@@ -1421,10 +1426,11 @@ function toggleLensMode() {
   closeLensMode();
 }
 
-// Enter on the lens: the dwarf sheet of the dwarf followed or standing under the cursor.
+// Enter on the lens: the dwarf sheet of the dwarf shown in the detail view, else the one followed or standing
+// under the cursor.
 function openLensSheet() {
   const here = viewDepth(state) === 0 ? dwarvesAt(state, lens.x, lens.y)[0] : null;
-  const id = lens.followId || (here && here.id);
+  const id = (lens.detail && detailDwarfId(lens, state)) || lens.followId || (here && here.id);
   if (!id) return false;
   openInspect(state);
   const index = state.ui.inspect.ids.indexOf(id);
@@ -1455,7 +1461,13 @@ function handleLensKey(text, i) {
   if (!lens.open || overlayOpen(state)) return 0;
   const char = text[i];
   const settings = getLensSettings(config);
-  if (char === '\t') { cycleLensTarget(lens, state, runtime, 1); return 1; }
+  // In the detail view Tab walks through the tile's elements; otherwise it jumps to the next point of interest.
+  if (char === '\t') {
+    if (lens.detail) cycleDetailItem(lens, state, 1);
+    else cycleLensTarget(lens, state, runtime, 1);
+    return 1;
+  }
+  if (char === 'd' || char === 'D') { toggleLensDetail(lens, startItem(lens)); return 1; }
   if (char === '\r' || char === '\n') { openLensSheet(); return 1; }
   if (char === 'f' || char === 'F') { toggleLensFollow(lens, state); return 1; }
   if (char === '0') { lens.theme = null; return 1; }
@@ -1470,7 +1482,11 @@ function handleLensKey(text, i) {
   for (const seq of LENS_HOME) {
     if (text.startsWith(seq, i)) { lensGoHome(lens, state, runtime); return seq.length; }
   }
-  if (text.startsWith('\u001b[Z', i)) { cycleLensTarget(lens, state, runtime, -1); return 3; }
+  if (text.startsWith('\u001b[Z', i)) {
+    if (lens.detail) cycleDetailItem(lens, state, -1);
+    else cycleLensTarget(lens, state, runtime, -1);
+    return 3;
+  }
   return 0;
 }
 

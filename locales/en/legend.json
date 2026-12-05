@@ -19,7 +19,7 @@
     "report": "Colony report",
     "legend": "Legend and keys",
     "inspect": "Dwarf info (← → browse)",
-    "lens": "Lens: look at any tile (Tab next, f follow, 1-6 tints)",
+    "lens": "Lens: look at any tile (d details, Tab next, f follow, 1-6 tints)",
     "events": "Event log (f filter)",
     "league": "Warrior league",
     "guild": "Explorers' Guild (arrows: cards, Enter: profile)",

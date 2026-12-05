@@ -639,6 +639,7 @@
       "panel_min_width": 34,
       "panel_width_share": 0.3,
       "panel_max_rows": 18,
+      "detail_width": 58,
       "margin": 1,
       "dwarves_listed": 4,
       "reasons_listed": 2,

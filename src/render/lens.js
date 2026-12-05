@@ -25,6 +25,7 @@ function getLensSettings(config) {
     panelMinWidth: int(raw.panel_min_width, 34, 24, 80),
     panelWidthShare: Number.isFinite(Number(raw.panel_width_share)) ? Math.max(0.1, Math.min(1, Number(raw.panel_width_share))) : 0.3,
     panelMaxRows: int(raw.panel_max_rows, 18, 6, 60),
+    detailWidth: int(raw.detail_width, 58, 30, 100),
     margin: int(raw.margin, 1, 0, 4),
     dwarvesListed: int(raw.dwarves_listed, 4, 1, 12),
     reasonsListed: int(raw.reasons_listed, 2, 1, 6),
@@ -37,7 +38,7 @@ function getLensSettings(config) {
 
 // A closed lens.
 function createLens() {
-  return { open: false, x: 0, y: 0, followId: null, theme: null, pausedByLens: false, poi: null };
+  return { open: false, x: 0, y: 0, followId: null, theme: null, pausedByLens: false, poi: null, detail: false, itemKey: null };
 }
 
 // The map size the lens moves over (the grid of the runtime).
@@ -84,14 +85,14 @@ function nearestAllowedCell(runtime, x, y) {
 // Open the lens at the village centre (or where it last stood, if that cell is still allowed).
 function openLens(lens, state, runtime) {
   const start = lens.x || lens.y ? nearestAllowedCell(runtime, lens.x, lens.y) : lensHomeCell(state, runtime);
-  Object.assign(lens, { open: true, x: start.x, y: start.y, followId: null, poi: null });
+  Object.assign(lens, { open: true, x: start.x, y: start.y, followId: null, poi: null, detail: false, itemKey: null });
   return lens;
 }
 
 // Close the lens (the tint goes with it); returns whether opening it had paused the game.
 function closeLens(lens) {
   const paused = lens.pausedByLens;
-  Object.assign(lens, { open: false, followId: null, theme: null, pausedByLens: false, poi: null });
+  Object.assign(lens, { open: false, followId: null, theme: null, pausedByLens: false, poi: null, detail: false, itemKey: null });
   return paused;
 }
 
@@ -113,6 +114,7 @@ function moveLens(lens, runtime, dx, dy, steps = 1) {
   const moved = x !== lens.x || y !== lens.y;
   lens.x = x;
   lens.y = y;
+  if (moved) lens.itemKey = null;
   return moved;
 }
 
@@ -126,7 +128,7 @@ function lensInside(runtime, x, y) {
 function lensGoHome(lens, state, runtime) {
   if (!lens.open) return false;
   const home = lensHomeCell(state, runtime);
-  Object.assign(lens, { x: home.x, y: home.y, followId: null, poi: null });
+  Object.assign(lens, { x: home.x, y: home.y, followId: null, poi: null, itemKey: null });
   return true;
 }
 
@@ -177,6 +179,7 @@ function cycleLensTarget(lens, state, runtime, dir = 1) {
   lens.x = points[anchor.index].x;
   lens.y = points[anchor.index].y;
   lens.followId = null;
+  lens.itemKey = null;
   return true;
 }
 
@@ -203,6 +206,15 @@ function syncLens(lens, state, runtime) {
   lens.x = dwarf.x;
   lens.y = dwarf.y;
   return lens;
+}
+
+// Open or close the detail view ([d]) on the element `key` ("dwarf:<id>", "structure:<id>"; null for the
+// first); returns whether it is open. The element is kept by identity, so a followed dwarf stays in view.
+function toggleLensDetail(lens, key = null) {
+  if (!lens.open) return false;
+  lens.detail = !lens.detail;
+  lens.itemKey = lens.detail ? key : null;
+  return lens.detail;
 }
 
 // Pick the thematic tint by its key ("1".."6"); the same key again, or "0", clears it.
@@ -234,5 +246,5 @@ function lensTargetOfEvent(entry, state, runtime) {
 
 module.exports = {
   getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
-  setLensTheme, lensTargetOfEvent, dwarvesAt, pointsOfInterest, lensCellAllowed, nearestAllowedCell, lensHomeCell,
+  toggleLensDetail, setLensTheme, lensTargetOfEvent, dwarvesAt, pointsOfInterest, lensCellAllowed, nearestAllowedCell, lensHomeCell,
 };

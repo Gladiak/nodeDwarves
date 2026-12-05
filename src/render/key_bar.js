@@ -64,7 +64,13 @@ function lensKeys(state, lens, paused) {
   const dwarfHere = (state && Array.isArray(state.dwarves) ? state.dwarves : [])
     .some((dwarf) => dwarf && !dwarf.guildPartyId && dwarf.x === lens.x && dwarf.y === lens.y);
   // Most useful first: the bar drops keys from the end on narrow terminals, and closing must stay in view.
-  const keys = [['←↑↓→', 'move'], ['x', 'close'], ['Tab', 'next_spot']];
+  if (lens.detail) {
+    const keys = [['←↑↓→', 'move'], ['d', 'summary'], ['Tab', 'next_item'], ['x', 'close']];
+    if (dwarfHere) keys.push(['Enter', 'sheet']);
+    keys.push(['Space', paused ? 'resume' : 'pause']);
+    return keys;
+  }
+  const keys = [['←↑↓→', 'move'], ['x', 'close'], ['d', 'details'], ['Tab', 'next_spot']];
   if (dwarfHere) keys.push(['Enter', 'sheet']);
   if (lens.followId) keys.push(['f', 'unfollow']);
   else if (dwarfHere) keys.push(['f', 'follow']);

@@ -191,6 +191,11 @@ itself off once seen; switch it back on in **Options**.
   map: 🌾 fertility and irrigation, 💧 distance from water, 🌲 forest, 🐑 pasture, ⚠️ danger, 🧭 a dwarf's way to work
   and home (`0` clears). It also works on the Underrealm floor in view, and `Enter` in the Event Log puts the lens on
   the event's place or dwarf.
+  📜 `d` opens the **details**: the panel grows to the map's height and shows one thing on the tile in full, with a
+  line on what it is for. A dwarf's age, clan, health, mood, partner, home, work and best skills; a house's residents;
+  a granary's provisions against capacity; a hospital's patients; how many dwarves the latrines serve; a field's crop
+  and harvest; the merchant's trades; a village's founding year and houses. `Tab` / `Shift+Tab` walk through
+  everything on the tile, `d` goes back to the summary.
 - ⚔️ `w`: Warrior League modal
 - 🧭 `g`: Explorers' Guild board (when the guild is on): mission cards with a trip bar for every party on the road; the arrow keys move over the cards, `Enter` opens the mission's profile (emblem, lore, timeline, party roster, reward and the route on a map or down the Underrealm shaft), ↑/↓ scroll it, ←/→ flip to the next mission, `Esc` goes back
 - 📡 `h`: Colony Report (telemetry); ←/→ pages, ↑/↓ scroll

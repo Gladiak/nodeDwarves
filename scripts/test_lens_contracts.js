@@ -17,8 +17,9 @@ const { resolveKeyBarKeys } = require('../src/render/key_bar');
 const { availableLanguages, localeTable } = require('../src/i18n');
 const {
   getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
-  setLensTheme, lensTargetOfEvent, dwarvesAt, pointsOfInterest, lensCellAllowed, lensHomeCell,
+  setLensTheme, lensTargetOfEvent, dwarvesAt, pointsOfInterest, lensCellAllowed, lensHomeCell, toggleLensDetail,
 } = require('../src/render/lens');
+const { lensItems, itemKeyOf, startItem, cycleDetailItem, detailDwarfId } = require('../src/render/lens_detail');
 const { buildLensPanel } = require('../src/render/lens_panel');
 const { tintCell, cursorCell } = require('../src/render/lens_map');
 const { eventLogEntryAt } = require('../src/render/event_log_panel');
@@ -186,6 +187,80 @@ function checkPanel(session, label) {
   assert.equal(panel.side, 'left', `${label}: the panel stays over the cursor`);
 }
 
+// The detail view: d toggles it on the followed dwarf or the first element, Tab walks the tile's elements by
+// identity, Enter finds the dwarf shown; the full-height panel stays inside the map, off the cursor and the
+// dashboard, with rows within width and no raw key or placeholder, for every element of many tiles in every language.
+function checkDetail(session, label) {
+  const { runtime, state, config } = session;
+  const lens = openLens(createLens(), state, runtime);
+  assert.equal(lens.detail, false, `${label}: the lens opens in the detail view`);
+  assert.equal(startItem(lens), null, `${label}: a start element without a followed dwarf`);
+  toggleLensDetail(lens, startItem(lens));
+  assert.equal(lens.detail, true, `${label}: d does not open the detail view`);
+  toggleLensDetail(lens);
+  assert.equal(lens.detail, false, `${label}: d again does not close the detail view`);
+  const cells = [{ x: lens.x, y: lens.y }];
+  for (let index = 0; index < 30; index += 1) {
+    cycleLensTarget(lens, state, runtime, 1);
+    cells.push({ x: lens.x, y: lens.y });
+  }
+  // A tile with several elements: Tab and Shift+Tab walk them by identity and come round.
+  const busy = cells.find((cell) => lensItems(state, cell.x, cell.y).length > 2) || cells[0];
+  Object.assign(lens, busy, { detail: true, itemKey: null });
+  const items = lensItems(state, busy.x, busy.y);
+  assert.equal(items[items.length - 1].kind, 'tile', `${label}: the tile is not the last element`);
+  const seen = [];
+  for (let index = 0; index < items.length; index += 1) {
+    pure(state, `${label} Tab`, () => cycleDetailItem(lens, state, 1));
+    seen.push(lens.itemKey);
+  }
+  assert.deepEqual([...seen.slice(-1), ...seen.slice(0, -1)], items.map(itemKeyOf), `${label}: Tab does not walk every element in order`);
+  cycleDetailItem(lens, state, -1);
+  assert.equal(lens.itemKey, seen[seen.length - 2], `${label}: Shift+Tab does not step back`);
+  const dwarfItem = items.find((item) => item.kind === 'dwarf');
+  if (dwarfItem) {
+    lens.itemKey = itemKeyOf(dwarfItem);
+    assert.equal(detailDwarfId(lens, state), dwarfItem.id, `${label}: Enter does not find the dwarf shown`);
+    // A followed dwarf opens the detail view on itself.
+    assert.equal(startItem({ followId: dwarfItem.id }), `dwarf:${dwarfItem.id}`, `${label}: d does not start on the followed dwarf`);
+  }
+  lens.itemKey = 'tile:tile';
+  assert.equal(detailDwarfId(lens, state), null, `${label}: Enter finds a dwarf on the tile card`);
+  if (!moveLens(lens, runtime, 1, 0)) moveLens(lens, runtime, -1, 0);
+  assert.equal(lens.itemKey, null, `${label}: moving keeps the previous tile's element`);
+  for (const language of availableLanguages()) {
+    const localized = { ...config, display: { ...config.display, language } };
+    for (const cell of cells) {
+      Object.assign(lens, cell, { poi: null, detail: true, itemKey: null });
+      for (const item of lensItems(state, cell.x, cell.y)) {
+        lens.itemKey = itemKeyOf(item);
+        const panel = pure(state, `${label} ${language} detail`, () => buildLensPanel(state, localized, runtime, lens));
+        const where = `${label} ${language} ${lens.itemKey} at ${cell.x},${cell.y}`;
+        assert(panel && panel.detail, `${where}: no detail panel`);
+        assert(panel.x >= 0 && panel.x + panel.width <= runtime.gridWidth, `${where}: panel outside the map`);
+        assert(panel.y >= 0 && panel.y + panel.height <= runtime.gridHeight, `${where}: panel outside the map`);
+        const inset = runtime.mapInset;
+        if (inset) {
+          const overlaps = panel.x < inset.x + inset.width && panel.x + panel.width > inset.x && panel.y < inset.y + inset.height && panel.y + panel.height > inset.y;
+          assert(!overlaps, `${where}: the detail panel covers the dashboard`);
+        }
+        const coversCursor = lens.x >= panel.x && lens.x < panel.x + panel.width && lens.y >= panel.y && lens.y < panel.y + panel.height;
+        assert(!coversCursor, `${where}: the detail panel hides the cursor`);
+        assert(panel.lines.length > 0, `${where}: an empty detail panel`);
+        assert(panel.title.length + 4 <= panel.width, `${where}: title wider than the panel: "${panel.title}"`);
+        assert(!RAW_KEY.test(panel.title) && !/\{[a-z_]+\}/.test(panel.title), `${where}: raw title "${panel.title}"`);
+        for (const line of panel.lines) {
+          assert(line.text.length <= panel.width - 4, `${where}: row wider than the panel: "${line.text}"`);
+          assert(!RAW_KEY.test(line.text), `${where}: raw key in "${line.text}"`);
+          assert(!/\{[a-z_]+\}/.test(line.text), `${where}: unfilled placeholder in "${line.text}"`);
+        }
+      }
+    }
+  }
+  closeLens(lens);
+  assert.equal(lens.detail, false, `${label}: closing keeps the detail view`);
+}
+
 // Every terrain on the surface and below, and every building of the played games, has a name in every language.
 function checkNames(sessions) {
   const en = localeTable('en');
@@ -204,6 +279,7 @@ function checkNames(sessions) {
     const table = localeTable(language);
     for (const type of terrains) assert(table[`lens.terrain.${type}`] || (language !== 'en' && en[`lens.terrain.${type}`]), `${language}: terrain ${type} has no name`);
     for (const type of structures) assert(table[`lens.structures.${type}`], `${language}: building ${type} has no name`);
+    for (const type of structures) assert(table[`lens.about.${type}`], `${language}: building ${type} has no description`);
   }
 }
 
@@ -275,7 +351,7 @@ function checkKeyBar(session) {
   const dwarf = state.dwarves.find((entry) => !entry.guildPartyId && lensCellAllowed(runtime, entry.x, entry.y));
   Object.assign(lens, { x: dwarf.x, y: dwarf.y });
   const keys = resolveKeyBarKeys(state, { config, lens, timeControls: { paused: true } }).map(([key]) => key);
-  assert.deepEqual(keys.slice(0, 3), ['←↑↓→', 'x', 'Tab'], 'move, close and next spot are not the first lens keys');
+  assert.deepEqual(keys.slice(0, 4), ['←↑↓→', 'x', 'd', 'Tab'], 'move, close, details and next spot are not the first lens keys');
   assert(keys.includes('Enter') && keys.includes('f'), 'the dwarf sheet and following are missing on a dwarf');
   Object.assign(lens, { x: 0, y: runtime.gridHeight - 1 });
   if (!dwarvesAt(state, lens.x, lens.y).length) {
@@ -286,6 +362,12 @@ function checkKeyBar(session) {
   const logKeys = resolveKeyBarKeys(state, { config, lens }).map(([key]) => key);
   assert(logKeys.includes('Enter'), 'the Event Log does not offer Enter to show an event on the map');
   state.ui.eventLog.open = false;
+  assert(keys.includes('d'), 'the lens key bar does not offer the detail view');
+  lens.detail = true;
+  const detailKeys = resolveKeyBarKeys(state, { config, lens, timeControls: { paused: true } }).map(([key]) => key);
+  assert.deepEqual(detailKeys.slice(0, 3), ['←↑↓→', 'd', 'Tab'], 'move, summary and next element are not the first detail keys');
+  assert(detailKeys.includes('x'), 'the detail view does not offer closing the lens');
+  lens.detail = false;
 }
 
 // The lens pause: setManualPause sets the pause to a value, whatever the state before.
@@ -301,7 +383,7 @@ function checkPause() {
 // The lens keys and labels exist in every language.
 function checkLocales() {
   const en = localeTable('en');
-  for (const key of ['hud.keys.lens', 'hud.keys.move', 'hud.keys.next_spot', 'hud.keys.sheet', 'hud.keys.follow', 'hud.keys.unfollow', 'hud.keys.tints', 'hud.keys.show_on_map', 'legend.game_keys.lens']) {
+  for (const key of ['hud.keys.details', 'hud.keys.summary', 'hud.keys.next_item', 'lens.title_detail', 'lens.title_detail_short', 'hud.keys.lens', 'hud.keys.move', 'hud.keys.next_spot', 'hud.keys.sheet', 'hud.keys.follow', 'hud.keys.unfollow', 'hud.keys.tints', 'hud.keys.show_on_map', 'legend.game_keys.lens']) {
     assert(en[key], `English has no ${key}`);
   }
   for (const theme of getLensSettings(loadConfig()).themes) assert(en[`lens.themes.${theme.id}.legend`], `tint ${theme.id} has no legend`);
@@ -313,19 +395,22 @@ function main() {
   checkMovement(big);
   checkPointsOfInterest(big);
   checkPanel(big, '180x56');
+  checkDetail(big, '180x56');
   checkTints(big);
   checkEvents(big);
   checkKeyBar(big);
   const mid = playedSession(120, 40, 1200, 777);
   checkPanel(mid, '120x40');
+  checkDetail(mid, '120x40');
   checkFollow(mid);
   const small = playedSession(80, 24, 800, 31);
   checkMovement(small);
   checkPanel(small, '80x24');
+  checkDetail(small, '80x24');
   checkNames([big, mid, small]);
   checkPause();
   checkLocales();
-  console.log('[lens] cursor, jumps, follow, panel at 3 sizes x languages, names, tints, events, key bar and purity OK');
+  console.log('[lens] cursor, jumps, follow, panel and detail view at 3 sizes x languages, names, tints, events, key bar and purity OK');
 }
 
 main();
