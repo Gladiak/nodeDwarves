@@ -491,10 +491,16 @@ function summarize(episode) {
   for (let t = episode.sampleEvery; t <= episode.ticks; t += episode.sampleEvery) if (t > episode.ticks / 2) grid.push(t);
   const popAt = new Map(samples.map((s) => [s.tick, s.pop]));
   const meanPopSecondHalf = grid.length ? grid.reduce((sum, t) => sum + (popAt.get(t) || 0), 0) / grid.length : last.pop;
+  // Mean population over the whole planned horizon on the same grid (0 after an extinction): the dwarf-years
+  // the colony lived, the denominator of the avoidable-death rate (E156).
+  const fullGrid = [];
+  for (let t = episode.sampleEvery; t <= episode.ticks; t += episode.sampleEvery) fullGrid.push(t);
+  const meanPop = fullGrid.length ? fullGrid.reduce((sum, t) => sum + (popAt.get(t) || 0), 0) / fullGrid.length : last.pop;
   return {
     seed: episode.seed, scenario: episode.scenario, player: episode.player,
     start_pop: episode.startPop, final_pop: last.pop, min_pop: Math.min(...pops), peak_pop: Math.max(...pops),
     mean_pop_second_half: meanPopSecondHalf,
+    mean_pop: meanPop,
     drawdown: Math.max(...pops) > 0 ? 1 - last.pop / Math.max(...pops) : 0,
     extinction_tick: episode.extinctionTick, births: episode.births, deaths: episode.deaths,
     avoidable_deaths: avoidable,

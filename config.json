@@ -3072,10 +3072,10 @@
           "scenarios": ["standard", "standard", "standard", "compound_crisis", "underrealm_late_gauntlet", "full_sim"] }
       ],
       "gate": { "horizon": "20k", "minImprove": 0.005, "lcbZ": 1, "guardHorizon": "8k", "guardZ": 1,
-        "guards": ["extinctions", "avoidable"],
+        "guards": ["extinctions", "avoidableRate"],
         "confirm": { "enabled": true, "games": 48, "lcbZ": 1, "poolGuards": true },
         "longPath": { "enabled": false, "minImprove": 0.005, "lcbZ": 1.96 },
-        "councilFloor": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidable"] },
+        "councilFloor": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidableRate"] },
         "baseline": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidable"] } }
     }
   },

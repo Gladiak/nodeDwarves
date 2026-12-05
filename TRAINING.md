@@ -192,7 +192,7 @@ A candidate that does not make it is orange:
 [20:51] NOT PROMOTED cycle 1 continue in 56 min: the champion stays
     vs the champion at 20k: reward per tick +0.0189, second-half population +32.1, avoidable deaths +14.5 per game
     8k not played: the 20k test failed first
-    below the council floor at 20k on the fixed games (rpp, avoidable worse than the council)
+    below the council floor at 20k on the fixed games (rpp, avoidableRate worse than the council)
     3 of 4 cycles in a row without progress (the loop stops at 4)
 ```
 
@@ -211,7 +211,7 @@ The reasons are the gate's rules in words. The common ones:
 |---|---|---|
 | `no clear gain at 20k (..., needs +0.005)` | not better enough on the long game | normal; the next cycle tries again |
 | `lower bound ... not above zero` | better on average, but within the noise | normal; a close miss resets the patience counter |
-| `below the council floor` | better than the champion but worse than the hand-written council on some metric | the champion itself is weak there; focus cycles help |
+| `below the council floor` | better than the champion but worse than the hand-written council on some metric (reward, second-half population, extinctions, or avoidable deaths per 100 dwarf-years) | the champion itself is weak there; focus cycles help |
 | `not confirmed on fresh games` | it won on the fixed games by luck | normal; protects you from lucky streaks |
 | `more extinctions / avoidable deaths at 8k` | it plays the early game more dangerously | a real fault; repeated, it points at the reward |
 | `8k not played: the 20k test failed first` | the cheaper test order stopped early | informational |

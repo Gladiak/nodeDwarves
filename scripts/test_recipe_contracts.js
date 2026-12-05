@@ -211,6 +211,9 @@ function testAvoidableDeathDefinition() {
   const gate = gameOutcome({ seed: 1, scenario: 'standard', final_pop: 0, mean_pop_second_half: 0, extinction_tick: null, deaths, outcome_score: 0 }).avoidable;
   assert.equal(reward, 8, 'the reward must count hunt and disease deaths as avoidable');
   assert.equal(gate, reward, 'the scorecard counts avoidable deaths differently from the reward');
+  const lived = gameOutcome({ seed: 1, scenario: 'standard', final_pop: 50, mean_pop_second_half: 60, mean_pop: 40,
+    extinction_tick: null, deaths, outcome_score: 0 }, 25);
+  assert.deepEqual([lived.dwarfYears, lived.avoidable], [1000, 8], 'dwarf-years are the whole-game mean population times the years');
   const probeSource = fs.readFileSync(path.join(__dirname, '..', 'experiments', 'challenge_probe.js'), 'utf8');
   assert.ok(/AVOIDABLE_CAUSES\.reduce/.test(probeSource), 'the probe summary must use the reward\'s avoidable causes');
   passed.push('avoidable_definition');
@@ -497,7 +500,7 @@ function testEvaluationSettingsAndGate() {
   assert.deepEqual(settings.horizons.map((h) => [h.plan, h.ticks]), [['eval', 8000], ['mixed', 20000]]);
   assert.deepEqual([settings.gate.horizon, settings.gate.guardHorizon, settings.gate.lcbZ], ['20k', '8k', 1],
     'the gate judges the long game and guards the short one (E78)');
-  assert.deepEqual(settings.gate.guards, ['extinctions', 'avoidable'], 'the 8k guards protect lives, not early size (E77)');
+  assert.deepEqual(settings.gate.guards, ['extinctions', 'avoidableRate'], 'the 8k guards protect lives, not early size (E77), per dwarf (E156)');
   assert.equal(settings.staged, true, 'the gate horizon is played first');
   for (const bad of ['horizons.1.name="8k"', 'horizons.0.plan="other"', 'horizons.0.ticks=0', 'gate.horizon="5k"',
     'gate.lcbZ=-1', 'councilStepTicks=0', 'gate.guards=[]', 'gate.guards=["deaths"]', 'gate.guards=["pop","pop"]', 'staged="yes"', 'earlyStopZ="low"',
@@ -628,8 +631,21 @@ function testEvaluationSettingsAndGate() {
 
   // Council floor and baseline path (E78): non-inferiority at z SE on the listed metrics.
   assert.deepEqual([settings.gate.councilFloor, settings.gate.baseline], [
-    { enabled: true, z: 1, metrics: ['rpp', 'latePop', 'extinctions', 'avoidable'] },
+    { enabled: true, z: 1, metrics: ['rpp', 'latePop', 'extinctions', 'avoidableRate'] },
     { enabled: true, z: 1, metrics: ['rpp', 'latePop', 'extinctions', 'avoidable'] }]);
+  // The floor judges avoidable deaths per 100 dwarf-years (E156): a colony twice as large with more deaths in all but a
+  // lower rate passes, a smaller one with a higher rate fails; a game without dwarf-years never passes a rate rule.
+  const rateFloor = { ...gate, horizon: 'a', councilFloor: { enabled: true, z: 1, metrics: ['avoidableRate'] } };
+  const rateGames = (rows) => rows.map(([avoidable, dwarfYears], i) => ({ key: `${i}`, pop: 0, latePop: 0, extinct: false, rpp: 0, avoidable, dwarfYears }));
+  const council = rateGames([[17, 400], [16, 420], [18, 380], [17, 410]]);
+  const larger = rateGames([[23, 800], [22, 760], [24, 820], [21, 790]]);
+  const riskier = rateGames([[20, 400], [19, 420], [21, 380], [22, 410]]);
+  assert.equal(councilFloorDecision(rateFloor, { vsCouncil: comparison(larger, council) }).pass, true,
+    'a larger colony with a lower death rate failed the per-dwarf floor');
+  assert.equal(councilFloorDecision(rateFloor, { vsCouncil: comparison(riskier, council) }).pass, false,
+    'a colony with a higher death rate passed the per-dwarf floor');
+  assert.equal(councilFloorDecision(rateFloor, { vsCouncil: comparison(rateGames([[1, NaN]]).map(({ dwarfYears, ...g }) => g), rateGames([[1, 10]])) }).pass,
+    false, 'a game without dwarf-years passed a rate rule');
   const nw = notWorseTest({ rpp: p(-0.01, 0.02), latePop: p(-30, 20), extinctions: p(3 / 32, 3 / 32), avoidable: p(8, 5) },
     ['rpp', 'latePop', 'extinctions', 'avoidable'], 1, 'x');
   assert.deepEqual(Object.entries(nw.guards).map(([k, g]) => [k, g.ok]),

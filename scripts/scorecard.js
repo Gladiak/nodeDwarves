@@ -40,10 +40,21 @@ const registry = require('./ai_registry');
 const { AVOIDABLE_CAUSES: AVOIDABLE } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
 // Bump when the way games are set up or scored here changes (horizonOptions, gameOutcome): it is part
 // of every cache key, like the simulation sources and experiments/challenge_probe.js.
-const EVALUATION_VERSION = 3;
+const EVALUATION_VERSION = 4;
 // Repository-relative label for files inside the repository, absolute otherwise.
 // Guard metrics of the gate and their direction: +1 = higher is better, -1 = lower is better.
-const GUARD_DIRECTION = { rpp: 1, pop: 1, latePop: 1, extinctions: -1, avoidable: -1 };
+const GUARD_DIRECTION = { rpp: 1, pop: 1, latePop: 1, extinctions: -1, avoidable: -1, avoidableRate: -1 };
+// Avoidable deaths per 100 dwarf-years the colony lived (E156): a larger colony is judged by the risk each
+// dwarf runs, not by its larger head count of deaths. At least one dwarf-year, so a colony lost at once counts.
+// NaN for a game without dwarf-years (synthetic or older outcomes), so a rule listing the rate never passes on it.
+function avoidableRate(game) {
+  return Number.isFinite(game.dwarfYears) ? (100 * game.avoidable) / Math.max(1, game.dwarfYears) : NaN;
+}
+// Ticks in a game year (the seasons of the config).
+function yearTicks(config) {
+  const seasons = (config && config.seasons) || {};
+  return Math.max(1, Number(seasons.durationTicks || 200) * Math.max(1, Array.isArray(seasons.order) ? seasons.order.length : 4));
+}
 const label = (file) => (path.relative(ROOT, file).startsWith('..') ? file : path.relative(ROOT, file));
 
 function parseArgs(argv) {
@@ -268,10 +279,13 @@ function cacheKey(player, horizon, settings, configText) {
 }
 
 // Compact per-game outcome kept in the cache and the scorecard.
-function gameOutcome(summary) {
+// `years`: the planned horizon in game years; the dwarf-years lived are the whole-game mean population times it.
+function gameOutcome(summary, years = null) {
+  const dwarfYears = Number.isFinite(years) && Number.isFinite(summary.mean_pop) ? summary.mean_pop * years : null;
   return { key: `${summary.seed}:${summary.scenario}`, pop: summary.final_pop, latePop: summary.mean_pop_second_half,
     extinct: summary.extinction_tick !== null,
-    avoidable: AVOIDABLE.reduce((s, k) => s + Number((summary.deaths || {})[k] || 0), 0), rpp: summary.outcome_score };
+    avoidable: AVOIDABLE.reduce((s, k) => s + Number((summary.deaths || {})[k] || 0), 0), rpp: summary.outcome_score,
+    ...(dwarfYears !== null ? { dwarfYears } : {}) };
 }
 
 // Play one player on one horizon (or read it from the cache). Returns per-game outcomes in task order.
@@ -287,7 +301,7 @@ async function playHorizon(player, horizon, settings, context) {
   const episodes = await probe.runPool(tasks, options);
   const index = (e) => tasks.findIndex((t) => t.seed === e.seed && t.scenario === e.scenario);
   episodes.sort((a, b) => index(a) - index(b));
-  const games = episodes.map((e) => gameOutcome(e.summary));
+  const games = episodes.map((e) => gameOutcome(e.summary, horizon.ticks / yearTicks(context.config)));
   console.log(`[scorecard] ${horizon.name} ${player === 'default' ? 'council' : label(player.slice(7))}: `
     + `${games.length} games in ${Math.round((Date.now() - started) / 1000)}s`);
   fs.mkdirSync(context.cacheDir, { recursive: true });
@@ -329,7 +343,8 @@ const average = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
 function aggregate(games) {
   return { pop: average(games.map((g) => g.pop)), latePop: average(games.map((g) => g.latePop)), rpp: average(games.map((g) => g.rpp)),
-    avoidable: average(games.map((g) => g.avoidable)), extinctions: games.filter((g) => g.extinct).length, games: games.length };
+    avoidable: average(games.map((g) => g.avoidable)), avoidableRate: average(games.map(avoidableRate)),
+    extinctions: games.filter((g) => g.extinct).length, games: games.length };
 }
 
 // Paired candidate-minus-other deltas per game: final and second-half population, rpp, extinction (1/0),
@@ -338,7 +353,7 @@ function comparison(a, b) {
   const pair = (value) => paired(a.map(value), b.map(value));
   return { pop: pair((g) => g.pop), latePop: pair((g) => g.latePop), rpp: pair((g) => g.rpp),
     extinctions: pair((g) => (g.extinct ? 1 : 0)),
-    avoidable: pair((g) => g.avoidable) };
+    avoidable: pair((g) => g.avoidable), avoidableRate: pair(avoidableRate) };
 }
 
 // Gate decision on the scorecard of a candidate against the incumbent.
@@ -706,10 +721,11 @@ function formatTiers(entry) {
 function printScorecard(card) {
   for (const [name, h] of Object.entries(card.horizons)) {
     console.log(`${name} (${h.plan}, ${h.ticks} ticks, ${h.policy.games} games): council pop ${h.council.pop.toFixed(1)} `
-      + `ext ${h.council.extinctions} avoidable ${h.council.avoidable.toFixed(1)} | policy pop ${h.policy.pop.toFixed(1)} `
-      + `ext ${h.policy.extinctions} avoidable ${h.policy.avoidable.toFixed(1)}`);
+      + `ext ${h.council.extinctions} avoidable ${h.council.avoidable.toFixed(1)} (${h.council.avoidableRate.toFixed(2)} per 100 dwarf-years) `
+      + `| policy pop ${h.policy.pop.toFixed(1)} ext ${h.policy.extinctions} avoidable ${h.policy.avoidable.toFixed(1)} `
+      + `(${h.policy.avoidableRate.toFixed(2)} per 100 dwarf-years)`);
     const line = (c) => `pop ${formatPaired(c.pop)}, late pop ${formatPaired(c.latePop)}, rpp ${formatPaired(c.rpp)}, extinct ${formatPaired(c.extinctions)}, `
-      + `avoidable ${formatPaired(c.avoidable)}`;
+      + `avoidable ${formatPaired(c.avoidable)}, avoidable per 100 dwarf-years ${formatPaired(c.avoidableRate)}`;
     console.log(`  vs council: ${line(h.vsCouncil)}`);
     if (h.against) console.log(`  vs ${card.against}: ${line(h.vsAgainst)}`);
     if (h.breakdown) console.log(`  by tier vs ${card.against || 'council'} (rpp): ${formatTiers(h)}`);
