@@ -20,10 +20,10 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 // X1 specification v1 (STRATEGY.md), fixed with the user before any calibration number; v2 (2026-12-04, E149): no
-// upper population bound, the colony grows as far as its land allows, and machine cost is watched by an alarm instead.
+// upper population bound, the colony grows as far as its land allows, and machine cost is watched by an alarm instead;
+// v3 (2026-12-05, E159): an Age has no set length, the sooner it ends the better, so the median Age end is a merit
+// reported per tier (never a band) and only the share of Ages ended within 40,000 ticks stays a target.
 const SPEC = {
-  ageTicks: { min: 18000, max: 22000 },
-  hardAgeRatioMax: 1.5,
   ageWithinTicks: 40000,
   ageWithinShare: 6 / 8,
   avoidableRateMax: 1.0,
@@ -145,9 +145,6 @@ function judge(tiers) {
     const gap = bandGap(value, min, max);
     rows.push({ id, tier, label, value, min, max, gap, pass: gap === 0, ...extra });
   };
-  add('S1', 'standard', 'median first Age end (ticks)', std.ageTicks, SPEC.ageTicks.min, SPEC.ageTicks.max);
-  const ageRatio = Number.isFinite(std.ageTicks) && std.ageTicks > 0 ? hard.ageTicks / std.ageTicks : null;
-  add('S1', 'hard', 'median first Age end / standard median', ageRatio, null, SPEC.hardAgeRatioMax);
   for (const tier of ['standard', 'hard']) {
     for (const [scenario, entry] of Object.entries(tiers[tier].ageWithin)) {
       add('S1', tier, `${scenario}: share of Ages ended within ${SPEC.ageWithinTicks}`, entry.within / entry.games, SPEC.ageWithinShare, null);
@@ -190,8 +187,11 @@ function judgeRun(age, long = null) {
   // Alarms are reported, never counted in the targets or the gap.
   const alarms = ['standard', 'hard'].map((tier) => ({ tier, label: 'median first-Age dwarf-years (machine cost)',
     value: tiers[tier].dwarfYears, max: SPEC.costDwarfYearsAlarm, raised: tiers[tier].dwarfYears > SPEC.costDwarfYearsAlarm }));
+  // Merits are reported, never counted in the targets or the gap: lower is better.
+  const merits = ['standard', 'hard'].map((tier) => ({ tier, label: 'median first Age end (ticks, earlier is better)',
+    value: tiers[tier].ageTicks }));
   const gaps = rows.map((r) => r.gap).filter((g) => g !== null);
-  return { spec: SPEC, tiers, rows, alarms, passed: rows.filter((r) => r.pass).length, targets: rows.length,
+  return { spec: SPEC, tiers, rows, alarms, merits, passed: rows.filter((r) => r.pass).length, targets: rows.length,
     totalGap: gaps.reduce((a, g) => a + g, 0) };
 }
 
@@ -206,6 +206,9 @@ function main() {
     process.stdout.write(`${row.pass ? 'PASS' : 'MISS'} ${row.id} ${row.tier.padEnd(8)} ${row.label.padEnd(58)} ${fmt(row.value).padStart(8)}  [${band}]${row.pass ? '' : `  gap ${fmt(row.gap)}`}\n`);
   }
   process.stdout.write(`targets met ${report.passed}/${report.targets}, total gap ${fmt(report.totalGap)}\n`);
+  for (const merit of report.merits) {
+    process.stdout.write(`merit ${merit.tier.padEnd(8)} ${merit.label.padEnd(58)} ${fmt(merit.value).padStart(8)}\n`);
+  }
   for (const alarm of report.alarms) {
     process.stdout.write(`${alarm.raised ? 'ALARM' : 'ok   '} ${alarm.tier.padEnd(8)} ${alarm.label.padEnd(58)} ${fmt(alarm.value).padStart(8)}  [..${fmt(alarm.max)}]\n`);
   }

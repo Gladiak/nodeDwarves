@@ -32,16 +32,17 @@ Contents:
 
 ## 1. Goal and game specification
 
-Goal (user): a solid colony base, then a solid endgame; one Age lasts about 25 game years (about 20,000
-ticks, 800 ticks a year).
+Goal (user): a solid colony base, then a solid endgame. An Age has no set length (user, 2026-12-05): a colony
+that ends its Age sooner plays better than one that takes longer, so an earlier Age end is a merit, never a miss
+(800 ticks a year).
 
-Specification v2 (agreed with the user on 2026-12-03, population bound lifted on 2026-12-04), judged per tier by
+Specification v3 (agreed with the user on 2026-12-03, population bound lifted on 2026-12-04, Age length band and hard Age ratio dropped on 2026-12-05), judged per tier by
 `experiments/spec_probe.js` (standard = the standard game; hard = `compound_crisis`,
 `underrealm_late_gauntlet`, `full_sim`):
 
 | Target | Rule |
 |---|---|
-| S1 Age length | standard median first Age end 18,000-22,000 ticks; hard median at most 1.5 x standard; an Age ends within 40,000 ticks in at least 6 of 8 games of each scenario |
+| S1 Age end | an Age ends within 40,000 ticks in at least 6 of 8 games of each scenario; the median first Age end of each tier is reported as a merit (earlier is better), never a target band |
 | S2 Survival | avoidable deaths at most 1.0 per 100 dwarf-years; hard rate at most 2 x standard; no extinction in standard, at most 1 of 24 in hard; the founders of a new Age never die out |
 | S3 Population | first-Age population (from tick 10,000) at least 300, no upper bound; no 20% drop; year-to-year variation at most 0.1 |
 | S4 Labour | idle share of able adults 15-35%; hungry or thirsty at most 1% |
@@ -61,12 +62,12 @@ life counts: an avoidable death must cost more than a new life can earn (E73).
 
 **Game.** Reference runs: E151 (`experiments/runs/2026-12-04_discovery/fwide_{setd,fresh}_age.json`,
 git-ignored; council play, 48 games each, played to 40,000 ticks and stopped at the first Age end; set D seeds
-from 2,800,001, fresh set from 2,900,001). Set D meets 17 of 20 targets (total gap 1.148), the fresh set 16 of
-20 (1.210):
+from 2,800,001, fresh set from 2,900,001). Under specification v3 set D meets 15 of 18 targets (total gap 1.148), the fresh
+set 15 of 18 (1.168):
 
 | Target | Set D standard | Set D hard | Fresh standard | Fresh hard | Band |
 |---|---:|---:|---:|---:|---|
-| Median first Age end | 18,442 | 0.97 x | **17,251** | 1.12 x | 18,000-22,000; hard at most 1.5 x |
+| Median first Age end | 18,442 | 17,825 | 17,251 | 19,295 | merit: earlier is better (1,800 sooner since E160) |
 | Ages ended within 40,000 | 24/24 | 24/24 | 24/24 | 23/24 | at least 6 of 8 per scenario |
 | Avoidable deaths per 100 dwarf-years | 0.133 | 1.52 x | 0.143 | 1.61 x | at most 1.0; hard at most 2 x |
 | First-Age population | 711 | 620 | 652 | 581 | at least 300 |
@@ -138,7 +139,8 @@ Rules are fixed before any number, written here before the run, and a change is 
   as in the E151 `full.sh`.
 - Adoption rules for game changes (complete set, each tier):
   - the avoidable rate does not rise beyond one SE; deep-raid and surface-raid deaths do not rise beyond one SE;
-  - Ages ended within 40,000 ticks are not fewer, and the standard median Age end stays within 18,000-22,000;
+  - Ages ended within 40,000 ticks are not fewer; an earlier median Age end counts in a change's favour, a later
+    one against it, never as a band;
   - no extinction in standard, at most 1 in 24 in hard, no famine and no game with a new 20% drop;
   - artifacts are not lower;
   - idle, population and the total spec gap are reported for every run, never as the reason to adopt;
@@ -184,22 +186,32 @@ prudent early family lever; plain continued training largely fixes it, longer ep
 
 Each step is a separate measured change, with its rules written here before the run.
 
-1. Idle (S4): find why hard colonies with raised houses run longer Ages into famine and raids (E152; builders
-   held by upgrades in a crisis?), then retry upgrade-first houses with apartment households.
-2. Levy release of upgrade jobs and an earlier or graded levy, checked on `compound_crisis` 2800028 and the E152
-   famine games (2800027, 2900041); any change that adds long work must be released by the levy.
+1. Idle (S4): retry upgrade-first houses with apartment households together with the carrier-position anchor
+   (`resources.gatherAnchor` "position", E158). Reduced test (rules fixed before the run): every fourth game of
+   set D and of the fresh set (the E152 reduced seeds) plus 2800027, 2800028 and 2900041, two arms (anchor alone;
+   anchor with the houses), paired against the E151 fwide rows. Promising when, in each arm: no starvation death
+   and no new 20% drop in any game; the avoidable rate (all games, each tier) not up beyond one SE; deep-raid and
+   surface-raid deaths not up with z >= 2; Ages ended within 40,000 not fewer. Idle, population and Age ends are
+   reported. Promising arms go to the complete set. Done (E158): both arms pass; with efficient trips the houses no
+   longer cut idle. The user chose the anchor alone for the complete set: not adopted (E159).
+2. An earlier or graded levy, checked on `compound_crisis` 2800028; any change that adds long work must be released
+   by the levy. (Releasing upgrade jobs is not needed for the houses: in the E152 famines no upgrade or build site
+   was open during the crisis, E158.)
 3. Winter fuel (idle, safety-neutral): household wood burnt in winter, an autumn reserve of its own, released by
    the levy after food and water; no fuel costs health through the cold path, never a direct death. Goods that
    wear out (clothing, leather, tools) only if idle is still above the band.
 4. Deep raids: a strength-scaled ward spending rule or rune carvers (charges carved as work), then guild stage 4
    (clear a floor, terror marks).
 5. Surface raids in the hard tier: which scenarios and raid sizes kill; guard drills.
-6. Year-to-year variation (S3, standard 0.104-0.113) and the fresh standard Age median (17,251, below 18,000).
+6. Year-to-year variation (S3, standard 0.104-0.113).
 7. A readable map (map density): levels for the utilities that grow with the colony (deeper wells, larger
    latrines and granaries), a footprint budget per village, fields drawn as worked land.
 8. Lower output per worker (the four safe E117 sizing keys, about -0.1 idle at 2.5 steps) for what is left.
 9. Training: further `npm run ai:train` cycles on the current game; learned decisions for the levers the council
    still fills.
+10. Age pace in training (2026-12-05): an Age ended sooner is a merit, but the reward and the gate's `rpp` may
+    still pay a policy to delay the Age end (a new Age starts from a small founding colony); check with the reward
+    screen whether faster Ages score lower, and if so give the Age end its own credit.
 
 ## 6. Tuning surface
 
@@ -215,6 +227,8 @@ Each step is a separate measured change, with its rules written here before the 
 | Wards | `underrealm.shrines.ward` | charge every 16 ticks, 1.2 per shrine + 0.3 per guard, store 8 per floor, 2 spent per raid (max 4), strength -0.08 and losses -0.12 per charge, 3 stone + 1 mana crystal per charge |
 | Water works | `waterWorks.siteRadius`, `maxSiteRadius` | wells within 10 of a village, out to 25 once none is left (E151) |
 | Granaries | `preservation.plan` | sites within 10 of the village, out to 25 (`maxSiteRadius`, E144); 150 provisions each |
+| Age end | `endgame.minTicksAfterArtifacts` | 0 since E160 (was a fixed 1,800-tick wait after the last artifact) |
+| Gathering anchor | `resources.gatherAnchor` | `home` (nearest source from the carrier's home); `position` measured in E158 |
 | Housing | `population.housing.buildTargetRatio`, `structures.house.upgradeFirstAt`, `health.outbreak.householdBeds` | 1.7 beds per dwarf; upgrade-first houses off (0; 8 measured, E152); apartment households off (0; 6 measured, E152) |
 | Ecology | `ecology.*` | one wood trip 1.15 wood for 0.05 forest density; regrowth 0.04 per season |
 | Explorers' Guild | `guild.*` | on (E142); dispatch from 150 able adults on half the rank cap; surface boons x0.6/0.6/0.7 for 400 ticks; seals x0.5 (max 3, one worn per 1,200 ticks), charts x0.6 for 800 ticks |
@@ -229,6 +243,9 @@ The reward, recipe, evaluation and training-loop knobs are described in `TRAININ
 
 | Id | Date | Finding | Data | Decision |
 |---|---|---|---|---|
+| E158 | 2026-12-05 | Why hard colonies with raised houses starved (E152). Traces of 2800027 and 2900041, base (E151) against upgrade-first houses with apartment households: both famines fall inside the first Age (ticks 19,000-23,400 and 26,700), and the long Age follows the collapse; no upgrade job or build site was open during either crisis, so builders were not held by upgrades. Water was the cause: with the houses a water carrier brought about half as much (0.010-0.022 a tick against 0.033-0.045), so 350-465 of about 540 dwarves carried water with stores at zero, while the base fed 800-970 with 300-400 carriers. A carrier picks the nearest source to its home (`createGatherJob`); with 60-88 dwarves in one raised house the wells by the house (2.4 cells away) fill with claims, and carriers walk 29-31 cells a trip to wells (base 11) and up to 45 to river tiles, while the wells stay nearly full (23 of 32 on average). The E152 idle gain is largely this walking (population at ticks 10,000-20,000 -23 to -44 a tier). Candidate `resources.gatherAnchor` "position" (nearest source from where the carrier stands; default "home", fingerprint IDENTICAL). Traces: 2800027 with the houses no famine, 1,092 dwarves at year 29 (base 960); 2900041 no famine, Age ended about year 24 (base 30). Reduced test (27 games: the E152 reduced seeds plus 2800027, 2800028, 2900041, against the fwide rows): anchor alone, set D / fresh: no starvation, extinction or 20% drop, Ages ended 14 -> 14 and 12 -> 13, avoidable rate -0.029 (SE 0.024) and -0.050 (SE 0.052), deep raids -0.6 and -3.8, surface raids +2.0 (SE 2.0) and 0.0, population +13 and +70 (within one SE), idle +0.056 (z +5.0) and +0.075 (z +3.0); standard median Age end 18,169 -> 16,431 and 17,115 -> 18,083. Anchor with the houses: no starvation, extinction or drop, Ages ended 14 -> 14 and 12 -> 13, rate +0.000 (SE 0.026) and -0.051 (SE 0.050), avoidable +1.8 and -5.5 (z -1.75), surface raids +4.9 (z +1.81; hard +8.3, z +1.83) and -1.8, population +60 and +65, idle +0.012 (SE 0.013) and +0.049 (SE 0.029); standard median Age end 16,890 and 16,053. | `experiments/runs/2026-12-05_house_idle/`: `house_trace.js`, `water.js`, `cmp.js` (`{base,apt,pos,aptpos}_<seed>.json`), `trip_trace.js`, `trips.js` (`trip_{base,apt}_<seed>.json`), `reduced.sh`, `{pos,aptpos}_{setd,fresh}_age.json`, `compare_{pos,aptpos}_{setd,fresh}.txt`; controls `experiments/runs/2026-12-04_discovery/fwide_{setd,fresh}_age.json`; contract `gather anchor` in `scripts/test_core_simulation_contracts.js`. | Both arms pass the reduced rules (no famine in the crisis games, no rate rise). With efficient trips the houses no longer cut idle, and both arms shorten the standard Age below 18,000 on set D, which the complete set's S1 rule would fail. `gatherAnchor` stays "home" until the user decides on the complete set. |
+| E159 | 2026-12-05 | Complete set of the carrier-position anchor alone (`resources.gatherAnchor` "position") against the E151 fwide rows, 96 games from a frozen copy, judged by specification v3. Set D / fresh: no starvation, extinction or 20% drop; Ages ended 48 -> 48 and 47 -> 48; avoidable rate -0.013 (SE 0.012) and -0.022 (SE 0.022), lower in every tier; deep raids -0.25 (SE 0.93) and -1.15 (SE 1.07); surface raids +0.83 (SE 0.78, z +1.07; hard +1.6, SE 1.5) and +0.08 (SE 0.52; standard +0.38, SE 0.24, z +1.57); population +7 and +32 (within one SE); idle +0.040 (z +7.8) and +0.054 (z +7.2); Age end, paired, +23 ticks (SE 561) and +581 (SE 773), standard -665 (SE 648) and +478 (SE 475): no change beyond one SE either way. Spec judge: set D 16/18 (variation now passes), total gap 1.148 -> 1.365; fresh 15/18, gap 1.168 -> 1.469 (idle). | `experiments/runs/2026-12-05_house_idle/full_pos.sh`, `fpos_{setd,fresh}_age.json`, `fpos_*_spec.{txt,json}`, `compare_fpos_{setd,fresh}.txt`; controls `experiments/runs/2026-12-04_discovery/fwide_{setd,fresh}_age.json`. | Not adopted under the standing rule: surface-raid deaths rise beyond one SE on set D and in the fresh standard tier (small, z 1.1-1.6), and idle rises by 4-5 points. The anchor stays "home"; it remains the piece that removes the E152 famines if the houses are retried. |
+| E160 | 2026-12-05 | The fixed wait after the last artifact (`endgame.minTicksAfterArtifacts` 1,800 ticks) at 0, reduced test on the 27 E158 games against the fwide rows, rules fixed before the run: every game is the same as its fwide row at every whole season up to the old Age end minus 1,800 ticks (population, busy, avoidable deaths, births, depth), each of the 26 ended Ages ends exactly 1,800 ticks sooner (set D 14/14, fresh 12/12), and 2900032 ends in neither arm, so no Age is lost. | `experiments/runs/2026-12-05_house_idle/reduced_wait.sh`, `wait_check.js`, `nowait_{setd,fresh}_age.json`; controls `experiments/runs/2026-12-04_discovery/fwide_{setd,fresh}_age.json`. | Adopted (user, specification v3: no constraint on Age length): `endgame.minTicksAfterArtifacts` 0. The colony plays the same game and its Age ends 1,800 ticks (2.25 years) sooner; the deaths of those ticks leave the per-game counts. Section 2's Age medians move by -1,800 (set D 16,642 and 16,025, fresh 15,451 and 17,496). |
 
 ## 8. Decision log
 
@@ -250,3 +267,6 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | Date | Step | Decision |
 |---|---|---|
 | 2026-12-05 | - | `EVIDENCE.md` slimmed and renamed `DEVELOPMENT.md` (user): specification, current state, protocol, open steps and tuning kept; E122-E157 and the full decision log archived at `e7c6c35`. The map export draws the map alone after seeded play, at any resolution or paper size (`npm run map:*`); presentation only. |
+| 2026-12-05 | E158 | The E152 famines come from water trips, not from builders held by upgrades: raised houses anchor too many carriers on the same wells. The carrier-position anchor (`resources.gatherAnchor`, off) removes them in the reduced test, but takes the houses' idle gain with it and shortens the standard Age; complete set pending the user's decision. |
+| 2026-12-05 | E159 | Specification v3 (user): an Age has no set length, an earlier Age end is a merit; the 18,000-22,000 band and the hard Age ratio are gone from the judge and the adoption rules. The carrier-position anchor alone is not adopted (surface raids up a little beyond one SE, idle up 4-5 points); it stays off. |
+| 2026-12-05 | E160 | No fixed wait after the last artifact (`endgame.minTicksAfterArtifacts` 0): the same game, each Age 1,800 ticks shorter; adopted at the user's request (no constraint on Age length). Champion scores and the scorecard cache follow the new config. |

@@ -4410,7 +4410,7 @@
   "endgame": {
     "enabled": true,
     "resetPopulation": 30,
-    "minTicksAfterArtifacts": 1800,
+    "minTicksAfterArtifacts": 0,
     "transition": {
       "enabled": true,
       "fadeOutTicks": 80,
@@ -5041,6 +5041,7 @@
     "useTerrainTiles": true,
     "nearestSource": true,
     "nearestByTravel": true,
+    "gatherAnchor": "home",
     "defaultNodeCapacity": 12,
     "nodeCapacity": {
       "food": 14,

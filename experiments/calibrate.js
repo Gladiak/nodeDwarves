@@ -51,7 +51,8 @@ const METRICS = [
   { name: 'idle_hard', read: (r) => r.tiers.hard.idle, aim: [0.2, 0.3], scale: 0.1 },
   { name: 'pop_standard', read: (r) => r.tiers.standard.population, aim: [375, 525], scale: 150 },
   { name: 'pop_hard', read: (r) => r.tiers.hard.population, aim: [375, 525], scale: 150 },
-  { name: 'age_standard', read: (r) => Math.min(AGE_CAP, r.tiers.standard.ageTicks), aim: [19000, 21000], scale: 2000 },
+  // Specification v3 (E159): an Age has no set length, so only a very late Age end is pushed back, never an early one.
+  { name: 'age_standard', read: (r) => Math.min(AGE_CAP, r.tiers.standard.ageTicks), aim: [0, 28000], scale: 2000 },
   { name: 'age_hard', read: (r) => Math.min(AGE_CAP, r.tiers.hard.ageTicks), aim: [0, 28000], scale: 2000 },
   { name: 'rate_standard', read: (r) => r.tiers.standard.rate, aim: [0, 0.8], scale: 0.5 },
   { name: 'rate_hard', read: (r) => r.tiers.hard.rate, aim: [0, 1.6], scale: 0.5 },

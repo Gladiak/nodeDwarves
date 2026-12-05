@@ -391,7 +391,11 @@ function createGatherJob(resourceId, state, config, dwarf) {
     (node) => node.id === resourceId
       && Number(node.remaining || 0) - (claims.nodes.get(node.nodeId) || 0) * perTrip >= 0.5 * perTrip,
   );
-  const home = dwarf && dwarf.homeId
+  // The nearest source is looked for from the carrier's home (`resources.gatherAnchor` "home", the default) or from
+  // where the carrier stands ("position"): with many dwarves in one raised house, home anchoring sent a carrier
+  // that had just worked a far well back across the map to the claimed wells by its house (E158).
+  const fromPosition = resources.gatherAnchor === 'position' && dwarf;
+  const home = !fromPosition && dwarf && dwarf.homeId
     ? state.structures.find((structure) => structure.id === dwarf.homeId)
     : null;
   const anchor = home || dwarf || null;

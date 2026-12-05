@@ -519,6 +519,25 @@ test('solid base: gather claims spread trips over nodes, raids strike with the b
   assert(full.deaths >= 1, 'a raid at full strength still kills');
 });
 
+test('gather anchor: the nearest source from home by default, from where the carrier stands with "position" (E158)', (config, state) => {
+  flatMap(state);
+  state.structures = [{ id: 'house_far', type: 'house', x: 2, y: 2, level: 1, capacity: 6 }];
+  state.nodes = [
+    { id: 'water', nodeId: 'by_home', x: 3, y: 2, capacity: 30, remaining: 30 },
+    { id: 'water', nodeId: 'by_carrier', x: 41, y: 20, capacity: 30, remaining: 30 },
+  ];
+  state.jobs = [];
+  const carrier = state.dwarves[0];
+  carrier.homeId = 'house_far';
+  carrier.x = 40; carrier.y = 20;
+  assert.equal(config.resources.gatherAnchor, 'home', 'home anchoring is the default');
+  assert.equal(resources.createGatherJob('water', state, config, carrier).nodeId, 'by_home', 'home: the well by the house');
+  config.resources.gatherAnchor = 'position';
+  assert.equal(resources.createGatherJob('water', state, config, carrier).nodeId, 'by_carrier', 'position: the well by the carrier');
+  carrier.homeId = null;
+  assert.equal(resources.createGatherJob('water', state, config, carrier).nodeId, 'by_carrier', 'the homeless use their position either way');
+});
+
 test('advance path: readiness judged where the party fights, delvers shared by the open depths, rare-mineral shifts (Q2), crews at the frontier, no elders on expeditions, advance-first upgrades (Q3)', (config) => {
   const { V2_SETS, applySets } = require('./v2_profile');
   const local = applySets(clone(config), V2_SETS);
