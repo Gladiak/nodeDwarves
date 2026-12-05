@@ -145,8 +145,12 @@ function createHouseBuildJob(state, config, runtime, reservedPositions) {
   };
 }
 
-// Create a house upgrade job when conditions allow upgrading.
-function createHouseUpgradeJob(state, config, runtime, preferUpgrade = false, reservedStructures) {
+// Create a house upgrade job when conditions allow upgrading. With `options.near` (upgrade-first houses) the
+// candidates are the houses within `options.radius` of that village centre (any house when none is free there),
+// lowest level first, and `options.outcome` says why no job came back ('no_candidate', or 'blocked' when the stores
+// cannot pay the upgrade or every house left to raise is already being raised).
+function createHouseUpgradeJob(state, config, runtime, preferUpgrade = false, reservedStructures, options = null) {
+  const report = (outcome) => { if (options) options.outcome = outcome; return null; };
   const housingNeed = getHousingNeed(state, config);
   if (!housingNeed.needed) {
     return null;
@@ -198,12 +202,14 @@ function createHouseUpgradeJob(state, config, runtime, preferUpgrade = false, re
 
   const houseSet = buildHousePositionSet(houses);
   const minAdjacency = Math.max(0, Number(houseConfig.upgradeMinAdjacency ?? 0));
+  let busyBelowMax = 0;
   const candidates = houses
     .map((house) => {
+      const level = Math.max(1, Number(house.level || 1));
       if (reservedSet.has(house.id)) {
+        if (level < maxLevel) busyBelowMax += 1;
         return null;
       }
-      const level = Math.max(1, Number(house.level || 1));
       if (level >= maxLevel) {
         return null;
       }
@@ -220,17 +226,28 @@ function createHouseUpgradeJob(state, config, runtime, preferUpgrade = false, re
     .filter(Boolean);
 
   if (candidates.length === 0) {
-    return null;
+    // Upgrade-first: houses still to raise are under work, so wait for them rather than build anew.
+    return report(options && options.near && busyBelowMax > 0 ? 'blocked' : 'no_candidate');
   }
 
-  candidates.sort((a, b) => {
-    if (b.level !== a.level) {
-      return b.level - a.level;
-    }
-    return b.neighbors - a.neighbors;
-  });
-
-  let best = candidates[0];
+  let best = null;
+  if (options && options.near) {
+    const near = options.near;
+    const radius = Math.max(0, Number(options.radius || 0));
+    const dist = (entry) => Math.abs(entry.house.x - near.x) + Math.abs(entry.house.y - near.y);
+    const local = candidates.filter((entry) => dist(entry) <= radius);
+    const pool = local.length > 0 ? local : candidates;
+    pool.sort((a, b) => (a.level - b.level) || (dist(a) - dist(b)) || String(a.house.id).localeCompare(String(b.house.id)));
+    best = pool[0];
+  } else {
+    candidates.sort((a, b) => {
+      if (b.level !== a.level) {
+        return b.level - a.level;
+      }
+      return b.neighbors - a.neighbors;
+    });
+    best = candidates[0];
+  }
   if (best && preferUpgrade && best.level === 1) {
     const higher = candidates.find((candidate) => candidate.level > 1);
     if (higher) {
@@ -245,7 +262,7 @@ function createHouseUpgradeJob(state, config, runtime, preferUpgrade = false, re
   const levelConfig = getHouseLevelConfig(houseConfig, best.level + 1);
   const buildCost = getHouseUpgradeCost(houseConfig, levelConfig);
   if (Object.keys(buildCost).length > 0 && !hasInputs(state.stockpile, buildCost)) {
-    return null;
+    return report('blocked');
   }
 
   const buildTicks = getHouseUpgradeTicks(houseConfig, levelConfig);
@@ -3128,4 +3145,5 @@ module.exports = {
   scoreResourceProximity,
   isBetterSettlementCandidate,
   isBuildableCell,
+  pickVillageCenterForStructure,
 };

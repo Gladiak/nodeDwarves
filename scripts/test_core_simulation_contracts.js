@@ -2061,4 +2061,40 @@ test('v2 alignment: real rivers, provisions in store, births capped by real supp
   assert.equal(getUnderrealmEconomyConfig(config).veins.enabled, false, 'off in the default game');
 });
 
+test('map density: upgrade-first houses stay within the village quota; apartments split a raised house (E150)', (config) => {
+  const { householdKeyOf, getHealthSettings } = require('../src/simulation/health');
+  // Apartments: off = the home id; on = a 6-bed house stays one household, an 88-bed one splits into round(88 / 6).
+  const off = getHealthSettings(config);
+  const on = getHealthSettings({ ...config, health: { ...config.health, outbreak: { ...config.health.outbreak, householdBeds: 6 } } });
+  const state = { structures: [{ id: 'big', type: 'house', capacity: 88 }, { id: 'small', type: 'house', capacity: 6 }] };
+  const residents = Array.from({ length: 88 }, (_, i) => ({ id: `d${i}`, homeId: 'big' }));
+  assert.equal(householdKeyOf(state, off)(residents[0]), 'big', 'off: the whole house is one household');
+  assert.equal(householdKeyOf(state, on)({ id: 'd1', homeId: 'small' }), 'small', 'a small house is one household');
+  const keys = residents.map(householdKeyOf(state, on));
+  assert.deepEqual(keys, residents.map(householdKeyOf(state, on)), 'the household of a dwarf is fixed');
+  const sizes = Object.values(keys.reduce((a, k) => ({ ...a, [k]: (a[k] || 0) + 1 }), {}));
+  assert.equal(sizes.length, 15, 'round(88 / 6) households');
+  assert(Math.max(...sizes) <= 12, 'no household holds the whole house');
+  // Upgrade-first: the same colony raises houses instead of covering the village with level-1 houses.
+  // The houses are built by the v2 work plan, so this part plays the released game (config.json).
+  const released = require('../src/config').loadConfig();
+  const play = (threshold) => seeded(2121, () => {
+    const local = clone(released);
+    local.display.terrain.seed = 101;
+    local.structures.house.upgradeFirstAt = threshold;
+    const colony = createInitialState(local, runtime);
+    for (let tick = 0; tick < 4000; tick += 1) stepState(colony, local, runtime, null, { suppressEndgameReset: true });
+    return { colony, radius: Number(local.villages.structureRadius) };
+  });
+  const base = play(0);
+  const first = play(8);
+  const houses = (c) => c.structures.filter((s) => s.type === 'house');
+  assert(houses(first.colony).length < houses(base.colony).length, 'fewer houses with upgrade-first');
+  assert(houses(first.colony).some((h) => Number(h.level || 1) >= 3), 'houses are raised');
+  for (const village of first.colony.villages || []) {
+    const near = houses(first.colony).filter((h) => Math.abs(h.x - village.center.x) + Math.abs(h.y - village.center.y) <= first.radius);
+    assert(near.length <= 8 || near.every((h) => Number(h.level || 1) >= 9), 'no village goes past the quota while a house can be raised');
+  }
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);

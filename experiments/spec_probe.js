@@ -19,7 +19,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-// X1 specification v1 (STRATEGY.md), fixed with the user before any calibration number.
+// X1 specification v1 (STRATEGY.md), fixed with the user before any calibration number; v2 (2026-12-04, E149): no
+// upper population bound, the colony grows as far as its land allows, and machine cost is watched by an alarm instead.
 const SPEC = {
   ageTicks: { min: 18000, max: 22000 },
   hardAgeRatioMax: 1.5,
@@ -28,7 +29,9 @@ const SPEC = {
   avoidableRateMax: 1.0,
   hardRateRatioMax: 2,
   hardExtinctionsMax: 1,
-  population: { min: 300, max: 600, fromTick: 10000 },
+  population: { min: 300, max: null, fromTick: 10000 },
+  // Alarm, not a target: median first-Age dwarf-years per game (machine time grows with them, about 10 s per 1,000).
+  costDwarfYearsAlarm: 15000,
   dropShare: 0.8,
   yearVariationMax: 0.1,
   idle: { min: 0.15, max: 0.35 },
@@ -124,6 +127,7 @@ function judgeTier(games, founders) {
     founders: founders ? { games: founders.length, lowest: founders.length ? Math.min(...founders.map((f) => f.lowest)) : null,
       diedOut: founders.filter((f) => f.lowest < SPEC.foundersMin).length } : null,
     population: median(pops),
+    dwarfYears: median(games.map((g) => g.dwarfYears).filter((v) => Number.isFinite(v))),
     populationRange: pops.length ? [Math.min(...pops), Math.max(...pops)] : null,
     gamesWithDrops: games.filter((g) => g.drops > 0).length,
     variation: median(games.map((g) => g.variation).filter((v) => v !== null)),
@@ -183,8 +187,11 @@ function judgeRun(age, long = null) {
     tiers[tier] = judgeTier(games, founders);
   }
   const rows = judge(tiers);
+  // Alarms are reported, never counted in the targets or the gap.
+  const alarms = ['standard', 'hard'].map((tier) => ({ tier, label: 'median first-Age dwarf-years (machine cost)',
+    value: tiers[tier].dwarfYears, max: SPEC.costDwarfYearsAlarm, raised: tiers[tier].dwarfYears > SPEC.costDwarfYearsAlarm }));
   const gaps = rows.map((r) => r.gap).filter((g) => g !== null);
-  return { spec: SPEC, tiers, rows, passed: rows.filter((r) => r.pass).length, targets: rows.length,
+  return { spec: SPEC, tiers, rows, alarms, passed: rows.filter((r) => r.pass).length, targets: rows.length,
     totalGap: gaps.reduce((a, g) => a + g, 0) };
 }
 
@@ -199,6 +206,9 @@ function main() {
     process.stdout.write(`${row.pass ? 'PASS' : 'MISS'} ${row.id} ${row.tier.padEnd(8)} ${row.label.padEnd(58)} ${fmt(row.value).padStart(8)}  [${band}]${row.pass ? '' : `  gap ${fmt(row.gap)}`}\n`);
   }
   process.stdout.write(`targets met ${report.passed}/${report.targets}, total gap ${fmt(report.totalGap)}\n`);
+  for (const alarm of report.alarms) {
+    process.stdout.write(`${alarm.raised ? 'ALARM' : 'ok   '} ${alarm.tier.padEnd(8)} ${alarm.label.padEnd(58)} ${fmt(alarm.value).padStart(8)}  [..${fmt(alarm.max)}]\n`);
+  }
   if (options.json) fs.writeFileSync(options.json, `${JSON.stringify(report, null, 1)}\n`);
 }
 

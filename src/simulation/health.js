@@ -42,6 +42,10 @@ function getHealthSettings(config) {
     homeSpread: Math.min(1, Math.max(0, num(outbreak.homeSpread, 0.15))),
     // Q3: close contacts per home; null keeps every sick housemate a contact (a forty-bed hall then fell ill at once).
     homeContacts: outbreak.homeContacts === null || outbreak.homeContacts === undefined ? Infinity : Math.max(0, num(outbreak.homeContacts, Infinity)),
+    // Map density (EVIDENCE.md 6.2): a raised house is a block of `householdBeds`-bed households (capacity /
+    // householdBeds of them, rounded); each resident belongs to one by a fixed hash of its id and meets only the
+    // sick of that household, as in a small house. 0 = off (the whole house is one household).
+    householdBeds: Math.max(0, num(outbreak.householdBeds, 0)),
     colonySpread: Math.max(0, num(outbreak.colonySpread, 0.04)),
     sickTicks: Math.max(1, num(outbreak.sickTicks, 100)),
     mortality: Math.min(1, Math.max(0, num(outbreak.mortalityPerInterval, 0.008))),
@@ -136,6 +140,24 @@ function sanitationDeficit(state, settings) {
   return Math.min(2, Math.max(0, population / Math.max(1, capacity) - 1));
 }
 
+// Key of a dwarf's household for home contacts: its home id, or with `householdBeds` on, the home id and one of
+// the house's capacity / householdBeds households chosen by a fixed hash of the dwarf's id (pure, no RNG).
+function householdKeyOf(state, settings) {
+  if (!(settings.householdBeds > 0)) return (dwarf) => dwarf.homeId;
+  const units = new Map();
+  for (const s of state.structures || []) {
+    if (s.type === 'house') units.set(s.id, Math.max(1, Math.round(num(s.capacity, 1) / settings.householdBeds)));
+  }
+  return (dwarf) => {
+    const count = units.get(dwarf.homeId) || 1;
+    if (count <= 1) return dwarf.homeId;
+    const text = String(dwarf.id);
+    let hash = 0;
+    for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+    return `${dwarf.homeId}#${hash % count}`;
+  };
+}
+
 function crowding(state) {
   const beds = (state.structures || []).filter((s) => s.type === 'house').reduce((sum, h) => sum + Math.max(0, num(h.capacity)), 0);
   return beds > 0 ? state.dwarves.length / beds : 2;
@@ -193,11 +215,12 @@ function updateHealth(state, config, runtime) {
   admitPatients(state, settings, tick);
   let sick = 0;
   const sickByHome = new Map();
+  const homeKey = householdKeyOf(state, settings);
   for (const dwarf of state.dwarves) {
     // A patient in a hospital bed is kept apart: no housemate or colony contact.
     if (dwarf.sick && !dwarf.sick.treated) {
       sick += 1;
-      if (dwarf.homeId) sickByHome.set(dwarf.homeId, num(sickByHome.get(dwarf.homeId)) + 1);
+      if (dwarf.homeId) { const key = homeKey(dwarf); sickByHome.set(key, num(sickByHome.get(key)) + 1); }
     }
   }
   const population = Math.max(1, state.dwarves.length);
@@ -228,7 +251,7 @@ function updateHealth(state, config, runtime) {
       continue;
     }
     if (sick === 0) continue;
-    const housemates = dwarf.homeId ? Math.min(settings.homeContacts, num(sickByHome.get(dwarf.homeId))) : 0;
+    const housemates = dwarf.homeId ? Math.min(settings.homeContacts, num(sickByHome.get(homeKey(dwarf)))) : 0;
     const chance = 1 - (1 - settings.homeSpread) ** housemates * (1 - colonyPressure);
     if (Math.random() < chance) infect(state, dwarf, settings, record);
   }
@@ -373,4 +396,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getHealthSettings, updateHealth, latrines, hospitals, sanitationDeficit, admitPatients };
+module.exports = { getHealthSettings, updateHealth, latrines, hospitals, sanitationDeficit, admitPatients, householdKeyOf };

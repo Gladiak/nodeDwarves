@@ -20,6 +20,9 @@ function getWaterWorksSettings(config) {
     coverage: Math.max(0, num(raw.coverage, 1.3)),
     planInterval: Math.max(1, Math.floor(num(raw.planIntervalTicks, 100))),
     siteRadius: Math.max(2, Math.floor(num(raw.siteRadius, 10))),
+    // E149: once no site is left within `siteRadius`, the search widens to `maxSiteRadius` (equal: no wider search),
+    // so a village hemmed in by fields, buildings and a river that cannot carry its need still gets wells.
+    maxSiteRadius: Math.max(2, Math.floor(num(raw.maxSiteRadius, num(raw.siteRadius, 10)))),
     buildCost: raw.buildCost || { wood: 12, stone: 10 },
     buildTicks: Math.max(1, num(raw.buildTicks, 45)),
     // X2 (S5): null means no cap; wells stop where the capacity covers the need or no site is left.
@@ -45,15 +48,22 @@ function updateWaterWorks(state, config, runtime) {
   const wells = (state.structures || []).filter((s) => s.type === 'well').length;
   if (wells >= settings.maxWells) return;
   if (potentialWaterPerTick(state, config) >= need * settings.coverage) return;
+  record.planned = pickWellSite(state, config, runtime, settings, settings.siteRadius)
+    || (settings.maxSiteRadius > settings.siteRadius ? pickWellSite(state, config, runtime, settings, settings.maxSiteRadius) : null);
+}
+
+// The best well site within `radius` of a village centre: off fertile land and water, buildable, away from natural
+// sources (E70), spread from other wells, then closest to the centre; null when none is left.
+function pickWellSite(state, config, runtime, settings, radius) {
   const centers = Array.isArray(state.villages) && state.villages.length
     ? state.villages.map((v) => v.center).filter(Boolean) : [getVillageCenter(state, runtime)].filter(Boolean);
   let best = null;
   let bestScore = Infinity;
   for (const c of centers) {
-    for (let y = c.y - settings.siteRadius; y <= c.y + settings.siteRadius; y += 1) {
-      for (let x = c.x - settings.siteRadius; x <= c.x + settings.siteRadius; x += 1) {
+    for (let y = c.y - radius; y <= c.y + radius; y += 1) {
+      for (let x = c.x - radius; x <= c.x + radius; x += 1) {
         const distance = Math.abs(x - c.x) + Math.abs(y - c.y);
-        if (distance > settings.siteRadius || distance < 2) continue;
+        if (distance > radius || distance < 2) continue;
         const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
         if (!type || type === 'fertile' || type === 'river' || type === 'lake' || type === 'marsh' || type === 'scarp') continue;
         if (!isBuildableCell(state, runtime, x, y)) continue;
@@ -66,7 +76,7 @@ function updateWaterWorks(state, config, runtime) {
       }
     }
   }
-  record.planned = best;
+  return best;
 }
 
 // Whether a natural drinking source (a `resources.terrainAllowed.water` tile) lies within `radius` steps.

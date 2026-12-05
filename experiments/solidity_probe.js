@@ -118,7 +118,7 @@ function createTracker(config, profile, stopAtCycle) {
   });
   const openSeason = (index) => ({ s: index, n: 0, pop: 0, adults: 0, children: 0, elders: 0, able: 0, busy: 0, open: 0,
     distress: 0, hungry: 0, thirsty: 0, levy: 0, needFood: 0, needDrink: 0, food: 0, drink: 0, avoidable: 0, deaths: {}, births: 0,
-    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0, explorers: 0, rank: null, boons: {} });
+    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, houses: 0, structures: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0, explorers: 0, rank: null, boons: {} });
   const seenParties = new WeakSet();
   const guild = {};
   const partyMin = Math.max(1, Math.floor(Number(config.ruins && config.ruins.expedition && config.ruins.expedition.partySizeMin || 1)));
@@ -223,6 +223,9 @@ function createTracker(config, profile, stopAtCycle) {
       cur.drinkMonths = Number(need.water) > 0 ? drink / (Number(need.water) * monthTicks) : null;
       cur.beerMonths = Number(need.water) > 0 ? Math.max(0, Number(stock.beer || 0)) * beerWeight / (Number(need.water) * monthTicks) : null;
       cur.wells = (state.structures || []).filter((structure) => structure.type === 'well').length;
+      // Map crowding (EVIDENCE.md 6.2): houses and all structures standing at the last sample.
+      cur.houses = (state.structures || []).filter((structure) => structure.type === 'house').length;
+      cur.structures = (state.structures || []).length;
       // Use of the X2 caps: settlements, and the most structure upgrades, build sites and lodges at once in the season.
       cur.settlements = Array.isArray(state.villages) ? state.villages.length : 1;
       const jobs = state.jobs || [];
@@ -363,7 +366,7 @@ function seasonRows(seasons) {
       drink: +(s.needDrink > 0 ? s.drink / s.needDrink : 0).toFixed(3), foodMo: s.foodMonths === null ? null : +s.foodMonths.toFixed(1),
       drinkMo: s.drinkMonths === null ? null : +s.drinkMonths.toFixed(1), beerMo: s.beerMonths === null ? null : +s.beerMonths.toFixed(2),
       brewed: +s.brewed.toFixed(1), drawn: +s.drawn.toFixed(1), avoid: s.avoidable, births: s.births, depth: s.depth, cycle: s.cycle,
-      wells: s.wells, settlements: s.settlements, upgrades: s.upgrades, sites: s.sites, lodges: s.lodges, parties: s.parties, members: s.members, short: s.short,
+      wells: s.wells, houses: s.houses, structures: s.structures, settlements: s.settlements, upgrades: s.upgrades, sites: s.sites, lodges: s.lodges, parties: s.parties, members: s.members, short: s.short,
       // Avoidable deaths by cause and the guild rank at the last sample (stage 2 sizing, EVIDENCE.md 6.1).
       causes: Object.fromEntries(Object.entries(s.deaths || {}).filter(([cause, count]) => count > 0 && AVOIDABLE.includes(cause))), rank: s.rank,
       boons: Object.fromEntries(Object.entries(s.boons || {}).map(([mission, count]) => [mission, +(count / k).toFixed(2)])) };

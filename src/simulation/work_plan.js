@@ -27,7 +27,7 @@ const { addTerrainResourcesToSet } = require('./terrain');
 const {
   createHouseBuildJob, createHouseUpgradeJob, createSawmillBuildJob, createMineBuildJob, createBreweryBuildJob,
   createWorkshopBuildJob, createMithrilForgeBuildJob, createArmoryBuildJob, createAlchemyLabBuildJob,
-  createManagedWatchtowerBuildJob,
+  createManagedWatchtowerBuildJob, pickVillageCenterForStructure,
 } = require('./structures');
 const { createTempleBuildJob } = require('./temple');
 
@@ -100,6 +100,34 @@ function storeMonths(state, kind) {
 }
 
 // Food and water are safe enough to spend work and materials on surplus.
+// Upgrade-first houses (`structures.house.upgradeFirstAt`, off at 0): once the village that would get the next
+// house already has that many (standing or under construction) within `villages.structureRadius`, the builders raise one of its houses (lowest
+// level first) instead of covering more ground. Returns null (switch off or the village is still small: build as
+// before), { job } or { blocked: true } when an upgrade is due but the stores cannot pay it yet (wait, do not
+// build a cheaper new house). A new house is built only when no house is left to raise.
+function upgradeFirstHouseJob(state, config, runtime, buildQueue) {
+  const houseConfig = (config.structures && config.structures.house) || {};
+  const threshold = Math.max(0, Math.floor(num(houseConfig.upgradeFirstAt, 0)));
+  if (threshold <= 0) return null;
+  const center = pickVillageCenterForStructure(state, config, runtime, 'house');
+  if (!center) return null;
+  const radius = Math.max(0, Math.floor(num(config.villages && config.villages.structureRadius, 12)));
+  // Houses standing or under construction there (a new village must not get dozens of sites in one tick).
+  const near = (x, y) => Math.abs(x - center.x) + Math.abs(y - center.y) <= radius;
+  let local = 0;
+  for (const s of state.structures || []) {
+    if (s.type === 'house' && near(s.x, s.y)) local += 1;
+  }
+  for (const job of state.jobs || []) {
+    if (job.type === 'build' && job.structureType === 'house' && job.target && near(job.target.x, job.target.y)) local += 1;
+  }
+  if (local < threshold) return null;
+  const options = { near: center, radius, outcome: null };
+  const job = createHouseUpgradeJob(state, config, runtime, false, buildQueue.reservedStructures, options);
+  if (job) return { job };
+  return options.outcome === 'blocked' ? { blocked: true } : null;
+}
+
 function colonySafe(state, config, settings) {
   const ledger = state.production;
   // Water is fetched on demand (its measured supply follows consumption), so it is judged by months in store (E71).
@@ -201,7 +229,9 @@ function planWork(state, config, runtime, action) {
     const need = getHousingNeed(state, config);
     let wanted = levy ? 1 : Infinity;
     while (need.needed && wanted > 0 && builders.length && queueOpen()) {
-      const job = createHouseBuildJob(state, config, runtime, reserved)
+      const first = levy ? null : upgradeFirstHouseJob(state, config, runtime, buildQueue);
+      if (first && first.blocked) break;
+      const job = (first && first.job) || createHouseBuildJob(state, config, runtime, reserved)
         || (levy ? null : createHouseUpgradeJob(state, config, runtime, false, buildQueue.reservedStructures));
       if (!commitBuild(job, builders)) break;
       wanted -= 1;
