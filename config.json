@@ -3,10 +3,6 @@
     "enabled": true,
     "colonyOverrides": { "waterWorks.gatherCost": true, "waterWorks.payAtStart": true },
     "controller": "policy",
-    "duel": {
-      "gridWidth": 120,
-      "gridHeight": 40
-    },
     "atlas": {
       "width": 512,
       "height": 192,

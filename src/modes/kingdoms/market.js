@@ -57,7 +57,7 @@ function createMarket(config, plan) {
   if (!settings) return null;
   const { routes, connected } = buildRouteGraph(plan.atlas, plan.sites, settings);
   if (!connected && plan.sites.length > 2) throw new Error('Every hold needs a land route to the others.');
-  // Two holds without a land path keep one unreachable route, as in the M2 duel market.
+  // Two holds without a land path keep one unreachable route.
   if (!routes.length && plan.sites.length === 2) {
     const [a, b] = plan.sites.map(({ id }) => id).sort();
     routes.push({ id: `route:${a}~${b}`, endpoints: [a, b], path: [], cost: null, travelTicks: null,
@@ -89,7 +89,7 @@ function routeStatus(world, route) {
   return world.market.diplomacy?.routes[route.id]?.stage === 'contest' ? 'contested' : 'open';
 }
 
-// The duel API: the status of the first (for two holds, the only) route.
+// The status of a route, by default the first (for two holds, the only one).
 function tradeRouteStatus(world, route = world.market.routes[0]) {
   return routeStatus(world, route);
 }

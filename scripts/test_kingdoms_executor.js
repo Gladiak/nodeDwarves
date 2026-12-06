@@ -231,17 +231,6 @@ function sharedPolicySaves() {
   } finally { closeExecutor(pooled); }
 }
 
-function duelParity() {
-  const spec = { seed: 101, controller: 'council', preset: 'duel' };
-  const serial = createWorld(config, spec);
-  const pooled = createWorld(config, spec, { executor: { mode: 'workers', workers: 2 } });
-  try {
-    advanceWorld(serial, 250);
-    advanceWorld(pooled, 250);
-    assert.equal(worldDigest(pooled).digest, worldDigest(serial).digest, 'duel on two workers');
-  } finally { closeExecutor(pooled); }
-}
-
 function settings() {
   assert.equal(executorSettings(config).mode, 'serial');
   assert.equal(executorSettings(baseConfig).mode, 'workers');
@@ -344,13 +333,12 @@ async function main() {
   savesAndViews(text, reference);
   sharedPolicySaves();
   diplomacyParity();
-  duelParity();
   await terminalLoop(text);
   await noThreadsLeft(text);
   console.log(`Seven Kingdoms executor: PASS parity with 1/2/4/7 workers at every barrier to ${HORIZON}, diplomacy `
     + 'and aid on 2/7 workers, reordered, '
     + 'delayed, duplicated and stale answers, apply/advance faults recovered from checkpoint, cross-executor saves, '
-    + 'save blocks as the checkpoint, shared policy stored once, worker-drawn frames and hold panels, duel, terminal loop with '
+    + 'save blocks as the checkpoint, shared policy stored once, worker-drawn frames and hold panels, terminal loop with '
     + 'background saves, settings and pool teardown');
 }
 

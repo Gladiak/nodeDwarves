@@ -9,7 +9,7 @@ const { describeKingdomsPreview, describeScenarioPreview, startPreviewWorker } =
 const { getMenuOptions, readPreferences, writePreferences, applyPreferences } = require('../preferences');
 const { t, slugKey, languageOf } = require('../i18n');
 const { renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth } = require('../render/start_menu');
-const { buildWorldPlan, buildLocalRuntime, isKingdomsEnabled, isWorldSeed } = require('../modes/kingdoms/world');
+const { buildLocalRuntime, isKingdomsEnabled, isWorldSeed } = require('../modes/kingdoms/world');
 const {
   HOLD_NAMES, atlasHoldCount, atlasSiteIssue, autoAtlasSites, createWorldAtlas, suggestAtlasSite,
 } = require('../modes/kingdoms/atlas');
@@ -35,7 +35,6 @@ const OPTION_KEYS = [['↑↓', 'choose'], ['←→', 'change'], ['Esc', 'back']
 const KINGDOMS_KEYS = [['↑↓', 'choose'], ['Enter', 'confirm'], ['R', 'new_seed'], ['Esc', 'back']];
 const KINGDOMS_SETTING_KEYS = [['↑↓', 'choose'], ['←→', 'change'], ['R', 'new_seed'], ['Esc', 'back']];
 const KINGDOMS_SEED_KEYS = [['↑↓', 'choose'], ['←→', 'change'], ['Enter', 'type'], ['Esc', 'back']];
-const KINGDOMS_PREVIEW_KEYS = [['Enter', 'found'], ['Esc', 'back']];
 const WORLD_LOAD_KEYS = [['↑↓', 'choose'], ['Enter', 'load'], ['D', 'delete'], ['Esc', 'back']];
 const SEED_KEYS = [['0–9', 'type'], ['Enter', 'confirm'], ['Esc', 'back']];
 const SITE_MOVES = { '\x1b[A': [0, -1], '\x1b[B': [0, 1], '\x1b[C': [1, 0], '\x1b[D': [-1, 0] };
@@ -324,7 +323,6 @@ function showStartMenu(config, settings, options = {}) {
   let screen = kingdomsEnabled && options.initialScreen === 'kingdoms' ? 'kingdoms' : 'main';
   const previousDraft = options.kingdomsDraft;
   let kingdomsDraft = previousDraft ? { seed: previousDraft.seed, controller: previousDraft.controller } : null;
-  let kingdomsPlan;
   let atlasState;
   // Seeds rolled away with → (or R), so ← steps back through them.
   const seedHistory = [];
@@ -369,16 +367,6 @@ function showStartMenu(config, settings, options = {}) {
       title = tr('menu.kingdoms.archive');
       items = buildWorldItems(worlds, Date.now(), liveConfig, (world) => kingdomsPreview(savedWorldPreviewJob(liveConfig, world)));
       keys = WORLD_LOAD_KEYS;
-    } else if (screen === 'kingdoms_preview') {
-      title = tr('menu.kingdoms.preview');
-      const { sites, seed, gridWidth, gridHeight } = kingdomsPlan;
-      items = [{ label: tr('menu.kingdoms.start'), detail: tr('menu.kingdoms.unsaved'), card: {
-        title: sites.map((site) => site.name).join(' · '),
-        subtitle: `${tr('menu.slot.seed', { seed })} · ${gridWidth}×${gridHeight}`,
-        text: tr('menu.kingdoms.duel'),
-        rows: sites.map((site) => ({ label: site.name, value: String(site.seed) })),
-      } }];
-      keys = KINGDOMS_PREVIEW_KEYS;
     } else {
       title = tr('menu.titles.main');
       keys = MAIN_KEYS;
@@ -415,7 +403,7 @@ function showStartMenu(config, settings, options = {}) {
   // A cached Seven Kingdoms preview: the result, null when it could not be drawn, undefined while surveyed.
   const kingdomsPreview = (job) => kingdomsPreviewCache.get(job.key);
   // The Seven Kingdoms screen: play (continue, new world), the next world's settings changed in place with
-  // ←→, the archive and the Duel; every new-world row shows the same card, the world those settings found.
+  // ←→ and the archive; every new-world row shows the same card, the world those settings found.
   const kingdomsItems = () => {
     const tr = (key, params) => t(liveConfig, `menu.kingdoms.${key}`, params);
     const total = atlasHoldCount(liveConfig);
@@ -433,7 +421,7 @@ function showStartMenu(config, settings, options = {}) {
       rows: holdRows(names, names.map((_, index) => (draft?.sites[index]
         ? tr(`region_${regionOf(draft, draft.sites[index])}`) : ''))),
     });
-    const groups = { play: tr('group_play'), next: tr('group_next'), archive: tr('group_archive'), other: tr('group_other') };
+    const groups = { play: tr('group_play'), next: tr('group_next'), archive: tr('group_archive') };
     const latestHolds = latestWorld ? latestWorld.holds : [];
     const continueItem = latestWorld ? {
       label: tr('continue'), action: 'continue_world', group: groups.play, hint: `${latestWorld.population} ${DWARF}`,
@@ -467,8 +455,6 @@ function showStartMenu(config, settings, options = {}) {
           rows: worlds.filter((world) => !world.error).slice(0, 6).map((world) => ({
             label: relativeTime(world.savedAt, Date.now(), liveConfig),
             value: `${tr('world_name', { seed: world.seed })} ${DOT} ${world.population} ${DWARF}` })) } }] : []),
-      { label: 'Duel', action: 'preview', group: groups.other, hint: tr('holds_count', { count: 2 }),
-        detail: tr('duel'), card: { title: 'Duel', text: `${tr('duel')} ${tr('unsaved')}` } },
     ];
   };
   const kingdomsRequested = new Set();
@@ -660,7 +646,6 @@ function showStartMenu(config, settings, options = {}) {
       if (screen === 'new') { finish({ scenarioId: item.scenarioId, seed: item.seed }); return; }
       if (screen === 'load') { openSlot(item.slot); return; }
       if (screen === 'options') { changeOption(item, 1); return; }
-      if (screen === 'kingdoms_preview') { finish({ mode: 'kingdoms', spec: kingdomsDraft }); return; }
       if (screen === 'kingdoms_load') { openWorld(item.world); return; }
       if (screen === 'kingdoms') {
         if (item.action === 'seed') { seedEntry = ''; return; }
@@ -683,10 +668,6 @@ function showStartMenu(config, settings, options = {}) {
             if (!cursor) throw new Error('The atlas has no suitable founding area.');
             atlasState = { atlas, cursor, locations, total, seed: kingdomsDraft.seed };
             screen = 'kingdoms_atlas';
-          } else {
-            kingdomsPlan = buildWorldPlan(liveConfig, kingdomsDraft);
-            screen = 'kingdoms_preview';
-            selected = 0;
           }
         } catch (error) {
           message = t(liveConfig, 'menu.kingdoms.failed', { error: error.message });
@@ -710,10 +691,7 @@ function showStartMenu(config, settings, options = {}) {
       if (screen === 'main') return;
       if (seedEntry !== null) seedEntry = null;
       else if (screen === 'kingdoms_atlas') { returnAction = 'atlas'; screen = 'kingdoms'; }
-      else if (screen === 'kingdoms_preview' || screen === 'kingdoms_load') {
-        returnAction = screen === 'kingdoms_preview' ? 'preview' : 'world_archive';
-        screen = 'kingdoms';
-      }
+      else if (screen === 'kingdoms_load') { returnAction = 'world_archive'; screen = 'kingdoms'; }
       else { returnAction = screen; screen = 'main'; }
       message = ''; draw();
     };

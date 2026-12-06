@@ -51,7 +51,7 @@ function closestAtlasSite(atlas, target, locations) {
   return closest;
 }
 
-// Seven hold names in founding order; the first two keep the Duel and M2 names.
+// Seven hold names in founding order.
 const HOLD_NAMES = ['Ironhold', 'Stonepeak', 'Deepforge', 'Greenhall', 'Frostheim', 'Goldvault', 'Bloodstone'];
 
 // Number of holds a World map founds (2-7), from config.

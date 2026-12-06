@@ -12,10 +12,14 @@ const { createGameSession, advanceGameSession } = require('../src/game_session')
 const { getSaveSettings, saveGame } = require('../src/persistence');
 const { loadPolicy } = require('../src/ai_policy');
 const { showStartMenu } = require('../src/runtime/start_menu');
-const { advanceWorld, buildWorldPlan, colonyConfig, createWorld } = require('../src/modes/kingdoms/world');
+const {
+  advanceWorld, buildLocalRuntime, buildWorldPlan, colonyConfig, createWorld,
+} = require('../src/modes/kingdoms/world');
 const { playKingdoms } = require('../src/modes/kingdoms/launch');
 const { renderKingdomsFrame } = require('../src/render/kingdoms');
-const { atlasSiteIssue, createWorldAtlas, suggestAtlasSite } = require('../src/modes/kingdoms/atlas');
+const {
+  atlasSiteIssue, autoAtlasSites, buildAtlasTerrain, createWorldAtlas, suggestAtlasSite,
+} = require('../src/modes/kingdoms/atlas');
 const { sitePickerStep } = require('../src/render/kingdoms/site_picker');
 const { stripAnsi } = require('../src/utils');
 const { assertSessionEqual } = require('./test_save_contracts');
@@ -80,7 +84,7 @@ async function menuContracts(directory) {
   term.key('\x1b[B\r');
   // No saved world yet: the screen opens on New world, its groups and settings in place.
   assert.match(term.frame(), /► Nuovo mondo/);
-  for (const text of [/GIOCA/, /IL PROSSIMO MONDO/, /ALTRE MODALITÀ/, /◄ 101 ►/, /◄ Bilanciato ►/, /◄ Policy IA ►/]) {
+  for (const text of [/GIOCA/, /IL PROSSIMO MONDO/, /◄ 101 ►/, /◄ Bilanciato ►/, /◄ Policy IA ►/]) {
     assert.match(term.frame(), text);
   }
   assertFits(term);
@@ -102,14 +106,15 @@ async function menuContracts(directory) {
   assert.match(term.frame(), /◄ Bilanciato ►/);
   term.key('\x1b[B\r');
   assert.match(term.frame(), /◄ Consiglio ►/);
-  term.key('\x1b[B\r'); // Duel, under the other modes.
-  assert.match(term.frame(), /Ironhold.*Stonepeak/i);
-  assertFits(term);
-  term.key('\x1b');
-  await delay(120);
-  assert.match(term.frame(), /► Duel/);
-  term.key('\r\r'); // Esc returns to the Duel row.
-  assert.deepEqual(await choice, { mode: 'kingdoms', spec: { seed: 0, controller: 'council' } });
+  assert.doesNotMatch(term.frame(), /Duel/); // The two-hold Duel was removed before game 3.4.0.
+  term.key('\x1b[A\x1b[A\x1b[A\r'); // Up to New world: the site picker on seed zero.
+  assert.match(term.frame(), /MAPPA DEL MONDO/);
+  term.key('a\r'); // Every hold placed automatically, then founded with the chosen seed and government.
+  const founded = await choice;
+  assert.equal(founded.mode, 'kingdoms');
+  assert.deepEqual({ ...founded.spec, locations: undefined },
+    { seed: 0, controller: 'council', preset: 'atlas', locations: undefined, scenario: 'balanced' });
+  assert.equal(founded.spec.locations.length, config.kingdoms.atlas.holds);
   term.clean();
 
   const session = createGameSession(config, { gridWidth: 120, gridHeight: 40 }, { seed: 42 });
@@ -253,30 +258,37 @@ async function atlasContracts(directory) {
   console.log('Seven Kingdoms atlas: PASS cursor sites, exact terrain windows, initial zoom, Tab, Esc and full-size views');
 }
 
+// A two-hold World map founded on the auto-placed sites of seed 101 (the World map is the only preset).
+function twoHoldSpec(config, seed = 101, controller = 'council') {
+  const locations = autoAtlasSites(createWorldAtlas(config, seed), 2);
+  assert(locations, `seed ${seed} has room for two holds`);
+  return { seed, controller, preset: 'atlas', locations, scenario: 'balanced' };
+}
+
 async function runtimeContracts(config) {
-  const world = createWorld(config, { seed: 101, controller: 'council' });
+  const world = createWorld(config, twoHoldSpec(config));
   const before = structuredClone(world);
   const term = terminal();
   const playing = playKingdoms(world, config, term);
   try {
-    assert.match(term.frame(), /Regional map[ ═]+World tick 0/);
-    term.key(' \r'); // Pause and open Ironhold.
-    assert.match(term.frame(), /Ironhold[ ═]+World tick 0[^\n]*\n[^]*PAUSED/);
-    term.key('\x1b[');
-    term.key('B');
-    assert.match(term.frame(), /Stonepeak[ ═]+World tick 0[^\n]*\n[^]*PAUSED/);
+    // The world opens on the first hold's local view.
+    assert.match(term.frame(), /Ironhold · Local view[ ═]+World tick 0/);
+    term.key(' '); // Pause.
+    assert.match(term.frame(), /Ironhold · Local view[ ═]+World tick 0[^\n]*\n[^]*PAUSED/);
+    term.key('\t');
+    assert.match(term.frame(), /Stonepeak · Local view[ ═]+World tick 0[^\n]*\n[^]*PAUSED/);
     term.output.columns = 120;
     term.output.rows = 40;
     term.output.emit('resize');
     assertFits(term);
     assert.deepEqual(world, before, 'Selection and resize must be read-only');
     term.key('.');
-    assert.match(term.frame(), /Stonepeak[ ═]+World tick 1[^\n]*\n[^]*PAUSED/);
+    assert.match(term.frame(), /Stonepeak · Local view[ ═]+World tick 1[^\n]*\n[^]*PAUSED/);
     assert.deepEqual(world.kingdoms.map(({ session }) => session.state.tick), [1, 1]);
     assert.equal(world.tick, 1);
     term.key('\x1b');
     await delay(120);
-    assert.match(term.frame(), /Regional map/);
+    assert.match(term.frame(), /World map[ ═]+/);
     term.key('\x1b');
     await delay(120);
     assert.match(term.frame(), /Esc again/);
@@ -295,28 +307,33 @@ function worldContracts(config, full) {
   assert.throws(() => buildWorldPlan(disabled, { seed: 0, controller: 'council' }), /disabled/);
   assert.throws(() => buildWorldPlan(config, { seed: -1, controller: 'council' }), /seed/);
   assert.throws(() => buildWorldPlan(config, { seed: 0x100000000, controller: 'council' }), /seed/);
-  assert.doesNotThrow(() => buildWorldPlan(config, { seed: 0xffffffff, controller: 'council' }));
-  assert.throws(() => createWorld({ ...config, ai: {} }, { seed: 0, controller: 'policy' }), /missing/);
+  assert.throws(() => buildWorldPlan(config, { seed: 0xffffffff, controller: 'council' }), /land sites/);
+  assert.throws(() => buildWorldPlan(config, { ...twoHoldSpec(config), preset: 'duel' }), /Unknown Seven Kingdoms preset/);
+  assert.throws(() => createWorld({ ...config, ai: {} }, twoHoldSpec(config, 101, 'policy')), /missing/);
   const seeds = full ? [0, 101, 202, 303, 404, 505, 606, 707, 808, 0xffffffff] : [0, 101];
   const ticks = full ? 1000 : 100;
   const policy = loadPolicy(config.ai.runtime.policyPath);
   assert(policy);
-  const localConfig = colonyConfig(config); // The holds' config: local Age off and the World map's overrides.
-  const runtime = {
-    gridWidth: 120, gridHeight: 40, playableArea: 4800, headerHeight: 0, footerHeight: 0,
-    frameEnabled: false, frameWidth: 0, frameHeight: 0, totalWidth: 120, totalHeight: 40, mapInset: null,
-  };
+  // Without trade the holds share nothing: each colony plays exactly as alone on its own window of the atlas.
+  const isolated = { ...config, kingdoms: { ...config.kingdoms,
+    atlas: { ...config.kingdoms.atlas, trade: { ...config.kingdoms.atlas.trade, enabled: false } } } };
+  const localConfig = colonyConfig(isolated); // The holds' config: local Age off and the World map's overrides.
   for (const controller of ['council', 'policy']) {
     for (const seed of seeds) {
-      const spec = { seed, controller };
-      const world = createWorld(config, spec);
-      assert.deepEqual(world.plan, buildWorldPlan(config, spec));
+      const spec = twoHoldSpec(isolated, seed, controller);
+      const world = createWorld(isolated, spec);
+      assert.equal(world.market, undefined);
+      assert.deepEqual(world.plan, buildWorldPlan(isolated, spec));
       assert.notEqual(world.kingdoms[0].seed, world.kingdoms[1].seed);
       assert.notEqual(world.kingdoms[0].session.random, world.kingdoms[1].session.random);
       assert.equal(advanceWorld(world, ticks), ticks);
-      for (const { id, seed: localSeed, session } of world.kingdoms) {
+      const runtime = buildLocalRuntime(localConfig, world.plan);
+      for (const site of world.plan.sites) {
+        const { id, seed: localSeed } = site;
+        const { session } = world.kingdoms.find((kingdom) => kingdom.id === id);
         const alone = createGameSession(localConfig, runtime, {
           seed: localSeed, scenarioId: 'free', policy: controller === 'policy' ? policy : null,
+          terrain: buildAtlasTerrain(localConfig, runtime, world.plan.atlas, site),
         });
         for (let tick = 0; tick < ticks; tick += 1) advanceGameSession(alone);
         alone.id = session.id; // Archive IDs are allocated independently of gameplay.
@@ -324,7 +341,7 @@ function worldContracts(config, full) {
       }
     }
   }
-  const extinct = createWorld(config, { seed: 0, controller: 'council' });
+  const extinct = createWorld(isolated, twoHoldSpec(isolated, 0));
   extinct.kingdoms[0].session.state.dwarves.length = 0;
   advanceWorld(extinct);
   assert.deepEqual(extinct.kingdoms.map(({ session }) => session.state.tick), [0, 1]);
@@ -357,7 +374,7 @@ function colonyConfigContracts(config) {
   assert.deepEqual(element.resources.terrainAllowed.water, ['override', ...allowed.slice(1)]);
   assert.deepEqual(config, before, 'the shared config is not written');
   const world = createWorld({ ...config, kingdoms: { ...config.kingdoms, colonyOverrides: { 'waterWorks.gatherCost': true } } },
-    { seed: 3, controller: 'council' });
+    twoHoldSpec(config));
   assert(world.kingdoms.every(({ session }) => session.config.waterWorks.gatherCost === true));
 }
 

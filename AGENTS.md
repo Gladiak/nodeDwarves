@@ -52,7 +52,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `.nvmrc`: the pinned Node.js major (26), kept equal to `package.json` `engines.node` (E89).
 - `README.md`: product overview, quick start, controls and essential commands.
 - `AGENTS.md`: contributor and agent guidelines.
-- `DEVELOPMENT.md`: game specification, where the game stands (v3.3.0 reference runs and champion), measurement protocol, a summary of what is known, open steps, tuning surface, evidence rows from E158 and decision log (replaced `EVIDENCE.md`, archived at commit e7c6c35, which had replaced `STRATEGY.md`, archived at commit 350f27d).
+- `DEVELOPMENT.md`: game specification, where the game stands (v3.4.0; the v3.3.0 reference runs and champion still hold for Classic), measurement protocol, a summary of what is known, open steps, tuning surface, evidence rows from E158 and decision log (replaced `EVIDENCE.md`, archived at commit e7c6c35, which had replaced `STRATEGY.md`, archived at commit 350f27d).
 - `TRAINING.md`: training guide: routine, npm commands, annotated console output, hardware auto-sensing, theory and best practices.
 - `scripts/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
 - `scripts/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
@@ -63,7 +63,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test_telemetry_report_contracts.js`: Colony Report bounded pages, read-only/no-RNG rendering, verdict rules (food and water against need and months in store), config thresholds, Overview tiles and diagnosis forces (two columns when wide, evidence, no hidden next-year climate), the player-language header and calendar, status marks that differ by shape and the colour-blind palette (apart in OKLab under protanopia, deuteranopia and tritanopia), the tab bar, clamped scrolling of long pages, history bounds and samples, and lossless wrapping (included in `npm test`).
 - `src/config.js`: config loader.
 - `src/game_session.js`: scenario resolution, interactive session creation and resumable AI/tick cadence.
-- `src/modes/kingdoms/world.js`: flag-gated Duel plan, derived local seeds, fixed geometry, domestic policy
+- `src/modes/kingdoms/world.js`: flag-gated World map plan (the only preset), derived local seeds, fixed geometry, domestic policy
   selection, the holds' colony config (local Age off, `kingdoms.colonyOverrides` for World map-only rules: the wells' materials, E179), serial founding and the world tick on the chosen executor: the serial oracle (every colony one
   tick, then the regional books) or worker blocks that end on regional barriers, with recovery from the last
   checkpoint after a worker fault.
@@ -93,8 +93,8 @@ This file defines how to implement new features in a consistent, stable way.
   the village kept clear of the dashboard) and the overview of routes, blockades, caravans and the holds (boxed
   in their colours with badges and names as on the site picker, `o` leaving their numbers alone), both in the
   Classic map frame.
-- `src/render/kingdoms/view_frame.js`: the Classic map frame around the Seven Kingdoms views (Duel and World
-  map): title and world facts in the top border, the hold's dashboard in the map's top-right corner
+- `src/render/kingdoms/view_frame.js`: the Classic map frame around the Seven Kingdoms World map
+  views: title and world facts in the top border, the hold's dashboard in the map's top-right corner
   (`display.mapInset` size and margins), the open hold panel over the map with its Classic keys and the next
   hold's in the key bar, the Classic legend over the map on `l` (its KEYS section listing the
   view's own keys, its pages and closing key in the key bar) and the view's keys as keycaps in the bottom border
@@ -169,7 +169,7 @@ This file defines how to implement new features in a consistent, stable way.
   the market, report and legend replace it), teardown and local-map viewports over the Classic renderer
   (`render/kingdoms/local_frame.js`: one colony's frame with its village centre, its dashboard titled with the
   hold's name and the open hold panel laid out for the view, drawn by the colony's worker on a pooled world).
-- `scripts/kingdoms_headless.js`: seeded Duel or World map runs (given or auto-placed sites, scenario, save and
+- `scripts/kingdoms_headless.js`: seeded World map runs (given or auto-placed sites, scenario, save and
   resume, per-barrier audit, `--executor workers`) with a JSON summary and world digest, through the same world
   coordinator.
 - `scripts/test_kingdoms_executor.js`: Seven Kingdoms M4 executor contracts: digest parity with 1, 2, 4 and 7
@@ -177,7 +177,7 @@ This file defines how to implement new features in a consistent, stable way.
   answers, apply and advance faults (throw, exit, hang) recovered from the checkpoint, saves across executors,
   save blocks equal to the checkpoint, the shared policy stored once, projections, worker-drawn frames and hold
   panels (the serial colony's panel state and layout),
-  Duel, the terminal loop with background saves and the wait on leaving, settings and pool teardown (included
+  the terminal loop with background saves and the wait on leaving, settings and pool teardown (included
   in `npm test`; `--full` plays 1,000 ticks).
 - `scripts/kingdoms_bench.js`: Seven Kingdoms performance profiles (`npm run kingdoms:bench`): foundation (2, 4
   and 7 holds), standard (about 1,050 dwarves) and late (tick 8,000) worlds on the serial oracle and 1, 2, 4
@@ -215,9 +215,9 @@ This file defines how to implement new features in a consistent, stable way.
   hours; `--ticks` and `--worlds` for a shorter confirmation); each world cached in `.cache/kingdoms_eval/` as it
   ends, report in `debug/kingdoms_eval_latest.json`.
 - `scripts/test_kingdoms_contracts.js`: flag, the Seven Kingdoms menu (groups, ←→ settings, seed entry and
-  history, Duel), the site picker (cursor moves, Shift jumps, Tab back to the suggestion, marking, undo, the
-  founded spec), world controls, viewport/resize purity and isolated colony equivalence (short in `npm test`,
-  ten seeds with `--full`).
+  history), the site picker (cursor moves, Shift jumps, Tab back to the suggestion, marking, undo, the
+  founded spec), world controls, viewport/resize purity and isolated colony equivalence (two-hold World maps
+  without trade; short in `npm test`, ten seeds with `--full`).
 - `scripts/test_kingdoms_trade.js`: market timing, routes, reserves, capacity, recovery, Atlas rendering (a
   caravan on its trip bar and the market's tabs at 80x23 in Italian) and
   1,000 seeded conservation batches with deterministic replay (included in `npm test`).
@@ -230,7 +230,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test_event_text.js`: event-text translation contracts: every template round trip, at least 95% of the event types of two short seeded games translated, English unchanged, no `Math.random` and no event change, cut and unknown messages, chapter titles and transition messages, and the Italian Event Log, story ribbon and transition panel at three sizes (included in `npm test`).
 - `scripts/test_i18n_contracts.js`: translation contracts: every language has every English key with the same placeholders, config-driven labels, legend entries and tips translated, every English key used by the code, the start menu and the English lore pools equal to the code's and every language's pools of the same length, the start menu and every in-game panel (each Colony Report page and a guild mission profile included) drawn in each language at 80x24, 120x40 and 180x56 with no row overflow, no raw key and no more rows cut with an ellipsis than in English, and rendering free of `Math.random` and state changes (included in `npm test`).
 - `src/preferences.js`: player menu options (`startup.options`): validated paths under `display.`, `persistence.` and `startup.` only, stored in `saves/preferences.json` and applied to the base config (display paths also to loaded colonies, where an option never chosen takes the default config's value, after `refreshPresentation` gives them the current palettes and map effects); never gameplay.
-- `src/runtime/start_menu.js`: responsive ASCII welcome screen with main menu, difficulty-grouped scenario selection (cards with the exact world a scenario's seed founds at the current terminal size, cached, and the founding caravan against the standard colony; the free colony's seed is rolled when the menu opens, `R` rolls another, and the game is founded on that seed), saved-colony archive with preview cards (`D` asks, `D` again deletes the selected colony), options screen, the Seven Kingdoms screen in the colony menu's style (Play: Continue world, New world; the next world's seed, scenario and government changed in place with ←→, → or `R` rolling a seed and ← stepping back; World archive; Duel; the government starting at `kingdoms.controller`, the trained policy by default; cards with the world map and the holds' suggested sites or saved population, surveyed in the preview worker) and the World map site picker (arrows, Shift jumps, Tab to the suggested site, `A` auto-placing, Backspace undoing) and the decorative animation timer (`startup.menu.animations`).
+- `src/runtime/start_menu.js`: responsive ASCII welcome screen with main menu, difficulty-grouped scenario selection (cards with the exact world a scenario's seed founds at the current terminal size, cached, and the founding caravan against the standard colony; the free colony's seed is rolled when the menu opens, `R` rolls another, and the game is founded on that seed), saved-colony archive with preview cards (`D` asks, `D` again deletes the selected colony), options screen, the Seven Kingdoms screen in the colony menu's style (Play: Continue world, New world; the next world's seed, scenario and government changed in place with ←→, → or `R` rolling a seed and ← stepping back; World archive; the government starting at `kingdoms.controller`, the trained policy by default; cards with the world map and the holds' suggested sites or saved population, surveyed in the preview worker) and the World map site picker (arrows, Shift jumps, Tab to the suggested site, `A` auto-placing, Backspace undoing) and the decorative animation timer (`startup.menu.animations`).
 - `src/runtime/scenario_preview.js`: scenario world previews for the start menu: the terrain a seed founds, drawn in a worker thread from the moment the menu opens (timer fallback without workers) inside its own session random stream, and the Seven Kingdoms worlds (`describeKingdomsPreview`: the atlas a seed founds, reduced to the card's map, with the suggested or saved hold sites; the new world's atlas handed back so the site picker opens without surveying it again).
 - `src/render/start_menu.js`: start menu renderer: cached terrain atlas sharing the first playable frame's seasonal palette and active theme, dimmed by `startup.menu.background_dim`, villages kept beside the panel, solid panel with drop shadow, block-letter title with torches, selection bars (a setting's short value when its arrows do not fit), keycaps, two-column list screens with detail cards (text cut at whole sentences) and mini-maps with optional badges; decorative animation is deterministic and never touches `Math.random`.
 - `scripts/test_guild_contracts.js`: Explorers' Guild contracts: absent when off, parties within the rank cap, explorers off the map (checked at the first real departure) and counted at work, points and ranks, deterministic save round trip, measured levy recall, guild deaths avoidable, explorers away neither victims nor defenders of a surface raid, beer counted at its thirst relief, only live offers the recruits at hand can staff, points rated on the party that left and none for a lost party, long trips only from inside a field season, the adopted later start and half cap, stage 2 effects (adopted defaults, nothing granted or recorded when off, a boon granted once per returning party and none when recalled, timed expiry, raider watch lowering a raid's toll; stage 3 seals and charts holding only on their floor, seals capped and wearing away, charts expiring), read-only RNG-free panel, the panel's cards and profiles at every size (CP437 glyphs and theme colours only, the selected card in view, card-grid arrows, profile scrolling, routes traced step by step from the village to the destination), and the sealed gate scene with the guild off (CP437 glyphs, theme colours, large and compact gate, caption fallback, still without a clock, animated on it) (included in `npm test`).

@@ -223,7 +223,7 @@ function renderAtlasFrame(world, view, config, width, height, nowMs) {
     facts,
     dashboard: frame ? frame.dashboard : null,
     panel: frame ? frame.panel || null : null,
-    keys: worldViewKeys(config, { atlas: true, local: view.local, paused, report: true, market: Boolean(world.market),
+    keys: worldViewKeys(config, { local: view.local, paused, report: true, market: Boolean(world.market),
       saving: view.saving }),
     paused,
     notice: view.message,

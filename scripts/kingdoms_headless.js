@@ -12,7 +12,7 @@ const { decodeWorld, encodeWorld } = require('../src/modes/kingdoms/persistence'
 const { worldDigest } = require('../src/modes/kingdoms/digest');
 const { attachExecutor, closeExecutor, collectSessions } = require('../src/modes/kingdoms/executor');
 
-// Seeded Duel or World map runs with a JSON summary. A World map takes its founding sites from --sites
+// Seeded World map runs with a JSON summary. A World map takes its founding sites from --sites
 // (x,y:x,y:...) or places --auto N of them (default kingdoms.atlas.holds); --save writes the world at the
 // end, --resume continues a saved world. --audit checks the regional books at every barrier. --executor
 // workers (with --workers N or auto) runs the colonies on the worker pool instead of the serial oracle.
@@ -24,7 +24,6 @@ try {
       seed: { type: 'string' },
       ticks: { type: 'string', default: '1000' },
       controller: { type: 'string', default: 'council' },
-      preset: { type: 'string', default: 'duel' },
       scenario: { type: 'string', default: 'balanced' },
       sites: { type: 'string' },
       auto: { type: 'string' },
@@ -44,23 +43,20 @@ try {
     world = attachExecutor(decodeWorld(fs.readFileSync(values.resume, 'utf8'), config).world, config, executor);
   } else {
     if (!/^\d+$/.test(values.seed || '')) throw new Error('Provide --seed N or --resume FILE.');
-    if (values.preset !== 'duel' && values.preset !== 'atlas') throw new Error('Choose --preset duel or atlas.');
     const seed = Number(values.seed);
     let locations;
-    if (values.preset === 'atlas') {
-      if (values.sites) {
-        if (!/^\d+,\d+(?::\d+,\d+)+$/.test(values.sites)) throw new Error('Provide --sites x,y:x,y[:x,y...].');
-        locations = values.sites.split(':').map((site) => {
-          const [x, y] = site.split(',').map(Number);
-          return { x, y };
-        });
-      } else {
-        const count = values.auto === undefined ? atlasHoldCount(config) : Number(values.auto);
-        locations = autoAtlasSites(createWorldAtlas(config, seed), count);
-        if (!locations) throw new Error(`The atlas of seed ${seed} has no room for ${count} holds.`);
-      }
+    if (values.sites) {
+      if (!/^\d+,\d+(?::\d+,\d+)+$/.test(values.sites)) throw new Error('Provide --sites x,y:x,y[:x,y...].');
+      locations = values.sites.split(':').map((site) => {
+        const [x, y] = site.split(',').map(Number);
+        return { x, y };
+      });
+    } else {
+      const count = values.auto === undefined ? atlasHoldCount(config) : Number(values.auto);
+      locations = autoAtlasSites(createWorldAtlas(config, seed), count);
+      if (!locations) throw new Error(`The atlas of seed ${seed} has no room for ${count} holds.`);
     }
-    world = createWorld(config, { seed, controller: values.controller, preset: values.preset, locations,
+    world = createWorld(config, { seed, controller: values.controller, preset: 'atlas', locations,
       scenario: values.scenario }, { executor });
   }
   const problems = [];

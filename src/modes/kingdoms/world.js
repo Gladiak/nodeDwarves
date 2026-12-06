@@ -1,6 +1,6 @@
 'use strict';
 
-const { createHash, randomBytes } = require('node:crypto');
+const { randomBytes } = require('node:crypto');
 const { createGameSession, advanceGameSession } = require('../../game_session');
 const { buildRuntime } = require('../../runtime');
 const { loadPolicy } = require('../../ai_policy');
@@ -10,11 +10,6 @@ const { isHoldActive } = require('./hold');
 const {
   ExecutorFault, advanceBlock, attachExecutor, isPooled, maybeCheckpoint, restoreCheckpoint,
 } = require('./executor');
-
-const SITES = [
-  { id: 'ironhold', name: 'Ironhold' },
-  { id: 'stonepeak', name: 'Stonepeak' },
-];
 
 function isKingdomsEnabled(config) {
   return config.kingdoms?.enabled === true;
@@ -29,27 +24,15 @@ function atlasScenarios(config) {
   return { balanced: { blockades: [] }, ...config.kingdoms?.atlas?.scenarios };
 }
 
-// Preview and launch use the same plan. Terminal dimensions never reach the world geometry.
-function buildWorldPlan(config, { seed, controller, preset = 'duel', locations, scenario = 'balanced' } = {}) {
+// Preview and launch use the same plan. Terminal dimensions never reach the world geometry. The World map
+// (`atlas`) is the only preset: the two-hold Duel of the first milestones was removed before game 3.4.0.
+function buildWorldPlan(config, { seed, controller, preset = 'atlas', locations, scenario = 'balanced' } = {}) {
   if (!isKingdomsEnabled(config)) throw new Error('Seven Kingdoms is disabled in this configuration.');
   if (!isWorldSeed(seed)) throw new Error('World seed must be an integer between 0 and 4294967295.');
   if (controller !== 'council' && controller !== 'policy') throw new Error('Choose council or policy.');
-  if (preset === 'atlas') {
-    if (!Object.hasOwn(atlasScenarios(config), scenario)) throw new Error('Unknown World map scenario.');
-    return buildAtlasPlan(config, seed, controller, locations, scenario);
-  }
-  if (preset !== 'duel') throw new Error('Unknown Seven Kingdoms preset.');
-
-  const { gridWidth = 120, gridHeight = 40 } = config.kingdoms.duel || {};
-  if (!Number.isInteger(gridWidth) || gridWidth < 40 || gridWidth > 240
-      || !Number.isInteger(gridHeight) || gridHeight < 20 || gridHeight > 120) {
-    throw new Error('Duel grid must be 40–240 columns by 20–120 rows.');
-  }
-  const sites = SITES.map((site) => ({
-    ...site,
-    seed: createHash('sha256').update(`kingdoms:duel:v1:${seed}:${site.id}`).digest().readUInt32LE(),
-  }));
-  return { preset: 'duel', seed, controller, gridWidth, gridHeight, sites };
+  if (preset !== 'atlas') throw new Error('Unknown Seven Kingdoms preset.');
+  if (!Object.hasOwn(atlasScenarios(config), scenario)) throw new Error('Unknown World map scenario.');
+  return buildAtlasPlan(config, seed, controller, locations, scenario);
 }
 
 // Use the existing runtime loader with no terminal frame or inset reserved on the local maps.
@@ -115,24 +98,21 @@ function createWorld(config, spec, { executor = {}, test } = {}) {
   const policy = plan.controller === 'policy' ? loadDomesticPolicy(config.ai?.runtime?.policyPath) : null;
   const localConfig = colonyConfig(config);
   const kingdoms = plan.sites.map((site) => {
-    let terrain;
-    if (plan.atlas) terrain = buildAtlasTerrain(localConfig, runtime, plan.atlas, site);
+    const terrain = buildAtlasTerrain(localConfig, runtime, plan.atlas, site);
     return { ...site,
       session: createGameSession(localConfig, runtime, { scenarioId: 'free', seed: site.seed, policy, terrain }) };
   });
   // The id names the world's save slot only; it never reaches a colony or a regional decision.
   const world = { id: randomBytes(12).toString('hex'), spec: worldSpec(plan), plan, kingdoms, tick: 0 };
-  const market = plan.atlas && createMarket(config, plan);
+  const market = createMarket(config, plan);
   if (market) world.market = market;
   return attachExecutor(world, config, executor, test);
 }
 
 // The normalized founding choice a save keeps to rebuild the same plan.
 function worldSpec(plan) {
-  const spec = { preset: plan.preset, seed: plan.seed, controller: plan.controller };
-  if (plan.sites[0]?.location) spec.locations = plan.sites.map(({ location }) => ({ ...location }));
-  if (plan.preset === 'atlas') spec.scenario = plan.scenario;
-  return spec;
+  return { preset: plan.preset, seed: plan.seed, controller: plan.controller,
+    locations: plan.sites.map(({ location }) => ({ ...location })), scenario: plan.scenario };
 }
 
 // The serial oracle: every colony one tick, then the regional books, tick after tick.

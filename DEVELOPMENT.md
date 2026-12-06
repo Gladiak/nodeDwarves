@@ -20,7 +20,7 @@ rows here continue from E158.
 
 Contents:
 1. Goal and game specification
-2. Where the game stands (v3.3.0)
+2. Where the game stands (v3.4.0)
 3. Measurement protocol
 4. What is known (summary of the archive)
 5. Open steps
@@ -58,7 +58,12 @@ Avoidable deaths: every death except old age (starvation, thirst, cold, disease,
 ruins expeditions, hunting accidents, guild missions; `AVOIDABLE_CAUSES` in `src/ai/outcome_reward.js`). Every
 life counts: an avoidable death must cost more than a new life can earn (E73).
 
-## 2. Where the game stands (v3.3.0)
+## 2. Where the game stands (v3.4.0)
+
+Classic play is the 3.3.0 game: the 3.4.0 changes (the Seven Kingdoms, the wells switches, ruins and the weather
+paused with the game) leave a Classic colony's simulation identical (`sim_fingerprint` IDENTICAL to tag v3.3.0 on seeds 101-404 at
+1,000, 4,000 and 8,000 ticks), so the reference runs
+and the champion below still hold.
 
 **Game.** Reference runs: E151 (`experiments/runs/2026-12-04_discovery/fwide_{setd,fresh}_age.json`,
 git-ignored; council play, 48 games each, played to 40,000 ticks and stopped at the first Age end; set D seeds
@@ -338,6 +343,8 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-06 | E178 | Seven Kingdoms terrarium: the Classic champion running every hold keeps a small gate edge but grows smaller colonies and loses one world in 12; it is now the menu's default government (`kingdoms.controller`, the user's choice). Hold temperaments (generosity, sociability, belligerence drawn from the world's seed) add variety but two new extinctions: off by default, kept as an option. Wells short confirmation: +1.2/+1.3 points with lower bounds above 0, below the +2 bar, not adopted. |
 | 2026-12-06 | E179 | The World map's holds dig their wells as soon as they need them (materials gathered and paid when a builder starts), Classic unchanged; the Seven Kingdoms gate no longer asks for a 2-point gain, only a gain sure to be above zero with no new extinction, famine or extra deaths (the user's decision). |
 | 2026-12-06 | E180 | The Seven Kingdoms' own training is removed (no new run): the training server, the foreign-council trainer, its reward, observation and policy format, the registry and rollback, and their tests; no learned foreign policy had been promoted, so no world changes. `kingdoms_eval` keeps the gate for config changes (`--candidate-config`) and the Classic champion (`--domestic policy`); config `kingdoms.foreign` becomes `kingdoms.evaluation`. The code stays in git at commit 31f62a1. |
+| 2026-12-06 | - | The two-hold Duel preset (E161) is removed before the release, as the River basin was in E168: the World map is the Seven Kingdoms' only world, its menu row, view, config (`kingdoms.duel`) and `--preset duel` are gone, and the isolated-colony contract now runs on two-hold World maps without trade; Duel worlds were never saved, so no save changes. |
+| 2026-12-06 | - | Release v3.4.0 - The Seven Kingdoms (game version 3.4.0): the World map of seven holds with trade, diplomacy, saves and the worker pool (E161-E171), gate v3 and the wells for its holds (E177, E179), the terrarium tools (E178), ruins and paused weather; Classic saves of 3.3.0 load unchanged. |
 | 2026-12-06 | - | The weather on the map stops while the game is paused (manual pause or a story hold): its particles follow a running clock of the time controls, equal to the wall clock until the first pause; presentation only, water motion keeps the wall clock. |
 | 2026-12-06 | E174 | Seven Kingdoms foreign reward v3 (aid delivered, pacts kept, aid refused) with MAPPO and the league as the training defaults: the councils sign and help more, the gate stays at +0.3 to +1.3 points, short of +2; nothing promoted. Gate loss is 87% living holds briefly under 3 months of water, out of the foreign council's reach: next is the market's water line, measured on the rules council. |
 | 2026-12-06 | E175 | Seven Kingdoms water line on the rules council: a desired vital stock at 240 ticks of need (B) and aid at the same line (C, D) give -0.14, +1.48 and +0.72 points on the reduced worlds, C and D with a new extinction; nothing adopted (`vitalDesiredTicks` 0). 98% of the water dips are holds producing less water than they drink: the line is domestic, a Classic water-works change, not a market one. |

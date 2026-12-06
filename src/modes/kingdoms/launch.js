@@ -23,13 +23,13 @@ const NOTICE_MS = 4000;
 // `autosaveTicks` world ticks (at most once per `minAutosaveMs`, skipped while a write is under way) and on
 // leaving. A save pauses the game only to capture the boundary; the file is written in the background, one
 // write after another, and leaving waits for every write. A failed save on leaving keeps the world open and
-// the next leave exits without saving. Other presets stay in memory.
+// the next leave exits without saving.
 function playKingdoms(world, config, { input = process.stdin, output = process.stdout, saveSettings = null,
   notice: initialNotice = '' } = {}) {
   const controls = createTimeControls(config);
   const saving = Boolean(saveSettings?.enabled) && isSavableWorld(world);
   let selected = 0;
-  let local = world.plan.preset === 'atlas';
+  let local = true;
   let marketOpen = false;
   // The legend (l) and its page, and the hold boxes on the World map overview (o), on by default.
   let legendOpen = false;
@@ -245,16 +245,16 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       if (key.toLowerCase() === 'l') {
         legendOpen = !legendOpen; legendPage = 0; marketOpen = false; reportOpen = false; closeHoldPanels(holdUi);
       }
-      else if (key.toLowerCase() === 'o' && world.plan.atlas) boxes = !boxes;
+      else if (key.toLowerCase() === 'o') boxes = !boxes;
       else if (key.toLowerCase() === 'm' && world.market) {
         marketOpen = !marketOpen; reportOpen = false; legendOpen = false; panelScroll = 0; closeHoldPanels(holdUi);
       }
-      else if (key.toLowerCase() === 'r' && world.plan.atlas) {
+      else if (key.toLowerCase() === 'r') {
         reportOpen = !reportOpen; marketOpen = false; legendOpen = false; closeHoldPanels(holdUi);
       }
       else if (key.toLowerCase() === 's' && saving) save('manual', Date.now());
       else if (key === '\r' || key === '\n') local = true;
-      else if (key === '\t' && world.plan.atlas) {
+      else if (key === '\t') {
         showHold((selected + 1) % world.kingdoms.length);
         local = true;
       }

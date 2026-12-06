@@ -127,15 +127,13 @@ function holdPanelKeys(panel, config, viewKeys) {
   return next && !taken ? [...keys, next] : keys;
 }
 
-// The keys of a Seven Kingdoms world view, most useful first ([key, label] pairs in the player's language): on
-// the World map (`atlas`) Tab moves between holds and Esc leads back to the map, in the Duel the arrows do and
-// Esc leads back to the regional view.
+// The keys of a Seven Kingdoms world view, most useful first ([key, label] pairs in the player's language): Tab
+// moves between holds and Esc leads from a hold back to the World map.
 function worldViewKeys(config, options) {
   const hud = (id) => t(config, `hud.keys.${id}`);
   const tr = (id) => t(config, `menu.kingdoms.${id}`);
-  const switchKey = options.atlas ? 'Tab' : '↑↓';
   const keys = options.local
-    ? [['Esc', options.atlas ? tr('key_world_map') : tr('regional')], [switchKey, tr('key_switch')]]
+    ? [['Esc', tr('key_world_map')], ['Tab', tr('key_switch')]]
     : [['↑↓', tr('key_select')], ['Enter', tr('key_visit')]];
   keys.push(['Space', hud(options.paused ? 'resume' : 'pause')]);
   if (options.paused) keys.push(['.', hud('step')]);
@@ -150,12 +148,10 @@ function worldViewKeys(config, options) {
   }
   keys.push(['[ ]', hud('speed')]);
   if (options.report) keys.push(['r', hud('report')]);
-  keys.push(['l', hud('legend')]);
-  if (options.atlas) keys.push(['o', tr('key_boxes')]);
+  keys.push(['l', hud('legend')], ['o', tr('key_boxes')]);
   if (options.market) keys.push(['m', tr('key_market')]);
   if (options.saving) keys.push(['s', hud('save')]);
-  if (options.atlas) keys.push(['Tab', tr('key_switch')]);
-  keys.push(['Esc', hud('menu')]);
+  keys.push(['Tab', tr('key_switch')], ['Esc', hud('menu')]);
   return keys;
 }
 

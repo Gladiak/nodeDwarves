@@ -4,8 +4,8 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v3.3.0 - A Hold in Two Tongues**: the whole game in English or Italian, a lens to look at any tile of the map, seasonal weather, safer Underrealm crews, wells beyond a full village and a smarter AI steward. 🇮🇹🔎
-Before it, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
+Current release: **v3.4.0 - The Seven Kingdoms**: seven holds founded on one World map, trading food, water, wood and stone by caravan, signing pacts, sending aid and quarrelling over roads, each hold run by the trained AI steward, plus the ruins of a lost civilization on every map. 👑🏰🐫
+Before it, **v3.3.0 - A Hold in Two Tongues** brought the whole game in English or Italian and a lens to look at any tile of the map, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
 Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
@@ -142,14 +142,14 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 `--load saves/COLONY_ID.json` or `--config /path/to/config.json`. `--seed` and `--scenario` start a
 new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
-**The Seven Kingdoms (experimental).** 🏰🏰🏰🏰🏰🏰🏰 Set `kingdoms.enabled` to `true` in your config to open the
-mode with `K`, directly below **New colony**. The screen looks like the colony menu: **Continue world** and
+**The Seven Kingdoms.** 🏰🏰🏰🏰🏰🏰🏰 Press `K`, directly below **New colony**, to open the mode
+(`kingdoms.enabled`, on by default). The screen looks like the colony menu: **Continue world** and
 **New world** to play, then the next world's settings, changed in place with ←→: the **seed** (→ or `R` rolls a
 new one, ← goes back, Enter types one), the **scenario** (**Balanced** keeps every route open, **Regional
 crisis** closes all the routes of the busiest hold for a while mid-game, **Border dispute** sets two holds
 quarrelling over the busiest road, **Famine** blights the food of the western holds) and the **government** (the
 trained AI policy, the Classic champion, by default, or the rules-based council; `kingdoms.controller`). The card beside them shows the world those settings found, with
-the suggested site of every hold; the **World archive** and the **Duel** sit below.
+the suggested site of every hold; the **World archive** sits below.
 
 **New world** founds seven holds on a 512×192 landscape. 🗺️ The map fills the screen with the lit footprint of
 the hold you are placing; move it with the arrows (Shift jumps further, Tab goes back to the suggested site) and
@@ -177,8 +177,7 @@ food or water asks a neighbour for aid and gets a one-way caravan, and a tense r
 truce reopens it. No council ever gives away what its own people need. 💾 A World map is saved at founding, with `S`, every 600 world ticks and when you leave; **Continue
 world** and the **World archive** (`D` twice deletes) bring it back, and a damaged save opens its previous copy.
 
-**Duel** founds Ironhold and Stonepeak on two separate maps and runs in memory until you leave. In both modes
-the arrows and Enter visit a hold, Space pauses, `.` steps one world tick and `[` `]` change the speed; the top
+On the world map the arrows and Enter visit a hold, Space pauses, `.` steps one world tick and `[` `]` change the speed; the top
 border shows the world ticks per second the game really keeps up (`≈ t/s`) next to the chosen speed.
 
 ⚙️ The holds run on worker threads (`kingdoms.executor.mode` `workers`; `workers`: `auto`, one thread per hold
@@ -186,9 +185,9 @@ up to the cores minus one, or a number); `serial` keeps them all in the main thr
 for tick: the workers give exactly the serial result, about three times faster for big worlds (enough for 25x),
 a save pauses the game for a few hundredths of a second and is written in the background, and if a thread fails
 the world rebuilds itself from its last checkpoint and plays the lost ticks again.
-Headless runs: `npm run kingdoms:headless -- --preset atlas --seed 101 --ticks 1000 --audit` (seven auto-placed
+Headless runs: `npm run kingdoms:headless -- --seed 101 --ticks 1000 --audit` (seven auto-placed
 holds; `--scenario regional_crisis`, `--sites x,y:x,y:...`, `--save FILE`, `--resume FILE`,
-`--executor workers --workers 7`), or `--preset duel`. `npm run kingdoms:test` checks trade, saves, the
+`--executor workers --workers 7`). `npm run kingdoms:test` checks trade, saves, the
 seven-hold world and the worker pool; `npm run kingdoms:validate` is the long milestone check (10 seeds ×
 2 scenarios × 8,000 ticks; `--executor workers --parity-every 1000` against a serial twin) and
 `npm run kingdoms:bench` measures speed, memory and the terminal loop (`--tui`). 🧠 `npm run kingdoms:eval`

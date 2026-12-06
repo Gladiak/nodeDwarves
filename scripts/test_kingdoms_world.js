@@ -283,7 +283,7 @@ function persistenceContracts(config, { settings, spec }) {
   const legacy = legacySave(world);
   assert.equal(worldDigest(decodeWorld(legacy, config).world).digest, worldDigest(world).digest, 'schema 1 loads');
   assert.throws(() => saveWorld(world, { ...settings, maxBytes: 1000 }, config), /exceeds/);
-  assert.throws(() => encodeWorld(createWorld(config, { seed: 1, controller: 'council' })), /Only World map/);
+  assert.throws(() => encodeWorld({ ...world, plan: { ...world.plan, preset: 'duel' } }), /Only World map/);
   const bytes = Buffer.byteLength(text);
   assert(bytes < settings.maxBytes);
   console.log(`Seven Kingdoms world: PASS two generations, backup recovery, double corruption, tamper, damaged block and truncation, schema 1 load, bounds and deletion (${(bytes / 1048576).toFixed(1)} MiB at tick 20)`);
@@ -603,7 +603,7 @@ async function flowContracts(directory) {
   assert.equal(worldDigest(loaded.world).digest, saved);
 
   const third = menu({ initialScreen: 'kingdoms' });
-  third.term.key('\x1b[A\x1b[A\r'); // Wraps past Duel to the World archive.
+  third.term.key('\x1b[A\r'); // Wraps to the World archive, the last row.
   assert.match(third.term.frame(), /ARCHIVIO DEI MONDI|Archivio dei mondi/i);
   third.term.key('d');
   assert.match(third.term.frame(), /D di nuovo elimina/);

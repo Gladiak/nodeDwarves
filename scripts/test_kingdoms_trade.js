@@ -277,7 +277,7 @@ function liveAtlas() {
 
   settings.kingdoms.atlas.trade.enabled = false;
   assert.equal(createWorld(settings, spec).market, undefined);
-  assert.equal(createWorld(settings, { ...spec, preset: 'duel' }).market, undefined);
+  assert.throws(() => createWorld(settings, { ...spec, preset: 'duel' }), /Unknown Seven Kingdoms preset/);
 }
 
 // A vital good's desired stock (E175): `vitalDesiredTicks` of need raises the shortage line, and with it the
