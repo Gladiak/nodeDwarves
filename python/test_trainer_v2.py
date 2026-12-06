@@ -1,4 +1,4 @@
-"""Contracts for the lean v2 trainer (STRATEGY.md T2), run by scripts/test_recipe_contracts.js.
+"""Contracts for the lean v2 trainer (STRATEGY.md T2), run by scripts/test/test_recipe_contracts.js.
 
 1. Train/serve parity: a policy saved by the v2 trainer produces in the game's JS inference
    (src/ai/policy.js) the same outputs Python computes, on real game states.

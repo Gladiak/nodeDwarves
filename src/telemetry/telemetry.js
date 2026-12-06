@@ -1,22 +1,22 @@
 "use strict";
 
 const { clamp, padRight } = require("../utils");
-const { getStockpileTarget } = require("../simulation/resources");
-const { getFestivalStatus } = require("../simulation/festivals");
-const { getAlchemyStatus } = require("../simulation/alchemy");
-const { getWorldEventStatus } = require("../simulation/world_events");
-const { getExternalCampStatus } = require("../simulation/external_camps");
-const { getSchismStatus } = require("../simulation/schism");
-const { getSocialDramaStatus } = require("../simulation/social_drama");
-const { resolveLegacyEffects } = require("../simulation/legacy_effects");
-const { getEpicConflictStatus } = require('../simulation/epic_conflicts');
-const { getLandmarkStatus } = require('../simulation/landmarks');
+const { getStockpileTarget } = require("../simulation/economy/resources");
+const { getFestivalStatus } = require("../simulation/culture/festivals");
+const { getAlchemyStatus } = require("../simulation/economy/alchemy");
+const { getWorldEventStatus } = require("../simulation/conflict/world_events");
+const { getExternalCampStatus } = require("../simulation/conflict/external_camps");
+const { getSchismStatus } = require("../simulation/culture/schism");
+const { getSocialDramaStatus } = require("../simulation/culture/social_drama");
+const { resolveLegacyEffects } = require("../simulation/narrative/legacy_effects");
+const { getEpicConflictStatus } = require('../simulation/conflict/epic_conflicts');
+const { getLandmarkStatus } = require('../simulation/culture/landmarks');
 const {
   formatWarriorDisplayNameById,
   resolveWarriorLeagueEpicName,
-} = require("../simulation/warriors");
-const { createDwarfIdentityCache } = require("../dwarf_identity");
-const { resolvePlaceLabel } = require('../place_identity');
+} = require("../simulation/conflict/warriors");
+const { createDwarfIdentityCache } = require("../identity/dwarf_identity");
+const { resolvePlaceLabel } = require('../identity/place_identity');
 const { buildStoryDirectorSectionRows } = require('./story_director');
 const { getColorConfig, applyColor } = require("../render/colors");
 const { fitLine, wrapLine } = require("../render/format");
@@ -56,15 +56,6 @@ function buildTelemetrySections(state, config, width, options = {}) {
     includeMyths,
   });
   return sections;
-}
-
-// Return telemetry page layouts as plain serializable objects.
-function getTelemetryLayouts() {
-  return TELEMETRY_LAYOUT.map((layout) => ({
-    id: String(layout.id || ""),
-    title: String(layout.title || ""),
-    sections: Array.isArray(layout.sections) ? layout.sections.slice() : [],
-  }));
 }
 
 // Build the left and right telemetry columns.
@@ -4738,7 +4729,6 @@ function formatTempleProgressStatus(templeJob, config) {
 module.exports = {
   buildTelemetrySections,
   getSectionValue,
-  getTelemetryLayouts,
   formatColumns,
   getTelemetryColumnWidth,
   formatCompactNumber,

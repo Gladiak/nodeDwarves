@@ -1,6 +1,6 @@
 """Lean PPO trainer for action space v2 (STRATEGY.md step T2).
 
-Runs one phase of a recipe run folder written by scripts/train_recipe.js:
+Runs one phase of a recipe run folder written by scripts/ai/train_recipe.js:
 
     python python/trainer_v2.py --run <run dir> --phase <name> --rep <n>
 
@@ -39,7 +39,7 @@ from v2.rollout import weights_payload, worker_main  # noqa: E402
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--run", required=True, help="run folder written by scripts/train_recipe.js")
+    parser.add_argument("--run", required=True, help="run folder written by scripts/ai/train_recipe.js")
     parser.add_argument("--phase", required=True)
     parser.add_argument("--rep", type=int, required=True)
     return parser.parse_args()

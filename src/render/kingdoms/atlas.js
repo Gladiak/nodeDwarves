@@ -4,16 +4,16 @@ const { t } = require('../../i18n');
 const { clamp, padRight } = require('../../utils');
 const { updateSeason } = require('../../simulation/season');
 const { localFrame } = require('./local_frame');
-const { buildGridBase } = require('../grid');
+const { buildGridBase } = require('../map/grid');
 const { getColorConfig, applyColor } = require('../colors');
 const { dashboardRect, framedView, mapCells, worldViewKeys } = require('./view_frame');
 const { holdBadge, holdOutline } = require('./hold_marks');
 const { drawKingdomPanel, openPanel, panelKeys, speedLabel } = require('./trade');
 const { routeStatus } = require('../../modes/kingdoms/market');
 const { holdPopulation, holdTick, isHoldActive } = require('../../modes/kingdoms/hold');
-const { resolveDayNight, nightTerrainCell } = require('../day_night');
-const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require('../water_motion');
-const { resolveWeatherEffects, particlePositions, weatherParticleCell } = require('../weather_effects');
+const { resolveDayNight, nightTerrainCell } = require('../map/day_night');
+const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require('../map/water_motion');
+const { resolveWeatherEffects, particlePositions, weatherParticleCell } = require('../map/weather_effects');
 
 const atlasCache = new WeakMap();
 // Rows kept between the dashboard and the village it would otherwise crowd.

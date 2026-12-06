@@ -8,7 +8,7 @@
 // blocks out as bordered cards like the Overview tiles, and a page taller than the panel scrolls with the
 // up/down arrows (scroll position in state.ui.telemetryPanel.scroll, UI state only).
 
-const { buildFramedBox, applyFramedPanel } = require('../render/panel_frame');
+const { buildFramedBox, applyFramedPanel } = require('../render/panels/panel_frame');
 const { padRight, clamp } = require('../utils');
 const { fitLine, wrapLine } = require('../render/format');
 const { getColorConfig } = require('../render/colors');

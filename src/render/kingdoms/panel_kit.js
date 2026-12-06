@@ -6,7 +6,7 @@
 // drop shadow over the dimmed map). Colour keys only, from the active theme; pure, never Math.random.
 
 const { dimCell } = require('../colors');
-const { getShadowDim } = require('../panel_frame');
+const { getShadowDim } = require('../panels/panel_frame');
 
 const length = (text) => Array.from(String(text)).length;
 

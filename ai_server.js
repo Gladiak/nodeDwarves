@@ -1,6 +1,6 @@
 'use strict';
 
-const { LEVER_ACTION_PREFIX, isLeverActionId } = require('./src/simulation/levers');
+const { LEVER_ACTION_PREFIX, isLeverActionId } = require('./src/simulation/council/levers');
 const readline = require('readline');
 const fs = require('fs');
 const v8 = require('v8');
@@ -16,7 +16,7 @@ const {
   buildObservationPlan,
   assembleObservationVector,
 } = require('./src/ai/observation_layout');
-const { getFestivalObservation } = require('./src/simulation/festivals');
+const { getFestivalObservation } = require('./src/simulation/culture/festivals');
 const { clamp } = require('./src/utils');
 const { computeOutcomeSignals, computeOutcomeReward, avoidableDeathCount, rebaseForEndedCycles } = require('./src/ai/outcome_reward');
 

@@ -8,26 +8,26 @@ const { spawn } = require('child_process');
 const { loadConfig } = require('./src/config');
 const { buildRuntime, getTerminalSize, setupResizeHandler } = require('./src/runtime');
 const { fitStateToGrid } = require('./src/state');
-const { createGameSession, advanceGameSession } = require('./src/game_session');
-const { withSessionRandom } = require('./src/session_random');
-const { getSaveSettings, saveGame, loadGame, listSavedGames } = require('./src/persistence');
+const { createGameSession, advanceGameSession } = require('./src/session/game_session');
+const { withSessionRandom } = require('./src/session/session_random');
+const { getSaveSettings, saveGame, loadGame, listSavedGames } = require('./src/session/persistence');
 const { showStartMenu } = require('./src/runtime/start_menu');
 const { createWorld } = require('./src/modes/kingdoms/world');
 const { playKingdoms } = require('./src/modes/kingdoms/launch');
 const { attachExecutor, closeExecutor } = require('./src/modes/kingdoms/executor');
 const { getWorldSaveSettings, isSavableWorld, loadWorld, saveWorld } = require('./src/modes/kingdoms/persistence');
-const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences, displayChoices, refreshPresentation } = require('./src/preferences');
+const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences, displayChoices, refreshPresentation } = require('./src/session/preferences');
 const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('./src/runtime/onboarding');
-const { canShowTip } = require('./src/render/tip_panel');
+const { canShowTip } = require('./src/render/panels/tip_panel');
 const { renderFrame } = require('./src/render');
-const { moveLegendPage } = require('./src/render/legend_panel');
+const { moveLegendPage } = require('./src/render/panels/legend_panel');
 const {
   getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
   toggleLensDetail, setLensTheme, lensTargetOfEvent, dwarvesAt, lensCellAllowed, nearestAllowedCell,
-} = require('./src/render/lens');
-const { startItem, cycleDetailItem, detailDwarfId } = require('./src/render/lens_detail');
-const { viewDepth } = require('./src/render/lens_panel');
-const { eventLogEntryAt } = require('./src/render/event_log_panel');
+} = require('./src/render/lens/lens');
+const { startItem, cycleDetailItem, detailDwarfId } = require('./src/render/lens/lens_detail');
+const { viewDepth } = require('./src/render/lens/lens_panel');
+const { eventLogEntryAt } = require('./src/render/panels/event_log_panel');
 const {
   ensureInspectState, ensureLegendState, ensureTelemetryPanelState, ensureWarriorPanelState, ensureEventLogState,
   ensureSaveMapState, openInspect, toggleLegend, toggleInspect, toggleTelemetryPanel, toggleWarriorPanel, closeGuildPanel,
@@ -36,10 +36,10 @@ const {
 } = require('./src/runtime/panel_state');
 const { clearScreen, moveCursorHome, hideCursor, showCursor, enterAlternateScreen, leaveAlternateScreen } = require('./src/terminal');
 const { loadPolicy } = require('./src/ai_policy');
-const { shouldTriggerEndgameReset, runEndgameReset } = require('./src/simulation/endgame');
+const { shouldTriggerEndgameReset, runEndgameReset } = require('./src/simulation/conflict/endgame');
 const { exportChronicle } = require('./src/chronicle_export');
 const { t } = require('./src/i18n');
-const { buildCurrentChronicleSnapshot } = require('./src/simulation/chronicle');
+const { buildCurrentChronicleSnapshot } = require('./src/simulation/narrative/chronicle');
 const {
   changeSpeedLevel,
   consumeSimulationAdvance,
@@ -56,7 +56,7 @@ const {
 const {
   emitEndgameTransitionStarted,
   emitEndgameTransitionCompleted,
-} = require('./src/simulation/endgame_events');
+} = require('./src/simulation/narrative/endgame_events');
 
 let session = null;
 let config;
@@ -611,7 +611,7 @@ function triggerMapExport(state, config, runtime, options = {}) {
     snapshotPath,
     layerTags,
   });
-  const scriptPath = path.join(__dirname, 'scripts', 'export_map.js');
+  const scriptPath = path.join(__dirname, 'scripts', 'tools', 'export_map.js');
   args.unshift(scriptPath);
 
   const child = spawn(process.execPath, args, {

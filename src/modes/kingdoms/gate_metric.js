@@ -1,6 +1,6 @@
 'use strict';
 
-// The World map gate metric (blueprint 11), read by `scripts/kingdoms_eval.js`. A hold scores 1 at a sampled
+// The World map gate metric (blueprint 11), read by `scripts/kingdoms/kingdoms_eval.js`. A hold scores 1 at a sampled
 // tick when it is alive with at least `foodMonths` months of food and `waterMonths` months of water in store,
 // else 0 (`kingdoms.evaluation.gate`). v2 (E172) asked for 3 and 3, the Colony Report's watch threshold; v3
 // (E177) asks for 3 months of food and 2 of water: a large Classic colony keeps its water at the stockpile
@@ -32,9 +32,4 @@ function gateScore(kingdom, gate = gateDefaults) {
   return vitals.foodMonths >= gate.foodMonths && vitals.waterMonths >= gate.waterMonths ? 1 : 0;
 }
 
-// The world's gate sample now: the mean of every founded hold's score.
-function gateSample(world, gate = gateDefaults) {
-  return world.kingdoms.reduce((sum, kingdom) => sum + gateScore(kingdom, gate), 0) / world.kingdoms.length;
-}
-
-module.exports = { checkGate, gateSample, gateScore, gateSettings };
+module.exports = { checkGate, gateScore, gateSettings };

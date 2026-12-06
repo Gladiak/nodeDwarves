@@ -3,7 +3,7 @@
 /*
 One-at-a-time sensitivity screen of the core tuning keys (STRATEGY.md R6).
 
-For every key in scripts/audit_config.js CORE_KEYS (with --keys all, also FROZEN_KEYS), plays the same games with the key at
+For every key in scripts/tools/audit_config.js CORE_KEYS (with --keys all, also FROZEN_KEYS), plays the same games with the key at
 (1 - delta) and (1 + delta) of its current value via challenge_probe.js --set, and reports the paired
 effect of the change on final population, avoidable deaths and progress (Underrealm depth x20 +
 landmark stages x5). A key is "sensitive" when any effect has |z| >= 2. Resumable: finished keys are
@@ -16,7 +16,7 @@ Usage:
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { CORE_KEYS, FROZEN_KEYS } = require('../scripts/audit_config');
+const { CORE_KEYS, FROZEN_KEYS } = require('../scripts/tools/audit_config');
 
 const ROOT = path.resolve(__dirname, '..');
 const PROBE = path.join(__dirname, 'challenge_probe.js');

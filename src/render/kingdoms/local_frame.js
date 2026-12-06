@@ -1,10 +1,10 @@
 'use strict';
 
-const { renderFrame } = require('..');
-const { getVillageCenter } = require('../../simulation/structures');
+const { renderFrame } = require('../../render');
+const { getVillageCenter } = require('../../simulation/economy/structures');
 const { getColorConfig } = require('../colors');
-const { applyMapInsetPanel } = require('../map_inset_panel');
-const { resolveDayNight, nightPanelColors } = require('../day_night');
+const { applyMapInsetPanel } = require('../panels/map_inset_panel');
+const { resolveDayNight, nightPanelColors } = require('../map/day_night');
 const { buildHoldPanel } = require('../../modes/kingdoms/hold_panels');
 
 // The frame symbols of the Classic map frame (display.frame), shared by the colony dashboard's border.

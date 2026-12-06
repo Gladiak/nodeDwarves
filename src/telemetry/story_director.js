@@ -1,6 +1,6 @@
 'use strict';
 
-const { getStoryDirectorConfig } = require('../simulation/story_director');
+const { getStoryDirectorConfig } = require('../simulation/narrative/story_director');
 const { translator } = require('../i18n');
 const { translateEventText } = require('../render/event_text');
 

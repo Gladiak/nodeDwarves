@@ -3,8 +3,8 @@
 const path = require('path');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const { createTerrain } = require('../state/terrain');
-const { createSessionRandom, withSessionRandom } = require('../session_random');
-const { buildPreviewMap, getPreviewSize } = require('../persistence');
+const { createSessionRandom, withSessionRandom } = require('../session/session_random');
+const { buildPreviewMap, getPreviewSize } = require('../session/persistence');
 const { buildRuntime, getTerminalSize } = require('../runtime');
 const { autoAtlasSites, createWorldAtlas } = require('../modes/kingdoms/atlas');
 

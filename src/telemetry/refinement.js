@@ -1,6 +1,6 @@
 'use strict';
 
-const { resolveLegacyEffects } = require('../simulation/legacy_effects');
+const { resolveLegacyEffects } = require('../simulation/narrative/legacy_effects');
 
 // Observers live outside saves and PPO state; absent observers are cheap no-ops.
 const movementObservers = new WeakMap();

@@ -1,6 +1,6 @@
 'use strict';
 
-const { LEVER_ACTION_PREFIX, isLeverActionId } = require('../simulation/levers');
+const { LEVER_ACTION_PREFIX, isLeverActionId } = require('../simulation/council/levers');
 const fs = require('fs');
 const path = require('path');
 const { clamp } = require('../utils');

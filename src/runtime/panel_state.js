@@ -5,9 +5,9 @@
 // or select inside the open one. Shared by the Classic loop (app.js) and the Seven Kingdoms hold view, which
 // runs the same helpers on an app-side `ui` beside a colony's state. UI only: no game state, no RNG.
 
-const { listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('../render/guild_panel');
+const { listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('../render/guild/guild_panel');
 const { getTelemetryPanelPageCount, moveTelemetryPanelScroll } = require('../telemetry/telemetry_panel');
-const { getSpawnOrderedIds } = require('../dwarf_lore');
+const { getSpawnOrderedIds } = require('../identity/dwarf_lore');
 
 const EVENT_LOG_FILTERS = ['all', 'drama'];
 

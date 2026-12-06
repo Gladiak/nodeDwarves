@@ -1,19 +1,19 @@
 'use strict';
 
 const { clamp } = require('../utils');
-const { pickClanId } = require('../clans');
-const { createTempleState, createPrestigeState } = require('../simulation/temple');
-const { createSchismState } = require('../simulation/schism');
-const { createDwarfWarriorState, createWarriorsState } = require('../simulation/warriors');
-const { createDwarfSocialState, createSocialDramaState } = require('../simulation/social_drama');
-const { createStoryDirectorState } = require('../simulation/story_director');
-const { createExperienceLedger } = require('../simulation/experience_ledger');
-const { createChronicleState } = require('../simulation/chronicle');
-const { createWorldLegacyState } = require('../simulation/world_legacy');
-const { createEpicConflictState } = require('../simulation/epic_conflicts');
-const { createLandmarkState } = require('../simulation/landmarks');
-const { createWorldProfile } = require('../simulation/world_profile');
-const { bootstrapPlaceRegistry, createPlaceRegistry } = require('../place_identity');
+const { pickClanId } = require('../identity/clans');
+const { createTempleState, createPrestigeState } = require('../simulation/culture/temple');
+const { createSchismState } = require('../simulation/culture/schism');
+const { createDwarfWarriorState, createWarriorsState } = require('../simulation/conflict/warriors');
+const { createDwarfSocialState, createSocialDramaState } = require('../simulation/culture/social_drama');
+const { createStoryDirectorState } = require('../simulation/narrative/story_director');
+const { createExperienceLedger } = require('../simulation/narrative/experience_ledger');
+const { createChronicleState } = require('../simulation/narrative/chronicle');
+const { createWorldLegacyState } = require('../simulation/narrative/world_legacy');
+const { createEpicConflictState } = require('../simulation/conflict/epic_conflicts');
+const { createLandmarkState } = require('../simulation/culture/landmarks');
+const { createWorldProfile } = require('../simulation/land/world_profile');
+const { bootstrapPlaceRegistry, createPlaceRegistry } = require('../identity/place_identity');
 const { ensureMapLayers } = require('../simulation/map_layers');
 const {
   createTerrain,

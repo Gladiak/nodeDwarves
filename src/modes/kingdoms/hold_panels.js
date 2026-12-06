@@ -13,10 +13,10 @@ const {
   toggleGuildPanel, toggleInspect, toggleTelemetryPanel, toggleWarriorPanel,
 } = require('../../runtime/panel_state');
 const { buildTelemetryPanel } = require('../../telemetry/telemetry_panel');
-const { buildEventLogPanel } = require('../../render/event_log_panel');
-const { buildInspectPanel } = require('../../render/inspect');
-const { buildWarriorPanel } = require('../../render/warrior_panel');
-const { buildGuildPanel } = require('../../render/guild_panel');
+const { buildEventLogPanel } = require('../../render/panels/event_log_panel');
+const { buildInspectPanel } = require('../../render/panels/inspect');
+const { buildWarriorPanel } = require('../../render/panels/warrior_panel');
+const { buildGuildPanel } = require('../../render/guild/guild_panel');
 
 // The panels in the Classic renderer's drawing order; at most one is open at a time.
 const HOLD_PANELS = ['telemetryPanel', 'warriorPanel', 'guildPanel', 'inspect', 'eventLog'];

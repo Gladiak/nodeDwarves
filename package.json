@@ -4,41 +4,44 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "kingdoms:test": "node scripts/test_kingdoms_trade.js && node scripts/test_kingdoms_diplomacy.js && node scripts/test_kingdoms_world.js && node scripts/test_kingdoms_executor.js",
-    "kingdoms:headless": "node scripts/kingdoms_headless.js",
-    "kingdoms:validate": "node scripts/validate_kingdoms_world.js",
-    "kingdoms:bench": "node scripts/kingdoms_bench.js",
-    "kingdoms:eval": "node scripts/kingdoms_eval.js",
-    "test": "node scripts/audit_narrative_producers.js && node scripts/test_narrative_contracts.js && node scripts/test_time_controls.js && node scripts/test_chronicle_contracts.js && node scripts/test_world_legacy_contracts.js && node scripts/test_epic_conflict_contracts.js && node scripts/test_landmark_contracts.js && node scripts/test_core_simulation_contracts.js && node scripts/test_social_memory_contracts.js && node scripts/test_saga_refinement_contracts.js && node scripts/test_legacy_effect_contracts.js && node scripts/test_road_routing_contracts.js && node scripts/test_legend_panel.js && node scripts/test_map_clarity.js && node scripts/test_ruins_contracts.js && node scripts/test_terrain_variety.js && node scripts/test_telemetry_report_contracts.js && node scripts/test_chronicle_retention_contracts.js && node scripts/test_governor_contracts.js && node scripts/test_recipe_contracts.js && node scripts/test_save_contracts.js && node scripts/test_scenario_contracts.js && node scripts/test_guild_contracts.js && node scripts/test_i18n_contracts.js && node scripts/test_event_text.js && node scripts/test_lens_contracts.js && node scripts/test_kingdoms_contracts.js && node scripts/test_kingdoms_trade.js && node scripts/test_kingdoms_diplomacy.js && node scripts/test_kingdoms_world.js && node scripts/test_kingdoms_executor.js",
+    "kingdoms:test": "node scripts/test/test_kingdoms_trade.js && node scripts/test/test_kingdoms_diplomacy.js && node scripts/test/test_kingdoms_world.js && node scripts/test/test_kingdoms_executor.js",
+    "kingdoms:headless": "node scripts/kingdoms/kingdoms_headless.js",
+    "kingdoms:validate": "node scripts/validate/validate_kingdoms_world.js",
+    "kingdoms:bench": "node scripts/kingdoms/kingdoms_bench.js",
+    "kingdoms:eval": "node scripts/kingdoms/kingdoms_eval.js",
+    "test": "node scripts/tools/audit_narrative_producers.js && node scripts/test/test_narrative_contracts.js && node scripts/test/test_time_controls.js && node scripts/test/test_chronicle_contracts.js && node scripts/test/test_world_legacy_contracts.js && node scripts/test/test_epic_conflict_contracts.js && node scripts/test/test_landmark_contracts.js && node scripts/test/test_core_simulation_contracts.js && node scripts/test/test_social_memory_contracts.js && node scripts/test/test_saga_refinement_contracts.js && node scripts/test/test_legacy_effect_contracts.js && node scripts/test/test_road_routing_contracts.js && node scripts/test/test_legend_panel.js && node scripts/test/test_map_clarity.js && node scripts/test/test_ruins_contracts.js && node scripts/test/test_terrain_variety.js && node scripts/test/test_telemetry_report_contracts.js && node scripts/test/test_chronicle_retention_contracts.js && node scripts/test/test_governor_contracts.js && node scripts/test/test_recipe_contracts.js && node scripts/test/test_save_contracts.js && node scripts/test/test_scenario_contracts.js && node scripts/test/test_guild_contracts.js && node scripts/test/test_i18n_contracts.js && node scripts/test/test_event_text.js && node scripts/test/test_lens_contracts.js && node scripts/test/test_kingdoms_contracts.js && node scripts/test/test_kingdoms_trade.js && node scripts/test/test_kingdoms_diplomacy.js && node scripts/test/test_kingdoms_world.js && node scripts/test/test_kingdoms_executor.js",
     "ai:bootstrap": "python3 python/bootstrap.py",
     "ai:play": "node app.js --ai models/policy_best.json",
-    "ai:train:recipe": "node scripts/train_recipe.js",
-    "ai:preflight": "node scripts/ai_preflight.js",
-    "ai:status": "node scripts/ai_status.js",
-    "ai:train": "node scripts/ai_train.js",
-    "ai:train:plan": "node scripts/ai_train.js --dry-run",
-    "ai:rollback": "node scripts/ai_champion.js --rollback",
-    "ai:scorecard": "node scripts/scorecard.js",
-    "ai:promote": "node scripts/scorecard.js --promote",
-    "sim:fingerprint": "node scripts/sim_fingerprint.js",
-    "map:export": "node scripts/export_map.js",
-    "map:screen": "node scripts/export_map.js --resolution=1920x1080 --ticks=12000 --outDir=maps/screen",
-    "map:4k": "node scripts/export_map.js --resolution=3840x2160 --ticks=12000 --outDir=maps/4k",
-    "map:poster:a3": "node scripts/export_map.js --paper=a3 --ticks=12000 --outDir=maps/posters",
-    "map:poster:a2": "node scripts/export_map.js --paper=a2 --ticks=12000 --outDir=maps/posters",
-    "map:poster:seasons": "node scripts/export_map.js --paper=a3 --ticks=12000 --season=all --outDir=maps/posters",
-    "bench:candidate": "node scripts/headless_benchmark.js --ticks 8000 --seeds 101,202,303,404 --variant candidate --output table --report-json debug/headless_benchmark_candidate.json --progress --progress-every 2000",
-    "bench:diff": "node scripts/ensure_benchmark_baseline.js --baseline-json benchmark_cache/headless_benchmark_baseline.json --candidate-report debug/headless_benchmark_candidate.json && node scripts/compare_benchmark_reports.js --baseline benchmark_cache/headless_benchmark_baseline.json --candidate debug/headless_benchmark_candidate.json --output table --report-json debug/headless_benchmark_diff.json",
-    "debug:clean": "node scripts/clean_debug.js"
+    "ai:train:recipe": "node scripts/ai/train_recipe.js",
+    "ai:preflight": "node scripts/ai/ai_preflight.js",
+    "ai:status": "node scripts/ai/ai_status.js",
+    "ai:train": "node scripts/ai/ai_train.js",
+    "ai:train:plan": "node scripts/ai/ai_train.js --dry-run",
+    "ai:rollback": "node scripts/ai/ai_champion.js --rollback",
+    "ai:scorecard": "node scripts/ai/scorecard.js",
+    "ai:promote": "node scripts/ai/scorecard.js --promote",
+    "sim:fingerprint": "node scripts/bench/sim_fingerprint.js",
+    "map:export": "node scripts/tools/export_map.js",
+    "map:screen": "node scripts/tools/export_map.js --resolution=1920x1080 --ticks=12000 --outDir=maps/screen",
+    "map:4k": "node scripts/tools/export_map.js --resolution=3840x2160 --ticks=12000 --outDir=maps/4k",
+    "map:poster:a3": "node scripts/tools/export_map.js --paper=a3 --ticks=12000 --outDir=maps/posters",
+    "map:poster:a2": "node scripts/tools/export_map.js --paper=a2 --ticks=12000 --outDir=maps/posters",
+    "map:poster:seasons": "node scripts/tools/export_map.js --paper=a3 --ticks=12000 --season=all --outDir=maps/posters",
+    "bench:candidate": "node scripts/bench/headless_benchmark.js --ticks 8000 --seeds 101,202,303,404 --variant candidate --output table --report-json debug/headless_benchmark_candidate.json --progress --progress-every 2000",
+    "bench:diff": "node scripts/bench/ensure_benchmark_baseline.js --baseline-json benchmark_cache/headless_benchmark_baseline.json --candidate-report debug/headless_benchmark_candidate.json && node scripts/bench/compare_benchmark_reports.js --baseline benchmark_cache/headless_benchmark_baseline.json --candidate debug/headless_benchmark_candidate.json --output table --report-json debug/headless_benchmark_diff.json",
+    "debug:clean": "node scripts/tools/clean_debug.js"
   },
   "engines": {
     "node": "26.x"
   },
   "dependencies": {
-    "puppeteer": "^24.36.1"
+    "puppeteer": "^26.0.0"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
-  "description": ""
+  "description": "",
+  "allowScripts": {
+    "puppeteer@26.0.0": true
+  }
 }

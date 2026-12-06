@@ -113,7 +113,7 @@ function runWorker() {
   const gate = {};
   // Workforce and distress every `WORK_SAMPLE` ticks within the Age: population, able adults, those at work,
   // hungry or thirsty dwarves (the solidity probe's distress threshold).
-  const { workforceState } = require(path.join(ROOT, 'src', 'simulation', 'jobs'));
+  const { workforceState } = require(path.join(ROOT, 'src', 'simulation', 'economy', 'jobs'));
   const work = { n: 0, pop: 0, able: 0, busy: 0, distress: 0, yearTicks: null };
   // `--profile '{"guards":{"u":1}}'`: lever heads held at u (0 low, 1 high) over the council's choice, as in solidity_probe.
   const profile = options.profile || {};

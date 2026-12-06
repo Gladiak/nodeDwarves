@@ -1,6 +1,6 @@
 'use strict';
 
-const { getStockpileTarget } = require('../../simulation/resources');
+const { getStockpileTarget } = require('../../simulation/economy/resources');
 const { collectVitals, foodInStore } = require('../../telemetry/vitals');
 
 const GOODS = ['food', 'water', 'wood', 'stone'];

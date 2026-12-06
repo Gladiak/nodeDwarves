@@ -347,7 +347,7 @@ Training uses Proximal Policy Optimization:
 
 ### 6.4 The recipe
 
-`ai.training.recipe` defines a run completely (`scripts/train_recipe.js` freezes it into the run folder):
+`ai.training.recipe` defines a run completely (`scripts/ai/train_recipe.js` freezes it into the run folder):
 
 - **foundation**: 1,920 episodes from scratch (`fresh`) or 480 when continuing the champion, difficulty
   rising from 0.12 to 1 over the first 75%, half of the episodes starting from a **snapshot bank**: 48
@@ -372,7 +372,7 @@ Training uses Proximal Policy Optimization:
 
 ### 6.6 The gate: how a champion is chosen
 
-Training reward is not the goal; the gate judges whole games with `scripts/scorecard.js`:
+Training reward is not the goal; the gate judges whole games with `scripts/ai/scorecard.js`:
 
 1. **The long game (20k)**: 32 fixed games of 20,000 ticks (the standard world x3 and the hard tier:
    compound crisis, Underrealm late gauntlet, full simulation), endgame on. The score is **rpp**, reward

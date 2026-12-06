@@ -1,14 +1,14 @@
 'use strict';
 
 const { clamp } = require('../utils');
-const { getStockpileTarget } = require('../simulation/resources');
-const { getFestivalObservation } = require('../simulation/festivals');
-const { getWorldEventObservation } = require('../simulation/world_events');
-const { getExternalCampStatus } = require('../simulation/external_camps');
-const { getSchismStatus } = require('../simulation/schism');
-const { getClanList, getClanShare } = require('../clans');
-const { getTerrainResourceRatio } = require('../simulation/terrain');
-const { isFertileAdult, getPopulationPeak } = require('../simulation/population');
+const { getStockpileTarget } = require('../simulation/economy/resources');
+const { getFestivalObservation } = require('../simulation/culture/festivals');
+const { getWorldEventObservation } = require('../simulation/conflict/world_events');
+const { getExternalCampStatus } = require('../simulation/conflict/external_camps');
+const { getSchismStatus } = require('../simulation/culture/schism');
+const { getClanList, getClanShare } = require('../identity/clans');
+const { getTerrainResourceRatio } = require('../simulation/land/terrain');
+const { isFertileAdult, getPopulationPeak } = require('../simulation/people/population');
 
 // Strategic feature names (STRATEGY.md S4e), all in [0, 1]: age structure and food/water autonomy.
 const { V2_FEATURE_NAMES, buildV2Features } = require('./observation_v2');
