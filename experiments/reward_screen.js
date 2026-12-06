@@ -4,7 +4,7 @@
 Offline reward screen (STRATEGY.md T5, long horizon). Measurement only: never writes models/ or config.json.
 
 1. --record: plays every player on the 20,000-tick gate horizon of the scorecard (same seeds and
-   score grid as scripts/scorecard.js) through experiments/challenge_probe.js and stores, per score-grid
+   score grid as scripts/ai/scorecard.js) through experiments/challenge_probe.js and stores, per score-grid
    step (`ai.evaluation.rewardEveryTicks`), the outcome-reward signals plus the age structure (challenge_probe `recordSignals`). One gzip
    file per player in the session folder; finished players are skipped, so recording is resumable.
 2. --screen: replays candidate rewards on the recorded signals (seconds) and asks whether each
@@ -29,7 +29,7 @@ const zlib = require('zlib');
 
 const ROOT = path.resolve(__dirname, '..');
 const probe = require(path.join(__dirname, 'challenge_probe.js'));
-const { horizonOptions, evaluationSettings, paired } = require(path.join(ROOT, 'scripts', 'scorecard.js'));
+const { horizonOptions, evaluationSettings, paired } = require(path.join(ROOT, 'scripts', 'ai', 'scorecard.js'));
 const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
 const { getOutcomeRewardSettings } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
 

@@ -637,7 +637,7 @@ function resolveTerrainViewport(runtime, terrain) {
 // Relief drawing (E80, `display.terrain.reliefShading`): for relief-generated terrain, mountain tiers,
 // snowy peaks and pronounced hills come from the elevation (quantiles within each class), and slopes facing
 // the light (north-west) are drawn lighter, the others darker. Lowland stays flat: open land and forest
-// differ mostly by lightness, so shading them would blur the terrain groups (scripts/test_map_clarity.js).
+// differ mostly by lightness, so shading them would blur the terrain groups (scripts/test/test_map_clarity.js).
 // Cached per terrain object (pure: the elevation never changes after generation; a new map is a new object).
 const reliefDrawingCache = new WeakMap();
 function getReliefDrawing(terrain, terrainConfig) {

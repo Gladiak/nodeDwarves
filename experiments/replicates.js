@@ -17,8 +17,8 @@
 // at 20k; with `earlyStopZ` the run stops once every finished replicate has 8k rpp z <= earlyStopZ against
 // the comparator (add --eval-set staged=false for full scorecards).
 //
-// Per replicate: training through scripts/train_recipe.js (the snapshot bank is built and cached on
-// first use), the scorecard of scripts/scorecard.js on every ai.evaluation horizon (the council is
+// Per replicate: training through scripts/ai/train_recipe.js (the snapshot bank is built and cached on
+// first use), the scorecard of scripts/ai/scorecard.js on every ai.evaluation horizon (the council is
 // played once and cached), and the policy's deterministic lever choices on bank states. The summary
 // per replicate and pooled over replicates goes to <session>/<name>_summary.json, with the promotion
 // gate verdict of every replicate against the --against policy (or the council). Every verdict of an
@@ -38,8 +38,8 @@ const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const { scorecard, paired } = require(path.join(ROOT, 'scripts', 'scorecard.js'));
-const registry = require(path.join(ROOT, 'scripts', 'ai_registry.js'));
+const { scorecard, paired } = require(path.join(ROOT, 'scripts', 'ai', 'scorecard.js'));
+const registry = require(path.join(ROOT, 'scripts', 'ai', 'ai_registry.js'));
 const PYTHON = path.join(ROOT, '.venv', 'bin', 'python');
 
 function parseArgs(argv) {
@@ -147,7 +147,7 @@ async function main() {
       fs.rmSync(dir, { recursive: true, force: true });
     }
     if (!fs.existsSync(path.join(dir, 'run.json'))) {
-      run(process.execPath, [path.join('scripts', 'train_recipe.js'), '--out', dir, '--rep', String(rep),
+      run(process.execPath, [path.join('scripts', 'ai', 'train_recipe.js'), '--out', dir, '--rep', String(rep),
         ...(options.bank ? ['--bank', options.bank] : []), ...(options.from ? ['--from', options.from] : []),
         ...sets.flatMap((s) => ['--set', s])]);
     }

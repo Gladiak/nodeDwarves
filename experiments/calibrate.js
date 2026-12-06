@@ -1,6 +1,6 @@
 'use strict';
 /*
-X3 calibration (STRATEGY.md plan X): a budgeted, model-based search over sizing keys of scripts/audit_config.js
+X3 calibration (STRATEGY.md plan X): a budgeted, model-based search over sizing keys of scripts/tools/audit_config.js
 CORE_KEYS that moves the game towards the X1 specification with the council as player.
 
   1. base and screen: set D played to 40,000 ticks and stopped at the first Age end (experiments/solidity_probe.js,
@@ -25,7 +25,7 @@ const { spawnSync } = require('child_process');
 const { judgeRun } = require('./spec_probe');
 
 const ROOT = path.resolve(__dirname, '..');
-const { CORE_KEYS } = require(path.join(ROOT, 'scripts', 'audit_config'));
+const { CORE_KEYS } = require(path.join(ROOT, 'scripts', 'tools', 'audit_config'));
 
 // The 12 sizing keys searched (agreed with the user: about 8 hours, keys chosen from the missed targets: idle,
 // standard population and Age length). One step is the screened move; bounds keep every point a plausible world.

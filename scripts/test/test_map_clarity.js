@@ -1,0 +1,501 @@
+#!/usr/bin/env node
+'use strict';
+
+// Map clarity contracts (STRATEGY.md E79): in every season the terrain groups (open land, forest, water)
+// stay apart in perceived colour, the gameplay glyphs (dwarves, buildings, roads, beasts, herds) stand
+// out from every terrain colour of that season and from the dark terminal background, and no building
+// shares both glyph and colour with a road. Distances are OKLab Delta E x 100 (below 5 two colours are
+// hard to tell apart); ANSI 16 colours are measured on a typical dark-terminal palette, since terminals differ.
+// Water motion (`display.map_animations.water`) is checked at its brightest and darkest frame, and the
+// animated map is checked on a real world: colour only, same clock same frame, no clock no motion, no RNG.
+// Weather on the map (`display.weather_effects`) is particles only: each weather's glyph is a CP437 character
+// no map symbol uses, and on a real world it touches only terrain cells (never roads), never changes a
+// terrain colour, draws the same frame for the same clock, nothing without a clock or with the option off,
+// and never calls Math.random.
+// Ruins (`display.ruins`) use CP437 glyphs of their own and stay readable mixed into the land they stand on.
+// Day and night (`display.day_night`) on a real world: nothing without a clock, with the option off, in
+// daylight or at speeds where a whole day would pass in under `min_cycle_seconds`; the day lasts longer than
+// the night; at night only colours change (never a glyph), buildings keep their colours while fields, herds
+// and the merchant darken, roads glow gold and lantern light is warm, every building, road and lit cell stays
+// readable on its night background, dusk and dawn change softly from tick to tick, no speed level flashes, the
+// same tick and clock draw the same frame, and no Math.random.
+
+const assert = require('assert');
+const path = require('path');
+const { loadConfig } = require('../../src/config');
+const { getResolvedDisplayColors, getColorConfig, foregroundRgb } = require('../../src/render/colors');
+const { buildGridBase } = require('../../src/render/grid');
+const { resolveWaterMotion, waterColorCode } = require('../../src/render/water_motion');
+const { normalizeWeatherLook } = require('../../src/render/weather_effects');
+const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors } = require('../../src/render/day_night');
+const { renderFrame } = require('../../src/render');
+const { buildRuntime } = require('../../src/runtime');
+const { createInitialState } = require('../../src/state');
+const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/ruins');
+
+// `--config <file>` checks another configuration (e.g. a palette draft); config.json by default.
+const configArg = process.argv.indexOf('--config');
+const configPath = configArg > 0 ? path.resolve(process.argv[configArg + 1]) : path.join(__dirname, '..', '..', 'config.json');
+const config = loadConfig(configPath);
+const colors = getResolvedDisplayColors(config);
+const map = colors.map;
+
+// Thresholds of the contract.
+const GROUP_MIN = 10;        // open land vs forest vs water, every season
+const WITHIN_MIN = 3;        // inside a group the glyphs differ; colours may be close but never equal
+const GLYPH_MIN = 6;         // gameplay glyph vs any terrain colour of the season
+const CONTRAST_MIN = 3;      // gameplay glyph vs the dark terminal background (WCAG ratio)
+const ROAD_MOUNTAIN_MIN = 10;
+const WATER_MOTION_GROUP_MIN = 8; // moving water at its extremes vs open land, forest and rock
+// The dark terminal background the palette is drawn on: the active theme's own (`display.themes.<id>.background`),
+// or a typical dark terminal.
+const activeTheme = ((config.display || {}).themes || {})[(config.display || {}).theme] || {};
+const BACKGROUND = Array.isArray(activeTheme.background) && activeTheme.background.length === 3 ? activeTheme.background.map(Number) : [24, 24, 27];
+const GAMEPLAY = ['dwarf', 'house', 'mine', 'ruins', 'workshop', 'sawmill', 'watchtower', 'brewery', 'armory', 'granary', 'farm',
+  'lodge', 'latrine', 'hospital', 'beast', 'herd', 'terrain_road'];
+
+// Typical dark-terminal ANSI 16 palette (VS Code / xterm-like).
+const ANSI16 = { 30: [0, 0, 0], 31: [205, 49, 49], 32: [13, 188, 121], 33: [229, 229, 16], 34: [36, 114, 200], 35: [188, 63, 188],
+  36: [17, 168, 205], 37: [229, 229, 229], 90: [102, 102, 102], 91: [241, 76, 76], 92: [35, 209, 139], 93: [245, 245, 67], 94: [59, 142, 234],
+  95: [214, 112, 214], 96: [41, 184, 219], 97: [255, 255, 255] };
+
+// RGB of an ANSI xterm-256 index.
+function xterm256(index) {
+  if (index < 8) return ANSI16[30 + index];
+  if (index < 16) return ANSI16[82 + index];
+  if (index >= 232) { const v = 8 + 10 * (index - 232); return [v, v, v]; }
+  const levels = [0, 95, 135, 175, 215, 255];
+  const n = index - 16;
+  return [levels[Math.floor(n / 36)], levels[Math.floor(n / 6) % 6], levels[n % 6]];
+}
+
+// RGB of a colour key (truecolor, 256-colour or ANSI 16 foreground code), or null.
+function rgbOf(key) {
+  const value = String(map[key] || '');
+  let match = value.match(/38;2;(\d+);(\d+);(\d+)/);
+  if (match) return match.slice(1).map(Number);
+  match = value.match(/38;5;(\d+)/);
+  if (match) return xterm256(Number(match[1]));
+  const codes = [...value.matchAll(/\[(\d+)m/g)].map((m) => Number(m[1])).filter((n) => ANSI16[n]);
+  return codes.length ? ANSI16[codes[codes.length - 1]] : null;
+}
+
+const linear = (u) => { const x = u / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+// OKLab coordinates of an sRGB colour.
+function oklab([r, g, b]) {
+  const [lr, lg, lb] = [linear(r), linear(g), linear(b)];
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+const deltaE = (a, b) => { const p = oklab(a); const q = oklab(b); return 100 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+const contrast = (a, b) => { const x = luminance(a); const y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+// Terrain colour keys of one season as the renderer resolves them: the season palette, the active preset
+// on top, base terrain keys for what neither sets, dense forest from the forest key's suffix.
+function seasonTerrain(season) {
+  const seasonal = colors.seasonal || {};
+  const palette = { ...((seasonal.palettes || {})[season] || {}), ...(((seasonal.presets || {})[seasonal.preset] || {})[season] || {}) };
+  const forest = palette.forest || 'terrain_forest';
+  const dense = `terrain_forest_dense${forest.slice('terrain_forest'.length)}`;
+  return { plain: palette.plain || 'terrain_plain', fertile: palette.fertile || 'terrain_fertile', food: palette.food || 'terrain_food',
+    steppe: palette.steppe || 'terrain_steppe', forest, forest_dense: map[dense] ? dense : forest, river: palette.river || 'terrain_river',
+    lake: palette.lake || 'terrain_lake', marsh: palette.marsh || 'terrain_marsh', scarp: 'terrain_scarp' };
+}
+
+const GROUPS = { land: ['plain', 'fertile', 'food', 'steppe'], forest: ['forest', 'forest_dense'], water: ['river', 'lake', 'marsh'], rock: ['scarp'] };
+const failures = [];
+const check = (ok, message) => { if (!ok) failures.push(message); };
+
+for (const season of config.seasons.order) {
+  const terrain = seasonTerrain(season);
+  const rgb = Object.fromEntries(Object.entries(terrain).map(([name, key]) => [name, rgbOf(key)]));
+  for (const [name, value] of Object.entries(rgb)) assert.ok(value, `${season} ${name} (${terrain[name]}) has no colour`);
+  const groupOf = (name) => Object.keys(GROUPS).find((group) => GROUPS[group].includes(name));
+  const names = Object.keys(rgb);
+  for (let i = 0; i < names.length; i += 1) {
+    for (let j = i + 1; j < names.length; j += 1) {
+      const d = deltaE(rgb[names[i]], rgb[names[j]]);
+      const same = groupOf(names[i]) === groupOf(names[j]);
+      check(d >= (same ? WITHIN_MIN : GROUP_MIN),
+        `${season}: ${names[i]} and ${names[j]} too close (${d.toFixed(1)} < ${same ? WITHIN_MIN : GROUP_MIN})`);
+    }
+  }
+  for (const key of GAMEPLAY) {
+    const value = rgbOf(key);
+    assert.ok(value, `${key} has no colour`);
+    for (const [name, terrainRgb] of Object.entries(rgb)) {
+      const d = deltaE(value, terrainRgb);
+      check(d >= GLYPH_MIN, `${season}: ${key} blends into ${name} (${d.toFixed(1)} < ${GLYPH_MIN})`);
+    }
+  }
+}
+for (const key of GAMEPLAY) {
+  const ratio = contrast(rgbOf(key), BACKGROUND);
+  check(ratio >= CONTRAST_MIN, `${key} too dark on a dark terminal (contrast ${ratio.toFixed(1)} < ${CONTRAST_MIN})`);
+}
+const roadMountain = deltaE(rgbOf('terrain_road'), rgbOf('terrain_mountain_medium'));
+check(roadMountain >= ROAD_MOUNTAIN_MIN, `roads look like mountains (${roadMountain.toFixed(1)} < ${ROAD_MOUNTAIN_MIN})`);
+const roadGlyphs = new Set([...Object.values(config.display.terrain.roadSymbols || {}), ...Object.values(config.display.terrain.riverSymbols || {})]);
+check(!roadGlyphs.has(config.symbols.watchtower), `the watchtower glyph ${config.symbols.watchtower} is a road or river glyph`);
+
+// CP437 symbol table (E80): every map glyph is a code page 437 character, and no two map symbols share a
+// glyph except the listed intentional pairs (the same thing seen twice, or told apart by colour and outline).
+const CP437 = new Set([...' ☺☻♥♦♣♠•◘○◙♂♀♪♫☼►◄↕‼¶§▬↨↑↓→←∟↔▲▼ !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~⌂'
+  + 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■']);
+const SHARED_OK = [['armory', 'temple_of_ancestors', 'landmark_warrior_arena'], ['underrealm_lift_down', 'underrealm_lift_locked']];
+const terrainConfig = config.display.terrain;
+const glyphSources = { ...Object.fromEntries(Object.entries(config.symbols).map(([k, v]) => [`symbols.${k}`, v])),
+  ...Object.fromEntries(['symbols', 'plainSymbols', 'mountainSymbols', 'hillSymbols', 'forestSymbols', 'roadSymbols', 'roadSpecialSymbols']
+    .flatMap((group) => Object.entries(terrainConfig[group] || {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [`terrain.${group}.${k}`, v]))) };
+for (const [where, glyph] of Object.entries(glyphSources)) {
+  for (const ch of [...glyph]) check(CP437.has(ch), `${where} uses ${ch}, which is not a CP437 character`);
+}
+const byGlyph = {};
+for (const [key, glyph] of Object.entries(config.symbols)) (byGlyph[glyph] = byGlyph[glyph] || []).push(key);
+for (const [glyph, keys] of Object.entries(byGlyph)) {
+  if (keys.length < 2) continue;
+  check(SHARED_OK.some((group) => keys.every((k) => group.includes(k))), `map symbols ${keys.join(', ')} share the glyph ${glyph}`);
+}
+
+// Water motion: at its brightest and darkest frame water stays apart from the other terrain groups and
+// from every gameplay glyph, in every season.
+const motion = resolveWaterMotion(config, 0);
+if (motion && motion.amplitude > 0) {
+  const lit = (key, factor) => foregroundRgb(waterColorCode(map[key], factor), true);
+  for (const season of config.seasons.order) {
+    const terrain = seasonTerrain(season);
+    for (const water of ['river', 'lake'].filter((name) => motion.types.has(name))) {
+      for (const factor of [-motion.amplitude, motion.amplitude]) {
+        const moving = lit(terrain[water], factor);
+        for (const [name, key] of Object.entries(terrain)) {
+          if (GROUPS.water.includes(name)) continue;
+          const d = deltaE(moving, rgbOf(key));
+          check(d >= WATER_MOTION_GROUP_MIN, `${season}: moving ${water} (${factor}) close to ${name} (${d.toFixed(1)} < ${WATER_MOTION_GROUP_MIN})`);
+        }
+        for (const key of GAMEPLAY) {
+          const d = deltaE(moving, rgbOf(key));
+          check(d >= GLYPH_MIN, `${season}: ${key} blends into moving ${water} (${d.toFixed(1)} < ${GLYPH_MIN})`);
+        }
+      }
+    }
+  }
+}
+
+// Weather particles: glyphs of their own, so a particle never reads as a map symbol.
+const weatherTypes = Object.entries((config.display.weather_effects || {}).types || {})
+  .map(([type, raw]) => [type, normalizeWeatherLook(raw)]).filter(([, look]) => look);
+for (const [type, look] of weatherTypes) {
+  check(CP437.has(look.glyph), `${type} particles use ${look.glyph}, which is not a CP437 character`);
+  const owner = Object.entries(glyphSources).find(([, value]) => [...value].includes(look.glyph));
+  check(!owner, `${type} particles use ${look.glyph}, already the glyph of ${owner && owner[0]}`);
+}
+
+// Ruins of a lost civilization (`display.ruins`): CP437 glyphs no map symbol, terrain glyph or weather particle
+// uses (the Underrealm and the landmarks' outlines may share one: another layer, or the colony's own colours),
+// and, mixed into every open-land, hill and forest colour of every season, walls and towers readable on the dark
+// terminal and the fainter rubble, paths and crop marks still visible (RUIN_CONTRAST_MIN).
+const RUIN_CONTRAST_MIN = 2;
+const ruinGlyphs = ruinsGlyphs(config);
+const ruinByGlyph = {};
+for (const [kind, glyph] of Object.entries(ruinGlyphs)) {
+  check(CP437.has(glyph), `ruin ${kind} uses ${glyph}, which is not a CP437 character`);
+  const owner = Object.entries(glyphSources).find(([, value]) => [...value].includes(glyph));
+  check(!owner, `ruin ${kind} uses ${glyph}, already the glyph of ${owner && owner[0]}`);
+  const weather = weatherTypes.find(([, look]) => look.glyph === glyph);
+  check(!weather, `ruin ${kind} uses ${glyph}, the ${weather && weather[0]} particle`);
+  (ruinByGlyph[glyph] = ruinByGlyph[glyph] || []).push(kind);
+}
+for (const [glyph, kinds] of Object.entries(ruinByGlyph)) check(kinds.length === 1, `ruins ${kinds.join(', ')} share the glyph ${glyph}`);
+if (Object.keys(ruinGlyphs).length) {
+  const ruinLand = Object.keys(map).filter((key) => /^terrain_(plain|fertile|food|pasture|steppe|hill|forest)/.test(key));
+  for (const key of Object.values(RUIN_COLOR_KEYS).concat(RUIN_TRACE_KEY)) {
+    assert.ok(map[key], `${key} has no colour`);
+    const min = key === 'ruin_wall' || key === 'ruin_tower' ? CONTRAST_MIN : RUIN_CONTRAST_MIN;
+    for (const land of ruinLand) {
+      const ratio = contrast(foregroundRgb(ruinColorCode(colors, key, land), true), BACKGROUND);
+      check(ratio >= min, `${key} on ${land} too dark on a dark terminal (contrast ${ratio.toFixed(1)} < ${min})`);
+    }
+  }
+}
+
+// The animated map on a real world: no clock draws the still map, the same clock the same frame, another
+// clock changes only the colour of river and lake tiles (never a glyph), and drawing never calls Math.random.
+{
+  const world = loadConfig(configPath);
+  world.display.terrain.seed = 222;
+  if (world.display.weather_effects) world.display.weather_effects.enabled = false;
+  const runtime = { gridWidth: 150, gridHeight: 45 };
+  const state = createInitialState(world, runtime);
+  const palette = getColorConfig(world);
+  const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
+  const draw = (presentation) => buildGridBase(state, world, runtime, palette, '.', presentation);
+  const random = Math.random;
+  let randomCalls = 0;
+  Math.random = () => { randomCalls += 1; return random(); };
+  let still; let unclocked; let first; let again; let later; let disabled;
+  try {
+    unclocked = draw({});
+    first = draw({ animationMs: 1000 });
+    again = draw({ animationMs: 1000 });
+    later = draw({ animationMs: 1600 });
+    world.display.map_animations.enabled = false;
+    disabled = draw({ animationMs: 1600 });
+    still = draw();
+  } finally {
+    Math.random = random;
+  }
+  const same = (a, b) => a.every((row, y) => row.every((cell, x) => cell === b[y][x]));
+  check(randomCalls === 0, `drawing the animated map called Math.random ${randomCalls} times`);
+  check(same(still, unclocked) && same(still, disabled), 'a map without a clock or with map animations off is not the still map');
+  check(same(first, again), 'the same presentation clock drew two different frames');
+  let moved = 0;
+  for (let y = 0; y < runtime.gridHeight; y += 1) {
+    for (let x = 0; x < runtime.gridWidth; x += 1) {
+      const type = state.terrain.types[y] && state.terrain.types[y][x];
+      check(strip(later[y][x]) === strip(still[y][x]), `water motion changed the glyph at ${x},${y}`);
+      if (later[y][x] !== first[y][x]) {
+        moved += 1;
+        check(type === 'river' || type === 'lake', `water motion changed a ${type} tile at ${x},${y}`);
+      }
+    }
+  }
+  check(moved > 0, 'water never moves between two presentation times');
+}
+
+// Weather on a real world: each weather touches only terrain cells (never roads), changes a cell only into
+// its particle, draws the same frame for the same clock, nothing without a clock or with the option off, and
+// never calls Math.random.
+{
+  const world = loadConfig(configPath);
+  world.display.terrain.seed = 222;
+  world.display.map_animations.enabled = false;
+  const runtime = { gridWidth: 150, gridHeight: 45 };
+  const state = createInitialState(world, runtime);
+  const roads = state.roads && state.roads.types;
+  const isRoad = (x, y) => Boolean(roads && roads[y] && roads[y][x]);
+  // A road row through the middle, so the contract sees roads under every weather.
+  if (roads) for (let x = 10; x < 60; x += 1) if (roads[20]) roads[20][x] = 'road';
+  const palette = getColorConfig(world);
+  const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
+  const draw = (presentation) => buildGridBase(state, world, runtime, palette, '.', presentation);
+  state.weather = { type: 'clear', ticksRemaining: 100 };
+  const still = draw({ animationMs: 1000 });
+  for (const [type, look] of weatherTypes) {
+    state.weather = { type, ticksRemaining: 100 };
+    const random = Math.random;
+    let randomCalls = 0;
+    Math.random = () => { randomCalls += 1; return random(); };
+    let frame; let again; let unclocked; let disabled;
+    try {
+      frame = draw({ animationMs: 1000 });
+      again = draw({ animationMs: 1000 });
+      unclocked = draw({});
+      world.display.weather_effects.enabled = false;
+      disabled = draw({ animationMs: 1000 });
+      world.display.weather_effects.enabled = true;
+    } finally {
+      Math.random = random;
+    }
+    const same = (a, b) => a.every((row, y) => row.every((cell, x) => cell === b[y][x]));
+    check(randomCalls === 0, `${type}: drawing the weather called Math.random ${randomCalls} times`);
+    check(same(frame, again), `${type}: the same presentation clock drew two different frames`);
+    check(same(disabled, still) && same(unclocked, draw()), `${type}: weather drawn without a clock or with the option off`);
+    let particles = 0;
+    for (let y = 0; y < runtime.gridHeight; y += 1) {
+      for (let x = 0; x < runtime.gridWidth; x += 1) {
+        if (frame[y][x] === still[y][x]) continue;
+        check(!isRoad(x, y), `${type}: weather changed the road at ${x},${y}`);
+        if (strip(frame[y][x]) === look.glyph) particles += 1;
+        else check(false, `${type}: weather turned ${strip(still[y][x])} into ${strip(frame[y][x])} at ${x},${y}`);
+      }
+    }
+    check(particles > 0, `${type}: no particle on the map`);
+  }
+}
+
+// Day and night on a real world, drawn by the full renderer (buildings, dwarves, panels).
+{
+  const world = loadConfig(configPath);
+  world.display.terrain.seed = 222;
+  world.display.map_animations.enabled = false;
+  world.display.weather_effects.enabled = false;
+  world.startup.tips.enabled = false;
+  const settings = normalizeDayNight(world);
+  check(Boolean(settings), 'day and night is off in the default config');
+  const runtime = buildRuntime({ ...world.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+  // The founding placement draws from Math.random: a fixed sequence keeps this world the same on every run.
+  const nativeRandom = Math.random;
+  let seed = 222;
+  Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  let state;
+  try { state = createInitialState(world, runtime); } finally { Math.random = nativeRandom; }
+  const roads = state.roads && state.roads.types;
+  const isRoad = (x, y) => Boolean(roads && roads[y] && roads[y][x]);
+  // The map inset and its drop shadow (top right) dim what lies under them in daylight too: not judged here.
+  const inset = world.display.mapInset || {};
+  const underInset = (x, y) => inset.enabled !== false
+    && x >= runtime.gridWidth - Number(inset.width || 0) - Number(inset.marginRight || 0) - 2
+    && y <= Number(inset.marginTop || 0) + Number(inset.height || 0) + 1;
+  // A small village: its centre, a row of houses and a road through it, so the contract sees lit and dark land.
+  state.villages = [{ id: 'v1', center: { x: 60, y: 20 }, foundedTick: 0, founders: [] }];
+  for (let x = 54; x <= 66; x += 3) state.structures.push({ id: `test_house_${x}`, type: 'house', x, y: 18, symbol: world.symbols.house });
+  if (roads) for (let x = 20; x < 100; x += 1) if (roads[22]) roads[22][x] = 'road';
+  // Far from any light: a growing field, a wild herd and the merchant, which darken with the night.
+  const figures = new Map([['10,34', 'field'], ['13,34', 'herd'], ['16,34', 'merchant']]);
+  state.structures.push({ id: 'test_field', type: 'field', x: 10, y: 34, symbol: world.symbols.field, crop: { stage: 'growing' } });
+  state.wildlife = { ...(state.wildlife || {}), herds: [{ id: 'test_herd', x: 13, y: 34, remaining: 5, offsets: [{ dx: 0, dy: 0 }] }] };
+  state.merchant = { ...(state.merchant || {}), phase: 'arriving', x: 16, y: 34 };
+  state.season = { name: 'summer', index: 1, tickInSeason: 0, duration: world.seasons.durationTicks };
+  const length = settings.cycleTicks;
+  const dayTick = [...Array(length).keys()].find((t) => darknessAt(settings, t) === 0);
+  const nightTick = [...Array(length).keys()].find((t) => darknessAt(settings, t) === 1);
+  check(dayTick !== undefined && nightTick !== undefined, 'a day has no full daylight or no full night');
+  check(settings.dayTicks > settings.nightTicks, 'the night lasts as long as the day or longer');
+  const normal = { delayMs: Number(world.display.tickMs || 200), ticksPerFrame: 1 };
+  const draw = (tick, options) => { state.tick = tick; return renderFrame(state, world, runtime, options); };
+  const random = Math.random;
+  let randomCalls = 0;
+  Math.random = () => { randomCalls += 1; return random(); };
+  let night; let again; let unclocked; let daylight; let off; let offDay; let warp;
+  try {
+    night = draw(nightTick, { animationMs: 1000, timeControls: normal });
+    again = draw(nightTick, { animationMs: 1000, timeControls: normal });
+    unclocked = draw(nightTick, { timeControls: normal });
+    daylight = draw(dayTick, { animationMs: 1000, timeControls: normal });
+    warp = draw(nightTick, { animationMs: 1000, timeControls: { delayMs: 1, ticksPerFrame: 1000 } });
+    world.display.day_night.enabled = false;
+    off = draw(nightTick, { animationMs: 1000, timeControls: normal });
+    offDay = draw(dayTick, { animationMs: 1000, timeControls: normal });
+    world.display.day_night.enabled = true;
+  } finally {
+    Math.random = random;
+  }
+  check(randomCalls === 0, `drawing day and night called Math.random ${randomCalls} times`);
+  check(night === again, 'day and night: the same tick and clock drew two different frames');
+  check(unclocked === off, 'day and night drawn without a presentation clock');
+  check(daylight === offDay, 'day and night changed the map in full daylight');
+  check(warp === off, 'day and night drawn at a speed where a whole day passes in under min_cycle_seconds');
+  check(night !== off, 'the night never darkens the map');
+  // Every configured speed level either keeps daylight or lasts long enough that no day flashes by.
+  const tickMs = Number(world.display.tickMs || 200);
+  for (const level of world.display.time_controls.levels || []) {
+    const controls = { delayMs: Math.round(tickMs * Number(level.delay_multiplier || 1)), ticksPerFrame: Number(level.ticks_per_frame || 1) };
+    state.tick = nightTick;
+    const active = resolveDayNight(world, state, { animationMs: 1000, timeControls: controls });
+    const cycleSeconds = (length * controls.delayMs) / (1000 * controls.ticksPerFrame);
+    check(!active || cycleSeconds >= Math.max(1, settings.minCycleSeconds), `speed ${level.id}: a whole day lasts ${cycleSeconds.toFixed(2)} s with day and night on`);
+  }
+  // Dusk and dawn are soft: never more than 6% of the night in one tick.
+  {
+    let previous = darknessAt(settings, length - 1);
+    for (let t = 0; t < length; t += 1) {
+      const now = darknessAt(settings, t);
+      check(Math.abs(now - previous) <= 0.06, `darkness jumps by ${Math.abs(now - previous).toFixed(3)} at tick ${t}`);
+      previous = now;
+    }
+  }
+  // Cell by cell: parse both frames into glyph, foreground and background.
+  const parse = (line) => {
+    const out = [];
+    let fg = null; let bg = null; let last = 0; let m;
+    const re = /\x1b\[([0-9;]*)m/g;
+    const emit = (text) => { for (const ch of text) out.push({ ch, fg, bg }); };
+    while ((m = re.exec(line))) {
+      emit(line.slice(last, m.index));
+      last = re.lastIndex;
+      const codes = m[1] === '' ? [0] : m[1].split(';').map(Number);
+      for (let i = 0; i < codes.length; i += 1) {
+        const k = codes[i];
+        if (k === 0) { fg = null; bg = null; } else if ((k === 38 || k === 48) && codes[i + 1] === 2) {
+          const rgb = codes.slice(i + 2, i + 5); if (k === 38) fg = rgb; else bg = rgb; i += 4;
+        } else if ((k === 38 || k === 48) && codes[i + 1] === 5) {
+          const rgb = xterm256(codes[i + 2]); if (k === 38) fg = rgb; else bg = rgb; i += 2;
+        } else if (ANSI16[k]) fg = ANSI16[k];
+      }
+    }
+    emit(line.slice(last));
+    return out;
+  };
+  const nightLines = night.split('\n');
+  const offLines = off.split('\n');
+  const top = offLines.findIndex((line) => line.replace(/\x1b\[[0-9;]*m/g, '').startsWith('╔')) + 1;
+  const structures = new Set(state.structures.filter((s) => s.type !== 'field').map((s) => `${s.x},${s.y}`));
+  let lit = 0; let dark = 0; let roadCells = 0; let dimmed = 0;
+  for (let y = 0; y < runtime.gridHeight; y += 1) {
+    const n = parse(nightLines[top + y]);
+    const d = parse(offLines[top + y]);
+    for (let x = 0; x < runtime.gridWidth; x += 1) {
+      const a = n[1 + x]; const b = d[1 + x];
+      if (!a || !b) continue;
+      check(a.ch === b.ch, `day and night changed the glyph at ${x},${y}`);
+      if (b.bg || !a.bg || a.ch === ' ' || underInset(x, y)) continue;
+      const at = `${x},${y}`;
+      const dayContrast = b.fg ? contrast(b.fg, BACKGROUND) : 0;
+      if (figures.has(at) && a.fg && b.fg) {
+        dimmed += 1;
+        check(luminance(a.fg) < 0.5 * luminance(b.fg), `the ${figures.get(at)} at ${at} keeps its day colour at night`);
+      }
+      if (structures.has(at)) {
+        check(String(a.fg) === String(b.fg), `the building at ${at} changed colour at night`);
+        check(contrast(a.fg, a.bg) >= Math.min(CONTRAST_MIN, dayContrast), `the building at ${at} is unreadable at night (${contrast(a.fg, a.bg).toFixed(2)})`);
+      } else if (isRoad(x, y)) {
+        roadCells += 1;
+        check(a.fg[0] > a.fg[1] && a.fg[1] > a.fg[2], `the road at ${at} does not glow gold at night (${a.fg})`);
+        check(contrast(a.fg, a.bg) >= CONTRAST_MIN, `the road at ${at} is unreadable at night (${contrast(a.fg, a.bg).toFixed(2)})`);
+      }
+      const warmth = a.bg[0] - a.bg[2];
+      // Lit: a warm glow behind the glyph; dark: no light at all (the night background is cooler than red).
+      if (warmth > 15) {
+        lit += 1;
+        if (a.fg && !structures.has(at)) check(contrast(a.fg, a.bg) >= Math.min(1.5, dayContrast), `the lit cell at ${at} vanishes on its glow (${contrast(a.fg, a.bg).toFixed(2)})`);
+      } else if (warmth < 0 && Math.abs(x - 60) > 30) {
+        dark += 1;
+        check(luminance(a.bg) <= luminance(BACKGROUND), `the dark land at ${at} is brighter than the day background`);
+      }
+    }
+  }
+  check(lit > 0, 'no lantern light around the village at night');
+  check(dark > 0, 'no dark land far from the village at night');
+  check(roadCells > 0, 'no road drawn at night');
+  check(dimmed === figures.size, `only ${dimmed} of the ${figures.size} field, herd and merchant cells drawn at night`);
+
+  // The panels (map dashboard and overlays): on the theme's panel colour by day, not darker than the map,
+  // darkening towards `panel_background` at night; every text and status colour readable at both ends.
+  if (settings.panelBackground) {
+    const themed = getColorConfig(world);
+    const rgb = (escape) => (/48;2;(\d+);(\d+);(\d+)m/.exec(String(escape)) || []).slice(1, 4).map(Number);
+    const at = (darkness) => rgb(nightPanelColors(themed, { settings, darkness }).map.menu_background);
+    const dayPanel = rgb(themed.map.menu_background);
+    check(String(at(0)) === String(dayPanel), 'the panels change colour by day');
+    check(String(at(1)) === String(settings.panelBackground), 'the panels do not take panel_background at night');
+    check(luminance(dayPanel) >= luminance(BACKGROUND), `the panels are darker than the map by day (${dayPanel})`);
+    const middle = luminance(at(0.5));
+    check(middle <= luminance(dayPanel) && middle >= luminance(settings.panelBackground), 'the panel colour does not blend at dusk');
+    check(nightPanelColors(themed, null) === themed, 'the panels changed without a night');
+    check(daylight.includes(themed.map.menu_background), 'the daylight frame does not draw the dashboard on the panel colour');
+    check(night.includes(`48;2;${settings.panelBackground.join(';')}m`), 'the night frame does not darken the dashboard');
+    const palettes = [themed.map, { ...themed.map, ...(activeTheme.colorblind || {}) }];
+    for (const background of [dayPanel, settings.panelBackground]) {
+      for (const map of palettes) {
+        for (const key of ['menu_text', 'menu_value', 'menu_heading', 'menu_selected', 'report_good', 'report_watch', 'report_bad', 'alert_warning', 'alert_critical']) {
+          const fg = foregroundRgb(map[key]);
+          check(fg && contrast(fg, background) >= 4.5, `panel ${key} unreadable on ${background} (${fg ? contrast(fg, background).toFixed(2) : 'no colour'})`);
+        }
+        const muted = foregroundRgb(map.menu_muted);
+        check(muted && contrast(muted, background) >= 3, `panel labels unreadable on ${background}`);
+      }
+    }
+    const bar = rgb(themed.map.menu_selected_background);
+    check(contrast(foregroundRgb(themed.map.menu_selected), bar) >= 4.5, 'the selection bar text is unreadable');
+  }
+}
+
+if (failures.length) {
+  console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
+  process.exit(1);
+}
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map day_night`);

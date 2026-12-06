@@ -26,7 +26,7 @@ const MIGRATIONS = [
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
-// fixed reference game (`scripts/test_save_contracts.js` recomputes it). A change to that shape needs a
+// fixed reference game (`scripts/test/test_save_contracts.js` recomputes it). A change to that shape needs a
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.

@@ -345,11 +345,11 @@ npm test                                   # every contract suite (or node scrip
 npm run bench:candidate -- --set path=value
 npm run bench:diff                         # refreshes the cached baseline when the profile changed
 npm run debug:clean
-node scripts/audit_config.js --trace <trace.jsonl>   # config audit (CORE_KEYS / FROZEN_KEYS)
+node scripts/tools/audit_config.js --trace <trace.jsonl>   # config audit (CORE_KEYS / FROZEN_KEYS)
 ```
 
-Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs resumed worlds) and
-`node scripts/validate_scenarios.js [--only <id>]` (every preset, two seeds). Reports are JSON in
+Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterrupted vs resumed worlds) and
+`node scripts/validate/validate_scenarios.js [--only <id>]` (every preset, two seeds). Reports are JSON in
 `debug/`.
 
 ## Documentation 📚

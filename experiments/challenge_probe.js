@@ -28,8 +28,8 @@ const path = require('path');
 const { AVOIDABLE_CAUSES } = require('../src/ai/outcome_reward');
 const os = require('os');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
-// Optional config-read tracing for the config audit (scripts/config_trace.js); inert by default.
-const configTrace = process.env.CONFIG_TRACE_OUT ? require(path.join(__dirname, '..', 'scripts', 'config_trace.js')) : null;
+// Optional config-read tracing for the config audit (scripts/tools/config_trace.js); inert by default.
+const configTrace = process.env.CONFIG_TRACE_OUT ? require(path.join(__dirname, '..', 'scripts', 'tools', 'config_trace.js')) : null;
 
 const ROOT = path.resolve(__dirname, '..');
 const TRACKED = ['food', 'water', 'beer', 'wood', 'stone'];
@@ -587,7 +587,7 @@ async function main() {
   console.log(`[challenge] wrote ${options.out}`);
 }
 
-// Episode runner shared with scripts/scorecard.js (the single evaluator, STRATEGY.md T3).
+// Episode runner shared with scripts/ai/scorecard.js (the single evaluator, STRATEGY.md T3).
 module.exports = { buildTasks, runPool, summarize, standardSize, runEpisode, readSnapshot, SNAPSHOT_VERSION };
 
 if (isMainThread) {

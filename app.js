@@ -611,7 +611,7 @@ function triggerMapExport(state, config, runtime, options = {}) {
     snapshotPath,
     layerTags,
   });
-  const scriptPath = path.join(__dirname, 'scripts', 'export_map.js');
+  const scriptPath = path.join(__dirname, 'scripts', 'tools', 'export_map.js');
   args.unshift(scriptPath);
 
   const child = spawn(process.execPath, args, {
