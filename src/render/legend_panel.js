@@ -64,12 +64,13 @@ function buildMarkColumns(width, config = null) {
   return lines;
 }
 
-// Keys section rows: keycaps and descriptions in as many columns as fit.
-function buildKeyColumns(width, config = null) {
+// Keys section rows: keycaps and descriptions in as many columns as fit; `keys` ([key, label] pairs) replaces
+// the Classic game's keys in views with keys of their own (the Seven Kingdoms).
+function buildKeyColumns(width, config = null, keys = null) {
+  const pairs = keys || GAME_KEYS.map(([key, id]) => [key, t(config, `legend.game_keys.${id}`)]);
   // Each key is a padded cap (" Space "), so it reads as a keycap in colour and as a column without.
-  const keyWidth = Math.max(...GAME_KEYS.map(([key]) => key.length)) + 2;
-  const entries = GAME_KEYS.map(([key, id]) => ({ key: ` ${key} `.padEnd(keyWidth + 1), cap: key.length + 2,
-    label: t(config, `legend.game_keys.${id}`) }));
+  const keyWidth = Math.max(...pairs.map(([key]) => key.length)) + 2;
+  const entries = pairs.map(([key, label]) => ({ key: ` ${key} `.padEnd(keyWidth + 1), cap: key.length + 2, label }));
   const longest = Math.max(...entries.map((entry) => entry.key.length + entry.label.length));
   const gap = 3;
   const columns = Math.max(1, Math.min(2, Math.floor((width + gap) / (longest + gap))));
@@ -114,8 +115,8 @@ function getActiveUnderrealmDepth(state) {
   return clamp(activeDepth, 0, maxUnlockedDepth);
 }
 
-// Build a legend panel descriptor when enabled.
-function buildLegendPanel(state, config, runtime) {
+// Build a legend panel descriptor when enabled; `options.keys` lists the view's own keys (see buildKeyColumns).
+function buildLegendPanel(state, config, runtime, options = {}) {
   const uiConfig = (config.display && config.display.legend_panel) || {};
   if (uiConfig.enabled === false) {
     return null;
@@ -139,15 +140,18 @@ function buildLegendPanel(state, config, runtime) {
   const contentWidth = Math.max(1, innerWidth - 1);
   const innerHeight = Math.max(1, height - 2);
 
-  const { legendParts, terrainParts } = buildLegendSections(config, {
+  const { legendParts, terrainParts, weatherParts } = buildLegendSections(config, {
     detailed: true,
     underrealmActive: getActiveUnderrealmDepth(state) > 0,
   });
   const content = [];
   pushSection(content, 'LEGEND', contentWidth, buildColumns(legendParts, contentWidth, 3, 2), config);
-  pushSection(content, 'MAP', contentWidth, buildColumns(terrainParts, contentWidth, 3, 2), config);
+  // The weather particles (display.weather_effects) close the MAP section in a row of four.
+  const mapRows = buildColumns(terrainParts, contentWidth, 3, 2);
+  if (weatherParts.length) mapRows.push(...buildColumns(weatherParts, contentWidth, 4, 2));
+  pushSection(content, 'MAP', contentWidth, mapRows, config);
   pushSection(content, 'MARKS', contentWidth, buildMarkColumns(contentWidth, config), config);
-  pushSection(content, 'KEYS', contentWidth, buildKeyColumns(contentWidth, config), config);
+  pushSection(content, 'KEYS', contentWidth, buildKeyColumns(contentWidth, config, options.keys || null), config);
   const pageCapacity = Math.max(1, innerHeight);
   const pageCount = Math.max(1, Math.ceil(content.length / pageCapacity));
   const requestedPage = Number(legendState.page);
@@ -290,9 +294,20 @@ function buildPanelBox(lines, innerWidth, contentWidth) {
   return buildFramedBox(lines, innerWidth, contentWidth);
 }
 
-// Overlay the legend panel onto the grid.
+// Overlay the legend panel onto the grid, the weather entries in their particles' colours.
 function applyLegendPanel(grid, panel, colors, config) {
-  applyFramedPanel(grid, panel, colors, config);
+  applyFramedPanel(grid, panel, withWeatherColors(colors, config), config);
+}
+
+// The colours with a weather_<type> key per weather particle (display.weather_effects.types), for the legend.
+function withWeatherColors(colors, config) {
+  const types = (config && config.display && config.display.weather_effects && config.display.weather_effects.types) || {};
+  if (!colors || colors.enabled === false) return colors;
+  const extra = {};
+  for (const [type, look] of Object.entries(types)) {
+    if (look && Array.isArray(look.color)) extra[`weather_${type}`] = `\u001b[38;2;${look.color.join(';')}m`;
+  }
+  return { ...colors, map: { ...colors.map, ...extra } };
 }
 
 // Clamp span ranges to a maximum length.

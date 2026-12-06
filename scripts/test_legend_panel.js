@@ -24,7 +24,7 @@ function validateAllEntries() {
           underrealm: { enabled: true, maxUnlockedDepth: 2, activeDepth: depth } };
         const runtime = { gridWidth, gridHeight };
         const sections = buildLegendSections(config, { detailed: true, underrealmActive: depth > 0 });
-        const expected = [...sections.legendParts, ...sections.terrainParts];
+        const expected = [...sections.legendParts, ...sections.terrainParts, ...sections.weatherParts];
         const first = buildLegendPanel(state, config, runtime);
         const rendered = [];
         const firstPage = [];

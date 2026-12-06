@@ -140,6 +140,60 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 `--load saves/COLONY_ID.json` or `--config /path/to/config.json`. `--seed` and `--scenario` start a
 new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
+**The Seven Kingdoms (experimental).** 🏰🏰🏰🏰🏰🏰🏰 Set `kingdoms.enabled` to `true` in your config to open the
+mode with `K`, directly below **New colony**. The screen looks like the colony menu: **Continue world** and
+**New world** to play, then the next world's settings, changed in place with ←→: the **seed** (→ or `R` rolls a
+new one, ← goes back, Enter types one), the **scenario** (**Balanced** keeps every route open, **Regional
+crisis** closes all the routes of the busiest hold for a while mid-game, **Border dispute** sets two holds
+quarrelling over the busiest road, **Famine** blights the food of the western holds) and the **government** (the
+rules-based council or the trained AI policy). The card beside them shows the world those settings found, with
+the suggested site of every hold; the **World archive** and the **Duel** sit below.
+
+**New world** founds seven holds on a 512×192 landscape. 🗺️ The map fills the screen with the lit footprint of
+the hold you are placing; move it with the arrows (Shift jumps further, Tab goes back to the suggested site) and
+mark it with Enter, or press `A` to place all the remaining holds. The side panel tells you the region, the
+ground under the cursor (farmland, water, forest and rock against what a hold needs) and whether a hold can stand
+there; every founded hold keeps its coloured outline and badge, and the planned caravan routes appear as you go.
+Backspace undoes a mark and Enter founds once every site is marked. Each hold's map is a window of that same
+landscape, so rivers and ridges run on past its edge. The game opens at native detail over the first hold, drawn
+like a classic colony: the map frame, the hold's dashboard in the top-right corner and the keys in the bottom
+border; `l` opens the legend (every symbol, the weather on the map and the keys). 🔎 Inside a hold the colony panels
+work as in a classic game: `h` its Colony Report, `e` its Event Log, `i` its dwarves, `g` its Explorers' Guild and
+`w` its Warrior League; an open panel follows Tab to the next hold, so you can compare them, and Esc closes it.
+Tab switches holds, Esc shows the
+whole world with every hold boxed in its colour and named as on the site picker (`o` hides the boxes), dotted
+routes (`×` while blocked) and ◆ caravans. 🐫 Press `M` for the market: tabs (←→) for the caravans on the road,
+each on a trip bar from hold to hold, the offers waiting and why, every route with its load, the goods delivered,
+the diplomacy (trust between every pair of holds, pacts, alliances, aid requests and contested roads) and the
+chronicle of who did what to whom. 📜 `R` opens the world report: a card per hold with its dwarves and their trend, its
+stores as bars against the stock target, months of food and water, its barter and main partner, and the
+blockades on a timeline; the arrows pick a hold and Enter visits it. The holds trade food, water, wood and stone on their
+own over a network of nine land routes; a caravan may cross several routes, and both sides of a barter arrive
+together. 🤝 Each hold has a foreign council: holds that trade well come to trust each other and sign pacts
+(more and steadier caravans, and a partner who lets a request for help lapse breaks the pact), a hold short of
+food or water asks a neighbour for aid and gets a one-way caravan, and a tense road can be contested until a
+truce reopens it. No council ever gives away what its own people need. 💾 A World map is saved at founding, with `S`, every 600 world ticks and when you leave; **Continue
+world** and the **World archive** (`D` twice deletes) bring it back, and a damaged save opens its previous copy.
+
+**Duel** founds Ironhold and Stonepeak on two separate maps and runs in memory until you leave. In both modes
+the arrows and Enter visit a hold, Space pauses, `.` steps one world tick and `[` `]` change the speed; the top
+border shows the world ticks per second the game really keeps up (`≈ t/s`) next to the chosen speed.
+
+⚙️ The holds run on worker threads (`kingdoms.executor.mode` `workers`; `workers`: `auto`, one thread per hold
+up to the cores minus one, or a number); `serial` keeps them all in the main thread. Same seed, same world, tick
+for tick: the workers give exactly the serial result, about three times faster for big worlds (enough for 25x),
+a save pauses the game for a few hundredths of a second and is written in the background, and if a thread fails
+the world rebuilds itself from its last checkpoint and plays the lost ticks again.
+Headless runs: `npm run kingdoms:headless -- --preset atlas --seed 101 --ticks 1000 --audit` (seven auto-placed
+holds; `--scenario regional_crisis`, `--sites x,y:x,y:...`, `--save FILE`, `--resume FILE`,
+`--executor workers --workers 7`), or `--preset duel`. `npm run kingdoms:test` checks trade, saves, the
+seven-hold world and the worker pool; `npm run kingdoms:validate` is the long milestone check (10 seeds ×
+2 scenarios × 8,000 ticks; `--executor workers --parity-every 1000` against a serial twin) and
+`npm run kingdoms:bench` measures speed, memory and the terminal loop (`--tui`). 🧠 The foreign councils can
+also learn: `npm run kingdoms:train` trains one shared network for them, `npm run kingdoms:eval` judges it
+against the rules (and promotes it only if it passes the gate), `npm run kingdoms:rollback` undoes a promotion;
+see [TRAINING.md](TRAINING.md#10-the-seven-kingdoms-foreign-council).
+
 | Scenario | Difficulty | Focus |
 | --- | --- | --- |
 | `free` | Standard | Unrestricted colony, random seed (shown in the menu, `r` rolls another) |
@@ -179,7 +233,7 @@ itself off once seen; switch it back on in **Options**.
 - 👣 `.`: advance exactly one tick and remain paused
 - 💾 `s`: save the current colony
 - 🚪 `Esc`: close the open panel; with none open, press it twice to save and return to the start menu
-- 🗺️ `l`: legend, ending with every game key; arrow keys browse pages when needed
+- 🗺️ `l`: legend (every map symbol, the weather particles: `` ` `` rain, `/` storm, `^` drought heat, `.` snow), ending with every game key; arrow keys browse pages when needed
 - 🔍 `i`: dwarf inspect panel
 - 🔎 `x`: the lens, a cursor over the map (the game pauses while it is open, an **Options** choice). A panel in the
   bottom corner names the tile (terrain, season, water distance, fertility, forest, pasture, roads, nearest village),
@@ -314,6 +368,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `src/state/`: state creation and terrain generation.
 - `src/game_session.js`, `src/session_random.js`, `src/persistence.js`: resumable sessions and save storage.
 - `src/game_version.js`: the game version, save upgrades between versions and the pinned save shape.
+- `src/modes/kingdoms/`, `src/render/kingdoms/`: the experimental Seven Kingdoms world (atlas, sites, route network, barter, world saves, serial and worker executors), terminal loop, site picker, framed views, the colony panels inside a hold, market and world report panels.
 - `src/preferences.js`: the player's menu options (display and save settings only).
 - `src/i18n.js` and `locales/`: interface translations (one folder per language, English the source and fallback);
   `src/render/event_text.js` translates event texts on screen.

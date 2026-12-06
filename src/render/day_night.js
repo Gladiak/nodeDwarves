@@ -275,6 +275,13 @@ function applyDayNight(grid, base, night, context) {
   return grid;
 }
 
+// The night version of a terrain cell far from any light (the world drawn around a colony's own map in the
+// Seven Kingdoms local view), so the surroundings darken with the colony at the same hour: `land`, or
+// `particle` for a weather particle.
+function nightTerrainCell(cell, night, kind = 'land') {
+  return night ? nightCell(cell, kind, night.settings, night.darkness, 0, false) : cell;
+}
+
 // Panel colours of this hour: every in-game panel (map dashboard, Colony Report, legend, ...) sits on the
 // theme's panel colour (menu_background) by day and darkens with the map towards `panel_background` at night,
 // so a panel never glares over the night map. Colours untouched by day, underground or without the setting.
@@ -290,4 +297,6 @@ function nightPanelColors(colors, night) {
   return { ...colors, map: { ...map, menu_background: `\u001b[48;2;${rgb.join(';')}m` } };
 }
 
-module.exports = { resolveDayNight, applyDayNight, normalizeDayNight, darknessAt, lightMap, nightPanelColors };
+module.exports = {
+  resolveDayNight, applyDayNight, normalizeDayNight, darknessAt, lightMap, nightPanelColors, nightTerrainCell,
+};

@@ -167,7 +167,9 @@ function decodeSave(text, options = {}) {
   // by this version. Missing config keys come from the default config.json.
   const decoded = v8.deserialize(Buffer.from(body.data, 'base64'));
   if (!decoded || typeof decoded !== 'object') throw new Error('Incomplete saved game.');
-  const { session, upgradedFrom } = upgradeSession(decoded, gameVersion, { defaults: options.defaults || loadConfig() });
+  const defaults = { ...(options.defaults || loadConfig()) };
+  delete defaults.kingdoms;
+  const { session, upgradedFrom } = upgradeSession(decoded, gameVersion, { defaults });
   validateGameSession(session);
   return { session, summary: summarizeSession(session, body.summary.reason), savedAt: body.savedAt, gameVersion: GAME_VERSION, upgradedFrom };
 }
@@ -283,6 +285,6 @@ function listSavedGames(settings) {
 }
 
 module.exports = {
-  getSaveSettings, getEngineFingerprint, encodeSave, decodeSave,
+  getSaveSettings, getEngineFingerprint, encodeSave, decodeSave, atomicWrite,
   saveGame, loadGame, listSavedGames, deleteSavedGame, PREVIEW_CODES, buildPreviewMap, getPreviewSize,
 };

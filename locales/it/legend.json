@@ -108,6 +108,10 @@
     "mountain_high": "Montagna alta",
     "water": "Acqua",
     "wood": "Legno",
-    "stone": "Pietra"
+    "stone": "Pietra",
+    "rain": "Pioggia",
+    "storm": "Tempesta",
+    "drought": "Siccità",
+    "snow": "Neve"
   }
 }

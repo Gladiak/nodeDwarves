@@ -1,0 +1,234 @@
+'use strict';
+
+const { t } = require('../../i18n');
+const { clamp, padRight } = require('../../utils');
+const { updateSeason } = require('../../simulation/season');
+const { localFrame } = require('./local_frame');
+const { buildGridBase } = require('../grid');
+const { getColorConfig, applyColor } = require('../colors');
+const { dashboardRect, framedView, mapCells, worldViewKeys } = require('./view_frame');
+const { holdBadge, holdOutline } = require('./hold_marks');
+const { drawKingdomPanel, openPanel, panelKeys, speedLabel } = require('./trade');
+const { routeStatus } = require('../../modes/kingdoms/market');
+const { holdPopulation, holdTick, isHoldActive } = require('../../modes/kingdoms/hold');
+const { resolveDayNight, nightTerrainCell } = require('../day_night');
+const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require('../water_motion');
+const { resolveWeatherEffects, particlePositions, weatherParticleCell } = require('../weather_effects');
+
+const atlasCache = new WeakMap();
+// Rows kept between the dashboard and the village it would otherwise crowd.
+const DASHBOARD_CLEARANCE = 3;
+
+// The tick the atlas is drawn at for a world tick: the start of its step of the season (a fortieth of a
+// season), so the seasonal palette follows the colonies without redrawing the whole atlas every tick. Pure.
+function atlasSeasonTick(config, tick) {
+  const at = Math.max(1, Math.floor(Number(tick) || 1));
+  const duration = Math.max(1, Number(config.seasons?.durationTicks || 200));
+  const step = Math.max(1, Math.round(duration / 40));
+  return at - (((at - 1) % duration) % step);
+}
+
+// The atlas terrain drawn still in the game's glyphs and the seasonal palette of `tick` (tick 1 before a world
+// runs) with its moving water cells (`water`: cell index -> type, colour key and glyph), cached per atlas for
+// the latest season step drawn.
+function atlasLayers(atlas, config, colors, tick = 1) {
+  const seasonTick = atlasSeasonTick(config, tick);
+  const cached = atlasCache.get(atlas.terrain);
+  if (cached?.config === config && cached.colors === colors.enabled && cached.tick === seasonTick) return cached;
+  const state = { terrain: atlas.terrain, tick: seasonTick, roads: null };
+  updateSeason(state, config);
+  const runtime = { gridWidth: atlas.width, gridHeight: atlas.height, mapInset: null };
+  const water = new Map();
+  const grid = buildGridBase(state, config, runtime, colors, '.', { waterLayer: water });
+  const layers = { config, colors: colors.enabled, tick: seasonTick, grid, water };
+  atlasCache.set(atlas.terrain, layers);
+  return layers;
+}
+
+function atlasGrid(atlas, config, colors, tick = 1) {
+  return atlasLayers(atlas, config, colors, tick).grid;
+}
+
+// One cell of the world around a colony in this frame, the way the colony's own map draws its terrain: water
+// shimmering, weather particles falling (open terrain only), then darkened at the colony's hour.
+function surroundingCell(layers, atlas, x, y, frameLook, colors) {
+  const { motion, particles, particle, night } = frameLook;
+  const index = y * atlas.width + x;
+  if (particles && particles.has(index)) return nightTerrainCell(particle, night, 'particle');
+  const water = motion && layers.water.get(index);
+  const cell = water && motion.types.has(water.type)
+    ? `${waterColorCode(colors.map[water.colorKey], waterMotionFactor(motion, atlas.terrain, water.type, x, y))}`
+      + `${water.symbol}${colors.reset}`
+    : layers.grid[y][x];
+  return nightTerrainCell(cell, night);
+}
+
+function resizeHint(config, width, height) {
+  return Array.from({ length: height }, (_, row) => padRight(row ? '' : t(config, 'menu.resize'), width)).join('\n');
+}
+
+// Cells a shipment travels, from its sender's site to its receiver's, across every route of its path.
+function shipmentCells(world, shipment) {
+  const cells = [];
+  let at = shipment.senderId;
+  for (const routeId of shipment.path) {
+    const route = world.market.routes.find(({ id }) => id === routeId);
+    if (!route) break;
+    const forward = route.endpoints[0] === at;
+    const leg = forward ? route.path : route.path.slice().reverse();
+    cells.push(...(cells.length ? leg.slice(1) : leg));
+    at = forward ? route.endpoints[1] : route.endpoints[0];
+  }
+  return cells;
+}
+
+// A hold's number on the map: a badge on its colour when selected, the digit in its colour otherwise.
+function holdMark(index, selected, colors) {
+  const text = String(index + 1);
+  if (!colors.enabled) return text;
+  if (!selected) return applyColor(text, `hold_${index + 1}`, colors);
+  return `${colors.map.hold_badge_text || ''}${colors.map[`hold_${index + 1}_background`] || ''}${text}${colors.reset}`;
+}
+
+// Draw a geographically reduced view of a running world as rows of cells, preserving the game's terrain glyphs
+// and palette, with the routes and the caravans on them and every hold in its colour: with `boxes`, its
+// footprint outlined (double lines for the selected hold, muted once extinct) and its numbered badge with its
+// name, as on the site picker; otherwise its number alone.
+function overview(atlas, config, colors, width, height, locations, world, selected = -1, boxes = false) {
+  const grid = atlasGrid(atlas, config, colors, world ? world.tick : 1);
+  const screenX = (x) => clamp(Math.floor(x * width / atlas.width), 0, width - 1);
+  const screenY = (y) => clamp(Math.floor(y * height / atlas.height), 0, height - 1);
+  const marker = (point) => screenY(point.y) * width + screenX(point.x);
+  const routeCells = new Set();
+  const blockedCells = new Set();
+  const wagons = new Set();
+  if (world?.market) {
+    const { routes, transit } = world.market;
+    for (const route of routes) {
+      // Blockaded and contested routes are drawn as closed.
+      const cells = ['blocked', 'contested'].includes(routeStatus(world, route)) ? blockedCells : routeCells;
+      for (const point of route.path) cells.add(marker(point));
+    }
+    for (const shipment of transit) {
+      const cells = shipmentCells(world, shipment);
+      if (!cells.length) continue;
+      const progress = (world.tick - shipment.departureTick) / (shipment.arrivalTick - shipment.departureTick);
+      const step = Math.round(clamp(progress, 0, 1) * (cells.length - 1));
+      wagons.add(marker(cells[step]));
+      wagons.add(marker(cells[cells.length - 1 - step]));
+    }
+  }
+  const cells = Array.from({ length: height }, (_, y) => {
+    const row = grid[Math.floor((y + 0.5) * atlas.height / height)];
+    return Array.from({ length: width }, (_, x) => {
+      const key = y * width + x;
+      if (blockedCells.has(key)) return applyColor('×', 'alert_warning', colors);
+      if (routeCells.has(key)) return applyColor('·', 'menu_heading', colors);
+      return row[Math.floor((x + 0.5) * atlas.width / width)];
+    });
+  });
+  const kingdoms = world ? world.kingdoms : [];
+  if (boxes) {
+    kingdoms.forEach((kingdom, index) => {
+      const { bounds } = kingdom;
+      if (!bounds) return;
+      const rect = { left: screenX(bounds.x), right: screenX(bounds.x + bounds.width - 1),
+        top: screenY(bounds.y), bottom: screenY(bounds.y + bounds.height - 1) };
+      holdOutline(cells, rect, isHoldActive(kingdom) ? `hold_${index + 1}` : 'menu_muted', colors, index === selected);
+    });
+  }
+  for (const key of wagons) cells[Math.floor(key / width)][key % width] = applyColor('◆', 'menu_heading', colors);
+  locations.forEach((site, index) => {
+    const [x, y] = [screenX(site.x), screenY(site.y)];
+    if (boxes) holdBadge(cells, x, y, index, colors, kingdoms[index] ? kingdoms[index].name : '');
+    else cells[y][x] = holdMark(index, index === selected, colors);
+  });
+  return cells;
+}
+
+function cameraAxis(size, available, focus) {
+  const span = Math.min(size, available);
+  const start = clamp(focus - Math.floor(span / 2), 0, size - span);
+  return Array.from({ length: available }, (_, index) => start + Math.floor(index * span / available));
+}
+
+// Draw the colony at native scale as rows of cells and surround its simulation rectangle with the same world,
+// in the colony's season and at its hour: the surroundings take the colony's seasonal palette and darken with
+// its night.
+function colonyView(atlas, site, frame, config, colors, width, height, view, nowMs) {
+  const { bounds } = site;
+  // When the centre of the map lies under the dashboard or close to it, the village is shown in the middle of
+  // the rows below it.
+  const rect = dashboardRect(frame.dashboard, config, width, height);
+  const centre = { x: Math.floor(width / 2), y: Math.floor(height / 2) };
+  const covered = rect && centre.x >= rect.left - DASHBOARD_CLEARANCE * 2
+    && centre.y < rect.top + rect.height + DASHBOARD_CLEARANCE;
+  const shift = covered ? rect.top + rect.height + Math.floor((height - rect.top - rect.height) / 2) - centre.y : 0;
+  const columns = cameraAxis(atlas.width, width, bounds.x + frame.village.x);
+  const rows = cameraAxis(atlas.height, height, bounds.y + frame.village.y - shift);
+  const tick = holdTick(site);
+  const layers = atlasLayers(atlas, config, colors, tick);
+  const animated = colors.enabled !== false;
+  const weather = animated ? resolveWeatherEffects(config, { weather: { type: frame.weather } }, nowMs) : null;
+  const frameLook = {
+    motion: animated ? resolveWaterMotion(config, nowMs) : null,
+    night: animated ? resolveDayNight(config, { tick }, { animationMs: nowMs, timeControls: view.time }) : null,
+    particles: weather
+      ? new Set(particlePositions(weather, atlas.width, atlas.height).map(([x, y]) => y * atlas.width + x))
+      : null,
+    particle: weather ? weatherParticleCell(weather) : null,
+  };
+  const around = (y, x) => surroundingCell(layers, atlas, x, y, frameLook, colors);
+  const local = frame.text.split('\n').slice(0, bounds.height).map(mapCells);
+  return rows.map((y, row) => columns.map((x, col) => {
+    // At sizes larger than the source atlas, expand the surroundings without cloning live actors.
+    if (x < bounds.x || x >= bounds.x + bounds.width || y === rows[row - 1] || x === columns[col - 1]) return around(y, x);
+    const value = local[y - bounds.y]?.[x - bounds.x];
+    return value ? value + (colors.enabled ? colors.reset : '') : around(y, x);
+  }));
+}
+
+// The World map views in the Classic map frame: the hold's local view with its dashboard, or the overview.
+function renderAtlasFrame(world, view, config, width, height, nowMs) {
+  if (width < 32 || height < 7) return resizeHint(config, width, height);
+  const colors = getColorConfig(config);
+  const selected = world.kingdoms[view.selected];
+  const { atlas } = world.plan;
+  const tr = (key, params) => t(config, `menu.kingdoms.${key}`, params);
+  const active = world.kingdoms.filter(isHoldActive).length;
+  const paused = Boolean(view.time && view.time.paused);
+  // While paused the PAUSED badge of the key bar says so; the border keeps its room for the holds.
+  const facts = [tr('clock', { tick: world.tick }), paused && !view.ended ? '' : speedLabel(config, view.time, view.ended)];
+  if (!view.local) facts.push(`${view.selected + 1} ${selected.name} · ${tr('population', { count: holdPopulation(selected) })}`);
+  if (world.kingdoms.length > 2) facts.push(tr('holds_active', { active, total: world.kingdoms.length }));
+  if (!view.local && world.market && !openPanel(world, view)) facts.push(tr('trade.map_key'));
+  const mapWidth = width - 2;
+  const mapHeight = height - 2;
+  // The market (M) and the world report (R) open over the dimmed World map, their keys in the bottom border.
+  const panel = openPanel(world, view);
+  if (panel) {
+    const cells = overview(atlas, config, colors, mapWidth, mapHeight, world.plan.sites.map((site) => site.location), world,
+      view.selected, view.boxes !== false);
+    drawKingdomPanel(cells, world, view, config, colors);
+    return framedView(cells, { title: tr('atlas'), facts, dashboard: null, keys: panelKeys(config, panel, paused), paused,
+      notice: view.message }, config, colors, width, height);
+  }
+  // A pooled world passes the frame its worker drew; a serial world draws the live colony here.
+  const frame = view.local ? view.frame || localFrame(selected.session, view.time, nowMs, selected.name, view.holdPanel) : null;
+  const cells = view.local ? colonyView(atlas, selected, frame, config, colors, mapWidth, mapHeight, view, nowMs)
+    : overview(atlas, config, colors, mapWidth, mapHeight, world.plan.sites.map((site) => site.location), world,
+      view.selected, view.boxes !== false);
+  return framedView(cells, {
+    title: view.local ? tr('atlas_local', { name: selected.name }) : tr('atlas'),
+    facts,
+    dashboard: frame ? frame.dashboard : null,
+    panel: frame ? frame.panel || null : null,
+    keys: worldViewKeys(config, { atlas: true, local: view.local, paused, report: true, market: Boolean(world.market),
+      saving: view.saving }),
+    paused,
+    notice: view.message,
+    legend: view.legend || null,
+  }, config, colors, width, height);
+}
+
+module.exports = { atlasGrid, renderAtlasFrame };

@@ -897,6 +897,16 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
     ? null
     : resolveWeatherEffects(config, state, presentation && presentation.animationMs);
   const weatherOpen = weatherEffects ? new Uint8Array(width * height) : null;
+  // Optional record of the water cells that map animations move (`presentation.waterLayer`, a Map filled with
+  // cell index -> { type, colorKey, symbol }), so a cached still grid can be animated cell by cell later
+  // (the world around a colony in the Seven Kingdoms local view). Read-only: the grid drawn is unchanged.
+  const waterLayer = !underrealmViewActive && presentation && presentation.waterLayer instanceof Map
+    ? presentation.waterLayer
+    : null;
+  const waterLayerTypes = waterLayer
+    ? new Set((display.map_animations && display.map_animations.water && display.map_animations.water.types)
+      || ["river", "lake"])
+    : null;
   const reliefMountainSymbols = terrainConfig.mountainSymbols || {};
   const reliefHillSymbols = terrainConfig.hillSymbols || {};
   for (let y = 0; y < height; y += 1) {
@@ -1063,6 +1073,10 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
         const reliefShade = reliefDrawing && !roadDrawn ? reliefDrawing.shade[terrainY * reliefDrawing.width + terrainX] : 0;
         const waterMoving = waterMotion && !roadDrawn && colorKey && !colorKey.includes("_ice")
           && colors.map && colors.map[colorKey] && waterMotion.types.has(type);
+        if (waterLayer && !roadDrawn && colorKey && !colorKey.includes("_ice") && colors.map && colors.map[colorKey]
+          && waterLayerTypes.has(type)) {
+          waterLayer.set(y * width + x, { type, colorKey, symbol });
+        }
         if (waterMoving) {
           const factor = waterMotionFactor(waterMotion, terrain, type, terrainX, terrainY);
           grid[y][x] = `${waterColorCode(colors.map[colorKey], factor)}${symbol}${colors.reset}`;

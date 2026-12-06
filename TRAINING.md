@@ -15,6 +15,7 @@ Contents:
 7. [Best practices](#7-best-practices)
 8. [Command reference](#8-command-reference)
 9. [Troubleshooting](#9-troubleshooting)
+10. [The Seven Kingdoms foreign council](#10-the-seven-kingdoms-foreign-council)
 
 ## 1. In one minute
 
@@ -481,3 +482,115 @@ Where things are:
 | the Mac slept and the loop died | lid closed or battery | resume with `--session`; keep it on power |
 | `Node.js ... is running but the project pins Node 26.x` | another Node on PATH (e.g. a system Node) | `nvm use` in the repository, then run again |
 | much slower than the plan | other apps busy, or E-core-heavy machine | close apps; check the counts in the banner; override with `--set workers=<n>` |
+
+## 10. The Seven Kingdoms foreign council
+
+The World map of the Seven Kingdoms (README, experimental) gives every hold a second, separate council: the
+**foreign council**, which decides how the hold deals with its neighbours. It is a different network with its
+own format, files and commands; it never loads or writes the colony policy above, and the colony itself keeps
+its own (domestic) council while the foreign one learns.
+
+### What it decides
+
+Every 100 world ticks each hold looks at 64 numbers (16 about itself: population, months of food and water,
+output against need, the four stores against their targets, lots on the road, winter, hungry or thirsty share,
+open aid requests, open routes; then up to six neighbours ordered by travel time, 8 numbers each: present,
+reachable, travel time, trust, pact, road risk, what they lack and what they can spare) and picks one of **eight slots**:
+
+| Slot | Choice |
+|---|---|
+| 0 | do nothing (always allowed) |
+| 1, 2 | propose a barter (the best and the second-best partner) |
+| 3 | accept a barter offered to the hold |
+| 4 | propose a pact to the most trusted eligible neighbour |
+| 5 | accept a pact offered to the hold |
+| 6 | answer a request for aid, or ask for aid when short of food or water |
+| 7 | contest a tense road |
+
+The game fills each slot with one concrete, legal choice (partner, goods, lots) and marks the rest invalid, so
+the network only chooses among moves the rules allow; reserves are always checked again when the move is
+settled. The rules council (`kingdoms.foreign.policy` `"rules"`, the default) picks by a fixed priority; a
+trained policy picks the slot with the highest score among the valid ones.
+
+### Commands
+
+```bash
+npm run kingdoms:train -- --run experiments/runs/<date>_ippo_s1 --seed 1      # one training run (~2-3 h)
+npm run kingdoms:train -- --run experiments/runs/<date>_ippo_s1 --resume      # continue after a stop
+npm run kingdoms:eval -- --policy <run>/policy_latest.json                    # reduced look against the rules
+npm run kingdoms:eval -- --policy <run>/policy_latest.json --split gate --promote   # full gate, promote on a pass
+npm run kingdoms:eval -- --matrix rules,<a>.json,<b>.json                     # cross-play matrix
+npm run kingdoms:rollback                                                     # undo the last promotion
+```
+
+`kingdoms:train` freezes `kingdoms.foreign.training` and the whole config into the run folder (`recipe.json`,
+`config.json`), then runs `python/kingdoms_trainer.py` with the same Node. Options: `--iterations`,
+`--episodes`, `--ticks`, `--seed`, `--workers` (server processes; `auto` = cores - 1), `--set path=value` for
+smoke tests. Each iteration writes a line to `train.jsonl` (every episode's settings and metrics), the
+checkpoint (`checkpoint.pt`) and the policy (`policy_<n>.json`, `policy_latest.json`). Two runs of the same
+recipe give the same weights whatever the number of workers, and `--resume` gives the uninterrupted result.
+
+The game uses a trained policy only after it passed the gate and was promoted (`models/kingdoms/foreign_best.json`)
+and only when `kingdoms.foreign.policy` is `"promoted"`; a saved world keeps the hash of its policy and reloads
+it from `models/kingdoms/history/`.
+
+### Reading the console
+
+```text
+[kingdoms:train] it 7/20 return -0.0412 gate 0.871 trades 21.3 pacts 3.1 aid 12.4 contests 0.4 kl 0.0021
+  clip 0.004 entropy 0.183 ev 0.412 slots [9811, 1203, 55, 170, 61, 40, 417, 9] 512s
+```
+
+| Field | Meaning |
+|---|---|
+| `return` | mean reward a hold collected over an episode (reward v2 below) |
+| `gate` | gate metric v2 of the iteration's worlds: share of hold-samples alive with 3 months of food and water |
+| `trades`, `pacts`, `aid`, `contests` | per world: barters delivered, pacts signed, aid caravans delivered, road contests |
+| `kl`, `clip` | how far one update moved the policy; above ~0.02 and ~0.2 the steps are too large |
+| `entropy` | spread of the choices among the valid slots; it falls as the policy settles |
+| `ev` | explained variance of the critic: how well it predicts returns (towards 1 is good) |
+| `slots` | how often each slot was chosen in the iteration |
+| last number | seconds for the iteration |
+
+Most rounds offer only slot 0 and one or two others, so `slots` is dominated by slot 0 and the entropy is
+small from the start; that is the game, not a fault.
+
+`kingdoms:eval` prints one line per split: the candidate's gate metric against the incumbent's, the paired
+difference in points with its 95% interval, the change in avoidable deaths per 100 dwarf-years, and the worlds
+with a new extinction or famine, then `PASS` or `FAIL (reasons)`; the reduced look gives no verdict.
+
+### The reward (v2) and the gate (v2)
+
+Per hold and per round: 0.35 x change in **stability** (months of food and water in store, up to 6) + 0.25 x
+change in **autonomy** (food output against need, up to 1.5) + 0.15 x change in **development** (dwarves / 400)
++ 0.15 x **useful trade** (lots received of a good the hold lacked) + 0.10 x change in the **world's**
+stability, minus costs for each avoidable death (0.05), lots lost on the road (0.1 per 24), a pact the hold
+broke (0.2) and its extinction (1, once). Weights in `kingdoms.foreign.reward`. Water output is left out of
+autonomy because the game books beer apart from water (healthy holds make less water than the thirst need and
+drink beer as well), so it would read every hold as short; water counts through months in store.
+
+The gate never looks at the reward. **Gate metric v2**: every 100 ticks each founded hold scores 1 when it is
+alive with at least 3 months of food and 3 of water in store (the Colony Report's watch line), else 0; the
+world's score is the mean over holds and samples. A candidate is promoted only if, on 48 fixed and 48 fresh
+worlds at 20,000 ticks (each world played twice with the sites mirrored, so no hold keeps its place), it gains
+at least **2 points** with the lower end of the bootstrap 95% interval above 0, no world has an extinction or a
+famine the rules' world did not have, and avoidable deaths rise by at most 0.05 per 100 dwarf-years (upper
+end). First run the reduced look (12 worlds at 8,000 ticks); go to the full gate only when it is promising.
+
+### Algorithms
+
+`kingdoms.foreign.training.algorithm`:
+
+- `ippo` (default): one network shared by every learning hold, each hold's critic sees only its own
+  observation.
+- `mappo`: the same actor; the critic, used only during training, also sees every hold's 16 own values and the
+  hold's index. The exported policy is the actor alone, so the game cannot tell the two apart.
+
+`kingdoms.foreign.training.league` (off by default): from `startIteration`, each episode draws its opponents
+(the rules, noop, or one of the run's own earlier policies, `policy_<k>.json`) and which half of the holds
+learn, from the run seed; the other holds play the opponent. Everything stays a pure function of the run seed,
+the iteration and the episode, so league runs are as reproducible as plain ones.
+
+Holds curriculum: two holds until `holdsSwitchIteration` (5), then seven; scenarios rotate over balanced,
+regional crisis, border dispute and famine.
+

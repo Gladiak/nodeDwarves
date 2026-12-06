@@ -102,6 +102,20 @@ function wrapText(value, width) {
 }
 
 // Cut a string to a visible width, marking the cut with an ellipsis.
+// Wrapped text cut to a number of lines: whole sentences when one fits, else the last line ends with an ellipsis.
+function fitText(value, width, room) {
+  const lines = wrapText(value, width);
+  if (lines.length <= room) return lines;
+  const sentences = String(value || '').match(/[^.!?]+[.!?]+(?:\s+|$)/g) || [];
+  for (let count = sentences.length - 1; count > 0; count -= 1) {
+    const shorter = wrapText(sentences.slice(0, count).join('').trim(), width);
+    if (shorter.length <= room) return shorter;
+  }
+  const kept = lines.slice(0, room);
+  kept[room - 1] = clip(`${kept[room - 1].replace(/[\s,;:]+$/, '')}…`, width);
+  return kept;
+}
+
 function clip(value, width) {
   const chars = Array.from(String(value || '').replace(/[\x00-\x1f\x7f]/g, ' '));
   if (width <= 0) return '';
@@ -314,7 +328,9 @@ function drawMenuBar(ui, y, item, selected, x, width, sub = false) {
   ui.put(x + 3, y, label, labelKey, background);
   const room = width - 3 - Array.from(label).length - tail - 2;
   if (item.hint && room >= 3) {
-    const hint = clip(item.hint, room);
+    // A hint too long for the bar gives way to its short form (a setting's value without its arrows).
+    const full = item.hintShort && Array.from(item.hint).length > room ? item.hintShort : item.hint;
+    const hint = clip(full, room);
     ui.put(x + width - tail - Array.from(hint).length, y, hint, item.hintColor || (selected ? 'menu_selected_hint' : 'menu_muted'), background);
   }
   if (hotkey) ui.put(x + width - 2, y, hotkey, selected ? 'menu_selected' : 'menu_hotkey', background);
@@ -447,12 +463,12 @@ function drawCard(ui, card, item, x, top, width, height) {
   if (source.text && y + 1 < bottom - reserved) {
     y += 1;
     const room = Math.max(1, Math.min(mapRows ? 3 : 6, bottom - reserved - y));
-    wrapText(source.text, width).slice(0, room).forEach((line) => { put(x, y, line, 'menu_text', 'menu_background'); y += 1; });
+    fitText(source.text, width, room).forEach((line) => { put(x, y, line, 'menu_text', 'menu_background'); y += 1; });
   }
   const boxHeight = Math.min(mapRows + 2, bottom - reserved - y - 1);
   if (mapRows && boxHeight >= 4 && width >= 12) {
     y += 1;
-    if (Array.isArray(source.map)) drawMiniMap(ui, source.map, x, y, width, boxHeight);
+    if (Array.isArray(source.map)) drawMiniMap(ui, source.map, x, y, width, boxHeight, source.marks);
     else drawMapPlaceholder(ui, source.mapNote || '', x, y, width, boxHeight);
     if (source.mapCaption && width >= 16) put(x + 2, y, clip(` ${source.mapCaption} `, width - 4), 'menu_ornament', 'menu_background');
     y += boxHeight;
@@ -528,8 +544,9 @@ function drawMapPlaceholder(ui, note, x, y, width, height) {
   put(x + Math.floor((width - Array.from(text).length) / 2), y + Math.floor(height / 2), text, 'menu_muted', 'menu_background');
 }
 
-// Framed mini-map of a save, resampled from its stored terrain codes.
-function drawMiniMap(ui, map, x, y, width, height) {
+// Framed mini-map of a save, resampled from its stored terrain codes. `marks` ({ fx, fy, text, color,
+// background }, fx and fy in [0, 1) of the map) are drawn on top, such as the Seven Kingdoms' hold badges.
+function drawMiniMap(ui, map, x, y, width, height, marks = null) {
   const { put, config, colors } = ui;
   put(x, y, '┌' + '─'.repeat(width - 2) + '┐', 'menu_divider', 'menu_background');
   put(x, y + height - 1, '└' + '─'.repeat(width - 2) + '┘', 'menu_divider', 'menu_background');
@@ -554,6 +571,12 @@ function drawMiniMap(ui, map, x, y, width, height) {
       }
       put(x + 1 + column, y + 1 + row, symbol, key, 'menu_background');
     }
+  }
+  for (const mark of Array.isArray(marks) ? marks : []) {
+    const text = String(mark.text || '');
+    const column = Math.max(0, Math.min(innerWidth - Array.from(text).length, Math.floor(mark.fx * innerWidth)));
+    const row = Math.max(0, Math.min(innerHeight - 1, Math.floor(mark.fy * innerHeight)));
+    put(x + 1 + column, y + 1 + row, text, mark.color || 'menu_heading', mark.background || 'menu_background');
   }
 }
 

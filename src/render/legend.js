@@ -5,6 +5,9 @@ const { maybeT, slugKey } = require("../i18n");
 const { getColorConfig, colorizeLegend, applyColor } = require("./colors");
 const { wrapLine, fitLine } = require("./format");
 
+// Legend labels of the weather particles by weather type (display.weather_effects.types).
+const WEATHER_LABELS = { rain: 'rain', storm: 'storm', drought: 'drought', cold: 'snow' };
+
 function toPascalCase(value) {
   const text = String(value || "").trim();
   if (!text) {
@@ -270,7 +273,7 @@ function buildLegendSections(config, options = {}) {
         "lift locked",
         "underrealm_lift_locked",
       );
-      return { legendParts, terrainParts };
+      return { legendParts, terrainParts, weatherParts: [] };
     }
     const forestSymbols = terrainConfig.forestSymbols || {};
     const hillSymbols = terrainConfig.hillSymbols || {};
@@ -365,7 +368,18 @@ function buildLegendSections(config, options = {}) {
     }
   }
 
-  return { legendParts, terrainParts };
+  // Weather drawn on the map (display.weather_effects): the falling particles of each kind, in their colours
+  // (colour keys weather_<type>, resolved by the legend panel), above ground only.
+  const weatherParts = [];
+  const weatherEffects = config.display && config.display.weather_effects;
+  if (!underrealmActive && weatherEffects && weatherEffects.enabled !== false) {
+    for (const [type, label] of Object.entries(WEATHER_LABELS)) {
+      const look = weatherEffects.types && weatherEffects.types[type];
+      if (look && look.glyph) weatherParts.push(formatEntry(look.glyph, label, `weather_${type}`));
+    }
+  }
+
+  return { legendParts, terrainParts, weatherParts };
 }
 
 // Build footer lines containing the legend and map key.
