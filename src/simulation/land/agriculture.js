@@ -21,8 +21,6 @@ const { getClimateIndex } = require('./climate');
 const { getTechniqueFactor } = require('../people/knowledge');
 const { isClearedForest } = require('./ecology');
 
-const STAGES = ['idle', 'sown', 'growing', 'ripe', 'stubble'];
-
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
 // Resolve `agriculture` settings with documented defaults.
@@ -381,4 +379,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getAgricultureSettings, agricultureEnabled, updateAgriculture, initFieldCrop, refreshIrrigation, waterFactor, fields, STAGES };
+module.exports = { getAgricultureSettings, agricultureEnabled, updateAgriculture, initFieldCrop, refreshIrrigation, waterFactor, fields };

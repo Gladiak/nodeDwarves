@@ -619,9 +619,6 @@ const LORE_POOLS = Object.freeze({
   saga_scenes: SAGA_SCENES,
 });
 
-// The English role titles by role, plus `wayfarer` for a dwarf without a role (lore.role_titles.<role>).
-const LORE_ROLE_TITLES = Object.freeze({ ...ROLE_TITLES, wayfarer: 'Wayfarer' });
-
 // Index of the entry pickFromList returns for the same list, seed and salt (-1 for an empty list).
 function pickIndex(list, seed, salt) {
   if (!Array.isArray(list) || list.length === 0) {
@@ -801,7 +798,6 @@ module.exports = {
   buildDwarfLorePicks,
   buildLocalizedLore,
   LORE_POOLS,
-  LORE_ROLE_TITLES,
   capitalize,
   describeMorale,
   getLoreSeed,

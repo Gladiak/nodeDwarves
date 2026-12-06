@@ -58,15 +58,6 @@ function buildTelemetrySections(state, config, width, options = {}) {
   return sections;
 }
 
-// Return telemetry page layouts as plain serializable objects.
-function getTelemetryLayouts() {
-  return TELEMETRY_LAYOUT.map((layout) => ({
-    id: String(layout.id || ""),
-    title: String(layout.title || ""),
-    sections: Array.isArray(layout.sections) ? layout.sections.slice() : [],
-  }));
-}
-
 // Build the left and right telemetry columns.
 function buildTelemetryColumns(state, config, columnWidth, options = {}) {
   const snapshot = collectTelemetrySnapshot(
@@ -4738,7 +4729,6 @@ function formatTempleProgressStatus(templeJob, config) {
 module.exports = {
   buildTelemetrySections,
   getSectionValue,
-  getTelemetryLayouts,
   formatColumns,
   getTelemetryColumnWidth,
   formatCompactNumber,

@@ -271,17 +271,9 @@ function findHerdById(state, herdId) {
   return state.wildlife.herds.find((herd) => herd.id === herdId) || null;
 }
 
-function countActiveHerds(state) {
-  if (!state || !state.wildlife || !Array.isArray(state.wildlife.herds)) {
-    return 0;
-  }
-  return state.wildlife.herds.filter((herd) => herd && herd.remaining > 0).length;
-}
-
 module.exports = {
   updateWildlifeStart,
   updateWildlifeTick,
   updatePastureBirths,
   findHerdById,
-  countActiveHerds,
 };

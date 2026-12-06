@@ -109,32 +109,6 @@ function updateRaidStart(state, config, runtime) {
   startRaid(state, config, runtime, raidConfig, seasonIndex);
 }
 
-// Check if raids are eligible in the current season.
-function isRaidSeasonEligible(state, config) {
-  const raidConfig = (config && config.raids) || {};
-  if (raidConfig.enabled !== true) {
-    return false;
-  }
-  if (!state || !state.season) {
-    return false;
-  }
-  const seasonNames = Array.isArray(raidConfig.seasonNames) && raidConfig.seasonNames.length > 0
-    ? raidConfig.seasonNames
-    : ['spring', 'autumn'];
-  if (!seasonNames.includes(state.season.name)) {
-    return false;
-  }
-  const minTick = Math.max(0, Number(raidConfig.minTick || 0));
-  if (state.tick < minTick) {
-    return false;
-  }
-  const minPopulation = Math.max(0, Number(raidConfig.minPopulation || 0));
-  if (state.dwarves.length < minPopulation) {
-    return false;
-  }
-  return true;
-}
-
 // Start a new raid and spawn beasts.
 function startRaid(state, config, runtime, raidConfig, seasonIndex) {
   const duration = Math.max(1, Number(raidConfig.durationTicks || 0));
@@ -507,5 +481,4 @@ function lerp(a, b, t) {
 module.exports = {
   updateRaidStart,
   updateRaidTick,
-  isRaidSeasonEligible,
 };

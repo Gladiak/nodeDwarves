@@ -32,9 +32,4 @@ function gateScore(kingdom, gate = gateDefaults) {
   return vitals.foodMonths >= gate.foodMonths && vitals.waterMonths >= gate.waterMonths ? 1 : 0;
 }
 
-// The world's gate sample now: the mean of every founded hold's score.
-function gateSample(world, gate = gateDefaults) {
-  return world.kingdoms.reduce((sum, kingdom) => sum + gateScore(kingdom, gate), 0) / world.kingdoms.length;
-}
-
-module.exports = { checkGate, gateSample, gateScore, gateSettings };
+module.exports = { checkGate, gateScore, gateSettings };

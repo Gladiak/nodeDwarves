@@ -12,7 +12,6 @@
 // settings): its own seeded PRNG, never Math.random. Returns the terrain classes; terrain.js adds stone,
 // minimum tile guarantees, walkability and the shared terrain fields.
 
-const ASPECT = 2;
 const ARCHETYPES = ['great_range', 'twin_ranges_pass', 'lone_massif', 'highland_rim', 'broken_hills', 'basin', 'canyon_plateau', 'lakeland'];
 
 const DEFAULTS = {
@@ -405,4 +404,4 @@ function generateRelief(width, height, seed, rawSettings) {
   return { types, baseTypes, elevation: elev, heights, waterDistance: distance, archetype: kind, wind, rivers };
 }
 
-module.exports = { generateRelief, normalizeReliefSettings, ARCHETYPES, ASPECT };
+module.exports = { generateRelief, normalizeReliefSettings, ARCHETYPES };

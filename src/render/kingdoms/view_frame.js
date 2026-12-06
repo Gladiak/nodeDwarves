@@ -29,15 +29,6 @@ function mapCells(line) {
   return cells;
 }
 
-// Drawn lines as exactly `width` x `height` cells, blank where a line is short or missing.
-function linesToCells(lines, width, height) {
-  return Array.from({ length: height }, (_, y) => {
-    const cells = mapCells(lines[y] || '').slice(0, width);
-    while (cells.length < width) cells.push(' ');
-    return cells;
-  });
-}
-
 // Where the dashboard sits on a map of this size (display.mapInset margins), or null when it does not fit.
 function dashboardRect(dashboard, config, mapWidth, mapHeight) {
   if (!dashboard || !dashboard.length) return null;
@@ -155,4 +146,4 @@ function worldViewKeys(config, options) {
   return keys;
 }
 
-module.exports = { dashboardRect, framedView, linesToCells, mapCells, worldViewKeys };
+module.exports = { dashboardRect, framedView, mapCells, worldViewKeys };

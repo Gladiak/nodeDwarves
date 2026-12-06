@@ -58,10 +58,6 @@ function getHuntingSettings(config) {
   };
 }
 
-function huntingEnabled(config) {
-  return getHuntingSettings(config).enabled;
-}
-
 function lodges(state) {
   return (state.structures || []).filter((structure) => structure && structure.type === 'lodge');
 }
@@ -422,4 +418,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getHuntingSettings, huntingEnabled, updateHunting, lodges };
+module.exports = { getHuntingSettings, updateHunting, lodges };

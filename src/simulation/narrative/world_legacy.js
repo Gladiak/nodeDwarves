@@ -56,13 +56,6 @@ function migrateWorldLegacyState(raw, config) {
   return migrated;
 }
 
-// Install or repair legacy state on a live simulation state.
-function ensureWorldLegacyState(state, config) {
-  if (!state || typeof state !== 'object') return null;
-  state.worldLegacy = migrateWorldLegacyState(state.worldLegacy, config);
-  return state.worldLegacy;
-}
-
 // Convert one completed Chronicle into compact history and remap visible echoes.
 function carryWorldLegacyAcrossCycle(previousState, nextState, config, completedChronicle) {
   const settings = getWorldLegacySettings(config);
@@ -708,7 +701,6 @@ module.exports = {
   WORLD_LEGACY_SCHEMA_VERSION,
   createWorldLegacyState,
   migrateWorldLegacyState,
-  ensureWorldLegacyState,
   carryWorldLegacyAcrossCycle,
   remapLegacyEchoes,
   getLegacySagaHooks,

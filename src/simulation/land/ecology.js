@@ -32,10 +32,6 @@ function getEcologySettings(config) {
   };
 }
 
-function ecologyEnabled(config) {
-  return getEcologySettings(config).enabled;
-}
-
 function ensureEcologyState(state) {
   if (!state.ecology || typeof state.ecology !== 'object') {
     state.ecology = { season: null, minLog: 0, stats: { trips: 0, cleared: 0 } };
@@ -209,6 +205,6 @@ function getRouteHabitatFactor(state, config, route) {
 }
 
 module.exports = {
-  getEcologySettings, ecologyEnabled, isClearedForest, recordLogging, logAroundSawmill, updateEcology, getRouteHabitatFactor,
+  getEcologySettings, isClearedForest, recordLogging, logAroundSawmill, updateEcology, getRouteHabitatFactor,
   planLoggingCamp, loggableAround,
 };

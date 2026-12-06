@@ -51,10 +51,6 @@ function getHerdingSettings(config) {
   };
 }
 
-function herdingEnabled(config) {
-  return getHerdingSettings(config).enabled;
-}
-
 function farms(state) {
   return (state.structures || []).filter((structure) => structure && structure.type === 'farm' && structure.herd);
 }
@@ -325,4 +321,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getHerdingSettings, herdingEnabled, updateHerding, farms, yearTicksOf };
+module.exports = { getHerdingSettings, updateHerding, farms, yearTicksOf };
