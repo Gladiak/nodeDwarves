@@ -9,7 +9,6 @@ maps/*/**/*.svg
 chronicles/
 saves/
 models/history/
-models/kingdoms/history/
 
 # Debug artifacts (keep curated reports explicit)
 debug/run_*/

@@ -13,7 +13,6 @@ const { buildWorldPlan } = require('./world');
 const { captureColonies } = require('./executor');
 const { blockHash, decodeColony } = require('./colony_block');
 const { holdPopulation } = require('./hold');
-const { attachForeignPolicy, foreignPolicyByHash } = require('./foreign_policy');
 
 const FORMAT = 'nodedwarves-kingdoms';
 const SCHEMA_VERSION = 2;
@@ -253,8 +252,9 @@ function decodeWorld(text, config, options = {}) {
   }
   const world = { id: payload.id, spec: body.spec, plan, kingdoms, tick: payload.tick };
   if (payload.market) world.market = upgradeMarket(payload.market);
-  // A world founded with a learned foreign council reloads exactly that policy, by hash.
-  if (body.spec.foreign?.kind === 'ppo') attachForeignPolicy(world, foreignPolicyByHash(config, body.spec.foreign.sha256));
+  // Learned foreign councils were removed (E180) before any was promoted; a world founded with one cannot be
+  // played as it was, so it is refused rather than silently given the rules.
+  if (body.spec.foreign) throw new Error('This world was founded with a learned foreign council, which this version no longer plays.');
   return { world, summary: body.summary, savedAt: body.savedAt, gameVersion: GAME_VERSION,
     upgradedFrom: gameVersion === GAME_VERSION ? null : gameVersion };
 }

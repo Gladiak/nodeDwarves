@@ -7,7 +7,6 @@ const { loadPolicy } = require('../../ai_policy');
 const { buildAtlasPlan, buildAtlasTerrain } = require('./atlas');
 const { advanceMarket, createMarket } = require('./market');
 const { isHoldActive } = require('./hold');
-const { attachForeignPolicy, foreignPolicyForNewWorld } = require('./foreign_policy');
 const {
   ExecutorFault, advanceBlock, attachExecutor, isPooled, maybeCheckpoint, restoreCheckpoint,
 } = require('./executor');
@@ -108,10 +107,9 @@ function colonyConfig(config) {
 }
 
 // Found a world in this thread (the founding is serial in every mode), then hand it to the executor of
-// `kingdoms.executor` (or `executor` overrides); `test` reaches the executor contracts only. The foreign
-// council is the rules unless `foreign` gives a policy (null: the rules) or `kingdoms.foreign.policy` asks for
-// the promoted one; a learned council needs diplomacy.
-function createWorld(config, spec, { executor = {}, test, foreign } = {}) {
+// `kingdoms.executor` (or `executor` overrides); `test` reaches the executor contracts only. Every hold's
+// foreign council plays the rules (`world.foreignChoose`, when set, picks the slots instead).
+function createWorld(config, spec, { executor = {}, test } = {}) {
   const plan = buildWorldPlan(config, spec);
   const runtime = buildLocalRuntime(config, plan);
   const policy = plan.controller === 'policy' ? loadDomesticPolicy(config.ai?.runtime?.policyPath) : null;
@@ -126,9 +124,6 @@ function createWorld(config, spec, { executor = {}, test, foreign } = {}) {
   const world = { id: randomBytes(12).toString('hex'), spec: worldSpec(plan), plan, kingdoms, tick: 0 };
   const market = plan.atlas && createMarket(config, plan);
   if (market) world.market = market;
-  const foreignPolicy = foreign === undefined ? (market?.diplomacy ? foreignPolicyForNewWorld(config) : null) : foreign;
-  if (foreignPolicy && !market?.diplomacy) throw new Error('A learned foreign council needs the World map with diplomacy on.');
-  attachForeignPolicy(world, foreignPolicy);
   return attachExecutor(world, config, executor, test);
 }
 

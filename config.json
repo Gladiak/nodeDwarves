@@ -125,69 +125,16 @@
       "checkpointTicks": 1000,
       "maxRecoveries": 2
     },
-    "foreign": {
-      "policy": "rules",
-      "policyPath": "models/kingdoms/foreign_best.json",
-      "historyDir": "models/kingdoms/history",
-      "reward": {
-        "stabilityMonths": 6,
-        "autonomyRatio": 1.5,
-        "developmentScale": 400,
-        "usefulLots": 24,
-        "lostLotsScale": 24,
-        "weights": {
-          "stability": 0.35,
-          "autonomy": 0.25,
-          "development": 0.15,
-          "trade": 0.15,
-          "world": 0.1,
-          "aid": 0.15,
-          "pact": 0.1
-        },
-        "costs": {
-          "death": 0.05,
-          "lost": 0.1,
-          "broken": 0.2,
-          "extinct": 1,
-          "refused": 0.1
-        }
-      },
-      "training": {
-        "seed": 1,
-        "iterations": 20,
-        "episodesPerIteration": 10,
-        "workers": "auto",
-        "ticks": 8000,
-        "holds": [2, 7],
-        "holdsSwitchIteration": 5,
-        "scenarios": ["balanced", "regional_crisis", "border_dispute", "famine"],
-        "learners": "all",
-        "opponents": "rules",
-        "algorithm": "mappo",
-        "league": { "enabled": true, "startIteration": 10, "learnerShare": 0.5, "opponents": ["rules", "noop", "snapshot"] },
-        "controller": "council",
-        "gamma": 0.99501,
-        "gaeLambda": 0.95,
-        "learningRate": 0.0003,
-        "clip": 0.2,
-        "epochs": 4,
-        "minibatch": 256,
-        "entropy": 0.01,
-        "valueCoef": 0.5,
-        "maxGradNorm": 0.5,
-        "hidden": [64, 32],
-        "torchThreads": 1
-      },
-      "evaluation": {
-        "ticks": 20000,
-        "sampleEveryTicks": 100,
-        "gate": { "version": 3, "foodMonths": 3, "waterMonths": 2 },
-        "fixedSeeds": 48,
-        "freshSeeds": 48,
-        "reducedWorlds": 12,
-        "bootstrap": 2000,
-        "maxAvoidableDeathRise": 0.05
-      }
+    "evaluation": {
+      "ticks": 20000,
+      "sampleEveryTicks": 100,
+      "gate": { "version": 3, "foodMonths": 3, "waterMonths": 2 },
+      "scenarios": ["balanced", "regional_crisis", "border_dispute", "famine"],
+      "fixedSeeds": 48,
+      "freshSeeds": 48,
+      "reducedWorlds": 12,
+      "bootstrap": 2000,
+      "maxAvoidableDeathRise": 0.05
     },
     "save": {
       "enabled": true,

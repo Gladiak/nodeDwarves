@@ -5,8 +5,9 @@
 // the arrivals, eight candidate actions per active hold built from it (slot 0 `noop`, then primary and
 // secondary trade proposals, trade acceptance, pact proposal, pact acceptance, aid request or answer, route
 // contest), a legality mask, one chosen slot per hold, and a resolver that applies every intent in a fixed
-// order with typed outcomes. The rules council chooses here; a learned foreign policy (M6) chooses from the
-// same candidates and mask. Pure on the world and RNG-free.
+// order with typed outcomes. The rules council chooses here, weighed by each hold's temperament when
+// temperaments are on; `world.foreignChoose` may pick from the same candidates and mask instead (a seam for
+// tests). Pure on the world and RNG-free.
 
 const {
   VITAL, activePact, aidAllowance, changeTrust, pactPartners, pairKey, quantize, relation, storeTicks,
@@ -612,29 +613,18 @@ function resolveIntents(world, frame, intents) {
   return outcomes;
 }
 
-// Open a foreign round: the round's upkeep, then one frame and every active hold's candidates and mask.
-function openRound(world, { upkeep = true } = {}) {
-  // Restoring a snapshot taken with the round open reopens it without a second upkeep.
-  if (upkeep && world.market.diplomacy) roundUpkeep(world);
+// One foreign round: the round's upkeep, one frame, every active hold's candidates and mask, the choices
+// (`choose`, the rules council when omitted) and the resolution.
+function foreignRound(world, choose) {
+  if (world.market.diplomacy) roundUpkeep(world);
   const frame = roundFrame(world);
   const candidates = new Map();
   for (const actorId of frame.order) if (frame.views.has(actorId)) candidates.set(actorId, candidatesFor(world, frame, actorId));
-  return { tick: world.tick, frame, candidates };
-}
-
-// Close an open round with every hold's choice (`choose`, the rules council when omitted) and resolve it.
-function closeRound(world, opened, choose) {
-  if (opened.tick !== world.tick) throw new Error(`Foreign round of tick ${opened.tick} closed at tick ${world.tick}.`);
-  const intents = chooseIntents(world, opened.frame, choose, opened.candidates);
-  return { frame: opened.frame, intents, outcomes: resolveIntents(world, opened.frame, intents) };
-}
-
-// One foreign round: upkeep, frame, choices, resolution. `choose` lets a learned policy pick the slots.
-function foreignRound(world, choose) {
-  return closeRound(world, openRound(world), choose);
+  const intents = chooseIntents(world, frame, choose, candidates);
+  return { frame, intents, outcomes: resolveIntents(world, frame, intents) };
 }
 
 module.exports = {
-  ORDER, SLOTS, barrierUpkeep, candidatesFor, chooseIntents, closeRound, foreignRound, onAidDelivered, onBarterDelivered,
-  onDeparture, onOfferExpired, openRound, pactEligible, resolveIntents, roundFrame, roundUpkeep, rulesChoice, startContest,
+  ORDER, SLOTS, barrierUpkeep, candidatesFor, chooseIntents, foreignRound, onAidDelivered, onBarterDelivered,
+  onDeparture, onOfferExpired, pactEligible, resolveIntents, roundFrame, roundUpkeep, rulesChoice, startContest,
 };

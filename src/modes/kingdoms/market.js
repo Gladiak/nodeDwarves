@@ -365,7 +365,6 @@ function bestBarter(settings, from, to, capPerLeg) {
 // offer order and proposals by a rotating share of the holds.
 function advanceMarket(world) {
   const { market, tick } = world;
-  if (world.openForeignRound) throw new Error(`The foreign round of tick ${world.openForeignRound.tick} is still open.`);
   const allClosed = world.kingdoms.every((kingdom) => !isActive(kingdom));
   if (tick % market.settings.barrierTicks && !allClosed) return;
 
@@ -392,13 +391,8 @@ function advanceMarket(world) {
   });
   if (!isRound(world)) return;
   // With diplomacy the foreign council plays the round: candidates from one frame, one intent per hold
-  // (`world.foreignChoose` lets a learned foreign policy pick the slots), a fixed-order resolver.
+  // (`world.foreignChoose`, when set, picks the slots instead of the rules), a fixed-order resolver.
   if (market.diplomacy) {
-    // A training server opens the round here and closes it with the agents' choices before the next tick.
-    if (world.foreignDefer) {
-      world.openForeignRound = council().openRound(world);
-      return;
-    }
     const round = council().foreignRound(world, world.foreignChoose);
     world.lastForeignRound = { tick, outcomes: round.outcomes };
     return;

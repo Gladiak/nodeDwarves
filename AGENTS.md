@@ -113,8 +113,8 @@ This file defines how to implement new features in a consistent, stable way.
   (`vitalDesiredTicks`, off, E175), atomic settlement, extinct holds closing their routes,
   the scenario's scheduled blockades (`kingdoms.atlas.scenarios`), per-good and per-hold books checked by
   `auditMarket`, and a bounded market chronicle; with diplomacy on (M5) contested routes, one-way aid caravans
-  (a contested road keeps `contestLossShare` of turned-back cargo) and the foreign council's round (opened and
-  left open for a training server with `world.foreignDefer`), without it the M3 rules byte for byte.
+  (a contested road keeps `contestLossShare` of turned-back cargo) and the foreign council's round, without it the M3 rules
+  byte for byte.
 - `src/modes/kingdoms/diplomacy.js`: the World map's diplomatic state in the market (`kingdoms.atlas.diplomacy`,
   M5): trust per pair in basis points, pacts with an end, a lot ceiling and a cooldown, alliances read as networks
   of three or more pacts, aid allowances (cooldown and a per-window cap), route contest states (calm, contest,
@@ -125,28 +125,11 @@ This file defines how to implement new features in a consistent, stable way.
   stages, pact and request expiry, a lapsed request breaking its donor's pact), round upkeep (trust drift, route
   tension), the market's hooks (deliveries, expired offers, aid, departures), one frame per round, eight candidate
   slots per hold (noop, two trade proposals, trade acceptance, pact proposal and acceptance, aid request or answer,
-  route contest) with their mask, the rules choice (weighed by the hold's temperament when there is one) and a fixed-order resolver with typed outcomes; `openRound` and
-  `closeRound` let a server choose between the two.
-- `src/modes/kingdoms/foreign_observation.js`: the foreign observation v1 (M6): 64 values in [0, 1] (16 of the
-  hold's own state, six counterpart slots of eight fields ordered by travel time), its ABI table (unit, scale,
-  missing value) and hash, and the candidates' mask; pure, shared by the server and in-game inference.
-- `src/modes/kingdoms/foreign_policy.js`: learned foreign councils (M6): the `nodedwarves-foreign-policy` JSON
-  format (64 -> 64 -> 32 -> 8, tanh), validation against the observation hash, its SHA-256, masked argmax with ties
-  to the lower slot, the chooser a world uses, the promoted file and the archive by hash
-  (`kingdoms.foreign.policy` "rules" by default, `policyPath`, `historyDir`), and a saved world reloading its
-  policy by hash.
-- `src/modes/kingdoms/foreign_registry.js`: promotion, archive by hash and rollback of the promoted foreign policy
-  (M7): `registry.jsonl` beside the promoted file records each promotion with what it replaced and each rollback;
-  a rollback restores the replaced policy (the rules after the first one).
-- `src/modes/kingdoms/foreign_reward.js`: the foreign training reward v3 (`kingdoms.foreign.reward`: stability,
-  autonomy, development, useful trade, world stability, aid given and pacts kept, costs for avoidable deaths,
-  lost lots, broken pacts, aid refused and extinction; autonomy from the food output only) and gate metric v3 (alive with three months of food
-  and two of water in store, `kingdoms.foreign.evaluation.gate`, E177) the evaluation samples; pure.
-- `kingdoms_server.js`: Seven Kingdoms training server (JSON lines: `reset`, `step`, `snapshot`, `restore`,
-  `close`): one World map on the serial executor, rounds held open for the agents, observations, masks,
-  candidate ids, rewards and their components, terminal and truncation flags and metrics; the holds that do not
-  learn play the rules, noop or a frozen foreign policy (the league, M7), and `critic` "global" adds every hold's
-  local values for a centralized critic (MAPPO, training only).
+  route contest) with their mask, the rules choice (weighed by the hold's temperament when there is one; the
+  World map's foreign councils are rules only, learned ones removed in E180) and a fixed-order resolver with typed
+  outcomes.
+- `src/modes/kingdoms/gate_metric.js`: the World map gate metric v3 (alive with three months of food and two of
+  water in store, `kingdoms.evaluation.gate`, E177) that `kingdoms_eval` samples; pure.
 - `src/render/kingdoms/trade.js`: the World map's panels (the market on `m`, the world report on `r`) drawn over
   the dimmed overview inside the Classic map frame with their keys in its bottom border, their scroll limit and
   the report's grid for the terminal loop, and the speed label the views share.
@@ -224,32 +207,13 @@ This file defines how to implement new features in a consistent, stable way.
   road, ends in a truce and reopens it, then a contest from the road's tension, the candidates and mask (slot 0
   always valid, read-only, invalid choices refused) and the M3 rules with diplomacy off, books audited at every
   barrier (included in `npm test`).
-- `scripts/test_kingdoms_foreign.js`: Seven Kingdoms M6 contracts: the pinned observation ABI, a round closed
-  outside the market equal to the inline rules, read-only observation, foreign policy validation and masked
-  argmax, a world saved with a policy reloading it by hash and resuming like the run, the training server
-  (deterministic episodes, snapshot and restore, invalid slots refused) and JavaScript/Python logits on 100+
-  frames within 1e-5, the server's frozen-policy opponents and global state (included in `npm test`; `--full`
-  trains a tiny policy with one and two workers and checks the weights match, plain IPPO and MAPPO with the
-  league).
-- `scripts/test_kingdoms_league.js`: Seven Kingdoms M7 contracts: promotion over the rules and over a policy,
-  archive by hash, rollback to the previous policy and to the rules with the same world replayed on the same seed,
-  a predecessor missing from the archive refused, and the cross-play matrix on one short world (included in
-  `npm test`).
-- `scripts/kingdoms_rollback.js`: `npm run kingdoms:rollback`: the promoted foreign policy back to the one its
-  promotion replaced (the rules after the first), `--list` prints the registry.
-- `scripts/kingdoms_train.js`: foreign-council training (`npm run kingdoms:train`): freezes
-  `kingdoms.foreign.training` and the config into a run folder and runs `python/kingdoms_trainer.py`; `--resume`.
-- `scripts/kingdoms_eval.js`: foreign-policy evaluation and gate (`npm run kingdoms:eval`): candidate against the
-  rules or the promoted policy on paired worlds (sites in order and mirrored), gate metric v3, extinctions,
-  famines and avoidable deaths per 100 dwarf-years, seeded bootstrap intervals; `--split reduced` (12 worlds at
-  8,000 ticks) or `gate` (48 fixed and 48 fresh at 20,000); `--promote` archives and promotes a passing
-  candidate (`foreign_registry.js`); `--candidate-config <file>` plays the rules (or `--policy`) under another config
-  against the current game, for market and diplomacy changes, never promoted; `--domestic policy` runs the
-  candidate's holds with the Classic champion (E178); `--matrix rules,a.json,...` plays the cross-play matrix (holds of even and
-  odd founding index on two councils, roles swapped, M7, report in `debug/kingdoms_matrix_latest.json`);
-  incumbent results cached in `.cache/kingdoms_eval/` as each job ends (an interrupted run keeps the worlds played),
-  every job checked against the run's start (a complete gate rule, the same config and code hashes, else the run
-  stops), report in `debug/kingdoms_eval_latest.json` with those conditions.
+- `scripts/kingdoms_eval.js`: World map evaluation and gate (`npm run kingdoms:eval`): the current game against a
+  candidate (another full config, `--candidate-config <file>`, and/or the candidate's holds run by the Classic
+  champion, `--domestic policy`, E178) on paired worlds (sites in order and mirrored), gate metric v3,
+  extinctions, famines and avoidable deaths per 100 dwarf-years, seeded bootstrap intervals, no minimum gain
+  (E179); `--split reduced` (12 worlds at 8,000 ticks) or `gate` (48 fixed and 48 fresh at 20,000, about 43
+  hours; `--ticks` and `--worlds` for a shorter confirmation); each world cached in `.cache/kingdoms_eval/` as it
+  ends, report in `debug/kingdoms_eval_latest.json`.
 - `scripts/test_kingdoms_contracts.js`: flag, the Seven Kingdoms menu (groups, ←→ settings, seed entry and
   history, Duel), the site picker (cursor moves, Shift jumps, Tab back to the suggestion, marking, undo, the
   founded spec), world controls, viewport/resize purity and isolated colony equivalence (short in `npm test`,
@@ -278,10 +242,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `saves/`: git-ignored per-colony checkpoints, previous valid backups, the menu `preferences.json` and the
   Seven Kingdoms world saves in `saves/kingdoms/`.
 - `models/`: the promoted policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` or `npm run ai:train`; since 2026-12-05 `early_credit/control` (E157), which replaced `train/c01_continue` (E153), which replaced `fixed_train/c02_focus` (E84), which had replaced the first v2 champion `g4_v2/hcont_r2` (baseline path, E78; the old-game champion c08 is archived in `history/` and stays as the fixed reference), `history/` (git-ignored archive of previous champions for `npm run ai:rollback`), `reference/` (tracked fixed reference models for direct comparison across game versions: `c08_old_game/`, the champion of the stock-driven game, with `reference.json`) and `registry.jsonl`, the append-only candidate registry (one JSON line per verdict, tracked in git).
-- `models/kingdoms/`: the promoted foreign policy (`foreign_best.json`, written only by `npm run kingdoms:eval
-  -- --promote` and `npm run kingdoms:rollback`), `history/` (policies by hash, so saved worlds reload theirs)
-  and `registry.jsonl` (promotions with their verdicts, and rollbacks).
-- `.cache/kingdoms_eval/`: git-ignored foreign-policy evaluation results per engine, config and world.
+- `.cache/kingdoms_eval/`: git-ignored World map evaluation results per engine, config and world.
 - `.cache/kingdoms_bench/`: git-ignored Seven Kingdoms benchmark snapshots (standard and late seven-hold worlds) keyed by simulation sources, config and Node major (built by `scripts/kingdoms_bench.js`).
 - `.cache/snapshot_bank/`: git-ignored snapshot banks keyed by game config, game code (`src/`, `ai_server.js`, bank builder), bank plan and shape and start policy (built by `scripts/train_recipe.js`).
 - `.cache/scorecard/`: git-ignored scorecard results per (simulation sources, config, horizon, player content), written by `scripts/scorecard.js`.
@@ -463,25 +424,13 @@ This file defines how to implement new features in a consistent, stable way.
 - `debug/ai_preflight_latest.json` (written by `scripts/ai_preflight.js`): latest preflight report.
 - `debug/ai_train_latest.json` (written by `scripts/ai_train.js`): state of the latest training loop.
 - `debug/kingdoms_bench_latest.json` (written by `scripts/kingdoms_bench.js`): latest Seven Kingdoms performance report.
-- `debug/kingdoms_eval_latest.json` (written by `scripts/kingdoms_eval.js`): latest foreign-policy evaluation.
-- `debug/kingdoms_matrix_latest.json` (written by `scripts/kingdoms_eval.js --matrix`): latest cross-play matrix.
+- `debug/kingdoms_eval_latest.json` (written by `scripts/kingdoms_eval.js`): latest World map evaluation.
 - `debug/headless_benchmark_candidate.json`, `debug/headless_benchmark_diff.json`: latest canonical `4 x 8000` candidate and its cached-baseline comparison.
 - `chronicles/`: git-ignored deterministic Markdown/JSON Chronicle exports created on demand.
 - `python/bootstrap.py`: venv bootstrap with pinned torch and numpy versions (runs reproduce bit for bit only with the same versions).
 - `python/trainer_v2.py`: lean deterministic PPO trainer for action space v2 (STRATEGY.md T2); runs one phase of a `scripts/train_recipe.js` run folder (`--run`, `--phase`, `--rep`).
 - `python/v2/`: trainer modules: `env.py` (ai_server compact protocol, action ids, pure per-episode settings), `model.py` (actor-critic, running statistics, PopArt rescaling, policy JSON), `ppo.py` (GAE, PPO update), `rollout.py` (versioned-weight workers, lever noise hold, stored log-prob read-back check), `guardrails.py` (live stop rules with thresholds from `ai.training.recipe.guardrails`, STRATEGY.md step A).
 - `python/test_trainer_v2.py`: JS/Python inference parity, policy round trip and pure episode settings (run by `scripts/test_recipe_contracts.js`).
-- `python/kingdoms_trainer.py`: Seven Kingdoms foreign-council PPO (IPPO, parameters shared by every learning
-  hold, or MAPPO with a centralized critic, `kingdoms.foreign.training.algorithm`; an optional league of the
-  rules, noop and the run's past policies as opponents with roles rotating, `league`, M7) on a
-  `scripts/kingdoms_train.js` run folder: iterations of on-policy episodes on `kingdoms_server.js`
-  processes, `train.jsonl`, `checkpoint.pt` (resume gives the uninterrupted result) and `policy_<n>.json`.
-- `python/kingdoms/`: its modules: `env.py` (server client, episode settings from the run seed, the league's
-  opponents and learners), `model.py` (actor 64 -> 64 -> 32 -> 8 and value network on the observation or, for
-  MAPPO, with the global state, masked logits, JSON export of the actor), `ppo.py` (lockstep rollouts with
-  per-episode generators, GAE, PPO update, summaries).
-- `python/test_kingdoms_parity.py`: the foreign policy's torch logits and choices against the JavaScript ones
-  (run by `scripts/test_kingdoms_foreign.js`).
 - `python/agent.py`: example Python agent for the `ai_server.js` JSON transport.
 - `experiments/`: measurement tools used by the `DEVELOPMENT.md` protocol.
   - `challenge_probe.js`: in-process scorecard for synthetic players and trained policies (`policy:<file>`, game JS inference): stock flows, reserve autonomy, labor mix, deaths, outcome-reward score, progress; eval plan, the `npm start` game or a mixed list of both (`--plan mixed --scenarios`), with `--set` A/B overrides; optional per-decision signal rows (`recordSignals`) for the reward screen; `runEpisode` is exported with optional read-only hooks (`action`, `after`, `stop`) for other probes and starts from a saved snapshot when the task names one (`task.snapshot`, snapshot_probe).
@@ -545,8 +494,8 @@ This file defines how to implement new features in a consistent, stable way.
 
 ## AI training
 
-- PPO only (2x128 MLP). Keep JSON weights for JS inference. The Seven Kingdoms foreign council is a separate PPO stack (`python/kingdoms/`, 64 -> 64 -> 32 -> 8, its own
-  `nodedwarves-foreign-policy` format, settings in `kingdoms.foreign`); it never loads or writes Classic policies. Training is `python/trainer_v2.py` / `python/v2/` driven by `scripts/train_recipe.js`; only v2 policies (factored layout, job-weight and lever heads, own `stepTicks`) load anywhere.
+- PPO only (2x128 MLP). Keep JSON weights for JS inference. The Seven Kingdoms has no training of its own (its PPO foreign council was
+  removed in E180: the code is in git at commit 31f62a1); its holds run the Classic champion or the council. Training is `python/trainer_v2.py` / `python/v2/` driven by `scripts/train_recipe.js`; only v2 policies (factored layout, job-weight and lever heads, own `stepTicks`) load anywhere.
 - Measurements and training run on the pinned Node.js major only (`package.json` `engines.node`, `.nvmrc`): V8's `Math.pow` differs in the last digit between majors (E89), so the major is part of every cache key (snapshot banks, scorecards, benchmark baseline) and the entry points refuse another major. Changing the pin is a measured change (fingerprint, council and champion rescored, `DEVELOPMENT.md` row).
 - Training runs must be deterministic: episode settings are pure functions of the run seed and episode number, each episode reseeds its RNG, and each episode plays a weight version fixed by rule (`policyLagBatches`), never whatever a worker happens to hold. Two runs of the same recipe must give identical weights.
 - Observations for training come only from the JS server (compact transport); never re-implement observation features in Python.

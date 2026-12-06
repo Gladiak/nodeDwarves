@@ -191,10 +191,9 @@ holds; `--scenario regional_crisis`, `--sites x,y:x,y:...`, `--save FILE`, `--re
 `--executor workers --workers 7`), or `--preset duel`. `npm run kingdoms:test` checks trade, saves, the
 seven-hold world and the worker pool; `npm run kingdoms:validate` is the long milestone check (10 seeds ×
 2 scenarios × 8,000 ticks; `--executor workers --parity-every 1000` against a serial twin) and
-`npm run kingdoms:bench` measures speed, memory and the terminal loop (`--tui`). 🧠 The foreign councils can
-also learn: `npm run kingdoms:train` trains one shared network for them, `npm run kingdoms:eval` judges it
-against the rules (and promotes it only if it passes the gate), `npm run kingdoms:rollback` undoes a promotion;
-see [TRAINING.md](TRAINING.md#10-the-seven-kingdoms-foreign-council).
+`npm run kingdoms:bench` measures speed, memory and the terminal loop (`--tui`). 🧠 `npm run kingdoms:eval`
+compares the current World map with a changed config (`--candidate-config FILE`) or with every hold run by the
+trained Classic champion (`--domestic policy`) on the same worlds.
 
 | Scenario | Difficulty | Focus |
 | --- | --- | --- |
