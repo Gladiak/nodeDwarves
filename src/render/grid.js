@@ -7,6 +7,7 @@ const {
 } = require("./seasonal_colors");
 const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require("./water_motion");
 const { resolveWeatherEffects, applyWeatherEffects } = require("./weather_effects");
+const { ruinsView, ruinCell, ruinColorCode } = require("./ruins");
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -835,7 +836,8 @@ function getRiverSymbol(
 
 // Build the base grid with terrain or empty symbols.
 // `presentation.animationMs` is the wall-clock presentation time of an animated game frame (water motion,
-// weather); without it the map is drawn still.
+// weather); without it the map is drawn still. `presentation.timeControls` (the time controls' snapshot) stops
+// the weather while the game is paused.
 function buildGridBase(state, config, runtime, colors, emptySymbol, presentation = {}) {
   const height = Math.max(0, Number(runtime.gridHeight || 0));
   const width = Math.max(0, Number(runtime.gridWidth || 0));
@@ -895,7 +897,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
     : resolveWaterMotion(config, presentation && presentation.animationMs);
   const weatherEffects = underrealmViewActive || !colors || colors.enabled === false
     ? null
-    : resolveWeatherEffects(config, state, presentation && presentation.animationMs);
+    : resolveWeatherEffects(config, state, presentation && presentation.animationMs, presentation && presentation.timeControls);
   const weatherOpen = weatherEffects ? new Uint8Array(width * height) : null;
   // Optional record of the water cells that map animations move (`presentation.waterLayer`, a Map filled with
   // cell index -> { type, colorKey, symbol }), so a cached still grid can be animated cell by cell later
@@ -909,6 +911,8 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
     : null;
   const reliefMountainSymbols = terrainConfig.mountainSymbols || {};
   const reliefHillSymbols = terrainConfig.hillSymbols || {};
+  // Ruins of a lost civilization (display.ruins): part of the terrain layer, on the colony's own surface only.
+  const ruins = !underrealmViewActive && terrainEnabled && terrain === state.terrain ? ruinsView(state, config) : null;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const terrainX = x - viewport.offsetX;
@@ -1068,6 +1072,15 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
                   : null;
             }
           }
+        }
+        // A ruin replaces the terrain glyph (crop marks only tint it) in a stone colour mixed into the land's;
+        // like roads, never shaded, animated or rained on. Roads and everything drawn later stay on top.
+        const ruin = ruins && !roadDrawn ? ruinCell(ruins, terrainX, terrainY) : null;
+        if (ruin) {
+          const code = colors && colors.enabled !== false ? ruinColorCode(colors, ruin.key, colorKey) : null;
+          const glyph = ruin.trace ? symbol : ruin.glyph;
+          grid[y][x] = code ? `${code}${glyph}${colors.reset}` : glyph;
+          continue;
         }
         // Roads are gameplay glyphs: never shaded, never animated.
         const reliefShade = reliefDrawing && !roadDrawn ? reliefDrawing.shade[terrainY * reliefDrawing.width + terrainX] : 0;

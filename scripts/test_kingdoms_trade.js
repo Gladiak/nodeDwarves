@@ -9,7 +9,7 @@ config.kingdoms.executor = { ...config.kingdoms.executor, mode: 'serial' };
 const { createSessionRandom, withSessionRandom } = require('../src/session_random');
 const { buildTradeRoute } = require('../src/modes/kingdoms/trade_route');
 const {
-  GOODS, acceptBarter, advanceMarket, createMarket, proposeBarter, tradeRouteStatus, usedCapacity,
+  GOODS, acceptBarter, advanceMarket, createMarket, proposeBarter, stockView, tradeRouteStatus, usedCapacity,
 } = require('../src/modes/kingdoms/market');
 const { advanceWorld, createWorld } = require('../src/modes/kingdoms/world');
 const { renderKingdomsFrame } = require('../src/render/kingdoms');
@@ -280,7 +280,24 @@ function liveAtlas() {
   assert.equal(createWorld(settings, { ...spec, preset: 'duel' }).market, undefined);
 }
 
+// A vital good's desired stock (E175): `vitalDesiredTicks` of need raises the shortage line, and with it the
+// surplus line and the acceptance ceiling, of food and water only; 0 leaves the stockpile target alone.
+function vitalDesiredContracts() {
+  const world = fixture();
+  const hold = world.kingdoms[0];
+  hold.session.state.production = { needPerTick: { food: 0.5, water: 0.5 } };
+  const plain = stockView(hold, world.market.settings, 'water');
+  assert.deepEqual(plain, { reserve: 50, stock: 50.25, surplus: 0, shortage: -41, headroom: -1 });
+  const settings = { ...world.market.settings, vitalDesiredTicks: 240 };
+  for (const good of ['food', 'water']) {
+    assert.deepEqual(stockView(hold, settings, good), { reserve: 50, stock: 50.25, surplus: -70, shortage: 69, headroom: 69 });
+  }
+  assert.deepEqual(stockView(hold, settings, 'stone'), stockView(hold, world.market.settings, 'stone'));
+  assert.deepEqual(stockView(hold, { ...world.market.settings, vitalDesiredTicks: undefined }, 'water'), plain);
+}
+
 exactTrade();
+vitalDesiredContracts();
 routeContracts();
 rejectedAndCancelledTrades();
 liveAtlas();
@@ -289,5 +306,5 @@ const results = [0, 101, 202, 303].map((seed) => {
   assert.deepEqual(generatedBatches(seed), first);
   return { seed, ...first };
 });
-console.log('Seven Kingdoms trade: PASS route, ticks 100/200/219/220, reserves, contention, expiry, blocked recovery, extinction and Atlas UI');
+console.log('Seven Kingdoms trade: PASS route, ticks 100/200/219/220, reserves, vital desired stock, contention, expiry, blocked recovery, extinction and Atlas UI');
 console.log(JSON.stringify({ batches: 1000, deterministicReplay: true, results }));

@@ -10,6 +10,7 @@ const { t } = require('../i18n');
 const SECTION_RUNES = {
   LEGEND: 'ᛚ',
   MAP: 'ᚨ',
+  RUINS: 'ᚱ',
   MARKS: 'ᛗ',
   KEYS: 'ᚲ',
 };
@@ -140,7 +141,7 @@ function buildLegendPanel(state, config, runtime, options = {}) {
   const contentWidth = Math.max(1, innerWidth - 1);
   const innerHeight = Math.max(1, height - 2);
 
-  const { legendParts, terrainParts, weatherParts } = buildLegendSections(config, {
+  const { legendParts, terrainParts, weatherParts, ruinParts } = buildLegendSections(config, {
     detailed: true,
     underrealmActive: getActiveUnderrealmDepth(state) > 0,
   });
@@ -150,6 +151,8 @@ function buildLegendPanel(state, config, runtime, options = {}) {
   const mapRows = buildColumns(terrainParts, contentWidth, 3, 2);
   if (weatherParts.length) mapRows.push(...buildColumns(weatherParts, contentWidth, 4, 2));
   pushSection(content, 'MAP', contentWidth, mapRows, config);
+  // The ruins (display.ruins) are scenery: their section follows the map's, on the next page when it is full.
+  if (ruinParts && ruinParts.length) pushSection(content, 'RUINS', contentWidth, buildColumns(ruinParts, contentWidth, 3, 2), config);
   pushSection(content, 'MARKS', contentWidth, buildMarkColumns(contentWidth, config), config);
   pushSection(content, 'KEYS', contentWidth, buildKeyColumns(contentWidth, config, options.keys || null), config);
   const pageCapacity = Math.max(1, innerHeight);

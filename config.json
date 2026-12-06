@@ -1,6 +1,8 @@
 {
   "kingdoms": {
     "enabled": true,
+    "colonyOverrides": { "waterWorks.gatherCost": true, "waterWorks.payAtStart": true },
+    "controller": "policy",
     "duel": {
       "gridWidth": 120,
       "gridHeight": 40
@@ -73,7 +75,16 @@
         "contestCostLots": 6,
         "contestLossShare": 0.25,
         "contestTrust": -800,
-        "maxContests": 1
+        "maxContests": 1,
+        "temperaments": {
+          "enabled": false,
+          "generosity": [0.25, 1],
+          "sociability": [0.25, 1],
+          "belligerence": [0, 1],
+          "aidTrustSpan": 8000,
+          "pactTrustSpan": 3000,
+          "contestTensionSpan": 2
+        }
       },
       "trade": {
         "enabled": true,
@@ -88,6 +99,7 @@
         "reserveRatio": 0.65,
         "winterReserveRatio": 1.05,
         "vitalReserveTicks": 100,
+        "vitalDesiredTicks": 0,
         "ticksPerTravelCost": 0.25,
         "chronicleLimit": 128,
         "extraRoutes": 3,
@@ -128,13 +140,16 @@
           "autonomy": 0.25,
           "development": 0.15,
           "trade": 0.15,
-          "world": 0.1
+          "world": 0.1,
+          "aid": 0.15,
+          "pact": 0.1
         },
         "costs": {
           "death": 0.05,
           "lost": 0.1,
           "broken": 0.2,
-          "extinct": 1
+          "extinct": 1,
+          "refused": 0.1
         }
       },
       "training": {
@@ -148,8 +163,8 @@
         "scenarios": ["balanced", "regional_crisis", "border_dispute", "famine"],
         "learners": "all",
         "opponents": "rules",
-        "algorithm": "ippo",
-        "league": { "enabled": false, "startIteration": 10, "learnerShare": 0.5, "opponents": ["rules", "noop", "snapshot"] },
+        "algorithm": "mappo",
+        "league": { "enabled": true, "startIteration": 10, "learnerShare": 0.5, "opponents": ["rules", "noop", "snapshot"] },
         "controller": "council",
         "gamma": 0.99501,
         "gaeLambda": 0.95,
@@ -166,11 +181,10 @@
       "evaluation": {
         "ticks": 20000,
         "sampleEveryTicks": 100,
-        "gate": { "version": 2, "foodMonths": 3, "waterMonths": 3 },
+        "gate": { "version": 3, "foodMonths": 3, "waterMonths": 2 },
         "fixedSeeds": 48,
         "freshSeeds": 48,
         "reducedWorlds": 12,
-        "minImprovePoints": 2,
         "bootstrap": 2000,
         "maxAvoidableDeathRise": 0.05
       }
@@ -325,6 +339,16 @@
         "label": "Weather on the map",
         "path": "display.weather_effects.enabled",
         "detail": "Rain, storms, drought haze and snow drawn over the land. Dwarves, buildings and roads always stay on top.",
+        "choices": [
+          { "label": "On", "value": true },
+          { "label": "Off", "value": false }
+        ]
+      },
+      {
+        "id": "ruins",
+        "label": "Ruins on the map",
+        "path": "display.ruins.enabled",
+        "detail": "Walls, towers, old roads and tombs of a lost civilization scattered over the land. Scenery only: they change nothing in the game.",
         "choices": [
           { "label": "On", "value": true },
           { "label": "Off", "value": false }
@@ -732,6 +756,47 @@
           "slant": 0,
           "wobble": 1.2
         }
+      }
+    },
+    "ruins": {
+      "enabled": true,
+      "seed_offset": 7919,
+      "symbols": {
+        "tower": "o",
+        "keep": "#",
+        "rubble": "%",
+        "wall_top": "╤",
+        "wall_bottom": "╧",
+        "wall_side": "║",
+        "corner_nw": "╔",
+        "corner_ne": "╗",
+        "corner_sw": "╚",
+        "corner_se": "╝",
+        "column": "î",
+        "fallen_column": "_",
+        "road": "•",
+        "bridge": "╪",
+        "tomb": "0",
+        "shrine": "Å",
+        "hamlet": "æ",
+        "hamlet_large": "Æ",
+        "elven": "₧",
+        "pit": "ª"
+      },
+      "catalogue": {
+        "closures_max": 2,
+        "second_closure": 0.5,
+        "castle_large": 0.5,
+        "castrum": 0.55,
+        "town": 0.6,
+        "towers_min": 2,
+        "towers_max": 4,
+        "shrine": 0.7,
+        "hamlet": 0.65,
+        "elven": 0.55,
+        "pit": 0.5,
+        "road_max_steps": 45,
+        "traces_in_winter": false
       }
     },
     "day_night": {
@@ -1931,6 +1996,13 @@
         "house": "\u001b[38;2;246;160;120m",
         "mine": "\u001b[38;2;226;232;250m",
         "ruins": "\u001b[38;2;166;160;196m",
+        "ruin_wall": "\u001b[38;2;170;166;160m",
+        "ruin_worn": "\u001b[38;2;134;130;126m",
+        "ruin_rubble": "\u001b[38;2;108;104;102m",
+        "ruin_tower": "\u001b[38;2;192;188;182m",
+        "ruin_path": "\u001b[38;2;150;146;140m",
+        "ruin_ivy": "\u001b[38;2;128;138;112m",
+        "ruin_trace": "\u001b[38;2;198;200;152m",
         "workshop": "\u001b[38;2;200;90;60m",
         "armory": "\u001b[31m",
         "alchemy_lab": "\u001b[38;5;171m",
@@ -4952,7 +5024,9 @@
       "maxRadius": 40,
       "ticksPerStep": 1.3
     },
-    "minSourceDistance": 8
+    "minSourceDistance": 8,
+    "gatherCost": false,
+    "payAtStart": false
   },
   "simulation": {
     "randomStreams": {

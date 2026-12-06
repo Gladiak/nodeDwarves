@@ -2,6 +2,7 @@
   "sections": {
     "legend": "LEGENDA",
     "map": "MAPPA",
+    "ruins": "ROVINE",
     "marks": "SEGNI",
     "keys": "TASTI"
   },
@@ -112,6 +113,18 @@
     "rain": "Pioggia",
     "storm": "Tempesta",
     "drought": "Siccità",
-    "snow": "Neve"
+    "snow": "Neve",
+    "old_walls": "Mura antiche",
+    "ruined_tower": "Torre in rovina",
+    "ruined_keep": "Mastio in rovina",
+    "rubble": "Macerie",
+    "old_columns": "Colonne antiche",
+    "old_road": "Strada antica",
+    "broken_bridge": "Ponte crollato",
+    "tomb": "Tomba",
+    "wayside_shrine": "Edicola votiva",
+    "abandoned_hamlet": "Borgo abbandonato",
+    "elven_ruin": "Rovina elfica",
+    "dark_pit": "Pozzo oscuro"
   }
 }

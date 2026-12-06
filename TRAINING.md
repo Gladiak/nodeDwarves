@@ -515,11 +515,13 @@ trained policy picks the slot with the highest score among the valid ones.
 ### Commands
 
 ```bash
-npm run kingdoms:train -- --run experiments/runs/<date>_ippo_s1 --seed 1      # one training run (~2-3 h)
-npm run kingdoms:train -- --run experiments/runs/<date>_ippo_s1 --resume      # continue after a stop
+npm run kingdoms:train -- --run experiments/runs/<date>_foreign_s1 --seed 1   # one training run (~2-3 h)
+npm run kingdoms:train -- --run experiments/runs/<date>_foreign_s1 --resume    # continue after a stop
 npm run kingdoms:eval -- --policy <run>/policy_latest.json                    # reduced look against the rules
 npm run kingdoms:eval -- --policy <run>/policy_latest.json --split gate --promote   # full gate, promote on a pass
 npm run kingdoms:eval -- --matrix rules,<a>.json,<b>.json                     # cross-play matrix
+npm run kingdoms:eval -- --candidate-config <config>.json                     # the rules under a changed market, reduced look
+npm run kingdoms:eval -- --domestic policy                                    # the Classic champion running every hold
 npm run kingdoms:rollback                                                     # undo the last promotion
 ```
 
@@ -543,8 +545,8 @@ it from `models/kingdoms/history/`.
 
 | Field | Meaning |
 |---|---|
-| `return` | mean reward a hold collected over an episode (reward v2 below) |
-| `gate` | gate metric v2 of the iteration's worlds: share of hold-samples alive with 3 months of food and water |
+| `return` | mean reward a hold collected over an episode (reward v3 below) |
+| `gate` | gate metric v3 of the iteration's worlds: share of hold-samples alive with 3 months of food and 2 of water |
 | `trades`, `pacts`, `aid`, `contests` | per world: barters delivered, pacts signed, aid caravans delivered, road contests |
 | `kl`, `clip` | how far one update moved the policy; above ~0.02 and ~0.2 the steps are too large |
 | `entropy` | spread of the choices among the valid slots; it falls as the policy settles |
@@ -557,36 +559,46 @@ small from the start; that is the game, not a fault.
 
 `kingdoms:eval` prints one line per split: the candidate's gate metric against the incumbent's, the paired
 difference in points with its 95% interval, the change in avoidable deaths per 100 dwarf-years, and the worlds
-with a new extinction or famine, then `PASS` or `FAIL (reasons)`; the reduced look gives no verdict.
+with a new extinction or famine, then `PASS` or `FAIL (reasons)`; the reduced look gives no verdict. The
+report's `conditions` say what was measured: the gate rule, the evaluation settings, the config's hash (and the
+candidate config's) and the code's (`engine` for `src/`, `evaluator` for the script). Those are fixed when the
+run starts: a job that finds the config or the code changed stops the run, so edit freely only in another copy.
+Each world's result is cached when it ends, so a stopped run started again with the same files skips the worlds
+already played.
 
-### The reward (v2) and the gate (v2)
+### The reward (v3) and the gate (v3)
 
 Per hold and per round: 0.35 x change in **stability** (months of food and water in store, up to 6) + 0.25 x
 change in **autonomy** (food output against need, up to 1.5) + 0.15 x change in **development** (dwarves / 400)
 + 0.15 x **useful trade** (lots received of a good the hold lacked) + 0.10 x change in the **world's**
 stability, minus costs for each avoidable death (0.05), lots lost on the road (0.1 per 24), a pact the hold
-broke (0.2) and its extinction (1, once). Weights in `kingdoms.foreign.reward`. Water output is left out of
+broke (0.2) and its extinction (1, once). Reward v3 (E174) adds the diplomacy v2 left unpaid: + 0.15 x **aid
+given** (lots delivered to a hold short of that good, up to 24), + 0.1 for each **pact kept** to its end, and
+- 0.1 for each **aid request refused** (left to lapse after a round in which the hold could answer). Giving
+lowers the donor's own stores, so under v2 only the receiver gained and the learned councils stopped signing
+pacts. Weights in `kingdoms.foreign.reward`; set `aid`, `pact` and `refused` to 0 for v2. Water output is left out of
 autonomy because the game books beer apart from water (healthy holds make less water than the thirst need and
 drink beer as well), so it would read every hold as short; water counts through months in store.
 
-The gate never looks at the reward. **Gate metric v2**: every 100 ticks each founded hold scores 1 when it is
-alive with at least 3 months of food and 3 of water in store (the Colony Report's watch line), else 0; the
+The gate never looks at the reward. **Gate metric v3**: every 100 ticks each founded hold scores 1 when it is
+alive with at least 3 months of food and 2 of water in store, else 0 (v2 asked for 3 months of water, above what
+a large colony keeps at its stockpile target with nobody thirsty, E176-E177); the
 world's score is the mean over holds and samples. A candidate is promoted only if, on 48 fixed and 48 fresh
-worlds at 20,000 ticks (each world played twice with the sites mirrored, so no hold keeps its place), it gains
-at least **2 points** with the lower end of the bootstrap 95% interval above 0, no world has an extinction or a
+worlds at 20,000 ticks (each world played twice with the sites mirrored, so no hold keeps its place), its gain
+has the lower end of the bootstrap 95% interval above 0 (no minimum gain since E179), no world has an extinction or a
 famine the rules' world did not have, and avoidable deaths rise by at most 0.05 per 100 dwarf-years (upper
-end). First run the reduced look (12 worlds at 8,000 ticks); go to the full gate only when it is promising.
+end). First run the reduced look (12 worlds at 8,000 ticks); go to the full gate only when it is promising. The full gate is long: a seven-hold world at 20,000 ticks takes about 75 minutes on one core, so the 384 games
+need about 43 hours on 11 processes (E177), and a split's results are cached only when the whole split ends.
 
 ### Algorithms
 
 `kingdoms.foreign.training.algorithm`:
 
-- `ippo` (default): one network shared by every learning hold, each hold's critic sees only its own
-  observation.
-- `mappo`: the same actor; the critic, used only during training, also sees every hold's 16 own values and the
+- `ippo`: one network shared by every learning hold, each hold's critic sees only its own observation.
+- `mappo` (default since E174): the same actor; the critic, used only during training, also sees every hold's 16 own values and the
   hold's index. The exported policy is the actor alone, so the game cannot tell the two apart.
 
-`kingdoms.foreign.training.league` (off by default): from `startIteration`, each episode draws its opponents
+`kingdoms.foreign.training.league` (on by default since E174): from `startIteration` (10), each episode draws its opponents
 (the rules, noop, or one of the run's own earlier policies, `policy_<k>.json`) and which half of the holds
 learn, from the run seed; the other holds play the opponent. Everything stays a pure function of the run seed,
 the iteration and the episode, so league runs are as reproducible as plain ones.

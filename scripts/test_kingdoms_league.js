@@ -20,6 +20,8 @@ const {
   promoteForeignPolicy, promotedHash, readRegistry, rollbackForeignPolicy,
 } = require('../src/modes/kingdoms/foreign_registry');
 const { worldDigest } = require('../src/modes/kingdoms/digest');
+const { gateSettings } = require('../src/modes/kingdoms/foreign_reward');
+const { loadConfig } = require('../src/config');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -111,6 +113,20 @@ function matrixContracts() {
       '--worlds', '1', '--ticks', '300', '--workers', '2', '--out', out], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const report = JSON.parse(fs.readFileSync(out, 'utf8'));
+    assert.deepEqual(Object.keys(report.conditions).sort(), ['config', 'configHash', 'engine', 'evaluator', 'gate']);
+    assert.equal(report.conditions.gate.version, gateSettings(loadConfig()).version);
+    // A job refuses an incomplete gate rule and a config or code other than the run's.
+    const job = { seed: 1, scenario: 'balanced', mirrored: false, ticks: 100, sampleEvery: 100, gate: report.conditions.gate,
+      expect: { configHash: report.conditions.configHash, engine: report.conditions.engine,
+        evaluator: report.conditions.evaluator } };
+    const runJob = (spec) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'kingdoms_eval.js'), '--job',
+      JSON.stringify(spec)], { cwd: ROOT, encoding: 'utf8' });
+    const changed = runJob({ ...job, expect: { ...job.expect, configHash: 'other' } });
+    assert.notEqual(changed.status, 0);
+    assert.match(changed.stderr, /conditions changed since the evaluation started \(configHash\)/);
+    const incomplete = runJob({ ...job, gate: { version: 3, waterMonths: 2 } });
+    assert.notEqual(incomplete.status, 0);
+    assert.match(incomplete.stderr, /Invalid gate metric settings/);
     assert.deepEqual(report.cells.map(({ row, column }) => [row, column]),
       [['rules', 'rules'], ['rules', report.entries[1].label], [report.entries[1].label, report.entries[1].label]]);
     for (const cell of report.cells) {

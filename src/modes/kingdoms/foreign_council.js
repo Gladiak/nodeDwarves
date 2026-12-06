@@ -256,7 +256,36 @@ function roundFrame(world) {
   for (const hold of world.kingdoms) {
     if (isHoldActive(hold)) views.set(hold.id, Object.fromEntries(GOODS.map((good) => [good, stockView(hold, settings, good)])));
   }
-  return { tick: world.tick, views, proposers: new Set(proposerIds(world)), order: rotation(world) };
+  const frame = { tick: world.tick, views, proposers: new Set(proposerIds(world)), order: rotation(world) };
+  // With temperaments the rules council reads each hold's traits and the state they weigh (read-only).
+  const diplomacy = world.market.diplomacy;
+  if (diplomacy?.temperaments) {
+    frame.temper = { traits: diplomacy.temperaments, settings: diplomacy.settings, relations: diplomacy.relations,
+      routes: diplomacy.routes };
+  }
+  return frame;
+}
+
+// Whether the actor's temperament lets the rules council take a valid candidate (always without temperaments):
+// a stingy hold answers aid only for trusted holds, a wary one signs pacts only at higher trust, a peaceful one
+// contests a road only under much more tension.
+function temperAllows(frame, actorId, candidate) {
+  const temper = frame.temper;
+  const traits = temper?.traits[actorId];
+  if (!traits) return true;
+  const { settings } = temper;
+  const spans = settings.temperaments;
+  const lack = (trait) => 1 - traits[trait] / 10000;
+  const trust = () => temper.relations[pairKey(actorId, candidate.targetId)]?.trust ?? settings.startTrust;
+  if (candidate.action === 'acceptAid') return trust() >= lack('generosity') * spans.aidTrustSpan;
+  if (candidate.action === 'proposePact' || candidate.action === 'acceptPact') {
+    return trust() >= settings.pactTrust + lack('sociability') * spans.pactTrustSpan;
+  }
+  if (candidate.action === 'contestRoute') {
+    const tension = temper.routes[candidate.routeId]?.tension ?? 0;
+    return tension >= settings.tensionThreshold * (1 + lack('belligerence') * spans.contestTensionSpan);
+  }
+  return true;
 }
 
 function suitable(from, to, { good, lots }) {
@@ -423,9 +452,10 @@ function candidatesFor(world, frame, actorId) {
 }
 
 // The rules council's choice among valid candidates: answer aid, sign pacts, accept useful trades, ask for
-// aid, propose pacts, contest a tense route, and propose a trade only in its proposing turn.
+// aid, propose pacts, contest a tense route, and propose a trade only in its proposing turn; with
+// temperaments each hold weighs aid, pacts and contests by its own traits (`temperAllows`).
 function rulesChoice(frame, actorId, candidates) {
-  const valid = (slot) => candidates[slot].valid;
+  const valid = (slot) => candidates[slot].valid && temperAllows(frame, actorId, candidates[slot]);
   if (valid(6) && candidates[6].action === 'acceptAid') return 6;
   if (valid(5)) return 5;
   if (valid(3) && candidates[3].useful) return 3;

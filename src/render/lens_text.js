@@ -10,6 +10,7 @@
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../dwarf_identity');
 const { getOutcomeRewardSettings } = require('../ai/outcome_reward');
 const { levyActive } = require('../simulation/castes');
+const { ruinFeatureAt } = require('./ruins');
 const { getClanLabel } = require('../clans');
 const { describeMorale } = require('../dwarf_lore');
 const { slugKey, maybeT } = require('../i18n');
@@ -578,6 +579,10 @@ function tileInfo(state, config, x, y, depth, tr) {
   if (route !== null && route > 0) extra.push(tr('lens.tile.herd_route'));
   const road = state.roads && state.roads.types && state.roads.types[y] && state.roads.types[y][x];
   if (road) extra.push(tr(`lens.roads.${road}`, null, road));
+  // Ruins of a lost civilization (display.ruins): scenery drawn on the land, under roads and buildings.
+  const ruin = road ? null : ruinFeatureAt(state, config, x, y);
+  const ruinName = ruin ? tr(`lens.ruins.${ruin}`, null, ruin) : null;
+  if (ruinName) extra.push(ruinName);
   const village = villageText(state, x, y, tr);
   if (village) extra.push(village);
   if (extra.length) rows.push(row([seg(extra.join(' · '), MUTED)], 4));
@@ -589,6 +594,7 @@ function tileInfo(state, config, x, y, depth, tr) {
   if (elevation !== null) details.push([tr('lens.detail.elevation'), `${bar(elevation)} ${pct(elevation)}%`]);
   if (water !== null) details.push([tr('lens.detail.water'), water === 0 ? tr('lens.tile.water_here') : tr('lens.detail.steps', { count: Math.round(water) })]);
   if (route !== null && route > 0) details.push([tr('lens.detail.herd_route'), tr('lens.detail.yes')]);
+  if (ruinName) details.push([tr('lens.detail.ruins'), tr('lens.detail.ruins_value', { name: ruinName })]);
   if (village) details.push([tr('lens.detail.village'), village]);
   const near = nearestVillage(state, x, y);
   if (near && near.steps === 0) {

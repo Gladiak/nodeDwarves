@@ -29,7 +29,7 @@ const {
 } = require('../src/modes/kingdoms/foreign_policy');
 const { decodeWorld, encodeWorld } = require('../src/modes/kingdoms/persistence');
 const { worldDigest } = require('../src/modes/kingdoms/digest');
-const { gateScore, rewardSettings, roundRewards, roundStart } = require('../src/modes/kingdoms/foreign_reward');
+const { checkGate, gateScore, gateSettings, rewardSettings, roundRewards, roundStart } = require('../src/modes/kingdoms/foreign_reward');
 
 const ROOT = path.resolve(__dirname, '..');
 const PYTHON = path.join(ROOT, '.venv', 'bin', 'python');
@@ -114,9 +114,11 @@ function rewardContracts() {
   advanceWorld(world, 100);
   const opened = world.openForeignRound;
   assert(opened, 'a round is open at tick 100');
-  const v2 = rewardSettings(config);
-  assert.deepEqual([v2.weights.aid, v2.weights.pact, v2.costs.refused], [0, 0, 0]);
-  const v3 = rewardSettings({ kingdoms: { foreign: { reward: { weights: { aid: 0.15, pact: 0.1 }, costs: { refused: 0.1 } } } } });
+  const v3 = rewardSettings(config);
+  assert.deepEqual([v3.weights.aid, v3.weights.pact, v3.costs.refused], [0.15, 0.1, 0.1]);
+  const base = config.kingdoms.foreign.reward;
+  const v2 = rewardSettings({ kingdoms: { foreign: { reward: { weights: { ...base.weights, aid: 0, pact: 0 },
+    costs: { ...base.costs, refused: 0 } } } } });
   assert.equal(v3.weights.stability, v2.weights.stability);
   const candidates = new Map([...opened.candidates].map(([id, list]) => [id, list.map((candidate, slot) => (slot === 6
     ? { action: 'acceptAid', valid: true, requestId: 777 } : candidate))]));
@@ -355,6 +357,17 @@ function trainingTwice(sets = []) {
   }
 }
 
+// The gate rule: a complete one is returned as given, an incomplete or unknown one throws (never a silent 0).
+function gateContracts() {
+  const rule = { version: 3, foodMonths: 3, waterMonths: 2 };
+  assert.equal(checkGate(rule), rule);
+  for (const bad of [undefined, {}, { version: 3, waterMonths: 2 }, { version: 3, foodMonths: 3 },
+    { version: 4, foodMonths: 3, waterMonths: 2 }, { version: 3, foodMonths: 0, waterMonths: 2 }]) {
+    assert.throws(() => checkGate(bad), /Invalid gate metric settings/);
+  }
+  assert.deepEqual(gateSettings({ kingdoms: { foreign: { evaluation: { gate: { waterMonths: 1 } } } } }).waterMonths, 1);
+}
+
 async function main() {
   abiContracts();
   deferContracts();
@@ -363,6 +376,7 @@ async function main() {
   await serverContracts();
   const parity = pythonParity();
   assert.equal(gateScore({ session: { state: { dwarves: [] } } }), 0);
+  gateContracts();
   const training = FULL ? `, two trainings ${trainingTwice()}, league and MAPPO ${trainingTwice([
     'kingdoms.foreign.training.algorithm=mappo',
     'kingdoms.foreign.training.league={"enabled":true,"startIteration":1,"learnerShare":0.5,"opponents":["snapshot"]}',

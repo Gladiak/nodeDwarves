@@ -81,6 +81,32 @@ function loadDomesticPolicy(policyPath) {
   return policy;
 }
 
+// The config of the holds' colonies: the coordinator owns the regional clock (local Ages never reset or advance at
+// different speeds), and `kingdoms.colonyOverrides` maps config paths to values for the holds only (E177), so a
+// World map rule can differ from the Classic game's; every path must name an existing key.
+function colonyConfig(config) {
+  const local = { ...config, endgame: { ...config.endgame, enabled: false } };
+  for (const [path, value] of Object.entries(config.kingdoms?.colonyOverrides || {})) {
+    const keys = path.split('.');
+    let source = config;
+    let target = local;
+    keys.forEach((key, index) => {
+      if (!source || typeof source !== 'object' || !Object.hasOwn(source, key)) {
+        throw new Error(`kingdoms.colonyOverrides names an unknown config path: ${path}`);
+      }
+      if (index === keys.length - 1) {
+        target[key] = value;
+        return;
+      }
+      // Copy each section on the way down once, an array as an array (a path may name an element).
+      if (target[key] === source[key]) target[key] = Array.isArray(source[key]) ? source[key].slice() : { ...source[key] };
+      source = source[key];
+      target = target[key];
+    });
+  }
+  return local;
+}
+
 // Found a world in this thread (the founding is serial in every mode), then hand it to the executor of
 // `kingdoms.executor` (or `executor` overrides); `test` reaches the executor contracts only. The foreign
 // council is the rules unless `foreign` gives a policy (null: the rules) or `kingdoms.foreign.policy` asks for
@@ -89,8 +115,7 @@ function createWorld(config, spec, { executor = {}, test, foreign } = {}) {
   const plan = buildWorldPlan(config, spec);
   const runtime = buildLocalRuntime(config, plan);
   const policy = plan.controller === 'policy' ? loadDomesticPolicy(config.ai?.runtime?.policyPath) : null;
-  // The coordinator owns the regional clock. Local ages never reset or advance at different speeds.
-  const localConfig = { ...config, endgame: { ...config.endgame, enabled: false } };
+  const localConfig = colonyConfig(config);
   const kingdoms = plan.sites.map((site) => {
     let terrain;
     if (plan.atlas) terrain = buildAtlasTerrain(localConfig, runtime, plan.atlas, site);
@@ -178,6 +203,7 @@ function advanceWorld(world, ticks = 1) {
 }
 
 module.exports = {
+  colonyConfig,
   advanceWorld, atlasScenarios, buildLocalRuntime, buildWorldPlan, createWorld, isKingdomsEnabled, isWorldSeed,
   loadDomesticPolicy, worldSpec,
 };

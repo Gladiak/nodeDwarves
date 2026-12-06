@@ -52,6 +52,20 @@
     "road": "road",
     "bridge": "bridge"
   },
+  "ruins": {
+    "pass_wall": "ruined pass wall",
+    "castle": "ruined castle",
+    "castrum": "old legion camp",
+    "town": "buried town",
+    "lone_tower": "ruined watchtower",
+    "old_road": "old road",
+    "necropolis": "roadside tomb",
+    "shrine": "wayside shrine",
+    "hamlet": "abandoned hamlet",
+    "elven_ruin": "elven ruin",
+    "dark_pit": "dark pit",
+    "catacomb": "old catacomb"
+  },
   "sections": {
     "here": "HERE",
     "dwarves": "DWARVES ({count})",
@@ -330,7 +344,9 @@
     "founded_value_one": "year {year} · {count} founder",
     "founded_value_other": "year {year} · {count} founders",
     "houses": "Houses",
-    "founded_year": "year {year}"
+    "founded_year": "year {year}",
+    "ruins": "Ruins",
+    "ruins_value": "{name}, from a lost age (scenery only)"
   },
   "lines": {
     "farming": "farming",

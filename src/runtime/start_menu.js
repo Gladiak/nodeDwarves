@@ -360,7 +360,7 @@ function showStartMenu(config, settings, options = {}) {
       keys = OPTION_KEYS;
     } else if (screen === 'kingdoms') {
       title = tr('menu.kingdoms.title');
-      kingdomsDraft ||= { seed: drawSeed(), controller: 'council' };
+      kingdomsDraft ||= { seed: drawSeed(), controller: liveConfig.kingdoms?.controller === 'council' ? 'council' : 'policy' };
       items = kingdomsItems();
       const action = items[selected]?.action;
       if (action === 'seed') keys = seedEntry === null ? KINGDOMS_SEED_KEYS : SEED_KEYS;

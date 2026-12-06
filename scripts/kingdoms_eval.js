@@ -5,22 +5,30 @@
 // A candidate foreign policy plays the same worlds as the incumbent (the rules council, or the promoted policy
 // with --against promoted): seven auto-placed holds, the domestic council, the World map scenarios in turn,
 // each world twice (sites in order and mirrored, so no hold keeps its role). Every 100 ticks from 100 to the
-// limit it samples gate metric v2 (a hold scores 1 when alive with three months of food and of water in store,
+// limit it samples the gate metric (v3: a hold scores 1 when alive with three months of food and two of water in store,
 // `kingdoms.foreign.evaluation.gate`, see foreign_reward.js) and counts extinct holds, famine holds (alive with under a quarter month of food for
 // three samples in a row, famine v1) and avoidable deaths per 100 dwarf-years. The world (its two replicas
 // averaged) is the unit: paired differences with a seeded bootstrap 95% interval.
 //   --split reduced  12 fixed worlds at 8,000 ticks (the first look, blueprint 11 step 1)
 //   --split gate     48 fixed and 48 fresh worlds (seeds drawn from the candidate's hash) at 20,000 ticks
-// The gate passes when on each split the gate metric gains at least `minImprovePoints` points with the lower
-// bound above zero, no world has an extinction or famine the incumbent's world has not, and the upper bound of
+// The gate passes when on each split the gate metric's gain has its lower bound above zero (no minimum gain since
+// E179), no world has an extinction or famine the incumbent's world has not, and the upper bound of
 // the avoidable-death difference stays within `maxAvoidableDeathRise` per 100 dwarf-years. --promote copies a
 // passing candidate to models/kingdoms/foreign_best.json, archives it by hash and appends the verdict to
 // models/kingdoms/registry.jsonl; the game uses it only with `kingdoms.foreign.policy` "promoted".
-// Incumbent results are cached in .cache/kingdoms_eval/ by engine, config and world.
+// Incumbent results are cached in .cache/kingdoms_eval/ by engine, config and world, each one as soon as its job
+// ends. The conditions are fixed when the run starts: every job carries the gate rule, the config's hash and the
+// code's (engine and this script), and a job whose files changed since then stops the run instead of mixing them;
+// the report records them.
 // --matrix rules,a.json,b.json (M7) plays the cross-play matrix on the split's worlds instead: for every pair
 // the holds of even founding index play one policy and the others the second, then the roles swap (mirrored
 // replica); each cell is the gate metric of the row policy's holds facing the column policy, the diagonal every
 // hold playing the row policy, with the paired row-minus-column difference and its interval. No verdict.
+// --candidate-config <file> plays the candidate (the rules council without --policy) under another full config,
+// for measuring a market or diplomacy change against the current game on the same worlds; never promoted.
+// --domestic policy runs the candidate's holds with the Classic champion (`ai.runtime.policyPath`, its hash in the
+// job) instead of the domestic council, the incumbent keeping the council; with neither --policy nor
+// --candidate-config the foreign council is the rules on both sides. Never promoted.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -42,20 +50,39 @@ function deriveSeed(...parts) {
   return parseInt(sha(parts.join(':')).slice(0, 8), 16);
 }
 
+// The code of one evaluation: the engine (app.js and src/) and this script.
+function codeIdentity() {
+  const { getEngineFingerprint } = require('../src/persistence');
+  return { engine: getEngineFingerprint(), evaluator: sha(fs.readFileSync(__filename)) };
+}
+
+// A job runs only on the config and code the run started with (`job.expect`, set by the coordinator).
+function checkJobConditions(job, config) {
+  if (!job.expect) return;
+  const code = codeIdentity();
+  const found = { configHash: sha(JSON.stringify(config)), engine: code.engine, evaluator: code.evaluator };
+  const changed = Object.keys(found).filter((key) => found[key] !== job.expect[key]);
+  if (changed.length) throw new Error(`conditions changed since the evaluation started (${changed.join(', ')}): rerun it`);
+}
+
 // One world played to the limit by one foreign council: the samples and the outcome (child process side).
 function playJob(job) {
   const config = loadConfig(job.config);
+  checkJobConditions(job, config);
+  const { checkGate, gateScore, gateSettings } = require('../src/modes/kingdoms/foreign_reward');
+  // The gate is the evaluation config's, also when the candidate plays under another config (--candidate-config);
+  // a rule handed over must be complete.
+  const gateRule = job.gate ? checkGate(job.gate) : gateSettings(config);
   const { advanceWorld, createWorld } = require('../src/modes/kingdoms/world');
   const { autoAtlasSites, createWorldAtlas } = require('../src/modes/kingdoms/atlas');
   const { loadForeignPolicy } = require('../src/modes/kingdoms/foreign_policy');
-  const { gateScore, gateSettings } = require('../src/modes/kingdoms/foreign_reward');
   const { collectVitals } = require('../src/telemetry/vitals');
   const settings = { ...config, kingdoms: { ...config.kingdoms, enabled: true,
     executor: { ...config.kingdoms.executor, mode: 'serial' } } };
   const locations = autoAtlasSites(createWorldAtlas(settings, job.seed), settings.kingdoms.atlas.holds);
   if (!locations) throw new Error(`no room on seed ${job.seed}`);
   const foreign = job.policy ? loadForeignPolicy(job.policy) : null;
-  const world = createWorld(settings, { seed: job.seed, controller: 'council', preset: 'atlas', scenario: job.scenario,
+  const world = createWorld(settings, { seed: job.seed, controller: job.domestic || 'council', preset: 'atlas', scenario: job.scenario,
     locations: job.mirrored ? locations.slice().reverse() : locations }, { foreign });
   if (job.mix) {
     // Cross-play: holds of even founding index choose by `mix.even`, the others by `mix.odd` (a policy file, or
@@ -70,7 +97,6 @@ function playJob(job) {
   }
   const holdGate = world.kingdoms.map(() => 0);
   const every = job.sampleEvery;
-  const gateRule = gateSettings(settings);
   const gate = [];
   let dwarfYears = 0;
   const lowFood = new Map();
@@ -112,8 +138,8 @@ function playJob(job) {
   };
 }
 
-// Run jobs on child processes, `workers` at a time, results in job order.
-function runJobs(jobs, workers, label) {
+// Run jobs on child processes, `workers` at a time, results in job order; `onResult(index, result)` as each ends.
+function runJobs(jobs, workers, label, onResult = () => {}) {
   return new Promise((resolve, reject) => {
     const results = new Array(jobs.length);
     let next = 0;
@@ -138,6 +164,7 @@ function runJobs(jobs, workers, label) {
           return;
         }
         results[index] = JSON.parse(output.trim().split('\n').at(-1));
+        onResult(index, results[index]);
         done += 1;
         process.stdout.write(`[kingdoms:eval] ${label} ${done}/${jobs.length}\r`);
         launch();
@@ -151,15 +178,16 @@ function runJobs(jobs, workers, label) {
 // Incumbent results come from the cache when the engine, config and world are the same.
 function cacheKey(job, engine, configHash) {
   return sha(JSON.stringify({ engine, configHash, node: nodeMajor(), job: { ...job, config: undefined,
-    policyHash: job.policyHash || 'rules', policy: undefined } }));
+    policyHash: job.policyHash || 'rules', policy: undefined, expect: undefined } }));
 }
 
 async function playAll(jobs, workers, label, engine, configHash) {
   fs.mkdirSync(CACHE, { recursive: true });
   const keys = jobs.map((job) => cacheKey(job, engine, configHash));
   const missing = jobs.map((job, index) => index).filter((index) => !fs.existsSync(path.join(CACHE, `${keys[index]}.json`)));
-  const fresh = await runJobs(missing.map((index) => jobs[index]), workers, label);
-  missing.forEach((index, position) => fs.writeFileSync(path.join(CACHE, `${keys[index]}.json`), JSON.stringify(fresh[position])));
+  // Each result is cached when its job ends, so an interrupted run keeps the worlds already played.
+  await runJobs(missing.map((index) => jobs[index]), workers, label, (position, result) =>
+    fs.writeFileSync(path.join(CACHE, `${keys[missing[position]]}.json`), JSON.stringify(result)));
   return keys.map((key) => JSON.parse(fs.readFileSync(path.join(CACHE, `${key}.json`), 'utf8')));
 }
 
@@ -201,7 +229,6 @@ function compareSplit(worlds, candidate, incumbent, settings, seed) {
   const newExtinctions = perWorld.filter((world) => world.newExtinction).length;
   const newFamines = perWorld.filter((world) => world.newFamine).length;
   const reasons = [];
-  if (gate.mean < settings.minImprovePoints) reasons.push(`gate gain ${gate.mean.toFixed(2)} < ${settings.minImprovePoints} points`);
   if (!(gate.low > 0)) reasons.push(`gate lower bound ${gate.low.toFixed(2)} not above 0`);
   if (newExtinctions) reasons.push(`${newExtinctions} worlds with a new extinction`);
   if (newFamines) reasons.push(`${newFamines} worlds with a new famine`);
@@ -230,7 +257,8 @@ async function main() {
     job: { type: 'string' }, policy: { type: 'string' }, against: { type: 'string', default: 'rules' },
     split: { type: 'string', default: 'reduced' }, ticks: { type: 'string' }, worlds: { type: 'string' },
     workers: { type: 'string', default: 'auto' }, config: { type: 'string' }, out: { type: 'string' },
-    promote: { type: 'boolean', default: false }, matrix: { type: 'string' },
+    promote: { type: 'boolean', default: false }, matrix: { type: 'string' }, 'candidate-config': { type: 'string' },
+    domestic: { type: 'string', default: 'council' },
   } });
   if (values.job) {
     process.stdout.write(`${JSON.stringify(playJob(JSON.parse(values.job)))}\n`);
@@ -240,12 +268,22 @@ async function main() {
     await matrix(values);
     return;
   }
-  if (!values.policy) throw new Error('Provide --policy <file>.');
+  const candidateConfigFile = values['candidate-config'] ? path.resolve(values['candidate-config']) : null;
+  if (!['council', 'policy'].includes(values.domestic)) throw new Error('--domestic is council or policy.');
+  const domesticPolicy = values.domestic === 'policy';
+  if (!values.policy && !candidateConfigFile && !domesticPolicy) {
+    throw new Error('Provide --policy <file>, --candidate-config <file> or --domestic policy.');
+  }
+  if (values.promote && candidateConfigFile) throw new Error('A config change is adopted in config.json, never promoted.');
+  if (values.promote && domesticPolicy) throw new Error('A domestic controller is a measurement, never promoted.');
   const config = loadConfig(values.config);
   const settings = config.kingdoms.foreign.evaluation;
   const { loadForeignPolicy, foreignPaths } = require('../src/modes/kingdoms/foreign_policy');
-  const { getEngineFingerprint } = require('../src/persistence');
-  const candidatePolicy = loadForeignPolicy(path.resolve(values.policy));
+  const { gateSettings } = require('../src/modes/kingdoms/foreign_reward');
+  const gate = gateSettings(config);
+  const candidateFile = values.policy ? path.resolve(values.policy) : null;
+  const candidatePolicy = candidateFile ? loadForeignPolicy(candidateFile) : null;
+  const candidateConfig = candidateConfigFile ? loadConfig(candidateConfigFile) : null;
   const paths = foreignPaths(config);
   const incumbentFile = values.against === 'rules' ? null : values.against === 'promoted' ? paths.promoted : path.resolve(values.against);
   const incumbentPolicy = incumbentFile ? loadForeignPolicy(incumbentFile) : null;
@@ -255,20 +293,30 @@ async function main() {
   const splits = reduced
     ? [['reduced', splitWorlds('fixed', Number(values.worlds || settings.reducedWorlds), scenarios, 'v1')]]
     : [['fixed', splitWorlds('fixed', Number(values.worlds || settings.fixedSeeds), scenarios, 'v1')],
-      ['fresh', splitWorlds('fresh', Number(values.worlds || settings.freshSeeds), scenarios, candidatePolicy.sha256)]];
+      ['fresh', splitWorlds('fresh', Number(values.worlds || settings.freshSeeds), scenarios,
+        candidatePolicy?.sha256 || sha(JSON.stringify({ candidateConfig, domestic: values.domestic })))]];
   const workers = values.workers === 'auto' ? Math.max(1, os.availableParallelism() - 1) : Number(values.workers);
-  const engine = getEngineFingerprint();
+  const code = codeIdentity();
+  const engine = code.engine;
   const configHash = sha(JSON.stringify(config));
   const configFile = values.config ? path.resolve(values.config) : undefined;
-  const report = { node: process.version, ticks, candidate: candidatePolicy.sha256, incumbent: incumbentPolicy?.sha256 || 'rules',
-    splits: {} };
+  const candidateHash = candidateConfig ? sha(JSON.stringify(candidateConfig)) : configHash;
+  const report = { node: process.version, ticks, candidate: candidatePolicy?.sha256 || 'rules',
+    incumbent: incumbentPolicy?.sha256 || 'rules', candidateConfig: candidateConfigFile || undefined,
+    conditions: { gate, evaluation: { ...settings, gate: undefined }, config: configFile || 'config.json', configHash,
+      candidateConfigHash: candidateHash, ...code }, splits: {} };
+  // The candidate's domestic controller: the council, or the Classic champion named by its file's hash.
+  const domestic = domesticPolicy ? { domestic: 'policy', domesticHash: sha(fs.readFileSync(path.resolve(ROOT,
+    (candidateConfig || config).ai.runtime.policyPath))) } : {};
+  if (domesticPolicy) report.domestic = domestic;
   for (const [name, worlds] of splits) {
-    const jobsFor = (policyFile, policyHash) => worlds.flatMap((world) => [false, true].map((mirrored) => ({
-      seed: world.seed, scenario: world.scenario, mirrored, ticks, sampleEvery: settings.sampleEveryTicks,
-      config: configFile, policy: policyFile, policyHash })));
+    const jobsFor = (policyFile, policyHash, file = configFile, hash = configHash, extra = {}) => worlds.flatMap((world) =>
+      [false, true].map((mirrored) => ({
+        seed: world.seed, scenario: world.scenario, mirrored, ticks, sampleEvery: settings.sampleEveryTicks,
+        gate, config: file, policy: policyFile, policyHash, expect: { configHash: hash, ...code }, ...extra })));
     const incumbent = await playAll(jobsFor(incumbentFile, incumbentPolicy?.sha256), workers, `${name} incumbent`, engine, configHash);
-    const candidate = await playAll(jobsFor(path.resolve(values.policy), candidatePolicy.sha256), workers, `${name} candidate`,
-      engine, configHash);
+    const candidate = await playAll(jobsFor(candidateFile, candidatePolicy?.sha256, candidateConfigFile || configFile,
+      candidateHash, domestic), workers, `${name} candidate`, engine, candidateHash);
     report.splits[name] = compareSplit(worlds, candidate, incumbent, settings, deriveSeed('bootstrap', name));
     const split = report.splits[name];
     process.stdout.write(`\n[kingdoms:eval] ${name}: gate ${split.means.gate.candidate.toFixed(3)} vs ${split.means.gate.incumbent.toFixed(3)}`
@@ -284,7 +332,7 @@ async function main() {
   if (values.promote) {
     if (!report.passed) throw new Error('Only a candidate that passed the gate can be promoted.');
     const { promoteForeignPolicy } = require('../src/modes/kingdoms/foreign_registry');
-    promoteForeignPolicy(config, path.resolve(values.policy), { incumbent: report.incumbent, ticks,
+    promoteForeignPolicy(config, candidateFile, { incumbent: report.incumbent, ticks,
       splits: Object.fromEntries(Object.entries(report.splits)
         .map(([name, split]) => [name, { worlds: split.worlds, gate: split.gate, deaths: split.deaths, passed: split.passed }])) });
     process.stdout.write(`[kingdoms:eval] promoted ${candidatePolicy.sha256.slice(0, 12)} -> ${paths.promoted}\n`);
@@ -296,7 +344,8 @@ async function matrix(values) {
   const config = loadConfig(values.config);
   const settings = config.kingdoms.foreign.evaluation;
   const { loadForeignPolicy } = require('../src/modes/kingdoms/foreign_policy');
-  const { getEngineFingerprint } = require('../src/persistence');
+  const { gateSettings } = require('../src/modes/kingdoms/foreign_reward');
+  const gate = gateSettings(config);
   const entries = values.matrix.split(',').map((entry) => {
     if (entry === 'rules') return { label: 'rules', file: null, sha256: 'rules' };
     const file = path.resolve(entry);
@@ -309,11 +358,12 @@ async function matrix(values) {
   const ticks = Number(values.ticks || (reduced ? 8000 : settings.ticks));
   const worlds = splitWorlds('league', Number(values.worlds || settings.reducedWorlds), scenarios, 'matrix-v1');
   const workers = values.workers === 'auto' ? Math.max(1, os.availableParallelism() - 1) : Number(values.workers);
-  const engine = getEngineFingerprint();
+  const code = codeIdentity();
+  const engine = code.engine;
   const configHash = sha(JSON.stringify(config));
   const configFile = values.config ? path.resolve(values.config) : undefined;
   const base = (world) => ({ seed: world.seed, scenario: world.scenario, ticks, sampleEvery: settings.sampleEveryTicks,
-    config: configFile, mirrored: false });
+    gate, config: configFile, mirrored: false, expect: { configHash, ...code } });
   const cells = [];
   for (let row = 0; row < entries.length; row += 1) {
     for (let column = row; column < entries.length; column += 1) {
@@ -341,7 +391,8 @@ async function matrix(values) {
         + ` (${difference.mean >= 0 ? '+' : ''}${difference.mean.toFixed(2)} points, 95% ${difference.low.toFixed(2)}..${difference.high.toFixed(2)})\n`);
     }
   }
-  const report = { node: process.version, ticks, worlds: worlds.length, entries, cells };
+  const report = { node: process.version, ticks, worlds: worlds.length,
+    conditions: { gate, config: configFile || 'config.json', configHash, ...code }, entries, cells };
   const out = values.out || path.join(ROOT, 'debug', 'kingdoms_matrix_latest.json');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);

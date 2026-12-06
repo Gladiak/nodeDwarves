@@ -12,7 +12,7 @@ function tradeSettings(config) {
   const whole = ['barrierTicks', 'roundTicks', 'offerLifetimeTicks', 'capacityLots', 'maxLotsPerLeg', 'chronicleLimit',
     'maxDegree'];
   const ratios = ['maxPriceRatio', 'demandRatio', 'acceptDemandRatio', 'reserveRatio', 'winterReserveRatio',
-    'vitalReserveTicks', 'ticksPerTravelCost', 'proposerShare'];
+    'vitalReserveTicks', 'vitalDesiredTicks', 'ticksPerTravelCost', 'proposerShare'];
   if (whole.some((key) => !Number.isSafeInteger(settings[key]) || settings[key] < 1)
       || !Number.isSafeInteger(settings.extraRoutes) || settings.extraRoutes < 0
       || ratios.some((key) => !Number.isFinite(settings[key]) || settings[key] < 0)
@@ -146,14 +146,15 @@ function record(world, type, data) {
 
 // One good of one hold as the market sees it: stock, reserve, surplus over the desired stock, shortage below it
 // and room left under the acceptance ceiling. Read-only (also read by the market panel and the world report).
+// A vital good's desired stock is at least `vitalDesiredTicks` of its need (0: the stockpile target alone).
 function stockView(kingdom, settings, good) {
   const { target, winter, need } = holdReserveFacts(kingdom, good);
   const vital = good === 'food' || good === 'water';
   const reserveRatio = vital && winter ? settings.winterReserveRatio : settings.reserveRatio;
   const reserve = Math.max(target * reserveRatio, vital ? need * settings.vitalReserveTicks : 0);
-  const desired = target * settings.demandRatio;
+  const desired = Math.max(target * settings.demandRatio, vital ? need * (settings.vitalDesiredTicks || 0) : 0);
   const stock = holdStocks(kingdom)[good];
-  const acceptanceLimit = Math.max(reserve, target * settings.acceptDemandRatio);
+  const acceptanceLimit = Math.max(reserve, desired, target * settings.acceptDemandRatio);
   return { reserve, stock, surplus: Math.floor(stock - Math.max(desired, reserve)), shortage: Math.floor(desired - stock),
     headroom: Math.floor(acceptanceLimit - stock) };
 }

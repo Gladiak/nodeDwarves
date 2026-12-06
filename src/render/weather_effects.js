@@ -35,9 +35,19 @@ function normalizeWeatherLook(raw) {
   };
 }
 
-// Weather effects for this frame, or null when the map is drawn without weather.
-function resolveWeatherEffects(config, state, animationMs) {
+// The clock of the weather particles: the time controls' running clock (`weatherMs`, stopped while the game
+// is paused) when the frame has one, else the presentation clock; none without a presentation clock.
+function weatherClockMs(animationMs, timeControls) {
+  if (!Number.isFinite(animationMs)) return undefined;
+  const running = timeControls && Number(timeControls.weatherMs);
+  return Number.isFinite(running) ? running : animationMs;
+}
+
+// Weather effects for this frame, or null when the map is drawn without weather. `timeControls` (the time
+// controls' snapshot) freezes the particles while the game is paused.
+function resolveWeatherEffects(config, state, animationMs, timeControls = null) {
   const settings = config && config.display && config.display.weather_effects;
+  animationMs = weatherClockMs(animationMs, timeControls);
   if (!settings || settings.enabled === false || !Number.isFinite(animationMs)) return null;
   if (config.weather && config.weather.enabled === false) return null;
   const type = state && state.weather && state.weather.type ? String(state.weather.type) : '';
@@ -86,4 +96,5 @@ function applyWeatherEffects(grid, effects, open, width, height) {
   return grid;
 }
 
-module.exports = { resolveWeatherEffects, applyWeatherEffects, weatherParticleCell, normalizeWeatherLook, particlePositions };
+module.exports = {
+  weatherClockMs, resolveWeatherEffects, applyWeatherEffects, weatherParticleCell, normalizeWeatherLook, particlePositions };

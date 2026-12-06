@@ -38,6 +38,7 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - 🍺 Beer is a luxury: it takes water and cultivated grain, and is brewed only when both are to spare.
 - ❄️ Every season stays readable: in winter the snow keeps forests green, water ice-blue and buildings warm, so the hold never fades into the landscape.
 - 🏔️ Every world has its own shape: a great mountain range, twin ranges with a pass, a lone massif, a highland rim, broken hills, a lake basin, a plateau cut by a canyon or a land of lakes. Rivers run down from the heights, the wind leaves dry steppe behind the mountains, reed marshes fill the wet hollows (slow and unhealthy ground), and rock faces block the way. Mountains are drawn with light and shade and snowy peaks, all in the classic CP437 character set.
+- 🏚️ Every world also keeps the ruins of a lost civilization: a castle on a rise above the river, an old legion camp, a broken wall across a mountain pass, the crop marks and fallen columns of a buried town, lone watchtowers, old paved roads with broken bridges and roadside tombs, a wayside shrine, an abandoned hamlet, an elven ruin deep in the forest, a dark pit under the cliffs. They stand on open land, hills and forest (never on rock or water), drawn in thin stone-grey lines; they are scenery only, and a ruin the colony builds over gives way to the village.
 - 🗺️ Every map has its own character: richer or poorer fields and springs, milder or harsher winters, quieter or busier raiders. The same seed always gives the same world.
 - 🏛️ Without an AI, the Colony Council steers with simple, fixed rules: more providers when the harvests run thin,
   bigger winter reserves before a poor year, prudence in outbreaks, ventures only while food is safe.
@@ -129,9 +130,10 @@ colony, its population trend, food and water stores, season and year.
 sheet's lore and the map dashboard; names of dwarves, places and factions stay as they are), the starting speed, colors, the color theme (🎨 Catppuccin Macchiato by default, or
 the classic Forge palette), a color-blind palette, menu animations, map animations
 (🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (🌧️ rain, ⛈️ storm gusts, 🔥 drought
-heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top), day and night (☀️ a long day and 🌙 a shorter
+heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top; it stops falling while the game is paused), day and night (☀️ a long day and 🌙 a shorter
 night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land, fields, herds and travellers darken and 🏮 lantern light glows
-warm around villages, houses and roads; the map stays in daylight at the highest speeds), whether the lens pauses the game,
+warm around villages, houses and roads; the map stays in daylight at the highest speeds), the ruins on the map (🏚️ scenery only),
+whether the lens pauses the game,
 autosave interval, save on exit and the tips for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
 Press `s` to save and `Esc` twice to save and go back to the menu; autosave and a final save on
 Ctrl+C keep each colony in `saves/`.
@@ -146,7 +148,7 @@ mode with `K`, directly below **New colony**. The screen looks like the colony m
 new one, ← goes back, Enter types one), the **scenario** (**Balanced** keeps every route open, **Regional
 crisis** closes all the routes of the busiest hold for a while mid-game, **Border dispute** sets two holds
 quarrelling over the busiest road, **Famine** blights the food of the western holds) and the **government** (the
-rules-based council or the trained AI policy). The card beside them shows the world those settings found, with
+trained AI policy, the Classic champion, by default, or the rules-based council; `kingdoms.controller`). The card beside them shows the world those settings found, with
 the suggested site of every hold; the **World archive** and the **Duel** sit below.
 
 **New world** founds seven holds on a 512×192 landscape. 🗺️ The map fills the screen with the lit footprint of
@@ -233,7 +235,7 @@ itself off once seen; switch it back on in **Options**.
 - 👣 `.`: advance exactly one tick and remain paused
 - 💾 `s`: save the current colony
 - 🚪 `Esc`: close the open panel; with none open, press it twice to save and return to the start menu
-- 🗺️ `l`: legend (every map symbol, the weather particles: `` ` `` rain, `/` storm, `^` drought heat, `.` snow), ending with every game key; arrow keys browse pages when needed
+- 🗺️ `l`: legend (every map symbol, the weather particles: `` ` `` rain, `/` storm, `^` drought heat, `.` snow, then the ruins), ending with every game key; arrow keys browse pages when needed
 - 🔍 `i`: dwarf inspect panel
 - 🔎 `x`: the lens, a cursor over the map (the game pauses while it is open, an **Options** choice). A panel in the
   bottom corner names the tile (terrain, season, water distance, fertility, forest, pasture, roads, nearest village),
@@ -315,7 +317,7 @@ The game's own renderer draws the map alone (no panels, frame or key bar) into P
 git-ignored), ready for a dwarven poster 🧔🏔️, each one by day and by night 🌙 (lit by its villages,
 buildings and roads; `--time=day` or `--time=night` for one of them). The presets first play the colony for
 12,000 ticks (about 15 years, the council at the helm) so fields, houses, roads, canals and mines stand on
-the land; dwarves and wandering herds are left out. Without `--season` the picture is taken at the next end
+the land, among the ruins of the world's lost civilization; dwarves and wandering herds are left out. Without `--season` the picture is taken at the next end
 of spring or summer, when the season's colours have reached the whole map. The PNG and SVG come out at exactly the size asked for, and the map keeps
 about 90 rows at any size: more pixels mean sharper glyphs, not a smaller piece of the world. `--rows=<n>`
 shows more or less of it, `--fontPx=<px>` fixes the row height in pixels instead:

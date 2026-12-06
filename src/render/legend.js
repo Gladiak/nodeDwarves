@@ -4,6 +4,7 @@ const { padRight } = require("../utils");
 const { maybeT, slugKey } = require("../i18n");
 const { getColorConfig, colorizeLegend, applyColor } = require("./colors");
 const { wrapLine, fitLine } = require("./format");
+const { ruinsLegendEntries } = require("./ruins");
 
 // Legend labels of the weather particles by weather type (display.weather_effects.types).
 const WEATHER_LABELS = { rain: 'rain', storm: 'storm', drought: 'drought', cold: 'snow' };
@@ -379,7 +380,12 @@ function buildLegendSections(config, options = {}) {
     }
   }
 
-  return { legendParts, terrainParts, weatherParts };
+  // Ruins of a lost civilization (display.ruins), scenery of the surface map, in their own section.
+  const ruinParts = underrealmActive
+    ? []
+    : ruinsLegendEntries(config).map(([symbol, label, key]) => formatEntry(symbol, label, key));
+
+  return { legendParts, terrainParts, weatherParts, ruinParts };
 }
 
 // Build footer lines containing the legend and map key.

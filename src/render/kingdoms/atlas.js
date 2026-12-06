@@ -169,7 +169,7 @@ function colonyView(atlas, site, frame, config, colors, width, height, view, now
   const tick = holdTick(site);
   const layers = atlasLayers(atlas, config, colors, tick);
   const animated = colors.enabled !== false;
-  const weather = animated ? resolveWeatherEffects(config, { weather: { type: frame.weather } }, nowMs) : null;
+  const weather = animated ? resolveWeatherEffects(config, { weather: { type: frame.weather } }, nowMs, view.time) : null;
   const frameLook = {
     motion: animated ? resolveWaterMotion(config, nowMs) : null,
     night: animated ? resolveDayNight(config, { tick }, { animationMs: nowMs, timeControls: view.time }) : null,

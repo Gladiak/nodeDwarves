@@ -12,7 +12,7 @@ const { createGameSession, advanceGameSession } = require('../src/game_session')
 const { getSaveSettings, saveGame } = require('../src/persistence');
 const { loadPolicy } = require('../src/ai_policy');
 const { showStartMenu } = require('../src/runtime/start_menu');
-const { advanceWorld, buildWorldPlan, createWorld } = require('../src/modes/kingdoms/world');
+const { advanceWorld, buildWorldPlan, colonyConfig, createWorld } = require('../src/modes/kingdoms/world');
 const { playKingdoms } = require('../src/modes/kingdoms/launch');
 const { renderKingdomsFrame } = require('../src/render/kingdoms');
 const { atlasSiteIssue, createWorldAtlas, suggestAtlasSite } = require('../src/modes/kingdoms/atlas');
@@ -80,7 +80,7 @@ async function menuContracts(directory) {
   term.key('\x1b[B\r');
   // No saved world yet: the screen opens on New world, its groups and settings in place.
   assert.match(term.frame(), /► Nuovo mondo/);
-  for (const text of [/GIOCA/, /IL PROSSIMO MONDO/, /ALTRE MODALITÀ/, /◄ 101 ►/, /◄ Bilanciato ►/, /◄ Consiglio ►/]) {
+  for (const text of [/GIOCA/, /IL PROSSIMO MONDO/, /ALTRE MODALITÀ/, /◄ 101 ►/, /◄ Bilanciato ►/, /◄ Policy IA ►/]) {
     assert.match(term.frame(), text);
   }
   assertFits(term);
@@ -101,7 +101,7 @@ async function menuContracts(directory) {
   term.key('\x1b[D');
   assert.match(term.frame(), /◄ Bilanciato ►/);
   term.key('\x1b[B\r');
-  assert.match(term.frame(), /◄ Policy IA ►/);
+  assert.match(term.frame(), /◄ Consiglio ►/);
   term.key('\x1b[B\r'); // Duel, under the other modes.
   assert.match(term.frame(), /Ironhold.*Stonepeak/i);
   assertFits(term);
@@ -109,7 +109,7 @@ async function menuContracts(directory) {
   await delay(120);
   assert.match(term.frame(), /► Duel/);
   term.key('\r\r'); // Esc returns to the Duel row.
-  assert.deepEqual(await choice, { mode: 'kingdoms', spec: { seed: 0, controller: 'policy' } });
+  assert.deepEqual(await choice, { mode: 'kingdoms', spec: { seed: 0, controller: 'council' } });
   term.clean();
 
   const session = createGameSession(config, { gridWidth: 120, gridHeight: 40 }, { seed: 42 });
@@ -183,7 +183,7 @@ async function atlasContracts(directory) {
     assert(step.x >= 1 && step.y >= 1);
     term.key('\r');
     choice = await start;
-    assert.deepEqual(choice, { mode: 'kingdoms', spec: { seed: 101, controller: 'council', preset: 'atlas',
+    assert.deepEqual(choice, { mode: 'kingdoms', spec: { seed: 101, controller: 'policy', preset: 'atlas',
       locations: [original, second], scenario: 'balanced' } });
     term.clean();
   } finally {
@@ -301,7 +301,7 @@ function worldContracts(config, full) {
   const ticks = full ? 1000 : 100;
   const policy = loadPolicy(config.ai.runtime.policyPath);
   assert(policy);
-  const localConfig = { ...config, endgame: { ...config.endgame, enabled: false } };
+  const localConfig = colonyConfig(config); // The holds' config: local Age off and the World map's overrides.
   const runtime = {
     gridWidth: 120, gridHeight: 40, playableArea: 4800, headerHeight: 0, footerHeight: 0,
     frameEnabled: false, frameWidth: 0, frameHeight: 0, totalWidth: 120, totalHeight: 40, mapInset: null,
@@ -333,6 +333,34 @@ function worldContracts(config, full) {
   console.log(`Seven Kingdoms: PASS ${seeds.length} seeds × 2 controllers × 2 holds at ${ticks} ticks`);
 }
 
+// The holds' colony config (E177): the local Age switched off, `kingdoms.colonyOverrides` applied to the holds only,
+// the shared config untouched and an unknown path refused.
+function colonyConfigContracts(config) {
+  const plain = colonyConfig({ ...config, kingdoms: { ...config.kingdoms, colonyOverrides: {} } });
+  assert.equal(plain.endgame.enabled, false);
+  assert.equal(plain.waterWorks, config.waterWorks, 'no override: the sections are shared as before');
+  const before = structuredClone(config);
+  const local = colonyConfig({ ...config, kingdoms: { ...config.kingdoms,
+    colonyOverrides: { 'waterWorks.gatherCost': true, 'waterWorks.honestCapacity.laborShare': 0.5 } } });
+  assert.equal(local.waterWorks.gatherCost, true);
+  assert.equal(local.waterWorks.honestCapacity.laborShare, 0.5);
+  assert.equal(local.waterWorks.payAtStart, config.waterWorks.payAtStart);
+  assert.deepEqual(config, before, 'the shared config is not written');
+  assert.throws(() => colonyConfig({ ...config, kingdoms: { ...config.kingdoms, colonyOverrides: { 'waterWorks.nope': 1 } } }),
+    /unknown config path/);
+  // A path through an array keeps it an array, the shared one unwritten.
+  const allowed = config.resources.terrainAllowed.water;
+  assert(Array.isArray(allowed) && allowed.length > 0);
+  const element = colonyConfig({ ...config, kingdoms: { ...config.kingdoms,
+    colonyOverrides: { 'resources.terrainAllowed.water.0': 'override' } } });
+  assert(Array.isArray(element.resources.terrainAllowed.water), 'an array stays an array');
+  assert.deepEqual(element.resources.terrainAllowed.water, ['override', ...allowed.slice(1)]);
+  assert.deepEqual(config, before, 'the shared config is not written');
+  const world = createWorld({ ...config, kingdoms: { ...config.kingdoms, colonyOverrides: { 'waterWorks.gatherCost': true } } },
+    { seed: 3, controller: 'council' });
+  assert(world.kingdoms.every(({ session }) => session.config.waterWorks.gatherCost === true));
+}
+
 async function main() {
   const args = process.argv.slice(2);
   assert(args.length === 0 || (args.length === 1 && args[0] === '--full'));
@@ -342,6 +370,7 @@ async function main() {
     await runtimeContracts(configForTests());
     await atlasContracts(directory);
     console.log('Seven Kingdoms: PASS menu and viewport, flag, keys, preview, seed, pause, step and teardown');
+    colonyConfigContracts(configForTests());
     worldContracts(configForTests(), args.length > 0);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
