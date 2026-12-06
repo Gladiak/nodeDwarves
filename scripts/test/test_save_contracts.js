@@ -9,14 +9,14 @@ const { EventEmitter } = require('events');
 const { spawnSync } = require('child_process');
 const { isDeepStrictEqual } = require('util');
 const baseConfig = require('../../config.json');
-const { createGameSession, advanceGameSession, resolveScenario } = require('../../src/game_session');
-const { createSessionRandom, withSessionRandom } = require('../../src/session_random');
-const { encodeSave, decodeSave, getSaveSettings, saveGame, loadGame, listSavedGames, deleteSavedGame, buildPreviewMap, getPreviewSize } = require('../../src/persistence');
+const { createGameSession, advanceGameSession, resolveScenario } = require('../../src/session/game_session');
+const { createSessionRandom, withSessionRandom } = require('../../src/session/session_random');
+const { encodeSave, decodeSave, getSaveSettings, saveGame, loadGame, listSavedGames, deleteSavedGame, buildPreviewMap, getPreviewSize } = require('../../src/session/persistence');
 const { buildRuntime, getTerminalSize } = require('../../src/runtime');
 const { renderStartMenu, showStartMenu } = require('../../src/runtime/start_menu');
 const { describeScenarioPreview, computeScenarioPreview, startPreviewWorker } = require('../../src/runtime/scenario_preview');
-const { getMenuOptions, readPreferences, writePreferences, withPreferences, applyPreferences, displayChoices, refreshPresentation } = require('../../src/preferences');
-const gameVersion = require('../../src/game_version');
+const { getMenuOptions, readPreferences, writePreferences, withPreferences, applyPreferences, displayChoices, refreshPresentation } = require('../../src/session/preferences');
+const gameVersion = require('../../src/session/game_version');
 const { getMenuSettings, dimCell } = require('../../src/render/start_menu');
 const { createTimeControls, resetTimeControlsForTransition, observeStoryFocus } = require('../../src/runtime/time_controls');
 const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
@@ -27,7 +27,7 @@ const { writeTestPolicy } = require('./test_policy_fixture');
 const { buildObservation } = require('../../src/ai/observation');
 const { createTerrain } = require('../../src/state/terrain');
 const { updateSeason } = require('../../src/simulation/season');
-const { buildGridBase } = require('../../src/render/grid');
+const { buildGridBase } = require('../../src/render/map/grid');
 const { getColorConfig } = require('../../src/render/colors');
 
 const runtime = { gridWidth: 60, gridHeight: 30, playableArea: 1800,
@@ -246,9 +246,9 @@ function gameVersionContracts() {
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,
-    'package.json version changed: pin the new SESSION_SHAPE in src/game_version.js');
+    'package.json version changed: pin the new SESSION_SHAPE in src/session/game_version.js');
   assert.equal(sessionShapeDigest(reference), SESSION_SHAPE.digest,
-    `The saved session shape changed (${sessionShapeDigest(reference)}): raise the game version in package.json, add a migration and pin the new digest in src/game_version.js`);
+    `The saved session shape changed (${sessionShapeDigest(reference)}): raise the game version in package.json, add a migration and pin the new digest in src/session/game_version.js`);
 }
 
 // Exercise real input listeners and fragmented escape sequences with a fake terminal.
@@ -377,8 +377,8 @@ async function main() {
     assertSessionEqual(governedCopy, governed, 'Canonical policy continuation');
     const policyFile = saveGame(governed, settings);
     const worker = spawnSync(process.execPath, ['-e', `
-      const { loadGame, saveGame } = require('./src/persistence');
-      const { advanceGameSession } = require('./src/game_session');
+      const { loadGame, saveGame } = require('./src/session/persistence');
+      const { advanceGameSession } = require('./src/session/game_session');
       const settings = JSON.parse(process.argv[2]);
       const session = loadGame(process.argv[1], settings).session;
       for (let index = 0; index < 150; index += 1) advanceGameSession(session);

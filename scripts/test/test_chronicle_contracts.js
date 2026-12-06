@@ -22,8 +22,8 @@ const {
   reviewSagaQuality,
 } = require('../../src/simulation/narrative/chronicle');
 const { exportChronicle, resolveSafeOutputDirectory } = require('../../src/chronicle_export');
-const { buildInspectPanel } = require('../../src/render/inspect');
-const { buildTransitionPanel } = require('../../src/render/transition');
+const { buildInspectPanel } = require('../../src/render/panels/inspect');
+const { buildTransitionPanel } = require('../../src/render/map/transition');
 const { buildObservation } = require('../../src/ai/observation');
 const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 

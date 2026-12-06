@@ -2,12 +2,12 @@
 
 const defaultConfig = require('../../config.json');
 const { createTerrain } = require('../state/terrain');
-const { createSessionRandom, withSessionRandom } = require('../session_random');
+const { createSessionRandom, withSessionRandom } = require('../session/session_random');
 const { updateSeason } = require('../simulation/season');
-const { PREVIEW_CODES } = require('../persistence');
-const { buildGridBase } = require('./grid');
+const { PREVIEW_CODES } = require('../session/persistence');
+const { buildGridBase } = require('./map/grid');
 const { applyColor, getColorConfig, dimCell } = require('./colors');
-const { buildSeasonalColorContext, resolveSeasonalTerrainColorKey } = require('./seasonal_colors');
+const { buildSeasonalColorContext, resolveSeasonalTerrainColorKey } = require('./map/seasonal_colors');
 const { t } = require('../i18n');
 
 // Three-row block letters for the title; each glyph is drawn with half blocks.

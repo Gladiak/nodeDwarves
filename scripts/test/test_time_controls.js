@@ -8,11 +8,11 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { buildObservation } = require('../../src/ai/observation');
 const { renderFrame } = require('../../src/render');
-const { buildLegendPanel } = require('../../src/render/legend_panel');
-const { buildMapInsetLines } = require('../../src/render/map_inset_panel');
-const { createGameSession, advanceGameSession } = require('../../src/game_session');
-const { buildKeyBarEdge, resolveKeyBarKeys } = require('../../src/render/key_bar');
-const { canShowTip, buildTipPanel } = require('../../src/render/tip_panel');
+const { buildLegendPanel } = require('../../src/render/panels/legend_panel');
+const { buildMapInsetLines } = require('../../src/render/panels/map_inset_panel');
+const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
+const { buildKeyBarEdge, resolveKeyBarKeys } = require('../../src/render/panels/key_bar');
+const { canShowTip, buildTipPanel } = require('../../src/render/panels/tip_panel');
 const { TIPS, getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('../../src/runtime/onboarding');
 const {
   changeSpeedLevel,

@@ -8,8 +8,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const baseConfig = require('../../config.json');
-const { createGameSession, advanceGameSession } = require('../../src/game_session');
-const { getSaveSettings, saveGame } = require('../../src/persistence');
+const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
+const { getSaveSettings, saveGame } = require('../../src/session/persistence');
 const { loadPolicy } = require('../../src/ai_policy');
 const { showStartMenu } = require('../../src/runtime/start_menu');
 const {

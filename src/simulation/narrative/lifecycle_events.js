@@ -3,7 +3,7 @@
 const {
   formatNamedEventMessage,
   resolveDwarfIdentity,
-} = require('../../dwarf_identity');
+} = require('../../identity/dwarf_identity');
 const { pushEvent } = require('./events');
 
 const SETTLEMENT_ID = 'settlement_main';

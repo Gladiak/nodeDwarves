@@ -79,13 +79,13 @@ const {
   emitSecondaryEvent,
 } = require('../../src/simulation/narrative/secondary_events');
 const { auditNarrativeProducers } = require('../tools/audit_narrative_producers');
-const { buildEventLogPanel } = require('../../src/render/event_log_panel');
-const { applyStoryRibbon, buildStoryRibbon } = require('../../src/render/story_ribbon');
+const { buildEventLogPanel } = require('../../src/render/panels/event_log_panel');
+const { applyStoryRibbon, buildStoryRibbon } = require('../../src/render/panels/story_ribbon');
 const {
   applyStoryFocusOverlay,
   buildStoryFocusOverlay,
   resolveStoryFocusOverlayConfig,
-} = require('../../src/render/story_focus_overlay');
+} = require('../../src/render/map/story_focus_overlay');
 const { stripAnsi } = require('../../src/utils');
 const { buildTelemetrySections } = require('../../src/telemetry/telemetry');
 const {
@@ -101,7 +101,7 @@ const {
 const {
   selectPriorityVisibleDwarves,
   sortDwarvesByRenderPriority,
-} = require('../../src/render/dwarf_visibility');
+} = require('../../src/render/map/dwarf_visibility');
 const {
   HARD_MAX_FREQUENCY_TYPES,
   HARD_MAX_HISTORY,
@@ -128,14 +128,14 @@ const {
   resolveDwarfIdentity,
   resolveDwarfMessageNames,
   snapshotDwarfIdentity,
-} = require('../../src/dwarf_identity');
+} = require('../../src/identity/dwarf_identity');
 const {
   PLACE_REGISTRY_MAX_ENTRIES,
   buildPlaceLocation,
   createPlaceRegistry,
   registerPlace,
   resolvePlaceLabel,
-} = require('../../src/place_identity');
+} = require('../../src/identity/place_identity');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 

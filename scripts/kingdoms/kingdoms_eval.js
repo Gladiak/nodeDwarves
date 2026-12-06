@@ -43,7 +43,7 @@ function deriveSeed(...parts) {
 
 // The code of one evaluation: the engine (app.js and src/) and this script.
 function codeIdentity() {
-  const { getEngineFingerprint } = require('../../src/persistence');
+  const { getEngineFingerprint } = require('../../src/session/persistence');
   return { engine: getEngineFingerprint(), evaluator: sha(fs.readFileSync(__filename)) };
 }
 

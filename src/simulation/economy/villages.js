@@ -9,7 +9,7 @@ const {
   emitSecondaryEvent,
 } = require("../narrative/secondary_events");
 const { getVillageCenter, selectVillageCenter } = require("./structures");
-const { buildPlaceLocation, registerPlace } = require('../../place_identity');
+const { buildPlaceLocation, registerPlace } = require('../../identity/place_identity');
 
 function getVillagesConfig(config) {
   const raw = (config && config.villages) || {};

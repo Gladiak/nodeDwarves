@@ -10,7 +10,7 @@
 const assert = require('assert');
 const { loadConfig } = require('../../src/config');
 const { buildRuntime } = require('../../src/runtime');
-const { createGameSession, advanceGameSession } = require('../../src/game_session');
+const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { renderFrame } = require('../../src/render');
 const { localeTable, PLACEHOLDER } = require('../../src/i18n');
 const { buildCurrentChronicleSnapshot } = require('../../src/simulation/narrative/chronicle');

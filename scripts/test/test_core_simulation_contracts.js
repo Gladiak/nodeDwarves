@@ -1682,8 +1682,8 @@ test('living map: field stages and v2 glyphs drawn, overlays only on request, ev
   local.agriculture.enabled = true;
   local.display.livingMap = { enabled: true };
   local.display.colors.enabled = false;
-  const { livingLegendEntries, livingStructureGlyph } = require('../../src/render/living_map');
-  const { buildLegendSections } = require('../../src/render/legend');
+  const { livingLegendEntries, livingStructureGlyph } = require('../../src/render/map/living_map');
+  const { buildLegendSections } = require('../../src/render/panels/legend');
   const entries = livingLegendEntries(local);
   const glyphs = entries.map(([g]) => g);
   assert.equal(new Set(glyphs).size, glyphs.length, 'living-map glyphs are unique');

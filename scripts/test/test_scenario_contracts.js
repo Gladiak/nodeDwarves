@@ -8,8 +8,8 @@ const os = require('os');
 const path = require('path');
 const config = require('../../config.json');
 const { writeTestPolicy } = require('./test_policy_fixture');
-const { createGameSession, advanceGameSession, resolveScenario } = require('../../src/game_session');
-const { encodeSave, decodeSave } = require('../../src/persistence');
+const { createGameSession, advanceGameSession, resolveScenario } = require('../../src/session/game_session');
+const { encodeSave, decodeSave } = require('../../src/session/persistence');
 const { loadPolicy, selectAction } = require('../../src/ai_policy');
 const { buildObservation } = require('../../src/ai/observation');
 

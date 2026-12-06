@@ -8,7 +8,7 @@ const {
   buildSettlementActor,
   emitSecondaryEvent,
 } = require('../narrative/secondary_events');
-const { buildPlaceLocation, registerPlace } = require('../../place_identity');
+const { buildPlaceLocation, registerPlace } = require('../../identity/place_identity');
 
 const NEIGHBOR_STEPS = [
   { dx: 1, dy: 0 },

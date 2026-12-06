@@ -1,7 +1,7 @@
 'use strict';
 
 const { clamp } = require('../utils');
-const { pickClanId } = require('../clans');
+const { pickClanId } = require('../identity/clans');
 const { createTempleState, createPrestigeState } = require('../simulation/culture/temple');
 const { createSchismState } = require('../simulation/culture/schism');
 const { createDwarfWarriorState, createWarriorsState } = require('../simulation/conflict/warriors');
@@ -13,7 +13,7 @@ const { createWorldLegacyState } = require('../simulation/narrative/world_legacy
 const { createEpicConflictState } = require('../simulation/conflict/epic_conflicts');
 const { createLandmarkState } = require('../simulation/culture/landmarks');
 const { createWorldProfile } = require('../simulation/land/world_profile');
-const { bootstrapPlaceRegistry, createPlaceRegistry } = require('../place_identity');
+const { bootstrapPlaceRegistry, createPlaceRegistry } = require('../identity/place_identity');
 const { ensureMapLayers } = require('../simulation/map_layers');
 const {
   createTerrain,

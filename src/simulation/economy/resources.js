@@ -3,7 +3,7 @@
 const { composeModifiers } = require('../modifier_ledger');
 const { getWorldYieldFactor } = require('../land/world_profile');
 const { clamp } = require('../../utils');
-const { getClanEffects } = require('../../clans');
+const { getClanEffects } = require('../../identity/clans');
 const { getSeasonModifier } = require('../season');
 const { getWeatherModifier } = require('../land/weather');
 const { getMythMultiplier } = require('../culture/myths');

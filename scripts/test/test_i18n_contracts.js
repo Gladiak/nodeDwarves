@@ -12,13 +12,13 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { loadConfig } = require('../../src/config');
 const { buildRuntime } = require('../../src/runtime');
-const { createGameSession, advanceGameSession } = require('../../src/game_session');
+const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { renderFrame } = require('../../src/render');
-const { buildLegendSections } = require('../../src/render/legend');
+const { buildLegendSections } = require('../../src/render/panels/legend');
 const { showStartMenu } = require('../../src/runtime/start_menu');
 const { TIPS } = require('../../src/runtime/onboarding');
-const { getMenuOptions } = require('../../src/preferences');
-const { listGuildItems } = require('../../src/render/guild_panel');
+const { getMenuOptions } = require('../../src/session/preferences');
+const { listGuildItems } = require('../../src/render/guild/guild_panel');
 const {
   t, maybeT, languageOf, availableLanguages, localeTable, slugKey, SOURCE_LANGUAGE, PLACEHOLDER,
 } = require('../../src/i18n');
@@ -176,7 +176,7 @@ function checkScreen(text, label, width = null) {
 // The English lore pools in locales/en/lore.json are the code's pools, entry for entry, and every language has
 // as many entries in each pool (the Italian lore is picked with the same seed indices).
 function checkLore(languages) {
-  const { LORE_POOLS } = require('../../src/dwarf_lore');
+  const { LORE_POOLS } = require('../../src/identity/dwarf_lore');
   const tables = Object.fromEntries(languages.map((lang) => [lang, localeTable(lang)]));
   for (const [name, list] of Object.entries(LORE_POOLS)) {
     list.forEach((entry, index) => assert.equal(tables.en[`lore.pools.${name}.${index}`], entry, `lore pool ${name}.${index} differs from the code`));

@@ -6,10 +6,10 @@
 
 const { t } = require('../../i18n');
 const { applyColor } = require('../colors');
-const { buildKeyEdge } = require('../key_bar');
-const { buildLegendPanel, applyLegendPanel } = require('../legend_panel');
-const { applyFramedPanel } = require('../panel_frame');
-const { resolveKeyBarKeys } = require('../key_bar');
+const { buildKeyEdge } = require('../panels/key_bar');
+const { buildLegendPanel, applyLegendPanel } = require('../panels/legend_panel');
+const { applyFramedPanel } = require('../panels/panel_frame');
+const { resolveKeyBarKeys } = require('../panels/key_bar');
 const { frameSymbols } = require('./local_frame');
 
 const length = (text) => Array.from(String(text)).length;

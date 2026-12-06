@@ -8,26 +8,26 @@ const { spawn } = require('child_process');
 const { loadConfig } = require('./src/config');
 const { buildRuntime, getTerminalSize, setupResizeHandler } = require('./src/runtime');
 const { fitStateToGrid } = require('./src/state');
-const { createGameSession, advanceGameSession } = require('./src/game_session');
-const { withSessionRandom } = require('./src/session_random');
-const { getSaveSettings, saveGame, loadGame, listSavedGames } = require('./src/persistence');
+const { createGameSession, advanceGameSession } = require('./src/session/game_session');
+const { withSessionRandom } = require('./src/session/session_random');
+const { getSaveSettings, saveGame, loadGame, listSavedGames } = require('./src/session/persistence');
 const { showStartMenu } = require('./src/runtime/start_menu');
 const { createWorld } = require('./src/modes/kingdoms/world');
 const { playKingdoms } = require('./src/modes/kingdoms/launch');
 const { attachExecutor, closeExecutor } = require('./src/modes/kingdoms/executor');
 const { getWorldSaveSettings, isSavableWorld, loadWorld, saveWorld } = require('./src/modes/kingdoms/persistence');
-const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences, displayChoices, refreshPresentation } = require('./src/preferences');
+const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences, displayChoices, refreshPresentation } = require('./src/session/preferences');
 const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('./src/runtime/onboarding');
-const { canShowTip } = require('./src/render/tip_panel');
+const { canShowTip } = require('./src/render/panels/tip_panel');
 const { renderFrame } = require('./src/render');
-const { moveLegendPage } = require('./src/render/legend_panel');
+const { moveLegendPage } = require('./src/render/panels/legend_panel');
 const {
   getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
   toggleLensDetail, setLensTheme, lensTargetOfEvent, dwarvesAt, lensCellAllowed, nearestAllowedCell,
-} = require('./src/render/lens');
-const { startItem, cycleDetailItem, detailDwarfId } = require('./src/render/lens_detail');
-const { viewDepth } = require('./src/render/lens_panel');
-const { eventLogEntryAt } = require('./src/render/event_log_panel');
+} = require('./src/render/lens/lens');
+const { startItem, cycleDetailItem, detailDwarfId } = require('./src/render/lens/lens_detail');
+const { viewDepth } = require('./src/render/lens/lens_panel');
+const { eventLogEntryAt } = require('./src/render/panels/event_log_panel');
 const {
   ensureInspectState, ensureLegendState, ensureTelemetryPanelState, ensureWarriorPanelState, ensureEventLogState,
   ensureSaveMapState, openInspect, toggleLegend, toggleInspect, toggleTelemetryPanel, toggleWarriorPanel, closeGuildPanel,

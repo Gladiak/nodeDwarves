@@ -2,8 +2,8 @@
 
 const { pushEvent } = require('./events');
 const { buildDwarfActor } = require('./lifecycle_events');
-const { formatNamedEventMessage } = require('../../dwarf_identity');
-const { buildPlaceLocation, resolvePlaceLabel } = require('../../place_identity');
+const { formatNamedEventMessage } = require('../../identity/dwarf_identity');
+const { buildPlaceLocation, resolvePlaceLabel } = require('../../identity/place_identity');
 
 const SETTLEMENT_ID = 'settlement_main';
 const SETTLEMENT_LABEL = 'First Hold';

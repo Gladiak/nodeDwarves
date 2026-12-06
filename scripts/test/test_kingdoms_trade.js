@@ -6,7 +6,7 @@ const { createHash } = require('node:crypto');
 const config = structuredClone(require('../../config.json'));
 // These contracts read and edit colonies in this thread: the serial oracle (the pool has its own contracts).
 config.kingdoms.executor = { ...config.kingdoms.executor, mode: 'serial' };
-const { createSessionRandom, withSessionRandom } = require('../../src/session_random');
+const { createSessionRandom, withSessionRandom } = require('../../src/session/session_random');
 const { buildTradeRoute } = require('../../src/modes/kingdoms/trade_route');
 const {
   GOODS, acceptBarter, advanceMarket, createMarket, proposeBarter, stockView, tradeRouteStatus, usedCapacity,

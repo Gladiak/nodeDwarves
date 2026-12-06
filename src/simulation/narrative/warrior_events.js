@@ -2,7 +2,7 @@
 
 const { pushEvent } = require('./events');
 const { buildDwarfActor, buildDwarfLocation } = require('./lifecycle_events');
-const { formatNamedEventMessage } = require('../../dwarf_identity');
+const { formatNamedEventMessage } = require('../../identity/dwarf_identity');
 
 const HALL_OF_FAME_ID = 'warrior_hall_of_fame';
 

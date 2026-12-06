@@ -11,18 +11,18 @@
 const assert = require('assert');
 const { loadConfig } = require('../../src/config');
 const { buildRuntime, isMapInsetCell } = require('../../src/runtime');
-const { createGameSession, advanceGameSession } = require('../../src/game_session');
+const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { renderFrame } = require('../../src/render');
-const { resolveKeyBarKeys } = require('../../src/render/key_bar');
+const { resolveKeyBarKeys } = require('../../src/render/panels/key_bar');
 const { availableLanguages, localeTable } = require('../../src/i18n');
 const {
   getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
   setLensTheme, lensTargetOfEvent, dwarvesAt, pointsOfInterest, lensCellAllowed, lensHomeCell, toggleLensDetail,
-} = require('../../src/render/lens');
-const { lensItems, itemKeyOf, startItem, cycleDetailItem, detailDwarfId } = require('../../src/render/lens_detail');
-const { buildLensPanel } = require('../../src/render/lens_panel');
-const { tintCell, cursorCell } = require('../../src/render/lens_map');
-const { eventLogEntryAt } = require('../../src/render/event_log_panel');
+} = require('../../src/render/lens/lens');
+const { lensItems, itemKeyOf, startItem, cycleDetailItem, detailDwarfId } = require('../../src/render/lens/lens_detail');
+const { buildLensPanel } = require('../../src/render/lens/lens_panel');
+const { tintCell, cursorCell } = require('../../src/render/lens/lens_map');
+const { eventLogEntryAt } = require('../../src/render/panels/event_log_panel');
 const { createTimeControls, setManualPause, toggleManualPause } = require('../../src/runtime/time_controls');
 
 const SIZES = [[80, 24], [120, 40], [180, 56]];

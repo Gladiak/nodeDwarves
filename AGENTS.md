@@ -46,7 +46,11 @@ This file defines how to implement new features in a consistent, stable way.
 
 ## Project structure
 
-- Keep this section always aligned with the real repository layout.
+- Keep this section always aligned with the real repository layout: one heading per folder, one entry per file
+  worth knowing.
+
+### Top level
+
 - `app.js`: entrypoint and main loop.
 - `config.json`: single source of truth for tunables.
 - `.nvmrc`: the pinned Node.js major (26), kept equal to `package.json` `engines.node` (E89).
@@ -54,15 +58,206 @@ This file defines how to implement new features in a consistent, stable way.
 - `AGENTS.md`: contributor and agent guidelines.
 - `DEVELOPMENT.md`: game specification, where the game stands (v3.4.0; the v3.3.0 reference runs and champion still hold for Classic), measurement protocol, a summary of what is known, open steps, tuning surface, evidence rows from E158 and decision log (replaced `EVIDENCE.md`, archived at commit e7c6c35, which had replaced `STRATEGY.md`, archived at commit 350f27d).
 - `TRAINING.md`: training guide: routine, npm commands, annotated console output, hardware auto-sensing, theory and best practices.
-- `scripts/tools/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
-- `scripts/test/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
-- `scripts/test/test_legend_panel.js`: complete surface/deep symbol visibility (the weather particles and the ruins' own section included), the closing KEYS section reachable at every size, responsive pagination, color bounds and real arrow-dispatch contracts (included in `npm test`).
-- `scripts/test/test_map_clarity.js`: map clarity contracts (against the active theme's `background`): per season, terrain groups (open land, forest, water, rock) apart in OKLab colour, gameplay glyphs apart from every terrain colour and readable on a dark terminal, roads unlike mountains, watchtower glyph unlike road glyphs, every map glyph a CP437 character and no two map symbols sharing a glyph, moving water apart from the other terrain groups and the gameplay glyphs at its brightest and darkest frame, and the animated map colour-only, frame-stable for one clock, still without a clock and free of `Math.random`, weather particle glyphs of their own and weather drawn only on terrain (never roads), ruin glyphs of their own (CP437, apart from every map symbol, terrain glyph and weather particle) readable on a dark terminal mixed into every open-land, hill and forest colour, frame-stable, absent without a clock or with the option off and free of `Math.random`, and day and night on the full renderer: nothing without a clock, with the option off, in daylight or at speeds where a day flashes by (every speed level checked), the day longer than the night, glyphs and building colours unchanged at night while fields, wild herds and the merchant darken, roads gold and buildings, roads and lit cells readable on their night background, warm lantern light near the village and dark land far from it, soft dusk and dawn and no `Math.random` (included in `npm test`; `--config <file>` checks a palette draft).
-- `scripts/test/test_ruins_contracts.js`: ruins contracts on six seeded worlds: the plan deterministic and cached purely, on open land, hills and forest only (broken bridges on rivers), inside the map with no empty feature and at least six kinds of ruin, drawing changing only the plan's terrain cells (never a road; crop marks keep the glyph and leave in winter), nothing with the option off or below ground, a feature built over hidden whole, the lens naming the ruin in English and Italian without a raw key, no `Math.random` and no state change (included in `npm test`).
-- `scripts/test/test_terrain_variety.js`: relief generator contracts: same seed same world, all world archetypes drawn, low mountain-layout overlap between worlds, few closed rings, real summits, food/pasture/stone/mountain floors, walkable and water shares, valley generator still selectable (included in `npm test`).
-- `scripts/test/test_telemetry_report_contracts.js`: Colony Report bounded pages, read-only/no-RNG rendering, verdict rules (food and water against need and months in store), config thresholds, Overview tiles and diagnosis forces (two columns when wide, evidence, no hidden next-year climate), the player-language header and calendar, status marks that differ by shape and the colour-blind palette (apart in OKLab under protanopia, deuteranopia and tritanopia), the tab bar, clamped scrolling of long pages, history bounds and samples, and lossless wrapping (included in `npm test`).
+- `locales/`: one folder per language (`en`, `it`), one JSON file per namespace (`menu`, `content`, `calendar`, `hud`, `legend`, `panels`, `notices`, `guild`, `report` (Colony Report), `telemetry` (Warrior League and Technical rows), `events` (event texts translated at draw time), `lore` (the dwarf sheet's lore pools), `lens` (the lens panel)); `en` holds every key the code uses, other languages every English key plus the config-driven ones.
+- `ai_server.js`: JS inference bridge for training.
+
+### `src/`: shared modules and the stable wrappers
+
 - `src/config.js`: config loader.
-- `src/game_session.js`: scenario resolution, interactive session creation and resumable AI/tick cadence.
+- `src/i18n.js`: interface translations (presentation only): `t(config, key, params, fallback)` looks keys up in `locales/<language>/<namespace>.json` for `display.language`, with `{placeholders}`, `_one`/`_other` plurals and English as the source and fallback; config-driven labels (options, scenarios, difficulty tiers, guild missions) stay English in `config.json` and are translated by id with that text as fallback; never read by the simulation, saves, training or exports.
+- `src/simulation.js`: thin wrapper for `src/simulation/index.js`.
+- `src/state.js`: thin wrapper for `src/state/index.js`.
+- `src/render.js`: thin wrapper for `src/render/index.js`.
+- `src/runtime.js`: terminal sizing and layout.
+- `src/chronicle_export.js`: deterministic safe-path Markdown/JSON Chronicle serialization and export.
+- `src/terminal.js`: terminal helpers; interactive runs draw on the alternate screen, left on every exit so the player's console comes back untouched.
+- `src/ai_policy.js`: thin wrapper for `src/ai/policy.js`.
+- `src/utils.js`: shared helpers.
+
+### `src/session/`: game sessions, saves, versions and preferences
+
+- `src/session/game_session.js`: scenario resolution, interactive session creation and resumable AI/tick cadence.
+- `src/session/session_random.js`: serializable scoped gameplay PRNG, isolated from exports, training and benchmarks.
+- `src/session/persistence.js`: versioned integrity-checked session graph saves (compatibility by game version; the code fingerprint and Node.js major are kept for diagnosis only), upgrade on load, atomic replacement, backup recovery, deletion of one colony at the player's request (its checkpoint and backup only, save-named files in the save folder only) and the read-only colony preview (mini-map, population trend, stores, season) stored in each save summary.
+- `src/session/game_version.js`: the game version (`package.json` `version`, shown on the start screen and save cards), ordered save migrations, missing-config defaults filled on every load and the pinned saved-session shape (`SESSION_SHAPE`).
+- `src/session/preferences.js`: player menu options (`startup.options`): validated paths under `display.`, `persistence.` and `startup.` only, stored in `saves/preferences.json` and applied to the base config (display paths also to loaded colonies, where an option never chosen takes the default config's value, after `refreshPresentation` gives them the current palettes and map effects); never gameplay.
+
+### `src/identity/`: dwarf, clan and place identities and lore
+
+- `src/identity/dwarf_identity.js`: shared deterministic dwarf identity resolver and named-event formatter with
+  bounded caches, historical snapshot lookup, collision disambiguation, and explicit fallbacks.
+- `src/identity/place_identity.js`: bounded authoritative registry for deterministic place names, compact
+  labels, coordinates, and event/UI location lookup.
+- `src/identity/clans.js`: clan helpers and weighted clan distribution.
+- `src/identity/dwarf_lore.js`: deterministic lore seed and generation for identity, inspect, and narrative consumers.
+
+### `src/simulation/`: the engine and its plumbing
+
+- `src/simulation/`: simulation systems grouped by theme in `economy/`, `land/`, `people/`, `culture/`, `conflict/`,
+  `council/`, `guild/` and `narrative/`; the engine plumbing below stays at the top.
+- `src/simulation/index.js`: simulation orchestrator.
+- `src/simulation/tick_config_cache.js`: per-tick, deep-frozen memo for pure config normalizers (warriors, landmarks, temple stages) and the tick-scope flag that lets the Story Director skip re-repairing an already normalized story; active only inside `stepState`.
+- `src/simulation/random_streams.js`: per-subsystem random streams (STRATEGY.md G1 V0a): each system of a tick draws from its own stream reseeded from (game seed, system, tick), only the seed is saved; `simulation.randomStreams.enabled` (off = Math.random untouched).
+- `src/simulation/map_layers.js`: game v2 map layers (STRATEGY.md G1 V0d): flat typed arrays in `state.mapLayers` (elevation, water distance, and the fertility, irrigation, forest, herd-route and pasture layers of later components), rebuilt when the terrain changes; `getYear`; `simulation.mapLayers.enabled`.
+- `src/simulation/modifier_ledger.js`: named, bounded multiplier stacks for gather yield, need decay, birth chance and raid chance (STRATEGY.md R3), with the latest breakdown in `state.modifierLedger` for the Colony Report.
+
+### `src/simulation/economy/`: work, structures, roads, villages, water and trade
+
+- `src/simulation/economy/road_routing.js`: pure destination-progress, terrain, crowd and ordinary-cost guards for road-step substitution.
+- `src/simulation/economy/v2_tasks.js`: game v2 task framework (STRATEGY.md G1): systems register providers whose work (sowing, harvesting, tilling, herding, ...) becomes visible dwarf jobs of type `task`; `assignV2Tasks` (nearest idle dwarf, priority order, a provider's optional `start` hook able to refuse the task), `processTaskJob` (walk, work, complete) and the read-only `openTaskCount` (tasks demanded that nobody holds).
+- `src/simulation/economy/food_trade.js`: game v2 rare and costly food trade (STRATEGY.md G1 V13) for merchants and trade camps; `trade.rareFood.enabled`.
+- `src/simulation/economy/outposts.js`: game v2 expansion (STRATEGY.md G1 V11): outposts founded by decision when land capacity runs short (`outposts.expansion` lever path), best fertile valley far from settlements, outpost hall built as a task, then `villages.foundVillage`; automatic threshold villages off; `outposts.enabled`.
+- `src/simulation/economy/work_plan.js`: game v2 work plan (STRATEGY.md G1, E69): with `workPlan.enabled` and castes it replaces the old job assignment: one hunger signal (caste levy), houses first (with `structures.house.upgradeFirstAt`, off at 0, a village with that many houses standing or being built raises one of them, lowest level first, before it builds another), then v2 construction (wells and latrines also under the levy, `workPlan.levyWorks`), mine/logging/brewery work in shifts, brewing and surplus builds only when food and water are safe (or, with the beer reserve on, brewing for the reserve), spare builders work the mines deep enough for rare drops while the ruins or artifacts are unfinished (`workPlan.rareMinerals`, Q2), surplus upgrades in advance order while rare minerals are still needed (`workPlan.upgradeOrder` `advance`: `advanceStructures` first, `climbStructures` raising their highest structure, Q3), the armory's gear and the rare-mineral mining before the upgrades when `workPlan.advanceFirst` is on (X3, off by default), spare hands of every caste take the provider tasks the providers left open (`workPlan.helpProviders`, W2), peacetime guards gather materials.
+- `src/simulation/economy/beer_reserve.js`: beer as the colony's drink reserve (STRATEGY.md P1c, `workPlan.brewing.reserve`): `months` of the water need in beer units brewed outside the lean seasons while water in store allows, reserve beer drunk only without water and comfort beer first; read by work_plan, resources and population, RNG-free.
+- `src/simulation/economy/water_works.js`: game v2 water works (STRATEGY.md G1): wells planned from water capacity (demography `potentialWaterPerTick`), dug as tasks near the village core (sites within `siteRadius` of a village, then out to `maxSiteRadius` 25 once none is left, E151), each tapping a water node, a waiting well's materials gathered up to its cost (`gatherCost`, read by `work_plan.js`) and paid when a builder takes it (`payAtStart`), both off (E176); `waterWorks.enabled`.
+- `src/simulation/economy/production_ledger.js`: production ledger (STRATEGY.md G0): per-tick books of food, water, beer and meal by source and use, one-year supply average and food/drink sufficiency (supply / need, the need pace averaged over the same year with season and weather), read-only, in `state.production` and the Colony Report.
+
+### `src/simulation/land/`: farming, herds, hunting, food stores, forests and climate
+
+- `src/simulation/land/agriculture.js`: game v2 farming (STRATEGY.md G1 V1): fields on fertile/plain land planned from the yearly need and tilled as tasks, spring sowing, weather-driven growth, autumn harvest into the `harvestYield` ledger quantity, summer tending tasks (`agriculture.tend`, W2: an untended field yields `untendedYield`, off with `workTicks` 0), fertility and fallow on the map layers, rain-fed share plus irrigation; `agriculture.enabled` (needs `simulation.mapLayers`).
+- `src/simulation/land/canals.js`: game v2 irrigation canals (STRATEGY.md G1 V2): projects planned outwards from water or a canal tip towards the dry fertile ground they would irrigate most, dug tile by tile as `dig` tasks, irrigation through agriculture `refreshIrrigation`, yearly wear and `repair` tasks; `canals.enabled`.
+- `src/simulation/land/herding.js`: game v2 herding (STRATEGY.md G1 V3): farms with herds grazing the pasture-capacity layer (logistic growth, overgrazing and recovery), produce brought in by `tend` tasks, summer hill pastures driven `up` and `down`, winter losses for herds left up; planner for a share of the food need; `herding.enabled`.
+- `src/simulation/land/hunting.js`: game v2 hunting (STRATEGY.md G1 V4): least-cost migration routes across the map with a regrowing wild stock, seasonal route herds, lodges next to routes whose hunters wait for approaching herds and take up to the hunting-intensity share (`hunting.intensity` lever path), experience-reduced death risk; the old free-roaming hunts are off; `hunting.enabled`.
+- `src/simulation/land/preservation.js`: game v2 food preservation (STRATEGY.md G1 V5): fresh-food and provisions spoilage, granaries (sites within `plan.siteRadius` of the village, then out to `plan.maxSiteRadius` 25 once none is left, E144), `preserve` tasks up to the winter reserve target (`preservation.reserveYears` lever path); provisions eaten after fresh food; `preservation.enabled`.
+- `src/simulation/land/climate.js`: game v2 climate years (STRATEGY.md G1 V6): seeded AR(1) yearly index with droughts and harsh winters, drawn a year ahead for the elders' omen; scales harvests, herds and wild regrowth; `climate.enabled`.
+- `src/simulation/land/ecology.js`: game v2 forest ecology (STRATEGY.md G1 V12): forest-density layer, logging floor from the `ecology.logging` lever path, seasonal regrowth, cleared land farmable, herd-route habitat factor, and logging camps (the v2 sawmills) placed by the forest that fell the trees around them and move on when it is spent; `ecology.enabled`.
+- `src/simulation/land/world_profile.js`: per-game world character (STRATEGY.md S3d) drawn from `variety.ranges` with a private PRNG seeded by the map seed; enters the ledger as the `world` factor.
+
+### `src/simulation/people/`: population, demography, castes, health, knowledge and movement
+
+- `src/simulation/people/health.js`: game v2 health and disease (STRATEGY.md G1 V7): per-dwarf health from hunger, thirst and cold, seasonal outbreaks from crowding, sanitation deficit and hunger, spread among housemates, sick dwarves off work, `disease` deaths (avoidable), immunity, latrines planned from the `health.investment` lever path (each built latrine serves a fixed `capacityPerLatrine`), home spread through at most `outbreak.homeContacts` housemates (with `outbreak.householdBeds`, off at 0, only those of the dwarf's own household of that many beds inside a raised house), hospitals (`health.hospital`, Q3: built as a task once the colony is large enough, beds for the frail first, treated dwarves isolated, sooner well and less likely to die); `health.enabled`.
+- `src/simulation/people/demography.js`: game v2 demography (STRATEGY.md G1 V8): age-stage need shares and work pace, stage-weighted need population, birth prosperity from land food capacity (fields, free farmable land, herds, sustainable hunting) and stores, family-policy shift lever path, and the water capacity behind wells (`waterWorks.honestCapacity`, P1b: cheapest sources first within a labour share of the able adults, off by default), births slowed once fetching food and water takes most of the able hands (`demography.prosperity.labor`, W2, off by default); `demography.enabled`.
+- `src/simulation/people/castes.js`: game v2 castes and experience (STRATEGY.md G1 V9): lifelong castes assigned at coming of age from quotas (`castes.*` lever paths) with inheritance, caste-restricted v2 tasks and job pools (jobs.js), delvers below ground, guards on expeditions, the food levy, experience per line of work (named `experience` factor) with elder mentors; `castes.enabled`.
+- `src/simulation/people/knowledge.js`: game v2 knowledge and techniques (STRATEGY.md G1 V10): practice points from work and research by scholars (`knowledge.research` lever path, scholars leave other work; none under the food levy, once every technique is known, or among dwarves away), techniques unlocked by line cost, capped named factors read by agriculture, canals, preservation, herding, hunting, health and v2 tasks; `knowledge.enabled`.
+
+### `src/simulation/culture/`: temple, landmarks, festivals, myths, schism and social drama
+
+- `src/simulation/culture/landmarks.js`: bounded multi-stage monumental landmarks, deterministic final-footprint reservation, district conditions, and render-tile projection.
+- `src/simulation/culture/schism.js`: run-scale social schism arc (pressure/legitimacy, doctrine shifts, ritual windows, decrees, climax lifecycle, and committed structured-event integration).
+- `src/simulation/culture/social_drama.js`: social-drama runtime for friendship/rivalry/mentorship/grudge inference and aggregate social pressure/cohesion metrics.
+- `src/simulation/culture/temple.js`: Temple of Ancestors stages, site selection, bonuses, and prestige.
+
+### `src/simulation/conflict/`: raids, warriors, sieges, camps, the Underrealm, ruins and the Age end
+
+- `src/simulation/conflict/epic_conflicts.js`: bounded deterministic nemesis registry, staged surface sieges, hero rivalry branches, recovery, and legacy restoration.
+- `src/simulation/conflict/underrealm.js`: underrealm crew assignment (the dwarves who may go down, sent to the deepest open floor with `underrealm.crew.placement` `frontier`, with `held` (the default, E148) to the frontier only while it has an advance to make and otherwise to the deepest floor the crew's guards can hold (`held_residual_strength`), or spread over the open depths with `spread`), deep economy, exploration unlocks, and hostile deep raids.
+- `src/simulation/conflict/world_events.js`: world event lifecycle, timed opportunities, and temporary world modifiers.
+- `src/simulation/conflict/external_camps.js`: long-lived external faction camps with trade, militia support, and raider pressure.
+- `src/simulation/conflict/warriors.js`: Warrior League helpers for deterministic per-dwarf combat profiles, risk-aware expedition dispatch, seasonal tournament runtime/champion sync, and committed structured-event integration.
+
+### `src/simulation/council/`: steward, council and strategic levers
+
+- `src/simulation/council/council_levers.js`: game v2 council (STRATEGY.md G1): rule-based values for the v3 lever heads no policy sets, from the observation v3 signals, every steward decision; `ai.steward.levers.enabled`.
+- `src/simulation/council/levers.js`: strategic levers of action space v2 (STRATEGY.md S4b): `lever_<name>` heads map u in [0, 1] to low/default/high settings read at their config paths, or open council-restrained groups.
+- `src/simulation/council/steward.js`: Colony Council posture (STRATEGY.md S2): fills the action groups no policy provides, restrained/cautious governor groups from `ai.steward`, RNG-free, `council.posture_changed` decrees.
+
+### `src/simulation/guild/`: the Explorers' Guild
+
+- `src/simulation/guild/explorers_guild.js`: Explorers' Guild (EVIDENCE.md 6.1, stage 1 the board and its work, stage 2 boons granted by returning surface parties through `guild_effects.js`; `guild.testMinRank` lifts the rank for measurements only): a board of mission offers from the `guild.missions` catalog (surface destinations at walking distance, Underrealm missions on the staffed floor), parties of idle able adults (no guards, providers or elders) sent off the map within the rank's cap on adults away and the home idle reserve, departures only when stores (beer at its thirst relief) and the year's food output are safe, for live offers the recruits at hand can staff, parties home before the busy seasons or, from inside one once the field work is visible, longer trips on a smaller budget (`guild.dispatch.busySeason`), the adopted dispatch (E133): departures from 150 able adults (`dispatch.minAbleAdults`) on half of every rank's cap (`dispatch.awayCapScale`), plus a tick-based later start (`dispatch.startTick`, off), points rated on the party that left and seven ranks on completed returns, recall by the levy or short stores with each recall measured (parties, explorers, adults at home, return ticks), deaths as the avoidable cause `guild`; `guild.enabled` (on since E142, game 3.2.0), own random stream.
+- `src/simulation/guild/guild_effects.js`: Explorers' Guild stage 2 effects (EVIDENCE.md 6.1): a returning raider watch, hunting-route survey or herb gathering grants a timed boon (renewed, never stacked); each lowers one avoidable cause (surface-raid death rate, hunt death risk, disease mortality) as the factor `guild` in the modifier ledger, read by `raids.js`, `hunting.js` and `health.js` (the ruins scouting charges were removed in E142); stage 3 boons on the Underrealm floor a party served (sealed burrows compounding a factor on the floor's deep-raid spawn chance, capped and wearing away; frontier charts lowering its deep-raid casualty chance for a while; `floorFactor`, ledger keys `d<depth>`, read by `underrealm.js`, on since E141); each effect behind `guild.effects.<mission>.enabled` (the three surface boons on since E137, seals and charts since E141), exactly 1 and unrecorded when off, no random draws; read-only boon view for the panel.
+
+### `src/simulation/narrative/`: events, Story Director, sagas, Chronicle and legacy
+
+- `src/simulation/narrative/narrative_contract.js`: strict schema-v1 validator and deterministic event identity helpers used by narrative contract gates and the runtime event core.
+- `src/simulation/narrative/narrative_normalizer.js`: bounded structured-event draft normalization, config-driven importance resolution, and deterministic optional-payload reduction.
+- `src/simulation/narrative/story_director.js`: bounded per-cycle Story Director state, deterministic event scoring/focus selection, cooldown/escalation budgets, reason traces, serialization repair, and hard-cap enforcement.
+- `src/simulation/narrative/story_sagas.js`: deterministic saga grouping, lifecycle transitions, bounded evidence indexes, fact-backed chapter summaries, and capacity eviction.
+- `src/simulation/narrative/experience_ledger.js`: bounded source-backed per-dwarf deed ledger, deterministic merge/retention rules, and read-only biography views.
+- `src/simulation/narrative/chronicle.js`: fixed cycle chapters, compact evidence, factual-integrity verification, summaries, and bounded cross-cycle Chronicle archives.
+- `src/simulation/narrative/world_legacy.js`: versioned bounded cross-cycle summaries, archived identities/places, memorials, inherited institutions, deterministic geographic remapping, and saga hooks.
+- `src/simulation/narrative/legacy_effects.js`: typed, source-verified, capped and decaying Builders' Guild construction effects.
+- `src/simulation/narrative/nemesis_events.js`: canonical structured nemesis promotion, reappearance, siege-stage, battle, and aftermath event boundary.
+- `src/simulation/narrative/landmark_events.js`: canonical structured landmark construction and condition-transition boundary.
+- `src/simulation/narrative/secondary_events.js`: shared structured boundary and actor/location/resource-fact helpers for secondary world, culture, environment, economy, and development producers.
+- `src/simulation/narrative/lifecycle_events.js`: structured founding, birth, natural-death, and partnership event builders with deterministic actor snapshots and causal facts.
+- `src/simulation/narrative/social_events.js`: structured mentorship, rivalry, grudge, and reconciliation incident builders with pair evidence and typed outcomes.
+- `src/simulation/narrative/combat_events.js`: structured surface-raid, ruins-expedition, Underrealm battle, deep-raid, and Dwarf Champion event builders.
+- `src/simulation/narrative/warrior_events.js`: structured Warrior League marks, vows, injuries, retirements, deaths, tournament crowns, Hall of Fame, and command-transition event builders.
+- `src/simulation/narrative/political_events.js`: structured schism doctrine, phase, ritual, decree, and climax event builders with committed state evidence.
+- `src/simulation/narrative/endgame_events.js`: structured artifact, cycle-transition, cycle-closure, and Warrior Company carry-over event builders.
+
+### `src/state/`: state creation and terrain generation
+
+- `src/state/`: state creation and terrain generation (`terrain.js`: the valley generator of the old game and the shared helpers; `display.terrain.generator` picks it or the relief generator).
+- `src/state/relief.js`: relief terrain generator (E80): seeded world archetypes, crest ranges in display space, traced rivers, rain shadow, marshes, steppe and rock faces, pure on (size, seed, settings) with its own PRNG; settings in `display.terrain.relief`.
+- `src/state/index.js`: state orchestrator.
+
+### `src/render/`: the frame and shared render pieces
+
+- `src/render/start_menu.js`: start menu renderer: cached terrain atlas sharing the first playable frame's seasonal palette and active theme, dimmed by `startup.menu.background_dim`, villages kept beside the panel, solid panel with drop shadow, block-letter title with torches, selection bars (a setting's short value when its arrows do not fit), keycaps, two-column list screens with detail cards (text cut at whole sentences) and mini-maps with optional badges; decorative animation is deterministic and never touches `Math.random`.
+- `src/render/`: the frame, colours, header, event texts and start menu at the top; the map in `map/`, the in-game
+  panels in `panels/`, the lens in `lens/`, the guild panel in `guild/` and the Seven Kingdoms views in `kingdoms/`.
+- `src/render/index.js`: render orchestrator.
+- `src/render/event_text.js`: event texts in the player's language at draw time (`translateEventText`): the English messages kept in the state and saves matched against ordered templates from `locales/<language>/events.json` (numbers, structure ids, resources, tokens and lists translated, proper names kept, unknown messages left English, messages cut at 180 or 220 characters translated up to the cut), plus chapter titles, transition messages and the ribbon's consequences; English returned unchanged, pure, cached, never `Math.random`.
+
+### `src/render/map/`: the map grid, its overlays and effects
+
+- `src/render/map/dwarf_visibility.js`: deterministic bounded story-priority selection shared by surface
+  and Underrealm dwarf rendering.
+- `src/render/map/story_focus_overlay.js`: deterministic bounded actor/location emphasis and off-layer
+  direction cues for the active Story Director focus.
+- `src/render/map/epic_conflicts.js`: read-only active nemesis-front and siege-damage map overlays.
+- `src/render/map/landmarks.js`: read-only evolving landmark footprints and compact district-state overlays.
+- `src/render/map/living_map.js`: game v2 living map (STRATEGY.md G1 V14): field-stage glyphs, farm livestock, thinned and cleared forest, v2 legend entries, overlays (legacy echoes, landmark districts) only with key `o`; `display.livingMap.enabled`.
+- `src/render/map/water_motion.js`: map water motion (`display.map_animations`, an Options choice): rivers shimmer downstream (steps from each stretch's high ends) and lakes ripple, colour only, driven by the wall-clock presentation time the game loop passes to the renderer, never the simulation or a random stream; still without a clock (exports, menu atlas).
+- `src/render/map/weather_effects.js`: weather on the map (`display.weather_effects`, an Options choice): the simulation's `state.weather.type` drawn as falling particles (rain, storm gusts, rising drought heat, snow) in glyphs no map symbol uses, on terrain cells only (never roads; gameplay glyphs drawn on top), no terrain tint (E98), driven by the presentation clock, frozen while the game is paused (the time controls' `weatherMs`), never the simulation or a random stream; nothing without a clock.
+- `src/render/map/ruins.js`: ruins of a lost civilization on the surface map (`display.ruins`, an Options choice): castles on rises above water, legion camps, walls across mountain passes, buried towns (crop marks, columns), lone towers, old roads with broken bridges and roadside tombs, shrines, abandoned hamlets, elven ruins, dark pits and a catacomb around the game's ruins entrance, planned on open land, hills and forest only as a pure function of the terrain, its map layers and the settings (cached by them, own integer hash, never `Math.random`), drawn by `grid.js` in the terrain layer in thin CP437 lines and stone greys mixed into the land's colour (`ruin_*` colour keys), under roads and everything drawn later; a feature next to a colony building or road hidden whole; legend entries and the lens's ruin name; never in the state, a save or the simulation.
+- `src/render/map/day_night.js`: day and night on the map (`display.day_night`, an Options choice, E101): the hour from `state.tick` (`day_ticks`, `night_ticks`, soft smootherstep dusk and dawn over `transition_ticks`), the whole surface map darkened at night (backgrounds and light colours from the active theme's `day_night`) with lantern light pooled around village centres, lit buildings and roads (a light map cached by its sources), land far from light dark grey, roads gold, dwarves and every other figure on the map (wild herds, livestock, merchant, camps, caravans, beasts) dim away from light, fields darkened with the land, buildings in their own colours, the panels' colour darkened with the night towards the theme's `panel_background` (`nightPanelColors`); applied in `renderFrame` after the gameplay glyphs and before the panels, only with a presentation clock and on the surface, daylight when a whole day would pass in under `min_cycle_seconds`; read-only, never `Math.random`.
+
+### `src/render/panels/`: in-game panels, legend, dashboard and key bar
+
+- `src/render/panels/key_bar.js`: context key bar inside the bottom edge of the map frame (`display.key_bar`; `buildKeyEdge` draws any list of keys, used by the Seven Kingdoms views): the keys of the open panel or of the map as keycaps, most useful first, fitted to the width, the legend's page number, `PAUSED` badge while paused; the only key row in the game (panels and the dashboard carry none) and the map keeps every cell.
+- `src/render/panels/tip_panel.js`: first-game tip card in the top-left corner of the map (keys in the text drawn as keycaps), shown only with no other panel open.
+- `src/render/panels/panel_frame.js`: shared frame of every in-game overlay panel (legend, Colony Report, inspect, Warrior League, Event Log, save notices, cycle transition) in the start menu's style: solid panel, gold double border with centre ornaments, thin dividers, menu-gold headings, centred keycap hints (lines marked `hint`), spans coloured `menu_selected` on the menu's selection bar (report tabs) and a drop shadow (`startup.menu.shadow_dim`); panel geometry and colour spans are unchanged.
+- `src/render/panels/story_ribbon.js`: read-only responsive in-map presentation of the active Story Director
+  focus with actor/action/place/consequence fallbacks and overlay collision handling.
+- `src/render/panels/map_inset_panel.js`: carved top-right in-map colony dashboard in the start menu's panel style (part of the season, year and Age with the speed, dwarves by age, the vital counters read the way the game judges a colony (food and water output against need over the last year, months of food in store, hungry or thirsty and sick dwarves, avoidable deaths this cycle; from `src/telemetry/vitals.js`, thresholds in `display.telemetry_panel.status_thresholds`), weather and depth, a status built from those counters and raids; rows kept by priority on short terminals; the bottom border shows the tick); its size is fixed by `display.mapInset` because it reserves simulation space.
+- `src/render/panels/warrior_panel.js`: Warrior League analytics modal overlay (champion lineage, top-5 fighters, marks/legacy summary).
+- `src/render/panels/event_log_panel.js`: Event Log modal overlay with scrollable real-time events,
+  all/drama filters, importance badges, and compact actor/place/saga context.
+
+### `src/render/lens/`: the lens
+
+- `src/render/lens/lens.js`: the lens ([x], `display.lens`): app-side cursor state (cell, followed dwarf, tint, whether it paused the game), never in the game state or a save; opening at the village centre, moving over allowed cells (the dashboard stepped over), Shift steps, Home, Tab through points of interest (dwarves, buildings, camps, merchant, wild herds, beasts) nearest first, following a dwarf, the 1-6 tint keys and the place of an Event Log entry; read-only on the state, RNG-free.
+- `src/render/lens/lens_text.js`: the lens's shared text pieces: rows, labelled facts, bars, wrapping and priority fitting, the lens translator (English names rather than raw ids), and the describers of a tile, a building (facts, labelled details per type and the reasons behind a problem), a building site, a node, camps, the merchant, wild herds, a dwarf and an Underrealm floor; read-only and RNG-free.
+- `src/render/lens/lens_detail.js`: the lens detail view ([d]): the elements of the cursor's tile (buildings, a building site, a node, camps, the merchant, wild herds, beasts, the dwarves, the tile; below ground the floor and the tile), the element shown kept by identity (`itemKey`, so a followed dwarf stays in view), Tab and Shift+Tab through them, the dwarf shown for Enter, and the full card: head rows, a sentence on what a building is for, the labelled details, the reasons and the other elements of the tile when they fit; read-only and RNG-free.
+- `src/render/lens/lens_panel.js`: the lens panel, bottom-right below the dashboard (bottom-left when the cursor stands under it), in the dashboard's frame: the tile (terrain, season, water steps, fertility, irrigation, forest, pasture, herd route, road, nearest village; the floor below ground), what stands on it (building facts, building sites and their workers, nodes, camps, merchant, herds, beasts, crews and deep raids), the dwarves there (caste, work, hunger and thirst bars at the distress threshold) and why something is off (full house, dry or low source, resting, untended or rotting field, worn canal, raiders, beasts, deep raids, hungry, thirsty, sick, idle, idle under the levy) with the report's status marks; long rows wrapped, rows dropped by priority on short terminals; with the detail view open, a full-height panel (`detail_width`) on the side away from the cursor, left of the dashboard or below it, its title shortened to the element's place in the list when the name does not fit; pure.
+- `src/render/lens/lens_map.js`: what the lens draws on the map: the cursor (reverse video, `cursor_symbol` without colours) and the 1-6 tints (fertility and irrigation, water distance, forest, pasture, danger from beasts, raider camps and the last year's surface raids, a dwarf's way to work and home) as background colours only, glyphs and their colours kept, surface only; pure, never `Math.random`.
+
+### `src/render/guild/`: the Explorers' Guild panel
+
+- `src/render/guild/guild_panel.js`: Explorers' Guild panel ([g], `display.guild_panel`): a header (returns tally, rank ladder with the bar to the next rank, adults away as a slot gauge against the cap and the home reserve, departures, boons in force), then the parties on the road and the board as a grid of cards (mission icon, title, rank and depth badges, a three-phase trip bar: finished phases solid, the current one solid up to the party and shaded after it, later ones dotted, the phase names below with the finished ones ticked and the current one pointed at, plus the current phase and its ticks left; effect and time left on offers) and the latest returns with points bars; the arrow keys move over the cards (`guildNeighbour`), Enter opens a mission profile: emblem, lore and status, the timeline (a pointer above the party with the phase, ticks done and left), the facts (destination, party, reward with the share of the way to the next rank, effect, outcome), the roster (name, caste, life stage, best line of work) and the route box, scrolled with up/down (`guildDetailMaxScroll`), left/right open the next mission; with the guild off, the sealed gate scene of `guild_gate.js` above the caption; read-only and RNG-free.
+- `src/render/guild/guild_visuals.js`: drawing pieces of the guild panel: coloured row segments, mission cards, the three-phase trip bar (the party always inside its current phase's segment, a recalled party's earlier phases hatched as cut short) and its labels, slot gauges, share bars, section rules and the mission emblems (peaks, forest, tower, ruins, deep); CP437 glyphs and theme colour keys only, pure.
+- `src/render/guild/guild_route_map.js`: route box of a mission profile: a surface mission's shortest walk from its village to the destination traced on the guild's walking-step field (cached by terrain grid) and drawn on a scaled map of the terrain (open land blank, roads, villages, the walked stretch and the party), or an Underrealm mission's shaft down to its floor (the party's depth, the crew and the seals there); read-only and RNG-free.
+- `src/render/guild/guild_gate.js`: Explorers' Guild gate scene (`display.guild_gate`): a sealed dwarven gate carved into a snowy peak between two farther ranges in CP437 shaded relief (lit and shaded faces, sparser and dimmer with distance), mountains generated for the panel size, a large or compact gate template (nothing when neither fits), colours from the active theme (`guild_*` keys), torches, runes and stars animated on the presentation clock, still without one; pure, cached by size, never `Math.random`.
+
+### `src/telemetry/`: telemetry and the Colony Report
+
+- `src/telemetry/`: telemetry section and Colony Report panel builders.
+- `src/telemetry/telemetry.js`: telemetry section builders and formatting helpers.
+- `src/telemetry/refinement.js`: opt-in read-only headless economy/social/saga/movement/legacy counters and bounded travel histograms, isolated from saves, gameplay RNG, and PPO.
+- `src/telemetry/story_director.js`: read-only Story Director telemetry rows plus deterministic headless counter tracking and report summaries.
+- `src/telemetry/colony_report.js`: read-only plain-language colony report (GOOD/WATCH/BAD rows with explanations, food and water judged against need and months in store, attention list, config-driven thresholds in `display.telemetry_panel.status_thresholds`, yearly trends, trend-history samples of the vital signs).
+- `src/telemetry/calendar.js`: the colony's calendar in the player's words, shared by the Colony Report header, the map inset and the save cards: part of the season ("Late winter"), the Age (one per cycle, "First Age"), the next prestige rank.
+- `src/telemetry/vitals.js`: the colony's vital signs shared by the map inset, the Colony Report and its trend history: food and water output against need (null until a full ledger year), months in store, yearly balance, hungry or thirsty and sick dwarves, avoidable deaths this cycle.
+- `src/telemetry/report_diagnosis.js`: Colony Report diagnosis: forces pulling the colony down and holding it up, each with its evidence, and a one-year prognosis from the production balance, the stores and the elders' omen (never the hidden next-year climate).
+- `src/telemetry/report_dashboard.js`: draws the Overview page: status tiles with a big number, a trend sparkline and a detail line, then the diagnosis (what pulls the colony down, what holds it up, next year) in two columns on wide panels, fitted to the panel; owns the status marks (▲ good, ▼ watch, ! bad, · info: different shapes, so they read without colour) and their colour keys, shared by the report, the map inset and the legend's MARKS section; `display.colorblind` (an Options choice) swaps the status colours for a colour-blind palette.
+- `src/telemetry/telemetry_panel.js`: in-game Colony Report overlay ([h]): a tab bar over the Overview, Economy, People, Frontier & Defense and Technical pages, a header with the date and prestige rank in the player's words (the Technical page opens with the colony clock: tick, closed cycles, prestige points), the text pages laid out as bordered cards like the Overview tiles, long pages scrolled with up/down and a scrollbar (`state.ui.telemetryPanel.scroll`, UI state only), render-only trend history.
+
+### `src/runtime/`: menus, time controls and UI state
+
+- `src/runtime/start_menu.js`: responsive ASCII welcome screen with main menu, difficulty-grouped scenario selection (cards with the exact world a scenario's seed founds at the current terminal size, cached, and the founding caravan against the standard colony; the free colony's seed is rolled when the menu opens, `R` rolls another, and the game is founded on that seed), saved-colony archive with preview cards (`D` asks, `D` again deletes the selected colony), options screen, the Seven Kingdoms screen in the colony menu's style (Play: Continue world, New world; the next world's seed, scenario and government changed in place with ←→, → or `R` rolling a seed and ← stepping back; World archive; the government starting at `kingdoms.controller`, the trained policy by default; cards with the world map and the holds' suggested sites or saved population, surveyed in the preview worker) and the World map site picker (arrows, Shift jumps, Tab to the suggested site, `A` auto-placing, Backspace undoing) and the decorative animation timer (`startup.menu.animations`).
+- `src/runtime/scenario_preview.js`: scenario world previews for the start menu: the terrain a seed founds, drawn in a worker thread from the moment the menu opens (timer fallback without workers) inside its own session random stream, and the Seven Kingdoms worlds (`describeKingdomsPreview`: the atlas a seed founds, reduced to the card's map, with the suggested or saved hold sites; the new world's atlas handed back so the site picker opens without surveying it again).
+- `src/runtime/time_controls.js`: ephemeral interactive speed, pause, single-step, and
+  Story Director critical/legendary presentation-protection controller, plus the weather's running clock
+  (`weatherMs` in the snapshot: the wall clock until the first pause, stopped while the game is paused).
+- `src/runtime/panel_state.js`: UI state of the in-game panels in `state.ui` (Colony Report, Event Log, dwarf
+  inspect, Warrior League, Explorers' Guild, legend, save notice): opening one closes the others, the arrows page,
+  scroll or select inside the open one; used by `app.js` and the Seven Kingdoms hold panels; UI only, RNG-free.
+- `src/runtime/onboarding.js`: first-game tour (`startup.tips`): seven tips introducing the keys, moved on by the suggested key, Tab or `seconds_per_tip` of visible time; app state only, never saved; when it ends the "Tips for new players" option turns itself off.
+
+### `src/modes/kingdoms/`: the Seven Kingdoms
+
 - `src/modes/kingdoms/world.js`: flag-gated World map plan (the only preset), derived local seeds, fixed geometry, domestic policy
   selection, the holds' colony config (local Age off, `kingdoms.colonyOverrides` for World map-only rules: the wells' materials, E179), serial founding and the world tick on the chosen executor: the serial oracle (every colony one
   tick, then the regional books) or worker blocks that end on regional barriers, with recovery from the last
@@ -93,19 +288,6 @@ This file defines how to implement new features in a consistent, stable way.
   the village kept clear of the dashboard) and the overview of routes, blockades, caravans and the holds (boxed
   in their colours with badges and names as on the site picker, `o` leaving their numbers alone), both in the
   Classic map frame.
-- `src/render/kingdoms/view_frame.js`: the Classic map frame around the Seven Kingdoms World map
-  views: title and world facts in the top border, the hold's dashboard in the map's top-right corner
-  (`display.mapInset` size and margins), the open hold panel over the map with its Classic keys and the next
-  hold's in the key bar, the Classic legend over the map on `l` (its KEYS section listing the
-  view's own keys, its pages and closing key in the key bar) and the view's keys as keycaps in the bottom border
-  (`buildKeyEdge`), or a notice in their place.
-- `src/render/kingdoms/hold_marks.js`: a hold's footprint outline (single lines, double for the selected hold) and
-  its numbered badge with its name, in the hold's colour; shared by the site picker and the World map overview.
-- `src/render/kingdoms/site_picker.js`: the World map site picker: the atlas filling a framed map (dimmed but
-  for the lit footprint under a pulsing cursor), founded holds in their colours (`hold_<n>` keys) with outlines
-  and badges, the planned caravan routes, a side panel (the hold being placed, region, centre terrain, farmland,
-  water, forest and rock against a hold's needs, the verdict, the nearest hold, a legend and the holds list) or a
-  status row on narrow terminals, and the keys below; read-only, never `Math.random`.
 - `src/modes/kingdoms/trade_route.js`, `src/modes/kingdoms/market.js`: deterministic weighted terrain routing,
   the route graph (minimum spanning tree plus `extraRoutes` alternatives under `maxDegree`) and the rules-based
   barter of food, water, wood and stone over it: one offer per pair and direction, shortest open multi-route
@@ -130,25 +312,6 @@ This file defines how to implement new features in a consistent, stable way.
   outcomes.
 - `src/modes/kingdoms/gate_metric.js`: the World map gate metric v3 (alive with three months of food and two of
   water in store, `kingdoms.evaluation.gate`, E177) that `kingdoms_eval` samples; pure.
-- `src/render/kingdoms/trade.js`: the World map's panels (the market on `m`, the world report on `r`) drawn over
-  the dimmed overview inside the Classic map frame with their keys in its bottom border, their scroll limit and
-  the report's grid for the terminal loop, and the speed label the views share.
-- `src/render/kingdoms/market_panel.js`: the market panel's five tabs: Caravans (tiles with trades, caravans
-  en route, open routes and offers waiting; every caravan on a trip bar from hold to hold, red when it turned
-  back, aid caravans marked; the offers waiting with their time left and why they still stand), Routes (status,
-  the two holds, length, travel time, load bar, a blockade's, contest's or truce's end), Goods (lots delivered per
-  good with their whole flow, every hold's barter as bars), Diplomacy (the tally, trust between every pair with
-  its pacts, pacts in force and alliances, aid requests open, roads under contest, truce or tension) and Chronicle
-  (newest first, icons and hold badges, who did what to whom for every diplomatic event); read-only, RNG-free.
-- `src/render/kingdoms/world_report.js`: the world report: world totals and the scenario's blockades on a
-  timeline, then one card per hold in its colour (dwarves with a status mark and the trend the loop sampled, the
-  four stores as bars against the stock target with warnings filled ▓, months of food and water at the current
-  need with the Colony Report's thresholds, barter offered and accepted, main partner in the recent chronicle),
-  the selected card in gold and kept in view; read-only, RNG-free.
-- `src/render/kingdoms/panel_kit.js`: drawing pieces of the Seven Kingdoms panels: rows of coloured segments,
-  fitting and wrapping, bars, hold badges, section rules, bordered cards and tiles in a grid, and the panel in
-  the start menu's look (gold double border with its ornament, tab bar, scrolled body with a scrollbar, drop
-  shadow over the dimmed map); theme colour keys only, pure.
 - `src/modes/kingdoms/persistence.js`: World map saves in `saves/kingdoms/` (`kingdoms.save`): one generation
   holds every colony and the market of one tick, schema 2 JSON lines (a checksummed `nodedwarves-kingdoms`
   envelope with spec, atlas digest and every block's length and hash, then one base64 line per block: market,
@@ -169,9 +332,57 @@ This file defines how to implement new features in a consistent, stable way.
   the market, report and legend replace it), teardown and local-map viewports over the Classic renderer
   (`render/kingdoms/local_frame.js`: one colony's frame with its village centre, its dashboard titled with the
   hold's name and the open hold panel laid out for the view, drawn by the colony's worker on a pooled world).
-- `scripts/kingdoms/kingdoms_headless.js`: seeded World map runs (given or auto-placed sites, scenario, save and
-  resume, per-barrier audit, `--executor workers`) with a JSON summary and world digest, through the same world
-  coordinator.
+
+### `src/render/kingdoms/`: the Seven Kingdoms views
+
+- `src/render/kingdoms/view_frame.js`: the Classic map frame around the Seven Kingdoms World map
+  views: title and world facts in the top border, the hold's dashboard in the map's top-right corner
+  (`display.mapInset` size and margins), the open hold panel over the map with its Classic keys and the next
+  hold's in the key bar, the Classic legend over the map on `l` (its KEYS section listing the
+  view's own keys, its pages and closing key in the key bar) and the view's keys as keycaps in the bottom border
+  (`buildKeyEdge`), or a notice in their place.
+- `src/render/kingdoms/hold_marks.js`: a hold's footprint outline (single lines, double for the selected hold) and
+  its numbered badge with its name, in the hold's colour; shared by the site picker and the World map overview.
+- `src/render/kingdoms/site_picker.js`: the World map site picker: the atlas filling a framed map (dimmed but
+  for the lit footprint under a pulsing cursor), founded holds in their colours (`hold_<n>` keys) with outlines
+  and badges, the planned caravan routes, a side panel (the hold being placed, region, centre terrain, farmland,
+  water, forest and rock against a hold's needs, the verdict, the nearest hold, a legend and the holds list) or a
+  status row on narrow terminals, and the keys below; read-only, never `Math.random`.
+- `src/render/kingdoms/trade.js`: the World map's panels (the market on `m`, the world report on `r`) drawn over
+  the dimmed overview inside the Classic map frame with their keys in its bottom border, their scroll limit and
+  the report's grid for the terminal loop, and the speed label the views share.
+- `src/render/kingdoms/market_panel.js`: the market panel's five tabs: Caravans (tiles with trades, caravans
+  en route, open routes and offers waiting; every caravan on a trip bar from hold to hold, red when it turned
+  back, aid caravans marked; the offers waiting with their time left and why they still stand), Routes (status,
+  the two holds, length, travel time, load bar, a blockade's, contest's or truce's end), Goods (lots delivered per
+  good with their whole flow, every hold's barter as bars), Diplomacy (the tally, trust between every pair with
+  its pacts, pacts in force and alliances, aid requests open, roads under contest, truce or tension) and Chronicle
+  (newest first, icons and hold badges, who did what to whom for every diplomatic event); read-only, RNG-free.
+- `src/render/kingdoms/world_report.js`: the world report: world totals and the scenario's blockades on a
+  timeline, then one card per hold in its colour (dwarves with a status mark and the trend the loop sampled, the
+  four stores as bars against the stock target with warnings filled ▓, months of food and water at the current
+  need with the Colony Report's thresholds, barter offered and accepted, main partner in the recent chronicle),
+  the selected card in gold and kept in view; read-only, RNG-free.
+- `src/render/kingdoms/panel_kit.js`: drawing pieces of the Seven Kingdoms panels: rows of coloured segments,
+  fitting and wrapping, bars, hold badges, section rules, bordered cards and tiles in a grid, and the panel in
+  the start menu's look (gold double border with its ornament, tab bar, scrolled body with a scrollbar, drop
+  shadow over the dimmed map); theme colour keys only, pure.
+
+### `src/ai/`: policy inference, observations and reward
+
+- `src/ai/`: AI modules (policy and observation).
+- `src/ai/observation_layout.js`: shared legacy/factored observation layout plans used by the training server and in-game policy inference.
+- `src/ai/observation_v2.js`: game v2 observation features (STRATEGY.md G1, observation v3), all in [0, 1], joined to the strategic features so the training server and in-game inference compute them with the same code.
+- `src/ai/outcome_reward.js`: compact outcome-tied training reward (population, avoidable deaths (`AVOIDABLE_CAUSES`, the single list the probes read; guild missions included), distress, reserves, progress, drawdown below the cycle population peak, extinction) used by `ai_server.js` and the evaluators.
+
+### `scripts/test/`: contract suites (`npm test`) and their fixture
+
+- `scripts/test/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
+- `scripts/test/test_legend_panel.js`: complete surface/deep symbol visibility (the weather particles and the ruins' own section included), the closing KEYS section reachable at every size, responsive pagination, color bounds and real arrow-dispatch contracts (included in `npm test`).
+- `scripts/test/test_map_clarity.js`: map clarity contracts (against the active theme's `background`): per season, terrain groups (open land, forest, water, rock) apart in OKLab colour, gameplay glyphs apart from every terrain colour and readable on a dark terminal, roads unlike mountains, watchtower glyph unlike road glyphs, every map glyph a CP437 character and no two map symbols sharing a glyph, moving water apart from the other terrain groups and the gameplay glyphs at its brightest and darkest frame, and the animated map colour-only, frame-stable for one clock, still without a clock and free of `Math.random`, weather particle glyphs of their own and weather drawn only on terrain (never roads), ruin glyphs of their own (CP437, apart from every map symbol, terrain glyph and weather particle) readable on a dark terminal mixed into every open-land, hill and forest colour, frame-stable, absent without a clock or with the option off and free of `Math.random`, and day and night on the full renderer: nothing without a clock, with the option off, in daylight or at speeds where a day flashes by (every speed level checked), the day longer than the night, glyphs and building colours unchanged at night while fields, wild herds and the merchant darken, roads gold and buildings, roads and lit cells readable on their night background, warm lantern light near the village and dark land far from it, soft dusk and dawn and no `Math.random` (included in `npm test`; `--config <file>` checks a palette draft).
+- `scripts/test/test_ruins_contracts.js`: ruins contracts on six seeded worlds: the plan deterministic and cached purely, on open land, hills and forest only (broken bridges on rivers), inside the map with no empty feature and at least six kinds of ruin, drawing changing only the plan's terrain cells (never a road; crop marks keep the glyph and leave in winter), nothing with the option off or below ground, a feature built over hidden whole, the lens naming the ruin in English and Italian without a raw key, no `Math.random` and no state change (included in `npm test`).
+- `scripts/test/test_terrain_variety.js`: relief generator contracts: same seed same world, all world archetypes drawn, low mountain-layout overlap between worlds, few closed rings, real summits, food/pasture/stone/mountain floors, walkable and water shares, valley generator still selectable (included in `npm test`).
+- `scripts/test/test_telemetry_report_contracts.js`: Colony Report bounded pages, read-only/no-RNG rendering, verdict rules (food and water against need and months in store), config thresholds, Overview tiles and diagnosis forces (two columns when wide, evidence, no hidden next-year climate), the player-language header and calendar, status marks that differ by shape and the colour-blind palette (apart in OKLab under protanopia, deuteranopia and tritanopia), the tab bar, clamped scrolling of long pages, history bounds and samples, and lossless wrapping (included in `npm test`).
 - `scripts/test/test_kingdoms_executor.js`: Seven Kingdoms M4 executor contracts: digest parity with 1, 2, 4 and 7
   workers at every barrier across offers, departures and deliveries, reordered, delayed, duplicated and stale
   answers, apply and advance faults (throw, exit, hang) recovered from the checkpoint, saves across executors,
@@ -179,13 +390,6 @@ This file defines how to implement new features in a consistent, stable way.
   panels (the serial colony's panel state and layout),
   the terminal loop with background saves and the wait on leaving, settings and pool teardown (included
   in `npm test`; `--full` plays 1,000 ticks).
-- `scripts/kingdoms/kingdoms_bench.js`: Seven Kingdoms performance profiles (`npm run kingdoms:bench`): foundation (2, 4
-  and 7 holds), standard (about 1,050 dwarves) and late (tick 8,000) worlds on the serial oracle and 1, 2, 4
-  and 7 workers in rotating repetitions (world and colony ticks per second, block percentiles, barrier idle
-  share, colony imbalance, GC, peak RSS, save capture pause, save time and size, digest parity, sustained speed
-  levels) and the terminal loop at 1x (`--tui`: ticks per second, frame intervals, key-to-frame latency,
-  autosaves, the wait on leaving);
-  snapshots cached in `.cache/kingdoms_bench/`, report in `debug/kingdoms_bench_latest.json`.
 - `scripts/test/test_kingdoms_world.js`: Seven Kingdoms M3 contracts: seven-hold generation and route graph (5 seeds,
   20 with `--full`), multi-route barter and crisis blockades, seven-hold views at three sizes (the local view
   framed like the Classic map, with the hold's dashboard top right and the keys in the bottom border; the world
@@ -196,24 +400,11 @@ This file defines how to implement new features in a consistent, stable way.
   menu to site picker to world to save to menu to resume flow without leftover listeners (a hold's report and
   Event Log opened from the overview and carried to the next hold included), and the local view's
   surroundings in the colony's season, night, water motion and weather (included in `npm test`).
-- `scripts/validate/validate_kingdoms_world.js`: milestone-only World map validation: seeds × scenarios played to 8,000
-  ticks with the books audited at every barrier and a save round trip (`npm run kingdoms:validate`, report in
-  `debug/kingdoms_world_validation_latest.json` or `--out`); `--executor workers` with `--parity-every K`
-  plays a serial twin and compares the world digests every K ticks; each row carries the deliveries by pair and
-  their concentration and, with diplomacy, pacts, alliances, aid, contests and reserve refusals (`--seeds dev20`:
-  the 20 development seeds).
 - `scripts/test/test_kingdoms_diplomacy.js`: Seven Kingdoms M5 contracts: a pact kept and expired and one broken by a
   lapsed aid request, aid requested and delivered, a scenario contest that seizes part of a caravan, closes the
   road, ends in a truce and reopens it, then a contest from the road's tension, the candidates and mask (slot 0
   always valid, read-only, invalid choices refused) and the M3 rules with diplomacy off, books audited at every
   barrier (included in `npm test`).
-- `scripts/kingdoms/kingdoms_eval.js`: World map evaluation and gate (`npm run kingdoms:eval`): the current game against a
-  candidate (another full config, `--candidate-config <file>`, and/or the candidate's holds run by the Classic
-  champion, `--domestic policy`, E178) on paired worlds (sites in order and mirrored), gate metric v3,
-  extinctions, famines and avoidable deaths per 100 dwarf-years, seeded bootstrap intervals, no minimum gain
-  (E179); `--split reduced` (12 worlds at 8,000 ticks) or `gate` (48 fixed and 48 fresh at 20,000, about 43
-  hours; `--ticks` and `--worlds` for a shorter confirmation); each world cached in `.cache/kingdoms_eval/` as it
-  ends, report in `debug/kingdoms_eval_latest.json`.
 - `scripts/test/test_kingdoms_contracts.js`: flag, the Seven Kingdoms menu (groups, ←→ settings, seed entry and
   history), the site picker (cursor moves, Shift jumps, Tab back to the suggestion, marking, undo, the
   founded spec), world controls, viewport/resize purity and isolated colony equivalence (two-hold World maps
@@ -221,183 +412,14 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test/test_kingdoms_trade.js`: market timing, routes, reserves, capacity, recovery, Atlas rendering (a
   caravan on its trip bar and the market's tabs at 80x23 in Italian) and
   1,000 seeded conservation batches with deterministic replay (included in `npm test`).
-- `src/session_random.js`: serializable scoped gameplay PRNG, isolated from exports, training and benchmarks.
-- `src/persistence.js`: versioned integrity-checked session graph saves (compatibility by game version; the code fingerprint and Node.js major are kept for diagnosis only), upgrade on load, atomic replacement, backup recovery, deletion of one colony at the player's request (its checkpoint and backup only, save-named files in the save folder only) and the read-only colony preview (mini-map, population trend, stores, season) stored in each save summary.
-- `src/game_version.js`: the game version (`package.json` `version`, shown on the start screen and save cards), ordered save migrations, missing-config defaults filled on every load and the pinned saved-session shape (`SESSION_SHAPE`).
-- `src/i18n.js`: interface translations (presentation only): `t(config, key, params, fallback)` looks keys up in `locales/<language>/<namespace>.json` for `display.language`, with `{placeholders}`, `_one`/`_other` plurals and English as the source and fallback; config-driven labels (options, scenarios, difficulty tiers, guild missions) stay English in `config.json` and are translated by id with that text as fallback; never read by the simulation, saves, training or exports.
-- `locales/`: one folder per language (`en`, `it`), one JSON file per namespace (`menu`, `content`, `calendar`, `hud`, `legend`, `panels`, `notices`, `guild`, `report` (Colony Report), `telemetry` (Warrior League and Technical rows), `events` (event texts translated at draw time), `lore` (the dwarf sheet's lore pools), `lens` (the lens panel)); `en` holds every key the code uses, other languages every English key plus the config-driven ones.
 - `scripts/test/test_lens_contracts.js`: lens contracts: settings, opening at the village centre, the cursor on allowed cells only (the dashboard stepped over, the map edge stopping it, Shift by `shift_step`), Tab nearest first and Shift+Tab back, following and its end, the panel inside the map and below the dashboard, never over the cursor, rows within width with no raw key or placeholder at 80x24, 120x40 and 180x56 in every language, every terrain (Underrealm floors included) and building named, tints that keep every glyph, are frame-stable and stay off without colours and underground, event targets, the Event Log entry on top, the lens key bar and `setManualPause`, the detail view (d on and off, the followed dwarf first, Tab and Shift+Tab over every element in order, the element reset by a move, Enter's dwarf, the full-height panel inside the map, off the dashboard and the cursor, rows and title within width with no raw key or placeholder for every element of many tiles at three sizes in every language) and a description for every building; no `Math.random`, no state change (included in `npm test`).
 - `scripts/test/test_event_text.js`: event-text translation contracts: every template round trip, at least 95% of the event types of two short seeded games translated, English unchanged, no `Math.random` and no event change, cut and unknown messages, chapter titles and transition messages, and the Italian Event Log, story ribbon and transition panel at three sizes (included in `npm test`).
 - `scripts/test/test_i18n_contracts.js`: translation contracts: every language has every English key with the same placeholders, config-driven labels, legend entries and tips translated, every English key used by the code, the start menu and the English lore pools equal to the code's and every language's pools of the same length, the start menu and every in-game panel (each Colony Report page and a guild mission profile included) drawn in each language at 80x24, 120x40 and 180x56 with no row overflow, no raw key and no more rows cut with an ellipsis than in English, and rendering free of `Math.random` and state changes (included in `npm test`).
-- `src/preferences.js`: player menu options (`startup.options`): validated paths under `display.`, `persistence.` and `startup.` only, stored in `saves/preferences.json` and applied to the base config (display paths also to loaded colonies, where an option never chosen takes the default config's value, after `refreshPresentation` gives them the current palettes and map effects); never gameplay.
-- `src/runtime/start_menu.js`: responsive ASCII welcome screen with main menu, difficulty-grouped scenario selection (cards with the exact world a scenario's seed founds at the current terminal size, cached, and the founding caravan against the standard colony; the free colony's seed is rolled when the menu opens, `R` rolls another, and the game is founded on that seed), saved-colony archive with preview cards (`D` asks, `D` again deletes the selected colony), options screen, the Seven Kingdoms screen in the colony menu's style (Play: Continue world, New world; the next world's seed, scenario and government changed in place with ←→, → or `R` rolling a seed and ← stepping back; World archive; the government starting at `kingdoms.controller`, the trained policy by default; cards with the world map and the holds' suggested sites or saved population, surveyed in the preview worker) and the World map site picker (arrows, Shift jumps, Tab to the suggested site, `A` auto-placing, Backspace undoing) and the decorative animation timer (`startup.menu.animations`).
-- `src/runtime/scenario_preview.js`: scenario world previews for the start menu: the terrain a seed founds, drawn in a worker thread from the moment the menu opens (timer fallback without workers) inside its own session random stream, and the Seven Kingdoms worlds (`describeKingdomsPreview`: the atlas a seed founds, reduced to the card's map, with the suggested or saved hold sites; the new world's atlas handed back so the site picker opens without surveying it again).
-- `src/render/start_menu.js`: start menu renderer: cached terrain atlas sharing the first playable frame's seasonal palette and active theme, dimmed by `startup.menu.background_dim`, villages kept beside the panel, solid panel with drop shadow, block-letter title with torches, selection bars (a setting's short value when its arrows do not fit), keycaps, two-column list screens with detail cards (text cut at whole sentences) and mini-maps with optional badges; decorative animation is deterministic and never touches `Math.random`.
 - `scripts/test/test_guild_contracts.js`: Explorers' Guild contracts: absent when off, parties within the rank cap, explorers off the map (checked at the first real departure) and counted at work, points and ranks, deterministic save round trip, measured levy recall, guild deaths avoidable, explorers away neither victims nor defenders of a surface raid, beer counted at its thirst relief, only live offers the recruits at hand can staff, points rated on the party that left and none for a lost party, long trips only from inside a field season, the adopted later start and half cap, stage 2 effects (adopted defaults, nothing granted or recorded when off, a boon granted once per returning party and none when recalled, timed expiry, raider watch lowering a raid's toll; stage 3 seals and charts holding only on their floor, seals capped and wearing away, charts expiring), read-only RNG-free panel, the panel's cards and profiles at every size (CP437 glyphs and theme colours only, the selected card in view, card-grid arrows, profile scrolling, routes traced step by step from the village to the destination), and the sealed gate scene with the guild off (CP437 glyphs, theme colours, large and compact gate, caption fallback, still without a clock, animated on it) (included in `npm test`).
 - `scripts/test/test_save_contracts.js`: lossless graph, resume, recovery, presentation, menu, save deletion and AI isolation contracts.
-- `scripts/validate/validate_save_continuity.js`: milestone-only short/long deterministic uninterrupted-versus-resumed validation.
 - `scripts/test/test_scenario_contracts.js`: curated scenario, filtered test-template reuse, precedence, save pinning and standard-game/PPO isolation contracts.
-- `scripts/validate/validate_scenarios.js`: milestone-only two-seed catalog validation, long pressure runs, checkpoint restoration and policy compatibility (promoted policy, or the test fixture while none is promoted).
-- `debug/scenario_validation_latest.json` (written by `scripts/validate/validate_scenarios.js`): latest scenario-catalog validation.
-- `saves/`: git-ignored per-colony checkpoints, previous valid backups, the menu `preferences.json` and the
-  Seven Kingdoms world saves in `saves/kingdoms/`.
-- `models/`: the promoted policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` or `npm run ai:train`; since 2026-12-05 `early_credit/control` (E157), which replaced `train/c01_continue` (E153), which replaced `fixed_train/c02_focus` (E84), which had replaced the first v2 champion `g4_v2/hcont_r2` (baseline path, E78; the old-game champion c08 is archived in `history/` and stays as the fixed reference), `history/` (git-ignored archive of previous champions for `npm run ai:rollback`), `reference/` (tracked fixed reference models for direct comparison across game versions: `c08_old_game/`, the champion of the stock-driven game, with `reference.json`) and `registry.jsonl`, the append-only candidate registry (one JSON line per verdict, tracked in git).
-- `.cache/kingdoms_eval/`: git-ignored World map evaluation results per engine, config and world.
-- `.cache/kingdoms_bench/`: git-ignored Seven Kingdoms benchmark snapshots (standard and late seven-hold worlds) keyed by simulation sources, config and Node major (built by `scripts/kingdoms/kingdoms_bench.js`).
-- `.cache/snapshot_bank/`: git-ignored snapshot banks keyed by game config, game code (`src/`, `ai_server.js`, bank builder), bank plan and shape and start policy (built by `scripts/ai/train_recipe.js`).
-- `.cache/scorecard/`: git-ignored scorecard results per (simulation sources, config, horizon, player content), written by `scripts/ai/scorecard.js`.
-- `src/simulation/`: simulation systems split by theme.
-- `src/simulation/index.js`: simulation orchestrator.
-- `src/simulation/tick_config_cache.js`: per-tick, deep-frozen memo for pure config normalizers (warriors, landmarks, temple stages) and the tick-scope flag that lets the Story Director skip re-repairing an already normalized story; active only inside `stepState`.
-- `src/simulation/narrative/narrative_contract.js`: strict schema-v1 validator and deterministic event identity helpers used by narrative contract gates and the runtime event core.
-- `src/simulation/narrative/narrative_normalizer.js`: bounded structured-event draft normalization, config-driven importance resolution, and deterministic optional-payload reduction.
-- `src/simulation/narrative/story_director.js`: bounded per-cycle Story Director state, deterministic event scoring/focus selection, cooldown/escalation budgets, reason traces, serialization repair, and hard-cap enforcement.
-- `src/simulation/narrative/story_sagas.js`: deterministic saga grouping, lifecycle transitions, bounded evidence indexes, fact-backed chapter summaries, and capacity eviction.
-- `src/simulation/narrative/experience_ledger.js`: bounded source-backed per-dwarf deed ledger, deterministic merge/retention rules, and read-only biography views.
-- `src/simulation/narrative/chronicle.js`: fixed cycle chapters, compact evidence, factual-integrity verification, summaries, and bounded cross-cycle Chronicle archives.
-- `src/simulation/narrative/world_legacy.js`: versioned bounded cross-cycle summaries, archived identities/places, memorials, inherited institutions, deterministic geographic remapping, and saga hooks.
-- `src/simulation/narrative/legacy_effects.js`: typed, source-verified, capped and decaying Builders' Guild construction effects.
-- `src/simulation/economy/road_routing.js`: pure destination-progress, terrain, crowd and ordinary-cost guards for road-step substitution.
-- `src/simulation/conflict/epic_conflicts.js`: bounded deterministic nemesis registry, staged surface sieges, hero rivalry branches, recovery, and legacy restoration.
-- `src/simulation/narrative/nemesis_events.js`: canonical structured nemesis promotion, reappearance, siege-stage, battle, and aftermath event boundary.
-- `src/simulation/culture/landmarks.js`: bounded multi-stage monumental landmarks, deterministic final-footprint reservation, district conditions, and render-tile projection.
-- `src/simulation/narrative/landmark_events.js`: canonical structured landmark construction and condition-transition boundary.
-- `src/simulation/narrative/secondary_events.js`: shared structured boundary and actor/location/resource-fact helpers for secondary world, culture, environment, economy, and development producers.
-- `src/simulation/narrative/lifecycle_events.js`: structured founding, birth, natural-death, and partnership event builders with deterministic actor snapshots and causal facts.
-- `src/simulation/narrative/social_events.js`: structured mentorship, rivalry, grudge, and reconciliation incident builders with pair evidence and typed outcomes.
-- `src/simulation/narrative/combat_events.js`: structured surface-raid, ruins-expedition, Underrealm battle, deep-raid, and Dwarf Champion event builders.
-- `src/simulation/narrative/warrior_events.js`: structured Warrior League marks, vows, injuries, retirements, deaths, tournament crowns, Hall of Fame, and command-transition event builders.
-- `src/simulation/narrative/political_events.js`: structured schism doctrine, phase, ritual, decree, and climax event builders with committed state evidence.
-- `src/simulation/narrative/endgame_events.js`: structured artifact, cycle-transition, cycle-closure, and Warrior Company carry-over event builders.
-- `src/simulation/conflict/underrealm.js`: underrealm crew assignment (the dwarves who may go down, sent to the deepest open floor with `underrealm.crew.placement` `frontier`, with `held` (the default, E148) to the frontier only while it has an advance to make and otherwise to the deepest floor the crew's guards can hold (`held_residual_strength`), or spread over the open depths with `spread`), deep economy, exploration unlocks, and hostile deep raids.
-- `src/simulation/conflict/world_events.js`: world event lifecycle, timed opportunities, and temporary world modifiers.
-- `src/simulation/conflict/external_camps.js`: long-lived external faction camps with trade, militia support, and raider pressure.
-- `src/simulation/random_streams.js`: per-subsystem random streams (STRATEGY.md G1 V0a): each system of a tick draws from its own stream reseeded from (game seed, system, tick), only the seed is saved; `simulation.randomStreams.enabled` (off = Math.random untouched).
-- `src/simulation/map_layers.js`: game v2 map layers (STRATEGY.md G1 V0d): flat typed arrays in `state.mapLayers` (elevation, water distance, and the fertility, irrigation, forest, herd-route and pasture layers of later components), rebuilt when the terrain changes; `getYear`; `simulation.mapLayers.enabled`.
-- `src/simulation/economy/v2_tasks.js`: game v2 task framework (STRATEGY.md G1): systems register providers whose work (sowing, harvesting, tilling, herding, ...) becomes visible dwarf jobs of type `task`; `assignV2Tasks` (nearest idle dwarf, priority order, a provider's optional `start` hook able to refuse the task), `processTaskJob` (walk, work, complete) and the read-only `openTaskCount` (tasks demanded that nobody holds).
-- `src/simulation/land/agriculture.js`: game v2 farming (STRATEGY.md G1 V1): fields on fertile/plain land planned from the yearly need and tilled as tasks, spring sowing, weather-driven growth, autumn harvest into the `harvestYield` ledger quantity, summer tending tasks (`agriculture.tend`, W2: an untended field yields `untendedYield`, off with `workTicks` 0), fertility and fallow on the map layers, rain-fed share plus irrigation; `agriculture.enabled` (needs `simulation.mapLayers`).
-- `src/simulation/land/canals.js`: game v2 irrigation canals (STRATEGY.md G1 V2): projects planned outwards from water or a canal tip towards the dry fertile ground they would irrigate most, dug tile by tile as `dig` tasks, irrigation through agriculture `refreshIrrigation`, yearly wear and `repair` tasks; `canals.enabled`.
-- `src/simulation/land/herding.js`: game v2 herding (STRATEGY.md G1 V3): farms with herds grazing the pasture-capacity layer (logistic growth, overgrazing and recovery), produce brought in by `tend` tasks, summer hill pastures driven `up` and `down`, winter losses for herds left up; planner for a share of the food need; `herding.enabled`.
-- `src/simulation/land/hunting.js`: game v2 hunting (STRATEGY.md G1 V4): least-cost migration routes across the map with a regrowing wild stock, seasonal route herds, lodges next to routes whose hunters wait for approaching herds and take up to the hunting-intensity share (`hunting.intensity` lever path), experience-reduced death risk; the old free-roaming hunts are off; `hunting.enabled`.
-- `src/simulation/land/preservation.js`: game v2 food preservation (STRATEGY.md G1 V5): fresh-food and provisions spoilage, granaries (sites within `plan.siteRadius` of the village, then out to `plan.maxSiteRadius` 25 once none is left, E144), `preserve` tasks up to the winter reserve target (`preservation.reserveYears` lever path); provisions eaten after fresh food; `preservation.enabled`.
-- `src/simulation/economy/food_trade.js`: game v2 rare and costly food trade (STRATEGY.md G1 V13) for merchants and trade camps; `trade.rareFood.enabled`.
-- `src/simulation/land/climate.js`: game v2 climate years (STRATEGY.md G1 V6): seeded AR(1) yearly index with droughts and harsh winters, drawn a year ahead for the elders' omen; scales harvests, herds and wild regrowth; `climate.enabled`.
-- `src/simulation/people/health.js`: game v2 health and disease (STRATEGY.md G1 V7): per-dwarf health from hunger, thirst and cold, seasonal outbreaks from crowding, sanitation deficit and hunger, spread among housemates, sick dwarves off work, `disease` deaths (avoidable), immunity, latrines planned from the `health.investment` lever path (each built latrine serves a fixed `capacityPerLatrine`), home spread through at most `outbreak.homeContacts` housemates (with `outbreak.householdBeds`, off at 0, only those of the dwarf's own household of that many beds inside a raised house), hospitals (`health.hospital`, Q3: built as a task once the colony is large enough, beds for the frail first, treated dwarves isolated, sooner well and less likely to die); `health.enabled`.
-- `src/simulation/people/demography.js`: game v2 demography (STRATEGY.md G1 V8): age-stage need shares and work pace, stage-weighted need population, birth prosperity from land food capacity (fields, free farmable land, herds, sustainable hunting) and stores, family-policy shift lever path, and the water capacity behind wells (`waterWorks.honestCapacity`, P1b: cheapest sources first within a labour share of the able adults, off by default), births slowed once fetching food and water takes most of the able hands (`demography.prosperity.labor`, W2, off by default); `demography.enabled`.
-- `src/simulation/people/castes.js`: game v2 castes and experience (STRATEGY.md G1 V9): lifelong castes assigned at coming of age from quotas (`castes.*` lever paths) with inheritance, caste-restricted v2 tasks and job pools (jobs.js), delvers below ground, guards on expeditions, the food levy, experience per line of work (named `experience` factor) with elder mentors; `castes.enabled`.
-- `src/simulation/people/knowledge.js`: game v2 knowledge and techniques (STRATEGY.md G1 V10): practice points from work and research by scholars (`knowledge.research` lever path, scholars leave other work; none under the food levy, once every technique is known, or among dwarves away), techniques unlocked by line cost, capped named factors read by agriculture, canals, preservation, herding, hunting, health and v2 tasks; `knowledge.enabled`.
-- `src/simulation/economy/outposts.js`: game v2 expansion (STRATEGY.md G1 V11): outposts founded by decision when land capacity runs short (`outposts.expansion` lever path), best fertile valley far from settlements, outpost hall built as a task, then `villages.foundVillage`; automatic threshold villages off; `outposts.enabled`.
-- `src/simulation/land/ecology.js`: game v2 forest ecology (STRATEGY.md G1 V12): forest-density layer, logging floor from the `ecology.logging` lever path, seasonal regrowth, cleared land farmable, herd-route habitat factor, and logging camps (the v2 sawmills) placed by the forest that fell the trees around them and move on when it is spent; `ecology.enabled`.
-- `src/simulation/guild/explorers_guild.js`: Explorers' Guild (EVIDENCE.md 6.1, stage 1 the board and its work, stage 2 boons granted by returning surface parties through `guild_effects.js`; `guild.testMinRank` lifts the rank for measurements only): a board of mission offers from the `guild.missions` catalog (surface destinations at walking distance, Underrealm missions on the staffed floor), parties of idle able adults (no guards, providers or elders) sent off the map within the rank's cap on adults away and the home idle reserve, departures only when stores (beer at its thirst relief) and the year's food output are safe, for live offers the recruits at hand can staff, parties home before the busy seasons or, from inside one once the field work is visible, longer trips on a smaller budget (`guild.dispatch.busySeason`), the adopted dispatch (E133): departures from 150 able adults (`dispatch.minAbleAdults`) on half of every rank's cap (`dispatch.awayCapScale`), plus a tick-based later start (`dispatch.startTick`, off), points rated on the party that left and seven ranks on completed returns, recall by the levy or short stores with each recall measured (parties, explorers, adults at home, return ticks), deaths as the avoidable cause `guild`; `guild.enabled` (on since E142, game 3.2.0), own random stream.
-- `src/simulation/guild/guild_effects.js`: Explorers' Guild stage 2 effects (EVIDENCE.md 6.1): a returning raider watch, hunting-route survey or herb gathering grants a timed boon (renewed, never stacked); each lowers one avoidable cause (surface-raid death rate, hunt death risk, disease mortality) as the factor `guild` in the modifier ledger, read by `raids.js`, `hunting.js` and `health.js` (the ruins scouting charges were removed in E142); stage 3 boons on the Underrealm floor a party served (sealed burrows compounding a factor on the floor's deep-raid spawn chance, capped and wearing away; frontier charts lowering its deep-raid casualty chance for a while; `floorFactor`, ledger keys `d<depth>`, read by `underrealm.js`, on since E141); each effect behind `guild.effects.<mission>.enabled` (the three surface boons on since E137, seals and charts since E141), exactly 1 and unrecorded when off, no random draws; read-only boon view for the panel.
-- `src/simulation/economy/work_plan.js`: game v2 work plan (STRATEGY.md G1, E69): with `workPlan.enabled` and castes it replaces the old job assignment: one hunger signal (caste levy), houses first (with `structures.house.upgradeFirstAt`, off at 0, a village with that many houses standing or being built raises one of them, lowest level first, before it builds another), then v2 construction (wells and latrines also under the levy, `workPlan.levyWorks`), mine/logging/brewery work in shifts, brewing and surplus builds only when food and water are safe (or, with the beer reserve on, brewing for the reserve), spare builders work the mines deep enough for rare drops while the ruins or artifacts are unfinished (`workPlan.rareMinerals`, Q2), surplus upgrades in advance order while rare minerals are still needed (`workPlan.upgradeOrder` `advance`: `advanceStructures` first, `climbStructures` raising their highest structure, Q3), the armory's gear and the rare-mineral mining before the upgrades when `workPlan.advanceFirst` is on (X3, off by default), spare hands of every caste take the provider tasks the providers left open (`workPlan.helpProviders`, W2), peacetime guards gather materials.
-- `src/simulation/economy/beer_reserve.js`: beer as the colony's drink reserve (STRATEGY.md P1c, `workPlan.brewing.reserve`): `months` of the water need in beer units brewed outside the lean seasons while water in store allows, reserve beer drunk only without water and comfort beer first; read by work_plan, resources and population, RNG-free.
-- `src/simulation/council/council_levers.js`: game v2 council (STRATEGY.md G1): rule-based values for the v3 lever heads no policy sets, from the observation v3 signals, every steward decision; `ai.steward.levers.enabled`.
-- `src/simulation/economy/water_works.js`: game v2 water works (STRATEGY.md G1): wells planned from water capacity (demography `potentialWaterPerTick`), dug as tasks near the village core (sites within `siteRadius` of a village, then out to `maxSiteRadius` 25 once none is left, E151), each tapping a water node, a waiting well's materials gathered up to its cost (`gatherCost`, read by `work_plan.js`) and paid when a builder takes it (`payAtStart`), both off (E176); `waterWorks.enabled`.
-- `src/simulation/economy/production_ledger.js`: production ledger (STRATEGY.md G0): per-tick books of food, water, beer and meal by source and use, one-year supply average and food/drink sufficiency (supply / need, the need pace averaged over the same year with season and weather), read-only, in `state.production` and the Colony Report.
-- `src/simulation/modifier_ledger.js`: named, bounded multiplier stacks for gather yield, need decay, birth chance and raid chance (STRATEGY.md R3), with the latest breakdown in `state.modifierLedger` for the Colony Report.
-- `src/simulation/council/levers.js`: strategic levers of action space v2 (STRATEGY.md S4b): `lever_<name>` heads map u in [0, 1] to low/default/high settings read at their config paths, or open council-restrained groups.
-- `src/simulation/land/world_profile.js`: per-game world character (STRATEGY.md S3d) drawn from `variety.ranges` with a private PRNG seeded by the map seed; enters the ledger as the `world` factor.
-- `src/simulation/council/steward.js`: Colony Council posture (STRATEGY.md S2): fills the action groups no policy provides, restrained/cautious governor groups from `ai.steward`, RNG-free, `council.posture_changed` decrees.
-- `src/simulation/culture/schism.js`: run-scale social schism arc (pressure/legitimacy, doctrine shifts, ritual windows, decrees, climax lifecycle, and committed structured-event integration).
-- `src/simulation/culture/social_drama.js`: social-drama runtime for friendship/rivalry/mentorship/grudge inference and aggregate social pressure/cohesion metrics.
-- `src/simulation/culture/temple.js`: Temple of Ancestors stages, site selection, bonuses, and prestige.
-- `src/simulation/conflict/warriors.js`: Warrior League helpers for deterministic per-dwarf combat profiles, risk-aware expedition dispatch, seasonal tournament runtime/champion sync, and committed structured-event integration.
-- `src/simulation.js`: thin wrapper for `src/simulation/index.js`.
-- `src/state/`: state creation and terrain generation (`terrain.js`: the valley generator of the old game and the shared helpers; `display.terrain.generator` picks it or the relief generator).
-- `src/state/relief.js`: relief terrain generator (E80): seeded world archetypes, crest ranges in display space, traced rivers, rain shadow, marshes, steppe and rock faces, pure on (size, seed, settings) with its own PRNG; settings in `display.terrain.relief`.
-- `src/state/index.js`: state orchestrator.
-- `src/state.js`: thin wrapper for `src/state/index.js`.
-- `src/render/`: render helpers (grid, header, legend, colors, format, overlays).
-- `src/render/index.js`: render orchestrator.
-- `src/render/key_bar.js`: context key bar inside the bottom edge of the map frame (`display.key_bar`; `buildKeyEdge` draws any list of keys, used by the Seven Kingdoms views): the keys of the open panel or of the map as keycaps, most useful first, fitted to the width, the legend's page number, `PAUSED` badge while paused; the only key row in the game (panels and the dashboard carry none) and the map keeps every cell.
-- `src/render/tip_panel.js`: first-game tip card in the top-left corner of the map (keys in the text drawn as keycaps), shown only with no other panel open.
-- `src/render/panel_frame.js`: shared frame of every in-game overlay panel (legend, Colony Report, inspect, Warrior League, Event Log, save notices, cycle transition) in the start menu's style: solid panel, gold double border with centre ornaments, thin dividers, menu-gold headings, centred keycap hints (lines marked `hint`), spans coloured `menu_selected` on the menu's selection bar (report tabs) and a drop shadow (`startup.menu.shadow_dim`); panel geometry and colour spans are unchanged.
-- `src/render/dwarf_visibility.js`: deterministic bounded story-priority selection shared by surface
-  and Underrealm dwarf rendering.
-- `src/render/story_ribbon.js`: read-only responsive in-map presentation of the active Story Director
-  focus with actor/action/place/consequence fallbacks and overlay collision handling.
-- `src/render/story_focus_overlay.js`: deterministic bounded actor/location emphasis and off-layer
-  direction cues for the active Story Director focus.
-- `src/render/epic_conflicts.js`: read-only active nemesis-front and siege-damage map overlays.
-- `src/render/landmarks.js`: read-only evolving landmark footprints and compact district-state overlays.
-- `src/render/living_map.js`: game v2 living map (STRATEGY.md G1 V14): field-stage glyphs, farm livestock, thinned and cleared forest, v2 legend entries, overlays (legacy echoes, landmark districts) only with key `o`; `display.livingMap.enabled`.
-- `src/render/water_motion.js`: map water motion (`display.map_animations`, an Options choice): rivers shimmer downstream (steps from each stretch's high ends) and lakes ripple, colour only, driven by the wall-clock presentation time the game loop passes to the renderer, never the simulation or a random stream; still without a clock (exports, menu atlas).
-- `src/render/weather_effects.js`: weather on the map (`display.weather_effects`, an Options choice): the simulation's `state.weather.type` drawn as falling particles (rain, storm gusts, rising drought heat, snow) in glyphs no map symbol uses, on terrain cells only (never roads; gameplay glyphs drawn on top), no terrain tint (E98), driven by the presentation clock, frozen while the game is paused (the time controls' `weatherMs`), never the simulation or a random stream; nothing without a clock.
-- `src/render/ruins.js`: ruins of a lost civilization on the surface map (`display.ruins`, an Options choice): castles on rises above water, legion camps, walls across mountain passes, buried towns (crop marks, columns), lone towers, old roads with broken bridges and roadside tombs, shrines, abandoned hamlets, elven ruins, dark pits and a catacomb around the game's ruins entrance, planned on open land, hills and forest only as a pure function of the terrain, its map layers and the settings (cached by them, own integer hash, never `Math.random`), drawn by `grid.js` in the terrain layer in thin CP437 lines and stone greys mixed into the land's colour (`ruin_*` colour keys), under roads and everything drawn later; a feature next to a colony building or road hidden whole; legend entries and the lens's ruin name; never in the state, a save or the simulation.
-- `src/render/day_night.js`: day and night on the map (`display.day_night`, an Options choice, E101): the hour from `state.tick` (`day_ticks`, `night_ticks`, soft smootherstep dusk and dawn over `transition_ticks`), the whole surface map darkened at night (backgrounds and light colours from the active theme's `day_night`) with lantern light pooled around village centres, lit buildings and roads (a light map cached by its sources), land far from light dark grey, roads gold, dwarves and every other figure on the map (wild herds, livestock, merchant, camps, caravans, beasts) dim away from light, fields darkened with the land, buildings in their own colours, the panels' colour darkened with the night towards the theme's `panel_background` (`nightPanelColors`); applied in `renderFrame` after the gameplay glyphs and before the panels, only with a presentation clock and on the surface, daylight when a whole day would pass in under `min_cycle_seconds`; read-only, never `Math.random`.
-- `src/render/map_inset_panel.js`: carved top-right in-map colony dashboard in the start menu's panel style (part of the season, year and Age with the speed, dwarves by age, the vital counters read the way the game judges a colony (food and water output against need over the last year, months of food in store, hungry or thirsty and sick dwarves, avoidable deaths this cycle; from `src/telemetry/vitals.js`, thresholds in `display.telemetry_panel.status_thresholds`), weather and depth, a status built from those counters and raids; rows kept by priority on short terminals; the bottom border shows the tick); its size is fixed by `display.mapInset` because it reserves simulation space.
-- `src/render/guild_panel.js`: Explorers' Guild panel ([g], `display.guild_panel`): a header (returns tally, rank ladder with the bar to the next rank, adults away as a slot gauge against the cap and the home reserve, departures, boons in force), then the parties on the road and the board as a grid of cards (mission icon, title, rank and depth badges, a three-phase trip bar: finished phases solid, the current one solid up to the party and shaded after it, later ones dotted, the phase names below with the finished ones ticked and the current one pointed at, plus the current phase and its ticks left; effect and time left on offers) and the latest returns with points bars; the arrow keys move over the cards (`guildNeighbour`), Enter opens a mission profile: emblem, lore and status, the timeline (a pointer above the party with the phase, ticks done and left), the facts (destination, party, reward with the share of the way to the next rank, effect, outcome), the roster (name, caste, life stage, best line of work) and the route box, scrolled with up/down (`guildDetailMaxScroll`), left/right open the next mission; with the guild off, the sealed gate scene of `guild_gate.js` above the caption; read-only and RNG-free.
-- `src/render/guild_visuals.js`: drawing pieces of the guild panel: coloured row segments, mission cards, the three-phase trip bar (the party always inside its current phase's segment, a recalled party's earlier phases hatched as cut short) and its labels, slot gauges, share bars, section rules and the mission emblems (peaks, forest, tower, ruins, deep); CP437 glyphs and theme colour keys only, pure.
-- `src/render/guild_route_map.js`: route box of a mission profile: a surface mission's shortest walk from its village to the destination traced on the guild's walking-step field (cached by terrain grid) and drawn on a scaled map of the terrain (open land blank, roads, villages, the walked stretch and the party), or an Underrealm mission's shaft down to its floor (the party's depth, the crew and the seals there); read-only and RNG-free.
-- `src/render/lens.js`: the lens ([x], `display.lens`): app-side cursor state (cell, followed dwarf, tint, whether it paused the game), never in the game state or a save; opening at the village centre, moving over allowed cells (the dashboard stepped over), Shift steps, Home, Tab through points of interest (dwarves, buildings, camps, merchant, wild herds, beasts) nearest first, following a dwarf, the 1-6 tint keys and the place of an Event Log entry; read-only on the state, RNG-free.
-- `src/render/lens_text.js`: the lens's shared text pieces: rows, labelled facts, bars, wrapping and priority fitting, the lens translator (English names rather than raw ids), and the describers of a tile, a building (facts, labelled details per type and the reasons behind a problem), a building site, a node, camps, the merchant, wild herds, a dwarf and an Underrealm floor; read-only and RNG-free.
-- `src/render/lens_detail.js`: the lens detail view ([d]): the elements of the cursor's tile (buildings, a building site, a node, camps, the merchant, wild herds, beasts, the dwarves, the tile; below ground the floor and the tile), the element shown kept by identity (`itemKey`, so a followed dwarf stays in view), Tab and Shift+Tab through them, the dwarf shown for Enter, and the full card: head rows, a sentence on what a building is for, the labelled details, the reasons and the other elements of the tile when they fit; read-only and RNG-free.
-- `src/render/lens_panel.js`: the lens panel, bottom-right below the dashboard (bottom-left when the cursor stands under it), in the dashboard's frame: the tile (terrain, season, water steps, fertility, irrigation, forest, pasture, herd route, road, nearest village; the floor below ground), what stands on it (building facts, building sites and their workers, nodes, camps, merchant, herds, beasts, crews and deep raids), the dwarves there (caste, work, hunger and thirst bars at the distress threshold) and why something is off (full house, dry or low source, resting, untended or rotting field, worn canal, raiders, beasts, deep raids, hungry, thirsty, sick, idle, idle under the levy) with the report's status marks; long rows wrapped, rows dropped by priority on short terminals; with the detail view open, a full-height panel (`detail_width`) on the side away from the cursor, left of the dashboard or below it, its title shortened to the element's place in the list when the name does not fit; pure.
-- `src/render/lens_map.js`: what the lens draws on the map: the cursor (reverse video, `cursor_symbol` without colours) and the 1-6 tints (fertility and irrigation, water distance, forest, pasture, danger from beasts, raider camps and the last year's surface raids, a dwarf's way to work and home) as background colours only, glyphs and their colours kept, surface only; pure, never `Math.random`.
-- `src/render/guild_gate.js`: Explorers' Guild gate scene (`display.guild_gate`): a sealed dwarven gate carved into a snowy peak between two farther ranges in CP437 shaded relief (lit and shaded faces, sparser and dimmer with distance), mountains generated for the panel size, a large or compact gate template (nothing when neither fits), colours from the active theme (`guild_*` keys), torches, runes and stars animated on the presentation clock, still without one; pure, cached by size, never `Math.random`.
-- `src/render/warrior_panel.js`: Warrior League analytics modal overlay (champion lineage, top-5 fighters, marks/legacy summary).
-- `src/render/event_text.js`: event texts in the player's language at draw time (`translateEventText`): the English messages kept in the state and saves matched against ordered templates from `locales/<language>/events.json` (numbers, structure ids, resources, tokens and lists translated, proper names kept, unknown messages left English, messages cut at 180 or 220 characters translated up to the cut), plus chapter titles, transition messages and the ribbon's consequences; English returned unchanged, pure, cached, never `Math.random`.
-- `src/render/event_log_panel.js`: Event Log modal overlay with scrollable real-time events,
-  all/drama filters, importance badges, and compact actor/place/saga context.
-- `src/telemetry/`: telemetry section and Colony Report panel builders.
-- `src/telemetry/telemetry.js`: telemetry section builders and formatting helpers.
-- `src/telemetry/refinement.js`: opt-in read-only headless economy/social/saga/movement/legacy counters and bounded travel histograms, isolated from saves, gameplay RNG, and PPO.
-- `src/telemetry/story_director.js`: read-only Story Director telemetry rows plus deterministic headless counter tracking and report summaries.
-- `src/telemetry/colony_report.js`: read-only plain-language colony report (GOOD/WATCH/BAD rows with explanations, food and water judged against need and months in store, attention list, config-driven thresholds in `display.telemetry_panel.status_thresholds`, yearly trends, trend-history samples of the vital signs).
-- `src/telemetry/calendar.js`: the colony's calendar in the player's words, shared by the Colony Report header, the map inset and the save cards: part of the season ("Late winter"), the Age (one per cycle, "First Age"), the next prestige rank.
-- `src/telemetry/vitals.js`: the colony's vital signs shared by the map inset, the Colony Report and its trend history: food and water output against need (null until a full ledger year), months in store, yearly balance, hungry or thirsty and sick dwarves, avoidable deaths this cycle.
-- `src/telemetry/report_diagnosis.js`: Colony Report diagnosis: forces pulling the colony down and holding it up, each with its evidence, and a one-year prognosis from the production balance, the stores and the elders' omen (never the hidden next-year climate).
-- `src/telemetry/report_dashboard.js`: draws the Overview page: status tiles with a big number, a trend sparkline and a detail line, then the diagnosis (what pulls the colony down, what holds it up, next year) in two columns on wide panels, fitted to the panel; owns the status marks (▲ good, ▼ watch, ! bad, · info: different shapes, so they read without colour) and their colour keys, shared by the report, the map inset and the legend's MARKS section; `display.colorblind` (an Options choice) swaps the status colours for a colour-blind palette.
-- `src/telemetry/telemetry_panel.js`: in-game Colony Report overlay ([h]): a tab bar over the Overview, Economy, People, Frontier & Defense and Technical pages, a header with the date and prestige rank in the player's words (the Technical page opens with the colony clock: tick, closed cycles, prestige points), the text pages laid out as bordered cards like the Overview tiles, long pages scrolled with up/down and a scrollbar (`state.ui.telemetryPanel.scroll`, UI state only), render-only trend history.
-- `src/render.js`: thin wrapper for `src/render/index.js`.
-- `src/runtime.js`: terminal sizing and layout.
-- `src/runtime/time_controls.js`: ephemeral interactive speed, pause, single-step, and
-  Story Director critical/legendary presentation-protection controller, plus the weather's running clock
-  (`weatherMs` in the snapshot: the wall clock until the first pause, stopped while the game is paused).
-- `src/runtime/panel_state.js`: UI state of the in-game panels in `state.ui` (Colony Report, Event Log, dwarf
-  inspect, Warrior League, Explorers' Guild, legend, save notice): opening one closes the others, the arrows page,
-  scroll or select inside the open one; used by `app.js` and the Seven Kingdoms hold panels; UI only, RNG-free.
-- `src/runtime/onboarding.js`: first-game tour (`startup.tips`): seven tips introducing the keys, moved on by the suggested key, Tab or `seconds_per_tip` of visible time; app state only, never saved; when it ends the "Tips for new players" option turns itself off.
-- `src/chronicle_export.js`: deterministic safe-path Markdown/JSON Chronicle serialization and export.
-- `src/terminal.js`: terminal helpers; interactive runs draw on the alternate screen, left on every exit so the player's console comes back untouched.
-- `src/dwarf_identity.js`: shared deterministic dwarf identity resolver and named-event formatter with
-  bounded caches, historical snapshot lookup, collision disambiguation, and explicit fallbacks.
-- `src/place_identity.js`: bounded authoritative registry for deterministic place names, compact
-  labels, coordinates, and event/UI location lookup.
-- `src/ai/`: AI modules (policy and observation).
-- `src/ai/observation_layout.js`: shared legacy/factored observation layout plans used by the training server and in-game policy inference.
-- `src/ai/observation_v2.js`: game v2 observation features (STRATEGY.md G1, observation v3), all in [0, 1], joined to the strategic features so the training server and in-game inference compute them with the same code.
-- `src/ai/outcome_reward.js`: compact outcome-tied training reward (population, avoidable deaths (`AVOIDABLE_CAUSES`, the single list the probes read; guild missions included), distress, reserves, progress, drawdown below the cycle population peak, extinction) used by `ai_server.js` and the evaluators.
-- `src/ai_policy.js`: thin wrapper for `src/ai/policy.js`.
-- `src/clans.js`: clan helpers and weighted clan distribution.
-- `src/dwarf_lore.js`: deterministic lore seed and generation for identity, inspect, and narrative consumers.
-- `src/utils.js`: shared helpers.
-- `ai_server.js`: JS inference bridge for training.
-- `scripts/tools/config_trace.js`: preload (`NODE_OPTIONS=-r`) that records which config paths a run reads, for the config audit.
-- `scripts/tools/audit_config.js`: config audit (trace-based never-read keys, section classes) the `CORE_KEYS` tuning surface and the screened `FROZEN_KEYS`.
-- `scripts/tools/export_map.js`: CLI map export pipeline (PNG + SVG): the map alone (no frame, key bar, dashboard, ribbon or panels), by day and by night (`--time`, default both: the night version is the same state at the middle of the night, cell backgrounds kept), optionally after `--ticks` of seeded play by the council (structures, fields and roads kept; dwarves, herds, raids and the merchant left out) stopping at the next settled spring or summer unless `--season` is given (the season's end by default, its transition finished), the PNG and SVG at an exact `--resolution` (pixels) or `--paper` size and `--dpi`, about `--rows` (90) map rows at any size (or rows of `--fontPx` pixels, or an explicit `--scale`), behind `npm run map:export` and the presets `map:screen`, `map:4k`, `map:poster:a3`, `map:poster:a2` and `map:poster:seasons` (12,000 played ticks, output in the git-ignored `maps/`).
-- `scripts/ai/build_snapshot_bank.js`: mid-game snapshot bank for training starts (STRATEGY.md S4d): plays games through `ai_server.js` (council or a policy; `--plan gate`, the default of `ai.training.recipe.snapshotBank.plan` since E83, plays the gate horizon's games at full difficulty with the endgame on, `--plan training` randomized training resets; with `--scenarios` game g plays scenario g mod n, recorded in the manifest) and saves gzip states at fixed ticks.
-- `scripts/ai/ai_registry.js`: candidate registry (STRATEGY.md step A): official gated verdicts from `scripts/ai/scorecard.js` and `experiments/replicates.js` and live-guardrail stops from `scripts/ai/train_recipe.js` appended to `models/registry.jsonl`; `--backfill` records past replicate scorecards.
-- `scripts/ai/ai_train.js`: autonomous training loop (STRATEGY.md step A3, `npm run ai:train -- --hours <h>`): alternating fresh and continuation cycles from `ai.training.loop`, the hour budget sized into a cycle plan from `ai.training.loop.estimate` (cached snapshot banks known in advance, measured pace once a cycle ran; `--dry-run` shows the plan), staged gate against the champion, automatic promotion with the champion archived, patience stop, a short console report (health lines and coloured verdicts) with the full output in `<session>/train.log`, resumable state in `<session>/loop.json` and `debug/ai_train_latest.json`.
-- `scripts/ai/hardware.js`: hardware auto-sensing (STRATEGY.md A8): chip, performance/efficiency cores and memory (macOS `sysctl hw.perflevel0/1`), and the training and evaluation worker counts of `"workers": "auto"` from `ai.training.recipe.autoWorkers` (speed only, never results); the Node.js pin (E89): `checkNodeVersion` against `package.json` `engines.node`, `nodeMajor` for cache keys, `childEnv` so the Python trainer starts this same Node; used by `train_recipe.js`, `scorecard.js` and `ai_train.js`.
-- `scripts/ai/ai_train_report.js`: console report helpers of the loop: cycle estimates and budget plan, training health of the trainer's latest log window against `ai.training.loop.report.watch`, health line and green/orange verdict lines (colour only on a terminal, never with `NO_COLOR`).
-- `scripts/ai/ai_champion.js`: champion archive (`models/history/`, git-ignored) filled before every promotion and `npm run ai:rollback`.
-- `scripts/ai/ai_status.js`: read-only plain-language training status (`npm run ai:status`): champion and its latest numbers, last preflight, last loop, every candidate with its verdict and reasons, progress since the last promotion.
-- `scripts/ai/ai_preflight.js`: preflight before training (STRATEGY.md step A, `npm run ai:preflight`): config, champion, registry, trainer tests (parity, zero-update ratio, guardrails) and a two-run determinism check; report in `debug/ai_preflight_latest.json`.
-- `scripts/ai/train_recipe.js`: single training entry point (STRATEGY.md T1, `npm run ai:train:recipe`): runs `ai.training.recipe` into a self-contained run folder (frozen phase configs, effective recipe, logs, policy; with `scenarioFocus` the phase configs carry scenario weights shifted toward the `--from` policy's weak scenarios), builds or reuses the cached snapshot bank (`--bank-only` stops after it; a `--bank` given by hand must carry the run's bank key), never writes `models/`.
 - `scripts/test/test_recipe_contracts.js`: recipe validation, recipe-only train arguments, phase configs, policy-owned cadence, v1-policy refusal, the `ai.training` key surface, full-vector train/play observation parity, the shared avoidable-death definition, seeded snapshot futures and scorecard contracts (included in `npm test`).
-- `scripts/profiles/release_v2.js`: game v2 release (STRATEGY.md G1/G4): writes the `scripts/profiles/v2_profile.js` values into config.json in place (only those value spans change; `--check` dry run).
-- `scripts/profiles/v2_profile.js`: game v2 release profile (STRATEGY.md G1): the config sets that turned v2 on (systems, biology, living map, levers v3, observation v3 feature list, 94 features since E71); written into `config.json` by `scripts/profiles/release_v2.js` on 2026-11-29 and kept as the record of the release (applying it to the released config changes nothing).
-- `scripts/profiles/old_game_profile.js`: the pre-v2 (stock-driven) game: the values the release replaced, restored over `config.json` by `oldGameConfig()`; used for the c08 reference's own game, the G1-M base rows and the contracts of old-game engine paths.
 - `scripts/test/test_policy_fixture.js`: deterministic small v2 policy (trainer file schema, seeded weights) used by contracts and validators instead of a promoted policy.
-- `scripts/ai/scorecard.js`: single evaluator and promotion gate (STRATEGY.md T3, `npm run ai:scorecard`, `npm run ai:promote`): plays a policy at its own cadence and the council on the `ai.evaluation` horizons (20,000-tick mix of the standard game and the hard scenario tier as the gate horizon, 8,000-tick eval plan as the guard horizon; fixed games re-seeded from the champion, per-scenario and per-tier breakdown, council floor and baseline path) through `experiments/challenge_probe.js`, caches results by simulation sources, config, horizon and player content in `.cache/scorecard/`, and promotes to `models/policy_best.*` only when the gate passes.
-- `scripts/bench/headless_benchmark.js`: deterministic headless benchmark CLI for long-run tuning and validation.
-- `scripts/bench/sim_fingerprint.js`: full-state canonical fingerprint of seeded no-AI games at fixed checkpoints (`--save` before, `--compare` after; `--ignore <keys>` leaves a write-only measurement block out of the hash) for bit-identical refactors and optimizations (`npm run sim:fingerprint`).
-- `scripts/bench/ensure_benchmark_baseline.js`: baseline cache guard that auto-refreshes cached baseline reports when benchmark profile metadata mismatches.
-- `scripts/bench/compare_benchmark_reports.js`: report-to-report benchmark diff CLI for cached baseline/candidate economy, Underrealm, legacy, and epic-conflict comparisons.
-- `scripts/tools/clean_debug.js`: debug artifact housekeeping utility (transient cleanup + run retention).
-- `scripts/tools/audit_narrative_producers.js`: deterministic source audit that reports direct legacy-only `pushEvent` producers outside approved structured boundaries.
 - `scripts/test/test_narrative_contracts.js`: deterministic structured-event, identity, legacy, retention, serialization, renderer, and isolation contract suite (included in `npm test`).
 - `scripts/test/test_time_controls.js`: deterministic E4.3 speed, pause, single-step, auto-protection,
   supported-width rendering, manual precedence, inset vitals, key bar, first-game tour and tip panel, the
@@ -407,31 +429,88 @@ This file defines how to implement new features in a consistent, stable way.
   reset, export-hash, density-bound, and AI-observation isolation suite (included in `npm test`).
 - `scripts/test/test_world_legacy_contracts.js`: deterministic E6 schema, migration, retention, remapping,
   rendering, multi-cycle, and AI-observation isolation suite (included in `npm test`).
-- `scripts/validate/validate_world_legacy.js`: deterministic two-/five-/ten-cycle E6 state-growth, balance-signal, and stop-rule validator.
-- `scripts/validate/validate_road_routing.js`: fixed P3.3 per-seed/aggregate economy, travel, gathering, invalid-value and optional timing gate (`node scripts/validate/validate_road_routing.js`).
 - `scripts/test/test_epic_conflict_contracts.js`: deterministic E7 identity, promotion, siege lifecycle,
   rivalry, legacy, rendering, retention, serialization, and AI-observation isolation suite (included in `npm test`).
-- `scripts/validate/validate_epic_conflicts.js`: deterministic full-siege, collapse-guard, and repeated-siege E7 validator.
 - `scripts/test/test_landmark_contracts.js`: deterministic E8 schema, placement, progression, collision, rendering/export, condition, serialization, and AI-observation isolation suite (included in `npm test`).
-- `scripts/validate/validate_landmarks.js`: deterministic multi-seed/size E8 organic-construction, population, and bounded-state validator.
 - `scripts/test/test_saga_refinement_contracts.js`: bounded cause diagnostics, actor-family guards, political identity/outcome, dormant grace, terminal retention, serialization, RNG and observation contracts (included in `npm test`).
 - `scripts/test/test_legacy_effect_contracts.js`: inherited-effect evidence, consumer, decay, caps, migration, serialization, RNG and PPO isolation contracts (included in `npm test`).
 - `scripts/test/test_road_routing_contracts.js`: deterministic road dominance, actual-mover, RNG, work-family, cache, reload and PPO contracts (included in `npm test`).
 - `scripts/test/test_social_memory_contracts.js`: focused long-arc support/burden, mood, shock, decay, disabled-mode, and save contracts for M1.
 - `scripts/test/test_core_simulation_contracts.js`: deterministic economy, consumption, population, structure, movement, raid, save, and read-only measurement contracts (included in `npm test`).
 - `scripts/test/test_governor_contracts.js`: game governor action-envelope contracts (external camps, contracts, ruins, Underrealm, warriors, social) and warrior/social observation parity across JS, JSON and compact transports (included in `npm test`).
-- `benchmark_cache/headless_benchmark_baseline.json`: versioned cached headless benchmark baseline used for report diffs.
-- `debug/ai_preflight_latest.json` (written by `scripts/ai/ai_preflight.js`): latest preflight report.
-- `debug/ai_train_latest.json` (written by `scripts/ai/ai_train.js`): state of the latest training loop.
-- `debug/kingdoms_bench_latest.json` (written by `scripts/kingdoms/kingdoms_bench.js`): latest Seven Kingdoms performance report.
-- `debug/kingdoms_eval_latest.json` (written by `scripts/kingdoms/kingdoms_eval.js`): latest World map evaluation.
-- `debug/headless_benchmark_candidate.json`, `debug/headless_benchmark_diff.json`: latest canonical `4 x 8000` candidate and its cached-baseline comparison.
-- `chronicles/`: git-ignored deterministic Markdown/JSON Chronicle exports created on demand.
-- `python/bootstrap.py`: venv bootstrap with pinned torch and numpy versions (runs reproduce bit for bit only with the same versions).
-- `python/trainer_v2.py`: lean deterministic PPO trainer for action space v2 (STRATEGY.md T2); runs one phase of a `scripts/ai/train_recipe.js` run folder (`--run`, `--phase`, `--rep`).
-- `python/v2/`: trainer modules: `env.py` (ai_server compact protocol, action ids, pure per-episode settings), `model.py` (actor-critic, running statistics, PopArt rescaling, policy JSON), `ppo.py` (GAE, PPO update), `rollout.py` (versioned-weight workers, lever noise hold, stored log-prob read-back check), `guardrails.py` (live stop rules with thresholds from `ai.training.recipe.guardrails`, STRATEGY.md step A).
-- `python/test_trainer_v2.py`: JS/Python inference parity, policy round trip and pure episode settings (run by `scripts/test/test_recipe_contracts.js`).
-- `python/agent.py`: example Python agent for the `ai_server.js` JSON transport.
+
+### `scripts/validate/`: milestone validators
+
+- `scripts/validate/validate_kingdoms_world.js`: milestone-only World map validation: seeds × scenarios played to 8,000
+  ticks with the books audited at every barrier and a save round trip (`npm run kingdoms:validate`, report in
+  `debug/kingdoms_world_validation_latest.json` or `--out`); `--executor workers` with `--parity-every K`
+  plays a serial twin and compares the world digests every K ticks; each row carries the deliveries by pair and
+  their concentration and, with diplomacy, pacts, alliances, aid, contests and reserve refusals (`--seeds dev20`:
+  the 20 development seeds).
+- `scripts/validate/validate_save_continuity.js`: milestone-only short/long deterministic uninterrupted-versus-resumed validation.
+- `scripts/validate/validate_scenarios.js`: milestone-only two-seed catalog validation, long pressure runs, checkpoint restoration and policy compatibility (promoted policy, or the test fixture while none is promoted).
+- `scripts/validate/validate_world_legacy.js`: deterministic two-/five-/ten-cycle E6 state-growth, balance-signal, and stop-rule validator.
+- `scripts/validate/validate_road_routing.js`: fixed P3.3 per-seed/aggregate economy, travel, gathering, invalid-value and optional timing gate (`node scripts/validate/validate_road_routing.js`).
+- `scripts/validate/validate_epic_conflicts.js`: deterministic full-siege, collapse-guard, and repeated-siege E7 validator.
+- `scripts/validate/validate_landmarks.js`: deterministic multi-seed/size E8 organic-construction, population, and bounded-state validator.
+
+### `scripts/ai/`: training, evaluation and the champion
+
+- `scripts/ai/build_snapshot_bank.js`: mid-game snapshot bank for training starts (STRATEGY.md S4d): plays games through `ai_server.js` (council or a policy; `--plan gate`, the default of `ai.training.recipe.snapshotBank.plan` since E83, plays the gate horizon's games at full difficulty with the endgame on, `--plan training` randomized training resets; with `--scenarios` game g plays scenario g mod n, recorded in the manifest) and saves gzip states at fixed ticks.
+- `scripts/ai/ai_registry.js`: candidate registry (STRATEGY.md step A): official gated verdicts from `scripts/ai/scorecard.js` and `experiments/replicates.js` and live-guardrail stops from `scripts/ai/train_recipe.js` appended to `models/registry.jsonl`; `--backfill` records past replicate scorecards.
+- `scripts/ai/ai_train.js`: autonomous training loop (STRATEGY.md step A3, `npm run ai:train -- --hours <h>`): alternating fresh and continuation cycles from `ai.training.loop`, the hour budget sized into a cycle plan from `ai.training.loop.estimate` (cached snapshot banks known in advance, measured pace once a cycle ran; `--dry-run` shows the plan), staged gate against the champion, automatic promotion with the champion archived, patience stop, a short console report (health lines and coloured verdicts) with the full output in `<session>/train.log`, resumable state in `<session>/loop.json` and `debug/ai_train_latest.json`.
+- `scripts/ai/hardware.js`: hardware auto-sensing (STRATEGY.md A8): chip, performance/efficiency cores and memory (macOS `sysctl hw.perflevel0/1`), and the training and evaluation worker counts of `"workers": "auto"` from `ai.training.recipe.autoWorkers` (speed only, never results); the Node.js pin (E89): `checkNodeVersion` against `package.json` `engines.node`, `nodeMajor` for cache keys, `childEnv` so the Python trainer starts this same Node; used by `train_recipe.js`, `scorecard.js` and `ai_train.js`.
+- `scripts/ai/ai_train_report.js`: console report helpers of the loop: cycle estimates and budget plan, training health of the trainer's latest log window against `ai.training.loop.report.watch`, health line and green/orange verdict lines (colour only on a terminal, never with `NO_COLOR`).
+- `scripts/ai/ai_champion.js`: champion archive (`models/history/`, git-ignored) filled before every promotion and `npm run ai:rollback`.
+- `scripts/ai/ai_status.js`: read-only plain-language training status (`npm run ai:status`): champion and its latest numbers, last preflight, last loop, every candidate with its verdict and reasons, progress since the last promotion.
+- `scripts/ai/ai_preflight.js`: preflight before training (STRATEGY.md step A, `npm run ai:preflight`): config, champion, registry, trainer tests (parity, zero-update ratio, guardrails) and a two-run determinism check; report in `debug/ai_preflight_latest.json`.
+- `scripts/ai/train_recipe.js`: single training entry point (STRATEGY.md T1, `npm run ai:train:recipe`): runs `ai.training.recipe` into a self-contained run folder (frozen phase configs, effective recipe, logs, policy; with `scenarioFocus` the phase configs carry scenario weights shifted toward the `--from` policy's weak scenarios), builds or reuses the cached snapshot bank (`--bank-only` stops after it; a `--bank` given by hand must carry the run's bank key), never writes `models/`.
+- `scripts/ai/scorecard.js`: single evaluator and promotion gate (STRATEGY.md T3, `npm run ai:scorecard`, `npm run ai:promote`): plays a policy at its own cadence and the council on the `ai.evaluation` horizons (20,000-tick mix of the standard game and the hard scenario tier as the gate horizon, 8,000-tick eval plan as the guard horizon; fixed games re-seeded from the champion, per-scenario and per-tier breakdown, council floor and baseline path) through `experiments/challenge_probe.js`, caches results by simulation sources, config, horizon and player content in `.cache/scorecard/`, and promotes to `models/policy_best.*` only when the gate passes.
+
+### `scripts/kingdoms/`: Seven Kingdoms runs, benchmarks and evaluation
+
+- `scripts/kingdoms/kingdoms_headless.js`: seeded World map runs (given or auto-placed sites, scenario, save and
+  resume, per-barrier audit, `--executor workers`) with a JSON summary and world digest, through the same world
+  coordinator.
+- `scripts/kingdoms/kingdoms_bench.js`: Seven Kingdoms performance profiles (`npm run kingdoms:bench`): foundation (2, 4
+  and 7 holds), standard (about 1,050 dwarves) and late (tick 8,000) worlds on the serial oracle and 1, 2, 4
+  and 7 workers in rotating repetitions (world and colony ticks per second, block percentiles, barrier idle
+  share, colony imbalance, GC, peak RSS, save capture pause, save time and size, digest parity, sustained speed
+  levels) and the terminal loop at 1x (`--tui`: ticks per second, frame intervals, key-to-frame latency,
+  autosaves, the wait on leaving);
+  snapshots cached in `.cache/kingdoms_bench/`, report in `debug/kingdoms_bench_latest.json`.
+- `scripts/kingdoms/kingdoms_eval.js`: World map evaluation and gate (`npm run kingdoms:eval`): the current game against a
+  candidate (another full config, `--candidate-config <file>`, and/or the candidate's holds run by the Classic
+  champion, `--domestic policy`, E178) on paired worlds (sites in order and mirrored), gate metric v3,
+  extinctions, famines and avoidable deaths per 100 dwarf-years, seeded bootstrap intervals, no minimum gain
+  (E179); `--split reduced` (12 worlds at 8,000 ticks) or `gate` (48 fixed and 48 fresh at 20,000, about 43
+  hours; `--ticks` and `--worlds` for a shorter confirmation); each world cached in `.cache/kingdoms_eval/` as it
+  ends, report in `debug/kingdoms_eval_latest.json`.
+
+### `scripts/bench/`: benchmarks and the simulation fingerprint
+
+- `scripts/bench/headless_benchmark.js`: deterministic headless benchmark CLI for long-run tuning and validation.
+- `scripts/bench/sim_fingerprint.js`: full-state canonical fingerprint of seeded no-AI games at fixed checkpoints (`--save` before, `--compare` after; `--ignore <keys>` leaves a write-only measurement block out of the hash) for bit-identical refactors and optimizations (`npm run sim:fingerprint`).
+- `scripts/bench/ensure_benchmark_baseline.js`: baseline cache guard that auto-refreshes cached baseline reports when benchmark profile metadata mismatches.
+- `scripts/bench/compare_benchmark_reports.js`: report-to-report benchmark diff CLI for cached baseline/candidate economy, Underrealm, legacy, and epic-conflict comparisons.
+
+### `scripts/tools/`: audits, map export and housekeeping
+
+- `scripts/tools/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
+- `scripts/tools/config_trace.js`: preload (`NODE_OPTIONS=-r`) that records which config paths a run reads, for the config audit.
+- `scripts/tools/audit_config.js`: config audit (trace-based never-read keys, section classes) the `CORE_KEYS` tuning surface and the screened `FROZEN_KEYS`.
+- `scripts/tools/export_map.js`: CLI map export pipeline (PNG + SVG): the map alone (no frame, key bar, dashboard, ribbon or panels), by day and by night (`--time`, default both: the night version is the same state at the middle of the night, cell backgrounds kept), optionally after `--ticks` of seeded play by the council (structures, fields and roads kept; dwarves, herds, raids and the merchant left out) stopping at the next settled spring or summer unless `--season` is given (the season's end by default, its transition finished), the PNG and SVG at an exact `--resolution` (pixels) or `--paper` size and `--dpi`, about `--rows` (90) map rows at any size (or rows of `--fontPx` pixels, or an explicit `--scale`), behind `npm run map:export` and the presets `map:screen`, `map:4k`, `map:poster:a3`, `map:poster:a2` and `map:poster:seasons` (12,000 played ticks, output in the git-ignored `maps/`).
+- `scripts/tools/clean_debug.js`: debug artifact housekeeping utility (transient cleanup + run retention).
+- `scripts/tools/audit_narrative_producers.js`: deterministic source audit that reports direct legacy-only `pushEvent` producers outside approved structured boundaries.
+
+### `scripts/profiles/`: the game v2 release profile and the old game
+
+- `scripts/profiles/release_v2.js`: game v2 release (STRATEGY.md G1/G4): writes the `scripts/profiles/v2_profile.js` values into config.json in place (only those value spans change; `--check` dry run).
+- `scripts/profiles/v2_profile.js`: game v2 release profile (STRATEGY.md G1): the config sets that turned v2 on (systems, biology, living map, levers v3, observation v3 feature list, 94 features since E71); written into `config.json` by `scripts/profiles/release_v2.js` on 2026-11-29 and kept as the record of the release (applying it to the released config changes nothing).
+- `scripts/profiles/old_game_profile.js`: the pre-v2 (stock-driven) game: the values the release replaced, restored over `config.json` by `oldGameConfig()`; used for the c08 reference's own game, the G1-M base rows and the contracts of old-game engine paths.
+
+### `experiments/`: measurement tools
+
 - `experiments/`: measurement tools used by the `DEVELOPMENT.md` protocol.
   - `challenge_probe.js`: in-process scorecard for synthetic players and trained policies (`policy:<file>`, game JS inference): stock flows, reserve autonomy, labor mix, deaths, outcome-reward score, progress; eval plan, the `npm start` game or a mixed list of both (`--plan mixed --scenarios`), with `--set` A/B overrides; optional per-decision signal rows (`recordSignals`) for the reward screen; `runEpisode` is exported with optional read-only hooks (`action`, `after`, `stop`) for other probes and starts from a saved snapshot when the task names one (`task.snapshot`, snapshot_probe).
   - `snapshot_probe.js`: snapshot A/B for point changes (STRATEGY.md Q3): `build` saves mid-game states of the scorecard's games at fixed ticks (gzip v8, manifest with the advance at each tick), `run` plays a variant from those states with `--set`/`--sets-file` up to the first Age end and records milestones (rooms, artifacts, depth), readiness-gate time shares, deaths and the workforce (mean population, idle (guild explorers away counted at work) and hungry-or-thirsty shares, avoidable rate per 100 dwarf-years, W), `compare` gives paired effects overall and per tier.
@@ -444,6 +523,31 @@ This file defines how to implement new features in a consistent, stable way.
   - `sensitivity_screen.js`: resumable one-at-a-time +/-25% screen of `CORE_KEYS` (`--keys all` adds `FROZEN_KEYS`) with paired effects on population, avoidable deaths and progress.
   - `runs/`: git-ignored session outputs.
 
+### `python/`: the PPO trainer
+
+- `python/bootstrap.py`: venv bootstrap with pinned torch and numpy versions (runs reproduce bit for bit only with the same versions).
+- `python/trainer_v2.py`: lean deterministic PPO trainer for action space v2 (STRATEGY.md T2); runs one phase of a `scripts/ai/train_recipe.js` run folder (`--run`, `--phase`, `--rep`).
+- `python/v2/`: trainer modules: `env.py` (ai_server compact protocol, action ids, pure per-episode settings), `model.py` (actor-critic, running statistics, PopArt rescaling, policy JSON), `ppo.py` (GAE, PPO update), `rollout.py` (versioned-weight workers, lever noise hold, stored log-prob read-back check), `guardrails.py` (live stop rules with thresholds from `ai.training.recipe.guardrails`, STRATEGY.md step A).
+- `python/test_trainer_v2.py`: JS/Python inference parity, policy round trip and pure episode settings (run by `scripts/test/test_recipe_contracts.js`).
+- `python/agent.py`: example Python agent for the `ai_server.js` JSON transport.
+
+### Data and output folders
+
+- `debug/scenario_validation_latest.json` (written by `scripts/validate/validate_scenarios.js`): latest scenario-catalog validation.
+- `saves/`: git-ignored per-colony checkpoints, previous valid backups, the menu `preferences.json` and the
+  Seven Kingdoms world saves in `saves/kingdoms/`.
+- `models/`: the promoted policy (`policy_best.json`, `.state.pt`, `.meta.json`), written only by `npm run ai:promote` or `npm run ai:train`; since 2026-12-05 `early_credit/control` (E157), which replaced `train/c01_continue` (E153), which replaced `fixed_train/c02_focus` (E84), which had replaced the first v2 champion `g4_v2/hcont_r2` (baseline path, E78; the old-game champion c08 is archived in `history/` and stays as the fixed reference), `history/` (git-ignored archive of previous champions for `npm run ai:rollback`), `reference/` (tracked fixed reference models for direct comparison across game versions: `c08_old_game/`, the champion of the stock-driven game, with `reference.json`) and `registry.jsonl`, the append-only candidate registry (one JSON line per verdict, tracked in git).
+- `.cache/kingdoms_eval/`: git-ignored World map evaluation results per engine, config and world.
+- `.cache/kingdoms_bench/`: git-ignored Seven Kingdoms benchmark snapshots (standard and late seven-hold worlds) keyed by simulation sources, config and Node major (built by `scripts/kingdoms/kingdoms_bench.js`).
+- `.cache/snapshot_bank/`: git-ignored snapshot banks keyed by game config, game code (`src/`, `ai_server.js`, bank builder), bank plan and shape and start policy (built by `scripts/ai/train_recipe.js`).
+- `.cache/scorecard/`: git-ignored scorecard results per (simulation sources, config, horizon, player content), written by `scripts/ai/scorecard.js`.
+- `benchmark_cache/headless_benchmark_baseline.json`: versioned cached headless benchmark baseline used for report diffs.
+- `debug/ai_preflight_latest.json` (written by `scripts/ai/ai_preflight.js`): latest preflight report.
+- `debug/ai_train_latest.json` (written by `scripts/ai/ai_train.js`): state of the latest training loop.
+- `debug/kingdoms_bench_latest.json` (written by `scripts/kingdoms/kingdoms_bench.js`): latest Seven Kingdoms performance report.
+- `debug/kingdoms_eval_latest.json` (written by `scripts/kingdoms/kingdoms_eval.js`): latest World map evaluation.
+- `debug/headless_benchmark_candidate.json`, `debug/headless_benchmark_diff.json`: latest canonical `4 x 8000` candidate and its cached-baseline comparison.
+- `chronicles/`: git-ignored deterministic Markdown/JSON Chronicle exports created on demand.
 ## Config-first changes
 
 - Add new parameters to `config.json` with sensible defaults.
@@ -461,7 +565,7 @@ This file defines how to implement new features in a consistent, stable way.
 - Saves belong to a game version (`package.json` `version`), never to a code build: refactors, tuning and UI
   work keep every save of the same version loadable.
 - A release that changes the saved session graph (new or renamed state, dwarf or session fields) raises the
-  version, adds a migration to `MIGRATIONS` in `src/game_version.js` that lifts older sessions, and pins the
+  version, adds a migration to `MIGRATIONS` in `src/session/game_version.js` that lifts older sessions, and pins the
   new `SESSION_SHAPE` digest; the save contract fails until all three are done.
 - Loaded colonies (same version or upgraded) keep their saved config values and gain only new keys from the default
   `config.json`, so new display keys such as colours reach existing saves without a version bump; their palettes and

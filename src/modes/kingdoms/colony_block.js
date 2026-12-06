@@ -7,7 +7,7 @@
 
 const crypto = require('node:crypto');
 const v8 = require('node:v8');
-const { validateGameSession } = require('../../game_session');
+const { validateGameSession } = require('../../session/game_session');
 
 const SHARED_POLICY = 'nodedwarves-kingdoms-shared-policy';
 

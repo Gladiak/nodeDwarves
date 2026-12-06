@@ -13,7 +13,7 @@ const {
   getLegacySagaHooks,
   countLegacyRecords,
 } = require('../../src/simulation/narrative/world_legacy');
-const { buildTransitionPanel } = require('../../src/render/transition');
+const { buildTransitionPanel } = require('../../src/render/map/transition');
 const { buildObservation } = require('../../src/ai/observation');
 
 const runtime = { gridWidth: 80, gridHeight: 32, playableArea: 2560 };

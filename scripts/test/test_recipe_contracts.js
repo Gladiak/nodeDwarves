@@ -16,7 +16,7 @@ const { spawnSync } = require('child_process');
 const { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
   gateScenarios, writeGateBankConfig } = require('../ai/train_recipe');
 const { loadPolicy, getPolicyStepTicks } = require('../../src/ai_policy');
-const { createGameSession, advanceGameSession } = require('../../src/game_session');
+const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { buildRuntime } = require('../../src/runtime');
 const { horizonOptions, scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
   notWorseTest, councilFloorDecision, baselineDecision,

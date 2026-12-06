@@ -57,7 +57,7 @@ const round = (value, digits = 1) => (Number.isFinite(value) ? Math.round(value 
 // The cache key of the snapshot bank: everything that decides a world's state, nothing presentational.
 function snapshotKey(config) {
   const hash = crypto.createHash('sha256').update(JSON.stringify(config)).update(`node${nodeMajor()}`);
-  const files = ['src/game_session.js', 'src/session_random.js'];
+  const files = ['src/session/game_session.js', 'src/session/session_random.js'];
   const visit = (directory) => {
     for (const entry of fs.readdirSync(path.join(ROOT, directory), { withFileTypes: true })) {
       const relative = path.join(directory, entry.name);

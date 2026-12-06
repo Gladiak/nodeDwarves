@@ -11,7 +11,7 @@ const { buildRuntime } = require("../../src/runtime");
 const { renderFrame } = require("../../src/render");
 const { updateSeason } = require("../../src/simulation/season");
 const { stepState } = require("../../src/simulation");
-const { normalizeDayNight } = require("../../src/render/day_night");
+const { normalizeDayNight } = require("../../src/render/map/day_night");
 
 // Paper sizes in millimetres (portrait), for --paper.
 const PAPER_MM = {

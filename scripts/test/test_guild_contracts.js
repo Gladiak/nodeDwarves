@@ -21,8 +21,8 @@
 const assert = require('assert/strict');
 const { isDeepStrictEqual } = require('util');
 const baseConfig = require('../../config.json');
-const { createGameSession, advanceGameSession } = require('../../src/game_session');
-const { encodeSave, decodeSave } = require('../../src/persistence');
+const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
+const { encodeSave, decodeSave } = require('../../src/session/persistence');
 const { buildRuntime } = require('../../src/runtime');
 const {
   getGuildSettings, countWorkforce, summarizeGuild, getStoreMonths, departureWindow, testing,
@@ -31,11 +31,11 @@ const { updateRaidTick } = require('../../src/simulation/conflict/raids');
 const { guildFactor, floorFactor, describeBoons } = require('../../src/simulation/guild/guild_effects');
 const { workforceState } = require('../../src/simulation/economy/jobs');
 const { avoidableDeathCount, AVOIDABLE_CAUSES } = require('../../src/ai/outcome_reward');
-const { buildGuildPanel, listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('../../src/render/guild_panel');
-const { tracePath, awayShare } = require('../../src/render/guild_route_map');
-const { phaseWidths, phaseIndex, markerColumn, tripBar, tripLabels } = require('../../src/render/guild_visuals');
-const { resolveKeyBarKeys } = require('../../src/render/key_bar');
-const { buildGuildGateLines } = require('../../src/render/guild_gate');
+const { buildGuildPanel, listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('../../src/render/guild/guild_panel');
+const { tracePath, awayShare } = require('../../src/render/guild/guild_route_map');
+const { phaseWidths, phaseIndex, markerColumn, tripBar, tripLabels } = require('../../src/render/guild/guild_visuals');
+const { resolveKeyBarKeys } = require('../../src/render/panels/key_bar');
+const { buildGuildGateLines } = require('../../src/render/guild/guild_gate');
 const { getColorConfig } = require('../../src/render/colors');
 
 const RUNTIME = buildRuntime(baseConfig.display, { columns: 120, rows: 40 });

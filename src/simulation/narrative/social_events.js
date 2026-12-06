@@ -2,7 +2,7 @@
 
 const { pushEvent } = require('./events');
 const { buildDwarfActor } = require('./lifecycle_events');
-const { formatNamedEventMessage } = require('../../dwarf_identity');
+const { formatNamedEventMessage } = require('../../identity/dwarf_identity');
 
 const SOCIAL_EVENT_TYPES = Object.freeze({
   mentorship_breakthrough: {

@@ -3,7 +3,7 @@
 const { composeModifiers } = require('../modifier_ledger');
 const { getWorldFactor } = require('../land/world_profile');
 const { clamp } = require('../../utils');
-const { getClanEffects, getClanList, getClanShare } = require('../../clans');
+const { getClanEffects, getClanList, getClanShare } = require('../../identity/clans');
 const {
   emitSurfaceRaidStarted,
   emitSurfaceRaidResolved,

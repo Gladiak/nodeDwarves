@@ -3,7 +3,7 @@
 const { clamp } = require('../../utils');
 const { memoizeTickConfig } = require('../tick_config_cache');
 const { canTempleAdvanceByLegitimacy, getSchismDoctrine } = require('./schism');
-const { registerPlace } = require('../../place_identity');
+const { registerPlace } = require('../../identity/place_identity');
 
 const DEFAULT_PRESTIGE_TIERS = [
   { name: 'Unproven', min: 0 },

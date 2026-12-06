@@ -24,14 +24,14 @@ const assert = require('assert');
 const path = require('path');
 const { loadConfig } = require('../../src/config');
 const { getResolvedDisplayColors, getColorConfig, foregroundRgb } = require('../../src/render/colors');
-const { buildGridBase } = require('../../src/render/grid');
-const { resolveWaterMotion, waterColorCode } = require('../../src/render/water_motion');
-const { normalizeWeatherLook } = require('../../src/render/weather_effects');
-const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors } = require('../../src/render/day_night');
+const { buildGridBase } = require('../../src/render/map/grid');
+const { resolveWaterMotion, waterColorCode } = require('../../src/render/map/water_motion');
+const { normalizeWeatherLook } = require('../../src/render/map/weather_effects');
+const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors } = require('../../src/render/map/day_night');
 const { renderFrame } = require('../../src/render');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
-const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/ruins');
+const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/map/ruins');
 
 // `--config <file>` checks another configuration (e.g. a palette draft); config.json by default.
 const configArg = process.argv.indexOf('--config');

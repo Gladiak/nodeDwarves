@@ -15,8 +15,8 @@ const {
   formatWarriorDisplayNameById,
   resolveWarriorLeagueEpicName,
 } = require("../simulation/conflict/warriors");
-const { createDwarfIdentityCache } = require("../dwarf_identity");
-const { resolvePlaceLabel } = require('../place_identity');
+const { createDwarfIdentityCache } = require("../identity/dwarf_identity");
+const { resolvePlaceLabel } = require('../identity/place_identity');
 const { buildStoryDirectorSectionRows } = require('./story_director');
 const { getColorConfig, applyColor } = require("../render/colors");
 const { fitLine, wrapLine } = require("../render/format");

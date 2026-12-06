@@ -1,7 +1,7 @@
 'use strict';
 
-const { registerPlace } = require('../../place_identity');
-const { resolveDwarfIdentity } = require('../../dwarf_identity');
+const { registerPlace } = require('../../identity/place_identity');
+const { resolveDwarfIdentity } = require('../../identity/dwarf_identity');
 const { buildConstructionInstitution } = require('./legacy_effects');
 
 const WORLD_LEGACY_SCHEMA_VERSION = 3;

@@ -16,7 +16,7 @@ const { isAdult } = require('../people/population');
 const { getAlchemyMultiplier } = require('../economy/alchemy');
 const { getSchismModifier } = require('../culture/schism');
 const { clearDeadSocialLinks } = require('../culture/social_drama');
-const { buildPlaceLocation, registerPlace } = require('../../place_identity');
+const { buildPlaceLocation, registerPlace } = require('../../identity/place_identity');
 const { floorFactor } = require('../guild/guild_effects');
 
 const DEFAULT_NODE_TEMPLATES = {

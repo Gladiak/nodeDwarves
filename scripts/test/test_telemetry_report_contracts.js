@@ -13,13 +13,13 @@ const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const { getStockpileTarget } = require('../../src/simulation/economy/resources');
 const { buildTelemetryPanel, getTelemetryPanelPageCount, moveTelemetryPanelScroll } = require('../../src/telemetry/telemetry_panel');
-const { resolveKeyBarKeys } = require('../../src/render/key_bar');
+const { resolveKeyBarKeys } = require('../../src/render/panels/key_bar');
 const { collectColonyFacts, assessColony, buildColonyReport } = require('../../src/telemetry/colony_report');
 const { buildDiagnosis } = require('../../src/telemetry/report_diagnosis');
 const { ageName, ageShort, seasonLabel, nextRenown } = require('../../src/telemetry/calendar');
 const { STATUS_COLOR, STATUS_MARK } = require('../../src/telemetry/report_dashboard');
 const { getColorConfig } = require('../../src/render/colors');
-const { buildLegendPanel } = require('../../src/render/legend_panel');
+const { buildLegendPanel } = require('../../src/render/panels/legend_panel');
 const { wrapLine } = require('../../src/render/format');
 const { visibleLength } = require('../../src/utils');
 

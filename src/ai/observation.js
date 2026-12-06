@@ -6,7 +6,7 @@ const { getFestivalObservation } = require('../simulation/culture/festivals');
 const { getWorldEventObservation } = require('../simulation/conflict/world_events');
 const { getExternalCampStatus } = require('../simulation/conflict/external_camps');
 const { getSchismStatus } = require('../simulation/culture/schism');
-const { getClanList, getClanShare } = require('../clans');
+const { getClanList, getClanShare } = require('../identity/clans');
 const { getTerrainResourceRatio } = require('../simulation/land/terrain');
 const { isFertileAdult, getPopulationPeak } = require('../simulation/people/population');
 

@@ -1,7 +1,7 @@
 'use strict';
 
 const { randomBytes } = require('node:crypto');
-const { createGameSession, advanceGameSession } = require('../../game_session');
+const { createGameSession, advanceGameSession } = require('../../session/game_session');
 const { buildRuntime } = require('../../runtime');
 const { loadPolicy } = require('../../ai_policy');
 const { buildAtlasPlan, buildAtlasTerrain } = require('./atlas');

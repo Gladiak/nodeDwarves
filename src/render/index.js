@@ -1,37 +1,37 @@
 'use strict';
 
 const { clamp } = require('../utils');
-const { buildGridBase } = require('./grid');
+const { buildGridBase } = require('./map/grid');
 const { buildHeaderLines } = require('./header');
-const { buildFooterLines, getBeastSymbol } = require('./legend');
-const { buildLegendPanel, applyLegendPanel } = require('./legend_panel');
+const { buildFooterLines, getBeastSymbol } = require('./panels/legend');
+const { buildLegendPanel, applyLegendPanel } = require('./panels/legend_panel');
 const { buildTelemetryPanel, applyTelemetryPanel } = require('../telemetry/telemetry_panel');
-const { applyMapInsetPanel } = require('./map_inset_panel');
-const { buildStoryRibbon, applyStoryRibbon } = require('./story_ribbon');
-const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./story_focus_overlay');
-const { renderEpicConflicts } = require('./epic_conflicts');
-const { renderLandmarks } = require('./landmarks');
-const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./living_map');
+const { applyMapInsetPanel } = require('./panels/map_inset_panel');
+const { buildStoryRibbon, applyStoryRibbon } = require('./panels/story_ribbon');
+const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./map/story_focus_overlay');
+const { renderEpicConflicts } = require('./map/epic_conflicts');
+const { renderLandmarks } = require('./map/landmarks');
+const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
 const { getColorConfig, applyColor } = require('./colors');
-const { resolveDayNight, applyDayNight, nightPanelColors } = require('./day_night');
-const { resolveWeatherEffects, weatherParticleCell } = require('./weather_effects');
+const { resolveDayNight, applyDayNight, nightPanelColors } = require('./map/day_night');
+const { resolveWeatherEffects, weatherParticleCell } = require('./map/weather_effects');
 const { formatMapLine } = require('./format');
-const { buildKeyBarEdge } = require('./key_bar');
-const { buildLensPanel, applyLensPanel } = require('./lens_panel');
-const { applyLensTheme, applyLensCursor } = require('./lens_map');
-const { canShowTip, buildTipPanel, applyTipPanel } = require('./tip_panel');
-const { buildInspectPanel, applyInspectPanel } = require('./inspect');
-const { buildWarriorPanel, applyWarriorPanel } = require('./warrior_panel');
-const { buildGuildPanel, applyGuildPanel } = require('./guild_panel');
-const { buildSavePanel, applySavePanel } = require('./save_panel');
-const { buildEventLogPanel, applyEventLogPanel } = require('./event_log_panel');
-const { applyTransitionMask, buildTransitionPanel, applyTransitionPanel } = require('./transition');
+const { buildKeyBarEdge } = require('./panels/key_bar');
+const { buildLensPanel, applyLensPanel } = require('./lens/lens_panel');
+const { applyLensTheme, applyLensCursor } = require('./lens/lens_map');
+const { canShowTip, buildTipPanel, applyTipPanel } = require('./panels/tip_panel');
+const { buildInspectPanel, applyInspectPanel } = require('./panels/inspect');
+const { buildWarriorPanel, applyWarriorPanel } = require('./panels/warrior_panel');
+const { buildGuildPanel, applyGuildPanel } = require('./guild/guild_panel');
+const { buildSavePanel, applySavePanel } = require('./panels/save_panel');
+const { buildEventLogPanel, applyEventLogPanel } = require('./panels/event_log_panel');
+const { applyTransitionMask, buildTransitionPanel, applyTransitionPanel } = require('./map/transition');
 const { getTempleRenderTiles } = require('../simulation/culture/temple');
 const {
   getMaxVisibleDwarves,
   selectPriorityVisibleDwarves,
   sortDwarvesByRenderPriority,
-} = require('./dwarf_visibility');
+} = require('./map/dwarf_visibility');
 
 // Resolve the currently active underrealm depth for rendering.
 function getActiveUnderrealmDepth(state) {

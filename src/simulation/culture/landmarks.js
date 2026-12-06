@@ -2,7 +2,7 @@
 
 const { clamp } = require('../../utils');
 const { memoizeTickConfig } = require('../tick_config_cache');
-const { registerPlace } = require('../../place_identity');
+const { registerPlace } = require('../../identity/place_identity');
 const { isSpawnableTile } = require('../land/terrain');
 const { getStockpileRatio, hasInputs, consumeInputs } = require('../economy/resources');
 const { isTempleFootprintCell } = require('./temple');

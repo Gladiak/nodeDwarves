@@ -9,7 +9,7 @@
 
 const { performance } = require('node:perf_hooks');
 const { parentPort, workerData } = require('node:worker_threads');
-const { advanceGameSession } = require('../../game_session');
+const { advanceGameSession } = require('../../session/game_session');
 const { canonicalDigest, projectSession } = require('./digest');
 const { summarizeSession } = require('./hold');
 const { blockHash, decodeColony, encodeColony, transferable } = require('./colony_block');

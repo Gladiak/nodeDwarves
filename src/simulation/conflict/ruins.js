@@ -1,14 +1,14 @@
 'use strict';
 
 const { clamp } = require('../../utils');
-const { getClanEffects, getClanList, getClanShareByIds } = require('../../clans');
+const { getClanEffects, getClanList, getClanShareByIds } = require('../../identity/clans');
 const { getStockpileRatio, hasInputs, consumeInputs } = require('../economy/resources');
 const {
   buildSecondaryActor,
   buildSettlementActor,
   emitSecondaryEvent,
 } = require('../narrative/secondary_events');
-const { buildPlaceLocation, resolvePlaceLabel } = require('../../place_identity');
+const { buildPlaceLocation, resolvePlaceLabel } = require('../../identity/place_identity');
 const { emitEndgameArtifactRecovered } = require('../narrative/endgame_events');
 const {
   emitRuinsExpeditionStarted,

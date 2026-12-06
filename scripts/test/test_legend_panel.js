@@ -6,10 +6,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const config = require('../../config.json');
-const { buildLegendSections } = require('../../src/render/legend');
-const { buildLegendPanel, applyLegendPanel, moveLegendPage } = require('../../src/render/legend_panel');
+const { buildLegendSections } = require('../../src/render/panels/legend');
+const { buildLegendPanel, applyLegendPanel, moveLegendPage } = require('../../src/render/panels/legend_panel');
 const { getColorConfig } = require('../../src/render/colors');
-const { resolveKeyBarKeys } = require('../../src/render/key_bar');
+const { resolveKeyBarKeys } = require('../../src/render/panels/key_bar');
 const { visibleLength } = require('../../src/utils');
 const clone = (value) => JSON.parse(JSON.stringify(value));
 

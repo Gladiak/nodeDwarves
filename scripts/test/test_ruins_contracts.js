@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Ruins contracts (`display.ruins`, src/render/ruins.js): the ruins of a lost civilization are scenery of the
+// Ruins contracts (`display.ruins`, src/render/map/ruins.js): the ruins of a lost civilization are scenery of the
 // surface map. On several seeded worlds the plan is a pure function of the terrain (same world same ruins, the
 // cached plan equal to a fresh one), stands only on open land, hills and forest (never rock, water or marsh),
 // inside the map, with every feature holding cells; drawing them changes only the terrain cells of the plan
@@ -13,10 +13,10 @@ const assert = require('assert/strict');
 const path = require('path');
 const { loadConfig } = require('../../src/config');
 const { getColorConfig } = require('../../src/render/colors');
-const { buildGridBase } = require('../../src/render/grid');
+const { buildGridBase } = require('../../src/render/map/grid');
 const { createInitialState } = require('../../src/state');
-const ruins = require('../../src/render/ruins');
-const { tileInfo, lensTranslator } = require('../../src/render/lens_text');
+const ruins = require('../../src/render/map/ruins');
+const { tileInfo, lensTranslator } = require('../../src/render/lens/lens_text');
 
 const CONFIG_PATH = path.join(__dirname, '..', '..', 'config.json');
 const SEEDS = [101, 222, 8888, 4242, 31337, 777];

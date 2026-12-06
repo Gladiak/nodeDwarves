@@ -4,7 +4,7 @@ const { clamp } = require('../../utils');
 const { isAdult } = require('../people/population');
 const { ensureDwarfWarriorState, setWarriorInjuryState } = require('./warriors');
 const { emitNemesisEvent } = require('../narrative/nemesis_events');
-const { resolveDwarfIdentity } = require('../../dwarf_identity');
+const { resolveDwarfIdentity } = require('../../identity/dwarf_identity');
 
 const EPIC_CONFLICT_SCHEMA_VERSION = 1;
 const SIEGE_STAGES = ['warning', 'approach', 'demand', 'breach', 'battle', 'retreat', 'victory', 'aftermath'];

@@ -8,7 +8,7 @@ const baseConfig = require('../profiles/old_game_profile').oldGameConfig();
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const { renderFrame } = require('../../src/render');
-const { buildLegendSections } = require('../../src/render/legend');
+const { buildLegendSections } = require('../../src/render/panels/legend');
 const { buildTelemetrySections } = require('../../src/telemetry/telemetry');
 const { buildObservation } = require('../../src/ai/observation');
 const {

@@ -364,18 +364,25 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - `app.js`: terminal application entrypoint.
 - `config.json`: gameplay, scenario catalog, rendering and training settings.
 - `.nvmrc`: the pinned Node.js major (26), also in `package.json` `engines.node`.
-- `src/simulation/`: colony economy, population, stories, roads and world systems.
+- `src/simulation/`: the colony engine, grouped by theme: `economy/` (work, buildings, roads, villages, water,
+  trade), `land/` (fields, herds, hunting, food stores, forests, climate), `people/` (population, castes, health,
+  knowledge, movement), `culture/`, `conflict/` (raids, warriors, sieges, the Underrealm), `council/`, `guild/`
+  and `narrative/` (events, stories, sagas, Chronicle, legacy). 🏗️
 - `src/state/`: state creation and terrain generation.
-- `src/game_session.js`, `src/session_random.js`, `src/persistence.js`: resumable sessions and save storage.
-- `src/game_version.js`: the game version, save upgrades between versions and the pinned save shape.
-- `src/modes/kingdoms/`, `src/render/kingdoms/`: the experimental Seven Kingdoms world (atlas, sites, route network, barter, world saves, serial and worker executors), terminal loop, site picker, framed views, the colony panels inside a hold, market and world report panels.
-- `src/preferences.js`: the player's menu options (display and save settings only).
+- `src/session/`: resumable sessions, saves, the game version with its save upgrades, and the player's menu
+  options.
+- `src/identity/`: dwarf, clan and place names and lore.
+- `src/modes/kingdoms/`, `src/render/kingdoms/`: the Seven Kingdoms world (atlas, sites, route network, barter,
+  diplomacy, world saves, serial and worker executors), terminal loop, site picker, framed views, the colony
+  panels inside a hold, market and world report panels.
 - `src/i18n.js` and `locales/`: interface translations (one folder per language, English the source and fallback);
   `src/render/event_text.js` translates event texts on screen.
-- `src/render/`, `src/runtime/`, `src/telemetry/`: terminal views, controls and diagnostics (the lens in
-  `src/render/lens*.js`).
+- `src/render/`: terminal views: the map (`map/`), in-game panels (`panels/`), the lens (`lens/`) and the guild
+  panel (`guild/`); `src/runtime/` the menus and controls, `src/telemetry/` the Colony Report and diagnostics.
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
-- `scripts/`: tests, training recipe, scorecard, benchmarks, validation, map export and cleanup tools.
+- `scripts/`: `test/` (the `npm test` suites), `validate/`, `ai/` (training recipe, scorecard, champion),
+  `kingdoms/`, `bench/` (benchmarks, simulation fingerprint), `tools/` (audits, map export, cleanup) and
+  `profiles/`.
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
 - `experiments/`: measurement tools for DEVELOPMENT.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate

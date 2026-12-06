@@ -8,7 +8,7 @@ const { getSeasonModifier } = require('../season');
 const { hasInputs, consumeInputs, getStockpileRatio } = require('../economy/resources');
 const { getMythMultiplier } = require('../culture/myths');
 const beerReserve = require('../economy/beer_reserve');
-const { getClanConfig, pickClanId } = require('../../clans');
+const { getClanConfig, pickClanId } = require('../../identity/clans');
 const { createDwarfWarriorState } = require('../conflict/warriors');
 const { createDwarfSocialState } = require('../culture/social_drama');
 const {

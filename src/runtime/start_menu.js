@@ -1,12 +1,12 @@
 'use strict';
 
 const crypto = require('crypto');
-const { listSavedGames, loadGame, deleteSavedGame, getPreviewSize } = require('../persistence');
-const { resolveScenario } = require('../game_session');
-const { GAME_VERSION, compareVersions } = require('../game_version');
+const { listSavedGames, loadGame, deleteSavedGame, getPreviewSize } = require('../session/persistence');
+const { resolveScenario } = require('../session/game_session');
+const { GAME_VERSION, compareVersions } = require('../session/game_version');
 const { ageName, ageShort, seasonName } = require('../telemetry/calendar');
 const { describeKingdomsPreview, describeScenarioPreview, startPreviewWorker } = require('./scenario_preview');
-const { getMenuOptions, readPreferences, writePreferences, applyPreferences } = require('../preferences');
+const { getMenuOptions, readPreferences, writePreferences, applyPreferences } = require('../session/preferences');
 const { t, slugKey, languageOf } = require('../i18n');
 const { renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth } = require('../render/start_menu');
 const { buildLocalRuntime, isKingdomsEnabled, isWorldSeed } = require('../modes/kingdoms/world');

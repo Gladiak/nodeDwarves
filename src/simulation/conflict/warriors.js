@@ -2,12 +2,12 @@
 
 const { clamp } = require('../../utils');
 const { memoizeTickConfig } = require('../tick_config_cache');
-const { getClanEffects } = require('../../clans');
-const { buildDwarfLore } = require('../../dwarf_lore');
+const { getClanEffects } = require('../../identity/clans');
+const { buildDwarfLore } = require('../../identity/dwarf_lore');
 const {
   formatDwarfIdentity,
   snapshotDwarfIdentity,
-} = require('../../dwarf_identity');
+} = require('../../identity/dwarf_identity');
 const { hasInputs, consumeInputs } = require('../economy/resources');
 const { clearDeadSocialLinks } = require('../culture/social_drama');
 const {

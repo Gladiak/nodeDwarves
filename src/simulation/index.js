@@ -9,7 +9,7 @@ const { updateWeather, getWeatherModifier, getWeatherNeedMultipliers } = require
 const { updateRaidStart, updateRaidTick } = require('./conflict/raids');
 const { updateFestivals, getFestivalModifier } = require('./culture/festivals');
 const { updateWildlifeStart, updateWildlifeTick, updatePastureBirths } = require('./land/wildlife');
-const { getClanEffects } = require('../clans');
+const { getClanEffects } = require('../identity/clans');
 const { updateContracts } = require('./economy/contracts');
 const {
   advanceAge,

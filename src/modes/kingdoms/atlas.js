@@ -2,7 +2,7 @@
 
 const { createHash } = require('node:crypto');
 const { createTerrain, buildTerrainFromGrid } = require('../../state/terrain');
-const { createSessionRandom, withSessionRandom } = require('../../session_random');
+const { createSessionRandom, withSessionRandom } = require('../../session/session_random');
 
 const WATER = new Set(['river', 'lake', 'water', 'marsh']);
 

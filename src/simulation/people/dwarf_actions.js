@@ -14,7 +14,7 @@ const {
   findNearbyWalkablePosition,
 } = require('./movement');
 const { randomBetween } = require('../random');
-const { getClanEffects } = require('../../clans');
+const { getClanEffects } = require('../../identity/clans');
 const {
   isWalkableTile,
   getTerrainTypeAt,
@@ -39,7 +39,7 @@ const { getAlchemyMultiplier } = require('../economy/alchemy');
 const { findHerdById } = require('../land/wildlife');
 const { completeTempleStageBuild } = require('../culture/temple');
 const { completeLandmarkStageBuild } = require('../culture/landmarks');
-const { buildPlaceLocation, resolvePlace } = require('../../place_identity');
+const { buildPlaceLocation, resolvePlace } = require('../../identity/place_identity');
 const { recordGatherCompletion, recordConstructionCompletion } = require('../../telemetry/refinement');
 const { resolveLegacyEffects } = require('../narrative/legacy_effects');
 const { recordWorkFlow } = require('../economy/production_ledger');

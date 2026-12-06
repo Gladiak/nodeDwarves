@@ -15,7 +15,7 @@ const path = require('node:path');
 const v8 = require('node:v8');
 const { setTimeout: delay } = require('node:timers/promises');
 const baseConfig = require('../../config.json');
-const { getSaveSettings } = require('../../src/persistence');
+const { getSaveSettings } = require('../../src/session/persistence');
 const { showStartMenu } = require('../../src/runtime/start_menu');
 const { advanceWorld, createWorld } = require('../../src/modes/kingdoms/world');
 const { atlasSiteIssue, autoAtlasSites, buildAtlasPlan, createWorldAtlas } = require('../../src/modes/kingdoms/atlas');
@@ -31,7 +31,7 @@ const { playKingdoms } = require('../../src/modes/kingdoms/launch');
 const { renderKingdomsFrame } = require('../../src/render/kingdoms');
 const { kingdomPanelKey } = require('../../src/modes/kingdoms/executor');
 const { closeHoldPanels, openHoldPanel } = require('../../src/modes/kingdoms/hold_panels');
-const { getSpawnOrderedIds } = require('../../src/dwarf_lore');
+const { getSpawnOrderedIds } = require('../../src/identity/dwarf_lore');
 const { stripAnsi } = require('../../src/utils');
 
 function configForTests(language = 'en') {

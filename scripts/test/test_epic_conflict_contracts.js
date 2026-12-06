@@ -16,8 +16,8 @@ const {
   getDwarfNemesisMemory,
   getEpicConflictStatus,
 } = require('../../src/simulation/conflict/epic_conflicts');
-const { renderEpicConflicts } = require('../../src/render/epic_conflicts');
-const { buildInspectPanel } = require('../../src/render/inspect');
+const { renderEpicConflicts } = require('../../src/render/map/epic_conflicts');
+const { buildInspectPanel } = require('../../src/render/panels/inspect');
 const { buildTelemetrySections } = require('../../src/telemetry/telemetry');
 const { buildObservation } = require('../../src/ai/observation');
 
