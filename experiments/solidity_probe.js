@@ -88,9 +88,9 @@ function drinkTotal(state, beerWeight) {
 
 // The read-only per-game tracker: hooks for runEpisode plus the season rows it closes.
 function createTracker(config, profile, stopAtCycle) {
-  const sim = { jobs: require(path.join(ROOT, 'src', 'simulation', 'jobs')),
-    castes: require(path.join(ROOT, 'src', 'simulation', 'castes')),
-    tasks: require(path.join(ROOT, 'src', 'simulation', 'v2_tasks')) };
+  const sim = { jobs: require(path.join(ROOT, 'src', 'simulation', 'economy', 'jobs')),
+    castes: require(path.join(ROOT, 'src', 'simulation', 'people', 'castes')),
+    tasks: require(path.join(ROOT, 'src', 'simulation', 'economy', 'v2_tasks')) };
   const { resolveYearTicks } = require(path.join(ROOT, 'src', 'telemetry', 'vitals'));
   const yearTicks = resolveYearTicks(config);
   const consumption = config.consumption || {};

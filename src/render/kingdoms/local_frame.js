@@ -1,7 +1,7 @@
 'use strict';
 
 const { renderFrame } = require('../../render');
-const { getVillageCenter } = require('../../simulation/structures');
+const { getVillageCenter } = require('../../simulation/economy/structures');
 const { getColorConfig } = require('../colors');
 const { applyMapInsetPanel } = require('../map_inset_panel');
 const { resolveDayNight, nightPanelColors } = require('../day_night');

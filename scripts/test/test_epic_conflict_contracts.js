@@ -5,7 +5,7 @@ const assert = require('assert');
 // The old (pre-v2) game: these contracts cover its engine paths; v2 cases apply the v2 profile on top.
 const baseConfig = require('../profiles/old_game_profile').oldGameConfig();
 const { createInitialState } = require('../../src/state');
-const { runEndgameReset } = require('../../src/simulation/endgame');
+const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 const {
   EPIC_CONFLICT_SCHEMA_VERSION,
   SIEGE_STAGES,
@@ -15,7 +15,7 @@ const {
   startSiege,
   getDwarfNemesisMemory,
   getEpicConflictStatus,
-} = require('../../src/simulation/epic_conflicts');
+} = require('../../src/simulation/conflict/epic_conflicts');
 const { renderEpicConflicts } = require('../../src/render/epic_conflicts');
 const { buildInspectPanel } = require('../../src/render/inspect');
 const { buildTelemetrySections } = require('../../src/telemetry/telemetry');

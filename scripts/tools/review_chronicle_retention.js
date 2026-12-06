@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { CHAPTERS, verifyChronicleRecord, buildCurrentChronicleSnapshot,
-  createChronicleState, recordChronicleEvent } = require('../../src/simulation/chronicle');
+  createChronicleState, recordChronicleEvent } = require('../../src/simulation/narrative/chronicle');
 const { renderChronicleMarkdown } = require('../../src/chronicle_export');
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');

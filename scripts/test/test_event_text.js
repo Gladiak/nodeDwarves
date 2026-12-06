@@ -13,7 +13,7 @@ const { buildRuntime } = require('../../src/runtime');
 const { createGameSession, advanceGameSession } = require('../../src/game_session');
 const { renderFrame } = require('../../src/render');
 const { localeTable, PLACEHOLDER } = require('../../src/i18n');
-const { buildCurrentChronicleSnapshot } = require('../../src/simulation/chronicle');
+const { buildCurrentChronicleSnapshot } = require('../../src/simulation/narrative/chronicle');
 
 const IT = { display: { language: 'it' } };
 const EN = { display: { language: 'en' } };

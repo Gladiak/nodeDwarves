@@ -12,7 +12,7 @@ const { withSessionRandom } = require('../../src/session_random');
 const { getSaveSettings, saveGame, loadGame } = require('../../src/persistence');
 const { loadPolicy } = require('../../src/ai_policy');
 const { writeTestPolicy } = require('../test/test_policy_fixture');
-const { shouldTriggerEndgameReset } = require('../../src/simulation/endgame');
+const { shouldTriggerEndgameReset } = require('../../src/simulation/conflict/endgame');
 const { appHelpers, assertSessionEqual } = require('../test/test_save_contracts');
 
 // Follow the same AI, transition and reset path used by the terminal loop.

@@ -6,11 +6,11 @@ const path = require('path');
 
 const baseConfig = require('../../config.json');
 const { createInitialState } = require('../../src/state');
-const { pushEvent } = require('../../src/simulation/events');
+const { pushEvent } = require('../../src/simulation/narrative/events');
 const { stepState } = require('../../src/simulation');
-const { resolveLegacyEffects } = require('../../src/simulation/legacy_effects');
-const { runEndgameReset } = require('../../src/simulation/endgame');
-const { countLegacyRecords, getWorldLegacySettings } = require('../../src/simulation/world_legacy');
+const { resolveLegacyEffects } = require('../../src/simulation/narrative/legacy_effects');
+const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
+const { countLegacyRecords, getWorldLegacySettings } = require('../../src/simulation/narrative/world_legacy');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const PROFILES = { '2-cycle': 2, '5-cycle': 5, '10-cycle': 10 };

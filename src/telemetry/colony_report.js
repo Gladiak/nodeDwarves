@@ -7,15 +7,15 @@
 // rows carry a stable `id` so lookups never depend on the translated label.
 
 const { describeModifiers } = require('../simulation/modifier_ledger');
-const { getStockpileTarget } = require('../simulation/resources');
-const { getFestivalStatus } = require('../simulation/festivals');
-const { getWorldEventStatus } = require('../simulation/world_events');
-const { getExternalCampStatus } = require('../simulation/external_camps');
-const { getSchismStatus } = require('../simulation/schism');
-const { getSocialDramaStatus } = require('../simulation/social_drama');
-const { getEpicConflictStatus } = require('../simulation/epic_conflicts');
-const { getLandmarkStatus } = require('../simulation/landmarks');
-const { getProductionSummary } = require('../simulation/production_ledger');
+const { getStockpileTarget } = require('../simulation/economy/resources');
+const { getFestivalStatus } = require('../simulation/culture/festivals');
+const { getWorldEventStatus } = require('../simulation/conflict/world_events');
+const { getExternalCampStatus } = require('../simulation/conflict/external_camps');
+const { getSchismStatus } = require('../simulation/culture/schism');
+const { getSocialDramaStatus } = require('../simulation/culture/social_drama');
+const { getEpicConflictStatus } = require('../simulation/conflict/epic_conflicts');
+const { getLandmarkStatus } = require('../simulation/culture/landmarks');
+const { getProductionSummary } = require('../simulation/economy/production_ledger');
 const { collectVitals, resolveYearTicks } = require('./vitals');
 const { getSectionValue } = require('./telemetry');
 const { ageName, seasonLabel, seasonName, nextRenown } = require('./calendar');

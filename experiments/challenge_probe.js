@@ -279,7 +279,7 @@ function runEpisode(task, options, hooks = {}) {
   const { createInitialState } = require(path.join(ROOT, 'src', 'state'));
   const { stepState } = require(path.join(ROOT, 'src', 'simulation'));
   const { computeOutcomeSignals, computeOutcomeReward, avoidableDeathCount, rebaseForEndedCycles } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
-  const { getResourceNodeRatio } = require(path.join(ROOT, 'src', 'simulation', 'resources'));
+  const { getResourceNodeRatio } = require(path.join(ROOT, 'src', 'simulation', 'economy', 'resources'));
   const { loadPolicy, selectAction } = require(path.join(ROOT, 'src', 'ai', 'policy'));
   const policy = task.player.startsWith('policy:') ? loadPolicy(path.resolve(ROOT, task.player.slice(7))) : null;
   if (task.player.startsWith('policy:') && !policy) throw new Error(`cannot load ${task.player}`);

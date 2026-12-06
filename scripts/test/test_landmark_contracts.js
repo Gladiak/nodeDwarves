@@ -21,7 +21,7 @@ const {
   getLandmarkStatus,
   isLandmarkFootprintCell,
   updateLandmarks,
-} = require('../../src/simulation/landmarks');
+} = require('../../src/simulation/culture/landmarks');
 
 const runtime = {
   gridWidth: 80, gridHeight: 40, playableArea: 3200,

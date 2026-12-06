@@ -5,12 +5,12 @@ const assert = require('assert/strict');
 // The old (pre-v2) game: these contracts cover its engine paths; v2 cases apply the v2 profile on top.
 const baseConfig = require('../profiles/old_game_profile').oldGameConfig();
 const { createInitialState } = require('../../src/state');
-const { pushEvent } = require('../../src/simulation/events');
-const { runEndgameReset } = require('../../src/simulation/endgame');
-const { processDwarfAction } = require('../../src/simulation/dwarf_actions');
-const { migrateWorldLegacyState, carryWorldLegacyAcrossCycle } = require('../../src/simulation/world_legacy');
+const { pushEvent } = require('../../src/simulation/narrative/events');
+const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
+const { processDwarfAction } = require('../../src/simulation/people/dwarf_actions');
+const { migrateWorldLegacyState, carryWorldLegacyAcrossCycle } = require('../../src/simulation/narrative/world_legacy');
 const { buildObservation } = require('../../src/ai/observation');
-const { resolveLegacyEffects } = require('../../src/simulation/legacy_effects');
+const { resolveLegacyEffects } = require('../../src/simulation/narrative/legacy_effects');
 const { buildTelemetrySections } = require('../../src/telemetry/telemetry');
 
 const clone = (value) => JSON.parse(JSON.stringify(value));

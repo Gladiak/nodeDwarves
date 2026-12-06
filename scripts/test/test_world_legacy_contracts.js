@@ -4,15 +4,15 @@ const assert = require('assert');
 
 const baseConfig = require('../../config.json');
 const { createInitialState } = require('../../src/state');
-const { pushEvent } = require('../../src/simulation/events');
-const { runEndgameReset } = require('../../src/simulation/endgame');
+const { pushEvent } = require('../../src/simulation/narrative/events');
+const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 const {
   WORLD_LEGACY_SCHEMA_VERSION,
   createWorldLegacyState,
   migrateWorldLegacyState,
   getLegacySagaHooks,
   countLegacyRecords,
-} = require('../../src/simulation/world_legacy');
+} = require('../../src/simulation/narrative/world_legacy');
 const { buildTransitionPanel } = require('../../src/render/transition');
 const { buildObservation } = require('../../src/ai/observation');
 

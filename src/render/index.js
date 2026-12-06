@@ -26,7 +26,7 @@ const { buildGuildPanel, applyGuildPanel } = require('./guild_panel');
 const { buildSavePanel, applySavePanel } = require('./save_panel');
 const { buildEventLogPanel, applyEventLogPanel } = require('./event_log_panel');
 const { applyTransitionMask, buildTransitionPanel, applyTransitionPanel } = require('./transition');
-const { getTempleRenderTiles } = require('../simulation/temple');
+const { getTempleRenderTiles } = require('../simulation/culture/temple');
 const {
   getMaxVisibleDwarves,
   selectPriorityVisibleDwarves,

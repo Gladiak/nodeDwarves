@@ -1,6 +1,6 @@
 'use strict';
 
-const { getLandmarkRenderTiles } = require('../simulation/landmarks');
+const { getLandmarkRenderTiles } = require('../simulation/culture/landmarks');
 const { applyColor } = require('./colors');
 
 // Draw landmark footprints and compact district markers without mutating simulation state.

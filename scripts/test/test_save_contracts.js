@@ -19,9 +19,9 @@ const { getMenuOptions, readPreferences, writePreferences, withPreferences, appl
 const gameVersion = require('../../src/game_version');
 const { getMenuSettings, dimCell } = require('../../src/render/start_menu');
 const { createTimeControls, resetTimeControlsForTransition, observeStoryFocus } = require('../../src/runtime/time_controls');
-const { runEndgameReset } = require('../../src/simulation/endgame');
-const { buildCurrentChronicleSnapshot } = require('../../src/simulation/chronicle');
-const events = require('../../src/simulation/endgame_events');
+const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
+const { buildCurrentChronicleSnapshot } = require('../../src/simulation/narrative/chronicle');
+const events = require('../../src/simulation/narrative/endgame_events');
 const { loadPolicy, selectAction } = require('../../src/ai_policy');
 const { writeTestPolicy } = require('./test_policy_fixture');
 const { buildObservation } = require('../../src/ai/observation');

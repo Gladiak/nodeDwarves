@@ -9,7 +9,7 @@ const {
   startSiege,
   updateEpicConflicts,
   getEpicConflictStatus,
-} = require('../../src/simulation/epic_conflicts');
+} = require('../../src/simulation/conflict/epic_conflicts');
 
 const runtime = { gridWidth: 100, gridHeight: 36, playableArea: 3600 };
 

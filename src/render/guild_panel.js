@@ -11,9 +11,9 @@
 const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
 const { clamp } = require('../utils');
 const { wrapLine } = require('./format');
-const { summarizeGuild, getGuildSettings } = require('../simulation/explorers_guild');
+const { summarizeGuild, getGuildSettings } = require('../simulation/guild/explorers_guild');
 const { resolveDwarfIdentity } = require('../dwarf_identity');
-const { describeBoons, missionEffect } = require('../simulation/guild_effects');
+const { describeBoons, missionEffect } = require('../simulation/guild/guild_effects');
 const { buildGuildGateLines } = require('./guild_gate');
 const { getColorConfig } = require('./colors');
 const {

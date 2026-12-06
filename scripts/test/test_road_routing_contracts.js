@@ -4,11 +4,11 @@
 const assert = require('assert/strict');
 const baseConfig = require('../../config.json');
 const { createInitialState } = require('../../src/state');
-const { moveWithDetour } = require('../../src/simulation/movement');
+const { moveWithDetour } = require('../../src/simulation/people/movement');
 const { chooseCostGuardedRoadStep, hasProgressingRoadContinuation,
-  chooseProtectedRoadTripStep, getRoadTargetConnections } = require('../../src/simulation/road_routing');
+  chooseProtectedRoadTripStep, getRoadTargetConnections } = require('../../src/simulation/economy/road_routing');
 const { buildObservation } = require('../../src/ai/observation');
-const { processDwarfAction } = require('../../src/simulation/dwarf_actions');
+const { processDwarfAction } = require('../../src/simulation/people/dwarf_actions');
 const { createRefinementTracker, getRefinementReport } = require('../../src/telemetry/refinement');
 const { validateRoadReports } = require('../validate/validate_road_routing');
 

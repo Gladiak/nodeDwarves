@@ -9,7 +9,7 @@
 
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../dwarf_identity');
 const { getOutcomeRewardSettings } = require('../ai/outcome_reward');
-const { levyActive } = require('../simulation/castes');
+const { levyActive } = require('../simulation/people/castes');
 const { ruinFeatureAt } = require('./ruins');
 const { getClanLabel } = require('../clans');
 const { describeMorale } = require('../dwarf_lore');

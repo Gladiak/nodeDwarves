@@ -3,7 +3,7 @@
 const { buildFramedBox, applyFramedPanel } = require('./panel_frame');
 const { clamp } = require('../utils');
 const { fitLine, wrapLine } = require('./format');
-const { normalizeEventLogEntry, isDramaEventCategory } = require('../simulation/events');
+const { normalizeEventLogEntry, isDramaEventCategory } = require('../simulation/narrative/events');
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../dwarf_identity');
 const { resolvePlaceLabel } = require('../place_identity');
 const { t } = require('../i18n');

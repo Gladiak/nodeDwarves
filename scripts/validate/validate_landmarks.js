@@ -4,7 +4,7 @@
 const baseConfig = require('../../config.json');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
-const { getLandmarkStatus } = require('../../src/simulation/landmarks');
+const { getLandmarkStatus } = require('../../src/simulation/culture/landmarks');
 
 const seeds = [808, 1608, 2408, 3208, 4008];
 const sizes = [[64, 26], [80, 32], [100, 36]];

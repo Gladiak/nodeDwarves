@@ -36,10 +36,10 @@ const {
 } = require('./src/runtime/panel_state');
 const { clearScreen, moveCursorHome, hideCursor, showCursor, enterAlternateScreen, leaveAlternateScreen } = require('./src/terminal');
 const { loadPolicy } = require('./src/ai_policy');
-const { shouldTriggerEndgameReset, runEndgameReset } = require('./src/simulation/endgame');
+const { shouldTriggerEndgameReset, runEndgameReset } = require('./src/simulation/conflict/endgame');
 const { exportChronicle } = require('./src/chronicle_export');
 const { t } = require('./src/i18n');
-const { buildCurrentChronicleSnapshot } = require('./src/simulation/chronicle');
+const { buildCurrentChronicleSnapshot } = require('./src/simulation/narrative/chronicle');
 const {
   changeSpeedLevel,
   consumeSimulationAdvance,
@@ -56,7 +56,7 @@ const {
 const {
   emitEndgameTransitionStarted,
   emitEndgameTransitionCompleted,
-} = require('./src/simulation/endgame_events');
+} = require('./src/simulation/narrative/endgame_events');
 
 let session = null;
 let config;

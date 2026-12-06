@@ -5,8 +5,8 @@
 // an Underrealm mission's shaft down to its floor (the party's depth, the crew and the seals on the target
 // floor). Read-only and RNG-free; the traced path is cached by the terrain grid it was traced on.
 
-const { walkingSteps } = require('../simulation/explorers_guild');
-const { describeBoons, missionEffect } = require('../simulation/guild_effects');
+const { walkingSteps } = require('../simulation/guild/explorers_guild');
+const { describeBoons, missionEffect } = require('../simulation/guild/guild_effects');
 const { seg, rowLength, fitRow, cut } = require('./guild_visuals');
 const { clamp } = require('../utils');
 const { translator } = require('../i18n');

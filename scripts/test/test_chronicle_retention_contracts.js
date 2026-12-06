@@ -5,7 +5,7 @@
 // integrity, chapter/archive bounds, deterministic replay and no gameplay RNG use.
 const assert = require('assert/strict');
 const { captureInput, reviewRetention } = require('../tools/review_chronicle_retention');
-const { createChronicleState, recordChronicleEvent } = require('../../src/simulation/chronicle');
+const { createChronicleState, recordChronicleEvent } = require('../../src/simulation/narrative/chronicle');
 
 // Keep claims whose live sagas were evicted, while rejecting broken sources and capacity overflow.
 function validateRetentionStudy() {

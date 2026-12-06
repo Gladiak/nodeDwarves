@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
-const { resolveLegacyEffects } = require('../../src/simulation/legacy_effects');
+const { resolveLegacyEffects } = require('../../src/simulation/narrative/legacy_effects');
 const { createRefinementTracker, trackRefinementTick, getRefinementReport,
   summarizeRefinementReports } = require('../../src/telemetry/refinement');
 const {

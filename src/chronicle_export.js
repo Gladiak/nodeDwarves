@@ -7,7 +7,7 @@ const {
   buildCurrentChronicleSnapshot,
   sanitizeChronicleRecord,
   verifyChronicleRecord,
-} = require('./simulation/chronicle');
+} = require('./simulation/narrative/chronicle');
 
 // Export the latest completed Chronicle, or the current cycle when none is complete.
 function exportChronicle(state, config, options = {}) {

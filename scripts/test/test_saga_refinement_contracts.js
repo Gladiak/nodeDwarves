@@ -5,11 +5,11 @@ const assert = require('assert/strict');
 const baseConfig = require('../../config.json');
 const { createInitialState } = require('../../src/state');
 const { buildObservation } = require('../../src/ai/observation');
-const { buildNarrativeEventId } = require('../../src/simulation/narrative_contract');
+const { buildNarrativeEventId } = require('../../src/simulation/narrative/narrative_contract');
 const { createStoryDirectorState, processStoryDirectorEvent, advanceStoryDirector,
-  ensureStoryDirectorState } = require('../../src/simulation/story_director');
+  ensureStoryDirectorState } = require('../../src/simulation/narrative/story_director');
 const { emitSchismPhaseShifted, emitSchismRitualChanged,
-  emitSchismClimaxChanged } = require('../../src/simulation/political_events');
+  emitSchismClimaxChanged } = require('../../src/simulation/narrative/political_events');
 const { createRefinementTracker, getRefinementReport } = require('../../src/telemetry/refinement');
 const clone = (value) => JSON.parse(JSON.stringify(value));
 

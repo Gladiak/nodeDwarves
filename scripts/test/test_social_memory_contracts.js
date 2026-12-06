@@ -4,10 +4,10 @@
 const assert = require('assert/strict');
 const baseConfig = require('../../config.json');
 const { createInitialState } = require('../../src/state');
-const { runEndgameReset } = require('../../src/simulation/endgame');
+const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 const { buildTelemetrySections } = require('../../src/telemetry/telemetry');
 const { createDwarfSocialState, createSocialDramaState, applyLongArcConsequences,
-  applyLongArcSettlementDrift, clearDeadSocialLinks, updateSocialDrama } = require('../../src/simulation/social_drama');
+  applyLongArcSettlementDrift, clearDeadSocialLinks, updateSocialDrama } = require('../../src/simulation/culture/social_drama');
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const originalConfig = JSON.stringify(baseConfig);

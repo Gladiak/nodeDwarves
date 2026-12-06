@@ -15,7 +15,7 @@
 //                 population area a boom earned before it, E46)
 // Weights live in `ai.reward`. Pure functions: no RNG, no state writes. Used by ai_server.js.
 
-const { getPopulationPeak } = require('../simulation/population');
+const { getPopulationPeak } = require('../simulation/people/population');
 
 const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease', 'guild'];
 

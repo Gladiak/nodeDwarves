@@ -5,7 +5,7 @@
 // dwarves, and avoidable deaths this cycle. Shared by the map inset, the Colony Report and its trend
 // history so every view shows the same numbers. Pure reads: no RNG, no state writes.
 
-const { getProductionSummary } = require('../simulation/production_ledger');
+const { getProductionSummary } = require('../simulation/economy/production_ledger');
 const { avoidableDeathCount, getOutcomeRewardSettings } = require('../ai/outcome_reward');
 
 const MONTHS_PER_YEAR = 12;

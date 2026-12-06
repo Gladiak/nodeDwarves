@@ -7,9 +7,9 @@ const { getClanLabel, getClanEffects } = require('../clans');
 const { buildLocalizedLore, capitalize, describeMorale, resolveRoleLabel } = require('../dwarf_lore');
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../dwarf_identity');
 const { findNearestPlace } = require('../place_identity');
-const { ensureDwarfSocialState } = require('../simulation/social_drama');
-const { getDwarfBiography } = require('../simulation/experience_ledger');
-const { getDwarfNemesisMemory } = require('../simulation/epic_conflicts');
+const { ensureDwarfSocialState } = require('../simulation/culture/social_drama');
+const { getDwarfBiography } = require('../simulation/narrative/experience_ledger');
+const { getDwarfNemesisMemory } = require('../simulation/conflict/epic_conflicts');
 const { translator, slugKey, languageOf } = require('../i18n');
 const { translateEventText } = require('./event_text');
 

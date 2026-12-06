@@ -7,12 +7,12 @@ const path = require('path');
 
 const config = require('../../config.json');
 const { createInitialState } = require('../../src/state');
-const { pushEvent } = require('../../src/simulation/events');
+const { pushEvent } = require('../../src/simulation/narrative/events');
 const {
   createExperienceLedger,
   recordExperienceEvent,
   getDwarfBiography,
-} = require('../../src/simulation/experience_ledger');
+} = require('../../src/simulation/narrative/experience_ledger');
 const {
   createChronicleState,
   recordChronicleEvent,
@@ -20,12 +20,12 @@ const {
   carryChronicleAcrossCycle,
   verifyChronicleRecord,
   reviewSagaQuality,
-} = require('../../src/simulation/chronicle');
+} = require('../../src/simulation/narrative/chronicle');
 const { exportChronicle, resolveSafeOutputDirectory } = require('../../src/chronicle_export');
 const { buildInspectPanel } = require('../../src/render/inspect');
 const { buildTransitionPanel } = require('../../src/render/transition');
 const { buildObservation } = require('../../src/ai/observation');
-const { runEndgameReset } = require('../../src/simulation/endgame');
+const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 
 const runtime = { gridWidth: 120, gridHeight: 50, playableArea: 6000 };
 

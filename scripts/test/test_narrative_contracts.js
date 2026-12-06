@@ -12,7 +12,7 @@ const {
   reduceNarrativeEventToLimit,
   normalizeEventLogEntry,
   isDramaEventCategory,
-} = require('../../src/simulation/events');
+} = require('../../src/simulation/narrative/events');
 const {
   MAX_SERIALIZED_EVENT_BYTES,
   buildNarrativeEventId,
@@ -20,15 +20,15 @@ const {
   commitNarrativeEventIdentity,
   validateNarrativeEvent,
   assertNarrativeEvent,
-} = require('../../src/simulation/narrative_contract');
+} = require('../../src/simulation/narrative/narrative_contract');
 const {
   handleDeaths,
   updateRelationships,
   handleReproduction,
-} = require('../../src/simulation/population');
-const { ensureSettlementFoundingEvent } = require('../../src/simulation/lifecycle_events');
-const { emitSocialIncidentEvent } = require('../../src/simulation/social_events');
-const { updateSocialDrama } = require('../../src/simulation/social_drama');
+} = require('../../src/simulation/people/population');
+const { ensureSettlementFoundingEvent } = require('../../src/simulation/narrative/lifecycle_events');
+const { emitSocialIncidentEvent } = require('../../src/simulation/narrative/social_events');
+const { updateSocialDrama } = require('../../src/simulation/culture/social_drama');
 const {
   emitSurfaceRaidStarted,
   emitSurfaceRaidResolved,
@@ -37,8 +37,8 @@ const {
   emitUnderrealmChampionEncounter,
   emitDwarfChampionChanged,
   emitDeepRaidEvent,
-} = require('../../src/simulation/combat_events');
-const { updateRaidTick } = require('../../src/simulation/raids');
+} = require('../../src/simulation/narrative/combat_events');
+const { updateRaidTick } = require('../../src/simulation/conflict/raids');
 const {
   emitWarriorMarkChanged,
   emitWarriorRetired,
@@ -47,8 +47,8 @@ const {
   emitWarriorTournamentInjury,
   emitWarriorTournamentDeath,
   emitWarriorTournamentCrowned,
-} = require('../../src/simulation/warrior_events');
-const { updateWarriors } = require('../../src/simulation/warriors');
+} = require('../../src/simulation/narrative/warrior_events');
+const { updateWarriors } = require('../../src/simulation/conflict/warriors');
 const {
   emitSchismDoctrineShifted,
   emitSchismPhaseShifted,
@@ -58,8 +58,8 @@ const {
   emitSchismDecreeProposed,
   emitSchismDecreeChanged,
   emitSchismClimaxChanged,
-} = require('../../src/simulation/political_events');
-const { updateSchism, notifySchismFestivalStarted } = require('../../src/simulation/schism');
+} = require('../../src/simulation/narrative/political_events');
+const { updateSchism, notifySchismFestivalStarted } = require('../../src/simulation/culture/schism');
 const {
   emitEndgameArtifactRecovered,
   emitEndgameArtifactCollectionCompleted,
@@ -67,17 +67,17 @@ const {
   emitEndgameCycleClosed,
   emitEndgameWarriorCompanyCarriedOver,
   emitEndgameTransitionCompleted,
-} = require('../../src/simulation/endgame_events');
+} = require('../../src/simulation/narrative/endgame_events');
 const {
   shouldTriggerEndgameReset,
   runEndgameReset,
-} = require('../../src/simulation/endgame');
+} = require('../../src/simulation/conflict/endgame');
 const {
   buildResourceConsequences,
   buildSecondaryActor,
   buildSecondaryLocation,
   emitSecondaryEvent,
-} = require('../../src/simulation/secondary_events');
+} = require('../../src/simulation/narrative/secondary_events');
 const { auditNarrativeProducers } = require('../tools/audit_narrative_producers');
 const { buildEventLogPanel } = require('../../src/render/event_log_panel');
 const { applyStoryRibbon, buildStoryRibbon } = require('../../src/render/story_ribbon');
@@ -115,13 +115,13 @@ const {
   getStoryDirectorConfig,
   processStoryDirectorEvent,
   scoreStoryEvent,
-} = require('../../src/simulation/story_director');
+} = require('../../src/simulation/narrative/story_director');
 const {
   HARD_MAX_CHAPTER_EVENT_REFS,
   HARD_MAX_CHAPTER_SUMMARY_CHARS,
   HARD_MAX_SAGA_ACTOR_REFS,
   HARD_MAX_SAGA_CHAPTERS,
-} = require('../../src/simulation/story_sagas');
+} = require('../../src/simulation/narrative/story_sagas');
 const {
   createDwarfIdentityCache,
   formatNamedEventMessage,
@@ -2622,7 +2622,7 @@ function validateStoryDirectorStateContract() {
   const roundTrip = ensureStoryDirectorState({ story: serialized }, extremeConfig);
   assert(JSON.stringify(roundTrip) === JSON.stringify(repaired), 'Story state JSON round-trip drifted.');
 
-  const source = fs.readFileSync(path.join(ROOT, 'src/simulation/story_director.js'), 'utf8');
+  const source = fs.readFileSync(path.join(ROOT, 'src/simulation/narrative/story_director.js'), 'utf8');
   assert(!source.includes('Math.random'), 'Story Director source references gameplay RNG.');
   assert(!source.includes('Date.now'), 'Story Director source references wall-clock time.');
   assert(!source.includes('performance.now'), 'Story Director source references render timing.');
@@ -3111,7 +3111,7 @@ function validateStorySagaAggregationContract() {
         === JSON.stringify(rightEvents.map((event) => event.sagaId)),
     'Equal causal streams produced different saga IDs or state.',
   );
-  const sagaSource = fs.readFileSync(path.join(ROOT, 'src/simulation/story_sagas.js'), 'utf8');
+  const sagaSource = fs.readFileSync(path.join(ROOT, 'src/simulation/narrative/story_sagas.js'), 'utf8');
   assert(!sagaSource.includes('Math.random'), 'Saga aggregation source references gameplay RNG.');
   assert(!sagaSource.includes('Date.now'), 'Saga aggregation source references wall-clock time.');
   assert(!sagaSource.includes('performance.now'), 'Saga aggregation source references render timing.');

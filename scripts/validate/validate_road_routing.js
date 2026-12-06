@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { performance } = require('perf_hooks');
-const { moveWithDetour } = require('../../src/simulation/movement');
+const { moveWithDetour } = require('../../src/simulation/people/movement');
 const ROOT = path.resolve(__dirname, '..', '..');
 
 // Read one report variant, keeping the canonical cached baseline as the default control.
