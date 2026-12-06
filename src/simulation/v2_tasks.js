@@ -9,6 +9,8 @@
 //   resolve(state, config, job) -> {x, y} | null   (current target, null cancels the job)
 //   complete(state, config, job, dwarf)           (effect of the finished work)
 //   workRate(state, config, job, dwarf) -> number (optional, work done per tick, default 1)
+//   start(state, config, task) -> boolean          (optional, when a dwarf takes the task: false leaves it untaken,
+//                                                   e.g. a well whose materials an earlier task of the tick took)
 // `key` identifies one piece of work (e.g. `sow:field_12`); a key already held by a job is not offered
 // again. Providers are RNG-free unless they draw inside their own stream (random_streams).
 
@@ -66,6 +68,8 @@ function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null, fil
       if (distance < bestDistance) { bestDistance = distance; best = i; }
     }
     if (best < 0) continue;
+    const provider = providers.get(task.provider);
+    if (typeof provider.start === 'function' && provider.start(state, config, task) === false) continue;
     const dwarf = free.splice(best, 1)[0];
     const job = {
       id: `job_${state.jobCounter++}`,

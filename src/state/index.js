@@ -1776,8 +1776,7 @@ function createUnderrealmState(config, runtime, surfaceTerrain, previousUnderrea
 }
 
 // Build the initial simulation state.
-function createInitialState(config, runtime) {
-  const terrain = createTerrain(config, runtime, null);
+function createInitialState(config, runtime, terrain = createTerrain(config, runtime, null)) {
   const occupied = new Set();
   const mapScaleContext = getResourceMapScale(config, runtime);
   const scaledTargets = buildScaledTargets(config, mapScaleContext);

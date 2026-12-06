@@ -52,6 +52,20 @@
     "road": "strada",
     "bridge": "ponte"
   },
+  "ruins": {
+    "pass_wall": "muro del passo in rovina",
+    "castle": "castello in rovina",
+    "castrum": "antico accampamento di legione",
+    "town": "città sepolta",
+    "lone_tower": "torre di guardia in rovina",
+    "old_road": "strada antica",
+    "necropolis": "tomba lungo la strada",
+    "shrine": "edicola votiva",
+    "hamlet": "borgo abbandonato",
+    "elven_ruin": "rovina elfica",
+    "dark_pit": "pozzo oscuro",
+    "catacomb": "antica catacomba"
+  },
   "sections": {
     "here": "QUI",
     "dwarves": "NANI ({count})",
@@ -330,7 +344,9 @@
     "founded_value_one": "anno {year} · {count} fondatore",
     "founded_value_other": "anno {year} · {count} fondatori",
     "houses": "Case",
-    "founded_year": "anno {year}"
+    "founded_year": "anno {year}",
+    "ruins": "Rovine",
+    "ruins_value": "{name}, di un'epoca perduta (solo paesaggio)"
   },
   "lines": {
     "farming": "agricoltura",

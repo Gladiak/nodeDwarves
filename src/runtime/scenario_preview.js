@@ -6,6 +6,7 @@ const { createTerrain } = require('../state/terrain');
 const { createSessionRandom, withSessionRandom } = require('../session_random');
 const { buildPreviewMap, getPreviewSize } = require('../persistence');
 const { buildRuntime, getTerminalSize } = require('../runtime');
+const { autoAtlasSites, createWorldAtlas } = require('../modes/kingdoms/atlas');
 
 // Describe the preview of a seed at the current terminal size: cache key and the inputs to draw it.
 function describeScenarioPreview(config, seed) {
@@ -14,9 +15,34 @@ function describeScenarioPreview(config, seed) {
   return { key: `${seed}:${runtime.gridWidth}x${runtime.gridHeight}`, seed, config, runtime, width: size.width, height: size.height };
 }
 
+// Describe the Seven Kingdoms world of a seed for the menu: its atlas (at the size of `atlasSize`, a saved
+// world's own, or the config's), a `width` x `height` preview map and the hold sites (`locations`, else the
+// suggested ones for `holds`). Pure: the same job always gives the same preview.
+function describeKingdomsPreview(config, { seed, holds, locations = null, atlasSize = null, width = 120, height = 24 }) {
+  const size = atlasSize ? `${atlasSize.width}x${atlasSize.height}:${atlasSize.gridWidth}x${atlasSize.gridHeight}` : 'config';
+  const sites = locations ? locations.map(({ x, y }) => `${x},${y}`).join(';') : `auto${holds}`;
+  return { key: `kingdoms:${seed}:${size}:${sites}:${width}x${height}`, kind: 'kingdoms', seed, holds, locations,
+    atlasSize, config, width, height };
+}
+
+// A Seven Kingdoms world preview: the preview map, the sites, the atlas size and, for a new world, the atlas
+// itself, so the site picker opens without generating it again.
+function computeKingdomsPreview(job) {
+  const atlasConfig = job.atlasSize ? { ...job.config, kingdoms: { ...job.config.kingdoms,
+    atlas: { ...job.config.kingdoms?.atlas, ...job.atlasSize } } } : job.config;
+  const atlas = createWorldAtlas(atlasConfig, job.seed);
+  const sites = job.locations || autoAtlasSites(atlas, job.holds) || [];
+  return {
+    map: buildPreviewMap({ terrain: atlas.terrain, structures: [] }, job.width, job.height),
+    sites: sites.map(({ x, y }) => ({ x, y })), width: atlas.width, height: atlas.height,
+    atlas: job.locations ? null : atlas,
+  };
+}
+
 // The world a seed founds: the session's first draw is the terrain, so the same seed, config and grid
 // give exactly the map the game starts on. Runs inside its own random stream; Math.random is restored.
 function computeScenarioPreview(job) {
+  if (job.kind === 'kingdoms') return computeKingdomsPreview(job);
   const terrain = withSessionRandom(createSessionRandom(job.seed),
     () => createTerrain(job.config, structuredClone(job.runtime), null));
   return buildPreviewMap({ terrain, structures: [] }, job.width, job.height);
@@ -26,7 +52,8 @@ function computeScenarioPreview(job) {
 // Falls back to drawing them one per timer turn when a worker cannot start.
 function startPreviewWorker(jobs, onReady) {
   if (!jobs.length) return () => {};
-  const payload = jobs.map(({ key, seed, config, runtime, width, height }) => ({ key, seed, config, runtime, width, height }));
+  const payload = jobs.map(({ key, kind, seed, holds, locations, atlasSize, config, runtime, width, height }) => ({
+    key, kind, seed, holds, locations, atlasSize, config, runtime, width, height }));
   try {
     const worker = new Worker(path.join(__dirname, 'scenario_preview.js'), { workerData: { previewJobs: payload } });
     const waiting = new Set(payload.map((job) => job.key));
@@ -70,4 +97,4 @@ if (!isMainThread && workerData && Array.isArray(workerData.previewJobs)) {
   }
 }
 
-module.exports = { describeScenarioPreview, computeScenarioPreview, startPreviewWorker };
+module.exports = { describeScenarioPreview, describeKingdomsPreview, computeScenarioPreview, startPreviewWorker };

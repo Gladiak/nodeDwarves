@@ -209,6 +209,18 @@ function getSimulationTicksPerFrame(controls, nowMs = Date.now()) {
   return Math.max(1, Math.floor(Number(effective.ticksPerFrame || 1)));
 }
 
+// Wall-clock milliseconds that run only while the game runs: a manual pause or a story hold stops them. The
+// clock of the weather on the map, so rain and snow stop falling with the game; equal to the wall clock until
+// the first pause. Ephemeral presentation state, never saved and never read by the simulation.
+function advanceRunningClock(controls, nowMs, paused) {
+  const now = normalizeNow(nowMs);
+  if (!controls.runningClock) controls.runningClock = { lastMs: now, ms: now };
+  const clock = controls.runningClock;
+  if (!paused && now > clock.lastMs) clock.ms += now - clock.lastMs;
+  clock.lastMs = Math.max(clock.lastMs, now);
+  return clock.ms;
+}
+
 // Build a bounded read-only snapshot for renderers and operator feedback.
 function getTimeControlsSnapshot(controls, nowMs = Date.now()) {
   if (!controls || !controls.settings) return null;
@@ -220,6 +232,7 @@ function getTimeControlsSnapshot(controls, nowMs = Date.now()) {
     : selected;
   const autoHold = Boolean(auto && auto.mode === 'hold');
   const paused = Boolean(controls.manualPaused || autoHold);
+  const weatherMs = advanceRunningClock(controls, nowMs, paused);
   return {
     enabled: controls.settings.enabled,
     selectedLevel: selected.id,
@@ -229,6 +242,7 @@ function getTimeControlsSnapshot(controls, nowMs = Date.now()) {
     delayMs: effective.delayMs,
     ticksPerFrame: effective.ticksPerFrame,
     paused,
+    weatherMs,
     pauseReason: controls.manualPaused ? 'manual' : (autoHold ? 'auto' : null),
     pendingStep: controls.pendingSteps > 0 || controls.steppedPaused === true,
     autoProtection: auto ? {

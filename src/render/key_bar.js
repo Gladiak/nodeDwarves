@@ -88,19 +88,33 @@ function paint(text, foregroundKey, backgroundKey, colors) {
 
 // The frame's bottom edge with the key bar inside: exactly `width` cells between the two corners.
 function buildKeyBarEdge(state, config, width, frameSymbols, colors, options = {}) {
+  if (!getKeyBarSettings(config).enabled) return buildKeyEdge([], config, width, frameSymbols, colors);
+  const keys = width < 12 ? [] : resolveKeyBarKeys(state, { ...options, config });
+  return buildKeyEdge(keys, config, width, frameSymbols, colors, { paused: Boolean(options.timeControls && options.timeControls.paused) });
+}
+
+// A frame's bottom edge carrying [key, label] pairs as keycaps, fitted to the width (the first ones kept), a
+// PAUSED badge on the right while `options.paused`, or a notice in place of the keys (`options.notice`).
+function buildKeyEdge(keys, config, width, frameSymbols, colors, options = {}) {
   const horizontal = frameSymbols.horizontal;
   const edge = (text) => paint(text, 'frame', null, colors);
   const plainEdge = `${frameSymbols.bottomLeft}${horizontal.repeat(width)}${frameSymbols.bottomRight}`;
-  if (!getKeyBarSettings(config).enabled || width < 12) return edge(plainEdge);
+  if (width < 12) return edge(plainEdge);
   const colored = !colors || colors.enabled !== false;
-  const paused = Boolean(options.timeControls && options.timeControls.paused);
   const badgeText = ` ❚❚ ${t(config, 'hud.paused')} `;
-  const badge = paused && width >= badgeText.length + 4 ? badgeText : '';
+  const badge = options.paused && width >= badgeText.length + 4 ? badgeText : '';
   const room = width - 3 - (badge ? badge.length + 1 : 0);
+  if (options.notice) {
+    const notice = Array.from(String(options.notice)).slice(0, Math.max(0, room)).join('');
+    const fill = Math.max(0, width - 3 - notice.length - (badge ? badge.length + 1 : 0));
+    return edge(`${frameSymbols.bottomLeft}${horizontal} `) + paint(notice, 'menu_heading', null, colors)
+      + edge(` ${horizontal.repeat(Math.max(0, fill - 1))}`) + (badge ? paint(badge, 'alert_warning', null, colors) + edge(horizontal) : '')
+      + edge(frameSymbols.bottomRight);
+  }
   // Coloured keycaps read " h " on a key background; without colours they read "[h]".
   const pieces = [];
   let used = 0;
-  for (const [key, label] of resolveKeyBarKeys(state, { ...options, config })) {
+  for (const [key, label] of keys) {
     const cap = colored ? ` ${key} ` : `[${key}]`;
     const length = (pieces.length ? SEPARATOR.length : 0) + cap.length + 1 + label.length;
     if (used + length > room) break;
@@ -122,4 +136,4 @@ function buildKeyBarEdge(state, config, width, frameSymbols, colors, options = {
   return out;
 }
 
-module.exports = { buildKeyBarEdge, resolveKeyBarKeys, getKeyBarSettings };
+module.exports = { buildKeyBarEdge, buildKeyEdge, resolveKeyBarKeys, getKeyBarSettings };

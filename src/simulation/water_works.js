@@ -28,6 +28,11 @@ function getWaterWorksSettings(config) {
     // X2 (S5): null means no cap; wells stop where the capacity covers the need or no site is left.
     maxWells: raw.maxWells === null ? Infinity : Math.max(0, Math.floor(num(raw.maxWells, 40))),
     minSourceDistance: Math.max(0, Math.floor(num(raw.minSourceDistance, 0))),
+    // E176: the work plan gathers a waiting well's materials up to its cost (work_plan `plannedWellInputs`).
+    gatherCost: raw.gatherCost === true,
+    // E176: a well's materials are paid when a builder takes the task (kept for the plan if the work is cut short),
+    // so builds that finish sooner cannot spend them while the builder walks and digs.
+    payAtStart: raw.payAtStart === true,
   };
 }
 
@@ -97,9 +102,19 @@ registerTaskProvider({
   name: 'water',
   demand(state, config) {
     const settings = getWaterWorksSettings(config);
-    const site = settings.enabled ? ensureWaterWorksState(state).planned : null;
-    if (!site || (Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost))) return [];
+    const record = settings.enabled ? ensureWaterWorksState(state) : null;
+    const site = record ? record.planned : null;
+    if (!site || (!record.paid && Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost))) return [];
     return [{ key: `well:${site.x},${site.y}`, target: site, workTicks: settings.buildTicks, priority: 2, data: { action: 'build', site } }];
+  },
+  start(state, config) {
+    const settings = getWaterWorksSettings(config);
+    const record = ensureWaterWorksState(state);
+    if (!settings.payAtStart || record.paid || !Object.keys(settings.buildCost).length) return true;
+    if (!hasInputs(state.stockpile, settings.buildCost)) return false;
+    consumeInputs(state.stockpile, settings.buildCost);
+    record.paid = true;
+    return true;
   },
   resolve(state, config, job) {
     const site = ensureWaterWorksState(state).planned;
@@ -114,7 +129,9 @@ registerTaskProvider({
       return;
     }
     // Q1: without the materials the plan stays, so the task comes back once they are in store.
-    if (Object.keys(settings.buildCost).length) {
+    if (record.paid) {
+      record.paid = false;
+    } else if (Object.keys(settings.buildCost).length) {
       if (!hasInputs(state.stockpile, settings.buildCost)) return;
       consumeInputs(state.stockpile, settings.buildCost);
     }

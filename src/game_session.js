@@ -73,6 +73,8 @@ function resolveScenario(config, scenarioId = 'free') {
 // Create the entire interactive simulation within its own resumable random stream.
 function createGameSession(baseConfig, runtime, options = {}) {
   const { config, scenario } = resolveScenario(baseConfig, options.scenarioId);
+  // Keep the regional launcher settings out of colony state and checkpoints.
+  delete config.kingdoms;
   const seed = options.seed ?? scenario.seed ?? crypto.randomBytes(4).readUInt32LE();
   const random = createSessionRandom(seed);
   const session = {
@@ -87,7 +89,7 @@ function createGameSession(baseConfig, runtime, options = {}) {
     presentation: null,
     state: null,
   };
-  session.state = withSessionRandom(random, () => createInitialState(config, session.runtime));
+  session.state = withSessionRandom(random, () => createInitialState(config, session.runtime, options.terrain));
   return session;
 }
 

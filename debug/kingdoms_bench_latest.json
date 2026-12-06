@@ -1,0 +1,1545 @@
+{
+  "machine": {
+    "node": "v26.14.0",
+    "platform": "darwin 27.2.0",
+    "cpu": "Apple M4 Pro",
+    "performanceCores": 8,
+    "efficiencyCores": 4,
+    "memoryGiB": 24,
+    "power": "'AC Power'",
+    "commit": "56c76df",
+    "dirty": true
+  },
+  "config": {
+    "snapshotKey": "3300c274570885c9",
+    "controller": "council",
+    "ticks": 1000,
+    "warmup": 100,
+    "reps": 5,
+    "seeds": [
+      15839,
+      31677
+    ]
+  },
+  "profiles": [
+    {
+      "label": "foundation/2/15839",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1303.5,
+            "min": 1226.2,
+            "max": 1393.1
+          },
+          "colonyTicksPerSecond": 2607.1,
+          "meanPopulation": 27,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 9.32,
+          "blockMsP99": 11.16,
+          "blockMsMax": 14.23,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 9.1,
+          "rssPeakMiB": 621.5,
+          "checkpointMs": 8.4,
+          "checkpointMiB": 3.35,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1160.2,
+            "min": 1153.7,
+            "max": 1193.9
+          },
+          "colonyTicksPerSecond": 2320.4,
+          "meanPopulation": 27,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 12.16,
+          "blockMsP99": 17.44,
+          "blockMsMax": 18.31,
+          "barrierIdleShare": 0.023,
+          "slowestToMedianColony": 1,
+          "mainGcMs": 7.9,
+          "rssPeakMiB": 653,
+          "checkpointMs": 39.8,
+          "checkpointMiB": 4.31,
+          "parity": true,
+          "speedup": 0.89
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1776.4,
+            "min": 1769.7,
+            "max": 1819.4
+          },
+          "colonyTicksPerSecond": 3552.7,
+          "meanPopulation": 27,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 8.24,
+          "blockMsP99": 9.89,
+          "blockMsMax": 10.18,
+          "barrierIdleShare": 0.101,
+          "slowestToMedianColony": 1,
+          "mainGcMs": 8.4,
+          "rssPeakMiB": 659.8,
+          "checkpointMs": 35.7,
+          "checkpointMiB": 4.31,
+          "parity": true,
+          "speedup": 1.36
+        }
+      ]
+    },
+    {
+      "label": "foundation/4/15839",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 775,
+            "min": 733.4,
+            "max": 881.3
+          },
+          "colonyTicksPerSecond": 3099.8,
+          "meanPopulation": 53,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 15.62,
+          "blockMsP99": 18.69,
+          "blockMsMax": 25.05,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 10.6,
+          "rssPeakMiB": 982,
+          "checkpointMs": 14.9,
+          "checkpointMiB": 6.62,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 659.3,
+            "min": 656.3,
+            "max": 661.7
+          },
+          "colonyTicksPerSecond": 2637.4,
+          "meanPopulation": 53,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 19.32,
+          "blockMsP99": 33.84,
+          "blockMsMax": 35.68,
+          "barrierIdleShare": 0.024,
+          "slowestToMedianColony": 1.14,
+          "mainGcMs": 8.5,
+          "rssPeakMiB": 1030.1,
+          "checkpointMs": 77.6,
+          "checkpointMiB": 8.59,
+          "parity": true,
+          "speedup": 0.85
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1031.4,
+            "min": 1002.9,
+            "max": 1061.8
+          },
+          "colonyTicksPerSecond": 4125.7,
+          "meanPopulation": 53,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 13.54,
+          "blockMsP99": 17.49,
+          "blockMsMax": 23.24,
+          "barrierIdleShare": 0.084,
+          "slowestToMedianColony": 1.12,
+          "mainGcMs": 8.2,
+          "rssPeakMiB": 961.2,
+          "checkpointMs": 69.1,
+          "checkpointMiB": 8.59,
+          "parity": true,
+          "speedup": 1.33
+        },
+        {
+          "executor": "4",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1450.7,
+            "min": 1433.2,
+            "max": 1479.5
+          },
+          "colonyTicksPerSecond": 5802.7,
+          "meanPopulation": 53,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 10.42,
+          "blockMsP99": 13.22,
+          "blockMsMax": 13.67,
+          "barrierIdleShare": 0.161,
+          "slowestToMedianColony": 1.13,
+          "mainGcMs": 8,
+          "rssPeakMiB": 1026.6,
+          "checkpointMs": 65.2,
+          "checkpointMiB": 8.59,
+          "parity": true,
+          "speedup": 1.87
+        }
+      ]
+    },
+    {
+      "label": "foundation/7/15839",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 445.5,
+            "min": 428.5,
+            "max": 453.7
+          },
+          "colonyTicksPerSecond": 3118.6,
+          "meanPopulation": 90,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 26.62,
+          "blockMsP99": 31.83,
+          "blockMsMax": 33.07,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 16.7,
+          "rssPeakMiB": 1378.5,
+          "checkpointMs": 25.1,
+          "checkpointMiB": 11.52,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 387.5,
+            "min": 386.6,
+            "max": 388
+          },
+          "colonyTicksPerSecond": 2712.3,
+          "meanPopulation": 90,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 32.63,
+          "blockMsP99": 56.84,
+          "blockMsMax": 57.56,
+          "barrierIdleShare": 0.013,
+          "slowestToMedianColony": 1.35,
+          "mainGcMs": 10.2,
+          "rssPeakMiB": 1348.6,
+          "checkpointMs": 143.9,
+          "checkpointMiB": 14.98,
+          "parity": true,
+          "speedup": 0.87
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 601.5,
+            "min": 593,
+            "max": 607
+          },
+          "colonyTicksPerSecond": 4210.5,
+          "meanPopulation": 90,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 23.9,
+          "blockMsP99": 32.78,
+          "blockMsMax": 34,
+          "barrierIdleShare": 0.134,
+          "slowestToMedianColony": 1.39,
+          "mainGcMs": 8.6,
+          "rssPeakMiB": 1331.4,
+          "checkpointMs": 132.8,
+          "checkpointMiB": 14.98,
+          "parity": true,
+          "speedup": 1.35
+        },
+        {
+          "executor": "4",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 880.4,
+            "min": 830.6,
+            "max": 885.8
+          },
+          "colonyTicksPerSecond": 6162.5,
+          "meanPopulation": 90,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 15.83,
+          "blockMsP99": 20.27,
+          "blockMsMax": 22.95,
+          "barrierIdleShare": 0.214,
+          "slowestToMedianColony": 1.35,
+          "mainGcMs": 8.6,
+          "rssPeakMiB": 1378.8,
+          "checkpointMs": 122,
+          "checkpointMiB": 14.98,
+          "parity": true,
+          "speedup": 1.98
+        },
+        {
+          "executor": "7",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1001.1,
+            "min": 981.2,
+            "max": 1005
+          },
+          "colonyTicksPerSecond": 7007.4,
+          "meanPopulation": 90,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 13.75,
+          "blockMsP99": 21.14,
+          "blockMsMax": 22.85,
+          "barrierIdleShare": 0.256,
+          "slowestToMedianColony": 1.38,
+          "mainGcMs": 8.9,
+          "rssPeakMiB": 1370.1,
+          "checkpointMs": 117.7,
+          "checkpointMiB": 14.98,
+          "parity": true,
+          "speedup": 2.25
+        }
+      ]
+    },
+    {
+      "label": "foundation/2/31677",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1376.1,
+            "min": 1283.3,
+            "max": 1517
+          },
+          "colonyTicksPerSecond": 2752.2,
+          "meanPopulation": 26,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 8.89,
+          "blockMsP99": 10.11,
+          "blockMsMax": 11.49,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 8.7,
+          "rssPeakMiB": 1322,
+          "checkpointMs": 8.1,
+          "checkpointMiB": 3.39,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1049.9,
+            "min": 1039.3,
+            "max": 1051.2
+          },
+          "colonyTicksPerSecond": 2099.8,
+          "meanPopulation": 26,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 12.73,
+          "blockMsP99": 30.14,
+          "blockMsMax": 31.23,
+          "barrierIdleShare": 0.02,
+          "slowestToMedianColony": 1,
+          "mainGcMs": 5.9,
+          "rssPeakMiB": 1364.6,
+          "checkpointMs": 41.3,
+          "checkpointMiB": 4.32,
+          "parity": true,
+          "speedup": 0.76
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1505.2,
+            "min": 1325.5,
+            "max": 1565
+          },
+          "colonyTicksPerSecond": 3010.5,
+          "meanPopulation": 26,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 8.9,
+          "blockMsP99": 10.77,
+          "blockMsMax": 20.64,
+          "barrierIdleShare": 0.096,
+          "slowestToMedianColony": 1,
+          "mainGcMs": 6.8,
+          "rssPeakMiB": 1190.8,
+          "checkpointMs": 35.5,
+          "checkpointMiB": 4.32,
+          "parity": true,
+          "speedup": 1.09
+        }
+      ]
+    },
+    {
+      "label": "foundation/4/31677",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 797.9,
+            "min": 724.8,
+            "max": 834.5
+          },
+          "colonyTicksPerSecond": 3191.8,
+          "meanPopulation": 52,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 14.99,
+          "blockMsP99": 16.3,
+          "blockMsMax": 17.93,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 10.2,
+          "rssPeakMiB": 1047,
+          "checkpointMs": 15.1,
+          "checkpointMiB": 6.92,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 634.8,
+            "min": 633.7,
+            "max": 639
+          },
+          "colonyTicksPerSecond": 2539.3,
+          "meanPopulation": 52,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 19.65,
+          "blockMsP99": 34.56,
+          "blockMsMax": 34.81,
+          "barrierIdleShare": 0.021,
+          "slowestToMedianColony": 1.19,
+          "mainGcMs": 8,
+          "rssPeakMiB": 1086.2,
+          "checkpointMs": 79.2,
+          "checkpointMiB": 8.75,
+          "parity": true,
+          "speedup": 0.8
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 951.7,
+            "min": 913,
+            "max": 961.2
+          },
+          "colonyTicksPerSecond": 3806.7,
+          "meanPopulation": 52,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 14.72,
+          "blockMsP99": 32.37,
+          "blockMsMax": 33.22,
+          "barrierIdleShare": 0.085,
+          "slowestToMedianColony": 1.21,
+          "mainGcMs": 7.1,
+          "rssPeakMiB": 1063.9,
+          "checkpointMs": 70.2,
+          "checkpointMiB": 8.75,
+          "parity": true,
+          "speedup": 1.19
+        },
+        {
+          "executor": "4",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1347.6,
+            "min": 1339.1,
+            "max": 1357.2
+          },
+          "colonyTicksPerSecond": 5390.4,
+          "meanPopulation": 52,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 10.22,
+          "blockMsP99": 12.36,
+          "blockMsMax": 14.86,
+          "barrierIdleShare": 0.178,
+          "slowestToMedianColony": 1.15,
+          "mainGcMs": 6.9,
+          "rssPeakMiB": 1045.2,
+          "checkpointMs": 65.3,
+          "checkpointMiB": 8.75,
+          "parity": true,
+          "speedup": 1.69
+        }
+      ]
+    },
+    {
+      "label": "foundation/7/31677",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 442.7,
+            "min": 437.3,
+            "max": 447.6
+          },
+          "colonyTicksPerSecond": 3099,
+          "meanPopulation": 88,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 27.09,
+          "blockMsP99": 36.56,
+          "blockMsMax": 38.75,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 14.8,
+          "rssPeakMiB": 1385.1,
+          "checkpointMs": 25.2,
+          "checkpointMiB": 11.64,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 381.8,
+            "min": 380.4,
+            "max": 383
+          },
+          "colonyTicksPerSecond": 2672.9,
+          "meanPopulation": 88,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 33.45,
+          "blockMsP99": 58.7,
+          "blockMsMax": 59.43,
+          "barrierIdleShare": 0.013,
+          "slowestToMedianColony": 1.43,
+          "mainGcMs": 10.4,
+          "rssPeakMiB": 1441.8,
+          "checkpointMs": 139.3,
+          "checkpointMiB": 15.01,
+          "parity": true,
+          "speedup": 0.86
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 591.5,
+            "min": 577.3,
+            "max": 596.1
+          },
+          "colonyTicksPerSecond": 4140.7,
+          "meanPopulation": 88,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 26.24,
+          "blockMsP99": 39.79,
+          "blockMsMax": 40.1,
+          "barrierIdleShare": 0.118,
+          "slowestToMedianColony": 1.45,
+          "mainGcMs": 10.5,
+          "rssPeakMiB": 1430.1,
+          "checkpointMs": 130.9,
+          "checkpointMiB": 15.01,
+          "parity": true,
+          "speedup": 1.34
+        },
+        {
+          "executor": "4",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 813.4,
+            "min": 802.6,
+            "max": 827
+          },
+          "colonyTicksPerSecond": 5693.7,
+          "meanPopulation": 88,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 20.01,
+          "blockMsP99": 24.1,
+          "blockMsMax": 29.65,
+          "barrierIdleShare": 0.23,
+          "slowestToMedianColony": 1.43,
+          "mainGcMs": 8.5,
+          "rssPeakMiB": 1462.1,
+          "checkpointMs": 120.8,
+          "checkpointMiB": 15.01,
+          "parity": true,
+          "speedup": 1.84
+        },
+        {
+          "executor": "7",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 1006.9,
+            "min": 990.4,
+            "max": 1009.6
+          },
+          "colonyTicksPerSecond": 7048,
+          "meanPopulation": 88,
+          "ticks": 1000,
+          "startTick": 100,
+          "blockMsP95": 13.94,
+          "blockMsP99": 21.9,
+          "blockMsMax": 22.46,
+          "barrierIdleShare": 0.246,
+          "slowestToMedianColony": 1.35,
+          "mainGcMs": 8.2,
+          "rssPeakMiB": 1390.2,
+          "checkpointMs": 116.5,
+          "checkpointMiB": 15.01,
+          "parity": true,
+          "speedup": 2.27
+        }
+      ]
+    },
+    {
+      "label": "standard/7/15839",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 60.2,
+            "min": 57.6,
+            "max": 60.4
+          },
+          "colonyTicksPerSecond": 301,
+          "meanPopulation": 1285,
+          "ticks": 1000,
+          "startTick": 7400,
+          "blockMsP95": 214.1,
+          "blockMsP99": 232.41,
+          "blockMsMax": 234.98,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 69.7,
+          "rssPeakMiB": 2233.5,
+          "checkpointMs": 81.8,
+          "checkpointMiB": 25.83,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 63.4,
+            "min": 63.1,
+            "max": 64.2
+          },
+          "colonyTicksPerSecond": 317,
+          "meanPopulation": 1285,
+          "ticks": 1000,
+          "startTick": 7400,
+          "blockMsP95": 199.17,
+          "blockMsP99": 216.81,
+          "blockMsMax": 237.98,
+          "barrierIdleShare": 0.005,
+          "slowestToMedianColony": 2.03,
+          "mainGcMs": 19.7,
+          "rssPeakMiB": 2261.1,
+          "checkpointMs": 263,
+          "checkpointMiB": 25.8,
+          "parity": true,
+          "speedup": 1.05
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 79.4,
+            "min": 79,
+            "max": 79.8
+          },
+          "colonyTicksPerSecond": 396.8,
+          "meanPopulation": 1285,
+          "ticks": 1000,
+          "startTick": 7400,
+          "blockMsP95": 161.22,
+          "blockMsP99": 171.99,
+          "blockMsMax": 174.69,
+          "barrierIdleShare": 0.333,
+          "slowestToMedianColony": 2,
+          "mainGcMs": 17,
+          "rssPeakMiB": 2034.5,
+          "checkpointMs": 227.7,
+          "checkpointMiB": 25.8,
+          "parity": true,
+          "speedup": 1.32
+        },
+        {
+          "executor": "4",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 135.4,
+            "min": 134.4,
+            "max": 136
+          },
+          "colonyTicksPerSecond": 676.9,
+          "meanPopulation": 1285,
+          "ticks": 1000,
+          "startTick": 7400,
+          "blockMsP95": 92.18,
+          "blockMsP99": 100.58,
+          "blockMsMax": 106.95,
+          "barrierIdleShare": 0.403,
+          "slowestToMedianColony": 1.98,
+          "mainGcMs": 16.5,
+          "rssPeakMiB": 1756,
+          "checkpointMs": 182.1,
+          "checkpointMiB": 25.8,
+          "parity": true,
+          "speedup": 2.25
+        },
+        {
+          "executor": "7",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 179.5,
+            "min": 178.7,
+            "max": 182.5
+          },
+          "colonyTicksPerSecond": 897.6,
+          "meanPopulation": 1285,
+          "ticks": 1000,
+          "startTick": 7400,
+          "blockMsP95": 72.66,
+          "blockMsP99": 76.67,
+          "blockMsMax": 78.17,
+          "barrierIdleShare": 0.488,
+          "slowestToMedianColony": 1.78,
+          "mainGcMs": 13.1,
+          "rssPeakMiB": 2229.4,
+          "checkpointMs": 181.1,
+          "checkpointMiB": 25.8,
+          "parity": true,
+          "speedup": 2.98
+        }
+      ],
+      "speedLevels": [
+        {
+          "id": "slow",
+          "label": "0.5x",
+          "nominal": 2.5,
+          "sustained": true
+        },
+        {
+          "id": "normal",
+          "label": "1x",
+          "nominal": 5,
+          "sustained": true
+        },
+        {
+          "id": "fast",
+          "label": "2x",
+          "nominal": 10,
+          "sustained": true
+        },
+        {
+          "id": "very_fast",
+          "label": "4x",
+          "nominal": 20,
+          "sustained": true
+        },
+        {
+          "id": "turbo",
+          "label": "5x",
+          "nominal": 25,
+          "sustained": true
+        },
+        {
+          "id": "rapid",
+          "label": "25x",
+          "nominal": 125,
+          "sustained": false
+        },
+        {
+          "id": "warp",
+          "label": "100x",
+          "nominal": 500,
+          "sustained": false
+        }
+      ],
+      "speedLevelsBest": {
+        "executor": "7",
+        "levels": [
+          {
+            "id": "slow",
+            "label": "0.5x",
+            "nominal": 2.5,
+            "sustained": true
+          },
+          {
+            "id": "normal",
+            "label": "1x",
+            "nominal": 5,
+            "sustained": true
+          },
+          {
+            "id": "fast",
+            "label": "2x",
+            "nominal": 10,
+            "sustained": true
+          },
+          {
+            "id": "very_fast",
+            "label": "4x",
+            "nominal": 20,
+            "sustained": true
+          },
+          {
+            "id": "turbo",
+            "label": "5x",
+            "nominal": 25,
+            "sustained": true
+          },
+          {
+            "id": "rapid",
+            "label": "25x",
+            "nominal": 125,
+            "sustained": true
+          },
+          {
+            "id": "warp",
+            "label": "100x",
+            "nominal": 500,
+            "sustained": false
+          }
+        ]
+      }
+    },
+    {
+      "label": "standard/7/31677",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 61.5,
+            "min": 60.4,
+            "max": 62
+          },
+          "colonyTicksPerSecond": 369.3,
+          "meanPopulation": 1256,
+          "ticks": 1000,
+          "startTick": 6900,
+          "blockMsP95": 223.52,
+          "blockMsP99": 253.5,
+          "blockMsMax": 258.02,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 48.9,
+          "rssPeakMiB": 2130.3,
+          "checkpointMs": 85.6,
+          "checkpointMiB": 27.54,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 65.6,
+            "min": 65.6,
+            "max": 66.1
+          },
+          "colonyTicksPerSecond": 393.5,
+          "meanPopulation": 1256,
+          "ticks": 1000,
+          "startTick": 6900,
+          "blockMsP95": 211.7,
+          "blockMsP99": 251.19,
+          "blockMsMax": 260.16,
+          "barrierIdleShare": 0.004,
+          "slowestToMedianColony": 1.77,
+          "mainGcMs": 23.3,
+          "rssPeakMiB": 2095.3,
+          "checkpointMs": 274.7,
+          "checkpointMiB": 27.32,
+          "parity": true,
+          "speedup": 1.07
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 103.4,
+            "min": 103.1,
+            "max": 104.6
+          },
+          "colonyTicksPerSecond": 620.4,
+          "meanPopulation": 1256,
+          "ticks": 1000,
+          "startTick": 6900,
+          "blockMsP95": 133.67,
+          "blockMsP99": 152.81,
+          "blockMsMax": 154.74,
+          "barrierIdleShare": 0.102,
+          "slowestToMedianColony": 1.76,
+          "mainGcMs": 14.3,
+          "rssPeakMiB": 1787.8,
+          "checkpointMs": 237.3,
+          "checkpointMiB": 27.32,
+          "parity": true,
+          "speedup": 1.68
+        },
+        {
+          "executor": "4",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 143.3,
+            "min": 143,
+            "max": 144.6
+          },
+          "colonyTicksPerSecond": 859.6,
+          "meanPopulation": 1256,
+          "ticks": 1000,
+          "startTick": 6900,
+          "blockMsP95": 92.86,
+          "blockMsP99": 108.25,
+          "blockMsMax": 117.46,
+          "barrierIdleShare": 0.315,
+          "slowestToMedianColony": 1.66,
+          "mainGcMs": 14.3,
+          "rssPeakMiB": 1769.4,
+          "checkpointMs": 206.7,
+          "checkpointMiB": 27.32,
+          "parity": true,
+          "speedup": 2.33
+        },
+        {
+          "executor": "7",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 194.3,
+            "min": 192.5,
+            "max": 196.7
+          },
+          "colonyTicksPerSecond": 1166,
+          "meanPopulation": 1256,
+          "ticks": 1000,
+          "startTick": 6900,
+          "blockMsP95": 73.01,
+          "blockMsP99": 85.03,
+          "blockMsMax": 88.58,
+          "barrierIdleShare": 0.419,
+          "slowestToMedianColony": 1.6,
+          "mainGcMs": 11.4,
+          "rssPeakMiB": 2197.4,
+          "checkpointMs": 199.4,
+          "checkpointMiB": 27.32,
+          "parity": true,
+          "speedup": 3.16
+        }
+      ],
+      "speedLevels": [
+        {
+          "id": "slow",
+          "label": "0.5x",
+          "nominal": 2.5,
+          "sustained": true
+        },
+        {
+          "id": "normal",
+          "label": "1x",
+          "nominal": 5,
+          "sustained": true
+        },
+        {
+          "id": "fast",
+          "label": "2x",
+          "nominal": 10,
+          "sustained": true
+        },
+        {
+          "id": "very_fast",
+          "label": "4x",
+          "nominal": 20,
+          "sustained": true
+        },
+        {
+          "id": "turbo",
+          "label": "5x",
+          "nominal": 25,
+          "sustained": true
+        },
+        {
+          "id": "rapid",
+          "label": "25x",
+          "nominal": 125,
+          "sustained": false
+        },
+        {
+          "id": "warp",
+          "label": "100x",
+          "nominal": 500,
+          "sustained": false
+        }
+      ],
+      "speedLevelsBest": {
+        "executor": "7",
+        "levels": [
+          {
+            "id": "slow",
+            "label": "0.5x",
+            "nominal": 2.5,
+            "sustained": true
+          },
+          {
+            "id": "normal",
+            "label": "1x",
+            "nominal": 5,
+            "sustained": true
+          },
+          {
+            "id": "fast",
+            "label": "2x",
+            "nominal": 10,
+            "sustained": true
+          },
+          {
+            "id": "very_fast",
+            "label": "4x",
+            "nominal": 20,
+            "sustained": true
+          },
+          {
+            "id": "turbo",
+            "label": "5x",
+            "nominal": 25,
+            "sustained": true
+          },
+          {
+            "id": "rapid",
+            "label": "25x",
+            "nominal": 125,
+            "sustained": true
+          },
+          {
+            "id": "warp",
+            "label": "100x",
+            "nominal": 500,
+            "sustained": false
+          }
+        ]
+      }
+    },
+    {
+      "label": "late/7/15839",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 50.2,
+            "min": 49,
+            "max": 54.3
+          },
+          "colonyTicksPerSecond": 250.9,
+          "meanPopulation": 1530,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 265.47,
+          "blockMsP99": 281.64,
+          "blockMsMax": 310.45,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 68.5,
+          "rssPeakMiB": 2337.9,
+          "checkpointMs": 83.5,
+          "checkpointMiB": 26.38,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 52.6,
+            "min": 52.4,
+            "max": 57.1
+          },
+          "colonyTicksPerSecond": 262.8,
+          "meanPopulation": 1530,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 260.79,
+          "blockMsP99": 308.47,
+          "blockMsMax": 312.73,
+          "barrierIdleShare": 0.003,
+          "slowestToMedianColony": 2.18,
+          "mainGcMs": 22.5,
+          "rssPeakMiB": 2192.2,
+          "checkpointMs": 258.2,
+          "checkpointMiB": 26.41,
+          "parity": true,
+          "speedup": 1.05
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 67.8,
+            "min": 67.5,
+            "max": 69.9
+          },
+          "colonyTicksPerSecond": 339.1,
+          "meanPopulation": 1530,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 195.91,
+          "blockMsP99": 220.27,
+          "blockMsMax": 220.77,
+          "barrierIdleShare": 0.321,
+          "slowestToMedianColony": 2.1,
+          "mainGcMs": 16.7,
+          "rssPeakMiB": 2176.1,
+          "checkpointMs": 233.3,
+          "checkpointMiB": 26.41,
+          "parity": true,
+          "speedup": 1.35
+        },
+        {
+          "executor": "4",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 111.6,
+            "min": 110.9,
+            "max": 112.8
+          },
+          "colonyTicksPerSecond": 557.9,
+          "meanPopulation": 1530,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 123.05,
+          "blockMsP99": 130.78,
+          "blockMsMax": 131.81,
+          "barrierIdleShare": 0.388,
+          "slowestToMedianColony": 2.09,
+          "mainGcMs": 18,
+          "rssPeakMiB": 2206.7,
+          "checkpointMs": 213.7,
+          "checkpointMiB": 26.41,
+          "parity": true,
+          "speedup": 2.22
+        },
+        {
+          "executor": "7",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 143,
+            "min": 141.3,
+            "max": 146.5
+          },
+          "colonyTicksPerSecond": 715.1,
+          "meanPopulation": 1530,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 96.3,
+          "blockMsP99": 100.64,
+          "blockMsMax": 105.08,
+          "barrierIdleShare": 0.505,
+          "slowestToMedianColony": 1.88,
+          "mainGcMs": 16.8,
+          "rssPeakMiB": 2203.1,
+          "checkpointMs": 191.1,
+          "checkpointMiB": 26.41,
+          "parity": true,
+          "speedup": 2.85
+        }
+      ],
+      "speedLevels": [
+        {
+          "id": "slow",
+          "label": "0.5x",
+          "nominal": 2.5,
+          "sustained": true
+        },
+        {
+          "id": "normal",
+          "label": "1x",
+          "nominal": 5,
+          "sustained": true
+        },
+        {
+          "id": "fast",
+          "label": "2x",
+          "nominal": 10,
+          "sustained": true
+        },
+        {
+          "id": "very_fast",
+          "label": "4x",
+          "nominal": 20,
+          "sustained": true
+        },
+        {
+          "id": "turbo",
+          "label": "5x",
+          "nominal": 25,
+          "sustained": true
+        },
+        {
+          "id": "rapid",
+          "label": "25x",
+          "nominal": 125,
+          "sustained": false
+        },
+        {
+          "id": "warp",
+          "label": "100x",
+          "nominal": 500,
+          "sustained": false
+        }
+      ],
+      "speedLevelsBest": {
+        "executor": "7",
+        "levels": [
+          {
+            "id": "slow",
+            "label": "0.5x",
+            "nominal": 2.5,
+            "sustained": true
+          },
+          {
+            "id": "normal",
+            "label": "1x",
+            "nominal": 5,
+            "sustained": true
+          },
+          {
+            "id": "fast",
+            "label": "2x",
+            "nominal": 10,
+            "sustained": true
+          },
+          {
+            "id": "very_fast",
+            "label": "4x",
+            "nominal": 20,
+            "sustained": true
+          },
+          {
+            "id": "turbo",
+            "label": "5x",
+            "nominal": 25,
+            "sustained": true
+          },
+          {
+            "id": "rapid",
+            "label": "25x",
+            "nominal": 125,
+            "sustained": true
+          },
+          {
+            "id": "warp",
+            "label": "100x",
+            "nominal": 500,
+            "sustained": false
+          }
+        ]
+      }
+    },
+    {
+      "label": "late/7/31677",
+      "rows": [
+        {
+          "executor": "serial",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 47.2,
+            "min": 46,
+            "max": 49
+          },
+          "colonyTicksPerSecond": 283,
+          "meanPopulation": 1694,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 276.32,
+          "blockMsP99": 327.72,
+          "blockMsMax": 354.71,
+          "barrierIdleShare": null,
+          "slowestToMedianColony": null,
+          "mainGcMs": 65.9,
+          "rssPeakMiB": 2104.4,
+          "checkpointMs": 87.8,
+          "checkpointMiB": 26.3,
+          "parity": true,
+          "speedup": 1
+        },
+        {
+          "executor": "1",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 50.6,
+            "min": 49.6,
+            "max": 51.9
+          },
+          "colonyTicksPerSecond": 303.8,
+          "meanPopulation": 1694,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 265.02,
+          "blockMsP99": 315.4,
+          "blockMsMax": 324.28,
+          "barrierIdleShare": 0.003,
+          "slowestToMedianColony": 1.96,
+          "mainGcMs": 16.2,
+          "rssPeakMiB": 2227.7,
+          "checkpointMs": 263.8,
+          "checkpointMiB": 26.28,
+          "parity": true,
+          "speedup": 1.07
+        },
+        {
+          "executor": "2",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 82.2,
+            "min": 81.4,
+            "max": 82.7
+          },
+          "colonyTicksPerSecond": 493,
+          "meanPopulation": 1694,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 166.4,
+          "blockMsP99": 205.35,
+          "blockMsMax": 210.5,
+          "barrierIdleShare": 0.084,
+          "slowestToMedianColony": 1.94,
+          "mainGcMs": 15.6,
+          "rssPeakMiB": 1649.5,
+          "checkpointMs": 218.8,
+          "checkpointMiB": 26.28,
+          "parity": true,
+          "speedup": 1.74
+        },
+        {
+          "executor": "4",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 114.2,
+            "min": 111,
+            "max": 115
+          },
+          "colonyTicksPerSecond": 685.5,
+          "meanPopulation": 1694,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 119.75,
+          "blockMsP99": 155.1,
+          "blockMsMax": 160.53,
+          "barrierIdleShare": 0.306,
+          "slowestToMedianColony": 1.85,
+          "mainGcMs": 15.5,
+          "rssPeakMiB": 1857.3,
+          "checkpointMs": 194.3,
+          "checkpointMiB": 26.28,
+          "parity": true,
+          "speedup": 2.42
+        },
+        {
+          "executor": "7",
+          "reps": 5,
+          "worldTicksPerSecond": {
+            "median": 145.6,
+            "min": 142.9,
+            "max": 149.7
+          },
+          "colonyTicksPerSecond": 873.6,
+          "meanPopulation": 1694,
+          "ticks": 1000,
+          "startTick": 8100,
+          "blockMsP95": 101.4,
+          "blockMsP99": 124.63,
+          "blockMsMax": 129.65,
+          "barrierIdleShare": 0.449,
+          "slowestToMedianColony": 1.78,
+          "mainGcMs": 15.7,
+          "rssPeakMiB": 2196.5,
+          "checkpointMs": 182.1,
+          "checkpointMiB": 26.28,
+          "parity": true,
+          "speedup": 3.08
+        }
+      ],
+      "speedLevels": [
+        {
+          "id": "slow",
+          "label": "0.5x",
+          "nominal": 2.5,
+          "sustained": true
+        },
+        {
+          "id": "normal",
+          "label": "1x",
+          "nominal": 5,
+          "sustained": true
+        },
+        {
+          "id": "fast",
+          "label": "2x",
+          "nominal": 10,
+          "sustained": true
+        },
+        {
+          "id": "very_fast",
+          "label": "4x",
+          "nominal": 20,
+          "sustained": true
+        },
+        {
+          "id": "turbo",
+          "label": "5x",
+          "nominal": 25,
+          "sustained": true
+        },
+        {
+          "id": "rapid",
+          "label": "25x",
+          "nominal": 125,
+          "sustained": false
+        },
+        {
+          "id": "warp",
+          "label": "100x",
+          "nominal": 500,
+          "sustained": false
+        }
+      ],
+      "speedLevelsBest": {
+        "executor": "7",
+        "levels": [
+          {
+            "id": "slow",
+            "label": "0.5x",
+            "nominal": 2.5,
+            "sustained": true
+          },
+          {
+            "id": "normal",
+            "label": "1x",
+            "nominal": 5,
+            "sustained": true
+          },
+          {
+            "id": "fast",
+            "label": "2x",
+            "nominal": 10,
+            "sustained": true
+          },
+          {
+            "id": "very_fast",
+            "label": "4x",
+            "nominal": 20,
+            "sustained": true
+          },
+          {
+            "id": "turbo",
+            "label": "5x",
+            "nominal": 25,
+            "sustained": true
+          },
+          {
+            "id": "rapid",
+            "label": "25x",
+            "nominal": 125,
+            "sustained": true
+          },
+          {
+            "id": "warp",
+            "label": "100x",
+            "nominal": 500,
+            "sustained": false
+          }
+        ]
+      }
+    }
+  ],
+  "tui": [
+    {
+      "executor": "serial",
+      "seconds": 601.2,
+      "startTick": 7300,
+      "endTick": 10289,
+      "worldTicksPerSecond": 4.97,
+      "population": 2158,
+      "frameIntervalMs": {
+        "p50": 200.2,
+        "p95": 214.6,
+        "p99": 231.3,
+        "max": 361.3
+      },
+      "keyToFrameMs": {
+        "p50": 9.1,
+        "p95": 23.7,
+        "max": 62.4,
+        "keys": 299
+      },
+      "autosaves": 4,
+      "exitSaveMs": 158,
+      "rssPeakMiB": 1987.7
+    },
+    {
+      "executor": "7",
+      "seconds": 600.2,
+      "startTick": 7300,
+      "endTick": 10268,
+      "worldTicksPerSecond": 4.95,
+      "population": 2150,
+      "frameIntervalMs": {
+        "p50": 200.6,
+        "p95": 215.1,
+        "p99": 228.4,
+        "max": 491.4
+      },
+      "keyToFrameMs": {
+        "p50": 13.4,
+        "p95": 52.5,
+        "max": 83.3,
+        "keys": 297
+      },
+      "autosaves": 4,
+      "exitSaveMs": 280.5,
+      "rssPeakMiB": 1982.8
+    }
+  ],
+  "parity": true
+}

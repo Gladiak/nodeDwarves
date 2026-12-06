@@ -669,6 +669,58 @@ test('solid base: every caste answers the levy, scholars only while something is
   }
 });
 
+test('well materials (E176): a waiting well is gathered for up to its cost and paid when a builder takes it', (config) => {
+  const { V2_SETS, applySets } = require('./v2_profile');
+  const local = applySets(clone(config), V2_SETS);
+  const state = seeded(2727, () => createInitialState(local, runtime));
+  const { assignV2Tasks, processTaskJob } = require('../src/simulation/v2_tasks');
+  const { plannedWellInputs } = require('../src/simulation/work_plan');
+  const cost = { wood: 12, stone: 10 };
+  local.waterWorks = { ...local.waterWorks, enabled: true, buildCost: cost };
+  const site = { x: 4, y: 4 };
+  const builder = { ...state.dwarves[1], x: 4, y: 4, job: null, expedition: null };
+  const reset = (wood, stone) => {
+    state.waterWorks = { planned: { ...site }, stats: { dug: 0 } };
+    state.stockpile.wood = wood; state.stockpile.stone = stone;
+    state.jobs = []; builder.job = null;
+  };
+  const take = () => assignV2Tasks(state, local, runtime, [builder], null, (task) => task.provider === 'water');
+  // Off: the old rule, materials spent only when the well is finished, no gathering floor.
+  reset(12, 10);
+  take();
+  assert.equal(builder.job.task, 'water');
+  assert.deepEqual([state.stockpile.wood, state.stockpile.stone], [12, 10], 'off: nothing paid at the start');
+  assert.equal(plannedWellInputs(state, local), null, 'off: no gathering floor');
+  // gatherCost: the floor while the well waits, none once the materials are in store or paid.
+  local.waterWorks.gatherCost = true;
+  reset(3, 10);
+  assert.deepEqual(plannedWellInputs(state, local), cost);
+  const shortages = computeShortages(state, { wood: 8, stone: 6 }, null, local, { minTargets: cost });
+  const wood = shortages.find((entry) => entry.resource === 'wood');
+  assert(wood && wood.effectiveTarget >= 12 && wood.missing >= 9, 'wood is short up to the well cost');
+  reset(12, 10);
+  assert.equal(plannedWellInputs(state, local), null);
+  // payAtStart: paid once when taken, kept for the plan when the work is cut short, the well built for nothing more.
+  local.waterWorks.payAtStart = true;
+  reset(12, 10);
+  take();
+  assert.deepEqual([state.stockpile.wood, state.stockpile.stone, state.waterWorks.paid], [0, 0, true]);
+  assert.equal(plannedWellInputs(state, local), null, 'paid: nothing left to gather');
+  state.jobs = []; builder.job = null;
+  take();
+  assert.equal(builder.job.task, 'water', 'a paid well is offered again without materials');
+  assert.deepEqual([state.stockpile.wood, state.stockpile.stone], [0, 0], 'and is not paid twice');
+  builder.job.workRemaining = 0;
+  const structures = state.structures.length;
+  processTaskJob(builder, state, local, runtime);
+  assert.equal(state.structures.length, structures + 1);
+  assert.deepEqual([state.waterWorks.planned, state.waterWorks.paid, state.stockpile.wood], [null, false, 0]);
+  // Without the materials a well is not taken.
+  reset(5, 10);
+  take();
+  assert.equal(builder.job, null);
+});
+
 test('fair order: a short store goes to the neediest, off keeps the line order', (config, state) => {
   const [first, second, third] = state.dwarves;
   const setup = () => {

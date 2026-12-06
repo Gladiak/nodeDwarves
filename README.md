@@ -4,8 +4,8 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v3.3.0 - A Hold in Two Tongues**: the whole game in English or Italian, a lens to look at any tile of the map, seasonal weather, safer Underrealm crews, wells beyond a full village and a smarter AI steward. 🇮🇹🔎
-Before it, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
+Current release: **v3.4.0 - The Seven Kingdoms**: seven holds founded on one World map, trading food, water, wood and stone by caravan, signing pacts, sending aid and quarrelling over roads, each hold run by the trained AI steward, plus the ruins of a lost civilization on every map. 👑🏰🐫
+Before it, **v3.3.0 - A Hold in Two Tongues** brought the whole game in English or Italian and a lens to look at any tile of the map, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
 Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
@@ -38,6 +38,7 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - 🍺 Beer is a luxury: it takes water and cultivated grain, and is brewed only when both are to spare.
 - ❄️ Every season stays readable: in winter the snow keeps forests green, water ice-blue and buildings warm, so the hold never fades into the landscape.
 - 🏔️ Every world has its own shape: a great mountain range, twin ranges with a pass, a lone massif, a highland rim, broken hills, a lake basin, a plateau cut by a canyon or a land of lakes. Rivers run down from the heights, the wind leaves dry steppe behind the mountains, reed marshes fill the wet hollows (slow and unhealthy ground), and rock faces block the way. Mountains are drawn with light and shade and snowy peaks, all in the classic CP437 character set.
+- 🏚️ Every world also keeps the ruins of a lost civilization: a castle on a rise above the river, an old legion camp, a broken wall across a mountain pass, the crop marks and fallen columns of a buried town, lone watchtowers, old paved roads with broken bridges and roadside tombs, a wayside shrine, an abandoned hamlet, an elven ruin deep in the forest, a dark pit under the cliffs. They stand on open land, hills and forest (never on rock or water), drawn in thin stone-grey lines; they are scenery only, and a ruin the colony builds over gives way to the village.
 - 🗺️ Every map has its own character: richer or poorer fields and springs, milder or harsher winters, quieter or busier raiders. The same seed always gives the same world.
 - 🏛️ Without an AI, the Colony Council steers with simple, fixed rules: more providers when the harvests run thin,
   bigger winter reserves before a poor year, prudence in outbreaks, ventures only while food is safe.
@@ -129,9 +130,10 @@ colony, its population trend, food and water stores, season and year.
 sheet's lore and the map dashboard; names of dwarves, places and factions stay as they are), the starting speed, colors, the color theme (🎨 Catppuccin Macchiato by default, or
 the classic Forge palette), a color-blind palette, menu animations, map animations
 (🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (🌧️ rain, ⛈️ storm gusts, 🔥 drought
-heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top), day and night (☀️ a long day and 🌙 a shorter
+heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top; it stops falling while the game is paused), day and night (☀️ a long day and 🌙 a shorter
 night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land, fields, herds and travellers darken and 🏮 lantern light glows
-warm around villages, houses and roads; the map stays in daylight at the highest speeds), whether the lens pauses the game,
+warm around villages, houses and roads; the map stays in daylight at the highest speeds), the ruins on the map (🏚️ scenery only),
+whether the lens pauses the game,
 autosave interval, save on exit and the tips for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
 Press `s` to save and `Esc` twice to save and go back to the menu; autosave and a final save on
 Ctrl+C keep each colony in `saves/`.
@@ -139,6 +141,58 @@ Ctrl+C keep each colony in `saves/`.
 Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`, `--resume`,
 `--load saves/COLONY_ID.json` or `--config /path/to/config.json`. `--seed` and `--scenario` start a
 new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
+
+**The Seven Kingdoms.** 🏰🏰🏰🏰🏰🏰🏰 Press `K`, directly below **New colony**, to open the mode
+(`kingdoms.enabled`, on by default). The screen looks like the colony menu: **Continue world** and
+**New world** to play, then the next world's settings, changed in place with ←→: the **seed** (→ or `R` rolls a
+new one, ← goes back, Enter types one), the **scenario** (**Balanced** keeps every route open, **Regional
+crisis** closes all the routes of the busiest hold for a while mid-game, **Border dispute** sets two holds
+quarrelling over the busiest road, **Famine** blights the food of the western holds) and the **government** (the
+trained AI policy, the Classic champion, by default, or the rules-based council; `kingdoms.controller`). The card beside them shows the world those settings found, with
+the suggested site of every hold; the **World archive** sits below.
+
+**New world** founds seven holds on a 512×192 landscape. 🗺️ The map fills the screen with the lit footprint of
+the hold you are placing; move it with the arrows (Shift jumps further, Tab goes back to the suggested site) and
+mark it with Enter, or press `A` to place all the remaining holds. The side panel tells you the region, the
+ground under the cursor (farmland, water, forest and rock against what a hold needs) and whether a hold can stand
+there; every founded hold keeps its coloured outline and badge, and the planned caravan routes appear as you go.
+Backspace undoes a mark and Enter founds once every site is marked. Each hold's map is a window of that same
+landscape, so rivers and ridges run on past its edge. The game opens at native detail over the first hold, drawn
+like a classic colony: the map frame, the hold's dashboard in the top-right corner and the keys in the bottom
+border; `l` opens the legend (every symbol, the weather on the map and the keys). 🔎 Inside a hold the colony panels
+work as in a classic game: `h` its Colony Report, `e` its Event Log, `i` its dwarves, `g` its Explorers' Guild and
+`w` its Warrior League; an open panel follows Tab to the next hold, so you can compare them, and Esc closes it.
+Tab switches holds, Esc shows the
+whole world with every hold boxed in its colour and named as on the site picker (`o` hides the boxes), dotted
+routes (`×` while blocked) and ◆ caravans. 🐫 Press `M` for the market: tabs (←→) for the caravans on the road,
+each on a trip bar from hold to hold, the offers waiting and why, every route with its load, the goods delivered,
+the diplomacy (trust between every pair of holds, pacts, alliances, aid requests and contested roads) and the
+chronicle of who did what to whom. 📜 `R` opens the world report: a card per hold with its dwarves and their trend, its
+stores as bars against the stock target, months of food and water, its barter and main partner, and the
+blockades on a timeline; the arrows pick a hold and Enter visits it. The holds trade food, water, wood and stone on their
+own over a network of nine land routes; a caravan may cross several routes, and both sides of a barter arrive
+together. 🤝 Each hold has a foreign council: holds that trade well come to trust each other and sign pacts
+(more and steadier caravans, and a partner who lets a request for help lapse breaks the pact), a hold short of
+food or water asks a neighbour for aid and gets a one-way caravan, and a tense road can be contested until a
+truce reopens it. No council ever gives away what its own people need. 💾 A World map is saved at founding, with `S`, every 600 world ticks and when you leave; **Continue
+world** and the **World archive** (`D` twice deletes) bring it back, and a damaged save opens its previous copy.
+
+On the world map the arrows and Enter visit a hold, Space pauses, `.` steps one world tick and `[` `]` change the speed; the top
+border shows the world ticks per second the game really keeps up (`≈ t/s`) next to the chosen speed.
+
+⚙️ The holds run on worker threads (`kingdoms.executor.mode` `workers`; `workers`: `auto`, one thread per hold
+up to the cores minus one, or a number); `serial` keeps them all in the main thread. Same seed, same world, tick
+for tick: the workers give exactly the serial result, about three times faster for big worlds (enough for 25x),
+a save pauses the game for a few hundredths of a second and is written in the background, and if a thread fails
+the world rebuilds itself from its last checkpoint and plays the lost ticks again.
+Headless runs: `npm run kingdoms:headless -- --seed 101 --ticks 1000 --audit` (seven auto-placed
+holds; `--scenario regional_crisis`, `--sites x,y:x,y:...`, `--save FILE`, `--resume FILE`,
+`--executor workers --workers 7`). `npm run kingdoms:test` checks trade, saves, the
+seven-hold world and the worker pool; `npm run kingdoms:validate` is the long milestone check (10 seeds ×
+2 scenarios × 8,000 ticks; `--executor workers --parity-every 1000` against a serial twin) and
+`npm run kingdoms:bench` measures speed, memory and the terminal loop (`--tui`). 🧠 `npm run kingdoms:eval`
+compares the current World map with a changed config (`--candidate-config FILE`) or with every hold run by the
+trained Classic champion (`--domestic policy`) on the same worlds.
 
 | Scenario | Difficulty | Focus |
 | --- | --- | --- |
@@ -179,7 +233,7 @@ itself off once seen; switch it back on in **Options**.
 - 👣 `.`: advance exactly one tick and remain paused
 - 💾 `s`: save the current colony
 - 🚪 `Esc`: close the open panel; with none open, press it twice to save and return to the start menu
-- 🗺️ `l`: legend, ending with every game key; arrow keys browse pages when needed
+- 🗺️ `l`: legend (every map symbol, the weather particles: `` ` `` rain, `/` storm, `^` drought heat, `.` snow, then the ruins), ending with every game key; arrow keys browse pages when needed
 - 🔍 `i`: dwarf inspect panel
 - 🔎 `x`: the lens, a cursor over the map (the game pauses while it is open, an **Options** choice). A panel in the
   bottom corner names the tile (terrain, season, water distance, fertility, forest, pasture, roads, nearest village),
@@ -261,7 +315,7 @@ The game's own renderer draws the map alone (no panels, frame or key bar) into P
 git-ignored), ready for a dwarven poster 🧔🏔️, each one by day and by night 🌙 (lit by its villages,
 buildings and roads; `--time=day` or `--time=night` for one of them). The presets first play the colony for
 12,000 ticks (about 15 years, the council at the helm) so fields, houses, roads, canals and mines stand on
-the land; dwarves and wandering herds are left out. Without `--season` the picture is taken at the next end
+the land, among the ruins of the world's lost civilization; dwarves and wandering herds are left out. Without `--season` the picture is taken at the next end
 of spring or summer, when the season's colours have reached the whole map. The PNG and SVG come out at exactly the size asked for, and the map keeps
 about 90 rows at any size: more pixels mean sharper glyphs, not a smaller piece of the world. `--rows=<n>`
 shows more or less of it, `--fontPx=<px>` fixes the row height in pixels instead:
@@ -314,6 +368,7 @@ Milestone checks: `node scripts/validate_save_continuity.js` (uninterrupted vs r
 - `src/state/`: state creation and terrain generation.
 - `src/game_session.js`, `src/session_random.js`, `src/persistence.js`: resumable sessions and save storage.
 - `src/game_version.js`: the game version, save upgrades between versions and the pinned save shape.
+- `src/modes/kingdoms/`, `src/render/kingdoms/`: the experimental Seven Kingdoms world (atlas, sites, route network, barter, world saves, serial and worker executors), terminal loop, site picker, framed views, the colony panels inside a hold, market and world report panels.
 - `src/preferences.js`: the player's menu options (display and save settings only).
 - `src/i18n.js` and `locales/`: interface translations (one folder per language, English the source and fallback);
   `src/render/event_text.js` translates event texts on screen.

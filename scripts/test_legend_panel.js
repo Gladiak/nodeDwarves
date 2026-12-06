@@ -24,7 +24,10 @@ function validateAllEntries() {
           underrealm: { enabled: true, maxUnlockedDepth: 2, activeDepth: depth } };
         const runtime = { gridWidth, gridHeight };
         const sections = buildLegendSections(config, { detailed: true, underrealmActive: depth > 0 });
-        const expected = [...sections.legendParts, ...sections.terrainParts];
+        const expected = [...sections.legendParts, ...sections.terrainParts, ...sections.weatherParts];
+        // The ruins (display.ruins) are scenery in a section of their own after the map's: reachable, before
+        // the keys, but not required on the first page.
+        const ruins = sections.ruinParts || [];
         const first = buildLegendPanel(state, config, runtime);
         const rendered = [];
         const firstPage = [];
@@ -49,16 +52,16 @@ function validateAllEntries() {
           if (page === 0) firstPage.push(...panel.lines.map((line) => line.text));
         }
         const text = rendered.join('\n');
-        for (const entry of expected) assert(text.includes(entry.text), `unreachable ${entry.text} at ${gridWidth}x${gridHeight}`);
+        for (const entry of [...expected, ...ruins]) assert(text.includes(entry.text), `unreachable ${entry.text} at ${gridWidth}x${gridHeight}`);
         // Every symbol fits the first page of a normal popup; the KEYS section closes the legend after them.
         if (gridWidth >= 78 && gridHeight >= 28) {
           const opening = firstPage.join('\n');
           for (const entry of expected) assert(opening.includes(entry.text), `normal popup must fit every default symbol (${entry.text})`);
-          assert(first.pageCount <= 2, 'the keys must follow the symbols within one more page');
+          assert(first.pageCount <= (ruins.length ? 3 : 2), 'the keys must follow the symbols within one more page (two with the ruins)');
         }
         const prose = rendered.filter((line) => !/^[╔╚]/.test(line)).map((line) => line.slice(4, -3).trim()).join(' ').replace(/\s+/g, ' ');
         assert(prose.includes('Pause or resume') && prose.includes('Close panel (twice: menu)'), `keys unreachable at ${gridWidth}x${gridHeight}`);
-        assert(text.lastIndexOf('KEYS') > Math.max(...expected.map((entry) => text.lastIndexOf(entry.text))), 'keys must come after the symbols');
+        assert(text.lastIndexOf('KEYS') > Math.max(...[...expected, ...ruins].map((entry) => text.lastIndexOf(entry.text))), 'keys must come after the symbols');
         assert(!rendered.some((line) => line.includes('[l]')), 'the legend leaves its keys to the key bar');
         const navigation = resolveKeyBarKeys(state, { legendPages: { page: 0, count: first.pageCount } }).map(([, label]) => label).join(' ');
         if (first.pageCount > 1) assert(navigation.includes(`Page 1/${first.pageCount}`), 'overflow needs visible navigation in the key bar');

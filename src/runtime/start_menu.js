@@ -5,10 +5,18 @@ const { listSavedGames, loadGame, deleteSavedGame, getPreviewSize } = require('.
 const { resolveScenario } = require('../game_session');
 const { GAME_VERSION, compareVersions } = require('../game_version');
 const { ageName, ageShort, seasonName } = require('../telemetry/calendar');
-const { describeScenarioPreview, startPreviewWorker } = require('./scenario_preview');
+const { describeKingdomsPreview, describeScenarioPreview, startPreviewWorker } = require('./scenario_preview');
 const { getMenuOptions, readPreferences, writePreferences, applyPreferences } = require('../preferences');
 const { t, slugKey, languageOf } = require('../i18n');
 const { renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth } = require('../render/start_menu');
+const { buildLocalRuntime, isKingdomsEnabled, isWorldSeed } = require('../modes/kingdoms/world');
+const {
+  HOLD_NAMES, atlasHoldCount, atlasSiteIssue, autoAtlasSites, createWorldAtlas, suggestAtlasSite,
+} = require('../modes/kingdoms/atlas');
+const { atlasScenarios } = require('../modes/kingdoms/world');
+const { deleteSavedWorld, getWorldSaveSettings, listSavedWorlds } = require('../modes/kingdoms/persistence');
+const { renderAtlasSetup, regionOf, sitePickerStep } = require('../render/kingdoms/site_picker');
+const { clamp } = require('../utils');
 
 const DWARF = '☻';
 const DOT = '·';
@@ -24,6 +32,19 @@ const NEW_KEYS = [['↑↓', 'choose'], ['Enter', 'found'], ['Esc', 'back']];
 const REROLL_KEYS = [['↑↓', 'choose'], ['Enter', 'found'], ['R', 'new_world'], ['Esc', 'back']];
 const LOAD_KEYS = [['↑↓', 'choose'], ['Enter', 'load'], ['D', 'delete'], ['Esc', 'back']];
 const OPTION_KEYS = [['↑↓', 'choose'], ['←→', 'change'], ['Esc', 'back']];
+const KINGDOMS_KEYS = [['↑↓', 'choose'], ['Enter', 'confirm'], ['R', 'new_seed'], ['Esc', 'back']];
+const KINGDOMS_SETTING_KEYS = [['↑↓', 'choose'], ['←→', 'change'], ['R', 'new_seed'], ['Esc', 'back']];
+const KINGDOMS_SEED_KEYS = [['↑↓', 'choose'], ['←→', 'change'], ['Enter', 'type'], ['Esc', 'back']];
+const WORLD_LOAD_KEYS = [['↑↓', 'choose'], ['Enter', 'load'], ['D', 'delete'], ['Esc', 'back']];
+const SEED_KEYS = [['0–9', 'type'], ['Enter', 'confirm'], ['Esc', 'back']];
+const SITE_MOVES = { '\x1b[A': [0, -1], '\x1b[B': [0, 1], '\x1b[C': [1, 0], '\x1b[D': [-1, 0] };
+// Shift+arrows move the World map cursor this many map cells at once.
+const SITE_JUMP = 6;
+// Rows of the Seven Kingdoms world maps on the menu cards, and how many world previews stay cached.
+const KINGDOMS_MAP_ROWS = 11;
+const KINGDOMS_MAP_COLUMNS = 64;
+const KINGDOMS_PREVIEW_LIMIT = 16;
+const HOLD_ICON = '■';
 
 // Keycap hints in the config's language: [key, label id] pairs become [key, label].
 function keyHints(config, list) {
@@ -50,6 +71,42 @@ function difficultyLabel(config, label) {
 }
 // Scenario world previews by seed and grid size; pure, so eviction never changes a result.
 const previewCache = new Map();
+// Seven Kingdoms world previews (map, sites, atlas) by seed, atlas size and sites; pure like the above.
+const kingdomsPreviewCache = new Map();
+
+// The season and year of a world tick in the player's words ("Summer · Year 3").
+function worldDate(tick, config) {
+  const seasons = (config && config.seasons) || {};
+  const order = Array.isArray(seasons.order) && seasons.order.length ? seasons.order : ['spring', 'summer', 'autumn', 'winter'];
+  const duration = Math.max(1, Number(seasons.durationTicks || 200));
+  const index = Math.floor((Math.max(1, Number(tick) || 1) - 1) / duration);
+  const season = titleCase(seasonName(order[index % order.length], config));
+  return `${season} ${DOT} ${t(config, 'menu.slot.year', { year: Math.floor(index / order.length) + 1 })}`;
+}
+
+// Card rows of the holds, each with its colour square, its name and a value.
+function holdRows(names, values) {
+  return names.map((name, index) => ({ icon: HOLD_ICON, iconColor: `hold_${index + 1}`, label: name, value: values[index] || '' }));
+}
+
+// Map fields of a world card: the preview with every hold as a numbered badge in its colour, or a note while
+// the world is surveyed (or when it could not be drawn).
+function kingdomsMapFields(preview, caption, config) {
+  const base = { mapRows: KINGDOMS_MAP_ROWS, mapCaption: caption };
+  if (!preview) {
+    return { ...base, mapNote: t(config, preview === null ? 'menu.scenario.no_preview' : 'menu.kingdoms.surveying') };
+  }
+  return { ...base, map: preview.map, marks: preview.sites.map((site, index) => ({
+    fx: site.x / preview.width, fy: site.y / preview.height, text: String(index + 1),
+    color: 'hold_badge_text', background: `hold_${index + 1}_background` })) };
+}
+
+// The preview job of a saved world: its own atlas size and hold sites.
+function savedWorldPreviewJob(config, world) {
+  return describeKingdomsPreview(config, { seed: world.seed, holds: world.holds.length,
+    locations: world.locations?.length ? world.locations : null, atlasSize: world.atlas || null,
+    width: KINGDOMS_MAP_COLUMNS, height: KINGDOMS_MAP_ROWS });
+}
 
 // A fresh world seed for the free colony, drawn like the game draws one (crypto, never Math.random).
 function rollSeed() {
@@ -186,6 +243,39 @@ function buildSlotItems(slots, nowMs, config = null) {
   });
 }
 
+// Saved-world entries for the Seven Kingdoms archive: the world's map with its holds, and each hold's dwarves.
+function buildWorldItems(worlds, nowMs, config, previewOf = () => undefined) {
+  const tr = (key, params) => t(config, `menu.kingdoms.${key}`, params);
+  return worlds.map((world) => {
+    if (world.error) {
+      return { label: `✕ ${world.id.slice(0, 8)}`, tone: 'danger', sub: t(config, 'menu.slot.damaged'), world,
+        detail: world.error, card: { title: t(config, 'menu.slot.unavailable'), subtitle: world.id,
+          text: t(config, 'menu.slot.unavailable_text', { error: world.error }) } };
+    }
+    const scenario = world.scenario ? tr(`scenario_${world.scenario}`) : tr('atlas');
+    const controller = world.controller === 'policy' ? tr('policy') : tr('council');
+    const name = tr('world_name', { seed: world.seed });
+    return {
+      label: name,
+      hint: world.recovered ? t(config, 'menu.slot.backup') : `${world.population} ${DWARF}`,
+      hintColor: world.recovered ? 'menu_selected_hint' : undefined,
+      sub: `${worldDate(world.tick, config)} ${DOT} ${relativeTime(world.savedAt, nowMs, config)}`,
+      detail: `${world.savedAt.replace('T', ' ').slice(0, 19)} UTC | ${scenario} | ${controller} | ${world.id.slice(0, 8)}`,
+      world,
+      card: {
+        title: name,
+        badge: world.recovered ? { text: t(config, 'menu.slot.from_backup'), color: 'alert_warning' }
+          : { text: `v${world.gameVersion || GAME_VERSION}`, color: 'menu_muted' },
+        subtitle: `${scenario} ${DOT} ${controller} ${DOT} ${worldDate(world.tick, config)}`,
+        text: tr('holds_standing', { active: world.active, total: world.holds.length }),
+        ...kingdomsMapFields(previewOf(world), t(config, 'menu.slot.seed', { seed: world.seed }), config),
+        rows: holdRows(world.holds.map((hold) => hold.name),
+          world.holds.map(({ population }) => (population ? tr('population', { count: population }) : tr('extinct')))),
+      },
+    };
+  });
+}
+
 // An option's label, detail or choice label in the config's language (English from config.json otherwise).
 function optionText(config, option, field, choice = null) {
   if (choice) return t(config, `content.options.${option.id}.choices.${String(choice.value)}`, null, choice.label);
@@ -229,9 +319,21 @@ function showStartMenu(config, settings, options = {}) {
   const drawSeed = options.drawSeed || rollSeed;
   let scenarioItems = buildScenarioItems(config, drawSeed);
   let liveConfig = config;
-  let screen = 'main';
-  let selected = 0;
-  let message = '';
+  const kingdomsEnabled = isKingdomsEnabled(config);
+  let screen = kingdomsEnabled && options.initialScreen === 'kingdoms' ? 'kingdoms' : 'main';
+  const previousDraft = options.kingdomsDraft;
+  let kingdomsDraft = previousDraft ? { seed: previousDraft.seed, controller: previousDraft.controller } : null;
+  let atlasState;
+  // Seeds rolled away with → (or R), so ← steps back through them.
+  const seedHistory = [];
+  let worldScenario = previousDraft?.scenario || 'balanced';
+  const worldSettings = kingdomsEnabled ? getWorldSaveSettings(config, settings) : null;
+  const worlds = kingdomsEnabled ? listSavedWorlds(worldSettings, config) : [];
+  let latestWorld = worlds.find((world) => !world.error);
+  let seedEntry = null;
+  let returnAction = null;
+  let selected = screen === 'kingdoms' && !latestWorld ? 1 : 0;
+  let message = options.message || '';
   let confirmDelete = null;
   let pending = '';
   let escapeTimer;
@@ -254,6 +356,17 @@ function showStartMenu(config, settings, options = {}) {
       title = tr('menu.titles.options');
       items = buildOptionItems(menuOptions, liveConfig);
       keys = OPTION_KEYS;
+    } else if (screen === 'kingdoms') {
+      title = tr('menu.kingdoms.title');
+      kingdomsDraft ||= { seed: drawSeed(), controller: liveConfig.kingdoms?.controller === 'council' ? 'council' : 'policy' };
+      items = kingdomsItems();
+      const action = items[selected]?.action;
+      if (action === 'seed') keys = seedEntry === null ? KINGDOMS_SEED_KEYS : SEED_KEYS;
+      else keys = action === 'scenario' || action === 'controller' ? KINGDOMS_SETTING_KEYS : KINGDOMS_KEYS;
+    } else if (screen === 'kingdoms_load') {
+      title = tr('menu.kingdoms.archive');
+      items = buildWorldItems(worlds, Date.now(), liveConfig, (world) => kingdomsPreview(savedWorldPreviewJob(liveConfig, world)));
+      keys = WORLD_LOAD_KEYS;
     } else {
       title = tr('menu.titles.main');
       keys = MAIN_KEYS;
@@ -262,6 +375,8 @@ function showStartMenu(config, settings, options = {}) {
       items = [
         { label: tr('menu.main.new_label'), action: 'new', hotkey: 'N',
           detail: tr('menu.main.new_detail', { count: scenarioItems.length }) },
+        ...(kingdomsEnabled ? [{ label: tr('menu.kingdoms.title'), action: 'kingdoms', hotkey: 'K',
+          detail: tr('menu.kingdoms.main_detail', { count: atlasHoldCount(liveConfig) }) }] : []),
         latest
           ? { label: tr('menu.main.continue_label'), action: 'continue', hotkey: 'C',
             hint: `${latestName} ${DOT} ${ageShort(latest.cycle, liveConfig)} ${DOT} ${latest.population} ${DWARF}`,
@@ -274,9 +389,111 @@ function showStartMenu(config, settings, options = {}) {
         { label: tr('menu.main.quit_label'), action: 'quit', hotkey: 'Q', detail: tr('menu.main.quit_detail') },
       ];
     }
+    if (returnAction !== null) {
+      selected = Math.max(0, items.findIndex((item) => item.action === returnAction));
+      returnAction = null;
+    }
     return { screen, title, items, selected, message, keys: keyHints(liveConfig, keys), version: `v${GAME_VERSION}`,
       frame: getMenuSettings(liveConfig).animations ? frame : null,
       empty: screen === 'load' ? tr('menu.empty_load') : undefined, minBody: listBody() };
+  };
+  // The new world's preview job: the draft seed at the configured atlas size, with the suggested sites.
+  const draftPreviewJob = () => describeKingdomsPreview(liveConfig, { seed: kingdomsDraft.seed,
+    holds: atlasHoldCount(liveConfig), width: KINGDOMS_MAP_COLUMNS, height: KINGDOMS_MAP_ROWS });
+  // A cached Seven Kingdoms preview: the result, null when it could not be drawn, undefined while surveyed.
+  const kingdomsPreview = (job) => kingdomsPreviewCache.get(job.key);
+  // The Seven Kingdoms screen: play (continue, new world), the next world's settings changed in place with
+  // ←→ and the archive; every new-world row shows the same card, the world those settings found.
+  const kingdomsItems = () => {
+    const tr = (key, params) => t(liveConfig, `menu.kingdoms.${key}`, params);
+    const total = atlasHoldCount(liveConfig);
+    const scenarios = Object.keys(atlasScenarios(liveConfig));
+    if (!scenarios.includes(worldScenario)) worldScenario = 'balanced';
+    const scenarioLabel = tr(`scenario_${worldScenario}`);
+    const controllerLabel = kingdomsDraft.controller === 'policy' ? tr('policy') : tr('council');
+    const seedCaption = t(liveConfig, 'menu.slot.seed', { seed: kingdomsDraft.seed });
+    const draft = kingdomsPreview(draftPreviewJob());
+    const names = HOLD_NAMES.slice(0, total);
+    const newWorldCard = (text) => ({
+      title: tr('new_world'), badge: { text: scenarioLabel, color: 'menu_value' },
+      subtitle: `${seedCaption} ${DOT} ${controllerLabel}`, text,
+      ...kingdomsMapFields(draft, tr('suggested_sites'), liveConfig),
+      rows: holdRows(names, names.map((_, index) => (draft?.sites[index]
+        ? tr(`region_${regionOf(draft, draft.sites[index])}`) : ''))),
+    });
+    const groups = { play: tr('group_play'), next: tr('group_next'), archive: tr('group_archive') };
+    const latestHolds = latestWorld ? latestWorld.holds : [];
+    const continueItem = latestWorld ? {
+      label: tr('continue'), action: 'continue_world', group: groups.play, hint: `${latestWorld.population} ${DWARF}`,
+      detail: tr('continue_text', { active: latestWorld.active, total: latestHolds.length }),
+      card: {
+        title: tr('continue'),
+        badge: { text: latestWorld.scenario ? tr(`scenario_${latestWorld.scenario}`) : '', color: 'menu_value' },
+        subtitle: `${worldDate(latestWorld.tick, liveConfig)} ${DOT} ${relativeTime(latestWorld.savedAt, Date.now(), liveConfig)}`,
+        text: tr('continue_text', { active: latestWorld.active, total: latestHolds.length }),
+        ...kingdomsMapFields(kingdomsPreview(savedWorldPreviewJob(liveConfig, latestWorld)),
+          t(liveConfig, 'menu.slot.seed', { seed: latestWorld.seed }), liveConfig),
+        rows: holdRows(latestHolds.map((hold) => hold.name),
+          latestHolds.map(({ population }) => (population ? tr('population', { count: population }) : tr('extinct')))),
+      },
+    } : { label: tr('continue'), action: 'continue_world', group: groups.play, tone: 'muted', detail: tr('no_worlds'),
+      card: { title: tr('continue'), text: tr('no_worlds') } };
+    const setting = (action, label, value, text) => ({ label, action, group: groups.next,
+      hint: seedEntry !== null && action === 'seed' ? value : `◄ ${value} ►`, hintShort: value,
+      hintColor: 'menu_value', detail: text, card: newWorldCard(text) });
+    return [
+      continueItem,
+      { label: tr('new_world'), action: 'atlas', group: groups.play, hint: tr('holds_count', { count: total }),
+        detail: tr('new_world_text', { count: total }), card: newWorldCard(tr('new_world_text', { count: total })) },
+      setting('seed', tr('seed'), seedEntry === null ? String(kingdomsDraft.seed) : `${seedEntry}_`, tr('seed_detail')),
+      setting('scenario', tr('scenario'), scenarioLabel, tr(`scenario_${worldScenario}_detail`)),
+      setting('controller', tr('controller'), controllerLabel,
+        tr(kingdomsDraft.controller === 'policy' ? 'policy_detail' : 'council_detail')),
+      ...(worlds.length ? [{ label: tr('archive'), action: 'world_archive', group: groups.archive,
+        hint: String(worlds.length), detail: tr('archive_detail', { count: worlds.length }),
+        card: { title: tr('archive'), text: tr('archive_detail', { count: worlds.length }),
+          rows: worlds.filter((world) => !world.error).slice(0, 6).map((world) => ({
+            label: relativeTime(world.savedAt, Date.now(), liveConfig),
+            value: `${tr('world_name', { seed: world.seed })} ${DOT} ${world.population} ${DWARF}` })) } }] : []),
+    ];
+  };
+  const kingdomsRequested = new Set();
+  // Survey the Seven Kingdoms worlds the cards show, off the main thread: the next world first, then the
+  // latest save and, in the archive, every saved world.
+  const requestKingdomsPreviews = () => {
+    if (finished || options.previews === false || !kingdomsEnabled || !kingdomsDraft) return;
+    const saved = screen === 'kingdoms_load' ? worlds.filter((world) => !world.error).slice(0, 8)
+      : latestWorld ? [latestWorld] : [];
+    const jobs = [draftPreviewJob(), ...saved.map((world) => savedWorldPreviewJob(liveConfig, world))]
+      .filter((job) => !kingdomsPreviewCache.has(job.key) && !kingdomsRequested.has(job.key));
+    if (!jobs.length) return;
+    jobs.forEach((job) => kingdomsRequested.add(job.key));
+    stopWorkers.push(startPreviewWorker(jobs, (key, result) => {
+      kingdomsRequested.delete(key);
+      kingdomsPreviewCache.set(key, result || null);
+      while (kingdomsPreviewCache.size > KINGDOMS_PREVIEW_LIMIT) {
+        kingdomsPreviewCache.delete(kingdomsPreviewCache.keys().next().value);
+      }
+      if (!finished && (screen === 'kingdoms' || screen === 'kingdoms_load')) draw();
+    }));
+  };
+  // Change one of the next world's settings with ←→ (→ or R rolls a new seed, ← returns to the previous one).
+  const changeKingdomsSetting = (action, direction) => {
+    if (action === 'seed') {
+      if (seedEntry !== null) return;
+      if (direction < 0 && seedHistory.length) kingdomsDraft = { ...kingdomsDraft, seed: seedHistory.pop() };
+      else {
+        seedHistory.push(kingdomsDraft.seed);
+        if (seedHistory.length > 32) seedHistory.shift();
+        kingdomsDraft = { ...kingdomsDraft, seed: drawSeed() };
+      }
+      requestKingdomsPreviews();
+    } else if (action === 'scenario') {
+      const scenarios = Object.keys(atlasScenarios(liveConfig));
+      worldScenario = scenarios[(scenarios.indexOf(worldScenario) + direction + scenarios.length) % scenarios.length];
+    } else if (action === 'controller') {
+      kingdomsDraft = { ...kingdomsDraft, controller: kingdomsDraft.controller === 'council' ? 'policy' : 'council' };
+    }
   };
   // Show a cached world preview on a scenario card; until it arrives the card says it is surveying.
   const withPreview = (item) => {
@@ -321,8 +538,15 @@ function showStartMenu(config, settings, options = {}) {
       .map((list) => estimateListBody({ items: list }, innerWidth)));
   };
   const resize = () => { requestPreviews(); draw(); };
+  const isSiteScreen = () => screen === 'kingdoms_atlas';
   const draw = (animationOnly = false) => {
-    const text = renderStartMenu(model(), output.columns || 80, (output.rows || 30) - 1, liveConfig);
+    const width = output.columns || 80;
+    const height = Math.max(1, (output.rows || 30) - 1);
+    let text;
+    if (screen === 'kingdoms_atlas') {
+      text = renderAtlasSetup({ ...atlasState, scenario: worldScenario }, liveConfig, width, height, message,
+        getMenuSettings(liveConfig).animations ? frame : null);
+    } else text = renderStartMenu(model(), width, height, liveConfig);
     const lines = text.split('\n');
     if (animationOnly && previousRows && previousRows.length === lines.length) {
       const changed = lines.map((line, index) => (line === previousRows[index] ? '' : `\x1b[${index + 1};1H${line}`)).join('');
@@ -354,6 +578,28 @@ function showStartMenu(config, settings, options = {}) {
       try { finish({ loaded: loadGame(slot.filePath, settings) }); }
       catch (error) { message = error.message; }
     };
+    const openWorld = (world) => {
+      if (!world || world.error) { message = t(liveConfig, 'menu.kingdoms.no_worlds'); return; }
+      finish({ mode: 'kingdoms', action: 'load', filePath: world.filePath });
+    };
+    // D asks first; D again on the same world deletes its save and backup, inside the world folder only.
+    const deleteWorld = () => {
+      const world = items[selected] && items[selected].world;
+      if (!world) return;
+      if (confirmDelete !== world.filePath) {
+        confirmDelete = world.filePath;
+        message = t(liveConfig, 'menu.kingdoms.delete_confirm', { id: world.id.slice(0, 8) });
+        return;
+      }
+      confirmDelete = null;
+      try { deleteSavedWorld(world.filePath, worldSettings); }
+      catch (error) { message = t(liveConfig, 'menu.messages.delete_failed', { error: error.message }); return; }
+      worlds.splice(worlds.indexOf(world), 1);
+      latestWorld = worlds.find((entry) => !entry.error);
+      message = t(liveConfig, 'menu.kingdoms.deleted', { id: world.id.slice(0, 8) });
+      if (!worlds.length) { screen = 'kingdoms'; selected = 1; return; }
+      selected = Math.min(selected, worlds.length - 1);
+    };
     // D asks first; D again on the same colony deletes its checkpoint and backup for good.
     const deleteSelected = () => {
       const slot = items[selected] && items[selected].slot;
@@ -369,7 +615,7 @@ function showStartMenu(config, settings, options = {}) {
       slots.splice(slots.indexOf(slot), 1);
       latest = slots.find((entry) => !entry.error);
       if (!slots.length) {
-        screen = 'main'; selected = 2;
+        screen = 'main'; returnAction = 'load';
         message = t(liveConfig, 'menu.messages.deleted_last');
         return;
       }
@@ -400,45 +646,159 @@ function showStartMenu(config, settings, options = {}) {
       if (screen === 'new') { finish({ scenarioId: item.scenarioId, seed: item.seed }); return; }
       if (screen === 'load') { openSlot(item.slot); return; }
       if (screen === 'options') { changeOption(item, 1); return; }
+      if (screen === 'kingdoms_load') { openWorld(item.world); return; }
+      if (screen === 'kingdoms') {
+        if (item.action === 'seed') { seedEntry = ''; return; }
+        if (item.action === 'continue_world') { openWorld(latestWorld); return; }
+        if (item.action === 'world_archive') { screen = 'kingdoms_load'; selected = 0; requestKingdomsPreviews(); return; }
+        if (item.action === 'scenario' || item.action === 'controller') { changeKingdomsSetting(item.action, 1); return; }
+        try {
+          if (item.action === 'atlas') {
+            const surveyed = kingdomsPreview(draftPreviewJob())?.atlas;
+            const atlas = atlasState?.atlas.seed === kingdomsDraft.seed ? atlasState.atlas
+              : surveyed?.seed === kingdomsDraft.seed ? surveyed : createWorldAtlas(liveConfig, kingdomsDraft.seed);
+            const total = atlasHoldCount(liveConfig);
+            const remembered = atlasState?.atlas === atlas ? atlasState.locations
+              : previousDraft?.preset === 'atlas' && previousDraft.seed === atlas.seed ? previousDraft.locations : null;
+            const locations = [];
+            for (const point of remembered || []) {
+              if (locations.length < total && !atlasSiteIssue(atlas, point, locations)) locations.push(point);
+            }
+            const cursor = locations.length === total ? locations.at(-1) : suggestAtlasSite(atlas, locations);
+            if (!cursor) throw new Error('The atlas has no suitable founding area.');
+            atlasState = { atlas, cursor, locations, total, seed: kingdomsDraft.seed };
+            screen = 'kingdoms_atlas';
+          }
+        } catch (error) {
+          message = t(liveConfig, 'menu.kingdoms.failed', { error: error.message });
+        }
+        return;
+      }
       if (item.action === 'quit') { finish(null); return; }
       if (item.action === 'continue') { openSlot(latest); return; }
+      if (item.action === 'kingdoms') {
+        screen = 'kingdoms';
+        selected = latestWorld ? 0 : 1;
+        model();
+        requestKingdomsPreviews();
+        return;
+      }
       if (item.action === 'load' && !slots.length) { message = t(liveConfig, 'menu.messages.no_saves'); return; }
       screen = item.action;
       selected = screen === 'new' ? Math.max(0, scenarioItems.findIndex((entry) => entry.scenarioId === 'free')) : 0;
     };
     const back = () => {
       if (screen === 'main') return;
-      selected = { new: 0, load: 2, options: 3 }[screen] ?? 0;
-      screen = 'main'; message = ''; draw();
+      if (seedEntry !== null) seedEntry = null;
+      else if (screen === 'kingdoms_atlas') { returnAction = 'atlas'; screen = 'kingdoms'; }
+      else if (screen === 'kingdoms_load') { returnAction = 'world_archive'; screen = 'kingdoms'; }
+      else { returnAction = screen; screen = 'main'; }
+      message = ''; draw();
+    };
+    const handleAtlasKey = (key) => {
+      if (key === '\x1b') { back(); return; }
+      const { atlas, cursor, locations, total } = atlasState;
+      message = '';
+      if (key === '\r' || key === '\n') {
+        if (locations.length === total) {
+          finish({ mode: 'kingdoms', spec: { ...kingdomsDraft, preset: 'atlas', locations, scenario: worldScenario } });
+          return;
+        }
+        const issue = atlasSiteIssue(atlas, cursor, locations);
+        if (issue) { message = t(liveConfig, `menu.kingdoms.atlas_issue_${issue}`); return; }
+        if (locations.length + 1 < total) {
+          const next = suggestAtlasSite(atlas, [...locations, cursor]);
+          if (!next) { message = t(liveConfig, 'menu.kingdoms.atlas_no_pair'); return; }
+          atlasState.cursor = next;
+        }
+        locations.push(cursor);
+      } else if (key.toLowerCase() === 'a' && locations.length < total) {
+        const filled = autoAtlasSites(atlas, total, locations);
+        if (!filled) { message = t(liveConfig, 'menu.kingdoms.atlas_no_pair'); return; }
+        locations.splice(0, locations.length, ...filled);
+        atlasState.cursor = filled.at(-1);
+      } else if (key === '\x7f' || key === '\b') {
+        atlasState.cursor = locations.pop() || cursor;
+      } else if (key === '\t' && locations.length < total) {
+        const next = suggestAtlasSite(atlas, locations);
+        if (next) atlasState.cursor = next;
+        else message = t(liveConfig, 'menu.kingdoms.atlas_no_pair');
+      } else if (locations.length < total && SITE_MOVES[key.replace(/^S/, '')]) {
+        // One visible map cell per arrow, SITE_JUMP cells with Shift.
+        const [dx, dy] = SITE_MOVES[key.replace(/^S/, '')];
+        const step = sitePickerStep(atlas, output.columns || 80, Math.max(1, (output.rows || 30) - 1));
+        const scale = key.startsWith('S') ? SITE_JUMP : 1;
+        atlasState.cursor = { x: clamp(cursor.x + dx * step.x * scale, 0, atlas.width - 1),
+          y: clamp(cursor.y + dy * step.y * scale, 0, atlas.height - 1) };
+      }
     };
     const onData = (chunk) => {
       if (finished) return;
       clearTimeout(escapeTimer);
       pending += chunk;
       while (pending.length) {
-        model();
-        if (pending === '\x1b' || pending === '\x1b[') {
-          escapeTimer = setTimeout(() => { pending = ''; back(); }, 100);
+        const siteScreen = isSiteScreen();
+        if (!siteScreen) model();
+        const applicationKey = siteScreen && pending.startsWith('\x1bO');
+        if (pending === '\x1b' || pending === '\x1b[' || (applicationKey && pending.length === 2)) {
+          escapeTimer = setTimeout(() => {
+            const escape = pending === '\x1b';
+            pending = '';
+            if (escape || !siteScreen) back();
+          }, 100);
           break;
         }
         let key = pending[0];
         let length = 1;
-        if (pending.startsWith('\x1b[')) { key = pending.slice(0, 3); length = 3; }
+        const shifted = /^\x1b\[1;2([ABCD])/.exec(pending);
+        if (shifted) {
+          key = `S\x1b[${shifted[1]}`; // Shift+arrow.
+          length = shifted[0].length;
+        } else if (pending.startsWith('\x1b[') || applicationKey) {
+          key = '\x1b[' + pending[2];
+          length = 3;
+        }
         pending = pending.slice(length);
         if (key === '\u0003' || key.toLowerCase() === 'q') { finish(null); return; }
+        if (siteScreen) {
+          handleAtlasKey(key);
+          if (finished) return;
+          continue;
+        }
+        if (seedEntry !== null) {
+          if (/^\d$/.test(key) && seedEntry.length < 10) seedEntry += key;
+          else if (key === '\x7f' || key === '\b') seedEntry = seedEntry.slice(0, -1);
+          else if (key === '\r' || key === '\n') {
+            if (seedEntry && isWorldSeed(Number(seedEntry))) {
+              if (Number(seedEntry) !== kingdomsDraft.seed) seedHistory.push(kingdomsDraft.seed);
+              kingdomsDraft = { ...kingdomsDraft, seed: Number(seedEntry) };
+              seedEntry = null;
+              message = '';
+              requestKingdomsPreviews();
+            } else message = t(liveConfig, 'menu.kingdoms.invalid_seed');
+          }
+          continue;
+        }
         if (screen === 'load' && key.toLowerCase() === 'd') { deleteSelected(); continue; }
+        if (screen === 'kingdoms_load' && key.toLowerCase() === 'd') { deleteWorld(); continue; }
         if (confirmDelete) { confirmDelete = null; message = ''; }
         if (key === '\x1b[A' || key === '\x1b[B') {
           selected = (selected + (key === '\x1b[A' ? -1 : 1) + items.length) % Math.max(1, items.length);
           message = '';
         } else if ((key === '\x1b[C' || key === '\x1b[D') && screen === 'options' && items[selected]) {
           changeOption(items[selected], key === '\x1b[C' ? 1 : -1);
+        } else if ((key === '\x1b[C' || key === '\x1b[D') && screen === 'kingdoms' && items[selected]) {
+          changeKingdomsSetting(items[selected].action, key === '\x1b[C' ? 1 : -1);
+          message = '';
         } else if (key === '\r' || key === '\n') activate();
         else if (key === '\x1b') back();
         else if (screen === 'new' && key.toLowerCase() === 'r') rerollSelected();
-        else if (screen === 'main' && ['n', 'c', 'l', 'o'].includes(key.toLowerCase())) {
-          selected = { n: 0, c: 1, l: 2, o: 3 }[key.toLowerCase()];
-          activate();
+        else if (screen === 'kingdoms' && key.toLowerCase() === 'r') {
+          changeKingdomsSetting('seed', 1);
+          message = '';
+        } else if (screen === 'main') {
+          const index = items.findIndex((item) => item.hotkey.toLowerCase() === key.toLowerCase());
+          if (index >= 0) { selected = index; activate(); }
         }
         if (finished) return;
       }
@@ -453,6 +813,7 @@ function showStartMenu(config, settings, options = {}) {
     draw();
     syncAnimation();
     requestPreviews();
+    if (screen === 'kingdoms') requestKingdomsPreviews();
   });
 }
 

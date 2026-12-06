@@ -25,7 +25,7 @@
       }
     },
     "menu_animations": {
-      "label": "Animazioni del menu",
+      "label": "Animazioni menu",
       "detail": "Torce che tremolano, acqua che luccica e un nano che percorre la strada in questa schermata.",
       "choices": {
         "true": "Sì",
@@ -50,6 +50,14 @@
     "weather_effects": {
       "label": "Meteo sulla mappa",
       "detail": "Pioggia, tempeste, foschia della siccità e neve disegnate sul terreno. Nani, edifici e strade restano sempre in primo piano.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
+    "ruins": {
+      "label": "Rovine sulla mappa",
+      "detail": "Mura, torri, antiche strade e tombe di una civiltà perduta sparse sul territorio. Solo paesaggio: non cambiano nulla nel gioco.",
       "choices": {
         "true": "Sì",
         "false": "No"

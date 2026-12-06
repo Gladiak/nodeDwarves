@@ -1,4 +1,147 @@
 {
+  "kingdoms": {
+    "enabled": true,
+    "colonyOverrides": { "waterWorks.gatherCost": true, "waterWorks.payAtStart": true },
+    "controller": "policy",
+    "atlas": {
+      "width": 512,
+      "height": 192,
+      "gridWidth": 120,
+      "gridHeight": 40,
+      "holds": 7,
+      "scenarios": {
+        "balanced": {
+          "blockades": []
+        },
+        "regional_crisis": {
+          "blockades": [
+            {
+              "startTick": 2000,
+              "durationTicks": 2000,
+              "target": "hub"
+            }
+          ]
+        },
+        "border_dispute": {
+          "contests": [
+            {
+              "startTick": 3000,
+              "target": "busiest"
+            }
+          ]
+        },
+        "famine": {
+          "blights": [
+            {
+              "tick": 2500,
+              "good": "food",
+              "share": 0.7,
+              "holds": 3,
+              "target": "west"
+            }
+          ]
+        }
+      },
+      "diplomacy": {
+        "enabled": true,
+        "startTrust": 5000,
+        "maxTrust": 10000,
+        "driftPerRound": 5,
+        "deliveredTrust": 300,
+        "expiredOfferTrust": -100,
+        "aidTrust": 600,
+        "pactTrust": 5500,
+        "pactMinDeliveries": 2,
+        "pactTicks": 2000,
+        "pactCooldownTicks": 1000,
+        "pactMaxLots": 240,
+        "pactKeptTrust": 500,
+        "pactBrokenTrust": -2000,
+        "requestLifetimeTicks": 200,
+        "aidStoreTicks": 150,
+        "aidMaxLots": 12,
+        "aidCooldownTicks": 400,
+        "aidWindowTicks": 2000,
+        "aidMaxLotsPerWindow": 48,
+        "tensionTrust": 4000,
+        "tensionThreshold": 4,
+        "contestTicks": 600,
+        "truceTicks": 1000,
+        "contestCooldownTicks": 2000,
+        "contestCostLots": 6,
+        "contestLossShare": 0.25,
+        "contestTrust": -800,
+        "maxContests": 1,
+        "temperaments": {
+          "enabled": false,
+          "generosity": [0.25, 1],
+          "sociability": [0.25, 1],
+          "belligerence": [0, 1],
+          "aidTrustSpan": 8000,
+          "pactTrustSpan": 3000,
+          "contestTensionSpan": 2
+        }
+      },
+      "trade": {
+        "enabled": true,
+        "barrierTicks": 10,
+        "roundTicks": 100,
+        "offerLifetimeTicks": 300,
+        "capacityLots": 24,
+        "maxLotsPerLeg": 12,
+        "maxPriceRatio": 2,
+        "demandRatio": 1,
+        "acceptDemandRatio": 1.35,
+        "reserveRatio": 0.65,
+        "winterReserveRatio": 1.05,
+        "vitalReserveTicks": 100,
+        "vitalDesiredTicks": 0,
+        "ticksPerTravelCost": 0.25,
+        "chronicleLimit": 128,
+        "extraRoutes": 3,
+        "maxDegree": 4,
+        "proposerShare": 0.5,
+        "terrainCosts": {
+          "hill": 2,
+          "forest": 2,
+          "stone": 3,
+          "mountain": 5,
+          "scarp": 8,
+          "marsh": 4,
+          "river": 7,
+          "lake": null,
+          "water": null
+        }
+      }
+    },
+    "executor": {
+      "mode": "workers",
+      "workers": "auto",
+      "timeoutMs": 60000,
+      "checkpointTicks": 1000,
+      "maxRecoveries": 2
+    },
+    "evaluation": {
+      "ticks": 20000,
+      "sampleEveryTicks": 100,
+      "gate": { "version": 3, "foodMonths": 3, "waterMonths": 2 },
+      "scenarios": ["balanced", "regional_crisis", "border_dispute", "famine"],
+      "fixedSeeds": 48,
+      "freshSeeds": 48,
+      "reducedWorlds": 12,
+      "bootstrap": 2000,
+      "maxAvoidableDeathRise": 0.05
+    },
+    "save": {
+      "enabled": true,
+      "directory": "kingdoms",
+      "autosaveTicks": 600,
+      "minAutosaveMs": 30000,
+      "saveOnExit": true,
+      "keepBackup": true,
+      "maxBytes": 134217728
+    }
+  },
   "startup": {
     "enabled": true,
     "background_seed": 707,
@@ -17,12 +160,42 @@
         "frame_ms": 250
       },
       "difficulty": [
-        { "label": "Gentle start", "group": "Gentle", "pips": 1, "color": "menu_tier_gentle" },
-        { "label": "Standard", "group": "Standard", "pips": 2, "color": "menu_tier_standard" },
-        { "label": "Challenging start", "group": "Challenging", "pips": 3, "color": "menu_tier_challenging" },
-        { "label": "Challenging", "group": "Challenging", "pips": 3, "color": "menu_tier_challenging" },
-        { "label": "Hard", "group": "Hard", "pips": 4, "color": "menu_tier_hard" },
-        { "label": "Expert", "group": "Expert", "pips": 5, "color": "menu_tier_expert" }
+        {
+          "label": "Gentle start",
+          "group": "Gentle",
+          "pips": 1,
+          "color": "menu_tier_gentle"
+        },
+        {
+          "label": "Standard",
+          "group": "Standard",
+          "pips": 2,
+          "color": "menu_tier_standard"
+        },
+        {
+          "label": "Challenging start",
+          "group": "Challenging",
+          "pips": 3,
+          "color": "menu_tier_challenging"
+        },
+        {
+          "label": "Challenging",
+          "group": "Challenging",
+          "pips": 3,
+          "color": "menu_tier_challenging"
+        },
+        {
+          "label": "Hard",
+          "group": "Hard",
+          "pips": 4,
+          "color": "menu_tier_hard"
+        },
+        {
+          "label": "Expert",
+          "group": "Expert",
+          "pips": 5,
+          "color": "menu_tier_expert"
+        }
       ]
     },
     "options": [
@@ -109,6 +282,16 @@
         "label": "Weather on the map",
         "path": "display.weather_effects.enabled",
         "detail": "Rain, storms, drought haze and snow drawn over the land. Dwarves, buildings and roads always stay on top.",
+        "choices": [
+          { "label": "On", "value": true },
+          { "label": "Off", "value": false }
+        ]
+      },
+      {
+        "id": "ruins",
+        "label": "Ruins on the map",
+        "path": "display.ruins.enabled",
+        "detail": "Walls, towers, old roads and tombs of a lost civilization scattered over the land. Scenery only: they change nothing in the game.",
         "choices": [
           { "label": "On", "value": true },
           { "label": "Off", "value": false }
@@ -484,10 +667,79 @@
     "weather_effects": {
       "enabled": true,
       "types": {
-        "rain": { "glyph": "`", "color": [125, 166, 210], "density": 0.02, "speed": 14, "slant": 0.12, "wobble": 0 },
-        "storm": { "glyph": "/", "color": [150, 158, 210], "density": 0.03, "speed": 26, "slant": -0.55, "wobble": 0 },
-        "drought": { "glyph": "^", "color": [210, 160, 120], "density": 0.015, "speed": -1.6, "slant": 0, "wobble": 0.6 },
-        "cold": { "glyph": ".", "color": [202, 211, 245], "density": 0.02, "speed": 2.5, "slant": 0, "wobble": 1.2 }
+        "rain": {
+          "glyph": "`",
+          "color": [125, 166, 210],
+          "density": 0.02,
+          "speed": 14,
+          "slant": 0.12,
+          "wobble": 0
+        },
+        "storm": {
+          "glyph": "/",
+          "color": [150, 158, 210],
+          "density": 0.03,
+          "speed": 26,
+          "slant": -0.55,
+          "wobble": 0
+        },
+        "drought": {
+          "glyph": "^",
+          "color": [210, 160, 120],
+          "density": 0.015,
+          "speed": -1.6,
+          "slant": 0,
+          "wobble": 0.6
+        },
+        "cold": {
+          "glyph": ".",
+          "color": [202, 211, 245],
+          "density": 0.02,
+          "speed": 2.5,
+          "slant": 0,
+          "wobble": 1.2
+        }
+      }
+    },
+    "ruins": {
+      "enabled": true,
+      "seed_offset": 7919,
+      "symbols": {
+        "tower": "o",
+        "keep": "#",
+        "rubble": "%",
+        "wall_top": "╤",
+        "wall_bottom": "╧",
+        "wall_side": "║",
+        "corner_nw": "╔",
+        "corner_ne": "╗",
+        "corner_sw": "╚",
+        "corner_se": "╝",
+        "column": "î",
+        "fallen_column": "_",
+        "road": "•",
+        "bridge": "╪",
+        "tomb": "0",
+        "shrine": "Å",
+        "hamlet": "æ",
+        "hamlet_large": "Æ",
+        "elven": "₧",
+        "pit": "ª"
+      },
+      "catalogue": {
+        "closures_max": 2,
+        "second_closure": 0.5,
+        "castle_large": 0.5,
+        "castrum": 0.55,
+        "town": 0.6,
+        "towers_min": 2,
+        "towers_max": 4,
+        "shrine": 0.7,
+        "hamlet": 0.65,
+        "elven": 0.55,
+        "pit": 0.5,
+        "road_max_steps": 45,
+        "traces_in_winter": false
       }
     },
     "day_night": {
@@ -647,12 +899,46 @@
       "low_share": 0.2,
       "theme_strength": 0.75,
       "themes": [
-        { "id": "fertility", "key": "1", "low": [74, 56, 34], "high": [44, 120, 46], "accent": [40, 96, 150] },
-        { "id": "water", "key": "2", "low": [96, 70, 40], "high": [34, 92, 160], "max_steps": 30 },
-        { "id": "forest", "key": "3", "low": [70, 64, 48], "high": [22, 96, 36] },
-        { "id": "pasture", "key": "4", "low": [70, 64, 52], "high": [128, 146, 44] },
-        { "id": "danger", "key": "5", "low": [48, 60, 48], "high": [168, 36, 30], "radius": 12 },
-        { "id": "work", "key": "6", "low": [44, 44, 52], "high": [196, 150, 40], "accent": [70, 140, 200] }
+        {
+          "id": "fertility",
+          "key": "1",
+          "low": [74, 56, 34],
+          "high": [44, 120, 46],
+          "accent": [40, 96, 150]
+        },
+        {
+          "id": "water",
+          "key": "2",
+          "low": [96, 70, 40],
+          "high": [34, 92, 160],
+          "max_steps": 30
+        },
+        {
+          "id": "forest",
+          "key": "3",
+          "low": [70, 64, 48],
+          "high": [22, 96, 36]
+        },
+        {
+          "id": "pasture",
+          "key": "4",
+          "low": [70, 64, 52],
+          "high": [128, 146, 44]
+        },
+        {
+          "id": "danger",
+          "key": "5",
+          "low": [48, 60, 48],
+          "high": [168, 36, 30],
+          "radius": 12
+        },
+        {
+          "id": "work",
+          "key": "6",
+          "low": [44, 44, 52],
+          "high": [196, 150, 40],
+          "accent": [70, 140, 200]
+        }
       ]
     },
     "storyRibbon": {
@@ -1155,7 +1441,17 @@
     "dwarves": {
       "maxVisible": 60
     },
-    "guild_gate": {"enabled": true, "animations": true, "frame_ms": 160, "rune_period_ms": 4200, "twinkle_share": 0.12},
+    "guild_gate": {
+      "enabled": true,
+      "animations": true,
+      "frame_ms": 160,
+      "rune_period_ms": 4200,
+      "twinkle_share": 0.12
+    },
+    "kingdoms_report": {
+      "history_every_ticks": 200,
+      "history_samples": 24
+    },
     "guild_panel": {
       "card_min_width": 44,
       "card_gap": 2,
@@ -1164,19 +1460,19 @@
       "emblem_min_height": 24,
       "map_min_width": 30,
       "missions": {
-        "reconnaissance": {"icon": "\u263c", "emblem": "peaks"},
-        "valley_patrol": {"icon": "\u2194", "emblem": "peaks"},
-        "hunting_survey": {"icon": "\u2660", "emblem": "forest"},
-        "herb_gathering": {"icon": "\u2663", "emblem": "forest"},
-        "raider_watch": {"icon": "\u203c", "emblem": "tower"},
-        "trade_approach": {"icon": "\u00a3", "emblem": "peaks"},
-        "ruins_scouting": {"icon": "\u2229", "emblem": "ruins"},
-        "seal_burrows": {"icon": "\u25a0", "emblem": "deep"},
-        "frontier_chart": {"icon": "\u00a7", "emblem": "deep"},
-        "clear_floor": {"icon": "\u00b6", "emblem": "deep"},
-        "terror_marks": {"icon": "\u0398", "emblem": "deep"},
-        "long_expedition": {"icon": "\u25ba", "emblem": "peaks"},
-        "ruins_revisit": {"icon": "\u03c0", "emblem": "ruins"}
+        "reconnaissance": { "icon": "\u263c", "emblem": "peaks" },
+        "valley_patrol": { "icon": "\u2194", "emblem": "peaks" },
+        "hunting_survey": { "icon": "\u2660", "emblem": "forest" },
+        "herb_gathering": { "icon": "\u2663", "emblem": "forest" },
+        "raider_watch": { "icon": "\u203c", "emblem": "tower" },
+        "trade_approach": { "icon": "\u00a3", "emblem": "peaks" },
+        "ruins_scouting": { "icon": "\u2229", "emblem": "ruins" },
+        "seal_burrows": { "icon": "\u25a0", "emblem": "deep" },
+        "frontier_chart": { "icon": "\u00a7", "emblem": "deep" },
+        "clear_floor": { "icon": "\u00b6", "emblem": "deep" },
+        "terror_marks": { "icon": "\u0398", "emblem": "deep" },
+        "long_expedition": { "icon": "\u25ba", "emblem": "peaks" },
+        "ruins_revisit": { "icon": "\u03c0", "emblem": "ruins" }
       }
     },
     "language": "en",
@@ -1211,7 +1507,11 @@
       "catppuccin_macchiato": {
         "label": "Catppuccin Macchiato",
         "background": [36, 39, 58],
-        "colorblind": {"report_good": "\u001b[38;2;138;173;244m", "report_watch": "\u001b[38;2;238;212;159m", "report_bad": "\u001b[38;2;241;120;140m"},
+        "colorblind": {
+          "report_good": "\u001b[38;2;138;173;244m",
+          "report_watch": "\u001b[38;2;238;212;159m",
+          "report_bad": "\u001b[38;2;241;120;140m"
+        },
         "day_night": {
           "base_background": [36, 39, 58],
           "night_background": [17, 18, 28],
@@ -1264,6 +1564,21 @@
             "guild_door": "\u001b[38;2;168;110;78m",
             "guild_metal": "\u001b[38;2;202;211;245m",
             "menu_water_glint": "\u001b[38;2;145;215;227m",
+            "hold_1": "\u001b[38;2;237;135;150m",
+            "hold_2": "\u001b[38;2;183;189;248m",
+            "hold_3": "\u001b[38;2;245;169;127m",
+            "hold_4": "\u001b[38;2;166;218;149m",
+            "hold_5": "\u001b[38;2;145;215;227m",
+            "hold_6": "\u001b[38;2;238;212;159m",
+            "hold_7": "\u001b[38;2;198;160;246m",
+            "hold_1_background": "\u001b[48;2;237;135;150m",
+            "hold_2_background": "\u001b[48;2;183;189;248m",
+            "hold_3_background": "\u001b[48;2;245;169;127m",
+            "hold_4_background": "\u001b[48;2;166;218;149m",
+            "hold_5_background": "\u001b[48;2;145;215;227m",
+            "hold_6_background": "\u001b[48;2;238;212;159m",
+            "hold_7_background": "\u001b[48;2;198;160;246m",
+            "hold_badge_text": "\u001b[1m\u001b[38;2;36;39;58m",
             "menu_tier_gentle": "\u001b[38;2;166;218;149m",
             "menu_tier_standard": "\u001b[38;2;125;196;228m",
             "menu_tier_challenging": "\u001b[38;2;238;212;159m",
@@ -1434,10 +1749,22 @@
             "terrain_scarp": "\u001b[38;2;155;90;103m",
             "terrain_mountain_peak": "\u001b[38;2;255;246;255m"
           },
-          "seasonal": {"preset": "clear_winter"}
+          "seasonal": { "preset": "clear_winter" }
         },
-        "alerts": {"tracked_resources": ["food", "water", "beer"], "stockpile_warning_ratio": 0.5, "stockpile_critical_ratio": 0.25, "morale_warning": 0.45, "morale_critical": 0.3, "shortage_warning_score": 1.5, "shortage_critical_score": 2.5},
-        "focus": {"enabled": true, "compact_inset_on_critical": true, "emphasize_inset_frame": true}
+        "alerts": {
+          "tracked_resources": ["food", "water", "beer"],
+          "stockpile_warning_ratio": 0.5,
+          "stockpile_critical_ratio": 0.25,
+          "morale_warning": 0.45,
+          "morale_critical": 0.3,
+          "shortage_warning_score": 1.5,
+          "shortage_critical_score": 2.5
+        },
+        "focus": {
+          "enabled": true,
+          "compact_inset_on_critical": true,
+          "emphasize_inset_frame": true
+        }
       }
     },
     "colors": {
@@ -1484,6 +1811,21 @@
         "guild_door": "\u001b[38;2;138;92;54m",
         "guild_metal": "\u001b[38;2;206;198;178m",
         "menu_water_glint": "\u001b[38;2;170;214;245m",
+        "hold_1": "\u001b[38;2;217;119;95m",
+        "hold_2": "\u001b[38;2;159;176;200m",
+        "hold_3": "\u001b[38;2;233;160;79m",
+        "hold_4": "\u001b[38;2;127;196;127m",
+        "hold_5": "\u001b[38;2;121;207;224m",
+        "hold_6": "\u001b[38;2;232;208;106m",
+        "hold_7": "\u001b[38;2;198;107;158m",
+        "hold_1_background": "\u001b[48;2;217;119;95m",
+        "hold_2_background": "\u001b[48;2;159;176;200m",
+        "hold_3_background": "\u001b[48;2;233;160;79m",
+        "hold_4_background": "\u001b[48;2;127;196;127m",
+        "hold_5_background": "\u001b[48;2;121;207;224m",
+        "hold_6_background": "\u001b[48;2;232;208;106m",
+        "hold_7_background": "\u001b[48;2;198;107;158m",
+        "hold_badge_text": "\u001b[1m\u001b[38;2;17;21;25m",
         "menu_tier_gentle": "\u001b[38;2;127;196;106m",
         "menu_tier_standard": "\u001b[38;2;201;185;138m",
         "menu_tier_challenging": "\u001b[38;2;224;176;80m",
@@ -1597,6 +1939,13 @@
         "house": "\u001b[38;2;246;160;120m",
         "mine": "\u001b[38;2;226;232;250m",
         "ruins": "\u001b[38;2;166;160;196m",
+        "ruin_wall": "\u001b[38;2;170;166;160m",
+        "ruin_worn": "\u001b[38;2;134;130;126m",
+        "ruin_rubble": "\u001b[38;2;108;104;102m",
+        "ruin_tower": "\u001b[38;2;192;188;182m",
+        "ruin_path": "\u001b[38;2;150;146;140m",
+        "ruin_ivy": "\u001b[38;2;128;138;112m",
+        "ruin_trace": "\u001b[38;2;198;200;152m",
         "workshop": "\u001b[38;2;200;90;60m",
         "armory": "\u001b[31m",
         "alchemy_lab": "\u001b[38;5;171m",
@@ -1657,7 +2006,17 @@
       "seasonal": {
         "enabled": true,
         "preset": "clear_winter",
-        "types": ["plain", "fertile", "forest", "food", "grass", "river", "lake", "marsh", "steppe"],
+        "types": [
+          "plain",
+          "fertile",
+          "forest",
+          "food",
+          "grass",
+          "river",
+          "lake",
+          "marsh",
+          "steppe"
+        ],
         "palettes": {
           "spring": {
             "plain": "terrain_plain_spring",
@@ -2035,9 +2394,28 @@
       },
       "identity": {
         "names": ["Vark", "Skarn", "Morgul", "Thraxx", "Rhaz", "Uldrek"],
-        "epithets": ["the Ashen", "the Gatebreaker", "the Deep-Crowned", "the Oath-Eater", "the Road-Wolf", "the Unforgotten"],
-        "traits": ["patient", "ruthless", "cunning", "unyielding", "proud", "vengeful"],
-        "goals": ["seeks dominion over the hold", "hunts the Warrior Company", "covets the deep roads", "would break the ancestor oaths"]
+        "epithets": [
+          "the Ashen",
+          "the Gatebreaker",
+          "the Deep-Crowned",
+          "the Oath-Eater",
+          "the Road-Wolf",
+          "the Unforgotten"
+        ],
+        "traits": [
+          "patient",
+          "ruthless",
+          "cunning",
+          "unyielding",
+          "proud",
+          "vengeful"
+        ],
+        "goals": [
+          "seeks dominion over the hold",
+          "hunts the Warrior Company",
+          "covets the deep roads",
+          "would break the ancestor oaths"
+        ]
       }
     },
     "siege": {
@@ -2119,7 +2497,12 @@
     "abandonment_population": 8,
     "prosperity_stockpile_ratio": 0.75,
     "districts": { "enabled": false, "symbol": ":" },
-    "condition_symbols": { "construction": "%", "damaged": "x", "abandoned": "?", "restoration": "~" },
+    "condition_symbols": {
+      "construction": "%",
+      "damaged": "x",
+      "abandoned": "?",
+      "restoration": "~"
+    },
     "condition_color_keys": {
       "construction": "landmark_construction",
       "damaged": "landmark_damaged",
@@ -2128,63 +2511,195 @@
     },
     "definitions": {
       "great_hall": {
-        "enabled": true, "order": 1, "label": "Great Hall", "short_label": "Hall",
-        "symbol": "G", "outline_symbol": "+", "color_key": "landmark_great_hall",
-        "build_min_population": 22, "build_min_cycles": 0,
-        "build_min_resources": { "food": 0.82, "water": 0.82, "wood": 0.78, "stone": 0.78 },
+        "enabled": true,
+        "order": 1,
+        "label": "Great Hall",
+        "short_label": "Hall",
+        "symbol": "G",
+        "outline_symbol": "+",
+        "color_key": "landmark_great_hall",
+        "build_min_population": 22,
+        "build_min_cycles": 0,
+        "build_min_resources": {
+          "food": 0.82,
+          "water": 0.82,
+          "wood": 0.78,
+          "stone": 0.78
+        },
         "target_distance": 10,
         "stages": [
-          { "name": "Council Stone", "radius": 0, "build_ticks": 70, "build_cost": { "wood": 12, "stone": 16 } },
-          { "name": "Archive Wing", "radius": 1, "build_ticks": 100, "build_cost": { "wood": 16, "stone": 20, "iron": 4 } },
-          { "name": "Cycle Hall", "radius": 1, "build_ticks": 130, "build_cost": { "wood": 20, "stone": 26, "iron": 6 } }
+          {
+            "name": "Council Stone",
+            "radius": 0,
+            "build_ticks": 70,
+            "build_cost": { "wood": 12, "stone": 16 }
+          },
+          {
+            "name": "Archive Wing",
+            "radius": 1,
+            "build_ticks": 100,
+            "build_cost": { "wood": 16, "stone": 20, "iron": 4 }
+          },
+          {
+            "name": "Cycle Hall",
+            "radius": 1,
+            "build_ticks": 130,
+            "build_cost": { "wood": 20, "stone": 26, "iron": 6 }
+          }
         ]
       },
       "warrior_arena": {
-        "enabled": true, "order": 2, "label": "Warrior Arena", "short_label": "Arena",
-        "symbol": "A", "outline_symbol": "o", "color_key": "landmark_warrior_arena",
-        "build_min_population": 26, "build_min_cycles": 0,
-        "build_min_resources": { "food": 0.82, "water": 0.82, "wood": 0.8, "stone": 0.8 },
+        "enabled": true,
+        "order": 2,
+        "label": "Warrior Arena",
+        "short_label": "Arena",
+        "symbol": "A",
+        "outline_symbol": "o",
+        "color_key": "landmark_warrior_arena",
+        "build_min_population": 26,
+        "build_min_cycles": 0,
+        "build_min_resources": {
+          "food": 0.82,
+          "water": 0.82,
+          "wood": 0.8,
+          "stone": 0.8
+        },
         "target_distance": 13,
         "stages": [
-          { "name": "Training Ring", "radius": 0, "build_ticks": 75, "build_cost": { "wood": 14, "stone": 12 } },
-          { "name": "Champion Stands", "radius": 1, "build_ticks": 105, "build_cost": { "wood": 18, "stone": 18, "iron": 5 } },
-          { "name": "Tournament Arena", "radius": 1, "build_ticks": 140, "build_cost": { "wood": 22, "stone": 24, "iron": 7 } }
+          {
+            "name": "Training Ring",
+            "radius": 0,
+            "build_ticks": 75,
+            "build_cost": { "wood": 14, "stone": 12 }
+          },
+          {
+            "name": "Champion Stands",
+            "radius": 1,
+            "build_ticks": 105,
+            "build_cost": { "wood": 18, "stone": 18, "iron": 5 }
+          },
+          {
+            "name": "Tournament Arena",
+            "radius": 1,
+            "build_ticks": 140,
+            "build_cost": { "wood": 22, "stone": 24, "iron": 7 }
+          }
         ]
       },
       "legendary_forge": {
-        "enabled": true, "order": 3, "label": "Legendary Forge", "short_label": "Forge",
-        "symbol": "F", "outline_symbol": "#", "color_key": "landmark_legendary_forge",
-        "build_min_population": 30, "build_min_cycles": 0,
-        "build_min_resources": { "food": 0.84, "water": 0.84, "wood": 0.82, "stone": 0.82, "iron": 0.65 },
+        "enabled": true,
+        "order": 3,
+        "label": "Legendary Forge",
+        "short_label": "Forge",
+        "symbol": "F",
+        "outline_symbol": "#",
+        "color_key": "landmark_legendary_forge",
+        "build_min_population": 30,
+        "build_min_cycles": 0,
+        "build_min_resources": {
+          "food": 0.84,
+          "water": 0.84,
+          "wood": 0.82,
+          "stone": 0.82,
+          "iron": 0.65
+        },
         "target_distance": 15,
         "stages": [
-          { "name": "Anvil Vault", "radius": 0, "build_ticks": 85, "build_cost": { "wood": 10, "stone": 16, "iron": 5 } },
-          { "name": "Lineage Hearth", "radius": 1, "build_ticks": 115, "build_cost": { "wood": 14, "stone": 20, "iron": 7 } },
-          { "name": "Legendary Crucible", "radius": 1, "build_ticks": 150, "build_cost": { "wood": 16, "stone": 26, "iron": 9 } }
+          {
+            "name": "Anvil Vault",
+            "radius": 0,
+            "build_ticks": 85,
+            "build_cost": { "wood": 10, "stone": 16, "iron": 5 }
+          },
+          {
+            "name": "Lineage Hearth",
+            "radius": 1,
+            "build_ticks": 115,
+            "build_cost": { "wood": 14, "stone": 20, "iron": 7 }
+          },
+          {
+            "name": "Legendary Crucible",
+            "radius": 1,
+            "build_ticks": 150,
+            "build_cost": { "wood": 16, "stone": 26, "iron": 9 }
+          }
         ]
       },
       "gate_fortress": {
-        "enabled": true, "order": 4, "label": "Gate Fortress", "short_label": "Gate",
-        "symbol": "H", "outline_symbol": "|", "color_key": "landmark_gate_fortress",
-        "build_min_population": 28, "build_min_cycles": 0,
-        "build_min_resources": { "food": 0.8, "water": 0.8, "wood": 0.78, "stone": 0.8, "iron": 0.6 },
+        "enabled": true,
+        "order": 4,
+        "label": "Gate Fortress",
+        "short_label": "Gate",
+        "symbol": "H",
+        "outline_symbol": "|",
+        "color_key": "landmark_gate_fortress",
+        "build_min_population": 28,
+        "build_min_cycles": 0,
+        "build_min_resources": {
+          "food": 0.8,
+          "water": 0.8,
+          "wood": 0.78,
+          "stone": 0.8,
+          "iron": 0.6
+        },
         "target_distance": 18,
         "stages": [
-          { "name": "Gatehouse", "radius": 0, "build_ticks": 80, "build_cost": { "wood": 12, "stone": 18, "iron": 4 } },
-          { "name": "Bastion", "radius": 1, "build_ticks": 110, "build_cost": { "wood": 14, "stone": 24, "iron": 6 } },
-          { "name": "Fortress Ring", "radius": 1, "build_ticks": 145, "build_cost": { "wood": 18, "stone": 30, "iron": 8 } }
+          {
+            "name": "Gatehouse",
+            "radius": 0,
+            "build_ticks": 80,
+            "build_cost": { "wood": 12, "stone": 18, "iron": 4 }
+          },
+          {
+            "name": "Bastion",
+            "radius": 1,
+            "build_ticks": 110,
+            "build_cost": { "wood": 14, "stone": 24, "iron": 6 }
+          },
+          {
+            "name": "Fortress Ring",
+            "radius": 1,
+            "build_ticks": 145,
+            "build_cost": { "wood": 18, "stone": 30, "iron": 8 }
+          }
         ]
       },
       "ancestor_walk": {
-        "enabled": true, "order": 5, "label": "Ancestor Walk", "short_label": "Walk",
-        "symbol": "N", "outline_symbol": ".", "color_key": "landmark_ancestor_walk",
-        "build_min_population": 20, "build_min_cycles": 0,
-        "build_min_resources": { "food": 0.8, "water": 0.8, "wood": 0.75, "stone": 0.78 },
+        "enabled": true,
+        "order": 5,
+        "label": "Ancestor Walk",
+        "short_label": "Walk",
+        "symbol": "N",
+        "outline_symbol": ".",
+        "color_key": "landmark_ancestor_walk",
+        "build_min_population": 20,
+        "build_min_cycles": 0,
+        "build_min_resources": {
+          "food": 0.8,
+          "water": 0.8,
+          "wood": 0.75,
+          "stone": 0.78
+        },
         "target_distance": 16,
         "stages": [
-          { "name": "Memorial Path", "radius": 0, "build_ticks": 65, "build_cost": { "wood": 8, "stone": 14 } },
-          { "name": "Ancestor Stones", "radius": 1, "build_ticks": 95, "build_cost": { "wood": 10, "stone": 18, "iron": 3 } },
-          { "name": "Necropolis Walk", "radius": 1, "build_ticks": 125, "build_cost": { "wood": 12, "stone": 24, "iron": 4 } }
+          {
+            "name": "Memorial Path",
+            "radius": 0,
+            "build_ticks": 65,
+            "build_cost": { "wood": 8, "stone": 14 }
+          },
+          {
+            "name": "Ancestor Stones",
+            "radius": 1,
+            "build_ticks": 95,
+            "build_cost": { "wood": 10, "stone": 18, "iron": 3 }
+          },
+          {
+            "name": "Necropolis Walk",
+            "radius": 1,
+            "build_ticks": 125,
+            "build_cost": { "wood": 12, "stone": 24, "iron": 4 }
+          }
         ]
       }
     }
@@ -2699,7 +3214,10 @@
           "high": 0.25
         },
         "reserves": {
-          "paths": ["jobs.gatherTriggerRatio.food", "jobs.gatherTriggerRatio.water"],
+          "paths": [
+            "jobs.gatherTriggerRatio.food",
+            "jobs.gatherTriggerRatio.water"
+          ],
           "low": 1,
           "high": 2
         },
@@ -2748,7 +3266,17 @@
       "safeReservePerCapita": 3,
       "safeMinPopulation": 30,
       "neutralBiases": true,
-      "restrainedGroups": ["festivalIntent", "trade", "building", "contracts", "ruins", "underrealm", "externalCamps", "social", "warriors"],
+      "restrainedGroups": [
+        "festivalIntent",
+        "trade",
+        "building",
+        "contracts",
+        "ruins",
+        "underrealm",
+        "externalCamps",
+        "social",
+        "warriors"
+      ],
       "cautiousGroups": []
     },
     "priorityBoosts": {
@@ -2859,7 +3387,12 @@
         "leverNoiseHold": 280,
         "leverLogStdInit": 0,
         "policyLagBatches": 1,
-        "scenarioFocus": { "strength": 0, "games": 48, "ticks": 20000, "seedBase": 400001 },
+        "scenarioFocus": {
+          "strength": 0,
+          "games": 48,
+          "ticks": 20000,
+          "seedBase": 400001
+        },
         "guardrails": {
           "klAbort": 0.1,
           "klWindows": 3,
@@ -2873,10 +3406,13 @@
         },
         "snapshotBank": {
           "dir": ".cache/snapshot_bank",
-        "plan": "gate",
+          "plan": "gate",
           "games": 48,
           "policyShare": 0.5,
-          "ticks": [2000, 4000, 6000, 8000, 10000, 12000, 14000, 16000, 18000, 20000, 22000, 24000, 26000, 28000, 30000, 32000, 34000, 36000, 38000, 40000]
+          "ticks": [
+            2000, 4000, 6000, 8000, 10000, 12000, 14000, 16000, 18000, 20000,
+            22000, 24000, 26000, 28000, 30000, 32000, 34000, 36000, 38000, 40000
+          ]
         },
         "phases": [
           {
@@ -3062,21 +3598,70 @@
         "warrior_realism_pressure"
       ],
       "tiers": {
-        "easy": ["governance_pressure", "underrealm_push", "social_tension_pressure"],
-        "medium": ["ruins_focus", "baseline", "wildlife_raid", "water_scarce", "food_scarce", "warrior_realism_pressure"],
+        "easy": [
+          "governance_pressure",
+          "underrealm_push",
+          "social_tension_pressure"
+        ],
+        "medium": [
+          "ruins_focus",
+          "baseline",
+          "wildlife_raid",
+          "water_scarce",
+          "food_scarce",
+          "warrior_realism_pressure"
+        ],
         "hard": ["compound_crisis", "underrealm_late_gauntlet", "full_sim"]
       },
       "horizons": [
-        { "name": "8k", "plan": "eval", "ticks": 8000, "games": 24, "seedBase": 100000 },
-        { "name": "20k", "plan": "mixed", "ticks": 20000, "games": 32, "seedBase": 101,
-          "scenarios": ["standard", "standard", "standard", "compound_crisis", "underrealm_late_gauntlet", "full_sim"] }
+        {
+          "name": "8k",
+          "plan": "eval",
+          "ticks": 8000,
+          "games": 24,
+          "seedBase": 100000
+        },
+        {
+          "name": "20k",
+          "plan": "mixed",
+          "ticks": 20000,
+          "games": 32,
+          "seedBase": 101,
+          "scenarios": [
+            "standard",
+            "standard",
+            "standard",
+            "compound_crisis",
+            "underrealm_late_gauntlet",
+            "full_sim"
+          ]
+        }
       ],
-      "gate": { "horizon": "20k", "minImprove": 0.005, "lcbZ": 1, "guardHorizon": "8k", "guardZ": 1,
+      "gate": {
+        "horizon": "20k",
+        "minImprove": 0.005,
+        "lcbZ": 1,
+        "guardHorizon": "8k",
+        "guardZ": 1,
         "guards": ["extinctions", "avoidableRate"],
-        "confirm": { "enabled": true, "games": 48, "lcbZ": 1, "poolGuards": true },
+        "confirm": {
+          "enabled": true,
+          "games": 48,
+          "lcbZ": 1,
+          "poolGuards": true
+        },
         "longPath": { "enabled": false, "minImprove": 0.005, "lcbZ": 1.96 },
-        "councilFloor": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidableRate"] },
-        "baseline": { "enabled": true, "z": 1, "metrics": ["rpp", "latePop", "extinctions", "avoidable"] } }
+        "councilFloor": {
+          "enabled": true,
+          "z": 1,
+          "metrics": ["rpp", "latePop", "extinctions", "avoidableRate"]
+        },
+        "baseline": {
+          "enabled": true,
+          "z": 1,
+          "metrics": ["rpp", "latePop", "extinctions", "avoidable"]
+        }
+      }
     }
   },
   "scenarios": [
@@ -4382,7 +4967,9 @@
       "maxRadius": 40,
       "ticksPerStep": 1.3
     },
-    "minSourceDistance": 8
+    "minSourceDistance": 8,
+    "gatherCost": false,
+    "payAtStart": false
   },
   "simulation": {
     "randomStreams": {
@@ -5055,13 +5642,7 @@
       "windowTicks": 0,
       "externalKinds": ["merchant", "camps", "events", "contracts"],
       "honestDrink": true,
-      "resources": [
-        "food",
-        "water",
-        "beer",
-        "meal",
-        "provisions"
-      ]
+      "resources": ["food", "water", "beer", "meal", "provisions"]
     },
     "nodeRegen": {
       "enabled": true,
@@ -5285,7 +5866,14 @@
         "minDistanceBetween": 4,
         "minStructureDistance": 3,
         "maxAttempts": 700,
-        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
+        "avoidTerrain": [
+          "river",
+          "lake",
+          "mountain",
+          "stone",
+          "marsh",
+          "scarp"
+        ],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -5335,7 +5923,14 @@
         "minDistanceBetween": 2,
         "minStructureDistance": 2,
         "maxAttempts": 600,
-        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
+        "avoidTerrain": [
+          "river",
+          "lake",
+          "mountain",
+          "stone",
+          "marsh",
+          "scarp"
+        ],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -5373,7 +5968,14 @@
         "minDistanceBetween": 2,
         "minStructureDistance": 2,
         "maxAttempts": 600,
-        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
+        "avoidTerrain": [
+          "river",
+          "lake",
+          "mountain",
+          "stone",
+          "marsh",
+          "scarp"
+        ],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -5910,7 +6512,14 @@
         "minDistanceBetween": 2,
         "minStructureDistance": 3,
         "maxAttempts": 700,
-        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
+        "avoidTerrain": [
+          "river",
+          "lake",
+          "mountain",
+          "stone",
+          "marsh",
+          "scarp"
+        ],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -6009,7 +6618,14 @@
         "minDistanceBetween": 2,
         "minStructureDistance": 3,
         "maxAttempts": 700,
-        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
+        "avoidTerrain": [
+          "river",
+          "lake",
+          "mountain",
+          "stone",
+          "marsh",
+          "scarp"
+        ],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -6057,7 +6673,14 @@
         "minDistanceBetween": 3,
         "minStructureDistance": 2,
         "maxAttempts": 700,
-        "avoidTerrain": ["river", "lake", "mountain", "stone", "marsh", "scarp"],
+        "avoidTerrain": [
+          "river",
+          "lake",
+          "mountain",
+          "stone",
+          "marsh",
+          "scarp"
+        ],
         "district": {
           "enabled": true,
           "autoAngle": true,
@@ -6366,16 +6989,10 @@
       "minFoodSufficiency": 1.2,
       "homeIdleReserve": 0.2,
       "maxDeparturesPerCheck": 3,
-      "excludeCastes": [
-        "guards",
-        "providers"
-      ],
+      "excludeCastes": ["guards", "providers"],
       "excludeElders": true,
       "holdDuringRaid": true,
-      "busySeasons": [
-        "spring",
-        "autumn"
-      ],
+      "busySeasons": ["spring", "autumn"],
       "busySeasonSlackTicks": 0,
       "holdAfterRecallTicks": 200,
       "busySeason": {
@@ -6492,18 +7109,9 @@
         "place": "surface",
         "label": "Local reconnaissance",
         "weight": 1,
-        "size": [
-          4,
-          8
-        ],
-        "steps": [
-          16,
-          40
-        ],
-        "workTicks": [
-          30,
-          60
-        ],
+        "size": [4, 8],
+        "steps": [16, 40],
+        "workTicks": [30, 60],
         "titles": [
           "Walk the edge of {place}",
           "Count the paths through {place}",
@@ -6520,18 +7128,9 @@
         "place": "surface",
         "label": "Valley patrol",
         "weight": 1,
-        "size": [
-          4,
-          8
-        ],
-        "steps": [
-          8,
-          24
-        ],
-        "workTicks": [
-          40,
-          80
-        ],
+        "size": [4, 8],
+        "steps": [8, 24],
+        "workTicks": [40, 80],
         "titles": [
           "Patrol the tracks to {place}",
           "Walk the boundary at {place}"
@@ -6547,18 +7146,9 @@
         "place": "surface",
         "label": "Hunting-route survey",
         "weight": 1,
-        "size": [
-          6,
-          10
-        ],
-        "steps": [
-          20,
-          50
-        ],
-        "workTicks": [
-          60,
-          100
-        ],
+        "size": [6, 10],
+        "steps": [20, 50],
+        "workTicks": [60, 100],
         "titles": [
           "Follow the herds through {place}",
           "Survey the game trails of {place}"
@@ -6574,18 +7164,9 @@
         "place": "surface",
         "label": "Herb gathering",
         "weight": 1,
-        "size": [
-          6,
-          10
-        ],
-        "steps": [
-          16,
-          45
-        ],
-        "workTicks": [
-          50,
-          90
-        ],
+        "size": [6, 10],
+        "steps": [16, 45],
+        "workTicks": [50, 90],
         "titles": [
           "Seek bitterroot in {place}",
           "Gather fever-moss from {place}"
@@ -6601,18 +7182,9 @@
         "place": "surface",
         "label": "Raider watch",
         "weight": 1,
-        "size": [
-          8,
-          14
-        ],
-        "steps": [
-          24,
-          60
-        ],
-        "workTicks": [
-          80,
-          140
-        ],
+        "size": [8, 14],
+        "steps": [24, 60],
+        "workTicks": [80, 140],
         "titles": [
           "Watch the raider paths beyond {place}",
           "Hold the lookout over {place}"
@@ -6628,18 +7200,9 @@
         "place": "surface",
         "label": "Trade approach",
         "weight": 1,
-        "size": [
-          8,
-          14
-        ],
-        "steps": [
-          30,
-          70
-        ],
-        "workTicks": [
-          60,
-          120
-        ],
+        "size": [8, 14],
+        "steps": [30, 70],
+        "workTicks": [60, 120],
         "titles": [
           "Open a road to {place}",
           "Meet the strangers camped at {place}"
@@ -6655,18 +7218,9 @@
         "place": "surface",
         "label": "Ruins scouting",
         "weight": 1,
-        "size": [
-          8,
-          14
-        ],
-        "steps": [
-          20,
-          60
-        ],
-        "workTicks": [
-          80,
-          140
-        ],
+        "size": [8, 14],
+        "steps": [20, 60],
+        "workTicks": [80, 140],
         "titles": [
           "Scout the fallen stones at {place}",
           "Map the old walls of {place}"
@@ -6682,14 +7236,8 @@
         "place": "underrealm",
         "label": "Seal the burrows",
         "weight": 1,
-        "size": [
-          10,
-          20
-        ],
-        "workTicks": [
-          100,
-          180
-        ],
+        "size": [10, 20],
+        "workTicks": [100, 180],
         "titles": [
           "Seal the burrows of {place}",
           "Wall up the crawlways of {place}"
@@ -6705,14 +7253,8 @@
         "place": "underrealm",
         "label": "Frontier chart",
         "weight": 1,
-        "size": [
-          10,
-          16
-        ],
-        "workTicks": [
-          90,
-          160
-        ],
+        "size": [10, 16],
+        "workTicks": [90, 160],
         "titles": [
           "Chart the escape ways of {place}",
           "Draw the frontier of {place}"
@@ -6728,14 +7270,8 @@
         "place": "underrealm",
         "label": "Clear a floor",
         "weight": 1,
-        "size": [
-          16,
-          30
-        ],
-        "workTicks": [
-          140,
-          240
-        ],
+        "size": [16, 30],
+        "workTicks": [140, 240],
         "titles": [
           "Break the brood of {place}",
           "Clear the lairs below {place}"
@@ -6751,14 +7287,8 @@
         "place": "underrealm",
         "label": "Terror marks",
         "weight": 1,
-        "size": [
-          16,
-          30
-        ],
-        "workTicks": [
-          120,
-          220
-        ],
+        "size": [16, 30],
+        "workTicks": [120, 220],
         "titles": [
           "Hang the trophies at {place}",
           "Raise the dread-stones of {place}"
@@ -6774,18 +7304,9 @@
         "place": "surface",
         "label": "Long expedition",
         "weight": 1,
-        "size": [
-          20,
-          40
-        ],
-        "steps": [
-          50,
-          110
-        ],
-        "workTicks": [
-          160,
-          300
-        ],
+        "size": [20, 40],
+        "steps": [50, 110],
+        "workTicks": [160, 300],
         "titles": [
           "Cross the far country beyond {place}",
           "Seek the lost roads past {place}"
@@ -6801,14 +7322,8 @@
         "place": "underrealm",
         "label": "Ruins revisit",
         "weight": 1,
-        "size": [
-          20,
-          30
-        ],
-        "workTicks": [
-          160,
-          260
-        ],
+        "size": [20, 30],
+        "workTicks": [160, 260],
         "titles": [
           "Return to the cleared halls of {place}",
           "Search the silent vaults of {place}"
@@ -7528,7 +8043,15 @@
         "wood": 0.8,
         "stone": 0.6
       },
-      "blockedTerrain": ["river", "lake", "mountain", "forest", "stone", "marsh", "scarp"]
+      "blockedTerrain": [
+        "river",
+        "lake",
+        "mountain",
+        "forest",
+        "stone",
+        "marsh",
+        "scarp"
+      ]
     },
     "pathing": {
       "mode": "field",
@@ -7558,11 +8081,7 @@
           "completed_connections_only": true,
           "destination_radius": 3,
           "regional_network_only": true,
-          "protected_gather_resources": [
-            "food",
-            "water",
-            "beer"
-          ],
+          "protected_gather_resources": ["food", "water", "beer"],
           "minimum_cost_improvement": 0.05,
           "road_continuation_only": true,
           "preserve_progressing_steps": true

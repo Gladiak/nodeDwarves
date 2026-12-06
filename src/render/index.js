@@ -676,7 +676,7 @@ function renderFrame(state, config, runtime, options = {}) {
 
   const headerLines = buildHeaderLines(config, runtime);
   const footerLines = buildFooterLines(config, runtime);
-  const grid = buildGridBase(state, config, runtime, colors, emptySymbol, { animationMs: options.animationMs });
+  const grid = buildGridBase(state, config, runtime, colors, emptySymbol, { animationMs: options.animationMs, timeControls: options.timeControls });
   const structurePositions = new Set();
   const dwarfPositions = new Set();
   let storyActorPositions = new Map();
@@ -805,7 +805,7 @@ function renderFrame(state, config, runtime, options = {}) {
     }
 
     if (night) {
-      const weather = resolveWeatherEffects(config, state, options.animationMs);
+      const weather = resolveWeatherEffects(config, state, options.animationMs, options.timeControls);
       applyDayNight(grid, terrainLayer, night, {
         state,
         width: runtime.gridWidth,

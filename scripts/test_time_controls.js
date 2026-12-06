@@ -333,6 +333,41 @@ function validateTour() {
 }
 
 // Execute the dedicated E4.3 runtime-control gate.
+// The weather's clock (`weatherMs`) is the wall clock until the first pause and stops while the game is paused
+// (manually or by a story hold), so rain and snow freeze with the game; the frame drawn while paused stays the
+// same, and running frames move again from where they stopped.
+function validateWeatherClock() {
+  const config = loadConfig();
+  const controls = createTimeControls(config, 20);
+  assert(getTimeControlsSnapshot(controls, 1000).weatherMs === 1000, 'The weather clock differs from the wall clock before a pause.');
+  assert(getTimeControlsSnapshot(controls, 1500).weatherMs === 1500, 'The weather clock did not run with the game.');
+  toggleManualPause(controls);
+  assert(getTimeControlsSnapshot(controls, 2000).weatherMs === 1500, 'The weather clock ran during a manual pause.');
+  assert(getTimeControlsSnapshot(controls, 9000).weatherMs === 1500, 'The weather clock ran during a long pause.');
+  toggleManualPause(controls);
+  assert(getTimeControlsSnapshot(controls, 9500).weatherMs === 2000, 'The weather clock did not resume where it stopped.');
+  assert(observeStoryFocus(controls, { eventId: 'evt:legend:clock', importance: 'legendary' }, 9500) === true, 'Legendary focus did not hold.');
+  assert(getTimeControlsSnapshot(controls, 10000).weatherMs === 2000, 'The weather clock ran during a story hold.');
+
+  const world = loadConfig();
+  world.display.terrain.seed = 222;
+  world.display.weather_effects.enabled = true;
+  world.display.map_animations.enabled = false;
+  if (world.display.day_night) world.display.day_night.enabled = false;
+  const runtime = buildRuntime(world);
+  const state = createInitialState(world, runtime);
+  state.weather = { ...(state.weather || {}), type: 'rain' };
+  const frames = createTimeControls(world, 20);
+  const draw = (nowMs) => stripAnsi(renderFrame(state, world, runtime, { timeControls: getTimeControlsSnapshot(frames, nowMs), animationMs: nowMs }));
+  const running = draw(1000);
+  assert(draw(1700) !== running, 'Rain did not fall while the game ran.');
+  toggleManualPause(frames);
+  const paused = draw(2000);
+  assert(draw(2600) === paused && draw(5000) === paused, 'Rain kept falling while the game was paused.');
+  toggleManualPause(frames);
+  assert(draw(5600) !== paused, 'Rain did not fall again after the pause.');
+}
+
 function main() {
   if (process.argv.length > 2) throw new Error('Usage: node scripts/test_time_controls.js');
   validateTimeControlConfig();
@@ -342,7 +377,8 @@ function main() {
   validateInsetVitals();
   validateKeyBar();
   validateTour();
-  console.log('[test:time-controls] PASS config levels pause speed step critical_slow legendary_hold expiry manual_override inset_status inset_vitals key_bar tour ai_isolation headless_isolation');
+  validateWeatherClock();
+  console.log('[test:time-controls] PASS config levels pause speed step critical_slow legendary_hold expiry manual_override inset_status inset_vitals key_bar tour weather_clock ai_isolation headless_isolation');
 }
 
 main();

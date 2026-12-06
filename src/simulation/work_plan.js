@@ -345,7 +345,8 @@ function planWork(state, config, runtime, action) {
   const resourceConfig = config.resources || {};
   const targets = resourceConfig.targets || resourceConfig.stockpile || {};
   const policyWeights = J.getRawActionWeights(action) !== null;
-  const shortages = J.computeShortages(state, targets, J.getActionWeights(action, config), config, { priorityBoosts: !policyWeights });
+  const shortages = J.computeShortages(state, targets, J.getActionWeights(action, config), config,
+    { priorityBoosts: !policyWeights, minTargets: plannedWellInputs(state, config) });
   state.lastPriorities = shortages;
   if (!shortages.length) return;
   const workshops = (state.structures || []).filter((s) => s.type === 'workshop');
@@ -368,6 +369,18 @@ function planWork(state, config, runtime, action) {
   J.assignProportionalShortageJobs(state, materials, gatherers, createJob, commitJob);
   // Nobody stands idle while food or water is short: spare builders and guards forage and fetch water.
   if (!levy) J.assignProportionalShortageJobs(state, food, idle.filter((dwarf) => !dwarf.job && helps(dwarf)), createJob, commitJob);
+}
+
+// E176 (`waterWorks.gatherCost`): while a planned well waits for its materials, each of them is gathered up to
+// the well's cost even where the colony's stock target is lower (a small colony's wood and stone targets lie
+// below a well's cost, so the well never came). Null when off, when no well waits or when its inputs are in store.
+function plannedWellInputs(state, config) {
+  const { getWaterWorksSettings } = require('./water_works');
+  const settings = getWaterWorksSettings(config);
+  if (!settings.enabled || !settings.gatherCost || !state.waterWorks || !state.waterWorks.planned || state.waterWorks.paid) return null;
+  const cost = settings.buildCost;
+  const short = Object.keys(cost).some((resource) => num(state.stockpile[resource]) < num(cost[resource]));
+  return short ? cost : null;
 }
 
 // Beer reserve brewing (P1c): brewers up to the builder share, and a new brewery only while the beer is below
@@ -395,4 +408,5 @@ function brewForReserve(state, config, runtime, settings, builders, commitBuild,
   return builders.filter((dwarf) => !dwarf.job);
 }
 
-module.exports = { getWorkPlanSettings, workPlanEnabled, planWork, colonySafe, updateShifts, rareDropMinLevel, advanceNeedsRareMinerals };
+module.exports = { getWorkPlanSettings, workPlanEnabled, planWork, colonySafe, updateShifts, rareDropMinLevel, advanceNeedsRareMinerals,
+  plannedWellInputs };

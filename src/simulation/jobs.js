@@ -1842,8 +1842,11 @@ function computeShortages(state, targets, weights, config, options = {}) {
   const priorityBoosts = aiConfig.priorityBoosts || {};
   const stockpile = state.stockpile || {};
 
+  // `options.minTargets`: per-resource floors under the gathering target (the inputs of a planned work, E176).
+  const minTargets = options.minTargets || null;
   for (const [resource, targetValue] of Object.entries(targets)) {
-    const target = getStockpileTarget(state, config, resource, targets);
+    const floor = minTargets ? Math.max(0, Number(minTargets[resource] || 0)) : 0;
+    const target = Math.max(getStockpileTarget(state, config, resource, targets), floor);
     if (target <= 0) {
       continue;
     }
@@ -1852,7 +1855,7 @@ function computeShortages(state, targets, weights, config, options = {}) {
     // colony foraged to hold a fresh stock that rots faster than small colonies eat, taking labour from water.
     const current = Number(stockpile[resource] || 0) + (resource === 'food' ? Number(stockpile.provisions || 0) : 0);
     const triggerRatio = getGatherTriggerRatio(config, resource, state);
-    const effectiveTarget = target * triggerRatio;
+    const effectiveTarget = Math.max(target * triggerRatio, floor);
     const missing = effectiveTarget - current;
 
     if (missing > 0) {

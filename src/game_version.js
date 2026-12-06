@@ -19,6 +19,10 @@ const MIGRATIONS = [
   // (`weather.seasonal`), the walker window (`population.pathing.field.stayInWindow`), the wider well search
   // (`waterWorks.maxSiteRadius`), the house and household switches (off), the interface language and the lens.
   { to: '3.3.0', migrate: () => {} },
+  // 3.4.0: the Seven Kingdoms. No saved field of a Classic colony changed: a 3.3.0 colony keeps its saved values
+  // and gains the new keys from the defaults on load (the well switches `waterWorks.gatherCost` and `payAtStart`,
+  // off in Classic, the ruins option and the `kingdoms` section). World map saves carry their own schema.
+  { to: '3.4.0', migrate: () => {} },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -26,7 +30,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.3.0', digest: '9ddc216d33d26691' };
+const SESSION_SHAPE = { version: '3.4.0', digest: '9ddc216d33d26691' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

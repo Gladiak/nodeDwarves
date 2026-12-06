@@ -12,6 +12,7 @@
 // no map symbol uses, and on a real world it touches only terrain cells (never roads), never changes a
 // terrain colour, draws the same frame for the same clock, nothing without a clock or with the option off,
 // and never calls Math.random.
+// Ruins (`display.ruins`) use CP437 glyphs of their own and stay readable mixed into the land they stand on.
 // Day and night (`display.day_night`) on a real world: nothing without a clock, with the option off, in
 // daylight or at speeds where a whole day would pass in under `min_cycle_seconds`; the day lasts longer than
 // the night; at night only colours change (never a glyph), buildings keep their colours while fields, herds
@@ -30,6 +31,7 @@ const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors } = req
 const { renderFrame } = require('../src/render');
 const { buildRuntime } = require('../src/runtime');
 const { createInitialState } = require('../src/state');
+const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../src/render/ruins');
 
 // `--config <file>` checks another configuration (e.g. a palette draft); config.json by default.
 const configArg = process.argv.indexOf('--config');
@@ -190,6 +192,34 @@ for (const [type, look] of weatherTypes) {
   check(CP437.has(look.glyph), `${type} particles use ${look.glyph}, which is not a CP437 character`);
   const owner = Object.entries(glyphSources).find(([, value]) => [...value].includes(look.glyph));
   check(!owner, `${type} particles use ${look.glyph}, already the glyph of ${owner && owner[0]}`);
+}
+
+// Ruins of a lost civilization (`display.ruins`): CP437 glyphs no map symbol, terrain glyph or weather particle
+// uses (the Underrealm and the landmarks' outlines may share one: another layer, or the colony's own colours),
+// and, mixed into every open-land, hill and forest colour of every season, walls and towers readable on the dark
+// terminal and the fainter rubble, paths and crop marks still visible (RUIN_CONTRAST_MIN).
+const RUIN_CONTRAST_MIN = 2;
+const ruinGlyphs = ruinsGlyphs(config);
+const ruinByGlyph = {};
+for (const [kind, glyph] of Object.entries(ruinGlyphs)) {
+  check(CP437.has(glyph), `ruin ${kind} uses ${glyph}, which is not a CP437 character`);
+  const owner = Object.entries(glyphSources).find(([, value]) => [...value].includes(glyph));
+  check(!owner, `ruin ${kind} uses ${glyph}, already the glyph of ${owner && owner[0]}`);
+  const weather = weatherTypes.find(([, look]) => look.glyph === glyph);
+  check(!weather, `ruin ${kind} uses ${glyph}, the ${weather && weather[0]} particle`);
+  (ruinByGlyph[glyph] = ruinByGlyph[glyph] || []).push(kind);
+}
+for (const [glyph, kinds] of Object.entries(ruinByGlyph)) check(kinds.length === 1, `ruins ${kinds.join(', ')} share the glyph ${glyph}`);
+if (Object.keys(ruinGlyphs).length) {
+  const ruinLand = Object.keys(map).filter((key) => /^terrain_(plain|fertile|food|pasture|steppe|hill|forest)/.test(key));
+  for (const key of Object.values(RUIN_COLOR_KEYS).concat(RUIN_TRACE_KEY)) {
+    assert.ok(map[key], `${key} has no colour`);
+    const min = key === 'ruin_wall' || key === 'ruin_tower' ? CONTRAST_MIN : RUIN_CONTRAST_MIN;
+    for (const land of ruinLand) {
+      const ratio = contrast(foregroundRgb(ruinColorCode(colors, key, land), true), BACKGROUND);
+      check(ratio >= min, `${key} on ${land} too dark on a dark terminal (contrast ${ratio.toFixed(1)} < ${min})`);
+    }
+  }
 }
 
 // The animated map on a real world: no clock draws the still map, the same clock the same frame, another
@@ -468,4 +498,4 @@ if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs water_motion animated_map weather_glyphs weather_map day_night`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map day_night`);

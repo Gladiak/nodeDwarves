@@ -99,7 +99,7 @@ function readLeafParent(root, parts) {
 // Presentation sections of a colony's display config: palettes and map effects only (never grid size, inset
 // size or terrain, which shape the world). A loaded colony takes them from the current config, so a theme or
 // colour change reaches old saves; the Options choices are applied on top (displayChoices).
-const PRESENTATION_KEYS = ['themes', 'colors', 'colorblind', 'day_night', 'weather_effects', 'map_animations'];
+const PRESENTATION_KEYS = ['themes', 'colors', 'colorblind', 'day_night', 'weather_effects', 'map_animations', 'ruins'];
 
 // Replace a loaded colony's presentation sections with the current config's, in place.
 function refreshPresentation(target, current) {
