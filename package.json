@@ -35,10 +35,13 @@
     "node": "26.x"
   },
   "dependencies": {
-    "puppeteer": "^24.36.1"
+    "puppeteer": "^26.0.0"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
-  "description": ""
+  "description": "",
+  "allowScripts": {
+    "puppeteer@26.0.0": true
+  }
 }
