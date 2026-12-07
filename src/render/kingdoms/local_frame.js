@@ -47,8 +47,11 @@ function localFrame(session, timeControls, animationMs, title = '', panel = null
     village: { x: village.x, y: village.y },
     gridWidth: runtime.gridWidth,
     gridHeight: runtime.gridHeight,
-    // The colony's weather, so the world drawn around it in the local view shares its rain or snow.
+    // The colony's weather, so the world drawn around it in the local view shares its rain or snow (the type, and
+    // how long it has lasted for the atmosphere's snow and drought cover).
     weather: state.weather?.type ?? null,
+    weatherState: state.weather ? { type: state.weather.type, duration: state.weather.duration,
+      ticksRemaining: state.weather.ticksRemaining } : null,
     text: renderFrame(presentation, config, runtime, { timeControls, animationMs }),
     dashboard: dashboardCells(presentation, config, timeControls, animationMs, title),
     panel: panel && panel.ui ? buildHoldPanel(session, panel.ui, panel, animationMs) : null,

@@ -82,7 +82,7 @@ function planBestCanal(state, runtime, settings, agri) {
     : [getVillageCenter(state, runtime)].filter(Boolean);
   const reach = Math.floor(agri.farmRadius);
   const inReach = (x, y) => centers.some((c) => Math.abs(x - c.x) + Math.abs(y - c.y) <= reach);
-  const diggable = (x, y) => settings.diggable.has(state.terrain.types[y][x]) && isBuildableCell(state, runtime, x, y);
+  const diggable = (x, y) => settings.diggable.has(state.terrain.types[y][x]) && isBuildableCell(state, runtime, x, y, 'canal');
   // Thin lines: a new tile may touch at most one existing canal tile (where it branches off).
   const canalNeighbours = (x, y) => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
     .filter(([nx, ny]) => canalSet.has(`${nx},${ny}`)).length;
@@ -223,7 +223,7 @@ registerTaskProvider({
     const tile = project.tiles[project.next];
     if (!tile || tile.x !== job.data.tile.x || tile.y !== job.data.tile.y) return;
     project.next += 1;
-    if (!isBuildableCell(state, runtime, tile.x, tile.y)) {
+    if (!isBuildableCell(state, runtime, tile.x, tile.y, 'canal')) {
       record.project = null;
       return;
     }

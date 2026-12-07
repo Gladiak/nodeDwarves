@@ -8,10 +8,14 @@
 // hard to tell apart); ANSI 16 colours are measured on a typical dark-terminal palette, since terminals differ.
 // Water motion (`display.map_animations.water`) is checked at its brightest and darkest frame, and the
 // animated map is checked on a real world: colour only, same clock same frame, no clock no motion, no RNG.
-// Weather on the map (`display.weather_effects`) is particles only: each weather's glyph is a CP437 character
+// Weather on the map (`display.weather_effects`) drawn as particles: each weather's glyph is a CP437 character
 // no map symbol uses, and on a real world it touches only terrain cells (never roads), never changes a
 // terrain colour, draws the same frame for the same clock, nothing without a clock or with the option off,
-// and never calls Math.random.
+// and never calls Math.random. Drawn as atmosphere (the default style): the straw of dried grass keeps the terrain
+// groups apart and every gameplay glyph apart from it, in every season a drought can come, and every gameplay glyph
+// stays readable under the darkest cloud shadow; on a real world every glyph stays and buildings and roads keep
+// their colours, the same clock draws the same frame, nothing changes without a clock or with the option off, cold
+// weather brings the snowfields down the slopes, and no Math.random.
 // Ruins (`display.ruins`) use CP437 glyphs of their own and stay readable mixed into the land they stand on.
 // Day and night (`display.day_night`) on a real world: nothing without a clock, with the option off, in
 // daylight or at speeds where a whole day would pass in under `min_cycle_seconds`; the day lasts longer than
@@ -27,6 +31,7 @@ const { getResolvedDisplayColors, getColorConfig, foregroundRgb } = require('../
 const { buildGridBase } = require('../../src/render/map/grid');
 const { resolveWaterMotion, waterColorCode } = require('../../src/render/map/water_motion');
 const { normalizeWeatherLook } = require('../../src/render/map/weather_effects');
+const { resolveWeatherAtmosphere } = require('../../src/render/map/weather_atmosphere');
 const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors } = require('../../src/render/map/day_night');
 const { renderFrame } = require('../../src/render');
 const { buildRuntime } = require('../../src/runtime');
@@ -274,13 +279,14 @@ if (Object.keys(ruinGlyphs).length) {
   check(moved > 0, 'water never moves between two presentation times');
 }
 
-// Weather on a real world: each weather touches only terrain cells (never roads), changes a cell only into
-// its particle, draws the same frame for the same clock, nothing without a clock or with the option off, and
+// Weather particles on a real world: each weather touches only terrain cells (never roads), changes a cell only
+// into its particle, draws the same frame for the same clock, nothing without a clock or with the option off, and
 // never calls Math.random.
 {
   const world = loadConfig(configPath);
   world.display.terrain.seed = 222;
   world.display.map_animations.enabled = false;
+  world.display.weather_effects.style = 'particles';
   const runtime = { gridWidth: 150, gridHeight: 45 };
   const state = createInitialState(world, runtime);
   const roads = state.roads && state.roads.types;
@@ -323,6 +329,125 @@ if (Object.keys(ruinGlyphs).length) {
     }
     check(particles > 0, `${type}: no particle on the map`);
   }
+}
+
+// Weather as atmosphere: the straw a drought gives the grass and the frost the cold gives it, in every season the
+// weather can come, stay apart from the other terrain groups and from every gameplay glyph; snow on the trees is a
+// cover like the belts' snowfield (forest and open land may both turn pale), apart from water, rock, the frost and
+// every gameplay glyph; every gameplay glyph stays readable under the darkest cloud shadow (rain rings and clouds
+// change backgrounds only).
+{
+  const world = loadConfig(configPath);
+  world.display.weather_effects.style = 'atmosphere';
+  const groupOf = (name) => Object.keys(GROUPS).find((group) => GROUPS[group].includes(name));
+  const exclude = (world.weather && world.weather.seasonal && world.weather.seasonal.exclude) || {};
+  const scaled = (c, f) => c.map((v) => Math.min(255, Math.max(0, Math.round(v * f))));
+  for (const type of Object.keys((world.display.weather_effects.atmosphere || {}).types || {})) {
+    const atmosphere = resolveWeatherAtmosphere(world, { weather: { type, duration: 200, ticksRemaining: 100 } }, 1000);
+    check(Boolean(atmosphere), `${type}: no atmosphere`);
+    if (!atmosphere) continue;
+    for (const key of GAMEPLAY) {
+      const ratio = contrast(rgbOf(key), scaled(BACKGROUND, 1 - atmosphere.shadow));
+      check(ratio >= CONTRAST_MIN, `${type}: ${key} too dark under a cloud shadow (contrast ${ratio.toFixed(1)})`);
+    }
+    for (const season of config.seasons.order) {
+      if ((exclude[season] || []).includes(type)) continue;
+      const terrain = seasonTerrain(season);
+      const changed = {};
+      if (atmosphere.parch > 0) changed['dried grass'] = [['land'], atmosphere.parchColor];
+      if (atmosphere.frost > 0) changed['frosted grass'] = [['land'], atmosphere.frostColor];
+      if (atmosphere.snowTrees > 0) changed['snowy trees'] = [['land', 'forest'], atmosphere.snowTreeColor];
+      if (atmosphere.frost > 0 && atmosphere.snowTrees > 0) {
+        const d = deltaE(atmosphere.frostColor, atmosphere.snowTreeColor);
+        check(d >= GROUP_MIN, `${type}: frosted grass and snowy trees too close (${d.toFixed(1)} < ${GROUP_MIN})`);
+      }
+      for (const [label, [groups, value]] of Object.entries(changed)) {
+        for (const [name, key] of Object.entries(terrain)) {
+          if (groups.includes(groupOf(name))) continue;
+          const d = deltaE(value, rgbOf(key));
+          check(d >= GROUP_MIN, `${type} ${season}: ${label} too close to ${name} (${d.toFixed(1)} < ${GROUP_MIN})`);
+        }
+        for (const key of GAMEPLAY) {
+          const d = deltaE(rgbOf(key), value);
+          check(d >= GLYPH_MIN, `${type} ${season}: ${key} blends into ${label} (${d.toFixed(1)} < ${GLYPH_MIN})`);
+        }
+      }
+    }
+  }
+}
+
+// Weather as atmosphere on a real world, drawn by the full renderer: every glyph stays, buildings and roads keep their
+// colours, the same clock draws the same frame, nothing changes without a clock or with the option off, each weather
+// shows on the map, and no Math.random.
+{
+  const world = loadConfig(configPath);
+  world.display.terrain.seed = 222;
+  world.display.map_animations.enabled = false;
+  world.display.day_night.enabled = false;
+  world.display.weather_effects.style = 'atmosphere';
+  world.startup.tips.enabled = false;
+  const runtime = buildRuntime({ ...world.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+  const nativeRandom = Math.random;
+  let seed = 333;
+  Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  let state;
+  try { state = createInitialState(world, runtime); } finally { Math.random = nativeRandom; }
+  state.villages = [{ id: 'v1', center: { x: 60, y: 20 }, foundedTick: 0, founders: [] }];
+  for (let x = 54; x <= 66; x += 3) state.structures.push({ id: `test_house_${x}`, type: 'house', x, y: 18, symbol: world.symbols.house });
+  const roads = state.roads && state.roads.types;
+  if (roads) for (let x = 20; x < 100; x += 1) if (roads[22]) roads[22][x] = 'road';
+  state.season = { name: 'spring', index: 0, tickInSeason: 0, duration: world.seasons.durationTicks };
+  const strip = (frame) => frame.replace(/\x1b\[[0-9;]*m/g, '');
+  const lines = (frame) => frame.split('\n');
+  // The cell text of map column x in a frame row (the map starts one column in, inside the frame border).
+  const cellAt = (line, x) => {
+    const cells = line.match(/(?:\x1b\[[0-9;]*m)*[^\x1b](?:\x1b\[0m)?/g) || [];
+    return cells[x + 1] || '';
+  };
+  const fgOf = (cell) => (cell.match(/38;2;(\d+;\d+;\d+)/) || [])[1] || null;
+  for (const type of Object.keys((world.display.weather_effects.atmosphere || {}).types || {})) {
+    state.weather = { type, duration: 200, ticksRemaining: 50 };
+    const random = Math.random;
+    let randomCalls = 0;
+    Math.random = () => { randomCalls += 1; return random(); };
+    let frame; let again; let unclocked; let stillOff; let off;
+    try {
+      frame = renderFrame(state, world, runtime, { animationMs: 4000 });
+      again = renderFrame(state, world, runtime, { animationMs: 4000 });
+      unclocked = renderFrame(state, world, runtime, {});
+      world.display.weather_effects.enabled = false;
+      off = renderFrame(state, world, runtime, { animationMs: 4000 });
+      stillOff = renderFrame(state, world, runtime, {});
+      world.display.weather_effects.enabled = true;
+    } finally {
+      Math.random = random;
+    }
+    check(randomCalls === 0, `${type} atmosphere: drawing called Math.random ${randomCalls} times`);
+    check(frame === again, `${type} atmosphere: the same clock drew two different frames`);
+    check(unclocked === stillOff, `${type} atmosphere: drawn without a clock`);
+    check(strip(frame) === strip(off), `${type} atmosphere: a glyph changed`);
+    check(frame !== off, `${type} atmosphere: nothing shows on the map`);
+    const rowsOn = lines(frame); const rowsOff = lines(off);
+    const kept = [...state.structures.filter((s) => s.type === 'house').map((s) => [s.x, s.y]), [30, 22], [70, 22]];
+    for (const [x, y] of kept) {
+      const on = cellAt(rowsOn[y + 1] || '', x); const before = cellAt(rowsOff[y + 1] || '', x);
+      check(fgOf(before) !== null, `${type} atmosphere: no coloured glyph found at ${x},${y}`);
+      check(fgOf(on) === fgOf(before), `${type} atmosphere: the colour of the glyph at ${x},${y} changed`);
+    }
+  }
+  // By night the clouds and rain rings fade out: a storm draws the same night as no weather at all.
+  world.display.day_night.enabled = true;
+  const cycle = normalizeDayNight(world);
+  const tick = state.tick;
+  state.tick = tick - (tick % cycle.cycleTicks) + cycle.dayTicks + cycle.transitionTicks + Math.floor(cycle.nightTicks / 2);
+  state.weather = { type: 'storm', duration: 200, ticksRemaining: 50 };
+  const stormNight = renderFrame(state, world, runtime, { animationMs: 4000 });
+  world.display.weather_effects.enabled = false;
+  const plainNight = renderFrame(state, world, runtime, { animationMs: 4000 });
+  world.display.weather_effects.enabled = true;
+  state.tick = tick;
+  check(stormNight.includes('48;2;'), 'storm night: no night drawn');
+  check(stormNight === plainNight, 'storm night: clouds or rain rings drawn at night');
 }
 
 // Day and night on a real world, drawn by the full renderer (buildings, dwarves, panels).
@@ -566,6 +691,13 @@ if (Object.keys(ruinGlyphs).length) {
   check(counts.conifer > 0 && counts.alpine > 0 && counts.snowSummer > 0, `highland world without every belt (${JSON.stringify(counts)})`);
   check(counts.snowWinter > counts.snowSummer, `no more snow in winter than in summer (${JSON.stringify(counts)})`);
   check(summer.some((row, y) => row.some((cell, x) => cell !== winter[y][x])), 'the belts look the same in summer and winter');
+  // Cold weather brings the snow line down (`snowDrop`, the atmosphere's): more snowfield, glyphs unchanged.
+  const snowCode = palette.map && palette.map.terrain_snow;
+  const snowCells = (grid) => grid.reduce((n, row) => n + row.filter((cell) => snowCode && String(cell).startsWith(snowCode)).length, 0);
+  at('summer');
+  const cold = buildGridBase(state, world, runtime, palette, '.', { snowDrop: 0.22 });
+  check(snowCells(cold) > snowCells(summer), `cold weather brought no snow down (${snowCells(cold)} <= ${snowCells(summer)})`);
+  check(cold.every((row, y) => row.every((cell, x) => strip(cell) === strip(summer[y][x]))), 'cold weather changed a glyph');
   const valley = loadConfig(configPath);
   valley.display.terrain.generator = 'valley';
   valley.display.terrain.seed = 34;
@@ -576,4 +708,4 @@ if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map day_night altitude_belts`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map weather_atmosphere day_night altitude_belts`);

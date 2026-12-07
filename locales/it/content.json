@@ -49,7 +49,7 @@
     },
     "weather_effects": {
       "label": "Meteo sulla mappa",
-      "detail": "Pioggia, tempeste, foschia della siccità e neve disegnate sul terreno. Nani, edifici e strade restano sempre in primo piano.",
+      "detail": "Passano nuvole grandi e piccole, la pioggia increspa l'acqua, l'erba secca nella siccità, col freddo brina sui prati e neve sugli alberi. Solo colori: ogni simbolo resta al suo posto.",
       "choices": {
         "true": "Sì",
         "false": "No"

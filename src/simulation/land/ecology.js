@@ -74,6 +74,22 @@ function recordLogging(state, config, x, y) {
   }
 }
 
+// Clear a forest tile at once (agriculture's clearing for a field, `agriculture.clearing`): density 0, the cleared
+// fertility, counted as cleared. Returns true when the tile was standing forest before.
+function clearForestTile(state, config, x, y) {
+  const settings = getEcologySettings(config);
+  const layers = state && state.mapLayers;
+  if (!settings.enabled || !layers || !layers.ecologyReady) return false;
+  if (!state.terrain.types[y] || state.terrain.types[y][x] !== 'forest') return false;
+  const record = ensureEcologyState(state);
+  const index = y * layers.width + x;
+  const standing = layers.forest[index] >= settings.clearedBelow;
+  layers.forest[index] = 0;
+  if (layers.fertility[index] <= 0) layers.fertility[index] = settings.clearedFertility;
+  if (standing) record.stats.cleared += 1;
+  return standing;
+}
+
 // A logging camp (sawmill) fells the forest around it: produced wood accrues on the camp, and each whole
 // unit thins the densest loggable forest tile within `sawmillReach` by `logPerTrip`. Returns the share
 // of this tick's output the forest can supply: 1 while loggable forest remains, 0 when it is gone.
@@ -205,6 +221,6 @@ function getRouteHabitatFactor(state, config, route) {
 }
 
 module.exports = {
-  getEcologySettings, isClearedForest, recordLogging, logAroundSawmill, updateEcology, getRouteHabitatFactor,
+  getEcologySettings, isClearedForest, clearForestTile, recordLogging, logAroundSawmill, updateEcology, getRouteHabitatFactor,
   planLoggingCamp, loggableAround,
 };

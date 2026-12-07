@@ -13,7 +13,11 @@ function createWorldAtlas(config, seed) {
       || width < 2 * gridWidth || height < 2 * gridHeight) {
     throw new Error('The atlas must fit two complete colony maps in either direction.');
   }
-  const display = { ...config.display, terrain: { ...config.display.terrain, enabled: true, generator: 'relief', seed } };
+  // The World map keeps the land cover's altitude zonation (display.terrain.relief.zonation) off until it is
+  // measured there (DEVELOPMENT.md open step 13): `kingdoms.atlas.zonation` true turns it on.
+  const relief = { ...(config.display.terrain.relief || {}) };
+  relief.zonation = { ...(relief.zonation || {}), enabled: config.kingdoms.atlas?.zonation === true };
+  const display = { ...config.display, terrain: { ...config.display.terrain, enabled: true, generator: 'relief', seed, relief } };
   const runtime = { gridWidth: width, gridHeight: height, mapInset: null };
   const terrain = withSessionRandom(createSessionRandom(seed), () => createTerrain({ ...config, display }, runtime));
   return { seed, width, height, gridWidth, gridHeight, terrain };

@@ -14,6 +14,7 @@ const { renderLandmarks } = require('./map/landmarks');
 const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
 const { getColorConfig, applyColor } = require('./colors');
 const { resolveDayNight, applyDayNight, nightPanelColors } = require('./map/day_night');
+const { resolveWeatherAtmosphere, applyWeatherClouds } = require('./map/weather_atmosphere');
 const { resolveWeatherEffects, weatherParticleCell } = require('./map/weather_effects');
 const { formatMapLine } = require('./format');
 const { buildKeyBarEdge } = require('./panels/key_bar');
@@ -676,7 +677,13 @@ function renderFrame(state, config, runtime, options = {}) {
 
   const headerLines = buildHeaderLines(config, runtime);
   const footerLines = buildFooterLines(config, runtime);
-  const grid = buildGridBase(state, config, runtime, colors, emptySymbol, { animationMs: options.animationMs, timeControls: options.timeControls });
+  // Weather as atmosphere (display.weather_effects.style "atmosphere"): with rain rings the grid records its water
+  // cells, so the rings fall only on water still in view once the gameplay glyphs are drawn.
+  const atmosphere = colors.enabled === false || getActiveUnderrealmDepth(state) > 0 ? null
+    : resolveWeatherAtmosphere(config, state, options.animationMs, options.timeControls);
+  const waterCells = atmosphere && atmosphere.ripple > 0 ? new Map() : null;
+  const grid = buildGridBase(state, config, runtime, colors, emptySymbol,
+    { animationMs: options.animationMs, timeControls: options.timeControls, waterLayer: waterCells });
   const structurePositions = new Set();
   const dwarfPositions = new Set();
   let storyActorPositions = new Map();
@@ -804,6 +811,12 @@ function renderFrame(state, config, runtime, options = {}) {
       }
     }
 
+    // The water cells no gameplay glyph covers, for the rain rings.
+    const rainWater = waterCells ? [...waterCells].filter(([index, cell]) => {
+      const row = grid[Math.floor(index / runtime.gridWidth)];
+      const text = row && row[index % runtime.gridWidth];
+      return text !== undefined && String(text).replace(/\x1b\[[0-9;]*m/g, '') === cell.symbol;
+    }).map(([index]) => index) : null;
     if (night) {
       const weather = resolveWeatherEffects(config, state, options.animationMs, options.timeControls);
       applyDayNight(grid, terrainLayer, night, {
@@ -813,6 +826,14 @@ function renderFrame(state, config, runtime, options = {}) {
         structures: structurePositions,
         keep: nightKeep,
         particle: weather ? weatherParticleCell(weather) : null,
+      });
+    }
+    if (atmosphere) {
+      applyWeatherClouds(grid, atmosphere, {
+        width: runtime.gridWidth,
+        height: runtime.gridHeight,
+        darkness: night ? night.darkness : 0,
+        water: rainWater,
       });
     }
   } else {

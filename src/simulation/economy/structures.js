@@ -1,6 +1,8 @@
 'use strict';
 
 const { planLoggingCamp } = require('../land/ecology');
+const { isDistrictReserved } = require('../land/field_districts');
+const { findShapedHouseSpot } = require('./village_shape');
 const { clamp } = require('../../utils');
 const {
   getTerrainTypeAt,
@@ -124,7 +126,8 @@ function createHouseBuildJob(state, config, runtime, reservedPositions) {
   }
 
   const center = pickVillageCenterForStructure(state, config, runtime, 'house');
-  const target = findVillageBuildSpot(state, runtime, reservedPositions, center);
+  const target = findShapedHouseSpot(state, config, runtime, center || getVillageCenter(state, runtime), reservedPositions,
+    (x, y) => isBuildableCell(state, runtime, x, y)) || findVillageBuildSpot(state, runtime, reservedPositions, center);
   if (!target) {
     return null;
   }
@@ -3077,8 +3080,9 @@ function isBetterSettlementCandidate(candidate, currentBest) {
   return false;
 }
 
-// Check if a cell can be built on considering terrain and occupancy.
-function isBuildableCell(state, runtime, x, y) {
+// Check if a cell can be built on considering terrain and occupancy. Field districts (`agriculture.districts`)
+// and their lanes are left to the fields: `purpose` 'field' may use them, 'canal' the lanes only.
+function isBuildableCell(state, runtime, x, y, purpose = null) {
   if (x < 0 || y < 0 || x >= runtime.gridWidth || y >= runtime.gridHeight) {
     return false;
   }
@@ -3101,6 +3105,9 @@ function isBuildableCell(state, runtime, x, y) {
     if (structure.x === x && structure.y === y) {
       return false;
     }
+  }
+  if (purpose !== 'field' && isDistrictReserved(state, lastConfig, x, y, purpose === 'canal')) {
+    return false;
   }
   return true;
 }

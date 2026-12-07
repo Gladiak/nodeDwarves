@@ -49,6 +49,7 @@ function resolveWeatherEffects(config, state, animationMs, timeControls = null) 
   const settings = config && config.display && config.display.weather_effects;
   animationMs = weatherClockMs(animationMs, timeControls);
   if (!settings || settings.enabled === false || !Number.isFinite(animationMs)) return null;
+  if (settings.style === 'atmosphere') return null;
   if (config.weather && config.weather.enabled === false) return null;
   const type = state && state.weather && state.weather.type ? String(state.weather.type) : '';
   const look = normalizeWeatherLook((settings.types || {})[type]);

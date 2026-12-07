@@ -19,7 +19,8 @@ const { getVillageCenter, isBuildableCell, createStructure } = require('../econo
 const { hasInputs, consumeInputs, getFoodWorkMultiplier } = require('../economy/resources');
 const { getClimateIndex } = require('./climate');
 const { getTechniqueFactor } = require('../people/knowledge');
-const { isClearedForest } = require('./ecology');
+const { isClearedForest, clearForestTile, getEcologySettings } = require('./ecology');
+const { getDistrictSettings, nextDistrictCell, freeDistrictCells, openDistrict } = require('./field_districts');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -30,6 +31,8 @@ function getAgricultureSettings(config) {
   const plan = raw.plan || {};
   const irrigation = raw.irrigation || {};
   const tend = raw.tend || {};
+  const clearing = raw.clearing || {};
+  const levels = raw.levels || {};
   return {
     enabled: raw.enabled === true && Boolean(config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true),
     allowedTerrain: new Set(Array.isArray(raw.allowedTerrain) ? raw.allowedTerrain : ['fertile', 'plain']),
@@ -55,6 +58,22 @@ function getAgricultureSettings(config) {
     // W2: summer tending (weeding, watering): a growing field left untended yields `untendedYield` of its harvest.
     tendTicks: Math.max(0, num(tend.workTicks, 0)),
     untendedYield: Math.min(1, Math.max(0, num(tend.untendedYield, 1))),
+    // Clearing for fields (`clearing`, off by default): with no free farmland within `farmRadius`, a planned field
+    // may stand on forest, felled first (`workTicks` more work on the till task, `wood` into the stores).
+    clearing: {
+      enabled: clearing.enabled === true,
+      workTicks: Math.max(0, num(clearing.workTicks, 60)),
+      wood: Math.max(0, num(clearing.wood, 0)),
+    },
+    // Field levels (`levels`, off by default): a field raised by a `raise` task (cost and work) yields `yieldGain`
+    // more per level above the first, up to `max`; the planner raises fields before it opens new land.
+    levels: {
+      enabled: levels.enabled === true,
+      max: Math.max(1, Math.floor(num(levels.max, 3))),
+      yieldGain: Math.max(0, num(levels.yieldGain, 0.4)),
+      workTicks: Math.max(1, num(levels.workTicks, 40)),
+      cost: levels.cost || {},
+    },
   };
 }
 
@@ -219,13 +238,134 @@ function pickFieldSite(state, config, runtime, settings, reserved) {
   return best;
 }
 
+// A forest tile to clear for a field when no farmland is left (`clearing`): standing forest within reach of a
+// settlement, scored like a field site at the cleared fertility (water, then closeness to fields and centres).
+function pickClearingSite(state, config, runtime, settings, reserved) {
+  const layers = state.mapLayers;
+  const ecology = getEcologySettings(config);
+  if (!ecology.enabled || !layers.ecologyReady) return null;
+  const centers = Array.isArray(state.villages) && state.villages.length
+    ? state.villages.map((village) => village.center).filter(Boolean)
+    : [getVillageCenter(state, runtime)].filter(Boolean);
+  if (!centers.length) return null;
+  const existing = fields(state);
+  let best = null;
+  let bestScore = -Infinity;
+  const seen = new Set();
+  const r = Math.floor(settings.farmRadius);
+  for (const center of centers) {
+    for (let y = Math.max(0, center.y - r); y <= Math.min(layers.height - 1, center.y + r); y += 1) {
+      for (let x = Math.max(0, center.x - r); x <= Math.min(layers.width - 1, center.x + r); x += 1) {
+        const key = y * layers.width + x;
+        if (seen.has(key) || reserved.has(`${x},${y}`)) continue;
+        seen.add(key);
+        const distance = Math.abs(x - center.x) + Math.abs(y - center.y);
+        if (distance > r || distance < 3) continue;
+        if (state.terrain.types[y][x] !== 'forest') continue;
+        if (!isBuildableCell(state, runtime, x, y)) continue;
+        let near = 0;
+        for (const field of existing) if (Math.abs(field.x - x) + Math.abs(field.y - y) <= 2) near += 1;
+        const score = ecology.clearedFertility * waterFactor(settings, layers.irrigation[key]) + 0.05 * Math.min(near, 4) - 0.01 * distance;
+        if (score > bestScore || (score === bestScore && best && (y < best.y || (y === best.y && x < best.x)))) {
+          bestScore = score;
+          best = { x, y, clear: true };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+// The next field site in the villages' field districts (`districts`), opening a new block when the open ones are
+// nearly full (`aheadCells`); null when districts are off or no block fits (the planner then takes the single-cell
+// choice). A failed block search waits `retryTicks` before the next one.
+function pickDistrictSite(state, config, runtime, settings, reserved, allowOpen = true) {
+  const districts = getDistrictSettings(config);
+  if (!districts.enabled) return null;
+  const layers = state.mapLayers;
+  const record = ensureAgricultureState(state);
+  const ecology = getEcologySettings(config);
+  const clearing = settings.clearing.enabled && ecology.enabled && layers.ecologyReady;
+  const valueCache = new Map();
+  // A cell's farming value for a field: allowed or cleared ground, or standing forest with clearing on.
+  const value = (x, y) => {
+    const key = y * layers.width + x;
+    if (valueCache.has(key)) return valueCache.get(key);
+    let cell = 0;
+    const type = state.terrain.types[y][x];
+    if (settings.allowedTerrain.has(type) || isClearedForest(state, config, x, y, ecology)) {
+      cell = layers.fertility[key] * waterFactor(settings, layers.irrigation[key]);
+    } else if (clearing && type === 'forest') {
+      cell = ecology.clearedFertility * waterFactor(settings, layers.irrigation[key]);
+    }
+    valueCache.set(key, cell);
+    return cell;
+  };
+  const canField = (x, y) => {
+    if (!isBuildableCell(state, runtime, x, y, 'field') || value(x, y) <= 0) return null;
+    return state.terrain.types[y][x] === 'forest' && !isClearedForest(state, config, x, y, ecology) ? 'clear' : 'field';
+  };
+  const next = nextDistrictCell(state, reserved, canField);
+  if (!allowOpen) return next;
+  // A new block is reserved ahead, while the open ones still have fewer than `aheadCells` free cells, so the houses
+  // do not take the land first.
+  const ahead = Math.max(0, Math.floor(num(config.agriculture.districts.aheadCells, 6)));
+  if (next && (ahead === 0 || freeDistrictCells(state, reserved, canField, ahead + 1) > ahead)) return next;
+  if (num(record.districtRetryTick, -1) > num(state.tick)) return next;
+  const centers = Array.isArray(state.villages) && state.villages.length
+    ? state.villages.filter((village) => village.center).map((village) => ({ id: village.id, x: village.center.x, y: village.center.y }))
+    : [getVillageCenter(state, runtime)].filter(Boolean).map((center) => ({ id: 0, x: center.x, y: center.y }));
+  const occupied = new Map();
+  for (const structure of state.structures || []) occupied.set(`${structure.x},${structure.y}`, structure.type);
+  for (const node of state.nodes || []) if (!occupied.has(`${node.x},${node.y}`)) occupied.set(`${node.x},${node.y}`, 'node');
+  const freeCache = new Map();
+  // Block cells: buildable for a field or a field already; lane cells: no building but fields (off the map is fine).
+  const free = (x, y, inside) => {
+    if (x < 0 || y < 0 || x >= layers.width || y >= layers.height) return !inside;
+    const key = `${x},${y},${inside ? 1 : 0}`;
+    if (freeCache.has(key)) return freeCache.get(key);
+    const type = occupied.get(`${x},${y}`);
+    const open = inside ? (type === 'field' || (!type && isBuildableCell(state, runtime, x, y, 'field'))) : (!type || type === 'field');
+    freeCache.set(key, open);
+    return open;
+  };
+  if (!openDistrict(state, config, centers, settings.farmRadius, value, free)) {
+    record.districtRetryTick = num(state.tick) + Math.max(1, Math.floor(num(config.agriculture.districts.retryTicks, 40)));
+    return next;
+  }
+  return next || nextDistrictCell(state, reserved, canField);
+}
+
+// A field's harvest factor from its level (1 at the first level).
+function fieldLevelFactor(settings, field) {
+  return 1 + settings.levels.yieldGain * (Math.max(1, Math.floor(num(field.level, 1))) - 1);
+}
+
+// The next field to raise a level (`levels`): below the top level and not queued, inside a field block when
+// districts are on; the best ground first (fertility x water), then the oldest field.
+function pickRaise(state, config, settings, queued) {
+  const layers = state.mapLayers;
+  const blocks = getDistrictSettings(config).enabled && Array.isArray(ensureAgricultureState(state).districts)
+    ? ensureAgricultureState(state).districts : null;
+  let best = null;
+  let bestValue = -Infinity;
+  for (const field of fields(state)) {
+    if (num(field.level, 1) >= settings.levels.max || queued.has(field.id)) continue;
+    if (blocks && !blocks.some((b) => field.x >= b.x && field.x < b.x + b.w && field.y >= b.y && field.y < b.y + b.h)) continue;
+    const index = layerIndex(layers, field.x, field.y);
+    const value = layers.fertility[index] * waterFactor(settings, layers.irrigation[index]);
+    if (value > bestValue) { bestValue = value; best = field; }
+  }
+  return best;
+}
+
 // Keep enough fields for the colony's yearly food need (plus `coverage` margin): new sites join the
 // planned list and are tilled as v2 tasks (`till`), so they cost labor and show on the map as work.
 function planFields(state, config, runtime, settings) {
   const layers = state.mapLayers;
   const record = ensureAgricultureState(state);
   const existing = fields(state);
-  record.planned = record.planned.filter((site) => isBuildableCell(state, runtime, site.x, site.y));
+  record.planned = record.planned.filter((site) => isBuildableCell(state, runtime, site.x, site.y, 'field'));
   const need = state.production && state.production.needPerTick ? num(state.production.needPerTick.food) : 0;
   const yearNeed = need * yearTicksOf(config) * settings.coverage;
   // Q1: fields resting in fallow yield nothing this year, so only the producing ones cover the need.
@@ -238,11 +378,30 @@ function planFields(state, config, runtime, settings) {
   const expected = settings.harvestPerField * (producing.length ? mean / producing.length : 0.8);
   if (expected <= 0) return;
   const desired = Math.ceil(yearNeed / expected);
-  let missing = desired - producing.length - record.planned.length;
+  // With field levels each producing field counts its level's harvest and every queued raise its gain.
+  const levelsOn = settings.levels.enabled;
+  if (levelsOn) {
+    const ids = new Set(existing.map((field) => field.id));
+    record.raises = (Array.isArray(record.raises) ? record.raises : []).filter((id) => ids.has(id));
+  }
+  const units = levelsOn ? producing.reduce((sum, field) => sum + fieldLevelFactor(settings, field), 0) : producing.length;
+  let missing = desired - units - record.planned.length - (levelsOn ? record.raises.length * settings.levels.yieldGain : 0);
   const reserved = new Set(record.planned.map((site) => `${site.x},${site.y}`));
   let added = 0;
   while (missing > 0 && added < settings.maxPerCheck) {
-    const site = pickFieldSite(state, config, runtime, settings, reserved);
+    // Levels first: the open blocks' free cells, then a raise, and only then new land.
+    if (levelsOn && settings.levels.yieldGain > 0 && !pickDistrictSite(state, config, runtime, settings, reserved, false)) {
+      const field = pickRaise(state, config, settings, new Set(record.raises));
+      if (field) {
+        record.raises.push(field.id);
+        missing -= settings.levels.yieldGain;
+        added += 1;
+        continue;
+      }
+    }
+    const site = pickDistrictSite(state, config, runtime, settings, reserved)
+      || pickFieldSite(state, config, runtime, settings, reserved)
+      || (settings.clearing.enabled ? pickClearingSite(state, config, runtime, settings, reserved) : null);
     if (!site) break;
     record.planned.push(site);
     reserved.add(`${site.x},${site.y}`);
@@ -292,7 +451,14 @@ registerTaskProvider({
     const record = ensureAgricultureState(state);
     for (const site of record.planned) {
       if (Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost)) break;
-      out.push({ key: `till:${site.x},${site.y}`, target: { x: site.x, y: site.y }, workTicks: settings.buildTicks, priority: 1, data: { site, action: 'till' } });
+      const work = settings.buildTicks + (site.clear ? settings.clearing.workTicks : 0);
+      out.push({ key: `till:${site.x},${site.y}`, target: { x: site.x, y: site.y }, workTicks: work, priority: 1, data: { site, action: 'till' } });
+    }
+    if (settings.levels.enabled && Array.isArray(record.raises) && hasInputs(state.stockpile, settings.levels.cost)) {
+      for (const id of record.raises) {
+        const field = findField(state, id);
+        if (field) out.push({ key: `raise:${id}`, target: { x: field.x, y: field.y }, workTicks: settings.levels.workTicks, priority: 1, data: { fieldId: id, action: 'raise' } });
+      }
     }
     for (const field of fields(state)) {
       const crop = field.crop;
@@ -314,6 +480,10 @@ registerTaskProvider({
     }
     const field = findField(state, job.data && job.data.fieldId);
     if (!field) return null;
+    if (job.data.action === 'raise') {
+      const record = ensureAgricultureState(state);
+      return Array.isArray(record.raises) && record.raises.includes(field.id) ? { x: field.x, y: field.y } : null;
+    }
     const season = state.season && state.season.name;
     if (job.data.action === 'sow' && (season !== 'spring' || field.crop.stage !== 'idle')) return null;
     if (job.data.action === 'harvest' && field.crop.stage !== 'ripe') return null;
@@ -333,6 +503,14 @@ registerTaskProvider({
         if (!hasInputs(state.stockpile, settings.buildCost)) return;
         consumeInputs(state.stockpile, settings.buildCost);
       }
+      // A clearing site is felled first: the trees go into the stores as wood.
+      if (site.clear && clearForestTile(state, config, site.x, site.y)) {
+        record.stats.cleared = num(record.stats.cleared) + 1;
+        if (settings.clearing.wood > 0) {
+          state.stockpile.wood = num(state.stockpile.wood) + settings.clearing.wood;
+          recordWorkFlow(state, 'wood', 'clearing', settings.clearing.wood);
+        }
+      }
       state.structures.push(initFieldCrop(createStructure(state, config, 'field', site.x, site.y)));
       record.stats.built += 1;
       return;
@@ -341,6 +519,15 @@ registerTaskProvider({
     if (!field) return;
     const stats = ensureAgricultureState(state).stats;
     const crop = field.crop;
+    if (job.data.action === 'raise') {
+      const record = ensureAgricultureState(state);
+      if (!hasInputs(state.stockpile, settings.levels.cost)) return;
+      consumeInputs(state.stockpile, settings.levels.cost);
+      record.raises = record.raises.filter((id) => id !== field.id);
+      field.level = Math.min(settings.levels.max, Math.max(1, Math.floor(num(field.level, 1))) + 1);
+      stats.raised = num(stats.raised) + 1;
+      return;
+    }
     if (job.data.action === 'sow') {
       crop.stage = 'sown';
       crop.growth = 0;
@@ -364,6 +551,7 @@ registerTaskProvider({
       ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ...sky,
       ['colony', getFoodWorkMultiplier(state, config)],
       ...(settings.tendTicks > 0 ? [['tending', crop.tended ? 1 : settings.untendedYield]] : []),
+      ...(num(field.level, 1) > 1 ? [['level', fieldLevelFactor(settings, field)]] : []),
     ]);
     state.stockpile.food = num(state.stockpile.food) + amount;
     recordWorkFlow(state, 'food', 'field', amount);

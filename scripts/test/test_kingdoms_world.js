@@ -314,14 +314,15 @@ function renderContracts(config) {
     const plain = stripAnsi(renderKingdomsFrame(world, { local: false, selected: 3, time, boxes: false }, config, columns, rows, 0));
     const plainBody = plain.split('\n').slice(1, -1).join('\n');
     assert(!world.kingdoms.some(({ name }) => plainBody.includes(name)), 'boxes off leaves the numbers alone');
-    // The legend (l) over both views, the weather particles in it, its pages and closing key in the key bar.
+    // The legend (l) over both views, the weather particles in it when the map draws them, its pages and closing key
+    // in the key bar.
     for (const local of [false, true]) {
       const pages = [0, 1, 2].map((page) => stripAnsi(renderKingdomsFrame(world, { local, selected: 3, time, legend: { page } },
         config, columns, rows, 0)));
       pages.forEach((page) => assertFits(page, columns, rows));
       assert.match(pages[0], /LEGEND/);
       assert.match(pages[0].split('\n').at(-1), /l\]? +Close/);
-      assert.match(pages.join('\n'), /Drought/);
+      if (config.display.weather_effects.style === 'particles') assert.match(pages.join('\n'), /Drought/);
       assert.match(pages.join('\n'), /World map|Hold boxes|View hold/);
     }
     // The world report over the dimmed map: totals, the blockade ahead on its timeline, a card per hold with
@@ -387,7 +388,11 @@ function surroundingsContracts(baseConfig) {
   assert.equal(later.length, first.length);
   assert(later.some((cell, index) => cell !== first[index]), 'the surroundings change colour with the season');
   assert(!later.some((cell) => cell.includes('[48;2;')), 'no night without a presentation clock');
+  // The night alone: the weather's clouds would shade the night backgrounds (checked below).
+  const weatherConfigs = [config, ...world.kingdoms.map(({ session }) => session.config)].map((c) => c.display.weather_effects);
+  weatherConfigs.forEach((settings) => { settings.enabled = false; });
   const night = draw(1000);
+  weatherConfigs.forEach((settings) => { settings.enabled = true; });
   const nightBackground = (cell) => (/48;2;([\d;]+)m/.exec(cell) || [])[1];
   const outside = around(night).map(nightBackground);
   assert(outside.every(Boolean), 'every cell around the colony is darkened at night');
@@ -405,12 +410,37 @@ function surroundingsContracts(baseConfig) {
     'water around the colony shimmers with the clock');
   const { state } = world.kingdoms[0].session;
   const weather = state.weather;
-  state.weather = { ...weather, type: 'rain' };
-  const { glyph } = config.display.weather_effects.types.rain;
-  const rainy = around(draw(1000));
-  state.weather = weather;
-  assert(rainy.filter((cell) => glyphOf(cell) === glyph).length > rainy.length * 0.005, 'rain falls around the colony');
-  assert(!still.some((cell) => glyphOf(cell) === glyph), 'no rain drawn without a clock');
+  if (config.display.weather_effects.style === 'particles') {
+    state.weather = { ...weather, type: 'rain' };
+    const { glyph } = config.display.weather_effects.types.rain;
+    const rainy = around(draw(1000));
+    state.weather = weather;
+    assert(rainy.filter((cell) => glyphOf(cell) === glyph).length > rainy.length * 0.005, 'rain falls around the colony');
+    assert(!still.some((cell) => glyphOf(cell) === glyph), 'no rain drawn without a clock');
+  } else {
+    // The atmosphere: a storm's clouds over the surroundings by day, backgrounds only, gone by night (the night keeps
+    // its own even backgrounds), still without a clock.
+    const nightConfigs = [config, ...world.kingdoms.map(({ session }) => session.config)].map((c) => c.display.day_night);
+    const storm = () => {
+      state.weather = { ...weather, type: 'clear', duration: 200, ticksRemaining: 100 };
+      const fair = around(draw(1000));
+      state.weather = { ...weather, type: 'storm', duration: 200, ticksRemaining: 100 };
+      const stormy = around(draw(1000));
+      state.weather = weather;
+      return [fair, stormy];
+    };
+    const [fairNight, stormyNight] = storm();
+    assert.deepEqual(stormyNight, fairNight, 'the storm\'s clouds shade the surroundings at night');
+    nightConfigs.forEach((settings) => { settings.enabled = false; });
+    const [fair, stormy] = storm();
+    nightConfigs.forEach((settings) => { settings.enabled = true; });
+    state.weather = { ...weather, type: 'storm', duration: 200, ticksRemaining: 100 };
+    const stormStill = around(draw(undefined));
+    state.weather = weather;
+    assert(stormy.every((cell, index) => glyphOf(cell) === glyphOf(fair[index])), 'the storm changed a glyph around the colony');
+    assert(stormy.filter((cell, index) => cell !== fair[index]).length > stormy.length * 0.1, 'the storm\'s clouds shade the surroundings');
+    assert.deepEqual(stormStill, still, 'weather drawn around the colony without a clock');
+  }
   console.log('Seven Kingdoms world: PASS local-view surroundings follow the colony\'s season, night, water and weather');
 }
 

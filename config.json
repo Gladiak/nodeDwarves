@@ -1,7 +1,14 @@
 {
   "kingdoms": {
     "enabled": true,
-    "colonyOverrides": { "waterWorks.gatherCost": true, "waterWorks.payAtStart": true },
+    "colonyOverrides": {
+      "waterWorks.gatherCost": true,
+      "waterWorks.payAtStart": true,
+      "agriculture.clearing.enabled": false,
+      "agriculture.districts.enabled": false,
+      "agriculture.levels.enabled": false,
+      "villages.shape.enabled": false
+    },
     "controller": "policy",
     "atlas": {
       "width": 512,
@@ -287,7 +294,7 @@
         "id": "weather_effects",
         "label": "Weather on the map",
         "path": "display.weather_effects.enabled",
-        "detail": "Rain, storms, drought haze and snow drawn over the land. Dwarves, buildings and roads always stay on top.",
+        "detail": "Clouds large and small drift by, rain rings the water, grass dries in a drought, frost and snow cover meadows and trees in the cold. Colour only: every symbol stays where it is.",
         "choices": [
           { "label": "On", "value": true },
           { "label": "Off", "value": false }
@@ -479,7 +486,7 @@
       {
         "id": "crowded_hearth",
         "name": "Crowded Hearth",
-        "difficulty": "Standard",
+        "difficulty": "Gentle",
         "focus": "Housing and growth",
         "description": "Twenty settlers arrive together. Costlier, slower houses test the building economy.",
         "seed": null,
@@ -522,7 +529,7 @@
       {
         "id": "canyon_plateau",
         "name": "Canyon Plateau",
-        "difficulty": "Standard",
+        "difficulty": "Gentle",
         "focus": "Cliffs and mesas",
         "description": "High tablelands cut by canyons and scarps, with farmland on the rims.",
         "seed": null,
@@ -654,8 +661,9 @@
             0.6
           ],
           "climate.harshWinterChance": 0.25,
-          "needs.decayPerTick.hunger": 0.002065,
-          "resources.stockpile.food": 33
+          "needs.decayPerTick.hunger": 0.002275,
+          "resources.stockpile.food": 33,
+          "needs.decayPerTick.thirst": 0.00322
         }
       },
       {
@@ -702,14 +710,14 @@
         "description": "Earlier, more frequent and deadlier raids in three seasons a year. Recover between attacks and protect the hold.",
         "seed": null,
         "overrides": {
-          "raids.minTick": 260,
+          "raids.minTick": 200,
           "raids.chance": {
-            "min": 0.35,
-            "max": 0.5
+            "min": 0.5,
+            "max": 0.7
           },
           "raids.deathRate": {
-            "min": 0.4,
-            "max": 0.7
+            "min": 0.6,
+            "max": 0.9
           },
           "raids.seasonNames": [
             "spring",
@@ -718,8 +726,8 @@
           ],
           "raids.minSeasonsBetween": 0,
           "variety.ranges.raidChance": [
-            1.5,
-            1.75
+            1.75,
+            2
           ]
         }
       },
@@ -778,8 +786,8 @@
             0.45
           ],
           "weather.states.cold.weight": 1.5,
-          "needs.decayPerTick.hunger": 0.0021,
-          "needs.decayPerTick.thirst": 0.00336
+          "needs.decayPerTick.hunger": 0.00245,
+          "needs.decayPerTick.thirst": 0.00392
         }
       },
       {
@@ -815,8 +823,8 @@
         "description": "Dwarves here eat and drink far more than anywhere else; the land must feed them all.",
         "seed": null,
         "overrides": {
-          "needs.decayPerTick.hunger": 0.002275,
-          "needs.decayPerTick.thirst": 0.00364
+          "needs.decayPerTick.hunger": 0.0025375,
+          "needs.decayPerTick.thirst": 0.00406
         }
       },
       {
@@ -845,22 +853,22 @@
           "resources.stockpile.water": 48,
           "resources.stockpile.wood": 11,
           "resources.stockpile.stone": 11,
-          "needs.decayPerTick.hunger": 0.002188,
-          "needs.decayPerTick.thirst": 0.0035,
+          "needs.decayPerTick.hunger": 0.0025375,
+          "needs.decayPerTick.thirst": 0.00406,
           "climate.droughtChance": 0.3,
           "climate.harshWinterChance": 0.3,
           "climate.droughtDrop": 0.45,
           "climate.noise": 0.2,
           "climate.min": 0.3,
           "climate.harshWinterNeed": 1.3,
-          "raids.minTick": 260,
+          "raids.minTick": 200,
           "raids.chance": {
-            "min": 0.35,
-            "max": 0.5
+            "min": 0.5,
+            "max": 0.7
           },
           "raids.deathRate": {
-            "min": 0.4,
-            "max": 0.7
+            "min": 0.6,
+            "max": 0.9
           },
           "raids.seasonNames": [
             "spring",
@@ -869,10 +877,10 @@
           ],
           "raids.minSeasonsBetween": 0,
           "variety.ranges.raidChance": [
-            1.5,
-            1.75
+            1.75,
+            2
           ],
-          "health.outbreak.baseChance": 0.12
+          "health.outbreak.baseChance": 0.15
         }
       },
       {
@@ -1002,6 +1010,24 @@
     },
     "weather_effects": {
       "enabled": true,
+      "style": "atmosphere",
+      "atmosphere": {
+        "background": [36, 39, 58],
+        "cloud_scale": 11,
+        "aspect": 2,
+        "ramp_ticks": 60,
+        "patch_scale": 9,
+        "parch_color": [196, 168, 98],
+        "frost_color": [195, 215, 225],
+        "snow_tree_color": [240, 250, 230],
+        "types": {
+          "clear": { "cover": 0.22, "shadow": 0.3, "wind": [0.8, 0.15] },
+          "rain": { "cover": 0.55, "shadow": 0.32, "wind": [1.6, 0.3], "ripple": 0.35 },
+          "storm": { "cover": 0.72, "shadow": 0.42, "wind": [4, 0.9], "ripple": 0.5 },
+          "drought": { "cover": 0, "shadow": 0, "wind": [0, 0], "parch": 0.5 },
+          "cold": { "cover": 0.45, "shadow": 0.28, "wind": [0.6, 0.2], "snow_drop": 0.22, "frost": 0.6, "snow_trees": 0.6 }
+        }
+      },
       "types": {
         "rain": {
           "glyph": "`",
@@ -1760,7 +1786,8 @@
           "pasture": 0.46
         },
         "marshShare": 0.04,
-        "lakelandMarshShare": 0.07
+        "lakelandMarshShare": 0.07,
+        "zonation": { "enabled": false, "coolFrom": 0.16, "treeline": 0.55, "coolGain": 0.2, "shadowMargin": 0.03, "hillForest": true }
       },
       "reliefShading": {
         "enabled": true,
@@ -4968,6 +4995,34 @@
     "tend": {
       "workTicks": 0,
       "untendedYield": 0.7
+    },
+    "clearing": {
+      "enabled": true,
+      "workTicks": 100,
+      "wood": 23
+    },
+    "districts": {
+      "enabled": true,
+      "width": 4,
+      "height": 3,
+      "grow": 1,
+      "lane": 1,
+      "minDistance": 4,
+      "minUsable": 0.75,
+      "adjacencyBonus": 0.5,
+      "distanceWeight": 0.02,
+      "aheadCells": 4,
+      "retryTicks": 40
+    },
+    "levels": {
+      "enabled": true,
+      "max": 3,
+      "yieldGain": 0.4,
+      "workTicks": 40,
+      "cost": {
+        "wood": 6,
+        "stone": 4
+      }
     },
     "fertility": {
       "start": {
@@ -8528,7 +8583,20 @@
     "requiredResources": ["food", "water"],
     "requiredResourceDistance": 12,
     "structureRadius": 12,
-    "expandStructures": ["house", "well", "field"]
+    "expandStructures": ["house", "well", "field"],
+    "shape": {
+      "enabled": true,
+      "aspect": 2,
+      "elongation": [1, 1.8],
+      "lobes": [2, 3, 5],
+      "lobeAmplitude": [0, 0.22],
+      "axisTurn": 0.35,
+      "axisRadius": 12,
+      "jitter": 0.6,
+      "maxRadius": 30,
+      "avoidTerrain": ["river", "lake", "marsh", "scarp"],
+      "seedOffset": 7919
+    }
   },
   "roads": {
     "enabled": true,

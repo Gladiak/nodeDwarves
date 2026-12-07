@@ -29,6 +29,11 @@ const DEFAULTS = {
   scarpShare: { canyon_plateau: 0.03, highland_rim: 0.015 },
   climate: { windReach: 28, mountainDry: 0.09, hillDry: 0.02, lakeWet: 0.05, waterDecay: 12, base: 0.42, noise: 0.3 },
   biomes: { marsh: 0.74, fertileMoisture: 0.42, fertileDistance: 5, forest: 0.6, steppe: 0.3, groveMoisture: 0.5, food: 0.48, pasture: 0.46 },
+  // Altitude zonation of the land cover (open step 13, off until measured): a range dries only the land below its
+  // crest (`shadowMargin`), cooler ground keeps more moisture (rising from `coolFrom` to `coolGain` at the tree
+  // line), wet hills below the tree line grow forest, and above it no forest or steppe grows: open ground there
+  // is pasture (alpine meadow) and hills stay open.
+  zonation: { enabled: false, coolFrom: 0.16, treeline: 0.55, coolGain: 0.2, shadowMargin: 0.03, hillForest: true },
 };
 
 // Merge `display.terrain.relief` over the defaults.
@@ -338,11 +343,14 @@ function generateRelief(width, height, seed, rawSettings) {
   const cl = settings.climate;
   const wind = r() * Math.PI * 2; const wdx = Math.cos(wind); const wdy = Math.sin(wind) / A;
   const shadow = new Float32Array(W * H);
+  const zone = settings.zonation && settings.zonation.enabled === true ? settings.zonation : null;
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
     let dry = 0; let px = x; let py = y;
     for (let k = 1; k <= cl.windReach; k += 1) {
       px -= wdx; py -= wdy; const xi = Math.round(px); const yi = Math.round(py);
       if (xi < 0 || yi < 0 || xi >= W || yi >= H) break;
+      // With zonation a range dries only the land below it: ground as high as the crest gets the rain.
+      if (zone && elev[yi * W + xi] <= elev[y * W + x] + zone.shadowMargin) continue;
       const t = types[yi][xi];
       if (t === 'mountain') dry += cl.mountainDry; else if (t === 'hill') dry += cl.hillDry; else if (t === 'lake') dry -= cl.lakeWet;
     }
@@ -361,9 +369,21 @@ function generateRelief(width, height, seed, rawSettings) {
   const marshCandidates = [];
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
     const i = y * W + x; const t = types[y][x];
-    if (t !== 'plain') continue;
+    // With zonation wet hills below the tree line take forest; everything else about hills stays as it was.
+    const hillCover = zone && zone.hillForest && t === 'hill' && elev[i] < zone.treeline;
+    if (t !== 'plain' && !hillCover) continue;
     const slope = Math.abs(elev[Math.min(W * H - 1, i + 1)] - elev[Math.max(0, i - 1)]) + Math.abs(elev[Math.min(W * H - 1, i + W)] - elev[Math.max(0, i - W)]);
-    const moisture = 0.5 * Math.exp(-waterDist[i] / cl.waterDecay) + cl.base + cl.noise * fbm(moistNoise, x * 0.06, y * A * 0.06, 3) - shadow[i];
+    let moisture = 0.5 * Math.exp(-waterDist[i] / cl.waterDecay) + cl.base + cl.noise * fbm(moistNoise, x * 0.06, y * A * 0.06, 3) - shadow[i];
+    if (zone) {
+      // Cooler ground loses less water: up to `coolGain` more moisture from `coolFrom` to the tree line.
+      const cool = Math.max(0, Math.min(1, (elev[i] - zone.coolFrom) / Math.max(1e-6, zone.treeline - zone.coolFrom)));
+      if (elev[i] < zone.treeline) moisture += zone.coolGain * cool;
+      if (hillCover) { if (moisture > bio.forest) types[y][x] = 'forest'; continue; }
+      if (elev[i] >= zone.treeline) {
+        // Above the tree line no forest or steppe grows: open ground is alpine meadow (pasture).
+        types[y][x] = 'pasture'; continue;
+      }
+    }
     const depth = filled[i] - route[i];
     if ((depth > 0.004 || (waterDist[i] <= 2 && slope < 0.012)) && moisture > bio.marsh && elev[i] < hT) {
       // Wet hollow: a marsh if it is among the wettest within the marsh budget, otherwise a floodplain.

@@ -349,23 +349,29 @@ function validateWeatherClock() {
   assert(observeStoryFocus(controls, { eventId: 'evt:legend:clock', importance: 'legendary' }, 9500) === true, 'Legendary focus did not hold.');
   assert(getTimeControlsSnapshot(controls, 10000).weatherMs === 2000, 'The weather clock ran during a story hold.');
 
-  const world = loadConfig();
-  world.display.terrain.seed = 222;
-  world.display.weather_effects.enabled = true;
-  world.display.map_animations.enabled = false;
-  if (world.display.day_night) world.display.day_night.enabled = false;
-  const runtime = buildRuntime(world);
-  const state = createInitialState(world, runtime);
-  state.weather = { ...(state.weather || {}), type: 'rain' };
-  const frames = createTimeControls(world, 20);
-  const draw = (nowMs) => stripAnsi(renderFrame(state, world, runtime, { timeControls: getTimeControlsSnapshot(frames, nowMs), animationMs: nowMs }));
-  const running = draw(1000);
-  assert(draw(1700) !== running, 'Rain did not fall while the game ran.');
-  toggleManualPause(frames);
-  const paused = draw(2000);
-  assert(draw(2600) === paused && draw(5000) === paused, 'Rain kept falling while the game was paused.');
-  toggleManualPause(frames);
-  assert(draw(5600) !== paused, 'Rain did not fall again after the pause.');
+  // Both weather styles: particles (glyphs, compared without colours) and the atmosphere (colour only: clouds
+  // drifting and rain rings on the water, compared with colours).
+  for (const style of ['particles', 'atmosphere']) {
+    const world = loadConfig();
+    world.display.terrain.seed = 222;
+    world.display.weather_effects.enabled = true;
+    world.display.weather_effects.style = style;
+    world.display.map_animations.enabled = false;
+    if (world.display.day_night) world.display.day_night.enabled = false;
+    const runtime = buildRuntime(world);
+    const state = createInitialState(world, runtime);
+    state.weather = { ...(state.weather || {}), type: 'rain' };
+    const frames = createTimeControls(world, 20);
+    const look = style === 'particles' ? stripAnsi : (frame) => frame;
+    const draw = (nowMs) => look(renderFrame(state, world, runtime, { timeControls: getTimeControlsSnapshot(frames, nowMs), animationMs: nowMs }));
+    const running = draw(1000);
+    assert(draw(1700) !== running, `Rain did not move while the game ran (${style}).`);
+    toggleManualPause(frames);
+    const paused = draw(2000);
+    assert(draw(2600) === paused && draw(5000) === paused, `Rain kept moving while the game was paused (${style}).`);
+    toggleManualPause(frames);
+    assert(draw(5600) !== paused, `Rain did not move again after the pause (${style}).`);
+  }
 }
 
 function main() {

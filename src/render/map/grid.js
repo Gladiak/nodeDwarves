@@ -7,6 +7,7 @@ const {
 } = require("./seasonal_colors");
 const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require("./water_motion");
 const { resolveWeatherEffects, applyWeatherEffects } = require("./weather_effects");
+const { resolveWeatherAtmosphere, weatherSnowDrop, groundCell } = require("./weather_atmosphere");
 const { ruinsView, ruinCell, ruinColorCode } = require("./ruins");
 const { altitudeBelts, snowlineNow, beltLook } = require("./altitude_belts");
 
@@ -900,12 +901,20 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
     ? null
     : resolveWeatherEffects(config, state, presentation && presentation.animationMs, presentation && presentation.timeControls);
   const weatherOpen = weatherEffects ? new Uint8Array(width * height) : null;
+  // Weather as atmosphere (display.weather_effects style "atmosphere"): rain rings and dried grass drawn into the
+  // terrain layer, the snow line brought down by cold weather (`presentation.snowDrop` when the caller resolved it).
+  const weatherGround = underrealmViewActive || !colors || colors.enabled === false
+    ? null
+    : resolveWeatherAtmosphere(config, state, presentation && presentation.animationMs, presentation && presentation.timeControls);
   // Optional record of the water cells that map animations move (`presentation.waterLayer`, a Map filled with
   // cell index -> { type, colorKey, symbol }), so a cached still grid can be animated cell by cell later
   // (the world around a colony in the Seven Kingdoms local view). Read-only: the grid drawn is unchanged.
   const waterLayer = !underrealmViewActive && presentation && presentation.waterLayer instanceof Map
     ? presentation.waterLayer
     : null;
+  // Optional record of the ruin cells (`presentation.ruinLayer`, a Set of cell indexes), so the weather drawn later
+  // on a cached grid leaves them alone as it does here. Read-only: the grid drawn is unchanged.
+  const ruinLayer = presentation && presentation.ruinLayer instanceof Set ? presentation.ruinLayer : null;
   const waterLayerTypes = waterLayer
     ? new Set((display.map_animations && display.map_animations.water && display.map_animations.water.types)
       || ["river", "lake"])
@@ -914,7 +923,8 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
   const reliefHillSymbols = terrainConfig.hillSymbols || {};
   // Altitude belts (display.terrain.belts): conifers, alpine meadow and snow by height, on the surface only.
   const belts = underrealmViewActive || !terrainEnabled ? null : altitudeBelts(terrain, config);
-  const beltSnowline = belts ? snowlineNow(belts, state, config) : 0;
+  const snowDrop = presentation && Number.isFinite(presentation.snowDrop) ? presentation.snowDrop : weatherSnowDrop(weatherGround);
+  const beltSnowline = belts ? snowlineNow(belts, state, config) - snowDrop : 0;
   const coniferSymbol = (terrainConfig.forestSymbols && terrainConfig.forestSymbols.dense) || null;
   // Ruins of a lost civilization (display.ruins): part of the terrain layer, on the colony's own surface only.
   const ruins = !underrealmViewActive && terrainEnabled && terrain === state.terrain ? ruinsView(state, config) : null;
@@ -1101,6 +1111,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
           const code = colors && colors.enabled !== false ? ruinColorCode(colors, ruin.key, colorKey) : null;
           const glyph = ruin.trace ? symbol : ruin.glyph;
           grid[y][x] = code ? `${code}${glyph}${colors.reset}` : glyph;
+          if (ruinLayer) ruinLayer.add(y * width + x);
           continue;
         }
         // Roads are gameplay glyphs: never shaded, never animated.
@@ -1119,6 +1130,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
         } else {
           grid[y][x] = colorKey ? applyColor(symbol, colorKey, colors) : symbol;
         }
+        if (weatherGround && !roadDrawn && beltLookHere !== "snow") grid[y][x] = groundCell(grid[y][x], type, weatherGround, x, y);
         if (weatherOpen && !roadDrawn) weatherOpen[y * width + x] = 1;
       } else {
         if (underrealmVoidColorKey && colors && colors.map && colors.map[underrealmVoidColorKey]) {

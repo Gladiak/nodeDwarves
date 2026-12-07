@@ -25,6 +25,9 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - 🌾 A self-sufficient land economy: fields on fertile plains by rivers and lakes (with fertility, fallow and
   irrigation canals you can watch being dug), farms with herds that climb to hill pastures in summer, hunting
   lodges on the herd routes, granaries that turn the harvest into provisions. Merchants sell food rarely and dearly. 💰
+- 🏡 Villages with a shape of their own, stretched along their valley instead of the same diamond every time, and
+  fields in tidy blocks away from the houses: a village improves its fields (up to level 3, more grain each level)
+  before it ploughs new land, and when the forest closes in the dwarves fell it to make room for the plough. 🪓
 - 🧑‍🌾 Lifelong castes: providers feed the colony, builders build, guards defend, delvers go below. Experience makes
   everyone better at their line of work, elders teach apprentices, and when hunger strikes the whole hold helps out.
 - 👶 Births follow the harvests: a colony grows only once its fields and herds really feed the children it plans
@@ -132,8 +135,10 @@ colony, its population trend, food and water stores, season and year.
 ⚙️ **Options** (←/→ to change) set the language (🇬🇧 English or 🇮🇹 Italiano for every menu, panel, event, the Colony Report, the dwarf
 sheet's lore and the map dashboard; names of dwarves, places and factions stay as they are), the starting speed, colors, the color theme (🎨 Catppuccin Macchiato by default, or
 the classic Forge palette), a color-blind palette, menu animations, map animations
-(🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (🌧️ rain, ⛈️ storm gusts, 🔥 drought
-heat and ❄️ snow falling lightly over the land, dwarves and buildings always on top; it stops falling while the game is paused), day and night (☀️ a long day and 🌙 a shorter
+(🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (☁️ clouds large and small drifting
+with the wind, 🌧️ rain rings on the water, 🔥 patches of grass drying to straw in a drought and ❄️ in the cold frost on
+the meadows, snow on the trees and snowfields coming down the mountains; colour only, every symbol stays where it is, clouds and rain fade out at night, and it
+holds still while the game is paused), day and night (☀️ a long day and 🌙 a shorter
 night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land, fields, herds and travellers darken and 🏮 lantern light glows
 warm around villages, houses and roads; the map stays in daylight at the highest speeds), the ruins on the map (🏚️ scenery only),
 whether the lens pauses the game,
@@ -202,17 +207,17 @@ trained Classic champion (`--domestic policy`) on the same worlds.
 | `sheltered_basin` | Gentle | A basin no raider finds, a calm deep |
 | `divided_halls` | Gentle | Rivalries and grudges in a larger founding colony |
 | `arena_of_stone` | Gentle | Larger tournaments, injuries and training |
+| `crowded_hearth` | Gentle | Twenty settlers and costlier housing |
+| `canyon_plateau` | Gentle | Tablelands, canyons and scarps |
 | `green_valley` | Standard | Fertile lakeland, mild years, lighter needs (the largest colonies) |
 | `lake_country` | Standard | Lakes and marshes |
 | `free` | Standard | Unrestricted colony, random seed (shown in the menu, `r` rolls another) |
-| `crowded_hearth` | Standard | Twenty settlers and costlier housing |
 | `great_range` | Standard | One long mountain range |
-| `canyon_plateau` | Standard | Tablelands, canyons and scarps |
 | `border_council` | Standard | Camps, diplomacy and political pressure |
 | `perilous_hunt` | Standard | Dangerous game and roaming beasts |
 | `lean_provisions` | Challenging | Eight settlers, thin stores, hungrier mouths |
 | `dry_stone` | Challenging | Dry steppe, droughts and thirst |
-| `hungry_hills` | Challenging | Poor soil, lean harvests, hard winters |
+| `hungry_hills` | Challenging | Poor soil, lean harvests, hard winters, hungrier mouths |
 | `fever_marsh` | Challenging | Marshes and fevers |
 | `restless_deep` | Challenging | More frequent, harder deep raids |
 | `raider_frontier` | Hard | Earlier, deadlier raids in three seasons |
@@ -248,7 +253,7 @@ itself off once seen; switch it back on in **Options**.
 - 👣 `.`: advance exactly one tick and remain paused
 - 💾 `s`: save the current colony
 - 🚪 `Esc`: close the open panel; with none open, press it twice to save and return to the start menu
-- 🗺️ `l`: legend (every map symbol, the weather particles: `` ` `` rain, `/` storm, `^` drought heat, `.` snow, then the ruins), ending with every game key; arrow keys browse pages when needed
+- 🗺️ `l`: legend (every map symbol, then the ruins), ending with every game key; arrow keys browse pages when needed
 - 🔍 `i`: dwarf inspect panel
 - 🔎 `x`: the lens, a cursor over the map (the game pauses while it is open, an **Options** choice). A panel in the
   bottom corner names the tile (terrain, season, water distance, fertility, forest, pasture, roads, nearest village),

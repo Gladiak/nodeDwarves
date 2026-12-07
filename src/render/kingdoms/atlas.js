@@ -14,6 +14,7 @@ const { holdPopulation, holdTick, isHoldActive } = require('../../modes/kingdoms
 const { resolveDayNight, nightTerrainCell } = require('../map/day_night');
 const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require('../map/water_motion');
 const { resolveWeatherEffects, particlePositions, weatherParticleCell } = require('../map/weather_effects');
+const { resolveWeatherAtmosphere, weatherSnowDrop, groundCell, ringCell, cloudAt, atNight } = require('../map/weather_atmosphere');
 
 const atlasCache = new WeakMap();
 // Rows kept between the dashboard and the village it would otherwise crowd.
@@ -31,16 +32,19 @@ function atlasSeasonTick(config, tick) {
 // The atlas terrain drawn still in the game's glyphs and the seasonal palette of `tick` (tick 1 before a world
 // runs) with its moving water cells (`water`: cell index -> type, colour key and glyph), cached per atlas for
 // the latest season step drawn.
-function atlasLayers(atlas, config, colors, tick = 1) {
+function atlasLayers(atlas, config, colors, tick = 1, snowDrop = 0) {
   const seasonTick = atlasSeasonTick(config, tick);
   const cached = atlasCache.get(atlas.terrain);
-  if (cached?.config === config && cached.colors === colors.enabled && cached.tick === seasonTick) return cached;
+  if (cached?.config === config && cached.colors === colors.enabled && cached.tick === seasonTick
+    && cached.snowDrop === snowDrop) return cached;
   const state = { terrain: atlas.terrain, tick: seasonTick, roads: null };
   updateSeason(state, config);
   const runtime = { gridWidth: atlas.width, gridHeight: atlas.height, mapInset: null };
   const water = new Map();
-  const grid = buildGridBase(state, config, runtime, colors, '.', { waterLayer: water });
-  const layers = { config, colors: colors.enabled, tick: seasonTick, grid, water };
+  // The snow line brought down by the colony's cold weather (weather_atmosphere.js), as on the colony's own map.
+  const ruins = new Set();
+  const grid = buildGridBase(state, config, runtime, colors, '.', { waterLayer: water, ruinLayer: ruins, snowDrop });
+  const layers = { config, colors: colors.enabled, tick: seasonTick, snowDrop, grid, water, ruins };
   atlasCache.set(atlas.terrain, layers);
   return layers;
 }
@@ -50,9 +54,11 @@ function atlasGrid(atlas, config, colors, tick = 1) {
 }
 
 // One cell of the world around a colony in this frame, the way the colony's own map draws its terrain: water
-// shimmering, weather particles falling (open terrain only), then darkened at the colony's hour.
+// shimmering, weather particles falling (open terrain only), the weather's dried grass, darkened at the colony's
+// hour, then the weather's rain rings and clouds; the weather is sampled in the colony's own map positions (`origin`,
+// the colony's corner in the atlas), so clouds and dry patches run on across the border.
 function surroundingCell(layers, atlas, x, y, frameLook, colors) {
-  const { motion, particles, particle, night } = frameLook;
+  const { motion, particles, particle, night, atmosphere, clouds, origin } = frameLook;
   const index = y * atlas.width + x;
   if (particles && particles.has(index)) return nightTerrainCell(particle, night, 'particle');
   const water = motion && layers.water.get(index);
@@ -60,7 +66,15 @@ function surroundingCell(layers, atlas, x, y, frameLook, colors) {
     ? `${waterColorCode(colors.map[water.colorKey], waterMotionFactor(motion, atlas.terrain, water.type, x, y))}`
       + `${water.symbol}${colors.reset}`
     : layers.grid[y][x];
-  return nightTerrainCell(cell, night);
+  if (!atmosphere) return nightTerrainCell(cell, night);
+  const terrain = (atlas.terrain.types[y] && atlas.terrain.types[y][x]) || '';
+  // Ruins and the belts' snowfield are left as they are, as on the colony's map.
+  const snowCode = colors.map && colors.map.terrain_snow;
+  const open = !layers.ruins.has(index) && !(snowCode && cell.startsWith(snowCode));
+  const ground = open ? groundCell(cell, terrain, atmosphere, x - origin.x, y - origin.y) : cell;
+  const dark = nightTerrainCell(ground, night);
+  const ringed = layers.water.has(index) && !layers.ruins.has(index) ? ringCell(dark, clouds, x - origin.x, y - origin.y) : dark;
+  return cloudAt(ringed, clouds, x - origin.x, y - origin.y);
 }
 
 function resizeHint(config, width, height) {
@@ -167,8 +181,11 @@ function colonyView(atlas, site, frame, config, colors, width, height, view, now
   const columns = cameraAxis(atlas.width, width, bounds.x + frame.village.x);
   const rows = cameraAxis(atlas.height, height, bounds.y + frame.village.y - shift);
   const tick = holdTick(site);
-  const layers = atlasLayers(atlas, config, colors, tick);
   const animated = colors.enabled !== false;
+  const atmosphere = animated && frame.weatherState
+    ? resolveWeatherAtmosphere(config, { weather: frame.weatherState }, nowMs, view.time)
+    : null;
+  const layers = atlasLayers(atlas, config, colors, tick, weatherSnowDrop(atmosphere));
   const weather = animated ? resolveWeatherEffects(config, { weather: { type: frame.weather } }, nowMs, view.time) : null;
   const frameLook = {
     motion: animated ? resolveWaterMotion(config, nowMs) : null,
@@ -177,7 +194,10 @@ function colonyView(atlas, site, frame, config, colors, width, height, view, now
       ? new Set(particlePositions(weather, atlas.width, atlas.height).map(([x, y]) => y * atlas.width + x))
       : null,
     particle: weather ? weatherParticleCell(weather) : null,
+    origin: { x: bounds.x, y: bounds.y },
   };
+  frameLook.atmosphere = atmosphere;
+  frameLook.clouds = atNight(atmosphere, frameLook.night ? frameLook.night.darkness : 0);
   const around = (y, x) => surroundingCell(layers, atlas, x, y, frameLook, colors);
   const local = frame.text.split('\n').slice(0, bounds.height).map(mapCells);
   return rows.map((y, row) => columns.map((x, col) => {

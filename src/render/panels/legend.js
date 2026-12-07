@@ -379,11 +379,12 @@ function buildLegendSections(config, options = {}) {
     }
   }
 
-  // Weather drawn on the map (display.weather_effects): the falling particles of each kind, in their colours
-  // (colour keys weather_<type>, resolved by the legend panel), above ground only.
+  // Weather drawn on the map as particles (display.weather_effects style `particles`): the falling particles of each
+  // kind, in their colours (colour keys weather_<type>, resolved by the legend panel), above ground only; the
+  // atmosphere style draws no symbol of its own.
   const weatherParts = [];
   const weatherEffects = config.display && config.display.weather_effects;
-  if (!underrealmActive && weatherEffects && weatherEffects.enabled !== false) {
+  if (!underrealmActive && weatherEffects && weatherEffects.enabled !== false && weatherEffects.style !== 'atmosphere') {
     for (const [type, label] of Object.entries(WEATHER_LABELS)) {
       const look = weatherEffects.types && weatherEffects.types[type];
       if (look && look.glyph) weatherParts.push(formatEntry(look.glyph, label, `weather_${type}`));
