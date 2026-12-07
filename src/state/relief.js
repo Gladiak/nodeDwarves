@@ -29,7 +29,7 @@ const DEFAULTS = {
   scarpShare: { canyon_plateau: 0.03, highland_rim: 0.015 },
   climate: { windReach: 28, mountainDry: 0.09, hillDry: 0.02, lakeWet: 0.05, waterDecay: 12, base: 0.42, noise: 0.3 },
   biomes: { marsh: 0.74, fertileMoisture: 0.42, fertileDistance: 5, forest: 0.6, steppe: 0.3, groveMoisture: 0.5, food: 0.48, pasture: 0.46 },
-  // Altitude zonation of the land cover (open step 13, off until measured): a range dries only the land below its
+  // Altitude zonation of the land cover (DEVELOPMENT.md open step 10, off until measured): a range dries only the land below its
   // crest (`shadowMargin`), cooler ground keeps more moisture (rising from `coolFrom` to `coolGain` at the tree
   // line), wet hills below the tree line grow forest, and above it no forest or steppe grows: open ground there
   // is pasture (alpine meadow) and hills stay open.

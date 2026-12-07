@@ -60,50 +60,47 @@ life counts: an avoidable death must cost more than a new life can earn (E73).
 
 ## 2. Where the game stands (v3.4.0)
 
-Classic play is the 3.3.0 game: the 3.4.0 changes (the Seven Kingdoms, the wells switches, ruins and the weather
-paused with the game) leave a Classic colony's simulation identical (`sim_fingerprint` IDENTICAL to tag v3.3.0 on seeds 101-404 at
-1,000, 4,000 and 8,000 ticks), so the reference runs
-and the champion below still hold. Since E186 (2026-12-07) the village layout is on in Classic: the game changes,
-its new reference rows are E186's `full_L_{setd,fresh}.json` (pooled over 96 games survival as before, +34 dwarves,
-+3 points of idle), the preset tiers were rechecked on it (E188) and the champion and the council rescored on it (E189).
+Classic play is the 3.3.0 game with the village layout on (E186, 2026-12-07: forest clearing for fields, field
+districts, field levels and village shapes). The other 3.4.0 changes (the Seven Kingdoms, the wells switches, ruins,
+weather and day and night on the map) leave a Classic colony's simulation untouched; the World map's holds keep the
+layout off (`kingdoms.colonyOverrides`). The preset tiers were rechecked on this game (E188) and the champion and
+the council rescored on it (E189).
 
-**Game.** Reference runs: E151 (`experiments/runs/2026-12-04_discovery/fwide_{setd,fresh}_age.json`,
-git-ignored; council play, 48 games each, played to 40,000 ticks and stopped at the first Age end; set D seeds
-from 2,800,001, fresh set from 2,900,001). Under specification v3 set D meets 15 of 18 targets (total gap 1.148), the fresh
-set 15 of 18 (1.168):
+**Game.** Reference runs: E186 (`experiments/runs/2026-12-07_layout/full_L_{setd,fresh}.json`, git-ignored; council
+play, 48 games each, played to 40,000 ticks and stopped at the first Age end; set D seeds from 2,800,001, fresh set
+from 2,900,001). Under specification v3 each set meets 16 of 18 targets (total gap 1.363 on set D, 1.265 on the
+fresh set); idle is the only miss:
 
 | Target | Set D standard | Set D hard | Fresh standard | Fresh hard | Band |
 |---|---:|---:|---:|---:|---|
-| Median first Age end | 18,442 | 17,825 | 17,251 | 19,295 | merit: earlier is better |
-| Ages ended within 40,000 | 24/24 | 24/24 | 24/24 | 23/24 | at least 6 of 8 per scenario |
-| Avoidable deaths per 100 dwarf-years | 0.133 | 1.52 x | 0.143 | 1.61 x | at most 1.0; hard at most 2 x |
-| First-Age population | 711 | 620 | 652 | 581 | at least 300 |
-| Year-to-year variation | **0.104** | 0.090 | **0.113** | 0.081 | at most 0.1 |
-| Idle share of able adults | **0.580** | **0.509** | **0.574** | **0.490** | 0.15-0.35 |
+| Median first Age end | 18,819 | 19,113 | 19,104 | 19,766 | merit: earlier is better |
+| Ages ended within 40,000 | 24/24 | 24/24 | 24/24 | 24/24 | at least 6 of 8 per scenario |
+| Avoidable deaths per 100 dwarf-years | 0.135 | 1.55 x | 0.124 | 1.67 x | at most 1.0; hard at most 2 x |
+| First-Age population | 675 | 579 | 718 | 566 | at least 300 |
+| Year-to-year variation | 0.098 | 0.076 | 0.093 | 0.078 | at most 0.1 |
+| Idle share of able adults | **0.633** | **0.544** | **0.608** | **0.535** | 0.15-0.35 |
 
-No extinction, no famine, no 20% drop; hungry or thirsty at most 0.1%; median first-Age dwarf-years 7,700-9,300
-(alarm at 15,000). The Explorers' Guild reaches rank V in a median game (about 270 departures).
+No extinction, no famine, no 20% drop; nobody hungry or thirsty in any sample; median first-Age dwarf-years
+8,900-9,900 (alarm at 15,000). The Explorers' Guild reaches rank V in a median game (about 270 departures).
 
 Avoidable deaths per game to the first Age end, by cause:
 
 | Cause | Set D standard | Set D hard | Fresh standard | Fresh hard |
 |---|---:|---:|---:|---:|
-| Deep raids (Underrealm) | 8.2 | 9.2 | 6.8 | 11.2 |
-| Surface raids | 0.6 | 7.0 | 0.5 | 10.4 |
-| Hunting | 3.3 | 1.5 | 3.2 | 1.5 |
-| Disease | 1.3 | 2.2 | 1.3 | 2.2 |
-| Ruins expeditions | 0.9 | 1.0 | 0.5 | 1.0 |
+| Deep raids (Underrealm) | 8.2 | 10.4 | 7.4 | 10.3 |
+| Surface raids | 0.7 | 9.0 | 1.0 | 8.3 |
+| Hunting | 3.8 | 1.9 | 3.2 | 1.5 |
+| Disease | 1.0 | 1.5 | 1.3 | 2.0 |
+| Ruins expeditions | 1.0 | 0.7 | 0.5 | 1.0 |
 | Starvation, thirst, cold, guild | 0 | 0 | 0 | 0 |
-| **Total** | **14.3** | **20.8** | **12.2** | **26.3** |
+| **Total** | **14.7** | **23.5** | **13.3** | **23.1** |
 
 **AI.** Champion `early_credit/control` (E157, promoted 2026-12-05; previous champions in `models/history/`, every
-verdict in `models/registry.jsonl`). Against the previous champion `train/c01_continue` it keeps 24-63 more
-dwarves at 8,000 ticks and about 145 more in the second half of a 20,000-tick game at the same avoidable deaths
-per 100 dwarf-years; against the council about 250 more in the second half, 0.21 avoidable deaths per 100
-dwarf-years against 0.23. On the village-layout game (E189) it keeps 279 more than the council in the second half
-(836 against 557), 0.19 avoidable deaths per 100 dwarf-years against 0.21, and still trails it at 8,000 ticks by
-28 (the prudent early colony of E77). The gate judges avoidable deaths per 100 dwarf-years in the council floor and the
-8,000-tick guards (E156-E157).
+verdict in `models/registry.jsonl`). On the current game (E189, the `ai.evaluation` horizons) it keeps 279 more
+dwarves than the council in the second half of a 20,000-tick game (836 against 557; rpp +0.128), at 0.19 avoidable
+deaths per 100 dwarf-years against 0.21, and trails the council at 8,000 ticks by 28 (the prudent early colony of
+E77). The gate judges avoidable deaths per 100 dwarf-years in the council floor and the 8,000-tick guards
+(E156-E157).
 
 ## 3. Measurement protocol
 
@@ -193,135 +190,54 @@ prudent early family lever; plain continued training largely fixes it, longer ep
 
 ## 5. Open steps
 
-Each step is a separate measured change, with its rules written here before the run.
+Each step is a separate measured change, with its rules written here before the run. The details of finished work
+are in the evidence rows (section 7) and the archives.
 
-1. Idle (S4): retry upgrade-first houses with apartment households together with the carrier-position anchor
-   (`resources.gatherAnchor` "position", E158). Reduced test (rules fixed before the run): every fourth game of
-   set D and of the fresh set (the E152 reduced seeds) plus 2800027, 2800028 and 2900041, two arms (anchor alone;
-   anchor with the houses), paired against the E151 fwide rows. Promising when, in each arm: no starvation death
-   and no new 20% drop in any game; the avoidable rate (all games, each tier) not up beyond one SE; deep-raid and
-   surface-raid deaths not up with z >= 2; Ages ended within 40,000 not fewer. Idle, population and Age ends are
-   reported. Promising arms go to the complete set. Done (E158): both arms pass; with efficient trips the houses no
-   longer cut idle. The user chose the anchor alone for the complete set: not adopted (E159).
+1. Idle (S4), the only target missed (0.53-0.63 against 15-35%, section 2): the colony produces so much per worker
+   that most able adults have nothing to do. Tried: upgrade-first houses and apartment households cut idle only
+   while trips were long; with the carrier-position anchor (E158) they no longer do, and the anchor alone was not
+   adopted (E159). Next, in this order, each a measured change:
+   - winter fuel: household wood burnt in winter, an autumn reserve of its own, released by the levy after food
+     and water; no fuel costs health through the cold path, never a direct death;
+   - goods that wear out (clothing, leather, tools), only if idle is still above the band;
+   - lower output per worker (the four safe E117 sizing keys, about -0.1 idle at 2.5 steps) for what is left.
 2. An earlier or graded levy, checked on `compound_crisis` 2800028; any change that adds long work must be released
-   by the levy. (Releasing upgrade jobs is not needed for the houses: in the E152 famines no upgrade or build site
-   was open during the crisis, E158.)
-3. Winter fuel (idle, safety-neutral): household wood burnt in winter, an autumn reserve of its own, released by
-   the levy after food and water; no fuel costs health through the cold path, never a direct death. Goods that
-   wear out (clothing, leather, tools) only if idle is still above the band.
-4. Deep raids: a strength-scaled ward spending rule or rune carvers (charges carved as work), then guild stage 4
-   (clear a floor, terror marks).
-5. Surface raids in the hard tier: which scenarios and raid sizes kill; guard drills.
-6. Year-to-year variation (S3, standard 0.104-0.113).
-7. A readable map (map density): levels for the utilities that grow with the colony (deeper wells, larger
+   by the levy (upgrade jobs need no release: no upgrade or build site was open in the E152 famines, E158).
+3. Deep raids, the largest avoidable cause (7-10 a game): a strength-scaled ward spending rule or rune carvers
+   (charges carved as work), then guild stage 4 (clear a floor, terror marks).
+4. Surface raids in the hard tier (8-9 a game): which scenarios and raid sizes kill; guard drills.
+5. Year-to-year variation (S3): met on the current game (0.093-0.098 standard, under the 0.1 bar since E186); watch
+   it in every measured change.
+6. A readable map (map density): levels for the utilities that grow with the colony (deeper wells, larger
    latrines and granaries), a footprint budget per village, fields drawn as worked land.
-8. Lower output per worker (the four safe E117 sizing keys, about -0.1 idle at 2.5 steps) for what is left.
-9. Training: further `npm run ai:train` cycles on the current game; learned decisions for the levers the council
+7. Training: further `npm run ai:train` cycles on the current game; learned decisions for the levers the council
    still fills.
-10. Age pace in training (2026-12-05): an Age ended sooner is a merit, but the reward and the gate's `rpp` pay a
-    policy to delay the Age end: a new Age restarts at `endgame.resetPopulation` 30 dwarves, so each 1,800 ticks
-    sooner cost a colony of about 250 roughly 400 reward (population term, 1/100 per dwarf every 10 ticks), against
-    24 for the Age end itself (`prestige.cycleResetBonus` 120 x weight 0.2). Not measured yet (the paired run was
-    stopped at the user's request); give the Age end its own credit before the wait is removed again (E160).
-11. Seven Kingdoms water line (E174-E175): 87% of the gate's loss is living holds briefly below 3 months of water.
-    The market's own line does not reach it (E175): a desired vital stock at 240 ticks of need and aid at the same
-    line give at most +1.5 points on the reduced worlds, mostly one hold kept alive, because 98% of the dips are holds
-    whose own yearly water output is below need. Domestic causes (E176): 52% of the dips hold the store at the Classic
-    water target (78 + 0.68 a dwarf, under 3 months of need in a large colony) with nobody thirsty, so the gate's
-    3-month water line sits above what a Classic colony keeps by design (a choice between gate metric v3 and a larger
-    Classic water target, the user's to make); 47% are wells planned and waiting for materials, which the two
-    `waterWorks` switches cure (+1.45 gate points, population +15% on the World map; in Classic fewer avoidable deaths
-    per dwarf-year and more dwarves but the hard tier's first Age 2,600 ticks later), held at the reduced test. The
-    user chose gate metric v3 (E177: 3 months of food, 2 of water). Under v3 no learned policy is promising; the
-    wells switches applied to the World map only (`kingdoms.colonyOverrides`) are (+2.36 points, lower bound 0.39),
-    but the full gate split takes about 43 hours and was stopped; the short confirmation (48 worlds at 8,000
-    ticks, 37 minutes) gives +1.2 and +1.3 points with lower bounds above 0 and no harm; the user removed the
-    +2-point bar and adopted W on the World map (E179). Temperaments (E178) wait for a gentler generosity rule
-    before a second look.
-    The learned foreign councils and their training were removed (E180): no policy beat the rules and the
-    training cost more machine time than the user can give.
-12. Seven Kingdoms M8 (blueprint 10): migrations, new Ages and coevolution, each its own release, after the
-    baseline release of the Seven Kingdoms (M4-M7).
-13. Real biomes on the Classic map (E183): a temperature field (world climate, altitude lapse, slope aspect) beside the
-    moisture one, vegetation chosen from both with soft transitions, altitude belts (valley floor, montane forest, tree
-    line, alpine meadow, scree, snow) and vegetated hills; then a world climate per game (presets can pick one),
-    erosion for the closed hollows, and only last gameplay effects through the modifier ledger. Each stage is judged
-    by `experiments/map_realism_probe.js` (elevation NMI towards 0.15 or more, no band lost) and kept readable
-    (`test_map_clarity`); presentation-only stages keep the simulation fingerprint IDENTICAL only if the terrain
-    classes do not change, so a stage that moves classes is a measured game change (preset tiers rechecked).
-    First stage done (E184): the altitude belts drawn on the map; the terrain classes are next.
-    Second stage (terrain classes, `display.terrain.relief.zonation`, off): a range dries only the land below its
-    crest (margin 0.03), cooler ground keeps up to 0.2 more moisture from elevation 0.16 to the tree line 0.55, wet
-    hills below the tree line grow forest, above it open ground is pasture and hills stay open (settings fixed before
-    the game runs; probe on seeds 1-400: elevation NMI 0.09 to 0.14). Reduced test (rules fixed before the run): set D
-    with `--stride 4` (12 games), council, to the first Age end (40,000 ticks), both arms on one frozen copy of the
-    code, paired per game. Promising when: no extinction, famine or new 20% drop; the avoidable rate (all games, each
-    tier) not up beyond one SE; deep-raid and surface-raid deaths not up with z >= 2; Ages ended within 40,000 not
-    fewer; hungry or thirsty at most 0.1%. Population, idle, the median Age end and the class shares are reported.
-    Promising goes to the complete set (set D and the fresh set, 48 games each, the adoption rules above), then the
-    preset tiers are rechecked with `experiments/preset_probe.js`. Classic only: the Seven Kingdoms atlas keeps
-    zonation off until it is measured there.
-    Reduced test A (zonation as above): green on every rule but one, one fewer Age ended (11 of 12): standard 2800013
-    stalls at about 100 dwarves and 27 houses from tick 6,000 to 40,000 (one village, no house built after year 9);
-    the same game with forest kept off the hills (`hillForest` false) ends its Age at 17,819 with 1,236 dwarves, so
-    the forested hills most likely boxed the village in (houses are not built on forest). Not promising. Variant B
-    (`hillForest` false, the rest as A) goes through the same reduced test and rules before anything else.
-    Reduced test B: no extinction, famine or new drop; Ages ended 12 -> 12 (median 18,735 -> 19,297; standard
-    17,648, hard 23,678); avoidable rate -0.009 (SE 0.027; standard -0.025, hard +0.007, SE 0.043); deep raids -1.5
-    (z -1.4); surface raids +3.8 a game (z 1.71; hard +7.3, z 1.83); second-half population +53 (hard +108);
-    hungry and thirsty 0; probe elevation NMI 0.12, forest in the fourth elevation fifth 21% -> 29%. Promising: it
-    goes to the complete set, both arms from the same frozen copy.
-    Complete set of B (E185): not adopted (avoidable rate and surface raids up beyond one SE on set D, one fewer Age
-    on each set, one famine and new drops on the fresh set); two lost Ages are villages boxed in by forest. Next:
-    zonation B again once forest clearing (step 14) is measured.
-14. Village layout (user request, 2026-12-07; four switches, all off, fingerprint IDENTICAL off). Trace of the A stall
-    (2800013): houses are built on forest (house cells check occupancy only), but fields need farmland within
-    `farmRadius` 11 and the village stood in forest, so fields stayed at 11, the land's food capacity held births
-    down and the colony never reached the 120 dwarves an outpost needs.
-    - `agriculture.clearing`: with no farmland left in reach, a field may be planned on standing forest, felled
-      first (100 more ticks on the till task, 23 wood into the stores, as 20 wood trips would give; the tile becomes
-      cleared forest at the cleared fertility, `ecology.clearForestTile`). Trace of 2800013 under zonation A: 386
-      dwarves and 3 villages at tick 9,000 (109 and 1 without), 855 and 7 at 14,000.
-    - `agriculture.districts` (`src/simulation/land/field_districts.js`): a village's fields fill ordered blocks of
-      4 x 3 cells (either way round, 5 x 3 where it fits, smaller where nothing else fits) on its best farmland, the
-      block's middle within the farm radius and every cell at least 4 from the centre, row by row; a lane of one
-      cell around a block stays free of houses and other buildings (canals may run in lanes); the next block is
-      reserved while the open ones have fewer than 4 free cells; with no block site the single-cell choice remains.
-    - `agriculture.levels`: a field is raised by a `raise` task (40 ticks, 6 wood and 4 stone), +40% harvest per
-      level up to level 3 (the named factor `level` in the `harvestYield` ledger); with levels on the planner fills
-      the open blocks, then raises fields (inside the blocks when districts are on), and only then opens new land.
-    - `villages.shape` (`src/simulation/economy/village_shape.js`): houses fill a shape of their village's own
-      instead of Manhattan rings (every village the same diamond, twice as tall as wide on screen): an axis along
-      the open land around the centre, turned by an integer hash of the world seed and the centre, an elongation of
-      1-1.8, 2, 3 or 5 lobes up to 0.22, a ragged edge (jitter 0.6), distances in display space; no house on river,
-      lake, marsh or scarp. Trace of 2800001 at tick 8,000 with all four on: every field in a block (65 of 65, 63
-      at level 3), 282 dwarves (276 with districts alone).
-    Reduced test (rules fixed before the run, as step 13's): set D with `--stride 4`, council, to the first Age end,
-    three arms on one frozen copy, paired per game: off, clearing alone (C), and the four together (L). Promising when:
-    no extinction, famine or new 20% drop; the avoidable rate (all games, each tier) not up beyond one SE; deep-raid
-    and surface-raid deaths not up with z >= 2; Ages ended within 40,000 not fewer; hungry or thirsty at most 0.1%.
-    Population, idle, the median Age end, fields, houses and settlements are reported. Promising goes to the complete
-    set and the preset tiers, as step 13.
-    Reduced test (the off arm equal game by game, every season row, to E185's off rows): C green: avoidable rate
-    -0.030 (SE 0.021), deep raids -2.2 (z -2.6), surface raids 0.0, Ages 12 -> 12, Age end paired -744 (SE 354),
-    population +3, idle +0.002, depth -0.5 (z -2.2); every Age ended with all 10 artifacts in both arms.
-    Promising: complete set (off arms: E185's off rows, the same code). L not promising: hard avoidable rate +0.056
-    (SE 0.016, z 3.4), hard surface raids +3.7 (z 2.04); idle +0.027 (z 2.9), population +44, Ages 12 -> 12. Its
-    pieces go through the same reduced test (clearing with districts, with districts and levels, with shapes) to
-    find the harmful one.
-    Pieces (reduced, every rule green for each): clearing with districts: rate -0.015 (SE 0.039), surface raids +1.3
-    (z 1.3), population +96 (z 1.9), idle +0.012; with districts and levels: rate -0.014, raids +0.8, population
-    +48, idle +0.025 (z 3.1); with shapes: rate -0.003 (hard +0.027, SE 0.043), raids +1.6 (z 1.4), population +87
-    (z 2.2), idle +0.024 (z 3.0). Only the four together fail, in the hard tier. The complete set of L (user, 2026-12-07)
-    is run to see whether the harm is the hard tier's alone (then a rule for a harder hard tier is the user's call).
-    Complete set of C (off arms E185's): set D green (rate -0.012, SE 0.009; deep raids -0.1; surface raids 0.0; Ages
-    48 -> 48; artifacts 10 -> 10); fresh set: Ages 47 -> 47, rate -0.007 (SE 0.014), surface raids -0.6 (z -1.6),
-    artifacts 9.81 -> 9.92, but the standard tier's rate +0.0088 (SE 0.0087, z 1.01) and deep raids +1.0 (SE 0.86,
-    z 1.21) rise just beyond one SE. Held under the standing rule: `agriculture.clearing` stays off.
-    Complete set of L and the decision (E186): pooled over 96 games survival is unchanged (rate +0.001, SE 0.010;
-    raids +0.13), population +34, idle +3 points. Adopted by the user on the pooled evidence (2026-12-07): all four
-    switches on in Classic, off for the World map's holds (`kingdoms.colonyOverrides`) until measured there. Next:
-    the preset tiers with `experiments/preset_probe.js` (reduced seeds first), then zonation B again with clearing on.
+8. Age pace in training: an Age ended sooner is a merit, but the reward and the gate's `rpp` pay a policy to delay
+   it (a new Age restarts at `endgame.resetPopulation` 30 dwarves: each 1,800 ticks sooner cost a colony of about
+   250 roughly 400 reward, against 24 for the Age end itself, `prestige.cycleResetBonus` 120 x weight 0.2). Give
+   the Age end its own credit before the wait is removed again (E160); not measured yet.
+9. Seven Kingdoms: gate metric v3 (3 months of food, 2 of water, E177) and the wells switches on the World map (E179)
+   are adopted; the learned foreign councils were removed (E180); temperaments (E178) wait for a gentler generosity
+   rule; the village layout stays off on the World map until measured there (`kingdoms_eval`, costly: prefer the
+   8,000-tick confirmation). M8 (blueprint 10): migrations, new Ages and coevolution, each its own release.
+10. Real biomes on the Classic map (E183): a temperature field beside the moisture one, vegetation from both with
+    soft transitions, then a world climate per game (presets can pick one), erosion for the closed hollows, and only
+    last gameplay effects through the modifier ledger; each stage judged by `experiments/map_realism_probe.js`
+    (elevation NMI towards 0.15 or more, no band lost) and kept readable (`test_map_clarity`). A stage that moves
+    terrain classes is a measured game change (preset tiers rechecked). Done: the altitude belts drawn on the map
+    (E184). Terrain classes (`display.terrain.relief.zonation`, off): variant A boxed a village in forested hills;
+    variant B (`hillForest` false) was not adopted on the complete set (E185: avoidable rate and surface raids up
+    beyond one SE on set D, one fewer Age on each set, villages boxed in by forest). Next: variant B again now that
+    forest clearing for fields is on (E186). Reduced test (rules fixed before the run): set D with `--stride 4` (12
+    games), council, to the first Age end (40,000 ticks), both arms on one frozen copy, paired per game; off arm the
+    E186 L rows of those games. Promising when: no extinction, famine or new 20% drop; the avoidable rate (all games,
+    each tier) not up beyond one SE; deep-raid and surface-raid deaths not up with z >= 2; Ages ended within 40,000
+    not fewer; hungry or thirsty at most 0.1%. Population, idle, the median Age end and the class shares are
+    reported. Promising goes to the complete set (set D and the fresh set, 48 games each), then the preset tiers.
+11. Config audit tooling: the read trace (`scripts/tools/config_trace.js`) now marks all 5,667 leaves read (2026-12-07):
+    whole-config walks (clones, `fillMissingConfig`) touch every key, and the suites that hand the config to worker
+    threads fail under the tracing proxy. Teach the tracer to skip whole-config walks and to trace workers before the
+    next key cleanup; until then no key is deleted on the trace's word.
 
 ## 6. Tuning surface
 
