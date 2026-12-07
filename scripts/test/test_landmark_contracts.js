@@ -65,7 +65,7 @@ function finishAllLandmarks(state, config) {
   return completions;
 }
 
-function run() {
+function runContracts() {
   const config = testConfig();
   const state = createInitialState(config, runtime);
   for (const [resource, target] of Object.entries(config.resources.targets || {})) {
@@ -100,8 +100,19 @@ function run() {
   const tiles = getLandmarkRenderTiles(state, config, runtime);
   check(tiles.length >= 125, 'final footprints render at multi-cell scale');
   check(tiles.some((tile) => tile.district), 'completed landmarks render compact district markers');
-  const frame = String(renderFrame(state, config, runtime, { color: false }));
-  for (const symbol of ['G', 'A', 'F', 'H', 'N']) check(frame.includes(symbol), `${symbol} is export/frame visible`);
+  // Each landmark's centre glyph is drawn at its own cell of the frame. A dwarf standing on the centre is drawn
+  // on top of it, as on any building, so the seeded founding (see run) keeps every centre clear of dwarves.
+  const frameRows = String(renderFrame(state, config, runtime, { color: false })).split('\n').map((row) => Array.from(row));
+  const centreSymbols = [];
+  for (const id of state.landmarks.order) {
+    const { site } = state.landmarks.byId[id];
+    const centre = tiles.find((tile) => tile.landmarkId === id && tile.x === site.x && tile.y === site.y);
+    check(centre, `${id} renders a centre tile`);
+    check(!state.dwarves.some((dwarf) => Math.round(dwarf.x) === site.x && Math.round(dwarf.y) === site.y), `${id} centre is clear of dwarves`);
+    equal((frameRows[site.y] || [])[site.x], centre.symbol, `${centre.symbol} is export/frame visible at the ${id} centre`);
+    centreSymbols.push(centre.symbol);
+  }
+  deepEqual(centreSymbols.slice().sort(), ['A', 'F', 'G', 'H', 'N'], 'every landmark has its own centre glyph');
   const legend = buildLegendSections(config, { color: false, detailed: false });
   const legendText = JSON.stringify(legend);
   check(legendText.includes('GreatHall') && legendText.includes('GateFortress'), 'legend lists landmark identities');
@@ -161,6 +172,15 @@ function run() {
   check(organicState.landmarks.byId.great_hall.stage > 0, 'normal dwarf job flow completes an autonomous landmark stage');
 
   console.log(`Landmark contracts: ${assertions} assertions passed.`);
+}
+
+// The founding (dwarf placement) and play draw from Math.random: a fixed sequence keeps every world and frame of
+// these contracts the same on every run.
+function run() {
+  const nativeRandom = Math.random;
+  let seed = 808080;
+  Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  try { runContracts(); } finally { Math.random = nativeRandom; }
 }
 
 run();
