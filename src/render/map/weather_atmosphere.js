@@ -3,9 +3,10 @@
 // Weather as atmosphere (`display.weather_effects.style` "atmosphere", the default since E187): the weather the
 // simulation reports in `state.weather` shows as clouds passing over the map and as what it does to the land, never
 // as a tint of the whole map and never as a new glyph. Colour only:
-//   - clouds: shadows of irregular size (domain-warped noise, a slow field making some clouds large and some small)
-//     drifting with the weather's wind, darkening the cell backgrounds only, so glyphs keep their colours and only
-//     gain contrast; they fade out as the night falls (no cloud shadows by night);
+//   - clouds: shadows in two layers drifting with the weather's wind, darkening the cell backgrounds only, so glyphs
+//     keep their colours and only gain contrast: broad banks (`bank_scale`, a darker heart, drifting more slowly)
+//     that shade a good part of the map, and small clouds between them (`cloud_scale`, domain-warped noise, a slow
+//     field making some larger and some smaller); they fade out as the night falls (no cloud shadows by night);
 //   - rain rings: each river and lake cell still showing its water lights up briefly at its own moment, a light
 //     flash on its background towards the water's colour (the water's glyph colour never changes: the water
 //     palette sits too close to the land's for a brighter glyph), fading out by night like the clouds;
@@ -57,6 +58,10 @@ function resolveWeatherAtmosphere(config, state, animationMs, timeControls = nul
     progress: Math.round(clamp01(Math.min(elapsed, remaining) / ramp) * 20) / 20,
     background: rgb(raw.background, [36, 39, 58]),
     cloudScale: Math.max(2, num(raw.cloud_scale, 12)),
+    bankScale: Math.max(2, num(raw.bank_scale, 40)),
+    bankDrift: clamp01(num(raw.bank_drift, 0.6)),
+    bankCover: clamp01(num(look.bank_cover, 0)),
+    bankDepth: Math.max(1, num(raw.bank_depth, 1)),
     aspect: Math.max(0.5, num(raw.aspect, 2)),
     cover: clamp01(num(look.cover, 0)),
     shadow: clamp01(num(look.shadow, 0)),
@@ -94,11 +99,35 @@ function valueNoise(u, v, salt) {
   return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
 }
 
-// Cloud shadow at a map cell in [0, 1], quantized to eighths: three octaves on a warped domain drifting with the
-// wind, cut at a cover that a slow field raises and lowers across the sky, so the clouds come in irregular sizes,
-// from small wisps to broad banks.
+// Cloud shadow at a map cell, quantized to eighths: the darker of a broad bank (up to `bank_depth`, so a bank's heart
+// is darker than a small cloud) and a small cloud (up to 1). `cloudCell` darkens by the weather's `shadow` times it.
 function cloudShadow(atmosphere, x, y) {
-  if (atmosphere.cover <= 0 || atmosphere.shadow <= 0) return 0;
+  if (atmosphere.shadow <= 0) return 0;
+  const amount = Math.max(atmosphere.bankDepth * bankShadow(atmosphere, x, y), smallCloudShadow(atmosphere, x, y));
+  return Math.round(amount * 8) / 8;
+}
+
+// A broad cloud bank's shadow in [0, 1]: a low-frequency warped field at `bank_scale`, drifting at `bank_drift` of
+// the wind, cut at `bank_cover`; the shadow deepens over a wide soft edge towards the bank's heart, and a finer
+// octave rags its rim.
+function bankShadow(atmosphere, x, y) {
+  if (atmosphere.bankCover <= 0) return 0;
+  const t = atmosphere.seconds * atmosphere.bankDrift;
+  const s = atmosphere.bankScale;
+  const u = (x - atmosphere.wind[0] * t) / s;
+  const v = (y * atmosphere.aspect - atmosphere.wind[1] * t) / s;
+  const wu = u + 0.7 * (valueNoise(0.6 * u + 9.1, 0.6 * v, 31) - 0.5);
+  const wv = v + 0.7 * (valueNoise(0.6 * u, 0.6 * v + 4.7, 32) - 0.5);
+  const n = 0.62 * valueNoise(wu, wv, 33) + 0.26 * valueNoise(2.1 * wu, 2.1 * wv, 34) + 0.12 * valueNoise(5.3 * wu, 5.3 * wv, 35);
+  // The field lies between about 0.2 and 0.8: a cut rising over that span leaves about `bank_cover` of the sky.
+  const cut = 0.8 - 0.6 * atmosphere.bankCover;
+  return smooth(clamp01((n - cut) / 0.16));
+}
+
+// A small cloud's shadow in [0, 1]: three octaves on a warped domain drifting with the wind, cut at a cover that a
+// slow field raises and lowers across the sky, so the clouds come in irregular sizes.
+function smallCloudShadow(atmosphere, x, y) {
+  if (atmosphere.cover <= 0) return 0;
   const t = atmosphere.seconds;
   const s = atmosphere.cloudScale;
   const u = (x - atmosphere.wind[0] * t) / s;
@@ -107,8 +136,7 @@ function cloudShadow(atmosphere, x, y) {
   const wv = v + 0.9 * (valueNoise(0.5 * u + 5.2, 0.5 * v + 1.3, 4) - 0.5);
   const n = 0.45 * valueNoise(0.45 * wu, 0.45 * wv, 1) + 0.35 * valueNoise(wu, wv, 2) + 0.2 * valueNoise(2.3 * wu, 2.3 * wv, 5);
   const cover = atmosphere.cover * (0.5 + valueNoise(0.2 * u, 0.2 * v, 6));
-  const amount = smooth(clamp01((n - (1 - cover) + 0.07) / 0.14));
-  return Math.round(amount * 8) / 8;
+  return smooth(clamp01((n - (1 - cover) + 0.07) / 0.14));
 }
 
 // Whether a cell lies in the weather's patches: a still noise field, its lowest places first, taking up to `share`
@@ -171,6 +199,7 @@ function ringCell(cell, atmosphere, x, y) {
 // The cloud shadow on one cell's background (the theme background when it has none); glyph and colour kept,
 // reverse-video cells (the lens cursor) left as they are.
 const cellCache = new Map();
+const MAX_SHADOW = 0.85;
 function cloudCell(cell, atmosphere, shadow) {
   if (shadow <= 0) return cell;
   const text = String(cell);
@@ -181,7 +210,8 @@ function cloudCell(cell, atmosphere, shadow) {
   const match = /48;2;(\d+);(\d+);(\d+)/.exec(text);
   const bg = match ? match.slice(1, 4).map(Number) : atmosphere.background;
   const fg = foregroundRgb(text, true);
-  const out = `${fg ? `\u001b[38;2;${toCode(fg)}m` : ''}\u001b[48;2;${toCode(scale(bg, 1 - atmosphere.shadow * shadow))}m${strip(text)}\u001b[0m`;
+  const dark = Math.min(MAX_SHADOW, atmosphere.shadow * shadow);
+  const out = `${fg ? `\u001b[38;2;${toCode(fg)}m` : ''}\u001b[48;2;${toCode(scale(bg, 1 - dark))}m${strip(text)}\u001b[0m`;
   if (cellCache.size > 60000) cellCache.clear();
   cellCache.set(key, out);
   return out;

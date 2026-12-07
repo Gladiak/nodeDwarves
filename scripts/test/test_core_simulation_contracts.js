@@ -526,6 +526,26 @@ test('solid base: gather claims spread trips over nodes, raids strike with the b
   assert(full.deaths >= 1, 'a raid at full strength still kills');
 });
 
+test('raids.shelterBelow (E198): off, delvers on Underrealm duty can fall to a surface raid; on, only the dwarves on the surface', (config, state) => {
+  const local = clone(config);
+  const play = (shelter) => {
+    const s = clone(state);
+    local.raids.shelterBelow = shelter;
+    for (const dwarf of s.dwarves) { dwarf.homeId = null; dwarf.underrealmDuty = { active: true, depth: 3, role: 'miner' }; }
+    const surface = s.dwarves[0];
+    surface.underrealmDuty = null;
+    s.raid = { active: true, ticksRemaining: 1, duration: 1, spawned: 3, beasts: [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }] };
+    const ids = new Set(s.dwarves.map((dwarf) => dwarf.id));
+    seeded(7, () => updateRaidTick(s, local, runtime));
+    const dead = [...ids].filter((id) => !s.dwarves.some((dwarf) => dwarf.id === id));
+    return { dead, surfaceId: surface.id };
+  };
+  const off = play(false);
+  assert(off.dead.length >= 1, 'off: the raid kills');
+  const on = play(true);
+  assert(on.dead.length >= 1 && on.dead.every((id) => id === on.surfaceId), 'on: only the dwarf on the surface can fall');
+});
+
 test('gather anchor: the nearest source from home by default, from where the carrier stands with "position" (E158)', (config, state) => {
   flatMap(state);
   state.structures = [{ id: 'house_far', type: 'house', x: 2, y: 2, level: 1, capacity: 6 }];

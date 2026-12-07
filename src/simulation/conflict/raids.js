@@ -148,8 +148,10 @@ function finishRaid(state, config, raidState) {
   const houses = (state.structures || []).filter((structure) => structure.type === 'house');
   const houseMap = new Map(houses.map((house) => [house.id, house]));
   const exposed = [];
-  // Explorers' Guild parties are off the map: neither victims nor defenders of the valley.
-  const present = state.dwarves.filter((dwarf) => !dwarf.guildPartyId);
+  // Explorers' Guild parties are off the map, and with `raids.shelterBelow` (E198) delvers on Underrealm duty are below
+  // ground (they skip the run home): neither victims nor defenders of the valley.
+  const shelterBelow = raidConfig.shelterBelow === true;
+  const present = state.dwarves.filter((dwarf) => !dwarf.guildPartyId && !(shelterBelow && onUnderrealmDuty(dwarf)));
 
   for (const dwarf of present) {
     const home = dwarf.homeId ? houseMap.get(dwarf.homeId) : null;
@@ -275,6 +277,11 @@ function finishRaid(state, config, raidState) {
   raidState.active = false;
   raidState.ticksRemaining = 0;
   raidState.beasts = [];
+}
+
+// A dwarf working an Underrealm floor (the same test `dwarf_actions.js` uses to skip the surface).
+function onUnderrealmDuty(dwarf) {
+  return Boolean(dwarf && dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false);
 }
 
 // Remove dwarves killed in a raid and clean up their jobs.
