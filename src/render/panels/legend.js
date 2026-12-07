@@ -270,6 +270,12 @@ function buildLegendSections(config, options = {}) {
         "ancestor shrine",
         "terrain_shrine",
       );
+      // Water (E202): the river, deep pools, hot springs and the sinkhole; dripping water only in the view.
+      pushTerrain(deepGlyph("stream"), "underground river", "terrain_stream");
+      pushTerrain(deepGlyph("pool"), "deep pool", "terrain_pool");
+      pushTerrain(deepGlyph("spring"), "hot spring", "terrain_spring");
+      pushTerrain(deepGlyph("sinkhole"), "sinkhole", "terrain_sinkhole");
+      if (view) pushTerrain(deepGlyph("drip"), "dripping water", "terrain_stream");
       pushTerrain(
         symbols.underrealm_lift_up || "↑",
         "lift to upper",

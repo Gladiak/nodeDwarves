@@ -2273,7 +2273,22 @@ test('geological Underrealm floors (E201): the caves generator\'s features, ever
         }
         const open = walkable.reduce((sum, row) => sum + row.filter(Boolean).length, 0);
         assert.equal(seen.size, open, `${where}: every open cell is reached from the lift`);
-        assert(terrain.types.every((row) => row.every((type) => ['wall', 'cave', 'corridor', 'chasm', 'crystal', 'magma', 'shrine'].includes(type))), `${where}: known types only`);
+        assert(terrain.types.every((row) => row.every((type) => ['wall', 'cave', 'corridor', 'chasm', 'crystal', 'magma', 'shrine', 'stream', 'pool', 'spring', 'sinkhole'].includes(type))), `${where}: known types only`);
+        // Water where its rock holds it (E202): rivers in the limestone, springs in the basalt, the sinkhole only on
+        // the first floor; the river walkable, deep water not.
+        const kind = geologyKind(index + 1);
+        const has = (type) => terrain.types.some((row) => row.includes(type));
+        if (kind === 'karst') assert(has('stream'), `${where}: no river in the limestone`);
+        else assert(!has('stream'), `${where}: a river outside the limestone`);
+        if (kind !== 'tube') assert(!has('spring'), `${where}: a hot spring outside the basalt`);
+        if (index > 0) assert(!has('sinkhole'), `${where}: a sinkhole below the first floor`);
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const type = terrain.types[y][x];
+            if (type === 'stream') assert(walkable[y][x], `${where}: the river at ${x},${y} is not walkable`);
+            if (type === 'pool' || type === 'spring' || type === 'sinkhole') assert(!walkable[y][x], `${where}: deep water at ${x},${y} is walkable`);
+          }
+        }
       });
     }
   }
@@ -2287,6 +2302,46 @@ test('geological Underrealm floors (E201): the caves generator\'s features, ever
   try {
     for (let depth = 1; depth <= 10; depth += 1) generateGeologicalFloor(120, 40, 99, depth, { chasm: 40, magma: depth >= 3 ? 20 : 0, crystal: 30, shrine: depth >= 2 ? depth : 0 }, { x: 60, y: 20 });
   } finally { Math.random = original; }
+});
+
+test('Underrealm water (E202): the first floor\'s river under the surface river, the deep floors\' springs, off without changing the features', () => {
+  const { surfaceRiverCourse, countFloorFeatures } = require('../../src/state/underrealm_geology');
+  const size = { ...runtime, gridWidth: 120, gridHeight: 40, playableArea: 4800, terminalWidth: 120, terminalHeight: 40 };
+  // The released game's relief worlds (the old game's valleys carry almost no rivers).
+  const released = require('../../src/config').loadConfig();
+  const play = (seed, water = true) => seeded(seed, () => {
+    const local = clone(released);
+    local.display.terrain.seed = seed;
+    local.underrealm.terrain.water = water;
+    return createInitialState(local, size);
+  });
+  // A world with a surface river: the first floor's river follows it, falling in through a sinkhole at its head.
+  let followed = 0;
+  for (const seed of [101, 202, 303, 404, 505, 606, 707, 808]) {
+    const state = play(seed);
+    const course = surfaceRiverCourse(state.terrain);
+    if (!course) continue;
+    const first = state.underrealm.layers[0].terrain;
+    const wet = [];
+    first.types.forEach((row, y) => row.forEach((type, x) => { if (['stream', 'pool', 'sinkhole'].includes(type)) wet.push({ x, y }); }));
+    const near = course.filter((point) => wet.some((cell) => Math.hypot((cell.x - point.x) / 2, cell.y - point.y) <= 3));
+    assert(near.length >= course.length * 0.8, `seed ${seed}: the first floor's river strays from the surface river (${near.length}/${course.length})`);
+    for (let k = 1; k < course.length; k += 1) {
+      const surfaceHeight = (point) => state.terrain.elevation[point.y * state.terrain.width + point.x];
+      if (state.terrain.elevation) assert(surfaceHeight(course[0]) >= surfaceHeight(course[course.length - 1]), `seed ${seed}: the course runs uphill`);
+    }
+    followed += 1;
+  }
+  assert(followed >= 2, `only ${followed} of the eight worlds have a surface river to follow`);
+  // Water off: dry floors with the same features.
+  const wet = play(101);
+  const dry = play(101, false);
+  wet.underrealm.layers.forEach((layer, index) => {
+    const dryTypes = dry.underrealm.layers[index].terrain.types;
+    assert(dryTypes.every((row) => row.every((type) => !['stream', 'pool', 'spring', 'sinkhole'].includes(type))), `depth ${index + 1}: water with the switch off`);
+    assert.deepEqual(countFloorFeatures(dryTypes), countFloorFeatures(layer.terrain.types), `depth ${index + 1}: the water changed the features`);
+  });
+  assert(wet.underrealm.layers.slice(8).some((layer) => layer.terrain.types.some((row) => row.includes('spring'))), 'no hot spring on the basalt floors');
 });
 
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases${shard ? ` of ${caseIndex}, shard ${shard.index + 1}/${shard.count}` : ''}; isolated seed=101)\n`);

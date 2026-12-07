@@ -15,7 +15,7 @@ const { createLandmarkState } = require('../simulation/culture/landmarks');
 const { createWorldProfile } = require('../simulation/land/world_profile');
 const { bootstrapPlaceRegistry, createPlaceRegistry } = require('../identity/place_identity');
 const { ensureMapLayers } = require('../simulation/map_layers');
-const { generateGeologicalFloor, countFloorFeatures } = require('./underrealm_geology');
+const { generateGeologicalFloor, countFloorFeatures, surfaceRiverCourse } = require('./underrealm_geology');
 const {
   createTerrain,
   getTerrainSpawnPredicate,
@@ -146,6 +146,7 @@ function getUnderrealmTerrainConfig(config) {
   const terrain = underrealm.terrain || {};
   return {
     generator: terrain.generator === 'geology' ? 'geology' : 'caves',
+    water: terrain.water !== false,
     wallFillRatio: clamp(Number(terrain.wall_fill_ratio ?? 0.59), 0.2, 0.85),
     smoothPasses: Math.max(0, Math.floor(Number(terrain.smooth_passes ?? 5))),
     startChamberRadius: Math.max(2, Math.floor(Number(terrain.start_chamber_radius ?? 3))),
@@ -194,6 +195,10 @@ function resolveUnderrealmSymbols(rawSymbols) {
     crystal: String(symbols.crystal || '*'),
     magma: String(symbols.magma || '~'),
     shrine: String(symbols.shrine || '+'),
+    stream: String(symbols.stream || '≈'),
+    pool: String(symbols.pool || '≈'),
+    spring: String(symbols.spring || '≈'),
+    sinkhole: String(symbols.sinkhole || 'o'),
   };
 }
 
@@ -208,6 +213,10 @@ function resolveUnderrealmWalkableTypes(rawWalkable) {
     crystal: walkable.crystal !== false,
     magma: walkable.magma === true,
     shrine: walkable.shrine !== false,
+    stream: walkable.stream !== false,
+    pool: walkable.pool === true,
+    spring: walkable.spring === true,
+    sinkhole: walkable.sinkhole === true,
   };
 }
 
@@ -839,7 +848,7 @@ function buildUnderrealmSpawnableMap(walkable, startX, startY) {
 }
 
 // Generate terrain for an underrealm layer using cave chambers and corridors.
-function createUnderrealmLayerTerrain(config, width, height, seed, depth) {
+function createUnderrealmLayerTerrain(config, width, height, seed, depth, surfaceTerrain = null) {
   if (width <= 0 || height <= 0) {
     return null;
   }
@@ -899,7 +908,13 @@ function createUnderrealmLayerTerrain(config, width, height, seed, depth) {
   if (terrainConfig.generator === 'geology') {
     // The geological floor holds exactly the features this floor would have (the economy reads their counts);
     // a map too small for its shapes, or one that could not hold every feature, keeps this floor.
-    const floor = generateGeologicalFloor(width, height, seed, depth, countFloorFeatures(types), start);
+    // The first floor's river follows the surface river above it (same map size, same cells).
+    const guide = terrainConfig.water && depth === 1 && surfaceTerrain
+      && Number(surfaceTerrain.width) === width && Number(surfaceTerrain.height) === height
+      ? surfaceRiverCourse(surfaceTerrain)
+      : null;
+    const floor = generateGeologicalFloor(width, height, seed, depth, countFloorFeatures(types), start,
+      { guide, water: terrainConfig.water });
     if (floor && Object.values(floor.unplaced).every((left) => left === 0)) {
       types = floor.types;
     }
@@ -1747,6 +1762,7 @@ function createUnderrealmState(config, runtime, surfaceTerrain, previousUnderrea
       size.height,
       layerSeed,
       depth,
+      surfaceTerrain,
     );
     const floorCombat = combat && combat.floorsByDepth
       ? combat.floorsByDepth[String(depth)] || null

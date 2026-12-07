@@ -1136,10 +1136,10 @@
       "fog": { "enabled": true, "min_cells": 60 },
       "animation": { "magma_pulse": 0.18, "magma_seconds": 2.4, "crystal_twinkle": 0.3, "crystal_seconds": 3.5, "torch_flicker": 0.08 },
       "strata": [
-        { "to_depth": 3, "name": "limestone", "rock": [214, 200, 172], "floor": [150, 140, 120], "floor_background": [58, 57, 70] },
-        { "to_depth": 6, "name": "sandstone", "rock": [226, 170, 150], "floor": [166, 124, 114], "floor_background": [64, 52, 66] },
-        { "to_depth": 8, "name": "granite", "rock": [170, 186, 220], "floor": [120, 132, 162], "floor_background": [50, 57, 80] },
-        { "to_depth": 99, "name": "basalt", "rock": [172, 148, 192], "floor": [132, 106, 136], "floor_background": [56, 44, 66] }
+        { "to_depth": 3, "name": "limestone", "rock": [214, 200, 172], "floor": [150, 140, 120], "floor_background": [58, 57, 70], "drip": 0.02 },
+        { "to_depth": 6, "name": "sandstone", "rock": [226, 170, 150], "floor": [166, 124, 114], "floor_background": [64, 52, 66], "drip": 0.03 },
+        { "to_depth": 8, "name": "granite", "rock": [170, 186, 220], "floor": [120, 132, 162], "floor_background": [50, 57, 80], "drip": 0.12 },
+        { "to_depth": 99, "name": "basalt", "rock": [172, 148, 192], "floor": [132, 106, 136], "floor_background": [56, 44, 66], "drip": 0 }
       ],
       "lights": {
         "delver": { "radius": 6, "strength": 1, "color": [255, 196, 120] },
@@ -1152,8 +1152,13 @@
         "crystal": { "glyph": "\u2666", "color": [150, 232, 240], "background": [60, 110, 130] },
         "magma": { "glyph": "\u2248", "color": [255, 170, 90], "background": [120, 40, 24] },
         "chasm": { "glyph": "\u2219", "color": [96, 76, 130], "background": [16, 13, 24] },
-        "shrine": { "glyph": "+", "color": [245, 210, 130], "background": [110, 84, 40] }
-      }
+        "shrine": { "glyph": "+", "color": [245, 210, 130], "background": [110, 84, 40] },
+        "stream": { "glyph": "~", "color": [120, 186, 230], "background": [34, 74, 116] },
+        "pool": { "glyph": "~", "color": [104, 160, 214], "background": [20, 44, 84] },
+        "spring": { "glyph": "~", "color": [178, 236, 220], "background": [40, 104, 108] },
+        "sinkhole": { "glyph": "\u25cb", "color": [226, 244, 255], "background": [52, 104, 150] }
+      },
+      "water": { "ripple": 0.12, "ripple_seconds": 2.8, "stream_marks": 0.55, "pool_marks": 0.25, "spring_marks": 0.5, "reflect": 0.45, "drop_glyph": "\u00b0", "drip_color": [150, 200, 236], "steam_color": [206, 206, 216], "damp_radius": 4, "damp_share": 0.12, "steam_share": 0.35, "spray_share": 0.45 }
     },
     "day_night": {
       "enabled": true,
@@ -2065,6 +2070,10 @@
             "terrain_crystal": "\u001b[38;2;83;181;196m",
             "terrain_magma": "\u001b[38;2;171;80;16m",
             "terrain_shrine": "\u001b[38;2;169;139;68m",
+            "terrain_stream": "\u001b[38;2;120;186;230m",
+            "terrain_pool": "\u001b[38;2;104;160;214m",
+            "terrain_spring": "\u001b[38;2;178;236;220m",
+            "terrain_sinkhole": "\u001b[38;2;226;244;255m",
             "underrealm_gate": "\u001b[38;2;246;211;141m",
             "underrealm_lift_up": "\u001b[38;2;115;213;255m",
             "underrealm_lift_down": "\u001b[38;2;167;248;161m",
@@ -2330,6 +2339,10 @@
         "terrain_crystal": "\u001b[38;2;79;182;194m",
         "terrain_magma": "\u001b[38;2;177;74;0m",
         "terrain_shrine": "\u001b[38;2;168;140;45m",
+        "terrain_stream": "\u001b[38;2;120;186;230m",
+        "terrain_pool": "\u001b[38;2;104;160;214m",
+        "terrain_spring": "\u001b[38;2;178;236;220m",
+        "terrain_sinkhole": "\u001b[38;2;226;244;255m",
         "underrealm_gate": "\u001b[38;2;255;208;122m",
         "underrealm_lift_up": "\u001b[38;2;112;214;255m",
         "underrealm_lift_down": "\u001b[38;2;122;255;178m",
@@ -5942,6 +5955,7 @@
     },
     "terrain": {
       "generator": "geology",
+      "water": true,
       "wall_fill_ratio": 0.59,
       "smooth_passes": 5,
       "start_chamber_radius": 3,
@@ -5979,7 +5993,11 @@
         "chasm": "x",
         "crystal": "*",
         "magma": "~",
-        "shrine": "+"
+        "shrine": "+",
+        "stream": "≈",
+        "pool": "≈",
+        "spring": "≈",
+        "sinkhole": "o"
       },
       "corridor_symbols": {
         "horizontal": "═",
@@ -6001,7 +6019,11 @@
         "chasm": false,
         "crystal": true,
         "magma": false,
-        "shrine": true
+        "shrine": true,
+        "stream": true,
+        "pool": false,
+        "spring": false,
+        "sinkhole": false
       }
     },
     "crew": {

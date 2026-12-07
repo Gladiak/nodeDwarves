@@ -9,8 +9,11 @@
 // The features are placed where they make sense (magma pools in chambers, rifts as short cracks, crystals along
 // the walls, shrines in chambers away from the lift) and exactly as many of each as the caves generator would
 // have placed: the economy reads only their counts, so the simulation is the same on either generator.
-// Dwarven tunnels lead straight out of the lift chamber to the cave. Pure on (size, seed, depth, targets,
-// start) with its own PRNG; never `Math.random`.
+// Dwarven tunnels lead straight out of the lift chamber to the cave. Water (`underrealm.terrain.water`, E202) where
+// the rock holds it: a river along the limestone's trunk passage (on the first floor under the surface river, falling
+// in through a sinkhole) ending in a sump, pools in chambers, in the sandstone's joint crossings and the granite's
+// lenses, hot springs beside the basalt's magma; deep water never cuts the floor, the river is walkable. Pure on
+// (size, seed, depth, targets, start, the surface river's course) with its own PRNG; never `Math.random`.
 
 const STRATA = [
   { toDepth: 3, kind: 'karst' },
@@ -24,6 +27,10 @@ const MIN_WIDTH = 40;
 const MIN_HEIGHT = 16;
 
 const STEPS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+// Types nobody walks through: the floor around them must stay in one piece.
+const BLOCKING = new Set(['chasm', 'magma', 'pool', 'spring', 'sinkhole']);
+// The water types a floor may hold.
+const WATER_TYPES = ['stream', 'pool', 'spring', 'sinkhole'];
 
 // The generator's own PRNG (mulberry32), seeded from the floor's seed and depth.
 function createGeologyRng(seed, depth) {
@@ -41,9 +48,11 @@ function geologyKind(depth) {
   return STRATA.find((stratum) => depth <= stratum.toDepth).kind;
 }
 
-// Generate one floor. targets = { chasm, magma, crystal, shrine } cell counts to place; start = the lift cell.
-// Returns { types, kind, unplaced } (types a row-major array of type names), or null when the map is too small.
-function generateGeologicalFloor(width, height, seed, depth, targets, start) {
+// Generate one floor. targets = { chasm, magma, crystal, shrine } cell counts to place; start = the lift cell;
+// options.guide = the surface river's course (upstream first) for the karst trunk to follow, options.water = false
+// for a dry floor. Returns { types, kind, unplaced } (types a row-major array of type names), or null when the map is
+// too small.
+function generateGeologicalFloor(width, height, seed, depth, targets, start, options = {}) {
   if (width < MIN_WIDTH || height < MIN_HEIGHT) return null;
   const rng = createGeologyRng(seed, depth);
   const rand = (low, high) => low + (high - low) * rng();
@@ -122,6 +131,8 @@ function generateGeologicalFloor(width, height, seed, depth, targets, start) {
 
   const kind = geologyKind(depth);
   const chambers = [];
+  const guide = kind === 'karst' && Array.isArray(options.guide) && options.guide.length >= 2 ? options.guide : null;
+  let trunkPath = [];
   if (kind === 'karst') carveKarst();
   else if (kind === 'maze') carveMaze();
   else if (kind === 'fissure') carveFissures();
@@ -133,7 +144,25 @@ function generateGeologicalFloor(width, height, seed, depth, targets, start) {
     const right = { x: width - randInt(4, 11), y: randInt(5, height - 6) };
     const trunkRadius = (step) => 1.1 + 0.8 * smoothNoise(step, 3, 9);
     const trunkOpts = { maxSteps: 400, step: 0.8, pull: 0.12, wiggle: 0.9, radius: trunkRadius };
-    const trunk = [...wander(left, start, trunkOpts), ...wander(start, right, trunkOpts)];
+    let trunk;
+    if (guide) {
+      // The river passage under the surface river, from where it sinks to where it leaves, then a passage from
+      // the lift down to it.
+      trunk = [];
+      let at = guide[0];
+      carveDisc(at.x, at.y, 1.6);
+      for (let g = 1; g < guide.length; g += 1) {
+        trunk.push(...wander(at, guide[g], { maxSteps: 120, step: 0.8, pull: 0.35, wiggle: 0.6, radius: trunkRadius }));
+        if (trunk.length) at = trunk[trunk.length - 1];
+      }
+      if (trunk.length === 0) trunk.push({ x: guide[0].x, y: guide[0].y });
+      let near = trunk[0];
+      for (const point of trunk) if (displayDistance(point, start) < displayDistance(near, start)) near = point;
+      wander(start, near, { maxSteps: 300, step: 0.8, pull: 0.2, wiggle: 0.8, radius: () => rand(0.9, 1.3) });
+    } else {
+      trunk = [...wander(left, start, trunkOpts), ...wander(start, right, trunkOpts)];
+    }
+    trunkPath = trunk;
     const tributaries = 7 + depth * 2;
     for (let i = 0; i < tributaries; i += 1) {
       const from = { x: randInt(3, width - 4), y: randInt(2, height - 3) };
@@ -366,7 +395,7 @@ function generateGeologicalFloor(width, height, seed, depth, targets, start) {
   // Every open cell is reached from the lift (checked above, and kept by `alcove` and `placeCells`), so a
   // blocking cell cuts the floor only if its walkable neighbours lose touch with each other. Most cells settle it
   // on their ring of eight neighbours; the others search from one neighbour until the rest are found.
-  const walkableAt = (x, y) => open(x, y) && types[y][x] !== 'chasm' && types[y][x] !== 'magma';
+  const walkableAt = (x, y) => open(x, y) && !BLOCKING.has(types[y][x]);
   const RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
   const cutsFloor = (cell) => {
     const neighbours = STEPS4.filter(([dx, dy]) => walkableAt(cell.x + dx, cell.y + dy));
@@ -416,7 +445,7 @@ function generateGeologicalFloor(width, height, seed, depth, targets, start) {
       if (placed >= limit) break;
       if (!open(cell.x, cell.y) || types[cell.y][cell.x] !== 'cave') continue;
       if (Math.abs(cell.x - start.x) / 2 + Math.abs(cell.y - start.y) < 4) continue;
-      if ((type === 'chasm' || type === 'magma') && cutsFloor(cell)) continue;
+      if (BLOCKING.has(type) && cutsFloor(cell)) continue;
       types[cell.y][cell.x] = type;
       placed += 1;
     }
@@ -549,7 +578,143 @@ function generateGeologicalFloor(width, height, seed, depth, targets, start) {
     }
   }
 
+  if (options.water !== false) placeWater();
+
+  // Water where the rock holds it, on cave cells only (never a feature, a tunnel or the lift chamber): the
+  // limestone's river along the trunk passage with a sump where it ends (on the first floor under the surface river,
+  // falling in through a sinkhole), pools in its chambers; pools where the sandstone's joints cross and in the
+  // granite's lenses; hot springs beside the basalt's magma. Deep water (pools, springs, the sinkhole) never cuts
+  // the floor; the river is shallow and walkable.
+  function placeWater() {
+    const openAround = (x, y) => {
+      let count = 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if ((dx || dy) && open(x + dx, y + dy)) count += 1;
+      return count;
+    };
+    const nearLift = (x, y) => Math.abs(x - start.x) / 2 + Math.abs(y - start.y) < 3.5;
+    const wet = (x, y, type) => {
+      if (!inside(x, y) || types[y][x] !== 'cave' || nearLift(x, y)) return;
+      if (BLOCKING.has(type) && cutsFloor({ x, y })) return;
+      types[y][x] = type;
+    };
+    const disc = (cx, cy, radius, type, interior = 0) => {
+      for (let y = Math.floor(cy - radius - 1); y <= Math.ceil(cy + radius + 1); y += 1) {
+        for (let x = Math.floor(cx - 2 * radius - 2); x <= Math.ceil(cx + 2 * radius + 2); x += 1) {
+          const dx = (x - cx) / 2;
+          const dy = y - cy;
+          if (dx * dx + dy * dy <= radius * radius && inside(x, y) && openAround(x, y) >= interior) wet(x, y, type);
+        }
+      }
+    };
+    if (kind === 'karst') {
+      for (const point of trunkPath) disc(point.x, point.y, guide ? 0.75 : 0.6, 'stream');
+      const end = trunkPath[trunkPath.length - 1];
+      if (end) disc(end.x, end.y, 1.6, 'pool', 3);
+      if (guide) {
+        const head = { x: Math.round(guide[0].x), y: Math.round(guide[0].y) };
+        if (Math.abs(head.x - start.x) / 2 + Math.abs(head.y - start.y) >= 6) {
+          disc(head.x, head.y, 0.9, 'pool');
+          if (inside(head.x, head.y) && types[head.y][head.x] === 'pool') types[head.y][head.x] = 'sinkhole';
+        }
+      }
+      for (const room of shuffled(chambers).slice(0, randInt(1, 3))) disc(room.x, room.y + room.r * 0.2, room.r * 0.45, 'pool', 7);
+    } else if (kind === 'maze' || kind === 'fissure') {
+      // A share of the chambers, at most one per 1,200 cells of the map.
+      const share = kind === 'maze' ? 0.35 : 0.5;
+      const most = Math.max(2, Math.round((width * height) / 1200));
+      const wetRooms = shuffled(chambers).filter(() => rng() < share).slice(0, most);
+      for (const room of wetRooms) disc(room.x, room.y, Math.max(kind === 'maze' ? 0.8 : 1, room.r * 0.45), 'pool', 6);
+    } else {
+      const magma = [];
+      for (let y = 1; y < height - 1; y += 1) for (let x = 1; x < width - 1; x += 1) if (types[y][x] === 'magma') magma.push({ x, y });
+      const springs = [];
+      for (let tries = 0; tries < 200 && springs.length < 3 && magma.length > 0; tries += 1) {
+        const source = pick(magma);
+        const angle = rng() * Math.PI * 2;
+        const cx = Math.round(source.x + Math.cos(angle) * 8);
+        const cy = Math.round(source.y + Math.sin(angle) * 4);
+        if (!inside(cx, cy) || types[cy][cx] !== 'cave' || openAround(cx, cy) < 8) continue;
+        if (springs.some((other) => Math.abs(other.x - cx) / 2 + Math.abs(other.y - cy) < 10)) continue;
+        springs.push({ x: cx, y: cy });
+        disc(cx, cy, 1.6, 'spring', 6);
+      }
+    }
+  }
+
   return { types, kind, unplaced: { magma: magmaLeft, chasm: chasmLeft, crystal: crystalLeft, shrine: shrineLeft } };
+}
+
+// The surface river the first floor's river follows: of the surface's river stretches (8-connected river cells),
+// the one whose two farthest cells lie farthest apart in display space (at least `minSpan`), from its higher end to
+// its lower one by the surface elevation, sampled every `step` cells. Null when the surface has no such river.
+function surfaceRiverCourse(surface, step = 5, minSpan = 12) {
+  if (!surface || !Array.isArray(surface.types)) return null;
+  const width = Number(surface.width) || (surface.types[0] || []).length;
+  const height = Number(surface.height) || surface.types.length;
+  const isRiver = (x, y) => x >= 0 && y >= 0 && x < width && y < height && surface.types[y] && surface.types[y][x] === 'river';
+  const seen = new Uint8Array(width * height);
+  let best = null;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (!isRiver(x, y) || seen[y * width + x]) continue;
+      const cells = new Set([y * width + x]);
+      const queue = [y * width + x];
+      seen[y * width + x] = 1;
+      for (let head = 0; head < queue.length; head += 1) {
+        const cx = queue[head] % width;
+        const cy = (queue[head] - cx) / width;
+        for (let dy = -1; dy <= 1; dy += 1) {
+          for (let dx = -1; dx <= 1; dx += 1) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (!isRiver(nx, ny) || seen[ny * width + nx]) continue;
+            seen[ny * width + nx] = 1;
+            cells.add(ny * width + nx);
+            queue.push(ny * width + nx);
+          }
+        }
+      }
+      if (cells.size < 8) continue;
+      // The stretch's course: the walk between its two farthest cells.
+      const walk = (from) => {
+        const previous = new Map([[from, -1]]);
+        const order = [from];
+        for (let head = 0; head < order.length; head += 1) {
+          const cx = order[head] % width;
+          const cy = (order[head] - cx) / width;
+          for (let dy = -1; dy <= 1; dy += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              const next = (cy + dy) * width + cx + dx;
+              if ((dx || dy) && cells.has(next) && !previous.has(next) && cx + dx >= 0 && cx + dx < width) {
+                previous.set(next, order[head]);
+                order.push(next);
+              }
+            }
+          }
+        }
+        return { last: order[order.length - 1], previous };
+      };
+      const far = walk(queue[0]).last;
+      const { last, previous } = walk(far);
+      const path = [];
+      for (let k = last; k !== -1; k = previous.get(k)) path.push({ x: k % width, y: Math.floor(k / width) });
+      const span = displaySpan(path[0], path[path.length - 1]);
+      if (span >= minSpan && (!best || span > best.span)) best = { path, span };
+    }
+  }
+  if (!best) return null;
+  const elevation = surface.elevation && surface.elevation.length === width * height ? surface.elevation : null;
+  const at = (point) => (elevation ? elevation[point.y * width + point.x] : 0);
+  const path = at(best.path[0]) < at(best.path[best.path.length - 1]) ? best.path.slice().reverse() : best.path;
+  const course = [];
+  for (let k = 0; k < path.length; k += step) course.push(path[k]);
+  if (course[course.length - 1] !== path[path.length - 1]) course.push(path[path.length - 1]);
+  return course;
+}
+
+// Distance in display space (a cell is about twice as tall as wide).
+function displaySpan(a, b) {
+  return Math.hypot((a.x - b.x) / 2, a.y - b.y);
 }
 
 // Count the feature cells of a floor (the targets the geology floor must match).
@@ -561,4 +726,4 @@ function countFloorFeatures(types) {
   return counts;
 }
 
-module.exports = { generateGeologicalFloor, countFloorFeatures, geologyKind, MIN_WIDTH, MIN_HEIGHT };
+module.exports = { generateGeologicalFloor, countFloorFeatures, geologyKind, surfaceRiverCourse, WATER_TYPES, MIN_WIDTH, MIN_HEIGHT };

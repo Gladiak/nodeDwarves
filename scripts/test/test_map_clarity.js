@@ -42,7 +42,7 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { altitudeBelts, snowlineNow, beltLook } = require('../../src/render/map/altitude_belts');
 const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/map/ruins');
-const { resolveUnderrealmView, applyUnderrealmView, terrainShape, stratumAt, floorBackground, isRevealedOpenCell } = require('../../src/render/map/underrealm_view');
+const { resolveUnderrealmView, applyUnderrealmView, terrainShape, stratumAt, floorBackground, isRevealedOpenCell, waterBackground } = require('../../src/render/map/underrealm_view');
 
 // `--config <file>` checks another configuration (e.g. a palette draft); config.json by default.
 const configArg = process.argv.indexOf('--config');
@@ -758,7 +758,7 @@ if (Object.keys(ruinGlyphs).length) {
   world.display.terrain.seed = 2800005;
   const view = resolveUnderrealmView(world);
   check(view !== null, 'the Underrealm view is off in the default config');
-  for (const glyph of [view.floorGlyph, view.rubbleGlyph, view.pillarGlyph, ...Object.values(view.features).map((f) => f.glyph)]) {
+  for (const glyph of [view.floorGlyph, view.rubbleGlyph, view.pillarGlyph, view.water.dropGlyph, ...Object.values(view.features).map((f) => f.glyph)]) {
     check(CP437.has(glyph), `the Underrealm view uses ${glyph}, which is not a CP437 character`);
   }
   const figures = ['underrealm_delver', 'underrealm_hostile', 'underrealm_lift_up', 'underrealm_lift_down', 'underrealm_lift_locked', 'underrealm_lift_active'];
@@ -766,10 +766,13 @@ if (Object.keys(ruinGlyphs).length) {
     for (const level of [0, 0.5, 1]) {
       for (const glow of [null, ...Object.values(view.lights).filter(Boolean).map((light) => light.color)]) {
         const bg = floorBackground(view, stratum, level, glow);
+        // The river is walkable: the figures stand in it too (E202).
+        const river = waterBackground(view, 'stream', bg, level, glow);
         for (const key of figures) {
           const fg = rgbOf(key);
           if (!fg) continue;
           check(contrast(fg, bg) >= CONTRAST_MIN, `${key} unreadable on the ${stratum.name} floor at light ${level} (${contrast(fg, bg).toFixed(2)} < ${CONTRAST_MIN})`);
+          check(contrast(fg, river) >= CONTRAST_MIN, `${key} unreadable in the ${stratum.name} river at light ${level} (${contrast(fg, river).toFixed(2)} < ${CONTRAST_MIN})`);
         }
       }
     }
@@ -821,6 +824,11 @@ if (Object.keys(ruinGlyphs).length) {
         }
       }
       check(edge > 0, `depth ${depth}: no rock edge drawn`);
+      const waterType = depth <= 3 ? 'stream' : depth >= 9 ? 'spring' : 'pool';
+      const waterCells = [];
+      terrain.types.forEach((row, y) => row.forEach((type, x) => { if (type === waterType) waterCells.push({ x, y }); }));
+      check(waterCells.length > 0, `depth ${depth}: no ${waterType} on the floor`);
+      check(waterCells.some(({ x, y }) => strip(still[y][x]) === view.features[waterType].glyph), `depth ${depth}: the ${waterType} is not drawn`);
       // Fog: a third explored shows the floor near the lift and hides the rest.
       const saved = layer.economy;
       layer.economy = { explored: false, explorationProgress: 30, explorationTarget: 100 };

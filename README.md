@@ -51,7 +51,7 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - 🤝 External camps, diplomacy pressure, contracts, and faction trade opportunities.
 - 🎭 Social drama + schism systems for long-horizon political and morale instability. Friendships,
   mentorships, rivalries, and grudges leave slow, bounded memories that shape mood and colony climate.
-- 🕳️ Underrealm exploration with depth progression, combat pressure, and endgame cadence: dark caves lit by the delvers' torches, glowing crystals and pulsing magma, a rock of its own colour every few floors (limestone, sandstone, granite, basalt), each floor carved the way its rock makes caves (karst passages, a sandstone maze, granite fissures, lava tubes), and each floor's map uncovered as the crews explore it.
+- 🕳️ Underrealm exploration with depth progression, combat pressure, and endgame cadence: dark caves lit by the delvers' torches, glowing crystals and pulsing magma, a rock of its own colour every few floors (limestone, sandstone, granite, basalt), each floor carved the way its rock makes caves (karst passages, a sandstone maze, granite fissures, lava tubes) with water where the rock holds it (an underground river under the surface one, deep pools, dripping walls, hot springs by the magma), and each floor's map uncovered as the crews explore it.
 - 🏅 Warrior League with hero progression, tournaments, injuries, and lineage memory.
 - 🧭 Explorers' Guild (`guild.enabled`, on since v3.2.0): a mission board of scouting trips, surveys and
   Underrealm missions; once the colony has grown (150 able adults), parties of idle adults leave the map, earn

@@ -7,13 +7,16 @@
 // walking distance from the lift as the floor's exploration progresses). Presentation only: it reads the state and
 // the presentation clock, never `Math.random`, and changes neither the state nor the simulation; caches are keyed by
 // the terrain object and the settings. The cells a gameplay glyph covers keep their glyph and colour and only take
-// the floor's background.
+// the floor's background. Water (E202): the river, deep pools, hot springs and the sinkhole in their own glyphs and
+// colours, rippling on the presentation clock (colour only) and catching the torches' light, with dripping water
+// along the walls (more in the granite), damp floor by the pools, steam over the hot springs and spray around the
+// sinkhole drawn on the cave floor.
 
 const DEFAULT_STRATA = [
-  { to_depth: 3, name: 'limestone', rock: [214, 200, 172], floor: [150, 140, 120], floor_background: [58, 57, 70] },
-  { to_depth: 6, name: 'sandstone', rock: [226, 170, 150], floor: [166, 124, 114], floor_background: [64, 52, 66] },
-  { to_depth: 8, name: 'granite', rock: [170, 186, 220], floor: [120, 132, 162], floor_background: [50, 57, 80] },
-  { to_depth: 99, name: 'basalt', rock: [172, 148, 192], floor: [132, 106, 136], floor_background: [56, 44, 66] },
+  { to_depth: 3, name: 'limestone', rock: [214, 200, 172], floor: [150, 140, 120], floor_background: [58, 57, 70], drip: 0.02 },
+  { to_depth: 6, name: 'sandstone', rock: [226, 170, 150], floor: [166, 124, 114], floor_background: [64, 52, 66], drip: 0.03 },
+  { to_depth: 8, name: 'granite', rock: [170, 186, 220], floor: [120, 132, 162], floor_background: [50, 57, 80], drip: 0.12 },
+  { to_depth: 99, name: 'basalt', rock: [172, 148, 192], floor: [132, 106, 136], floor_background: [56, 44, 66], drip: 0 },
 ];
 const DEFAULT_LIGHTS = {
   delver: { radius: 6, strength: 1, color: [255, 196, 120] },
@@ -27,7 +30,12 @@ const DEFAULT_FEATURES = {
   magma: { glyph: '≈', color: [255, 170, 90], background: [120, 40, 24] },
   chasm: { glyph: '∙', color: [96, 76, 130], background: [16, 13, 24] },
   shrine: { glyph: '+', color: [245, 210, 130], background: [110, 84, 40] },
+  stream: { glyph: '~', color: [120, 186, 230], background: [34, 74, 116] },
+  pool: { glyph: '~', color: [104, 160, 214], background: [20, 44, 84] },
+  spring: { glyph: '~', color: [178, 236, 220], background: [40, 104, 108] },
+  sinkhole: { glyph: '○', color: [226, 244, 255], background: [52, 104, 150] },
 };
+const WATER = new Set(['stream', 'pool', 'spring', 'sinkhole']);
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const num = (v, fallback) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : fallback);
@@ -66,6 +74,7 @@ function resolveUnderrealmView(config) {
         rock: rgb(entry && entry.rock, fallback.rock),
         floor: rgb(entry && entry.floor, fallback.floor),
         floorBackground: rgb(entry && entry.floor_background, fallback.floor_background),
+        drip: clamp01(num(entry && entry.drip, fallback.drip)),
       };
     })
     .sort((a, b) => a.toDepth - b.toDepth);
@@ -87,6 +96,7 @@ function resolveUnderrealmView(config) {
   const fog = raw.fog && typeof raw.fog === 'object' ? raw.fog : {};
   const animation = raw.animation && typeof raw.animation === 'object' ? raw.animation : {};
   const glyphs = raw.glyphs && typeof raw.glyphs === 'object' ? raw.glyphs : {};
+  const water = raw.water && typeof raw.water === 'object' ? raw.water : {};
   return {
     deepBackground: rgb(raw.deep_background, [24, 25, 37]),
     edgeTone: clamp01(num(raw.edge_tone, 0.42)),
@@ -104,6 +114,23 @@ function resolveUnderrealmView(config) {
     crystalTwinkle: clamp01(num(animation.crystal_twinkle, 0.3)),
     crystalSeconds: Math.max(0.2, num(animation.crystal_seconds, 3.5)),
     torchFlicker: clamp01(num(animation.torch_flicker, 0.08)),
+    water: {
+      ripple: clamp01(num(water.ripple, 0.12)),
+      rippleSeconds: Math.max(0.2, num(water.ripple_seconds, 2.8)),
+      marks: {
+        stream: clamp01(num(water.stream_marks, 0.55)),
+        pool: clamp01(num(water.pool_marks, 0.25)),
+        spring: clamp01(num(water.spring_marks, 0.5)),
+      },
+      reflect: clamp01(num(water.reflect, 0.45)),
+      dropGlyph: glyphOf(water.drop_glyph, '°'),
+      dripColor: rgb(water.drip_color, [150, 200, 236]),
+      steamColor: rgb(water.steam_color, [206, 206, 216]),
+      dampRadius: Math.max(0, num(water.damp_radius, 4)),
+      dampShare: clamp01(num(water.damp_share, 0.12)),
+      steamShare: clamp01(num(water.steam_share, 0.35)),
+      sprayShare: clamp01(num(water.spray_share, 0.45)),
+    },
     strata,
     lights,
     features,
@@ -200,6 +227,47 @@ function terrainShape(terrain) {
   const shape = { width, height, distance, openAround, rank, reachable: order.length, start: { x: sx, y: sy } };
   shapeCache.set(terrain, shape);
   return shape;
+}
+
+// The water's marks on a floor's cave cells, cached by terrain, settings and depth: 1 dripping water by a wall (the
+// rock layer's `drip` share), 2 damp floor near a deep pool, 3 steam over a hot spring, 4 spray around the sinkhole.
+const waterMarkCache = new WeakMap();
+function waterMarks(terrain, view, shape, depth) {
+  const key = `${view.key}|${depth}`;
+  const cached = waterMarkCache.get(terrain);
+  if (cached && cached.key === key) return cached.marks;
+  const { width, height } = shape;
+  const types = terrain.types || [];
+  const typeAt = (x, y) => (types[y] ? types[y][x] : undefined);
+  const marks = new Uint8Array(width * height);
+  const settings = view.water;
+  const drip = stratumAt(view, depth).drip;
+  const near = (x, y, type, rx, ry) => {
+    for (let dy = -ry; dy <= ry; dy += 1) {
+      for (let dx = -rx; dx <= rx; dx += 1) {
+        if ((dx / 2) * (dx / 2) / ((rx / 2) * (rx / 2) || 1) + (dy * dy) / (ry * ry || 1) > 1) continue;
+        if (typeAt(x + dx, y + dy) === type) return true;
+      }
+    }
+    return false;
+  };
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (typeAt(x, y) !== 'cave') continue;
+      let open = 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if ((dx || dy) && isOpenType(typeAt(x + dx, y + dy))) open += 1;
+      const h = cellHash(x, y, 53);
+      let mark = 0;
+      if (h < settings.sprayShare && near(x, y, 'sinkhole', 8, 2)) mark = 4;
+      else if (h < settings.steamShare && near(x, y, 'spring', 10, 3)) mark = 3;
+      else if (h < settings.dampShare && open <= 6 && settings.dampRadius > 0
+        && near(x, y, 'pool', Math.round(settings.dampRadius * 2), Math.round(settings.dampRadius))) mark = 2;
+      else if (open <= 5 && cellHash(x, y, 59) < drip) mark = 1;
+      marks[y * width + x] = mark;
+    }
+  }
+  waterMarkCache.set(terrain, { key, marks });
+  return marks;
 }
 
 // The share of a floor revealed by exploration, 0..1 (1 once explored or without an exploration record).
@@ -313,6 +381,27 @@ function floorBackground(view, stratum, level, glowColor) {
     mix(stratum.floorBackground, scale(glowColor, 0.35), view.glow), level * 0.6);
 }
 
+// The background of a water cell: the water's own colour over the floor, lit by the strongest light near it.
+function waterBackground(view, type, floorBg, level, glowColor) {
+  const share = { stream: 0.8, pool: 0.88, spring: 0.85, sinkhole: 1 }[type];
+  const bg = mix(floorBg, view.features[type].background, share);
+  return glowColor ? mix(bg, scale(glowColor, 0.55), level * 0.25) : bg;
+}
+
+// One water cell: its glyph on a share of the cells (fixed per cell), its colour rippling on the presentation clock
+// and catching the light's colour.
+function paintWater(view, type, x, y, floorBg, level, bright, glowColor, seconds) {
+  const settings = view.water;
+  const feature = view.features[type];
+  if (type === 'sinkhole') return paint(feature.glyph, feature.color, feature.background);
+  const ripple = seconds === null || settings.ripple <= 0 ? 0
+    : settings.ripple * Math.sin((seconds / settings.rippleSeconds) * Math.PI * 2 - x * 0.35 + cellHash(x, y, 17) * 2);
+  const glyph = cellHash(x, y, 19) < settings.marks[type] ? feature.glyph : ' ';
+  let fg = type === 'spring' ? scale(feature.color, 1 + ripple) : scale(feature.color, (0.75 + 0.25 * bright) * (1 + ripple));
+  if (glowColor) fg = mix(fg, glowColor, level * settings.reflect);
+  return paint(glyph, fg, waterBackground(view, type, floorBg, level, glowColor));
+}
+
 const codeCache = new Map();
 // One cell's ANSI text (truecolour foreground and background), cached.
 function paint(glyph, fg, bg) {
@@ -349,6 +438,7 @@ function applyUnderrealmView(grid, terrainLayer, context) {
   const stratum = stratumAt(view, depth);
   const seconds = Number.isFinite(Number(animationMs)) && animationMs !== null ? Number(animationMs) / 1000 : null;
   const lights = frameLights(terrain, view, shape, delvers, seconds);
+  const wet = waterMarks(terrain, view, shape, depth);
   const types = terrain.types || [];
   const deep = view.deepBackground;
   for (let y = 0; y < shape.height; y += 1) {
@@ -379,7 +469,22 @@ function applyUnderrealmView(grid, terrainLayer, context) {
         row[gx] = covered ? underlay(row[gx], bg) : paint(' ', null, bg);
         continue;
       }
+      if (WATER.has(type)) {
+        row[gx] = covered ? underlay(row[gx], waterBackground(view, type, floorBg, level, lights.color[i]))
+          : paintWater(view, type, x, y, floorBg, level, bright, lights.color[i], seconds);
+        continue;
+      }
       if (covered) { row[gx] = underlay(row[gx], floorBg); continue; }
+      if (type === 'cave' && wet[i]) {
+        const settings = view.water;
+        const mark = wet[i];
+        const tone = mark === 3 ? settings.steamColor : settings.dripColor;
+        const fg = scale(tone, 0.6 + 0.35 * bright);
+        const bg = mark === 2 ? mix(floorBg, view.features.pool.background, 0.25)
+          : mark === 4 ? mix(floorBg, view.features.stream.background, 0.35) : floorBg;
+        row[gx] = paint(settings.dropGlyph, fg, bg);
+        continue;
+      }
       if (type === 'cave') {
         const h = cellHash(x, y, depth);
         const glyph = h < view.floorMarks ? view.floorGlyph : h < view.floorMarks * 1.25 ? view.rubbleGlyph : ' ';
@@ -414,11 +519,13 @@ function underrealmViewGlyph(view, type) {
   if (type === 'cave') return view.floorGlyph;
   if (type === 'pillar') return view.pillarGlyph;
   if (type === 'wall') return '█';
+  if (type === 'drip') return view.water.dropGlyph;
   return view.features[type] ? view.features[type].glyph : null;
 }
 
 module.exports = {
   resolveUnderrealmView,
+  waterBackground,
   applyUnderrealmView,
   isRevealedOpenCell,
   underrealmViewGlyph,
