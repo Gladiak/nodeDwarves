@@ -356,6 +356,7 @@ function collectColonyFacts(state, config, context = {}) {
     production: getProductionSummary(safeState),
     provisions: Number((safeState.stockpile || {}).provisions || 0),
     climate: safeState.climate && safeState.climate.current ? safeState.climate : null,
+    wildHerds: describeWildHerds(safeState, config),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
     beds,
@@ -959,6 +960,30 @@ function buildStatusPage(facts, assessment) {
   ];
 }
 
+// Wild herds on their ranges (E195): every route's herd (on its ranges and on the move) against what its ranges
+// carry and its full capacity; null when the herds live off the map.
+function describeWildHerds(state, config) {
+  const ranges = config && config.hunting && config.hunting.ranges;
+  const routes = state && state.hunting && Array.isArray(state.hunting.routes) ? state.hunting.routes : [];
+  if (!ranges || ranges.enabled !== true || !routes.some((route) => route.carrying !== undefined)) return null;
+  const moving = ((state.wildlife && state.wildlife.herds) || []).reduce((a, herd) => a + (herd && herd.routeId ? Number(herd.remaining || 0) : 0), 0);
+  return {
+    heads: routes.reduce((a, route) => a + Number(route.stock || 0) + Number(route.away || 0), moving),
+    carrying: routes.reduce((a, route) => a + Number(route.carrying || 0), 0),
+    capacity: routes.reduce((a, route) => a + Number(route.capacity || 0), 0),
+    routes: routes.length,
+  };
+}
+
+// The Economy page's wild-herd row: the herds against what their ranges carry.
+function assessWildHerds(herds, tr) {
+  const share = herds.carrying > 0 ? herds.heads / herds.carrying : 0;
+  const value = tr('report.economy.wild_herds', { heads: Math.round(herds.heads), share: pct(share) });
+  if (herds.heads < 0.1 * herds.capacity) return { label: tr('report.rows.wild_herds'), status: STATUS_BAD, value, note: tr('report.economy.wild_herds_gone') };
+  if (share < 0.4) return { label: tr('report.rows.wild_herds'), status: STATUS_WATCH, value, note: tr('report.economy.wild_herds_thin') };
+  return { label: tr('report.rows.wild_herds'), status: STATUS_GOOD, value, note: tr('report.economy.wild_herds_good') };
+}
+
 // Build the Economy page blocks.
 function buildEconomyPage(facts, config) {
   const tr = translator(config);
@@ -999,6 +1024,7 @@ function buildEconomyPage(facts, config) {
       note: tr('report.economy.climate_note', { now: word(climate.current.index), next: word(climate.omen) }),
     });
   }
+  if (facts.wildHerds) productionRows.push(assessWildHerds(facts.wildHerds, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });
   }

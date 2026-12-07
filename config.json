@@ -7,7 +7,9 @@
       "agriculture.clearing.enabled": false,
       "agriculture.districts.enabled": false,
       "agriculture.levels.enabled": false,
-      "villages.shape.enabled": false
+      "villages.shape.enabled": false,
+      "hunting.ranges.enabled": false,
+      "hunting.risk.deathChance": 0.05
     },
     "controller": "policy",
     "atlas": {
@@ -5151,7 +5153,7 @@
     "yieldMax": 3,
     "intensity": 0.15,
     "risk": {
-      "deathChance": 0.05,
+      "deathChance": 0.01,
       "experienceRelief": 0.7
     },
     "plan": {
@@ -5163,7 +5165,7 @@
       "lodgesPerRoute": 1
     },
     "ranges": {
-      "enabled": false,
+      "enabled": true,
       "residentShare": 0.3,
       "growthRate": 0.25,
       "harshWinterLoss": 0.25,

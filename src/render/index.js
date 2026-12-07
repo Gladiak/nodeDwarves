@@ -688,6 +688,8 @@ function renderFrame(state, config, runtime, options = {}) {
   const structurePositions = new Set();
   const dwarfPositions = new Set();
   let storyActorPositions = new Map();
+  // The surface's night and weather passes, run once the story focus overlay is drawn (surface only).
+  let surfaceLight = null;
   const activeUnderrealmDepth = getActiveUnderrealmDepth(state);
   const underrealmViewActive = activeUnderrealmDepth > 0;
   // Game v2 living map (V14): what the economy does, overlays only on request.
@@ -810,25 +812,28 @@ function renderFrame(state, config, runtime, options = {}) {
       const text = row && row[index % runtime.gridWidth];
       return text !== undefined && String(text).replace(/\x1b\[[0-9;]*m/g, '') === cell.symbol;
     }).map(([index]) => index) : null;
-    if (night) {
-      const weather = resolveWeatherEffects(config, state, options.animationMs, options.timeControls);
-      applyDayNight(grid, terrainLayer, night, {
-        state,
-        width: runtime.gridWidth,
-        height: runtime.gridHeight,
-        structures: structurePositions,
-        keep: nightKeep,
-        particle: weather ? weatherParticleCell(weather) : null,
-      });
-    }
-    if (atmosphere) {
-      applyWeatherClouds(grid, atmosphere, {
-        width: runtime.gridWidth,
-        height: runtime.gridHeight,
-        darkness: night ? night.darkness : 0,
-        water: rainWater,
-      });
-    }
+    // Night and clouds come after the story focus overlay below, so a focused dwarf darkens like every figure.
+    surfaceLight = () => {
+      if (night) {
+        const weather = resolveWeatherEffects(config, state, options.animationMs, options.timeControls);
+        applyDayNight(grid, terrainLayer, night, {
+          state,
+          width: runtime.gridWidth,
+          height: runtime.gridHeight,
+          structures: structurePositions,
+          keep: nightKeep,
+          particle: weather ? weatherParticleCell(weather) : null,
+        });
+      }
+      if (atmosphere) {
+        applyWeatherClouds(grid, atmosphere, {
+          width: runtime.gridWidth,
+          height: runtime.gridHeight,
+          darkness: night ? night.darkness : 0,
+          water: rainWater,
+        });
+      }
+    };
   } else {
     storyActorPositions = renderUnderrealmOccupants(
       grid,
@@ -856,6 +861,7 @@ function renderFrame(state, config, runtime, options = {}) {
   if (storyFocusOverlay) {
     applyStoryFocusOverlay(grid, storyFocusOverlay, colors);
   }
+  if (surfaceLight) surfaceLight();
 
   // The lens (options.lens from the app, never game state): thematic tint and cursor under every panel.
   const lens = options.lens && options.lens.open ? options.lens : null;

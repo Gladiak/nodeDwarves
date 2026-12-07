@@ -159,6 +159,7 @@
     "aftermath": "aftermath"
   },
   "rows": {
+    "wild_herds": "Wild herds",
     "food": "Food",
     "water": "Water",
     "beer": "Beer",
@@ -419,6 +420,10 @@
     }
   },
   "economy": {
+    "wild_herds": "{heads} head ({share} of what their ranges carry)",
+    "wild_herds_good": "The wild herds hold their numbers; the hunters take what grows back.",
+    "wild_herds_thin": "The wild herds are thinning: hunt less, or keep the dwarves off their ranges.",
+    "wild_herds_gone": "The wild herds are nearly gone from the valley.",
     "beer_note": "Brewed only when food and water are safe.",
     "provisions": "{amount} ({months} months)",
     "provisions_good": "Smoked and dried food set aside for winter and bad years.",

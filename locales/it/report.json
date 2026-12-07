@@ -159,6 +159,7 @@
     "aftermath": "dopo l'assedio"
   },
   "rows": {
+    "wild_herds": "Mandrie selvatiche",
     "food": "Cibo",
     "water": "Acqua",
     "beer": "Birra",
@@ -419,6 +420,10 @@
     }
   },
   "economy": {
+    "wild_herds": "{heads} capi ({share} di quanto reggono i loro pascoli)",
+    "wild_herds_good": "Le mandrie selvatiche tengono il loro numero; i cacciatori prendono quanto ricresce.",
+    "wild_herds_thin": "Le mandrie selvatiche si assottigliano: cacciate meno, o tenete i nani lontani dai loro pascoli.",
+    "wild_herds_gone": "Le mandrie selvatiche sono quasi scomparse dalla valle.",
     "beer_note": "Prodotta solo quando cibo e acqua sono al sicuro.",
     "provisions": "{amount} ({months} mesi)",
     "provisions_good": "Cibo affumicato ed essiccato messo da parte per l'inverno e gli anni magri.",

@@ -508,6 +508,13 @@ if (Object.keys(ruinGlyphs).length) {
   state.structures.push({ id: 'test_field', type: 'field', x: 10, y: 34, symbol: world.symbols.field, crop: { stage: 'growing' } });
   state.wildlife = { ...(state.wildlife || {}), herds: [{ id: 'test_herd', x: 13, y: 34, remaining: 5, offsets: [{ dx: 0, dy: 0 }] }] };
   state.merchant = { ...(state.merchant || {}), phase: 'arriving', x: 16, y: 34 };
+  // A dwarf the Story Director follows: its focus colour darkens with the night like every figure.
+  {
+    const focused = state.dwarves[0];
+    Object.assign(focused, { x: 19, y: 34, job: null, homeId: null });
+    figures.set('19,34', 'story-focused dwarf');
+    state.story = { ...(state.story || {}), currentFocus: { eventId: 'test_focus', importance: 'major', actorIds: [String(focused.id)] } };
+  }
   state.season = { name: 'summer', index: 1, tickInSeason: 0, duration: world.seasons.durationTicks };
   const length = settings.cycleTicks;
   const dayTick = [...Array(length).keys()].find((t) => darknessAt(settings, t) === 0);
@@ -620,7 +627,7 @@ if (Object.keys(ruinGlyphs).length) {
   check(lit > 0, 'no lantern light around the village at night');
   check(dark > 0, 'no dark land far from the village at night');
   check(roadCells > 0, 'no road drawn at night');
-  check(dimmed === figures.size, `only ${dimmed} of the ${figures.size} field, herd and merchant cells drawn at night`);
+  check(dimmed === figures.size, `only ${dimmed} of the ${figures.size} field, herd, merchant and story-focused dwarf cells drawn at night`);
   // A foreground ending in 40-47 (38;2;80;138;43, the thinned forest) is not the background 43: it darkens.
   check(!hasBackgroundColor('\x1b[38;2;80;138;43m♣\x1b[0m') && hasBackgroundColor('\x1b[43m♣') && hasBackgroundColor('\x1b[38;2;1;2;3m\x1b[48;2;4;5;6m♣'),
     'a foreground colour was read as a background');

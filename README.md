@@ -23,8 +23,10 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   diplomacy, social strife, early Underrealm exploration, warrior injuries and overlapping crises.
 - 💾 Per-colony autosaves, manual saves and backup recovery preserve the colony, its history and its random stream.
 - 🌾 A self-sufficient land economy: fields on fertile plains by rivers and lakes (with fertility, fallow and
-  irrigation canals you can watch being dug), farms with herds that climb to hill pastures in summer, hunting
-  lodges on the herd routes, granaries that turn the harvest into provisions. Merchants sell food rarely and dearly. 💰
+  irrigation canals you can watch being dug), farms with herds that climb to hill pastures in summer, wild herds
+  that live on summer and winter ranges all year, grow back slowly, suffer in harsh winters and retreat as the colony
+  spreads, hunters waiting in ambush on the herd routes and ranges (hunt too hard and a route empties), granaries that
+  turn the harvest into provisions. Merchants sell food rarely and dearly. 💰
 - 🏡 Villages with a shape of their own, stretched along their valley instead of the same diamond every time, and
   fields in tidy blocks away from the houses: a village improves its fields (up to level 3, more grain each level)
   before it ploughs new land, and when the forest closes in the dwarves fell it to make room for the plough. 🪓
