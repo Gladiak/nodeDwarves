@@ -167,6 +167,12 @@
           "color": "menu_tier_gentle"
         },
         {
+          "label": "Gentle",
+          "group": "Gentle",
+          "pips": 1,
+          "color": "menu_tier_gentle"
+        },
+        {
           "label": "Standard",
           "group": "Standard",
           "pips": 2,
@@ -352,6 +358,116 @@
     ],
     "scenarios": [
       {
+        "id": "green_valley",
+        "name": "Green Valley",
+        "difficulty": "Standard",
+        "focus": "Rich land, mild years",
+        "description": "Fertile lakeland, gentle seasons and dwarves who need a little less: a colony grows here with ease.",
+        "seed": null,
+        "overrides": {
+          "display.terrain.relief.archetypeWeights": {
+            "great_range": 0,
+            "twin_ranges_pass": 0,
+            "lone_massif": 0,
+            "highland_rim": 0,
+            "broken_hills": 0,
+            "basin": 0,
+            "canyon_plateau": 0,
+            "lakeland": 1
+          },
+          "variety.ranges.foodYield": [
+            1.25,
+            1.35
+          ],
+          "variety.ranges.waterYield": [
+            1.15,
+            1.25
+          ],
+          "variety.ranges.winterYield": [
+            1.3,
+            1.5
+          ],
+          "climate.droughtChance": 0,
+          "climate.harshWinterChance": 0,
+          "climate.noise": 0.06,
+          "needs.decayPerTick.hunger": 0.001575,
+          "needs.decayPerTick.thirst": 0.00252,
+          "resources.stockpile.food": 88,
+          "resources.stockpile.water": 112,
+          "resources.stockpile.wood": 16,
+          "resources.stockpile.stone": 12
+        }
+      },
+      {
+        "id": "sheltered_basin",
+        "name": "Sheltered Basin",
+        "difficulty": "Gentle",
+        "focus": "Quiet valley",
+        "description": "A basin ringed by mountains: no raiders find the way in and the deep stays calm.",
+        "seed": null,
+        "overrides": {
+          "display.terrain.relief.archetypeWeights": {
+            "great_range": 0,
+            "twin_ranges_pass": 0,
+            "lone_massif": 0,
+            "highland_rim": 0,
+            "broken_hills": 0,
+            "basin": 1,
+            "canyon_plateau": 0,
+            "lakeland": 0
+          },
+          "raids.enabled": false,
+          "underrealm.hostiles.casualty_rate": 0.025,
+          "needs.decayPerTick.hunger": 0.001662,
+          "needs.decayPerTick.thirst": 0.00266
+        }
+      },
+      {
+        "id": "lake_country",
+        "name": "Lake Country",
+        "difficulty": "Standard",
+        "focus": "Lakes and marshes",
+        "description": "A land of lakes and reed marshes: water everywhere, farmland between the shores.",
+        "seed": null,
+        "overrides": {
+          "display.terrain.relief.archetypeWeights": {
+            "great_range": 0,
+            "twin_ranges_pass": 0,
+            "lone_massif": 0,
+            "highland_rim": 0,
+            "broken_hills": 0,
+            "basin": 0,
+            "canyon_plateau": 0,
+            "lakeland": 1
+          }
+        }
+      },
+      {
+        "id": "divided_halls",
+        "name": "Divided Halls",
+        "difficulty": "Gentle",
+        "focus": "Social bonds",
+        "description": "More frequent rivalries and grudges test the cohesion of a larger founding colony.",
+        "seed": null,
+        "test_template": {
+          "scenario": "social_tension_pressure",
+          "paths": [
+            "dwarves.count",
+            "population.socialDrama.tickInterval",
+            "population.socialDrama.pairSamplesPerUpdate",
+            "population.socialDrama.incidents.intervalTicks",
+            "population.socialDrama.incidents.baseChancePerRoll",
+            "population.socialDrama.incidents.weights.rivalry_clash",
+            "population.socialDrama.incidents.weights.grudge_escalation",
+            "population.socialDrama.incidents.weights.reconciliation",
+            "schism.start_pressure",
+            "schism.start_legitimacy",
+            "schism.pressure.drift_per_tick"
+          ]
+        },
+        "overrides": {}
+      },
+      {
         "id": "free",
         "name": "Free colony",
         "difficulty": "Standard",
@@ -361,83 +477,12 @@
         "overrides": {}
       },
       {
-        "id": "green_valley",
-        "name": "Green Valley",
-        "difficulty": "Gentle start",
-        "focus": "Founding supplies",
-        "description": "Seed 101. Extra food, water, wood and stone for the founding caravan.",
-        "seed": 101,
-        "overrides": {
-          "resources.stockpile.food": 88,
-          "resources.stockpile.water": 112,
-          "resources.stockpile.wood": 16,
-          "resources.stockpile.stone": 12
-        }
-      },
-      {
-        "id": "lean_provisions",
-        "name": "Lean Provisions",
-        "difficulty": "Challenging start",
-        "focus": "Scarce reserves",
-        "description": "Seed 303. Reduced starting reserves put early gathering to the test.",
-        "seed": 303,
-        "overrides": {
-          "resources.stockpile.food": 33,
-          "resources.stockpile.water": 42,
-          "resources.stockpile.wood": 6,
-          "resources.stockpile.stone": 4
-        }
-      },
-      {
-        "id": "dry_stone",
-        "name": "Dry Stone",
-        "difficulty": "Challenging",
-        "focus": "Water and drought",
-        "description": "Thirst rises faster, drought is more common, and water gathering yields less.",
-        "seed": 202,
-        "test_template": {
-          "scenario": "compound_crisis",
-          "paths": [
-            "needs.decayPerTick.thirst",
-            "weather.states.clear.weight",
-            "weather.states.drought.weight"
-          ]
-        },
-        "overrides": {
-          "resources.stockpile.water": 42,
-          "resources.terrainCooldownTicks.water": 75,
-          "jobs.gatherYield.water": 2.5
-        }
-      },
-      {
-        "id": "hungry_hills",
-        "name": "Hungry Hills",
-        "difficulty": "Challenging",
-        "focus": "Food and winter",
-        "description": "Hungrier dwarves, colder weather and leaner harvests make a steady food supply essential.",
-        "seed": 404,
-        "test_template": {
-          "scenario": "compound_crisis",
-          "paths": [
-            "needs.decayPerTick.hunger",
-            "weather.states.clear.weight",
-            "weather.states.cold.weight"
-          ]
-        },
-        "overrides": {
-          "resources.stockpile.food": 33,
-          "resources.terrainCooldownTicks.food": 55,
-          "resources.terrainAllowed.food": ["food"],
-          "jobs.gatherYield.food": 2.3
-        }
-      },
-      {
         "id": "crowded_hearth",
         "name": "Crowded Hearth",
-        "difficulty": "Challenging",
+        "difficulty": "Standard",
         "focus": "Housing and growth",
         "description": "Twenty settlers arrive together. Costlier, slower houses test the building economy.",
-        "seed": 505,
+        "seed": null,
         "test_template": {
           "scenario": "housing_pressure",
           "paths": [
@@ -455,35 +500,52 @@
         }
       },
       {
-        "id": "raider_frontier",
-        "name": "Raider Frontier",
-        "difficulty": "Hard",
-        "focus": "Defense and recovery",
-        "description": "Earlier, more frequent raids threaten reserves. Recover between attacks and protect the hold.",
-        "seed": 606,
-        "test_template": {
-          "scenario": "compound_crisis",
-          "paths": ["raids.resourceLoss.min", "raids.resourceLoss.max"]
-        },
+        "id": "great_range",
+        "name": "The Great Range",
+        "difficulty": "Standard",
+        "focus": "Under the peaks",
+        "description": "One long mountain range splits the land; the hold rises in its shadow.",
+        "seed": null,
         "overrides": {
-          "dwarves.count": 16,
-          "resources.stockpile.food": 60,
-          "resources.stockpile.water": 70,
-          "resources.stockpile.wood": 12,
-          "resources.stockpile.stone": 10,
-          "raids.minTick": 360,
-          "raids.chance.min": 0.22,
-          "raids.chance.max": 0.36,
-          "raids.seasonNames": ["spring", "summer", "autumn"]
+          "display.terrain.relief.archetypeWeights": {
+            "great_range": 1,
+            "twin_ranges_pass": 0,
+            "lone_massif": 0,
+            "highland_rim": 0,
+            "broken_hills": 0,
+            "basin": 0,
+            "canyon_plateau": 0,
+            "lakeland": 0
+          }
+        }
+      },
+      {
+        "id": "canyon_plateau",
+        "name": "Canyon Plateau",
+        "difficulty": "Standard",
+        "focus": "Cliffs and mesas",
+        "description": "High tablelands cut by canyons and scarps, with farmland on the rims.",
+        "seed": null,
+        "overrides": {
+          "display.terrain.relief.archetypeWeights": {
+            "great_range": 0,
+            "twin_ranges_pass": 0,
+            "lone_massif": 0,
+            "highland_rim": 0,
+            "broken_hills": 0,
+            "basin": 0,
+            "canyon_plateau": 1,
+            "lakeland": 0
+          }
         }
       },
       {
         "id": "border_council",
         "name": "Border Council",
-        "difficulty": "Hard",
+        "difficulty": "Standard",
         "focus": "Diplomacy and politics",
         "description": "More camps, tighter opportunities and a restless council put diplomacy under pressure.",
-        "seed": 707,
+        "seed": null,
         "test_template": {
           "scenario": "governance_pressure",
           "paths": [
@@ -503,39 +565,162 @@
             "schism.pressure.drift_per_tick"
           ]
         },
+        "overrides": {}
+      },
+      {
+        "id": "arena_of_stone",
+        "name": "Arena of Stone",
+        "difficulty": "Gentle",
+        "focus": "Champions and injuries",
+        "description": "Larger tournaments, harder injuries and faster training test fighter rotation and recovery.",
+        "seed": null,
+        "test_template": {
+          "scenario": "warrior_realism_pressure",
+          "paths": [
+            "dwarves.count",
+            "warriors.tournaments.max_participants",
+            "warriors.tournaments.consequences.injury_base_chance",
+            "warriors.tournaments.consequences.injury_score_gap_scale",
+            "warriors.training.tick_interval",
+            "warriors.training.base_participants",
+            "warriors.training.max_participants",
+            "warriors.training.rotation_window_ticks",
+            "ruins.expedition.cooldownTicks",
+            "ruins.expedition.failureCooldownTicks"
+          ]
+        },
+        "overrides": {}
+      },
+      {
+        "id": "perilous_hunt",
+        "name": "Perilous Hunt",
+        "difficulty": "Standard",
+        "focus": "Beasts and hunters",
+        "description": "Dangerous game and roaming beasts: hunters and raiders alike pay in blood.",
+        "seed": null,
         "overrides": {
-          "resources.stockpile.food": 56,
-          "resources.stockpile.water": 70
+          "hunting.risk.deathChance": 0.12,
+          "raids.beasts.min": 2,
+          "raids.beasts.max": 6,
+          "raids.beasts.perPop": 10
         }
       },
       {
-        "id": "divided_halls",
-        "name": "Divided Halls",
-        "difficulty": "Hard",
-        "focus": "Social bonds",
-        "description": "More frequent rivalries and grudges test the cohesion of a larger founding colony.",
-        "seed": 808,
-        "test_template": {
-          "scenario": "social_tension_pressure",
-          "paths": [
-            "dwarves.count",
-            "population.socialDrama.tickInterval",
-            "population.socialDrama.pairSamplesPerUpdate",
-            "population.socialDrama.incidents.intervalTicks",
-            "population.socialDrama.incidents.baseChancePerRoll",
-            "population.socialDrama.incidents.weights.rivalry_clash",
-            "population.socialDrama.incidents.weights.grudge_escalation",
-            "population.socialDrama.incidents.weights.reconciliation",
-            "schism.start_pressure",
-            "schism.start_legitimacy",
-            "schism.pressure.drift_per_tick"
-          ]
-        },
+        "id": "lean_provisions",
+        "name": "Lean Provisions",
+        "difficulty": "Challenging",
+        "focus": "Small band, thin stores",
+        "description": "Eight settlers with thin reserves and hungrier mouths: every early season counts.",
+        "seed": null,
         "overrides": {
-          "resources.stockpile.food": 88,
-          "resources.stockpile.water": 112,
-          "resources.stockpile.wood": 16,
-          "resources.stockpile.stone": 12
+          "dwarves.count": 8,
+          "resources.stockpile.food": 33,
+          "resources.stockpile.water": 42,
+          "resources.stockpile.wood": 6,
+          "resources.stockpile.stone": 4,
+          "needs.decayPerTick.hunger": 0.00189,
+          "needs.decayPerTick.thirst": 0.003024
+        }
+      },
+      {
+        "id": "dry_stone",
+        "name": "Dry Stone",
+        "difficulty": "Challenging",
+        "focus": "Water and drought",
+        "description": "A dry land of steppe and few springs; droughts come often and thirst rises faster.",
+        "seed": null,
+        "overrides": {
+          "display.terrain.relief.climate.base": 0.25,
+          "climate.droughtChance": 0.16,
+          "climate.droughtDrop": 0.4,
+          "needs.decayPerTick.thirst": 0.003136,
+          "resources.stockpile.water": 42
+        }
+      },
+      {
+        "id": "hungry_hills",
+        "name": "Hungry Hills",
+        "difficulty": "Challenging",
+        "focus": "Food and winter",
+        "description": "Thin soil, lean harvests and hard winters: a steady food supply is everything.",
+        "seed": null,
+        "overrides": {
+          "variety.ranges.foodYield": [
+            0.55,
+            0.7
+          ],
+          "variety.ranges.winterYield": [
+            0.4,
+            0.6
+          ],
+          "climate.harshWinterChance": 0.25,
+          "needs.decayPerTick.hunger": 0.002065,
+          "resources.stockpile.food": 33
+        }
+      },
+      {
+        "id": "fever_marsh",
+        "name": "Fever Marsh",
+        "difficulty": "Challenging",
+        "focus": "Disease",
+        "description": "Stagnant marshes breed fevers that spread fast through crowded homes.",
+        "seed": null,
+        "overrides": {
+          "display.terrain.relief.archetypeWeights": {
+            "great_range": 0,
+            "twin_ranges_pass": 0,
+            "lone_massif": 0,
+            "highland_rim": 0,
+            "broken_hills": 0,
+            "basin": 0,
+            "canyon_plateau": 0,
+            "lakeland": 1
+          },
+          "display.terrain.relief.lakelandMarshShare": 0.14,
+          "health.outbreak.baseChance": 0.18,
+          "health.outbreak.mortalityPerInterval": 0.02,
+          "health.outbreak.colonySpread": 0.05
+        }
+      },
+      {
+        "id": "restless_deep",
+        "name": "Restless Deep",
+        "difficulty": "Challenging",
+        "focus": "Deep raids",
+        "description": "The Underrealm stirs: deep raids come more often and strike harder.",
+        "seed": null,
+        "overrides": {
+          "underrealm.hostiles.base_spawn_chance": 0.024,
+          "underrealm.hostiles.casualty_rate": 0.09
+        }
+      },
+      {
+        "id": "raider_frontier",
+        "name": "Raider Frontier",
+        "difficulty": "Hard",
+        "focus": "Defense and recovery",
+        "description": "Earlier, more frequent and deadlier raids in three seasons a year. Recover between attacks and protect the hold.",
+        "seed": null,
+        "overrides": {
+          "raids.minTick": 260,
+          "raids.chance": {
+            "min": 0.35,
+            "max": 0.5
+          },
+          "raids.deathRate": {
+            "min": 0.4,
+            "max": 0.7
+          },
+          "raids.seasonNames": [
+            "spring",
+            "summer",
+            "autumn"
+          ],
+          "raids.minSeasonsBetween": 0,
+          "variety.ranges.raidChance": [
+            1.5,
+            1.75
+          ]
         }
       },
       {
@@ -543,8 +728,8 @@
         "name": "Below the Gate",
         "difficulty": "Hard",
         "focus": "Underrealm frontier",
-        "description": "Discover the Deep Gate early and balance the surface economy with a faster mining frontier.",
-        "seed": 909,
+        "description": "Discover the Deep Gate early and hold a faster mining frontier against a restless deep.",
+        "seed": null,
         "test_template": {
           "scenario": "underrealm_push",
           "paths": [
@@ -569,6 +754,8 @@
           ]
         },
         "overrides": {
+          "underrealm.hostiles.base_spawn_chance": 0.024,
+          "underrealm.hostiles.casualty_rate": 0.09,
           "resources.stockpile.food": 80,
           "resources.stockpile.water": 100,
           "resources.stockpile.wood": 14,
@@ -576,32 +763,60 @@
         }
       },
       {
-        "id": "arena_of_stone",
-        "name": "Arena of Stone",
+        "id": "iron_winter",
+        "name": "Iron Winter",
         "difficulty": "Hard",
-        "focus": "Champions and injuries",
-        "description": "Larger tournaments, harder injuries and faster training test fighter rotation and recovery.",
-        "seed": 1010,
-        "test_template": {
-          "scenario": "warrior_realism_pressure",
-          "paths": [
-            "dwarves.count",
-            "warriors.tournaments.max_participants",
-            "warriors.tournaments.consequences.injury_base_chance",
-            "warriors.tournaments.consequences.injury_score_gap_scale",
-            "warriors.training.tick_interval",
-            "warriors.training.base_participants",
-            "warriors.training.max_participants",
-            "warriors.training.rotation_window_ticks",
-            "ruins.expedition.cooldownTicks",
-            "ruins.expedition.failureCooldownTicks"
-          ]
-        },
+        "focus": "Long cold",
+        "description": "Winters bite hard and often: frozen harvests, hungry herds and cold homes.",
+        "seed": null,
         "overrides": {
-          "resources.stockpile.food": 88,
-          "resources.stockpile.water": 112,
-          "resources.stockpile.wood": 16,
-          "resources.stockpile.stone": 12
+          "climate.harshWinterChance": 0.5,
+          "climate.harshWinterNeed": 1.4,
+          "climate.min": 0.3,
+          "variety.ranges.winterYield": [
+            0.3,
+            0.45
+          ],
+          "weather.states.cold.weight": 1.5,
+          "needs.decayPerTick.hunger": 0.0021,
+          "needs.decayPerTick.thirst": 0.00336
+        }
+      },
+      {
+        "id": "barren_steppe",
+        "name": "Barren Steppe",
+        "difficulty": "Hard",
+        "focus": "Dry and poor land",
+        "description": "Wind-swept steppe with poor soil and little water: the land gives grudgingly.",
+        "seed": null,
+        "overrides": {
+          "display.terrain.relief.climate.base": 0.2,
+          "variety.ranges.foodYield": [
+            0.5,
+            0.6
+          ],
+          "variety.ranges.waterYield": [
+            0.6,
+            0.65
+          ],
+          "variety.ranges.winterYield": [
+            0.4,
+            0.5
+          ],
+          "climate.droughtChance": 0.2,
+          "needs.decayPerTick.thirst": 0.00322
+        }
+      },
+      {
+        "id": "lean_years",
+        "name": "Lean Years",
+        "difficulty": "Hard",
+        "focus": "Hunger and thirst",
+        "description": "Dwarves here eat and drink far more than anywhere else; the land must feed them all.",
+        "seed": null,
+        "overrides": {
+          "needs.decayPerTick.hunger": 0.002275,
+          "needs.decayPerTick.thirst": 0.00364
         }
       },
       {
@@ -609,12 +824,11 @@
         "name": "The Long Emergency",
         "difficulty": "Expert",
         "focus": "Overlapping crises",
-        "description": "Rising needs, harsh weather, slower housing and heavier raid losses strain several systems at once.",
-        "seed": 1111,
+        "description": "Rising needs, harsh weather, slower housing, fevers and deadlier raids strain several systems at once.",
+        "seed": null,
         "test_template": {
           "scenario": "compound_crisis",
           "paths": [
-            "needs.decayPerTick",
             "structures.house.buildTicks",
             "structures.house.buildCost",
             "population.housing.buildTargetRatio",
@@ -630,7 +844,129 @@
           "resources.stockpile.food": 40,
           "resources.stockpile.water": 48,
           "resources.stockpile.wood": 11,
-          "resources.stockpile.stone": 11
+          "resources.stockpile.stone": 11,
+          "needs.decayPerTick.hunger": 0.002188,
+          "needs.decayPerTick.thirst": 0.0035,
+          "climate.droughtChance": 0.3,
+          "climate.harshWinterChance": 0.3,
+          "climate.droughtDrop": 0.45,
+          "climate.noise": 0.2,
+          "climate.min": 0.3,
+          "climate.harshWinterNeed": 1.3,
+          "raids.minTick": 260,
+          "raids.chance": {
+            "min": 0.35,
+            "max": 0.5
+          },
+          "raids.deathRate": {
+            "min": 0.4,
+            "max": 0.7
+          },
+          "raids.seasonNames": [
+            "spring",
+            "summer",
+            "autumn"
+          ],
+          "raids.minSeasonsBetween": 0,
+          "variety.ranges.raidChance": [
+            1.5,
+            1.75
+          ],
+          "health.outbreak.baseChance": 0.12
+        }
+      },
+      {
+        "id": "last_hold",
+        "name": "The Last Hold",
+        "difficulty": "Expert",
+        "focus": "Survival",
+        "description": "Six survivors, thin stores, hungry mouths, cruel years, raiders and a restless deep: keep the last hold alive.",
+        "seed": null,
+        "overrides": {
+          "dwarves.count": 6,
+          "resources.stockpile.food": 33,
+          "resources.stockpile.water": 42,
+          "resources.stockpile.wood": 6,
+          "resources.stockpile.stone": 4,
+          "needs.decayPerTick.hunger": 0.002275,
+          "needs.decayPerTick.thirst": 0.00364,
+          "climate.droughtChance": 0.3,
+          "climate.harshWinterChance": 0.3,
+          "climate.droughtDrop": 0.45,
+          "climate.noise": 0.2,
+          "climate.min": 0.3,
+          "climate.harshWinterNeed": 1.3,
+          "raids.minTick": 260,
+          "raids.chance": {
+            "min": 0.35,
+            "max": 0.5
+          },
+          "raids.deathRate": {
+            "min": 0.4,
+            "max": 0.7
+          },
+          "raids.seasonNames": [
+            "spring",
+            "summer",
+            "autumn"
+          ],
+          "raids.minSeasonsBetween": 0,
+          "variety.ranges.raidChance": [
+            1.5,
+            1.75
+          ],
+          "underrealm.hostiles.base_spawn_chance": 0.024,
+          "underrealm.hostiles.casualty_rate": 0.09
+        }
+      },
+      {
+        "id": "ashen_waste",
+        "name": "Ashen Waste",
+        "difficulty": "Expert",
+        "focus": "Barren extremes",
+        "description": "A parched, poor land under a cruel sky: drought, hard winters, endless thirst and raiders on the wind.",
+        "seed": null,
+        "overrides": {
+          "display.terrain.relief.climate.base": 0.18,
+          "variety.ranges.foodYield": [
+            0.5,
+            0.6
+          ],
+          "variety.ranges.waterYield": [
+            0.6,
+            0.65
+          ],
+          "variety.ranges.winterYield": [
+            0.4,
+            0.5
+          ],
+          "climate.droughtChance": 0.3,
+          "climate.harshWinterChance": 0.3,
+          "climate.droughtDrop": 0.45,
+          "climate.noise": 0.2,
+          "climate.min": 0.3,
+          "climate.harshWinterNeed": 1.3,
+          "needs.decayPerTick.hunger": 0.002625,
+          "needs.decayPerTick.thirst": 0.0042,
+          "raids.minTick": 260,
+          "raids.chance": {
+            "min": 0.35,
+            "max": 0.5
+          },
+          "raids.deathRate": {
+            "min": 0.4,
+            "max": 0.7
+          },
+          "raids.seasonNames": [
+            "spring",
+            "summer",
+            "autumn"
+          ],
+          "raids.minSeasonsBetween": 0,
+          "variety.ranges.raidChance": [
+            1.5,
+            1.75
+          ]
         }
       }
     ]

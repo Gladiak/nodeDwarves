@@ -63,7 +63,7 @@ function main() {
   const selected = config.startup.scenarios.filter((entry) => !options.only || options.only.includes(entry.id));
   assert(selected.length > 0, 'No matching scenarios');
   if (options.only) assert(options.only.every((id) => selected.some((entry) => entry.id === id)), 'Unknown scenario ID');
-  const longScenarios = new Set(['raider_frontier', 'divided_halls', 'below_the_gate', 'compound_crisis']);
+  const longScenarios = new Set(['raider_frontier', 'divided_halls', 'below_the_gate', 'compound_crisis', 'last_hold', 'ashen_waste']);
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-scenario-milestone-'));
   // The promoted policy when one exists, otherwise the deterministic v2 fixture (STRATEGY.md T4).
   const promoted = path.join(__dirname, '..', '..', 'models', 'policy_best.json');

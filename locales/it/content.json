@@ -116,65 +116,125 @@
     "expert": "Esperto"
   },
   "scenarios": {
-    "free": {
-      "name": "Colonia libera",
-      "focus": "Colonia senza obiettivi fissi",
-      "description": "Una montagna nuova, un seme casuale e le regole standard della colonia."
-    },
     "green_valley": {
       "name": "Valle Verde",
-      "focus": "Provviste di fondazione",
-      "description": "Seme 101. Cibo, acqua, legno e pietra in più per la carovana dei fondatori."
+      "focus": "Terra ricca, anni miti",
+      "description": "Terra di laghi fertile, stagioni gentili e nani che chiedono un po' meno: qui una colonia cresce con facilità."
     },
-    "lean_provisions": {
-      "name": "Provviste Magre",
-      "focus": "Riserve scarse",
-      "description": "Seme 303. Riserve iniziali ridotte mettono alla prova la prima raccolta."
+    "sheltered_basin": {
+      "name": "Conca Riparata",
+      "focus": "Valle tranquilla",
+      "description": "Una conca cinta dai monti: nessun predone trova la strada e il profondo resta quieto."
     },
-    "dry_stone": {
-      "name": "Pietra Arida",
-      "focus": "Acqua e siccità",
-      "description": "La sete cresce più in fretta, la siccità è più frequente e l'acqua raccolta è meno."
-    },
-    "hungry_hills": {
-      "name": "Colli Affamati",
-      "focus": "Cibo e inverno",
-      "description": "Nani più affamati, clima più freddo e raccolti più magri rendono essenziale una scorta di cibo costante."
-    },
-    "crowded_hearth": {
-      "name": "Focolare Affollato",
-      "focus": "Case e crescita",
-      "description": "Venti coloni arrivano insieme. Case più care e più lente mettono alla prova l'economia delle costruzioni."
-    },
-    "raider_frontier": {
-      "name": "Terre dei Predoni",
-      "focus": "Difesa e ripresa",
-      "description": "Incursioni più precoci e frequenti minacciano le riserve. Riprenditi tra un attacco e l'altro e proteggi la rocca."
-    },
-    "border_council": {
-      "name": "Concilio di Confine",
-      "focus": "Diplomazia e politica",
-      "description": "Più accampamenti, occasioni più rare e un consiglio inquieto mettono sotto pressione la diplomazia."
+    "lake_country": {
+      "name": "Terra dei Laghi",
+      "focus": "Laghi e paludi",
+      "description": "Una terra di laghi e canneti: acqua ovunque, campi tra le rive."
     },
     "divided_halls": {
       "name": "Sale Divise",
       "focus": "Legami sociali",
       "description": "Rivalità e rancori più frequenti mettono alla prova la coesione di una colonia fondatrice più grande."
     },
-    "below_the_gate": {
-      "name": "Sotto il Cancello",
-      "focus": "Frontiera del Sottoregno",
-      "description": "Scopri presto il Cancello Profondo e bilancia l'economia di superficie con una frontiera mineraria più rapida."
+    "free": {
+      "name": "Colonia libera",
+      "focus": "Colonia senza obiettivi fissi",
+      "description": "Una montagna nuova, un seme casuale e le regole standard della colonia."
+    },
+    "crowded_hearth": {
+      "name": "Focolare Affollato",
+      "focus": "Case e crescita",
+      "description": "Venti coloni arrivano insieme. Case più care e più lente mettono alla prova l'economia delle costruzioni."
+    },
+    "great_range": {
+      "name": "La Grande Catena",
+      "focus": "Sotto le vette",
+      "description": "Una lunga catena di monti divide la terra; la rocca sorge alla sua ombra."
+    },
+    "canyon_plateau": {
+      "name": "Rupi dei Canyon",
+      "focus": "Rupi e mese",
+      "description": "Altipiani tagliati da canyon e scarpate, con i campi sui bordi."
+    },
+    "border_council": {
+      "name": "Concilio di Confine",
+      "focus": "Diplomazia e politica",
+      "description": "Più accampamenti, occasioni più rare e un consiglio inquieto mettono sotto pressione la diplomazia."
     },
     "arena_of_stone": {
       "name": "Arena di Pietra",
       "focus": "Campioni e ferite",
       "description": "Tornei più grandi, ferite più gravi e allenamento più rapido mettono alla prova turni e recupero dei combattenti."
     },
+    "perilous_hunt": {
+      "name": "Caccia Pericolosa",
+      "focus": "Bestie e cacciatori",
+      "description": "Selvaggina pericolosa e bestie erranti: cacciatori e predoni pagano col sangue."
+    },
+    "lean_provisions": {
+      "name": "Provviste Magre",
+      "focus": "Piccolo gruppo, scorte sottili",
+      "description": "Otto coloni con riserve sottili e bocche più affamate: ogni prima stagione conta."
+    },
+    "dry_stone": {
+      "name": "Pietra Arida",
+      "focus": "Acqua e siccità",
+      "description": "Una terra secca di steppa e poche sorgenti; la siccità arriva spesso e la sete cresce più in fretta."
+    },
+    "hungry_hills": {
+      "name": "Colli Affamati",
+      "focus": "Cibo e inverno",
+      "description": "Suolo sottile, raccolti magri e inverni duri: una scorta di cibo costante è tutto."
+    },
+    "fever_marsh": {
+      "name": "Palude delle Febbri",
+      "focus": "Malattie",
+      "description": "Paludi stagnanti generano febbri che corrono veloci nelle case affollate."
+    },
+    "restless_deep": {
+      "name": "Profondo Inquieto",
+      "focus": "Incursioni dal profondo",
+      "description": "Il Sottoregno si agita: le incursioni dal profondo arrivano più spesso e colpiscono più duro."
+    },
+    "raider_frontier": {
+      "name": "Terre dei Predoni",
+      "focus": "Difesa e ripresa",
+      "description": "Incursioni più precoci, frequenti e letali in tre stagioni l'anno. Riprenditi tra un attacco e l'altro e proteggi la rocca."
+    },
+    "below_the_gate": {
+      "name": "Sotto il Cancello",
+      "focus": "Frontiera del Sottoregno",
+      "description": "Scopri presto il Cancello Profondo e tieni una frontiera mineraria più rapida contro un profondo inquieto."
+    },
+    "iron_winter": {
+      "name": "Inverno di Ferro",
+      "focus": "Freddo lungo",
+      "description": "Gli inverni mordono forte e spesso: raccolti gelati, mandrie affamate e case fredde."
+    },
+    "barren_steppe": {
+      "name": "Steppa Brulla",
+      "focus": "Terra secca e povera",
+      "description": "Steppa spazzata dal vento, suolo povero e poca acqua: la terra concede a fatica."
+    },
+    "lean_years": {
+      "name": "Anni Magri",
+      "focus": "Fame e sete",
+      "description": "Qui i nani mangiano e bevono molto più che altrove; la terra deve sfamarli tutti."
+    },
     "compound_crisis": {
       "name": "La Lunga Emergenza",
       "focus": "Crisi sovrapposte",
-      "description": "Bisogni crescenti, clima ostile, case più lente e incursioni più dure mettono sotto sforzo più sistemi insieme."
+      "description": "Bisogni crescenti, clima ostile, case più lente, febbri e incursioni più letali mettono sotto sforzo più sistemi insieme."
+    },
+    "last_hold": {
+      "name": "L'Ultima Rocca",
+      "focus": "Sopravvivenza",
+      "description": "Sei superstiti, scorte sottili, bocche affamate, anni crudeli, predoni e un profondo inquieto: tieni in vita l'ultima rocca."
+    },
+    "ashen_waste": {
+      "name": "Lande di Cenere",
+      "focus": "Estremi brulli",
+      "description": "Una terra riarsa e povera sotto un cielo crudele: siccità, inverni duri e sete senza fine."
     }
   }
 }

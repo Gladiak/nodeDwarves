@@ -120,11 +120,14 @@ npm start
 **New colony** (`n`), **Continue** (`c`, the latest save), **Load colony** (`l`), **Options** (`o`) or
 **Quit** (`q`) with the arrows and Enter; Esc goes back. In the archive, `d` asks to delete the selected
 colony and `d` again deletes it (its checkpoint and backup) for good.
-Try the free colony or choose among eleven themed presets, from Green Valley's generous supplies
-to The Long Emergency's overlapping crises: they are grouped by difficulty (◆◇◇◇◇ to ◆◆◆◆◆), and
-each card shows a mini-map of the very world its seed founds and the founding caravan compared
-with the standard colony. The free colony's world is drawn as soon as the menu opens: `r` rolls
-another one, and the hold is founded on exactly the world you see. The archive shows every save with a mini-map of the
+Try the free colony or choose among 23 themed presets, from the Sheltered Basin's quiet valley to
+The Last Hold's six survivors: lakes, canyons and great ranges, droughts and iron winters, fevers,
+beasts, raiders and a restless deep. They are grouped by difficulty (◆◇◇◇◇ to ◆◆◆◆◆), and each tier
+is measured: the colony council plays every preset on the same worlds as the free colony to the
+first Age end 📏, so a ◆◆◆◆◆ preset really can starve or wipe out a hold. Each card shows a mini-map
+of the world its seed founds and the founding caravan compared with the standard colony. Every
+preset's world is drawn as soon as the menu opens: `r` rolls another one, and the hold is founded
+on exactly the world you see. The archive shows every save with a mini-map of the
 colony, its population trend, food and water stores, season and year.
 ⚙️ **Options** (←/→ to change) set the language (🇬🇧 English or 🇮🇹 Italiano for every menu, panel, event, the Colony Report, the dwarf
 sheet's lore and the map dashboard; names of dwarves, places and factions stay as they are), the starting speed, colors, the color theme (🎨 Catppuccin Macchiato by default, or
@@ -196,18 +199,30 @@ trained Classic champion (`--domestic policy`) on the same worlds.
 
 | Scenario | Difficulty | Focus |
 | --- | --- | --- |
+| `sheltered_basin` | Gentle | A basin no raider finds, a calm deep |
+| `divided_halls` | Gentle | Rivalries and grudges in a larger founding colony |
+| `arena_of_stone` | Gentle | Larger tournaments, injuries and training |
+| `green_valley` | Standard | Fertile lakeland, mild years, lighter needs (the largest colonies) |
+| `lake_country` | Standard | Lakes and marshes |
 | `free` | Standard | Unrestricted colony, random seed (shown in the menu, `r` rolls another) |
-| `green_valley` | Gentle | Double founding supplies |
-| `lean_provisions` | Challenging | Reduced reserves |
-| `dry_stone` | Challenging | Thirst, drought and water gathering |
-| `hungry_hills` | Challenging | Hunger, cold and leaner harvests |
-| `crowded_hearth` | Challenging | Twenty settlers and costlier housing |
-| `raider_frontier` | Hard | Earlier raids and heavier looting |
-| `border_council` | Hard | Camps, diplomacy and political pressure |
-| `divided_halls` | Hard | Rivalries, grudges and cohesion |
-| `below_the_gate` | Hard | Earlier Deep Gate and a faster mining frontier |
-| `arena_of_stone` | Hard | Larger tournaments, injuries and training |
+| `crowded_hearth` | Standard | Twenty settlers and costlier housing |
+| `great_range` | Standard | One long mountain range |
+| `canyon_plateau` | Standard | Tablelands, canyons and scarps |
+| `border_council` | Standard | Camps, diplomacy and political pressure |
+| `perilous_hunt` | Standard | Dangerous game and roaming beasts |
+| `lean_provisions` | Challenging | Eight settlers, thin stores, hungrier mouths |
+| `dry_stone` | Challenging | Dry steppe, droughts and thirst |
+| `hungry_hills` | Challenging | Poor soil, lean harvests, hard winters |
+| `fever_marsh` | Challenging | Marshes and fevers |
+| `restless_deep` | Challenging | More frequent, harder deep raids |
+| `raider_frontier` | Hard | Earlier, deadlier raids in three seasons |
+| `below_the_gate` | Hard | Early Deep Gate, fast frontier, restless deep |
+| `iron_winter` | Hard | Long, harsh winters |
+| `barren_steppe` | Hard | Dry, poor land |
+| `lean_years` | Hard | Dwarves eat and drink far more |
 | `compound_crisis` | Expert | The Long Emergency: overlapping crises |
+| `last_hold` | Expert | Six survivors against every hardship |
+| `ashen_waste` | Expert | Parched, poor land under a cruel sky |
 
 💾 Saves live in `saves/`: one checkpoint per colony, autosaved every 600 ticks (and at least 30 s
 apart), on `s` and on Ctrl+C, with the previous valid file kept as `.json.bak` and recovered
@@ -350,7 +365,9 @@ node scripts/tools/audit_config.js --trace <trace.jsonl>   # config audit (CORE_
 
 Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterrupted vs resumed worlds) and
 `node scripts/validate/validate_scenarios.js [--only <id>]` (every preset, two seeds). Reports are JSON in
-`debug/`.
+`debug/`. 🎚️ After changing a preset, recalibrate its tier: `node experiments/preset_probe.js run --presets <id>
+--seed-base 3001 --games 8`, then `node experiments/preset_probe.js report experiments/runs/preset_probe.jsonl`
+(every preset against the free colony on the same worlds, to the first Age end).
 
 ## Documentation 📚
 

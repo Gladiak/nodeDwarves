@@ -31,15 +31,22 @@ function main() {
   const training = JSON.stringify(config.ai.training);
   const ids = config.startup.scenarios.map((entry) => entry.id);
   assert.equal(new Set(ids).size, ids.length, 'Duplicate scenario IDs');
-  assert.equal(ids.length, 12, 'Expected the curated twelve-scenario catalog');
+  assert.equal(ids.length, 24, 'Expected the curated 24-preset catalog (E182)');
   const variants = new Set();
+  const tierLabels = new Set((config.startup.menu.difficulty || []).map((tier) => tier.label));
   for (const scenario of config.startup.scenarios) {
     const resolved = resolveScenario(config, scenario.id).config;
     assert(scenario.focus && scenario.difficulty && scenario.description, `${scenario.id}: missing player context`);
     assert.deepEqual(resolved.ai, config.ai, `${scenario.id}: changed training or inference settings`);
     assert.deepEqual(resolved.simulation, config.simulation, `${scenario.id}: imposed a test time limit`);
     assert.deepEqual(resolved.persistence, config.persistence);
-    assert.deepEqual(resolved.display, config.display);
+    // Presets may shape the generated land (`display.terrain.relief`, read once at founding), never the presentation.
+    for (const key of Object.keys(scenario.overrides || {})) {
+      if (key.startsWith('display.')) assert(key.startsWith('display.terrain.relief.'), `${scenario.id}: presentation override ${key}`);
+    }
+    const withoutRelief = (display) => ({ ...display, terrain: { ...display.terrain, relief: null } });
+    assert.deepEqual(withoutRelief(resolved.display), withoutRelief(config.display));
+    assert(tierLabels.has(scenario.difficulty), `${scenario.id}: unknown difficulty ${scenario.difficulty}`);
     assert.deepEqual(resolved.symbols, config.symbols);
     assert.deepEqual(resolved.resources.nodes, config.resources.nodes, 'Explicit test nodes leaked into terrain gathering');
     assert.equal(resolved.resources.useTerrainTiles, true);
@@ -101,7 +108,7 @@ function main() {
   }
   assert.deepEqual(free.random, control.random, 'Scenario catalog perturbed the free-game random stream');
 
-  const pinned = createGameSession(config, runtime, { scenarioId: 'below_the_gate', policy });
+  const pinned = createGameSession(config, runtime, { scenarioId: 'below_the_gate', seed: 909, policy });
   const restored = decodeSave(encodeSave(pinned)).session;
   assert.deepEqual(restored.config, pinned.config);
   assert.deepEqual(restored.scenario, pinned.scenario);
@@ -110,7 +117,7 @@ function main() {
   assert.equal(JSON.stringify(config), original, 'Scenario resolution mutated base config');
   assert.equal(JSON.stringify(config.ai.training), training, 'Scenario work mutated test/training profiles');
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(policyPath)).digest('hex'), modelHash);
-  process.stdout.write('Scenario contracts: PASS 12 distinct templates, filtered source reuse, local precedence, defaults, save pinning, standard-game/PPO/RNG isolation\n');
+  process.stdout.write('Scenario contracts: PASS 24 distinct presets, filtered source reuse, local precedence, defaults, save pinning, standard-game/PPO/RNG isolation\n');
 }
 
 if (require.main === module) main();

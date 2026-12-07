@@ -198,8 +198,8 @@ function preferenceContracts(directory) {
 // colony's rolled seed alike), without touching Math.random; the worker draws the same map.
 async function scenarioPreviewContracts() {
   const nativeRandom = Math.random;
-  const cases = ['green_valley', 'dry_stone'].map((id) => ({ id, seed: baseConfig.startup.scenarios.find((entry) => entry.id === id).seed }))
-    .concat([{ id: 'free', seed: 2998024571 }]);
+  // Presets roll their seed like the free colony (E182); green_valley also shapes its relief.
+  const cases = [{ id: 'green_valley', seed: 101 }, { id: 'dry_stone', seed: 202 }, { id: 'free', seed: 2998024571 }];
   for (const { id, seed } of cases) {
     const { config } = resolveScenario(baseConfig, id);
     const job = describeScenarioPreview(config, seed);
@@ -262,22 +262,29 @@ async function menuContracts(settings, directory) {
   input.emit('data', '\x1b'); input.emit('data', '['); input.emit('data', 'B');
   input.emit('data', '\r\r');
   // The scenario list opens on the free colony and is ordered by difficulty group.
-  assert.equal((await choice).scenarioId, 'lean_provisions');
+  assert.equal((await choice).scenarioId, 'crowded_hearth');
   assert.equal(input.listenerCount('data'), 0);
   assert.equal(output.listenerCount('resize'), 0);
   // The free colony shows a world rolled when the menu opens; R rolls another and Enter founds exactly it.
+  // Every rolled preset draws its own seed when the menu opens (R draws without an id): the free colony gets 111, then 222.
   const seeds = [111, 222];
-  const free = showStartMenu(baseConfig, settings, { input, output, previews: false, drawSeed: () => seeds.shift() });
+  const free = showStartMenu(baseConfig, settings, { input, output, previews: false, drawSeed: (id) => (id === 'free' || id === undefined ? seeds.shift() : 5) });
   input.emit('data', 'n');
   input.emit('data', 'r');
   input.emit('data', '\r');
   assert.deepEqual(await free, { scenarioId: 'free', seed: 222 });
-  const fixed = showStartMenu(baseConfig, settings, { input, output, previews: false, drawSeed: () => 7 });
+  // The shipped presets roll their seed (E182); a preset given its own seed keeps it.
+  const rolled = showStartMenu(baseConfig, settings, { input, output, previews: false, drawSeed: () => 9 });
+  input.emit('data', 'n\x1b[B');
+  input.emit('data', 'r\r');
+  assert.deepEqual(await rolled, { scenarioId: 'crowded_hearth', seed: 9 });
+  const seededConfig = structuredClone(baseConfig);
+  seededConfig.startup.scenarios.find((entry) => entry.id === 'crowded_hearth').seed = 505;
+  const fixed = showStartMenu(seededConfig, settings, { input, output, previews: false, drawSeed: () => 7 });
   input.emit('data', 'n\x1b[B');
   input.emit('data', 'r\r');
   const fixedChoice = await fixed;
-  assert.equal(fixedChoice.seed, baseConfig.startup.scenarios.find((entry) => entry.id === fixedChoice.scenarioId).seed,
-    'R must not change the world of a scenario with its own seed');
+  assert.deepEqual(fixedChoice, { scenarioId: 'crowded_hearth', seed: 505 }, 'R must not change the world of a scenario with its own seed');
   const load = showStartMenu(baseConfig, settings, { input, output });
   input.emit('data', 'l\r');
   assert.equal((await load).loaded.session.scenario.id, 'free');
