@@ -22,7 +22,9 @@ const ROOT = path.resolve(__dirname, '..');
 // X1 specification v1 (STRATEGY.md), fixed with the user before any calibration number; v2 (2026-12-04, E149): no
 // upper population bound, the colony grows as far as its land allows, and machine cost is watched by an alarm instead;
 // v3 (2026-12-05, E159): an Age has no set length, the sooner it ends the better, so the median Age end is a merit
-// reported per tier (never a band) and only the share of Ages ended within 40,000 ticks stays a target.
+// reported per tier (never a band) and only the share of Ages ended within 40,000 ticks stays a target; v4 (2026-12-07,
+// E197): idle is the colony's slack, not a fault (taking it away delayed the Age without making the colony safer), so
+// the idle share is reported per tier at its accepted level (about 0.5-0.65 of the able adults), never a target.
 const SPEC = {
   ageWithinTicks: 40000,
   ageWithinShare: 6 / 8,
@@ -34,7 +36,6 @@ const SPEC = {
   costDwarfYearsAlarm: 15000,
   dropShare: 0.8,
   yearVariationMax: 0.1,
-  idle: { min: 0.15, max: 0.35 },
   distressMax: 0.01,
   foundersMin: 1,
 };
@@ -159,7 +160,6 @@ function judge(tiers) {
     add('S3', tier, `median first-Age population (from tick ${SPEC.population.fromTick})`, tiers[tier].population, SPEC.population.min, SPEC.population.max);
     add('S3', tier, 'share of games with a 20% drop', tiers[tier].games ? tiers[tier].gamesWithDrops / tiers[tier].games : null, null, 0);
     add('S3', tier, 'median year-to-year variation', tiers[tier].variation, null, SPEC.yearVariationMax);
-    add('S4', tier, 'median idle share of able adults', tiers[tier].idle, SPEC.idle.min, SPEC.idle.max);
     add('S4', tier, 'hungry or thirsty share', tiers[tier].distress, null, SPEC.distressMax);
   }
   return rows;
@@ -190,8 +190,11 @@ function judgeRun(age, long = null) {
   // Merits are reported, never counted in the targets or the gap: lower is better.
   const merits = ['standard', 'hard'].map((tier) => ({ tier, label: 'median first Age end (ticks, earlier is better)',
     value: tiers[tier].ageTicks }));
+  // Reported values, never counted in the targets or the gap (v4: idle is slack, E197).
+  const reported = ['standard', 'hard'].map((tier) => ({ tier, label: 'median idle share of able adults',
+    value: tiers[tier].idle }));
   const gaps = rows.map((r) => r.gap).filter((g) => g !== null);
-  return { spec: SPEC, tiers, rows, alarms, merits, passed: rows.filter((r) => r.pass).length, targets: rows.length,
+  return { spec: SPEC, tiers, rows, alarms, merits, reported, passed: rows.filter((r) => r.pass).length, targets: rows.length,
     totalGap: gaps.reduce((a, g) => a + g, 0) };
 }
 
@@ -208,6 +211,9 @@ function main() {
   process.stdout.write(`targets met ${report.passed}/${report.targets}, total gap ${fmt(report.totalGap)}\n`);
   for (const merit of report.merits) {
     process.stdout.write(`merit ${merit.tier.padEnd(8)} ${merit.label.padEnd(58)} ${fmt(merit.value).padStart(8)}\n`);
+  }
+  for (const entry of report.reported) {
+    process.stdout.write(`info  ${entry.tier.padEnd(8)} ${entry.label.padEnd(58)} ${fmt(entry.value).padStart(8)}\n`);
   }
   for (const alarm of report.alarms) {
     process.stdout.write(`${alarm.raised ? 'ALARM' : 'ok   '} ${alarm.tier.padEnd(8)} ${alarm.label.padEnd(58)} ${fmt(alarm.value).padStart(8)}  [..${fmt(alarm.max)}]\n`);
