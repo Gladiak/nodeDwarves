@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
-// Wild herd contracts (`display.wild_herds`, src/render/map/wild_herds.js). On two seeded games played through a
-// year: a herd on its way is a column on its route led by the herd itself; between the migrations every route's
+// Wild herd contracts. Stage 1, the map (`display.wild_herds`, src/render/map/wild_herds.js), with the herds' ranges
+// off in the simulation. On two seeded games played through a year: a herd on its way is a column on its route led by the herd itself; between the migrations every route's
 // stock grazes on its seasonal range (summer range in spring and summer, winter range in autumn and winter), in
 // as many glyphs as its animals ask for (one per `head_per_glyph`, at most `max_glyphs`), on open land or a forest
 // edge inside the map, away from what the dwarves built and use; it grazes spread out by day and rests close
@@ -10,6 +10,13 @@
 // colour; the lens names what each herd is doing in every language without a raw key; with the option off, or
 // without routes, herds keep the old drawing; and the view is the same for the same state, never calls
 // Math.random and never changes the state.
+// Stage 2, the herds on their ranges in the simulation (`hunting.ranges`, src/simulation/land/hunting.js, E195),
+// on two seeded games played three years tick by tick: every route has a summer and a winter range with a calm in
+// [0, 1] and a carrying capacity within its capacity; each route's herd (on its ranges and on the move) changes
+// only by what the hunters take, by the logistic growth of the spring (exactly growthRate x N x (1 - N / K), the
+// growth scaled by the year's climate) and by the loss of a harsh winter (forced once); the residents stay on the
+// winter range through the summer; a hunt starts only while the route's yearly quota is open; the map draws each
+// group on its range; the same seed plays the same herds; and with the ranges off the routes gain no new field.
 
 const assert = require('assert/strict');
 const path = require('path');
@@ -22,6 +29,9 @@ const { getColorConfig } = require('../../src/render/colors');
 const { normalizeDayNight, darknessAt } = require('../../src/render/map/day_night');
 const { wildHerdSettings, wildHerdsView, herdsAtCell } = require('../../src/render/map/wild_herds');
 const { herdInfo, lensTranslator } = require('../../src/render/lens/lens_text');
+const { getHuntingSettings } = require('../../src/simulation/land/hunting');
+const { getLeverSetting } = require('../../src/simulation/council/levers');
+const { getClimateIndex } = require('../../src/simulation/land/climate');
 const { lensItems } = require('../../src/render/lens/lens_detail');
 
 const CONFIG_PATH = path.join(__dirname, '..', '..', 'config.json');
@@ -40,10 +50,20 @@ function mulberry32(seed) {
   };
 }
 
-// A seeded game at the standard size.
+// The herds' ranges in the simulation off (stage 1) or on (stage 2, with the measured hunt death chance).
+function rangesOff(config) {
+  config.hunting.ranges = { ...(config.hunting.ranges || {}), enabled: false };
+}
+function rangesOn(config) {
+  config.hunting.ranges = { ...(config.hunting.ranges || {}), enabled: true };
+  config.hunting.risk = { ...(config.hunting.risk || {}), deathChance: 0.01 };
+}
+
+// A seeded game at the standard size (stage 1 unless the tweak turns the ranges on).
 function game(seed, tweak) {
   const config = loadConfig(CONFIG_PATH);
   config.display.terrain.seed = seed;
+  rangesOff(config);
   if (tweak) tweak(config);
   const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
   return { config, runtime, state: createInitialState(config, runtime) };
@@ -197,6 +217,104 @@ function checkDrawingAndLens(state, config, runtime, view, seed) {
   }
 }
 
+// Each route's herd: on the winter range (stock), on the summer range (away) and on the move.
+function herdBook(state) {
+  const moving = new Map();
+  for (const herd of (state.wildlife && state.wildlife.herds) || []) if (herd.routeId) moving.set(herd.routeId, (moving.get(herd.routeId) || 0) + herd.remaining);
+  return new Map(((state.hunting && state.hunting.routes) || []).map((route) => [route.id, {
+    stock: Number(route.stock || 0), away: Number(route.away || 0), moving: moving.get(route.id) || 0,
+    taken: Number(route.yearTaken || 0), start: Number(route.yearStart || 0),
+  }]));
+}
+
+const total = (entry) => entry.stock + entry.away + entry.moving;
+
+// Stage 2 on one seed: the herd books tick by tick for three years. Returns the counts seen.
+function checkRanges(seed) {
+  const random = Math.random;
+  Math.random = mulberry32(seed);
+  const { config, runtime, state } = game(seed, rangesOn);
+  const settings = getHuntingSettings(config);
+  const rs = settings.ranges;
+  const seasonTicks = Number(config.seasons.durationTicks || 200);
+  const seen2 = { springs: 0, harsh: 0, hunts: 0, residents: 0, groups: 0 };
+  try {
+    let before = herdBook(state);
+    let lastSeason = state.season ? state.season.globalIndex : null;
+    let forced = false;
+    while (Number(state.tick || 0) < 2400) {
+      // One harsh winter, forced on the last tick of the second autumn.
+      const harsh = !forced && state.tick > 800 && state.season && state.season.name === 'autumn' && state.season.tickInSeason === seasonTicks;
+      if (harsh) { state.climate.current.harshWinter = true; forced = true; }
+      const intensityBefore = getLeverSetting(state, 'hunting.intensity', settings.intensity);
+      stepState(state, config, runtime);
+      const after = herdBook(state);
+      const intensity = Math.max(intensityBefore, getLeverSetting(state, 'hunting.intensity', settings.intensity));
+      const label = `seed ${seed} tick ${state.tick} (${state.season.name})`;
+      const start = state.season.globalIndex !== lastSeason;
+      lastSeason = state.season.globalIndex;
+      for (const route of state.hunting.routes) {
+        const was = before.get(route.id); const now = after.get(route.id);
+        if (!was) continue;
+        assert(route.ranges && route.ranges.summer && route.ranges.winter, `${label}: ${route.id} has no ranges`);
+        for (const kind of ['summer', 'winter']) {
+          const calm = route.ranges[kind].calm;
+          assert(calm >= 0 && calm <= 1, `${label}: ${route.id} ${kind} calm ${calm}`);
+        }
+        assert(route.carrying >= 0 && route.carrying <= route.capacity + 1e-9, `${label}: ${route.id} carrying ${route.carrying} of ${route.capacity}`);
+        for (const value of [now.stock, now.away, now.moving]) assert(value >= 0, `${label}: ${route.id} negative herd`);
+        // The yearly quota: a hunt only while it was open.
+        if (start && state.season.name === 'spring') {
+          seen2.springs += 1;
+          const n = was.stock + was.away + was.moving;
+          const k = route.carrying;
+          let growth = k > 0 ? rs.growthRate * n * (1 - n / k) : -rs.growthRate * n;
+          if (growth > 0) growth *= getClimateIndex(state);
+          assert(Math.abs(now.start - Math.max(0, n + growth)) < 1e-9, `${label}: ${route.id} spring herd ${now.start} for ${n} (K ${k})`);
+          assert(Math.abs(total(now) - (now.start - now.taken)) < 1e-6, `${label}: ${route.id} herd ${total(now)} after the spring`);
+          if (now.taken > 0) seen2.hunts += 1;
+          continue;
+        }
+        const took = now.taken - was.taken;
+        assert(took >= 0, `${label}: ${route.id} yearly take went down`);
+        if (took > 0) {
+          seen2.hunts += 1;
+          assert(was.taken < was.start * intensity, `${label}: ${route.id} hunted with its quota closed (${was.taken} of ${was.start} x ${intensity})`);
+        }
+        let expected = total(was) - took;
+        if (start && state.season.name === 'winter' && state.climate.current.harshWinter) {
+          expected = (was.stock + was.away) * (1 - rs.harshWinterLoss) + was.moving - took;
+          seen2.harsh += 1;
+        }
+        assert(Math.abs(total(now) - expected) < 1e-6, `${label}: ${route.id} herd ${total(now)}, expected ${expected}`);
+        if (state.season.name === 'summer' && now.start >= 4) {
+          assert(now.stock >= 1, `${label}: ${route.id} no resident left on the winter range`);
+          seen2.residents += 1;
+        }
+      }
+      // The map draws each group on its range.
+      if (state.tick % 200 === 0) {
+        const view = pureView(state, config);
+        for (const route of state.hunting.routes) {
+          for (const [kind, heads] of [['winter', route.stock], ['summer', route.away]]) {
+            if (Math.floor(heads) < 1) continue;
+            const herd = view.find((entry) => entry.id === `range:${route.id}:${kind}`);
+            assert(herd && herd.range === kind && herd.remaining === Math.floor(heads), `seed ${seed} tick ${state.tick}: ${route.id} ${kind} group not drawn`);
+            const site = route.ranges[kind];
+            const reach = wildHerdSettings(config).grazeRadius + wildHerdSettings(config).wanderRadius * 2 + 4;
+            for (const cell of herd.cells) assert(Math.abs(cell.x - site.x) + Math.abs(cell.y - site.y) <= reach, `seed ${seed}: ${route.id} ${kind} drawn off its range`);
+            seen2.groups += 1;
+          }
+        }
+      }
+      before = after;
+    }
+  } finally {
+    Math.random = random;
+  }
+  return { seen2, hunting: JSON.stringify(state.hunting) };
+}
+
 function main() {
   for (const seed of SEEDS) {
     play(seed, (state, config, runtime) => {
@@ -219,7 +337,23 @@ function main() {
   state.wildlife = { herds: [{ id: 'old', x: 5, y: 5, remaining: 4, offsets: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }] }] };
   state.hunting = { routes: [] };
   assert.deepEqual(wildHerdsView(state, config).map((herd) => herd.cells), [[{ x: 5, y: 5 }, { x: 6, y: 5 }]], 'without routes: the old drawing');
-  console.log(`Wild herds: PASS columns ranges(summer ${seen.summer}, winter ${seen.winter}) glyph_counts quiet day_night coat lens(en,it) legacy purity`);
+  // Stage 2: the herds on their ranges in the simulation.
+  const counts = { springs: 0, harsh: 0, hunts: 0, residents: 0, groups: 0 };
+  let first = null;
+  for (const seed of SEEDS) {
+    const { seen2, hunting } = checkRanges(seed);
+    for (const key of Object.keys(counts)) counts[key] += seen2[key];
+    if (first === null) first = hunting;
+  }
+  for (const key of Object.keys(counts)) assert(counts[key] > 0, `stage 2: no ${key} in the checks`);
+  assert.equal(checkRanges(SEEDS[0]).hunting, first, 'stage 2: the same seed played other herds');
+  play(SEEDS[0], (state) => {
+    for (const route of state.hunting.routes) {
+      for (const key of ['ranges', 'away', 'carrying', 'yearStart', 'yearTaken']) assert(!(key in route), `ranges off: ${route.id} gained ${key}`);
+    }
+  });
+  console.log(`Wild herds: PASS columns ranges(summer ${seen.summer}, winter ${seen.winter}) glyph_counts quiet day_night coat lens(en,it) legacy purity`
+    + ` | stage 2: springs ${counts.springs} harsh ${counts.harsh} hunts ${counts.hunts} residents ${counts.residents} groups ${counts.groups} replay off`);
 }
 
 main();

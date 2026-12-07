@@ -198,7 +198,13 @@ function potentialFoodPerTick(state, config) {
   const hunting = config.hunting || {};
   if (hunting.enabled === true && state.hunting && Array.isArray(state.hunting.routes)) {
     const intensity = Math.min(1, Math.max(0, getLeverSetting(state, 'hunting.intensity', num(hunting.intensity, 0.15))));
-    for (const route of state.hunting.routes) total += num(route.capacity) * intensity * 2 / yearTicks;
+    // With the herds on their ranges (E195) the take is held to the herd's sustainable yield, growth x K / 4.
+    const ranges = hunting.ranges && hunting.ranges.enabled === true;
+    const growth = num(hunting.ranges && hunting.ranges.growthRate, 0.25);
+    for (const route of state.hunting.routes) {
+      const take = num(route.capacity) * intensity * 2;
+      total += (ranges && route.carrying !== undefined ? Math.min(take, growth * num(route.carrying) / 4) : take) / yearTicks;
+    }
   }
   total += freeLandPotential(state, config);
   // Foraging and trade feed the colony too, counted from the ledger up to `forageCap` of the need (with no

@@ -85,7 +85,7 @@ function buildV2Features(state, config) {
   const routes = state.hunting && Array.isArray(state.hunting.routes) ? state.hunting.routes : [];
   if (routes.length) {
     const capacity = routes.reduce((a, r) => a + num(r.capacity), 0);
-    out.routeStock = capacity > 0 ? clamp01(routes.reduce((a, r) => a + num(r.stock), 0) / capacity) : 0;
+    out.routeStock = capacity > 0 ? clamp01(routes.reduce((a, r) => a + num(r.stock) + num(r.away), 0) / capacity) : 0;
   }
   if (population > 0) {
     out.meanHealth = clamp01(dwarves.reduce((a, d) => a + num(d.state && d.state.health, 1), 0) / population);

@@ -378,13 +378,39 @@ function runWorker() {
   const probe = require(path.join(ROOT, 'experiments', 'challenge_probe.js'));
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const tracker = createTracker(loadConfig(), profile, stopAtCycle);
-  const episode = probe.runEpisode(task, options, tracker.hooks);
+  // The wild herds and the hunting of the first Age (E195), read every 20 ticks until its end (an Age end replaces
+  // the state and its counters).
+  let hunting = null;
+  const after = tracker.hooks.after;
+  const hooks = { ...tracker.hooks, after(state, ...rest) {
+    if (!Number(state.cycleStats && state.cycleStats.count || 0) && Number(state.tick || 0) % SAMPLE === 0) hunting = huntingSummary(state);
+    return after ? after(state, ...rest) : undefined;
+  } };
+  const episode = probe.runEpisode(task, options, hooks);
   const summary = probe.summarize(episode);
   parentPort.postMessage({ seed: task.seed, scenario: task.scenario, player: task.player, summary: {
     final_pop: summary.final_pop, avoidable_deaths: summary.avoidable_deaths, mean_pop_second_half: summary.mean_pop_second_half,
     extinction_tick: summary.extinction_tick, outcome_score: summary.outcome_score, births: summary.births, deaths: summary.deaths },
   stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons),
-  ...(tracker.guild.stats ? { guild: tracker.guild } : {}) });
+  ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}) });
+}
+
+// Wild herds and hunting so far (E195): food hunted (at the ranges too) against the fields' harvest,
+// hunts and hunt deaths, and each route's herd (on its ranges and on the move) against its carrying capacity.
+function huntingSummary(state) {
+  const record = state.hunting;
+  if (!record || !Array.isArray(record.routes)) return null;
+  const stats = record.stats || {};
+  const moving = new Map();
+  for (const herd of (state.wildlife && state.wildlife.herds) || []) {
+    if (herd && herd.routeId) moving.set(herd.routeId, (moving.get(herd.routeId) || 0) + Number(herd.remaining || 0));
+  }
+  return {
+    food: Math.round(Number(stats.food || 0)), rangeFood: Math.round(Number(stats.rangeFood || 0)), hunts: Number(stats.hunts || 0),
+    deaths: Number(stats.deaths || 0), fields: Math.round(Number((state.agriculture && state.agriculture.stats && state.agriculture.stats.harvestedFood) || 0)),
+    routes: record.routes.map((route) => ({ herd: +(Number(route.stock || 0) + Number(route.away || 0) + (moving.get(route.id) || 0)).toFixed(1),
+      carrying: route.carrying === undefined ? null : +Number(route.carrying).toFixed(1), capacity: +Number(route.capacity || 0).toFixed(1) })),
+  };
 }
 
 async function run(options) {

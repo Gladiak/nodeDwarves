@@ -5161,6 +5161,20 @@
       },
       "buildTicks": 40,
       "lodgesPerRoute": 1
+    },
+    "ranges": {
+      "enabled": false,
+      "residentShare": 0.3,
+      "growthRate": 0.25,
+      "harshWinterLoss": 0.25,
+      "quietDistance": 12,
+      "minDistance": 5,
+      "rangeRadius": 20,
+      "rangeSpacing": 8,
+      "grazeRadius": 3,
+      "roomCells": 12,
+      "huntReach": 24,
+      "huntersPerRange": 2
     }
   },
   "trade": {

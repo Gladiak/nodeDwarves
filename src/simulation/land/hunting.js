@@ -10,6 +10,18 @@
 // (`hunt` tasks) and take animals up to the hunting-intensity share of the herd. Each hunt risks a death
 // (`risk.deathChance`, reduced by experience from V9). The old free-roaming hunt jobs are off.
 // Draws (yield, risk) come from the work stream of the tick.
+// With `hunting.ranges.enabled` (stage 2 of the wild-herd plan, E195) the herds live on the map all year: each
+// route's herd spends the summer on a summer range near the far half of its route and the winter on a winter
+// range near the near half (src/simulation/land/wild_ranges.js, chosen again at every season's start in the
+// quietest good grazing), and only part of it migrates: `residentShare` stays on the winter range all year.
+// The herd grows logistically once a year in spring, N += growthRate x N x (1 - N / K) (the growth, never a
+// decline, scaled by the year's climate), towards a carrying capacity K = route capacity x forest habitat x the
+// calm of its two ranges, so a colony that spreads over the ranges shrinks the herd; a harsh winter kills
+// `harshWinterLoss` of it. Hunters of a route's lodge also wait in ambush at a range's resting place within
+// `huntReach` of the lodge. The hunting intensity becomes a yearly quota per route: once the hunts of the year
+// (on the way and at the ranges) took that share of the herd counted after the spring growth, the route rests
+// until the next spring; at the default intensity a herd settles near half its carrying capacity, where the
+// sustainable take is largest, and a high intensity can still empty a route.
 
 const { registerTaskProvider } = require('../economy/v2_tasks');
 const { recordWorkFlow } = require('../economy/production_ledger');
@@ -20,6 +32,7 @@ const { getClimateIndex } = require('./climate');
 const { getRouteHabitatFactor } = require('./ecology');
 const { getTechniqueFactor } = require('../people/knowledge');
 const { guildFactor } = require('../guild/guild_effects');
+const { disturbanceCells, quietDistances, computeRangeSites } = require('./wild_ranges');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -55,6 +68,25 @@ function getHuntingSettings(config) {
     buildCost: plan.buildCost || { wood: 6 },
     buildTicks: Math.max(1, num(plan.buildTicks, 40)),
     lodgesPerRoute: Math.max(0, Math.floor(num(plan.lodgesPerRoute, 1))),
+    ranges: getRangeSettings(raw.ranges),
+  };
+}
+
+// Settings of the herds' seasonal ranges (`hunting.ranges`); `enabled` false keeps the migration-only herds.
+function getRangeSettings(raw = {}) {
+  return {
+    enabled: raw.enabled === true,
+    residentShare: Math.min(1, Math.max(0, num(raw.residentShare, 0.3))),
+    growthRate: Math.max(0, num(raw.growthRate, 0.25)),
+    harshWinterLoss: Math.min(1, Math.max(0, num(raw.harshWinterLoss, 0.25))),
+    quietDistance: Math.max(2, num(raw.quietDistance, 12)),
+    minDistance: Math.max(1, num(raw.minDistance, 5)),
+    rangeRadius: Math.max(2, Math.floor(num(raw.rangeRadius, 20))),
+    rangeSpacing: Math.max(0, num(raw.rangeSpacing, 8)),
+    grazeRadius: Math.max(1, Math.floor(num(raw.grazeRadius, 3))),
+    roomCells: Math.max(1, num(raw.roomCells, 12)),
+    huntReach: Math.max(1, num(raw.huntReach, 24)),
+    huntersPerRange: Math.max(1, Math.floor(num(raw.huntersPerRange, 2))),
   };
 }
 
@@ -207,14 +239,20 @@ function spawnRouteHerds(state, config, runtime, settings) {
   const seasonIndex = Number(state.season.globalIndex ?? state.season.index ?? 0);
   if (wildlife.lastSeasonIndex === seasonIndex) return;
   wildlife.lastSeasonIndex = seasonIndex;
+  const ranges = settings.ranges.enabled;
   for (const route of record.routes) {
-    if (season === 'spring') {
+    if (season === 'spring' && !ranges) {
       const capacity = route.capacity * getRouteHabitatFactor(state, config, route);
       route.stock = Math.min(capacity, route.stock * Math.max(1, settings.regrowth * getClimateIndex(state)));
     }
-    const size = Math.floor(route.stock);
+    // With ranges, the migrants leave the winter range in spring (the residents stay) and the summer range in autumn.
+    let size;
+    if (!ranges) size = Math.floor(route.stock);
+    else if (season === 'spring') size = Math.floor(route.stock * (1 - settings.ranges.residentShare));
+    else size = Math.floor(num(route.away));
     if (size <= 0) continue;
-    route.stock -= size;
+    if (ranges && season !== 'spring') route.away = num(route.away) - size;
+    else route.stock -= size;
     const forward = season === 'spring';
     const path = route.path;
     const start = forward ? path[0] : path[path.length - 1];
@@ -266,7 +304,10 @@ function moveRouteHerds(state, settings) {
       if (herd.pathIndex < 0 || herd.pathIndex >= route.path.length) break;
     }
     if (herd.pathIndex < 0 || herd.pathIndex >= route.path.length) {
-      route.stock = Math.min(route.capacity, route.stock + herd.remaining);
+      // With ranges, spring migrants settle on the summer range and autumn migrants rejoin the winter range.
+      if (settings.ranges.enabled && herd.direction > 0) route.away = num(route.away) + herd.remaining;
+      else if (settings.ranges.enabled) route.stock = num(route.stock) + herd.remaining;
+      else route.stock = Math.min(route.capacity, route.stock + herd.remaining);
       record.stats.arrived += herd.remaining;
       continue;
     }
@@ -308,11 +349,50 @@ function planLodges(state, runtime, settings) {
   }
 }
 
+// At a season's start (ranges on): choose every route's summer and winter range again, set its carrying
+// capacity from them, grow the herd in spring (logistic) and thin it in a harsh winter, and open the season's
+// range hunting.
+function startRangeSeason(state, config, settings) {
+  const record = ensureHuntingState(state);
+  const seasonIndex = Number(state.season.globalIndex ?? state.season.index ?? 0);
+  if (record.rangeSeasonIndex === seasonIndex) return;
+  record.rangeSeasonIndex = seasonIndex;
+  const layers = state.mapLayers;
+  const rs = settings.ranges;
+  const distance = quietDistances(layers.width, layers.height, disturbanceCells(state, layers.width, layers.height));
+  const summer = computeRangeSites(state, rs, layers, distance, record.routes, 'summer');
+  const winter = computeRangeSites(state, rs, layers, distance, record.routes, 'winter');
+  const season = state.season.name;
+  const climate = state.climate && state.climate.current;
+  for (const route of record.routes) {
+    const site = (entry) => (entry ? { x: entry.x, y: entry.y, rest: { x: entry.rest.x, y: entry.rest.y }, calm: entry.calm } : null);
+    route.ranges = { summer: site(summer.get(route.id)), winter: site(winter.get(route.id)) };
+    const calm = ((route.ranges.summer ? route.ranges.summer.calm : 0) + (route.ranges.winter ? route.ranges.winter.calm : 0)) / 2;
+    route.carrying = num(route.capacity) * getRouteHabitatFactor(state, config, route) * calm;
+    if (season === 'spring') {
+      const n = num(route.stock) + num(route.away);
+      const k = route.carrying;
+      let growth = k > 0 ? rs.growthRate * n * (1 - n / k) : -rs.growthRate * n;
+      if (growth > 0) growth *= getClimateIndex(state);
+      route.stock = Math.max(0, n + growth);
+      route.away = 0;
+      route.yearStart = route.stock;
+      route.yearTaken = 0;
+    }
+    if (season === 'winter' && climate && climate.harshWinter) {
+      route.stock = num(route.stock) * (1 - rs.harshWinterLoss);
+      route.away = num(route.away) * (1 - rs.harshWinterLoss);
+      record.stats.winterLosses = num(record.stats.winterLosses) + 1;
+    }
+  }
+}
+
 function updateHunting(state, config, runtime) {
   const settings = getHuntingSettings(config);
   if (!settings.enabled || !state.mapLayers || !state.season) return;
   ensureRoutes(state, runtime, settings);
   const seasons = Array.isArray(config.wildlife.seasons) && config.wildlife.seasons.length ? config.wildlife.seasons : ['spring', 'autumn'];
+  if (settings.ranges.enabled && Number(state.season.tickInSeason || 0) === 1) startRangeSeason(state, config, settings);
   if (seasons.includes(state.season.name) && Number(state.season.tickInSeason || 0) === 1) spawnRouteHerds(state, config, runtime, settings);
   moveRouteHerds(state, settings);
   if (Number(state.tick || 0) % 100 === 0) planLodges(state, runtime, settings);
@@ -330,6 +410,70 @@ function huntingExperience(dwarf) {
   return Math.min(1, Math.max(0, num(value, 0)));
 }
 
+// The groups of a route's herd on its ranges: the winter range holds `stock` (all of it in winter, the residents
+// otherwise), the summer range `away` (the migrants, in summer).
+function rangeGroups(route) {
+  if (!route || !route.ranges) return [];
+  return [
+    { kind: 'winter', heads: num(route.stock), site: route.ranges.winter },
+    { kind: 'summer', heads: num(route.away), site: route.ranges.summer },
+  ].filter((group) => group.site && group.heads >= 1);
+}
+
+// Whether a route's yearly quota is still open (always without ranges): the year's take below the intensity
+// share of the herd after the spring growth.
+function routeQuotaOpen(settings, route, intensity) {
+  if (!settings.ranges.enabled) return true;
+  return Boolean(route) && num(route.yearTaken) < num(route.yearStart) * intensity;
+}
+
+function routeById(state, id) {
+  return (ensureHuntingState(state).routes || []).find((entry) => entry.id === id) || null;
+}
+
+// A migrating herd hunters may still take from: below the intensity share of the herd and, with ranges, of the
+// route's yearly quota.
+function herdOpen(state, settings, herd, intensity) {
+  if (!(herd.taken < herd.initial * intensity)) return false;
+  return !settings.ranges.enabled || routeQuotaOpen(settings, routeById(state, herd.routeId), intensity);
+}
+
+// The open range groups whose resting place lies within `huntReach` of a lodge.
+function rangeTargets(state, settings, lodge, intensity) {
+  if (!settings.ranges.enabled) return [];
+  const route = routeById(state, lodge.routeId);
+  if (!routeQuotaOpen(settings, route, intensity)) return [];
+  return rangeGroups(route).filter((group) => Math.abs(group.site.rest.x - lodge.x) + Math.abs(group.site.rest.y - lodge.y) <= settings.ranges.huntReach)
+    .map((group) => ({ route, group }));
+}
+
+// A hunter's risk roll and bag (draws from the work stream in this order): null when the hunter died, else the
+// animals taken (at most `available`).
+function huntOutcome(state, config, settings, record, dwarf, available) {
+  const roll = Math.random();
+  const risk = settings.deathChance * (1 - settings.experienceRelief * huntingExperience(dwarf)) * getTechniqueFactor(state, config, 'tracking')
+    * guildFactor(state, config, 'hunting_survey', 'hunt');
+  if (roll < risk) {
+    state.deathsByCause.hunt = num(state.deathsByCause.hunt) + 1;
+    state.deathsCount = num(state.deathsCount) + 1;
+    state.lastDeathTick = Number(state.tick || 0);
+    state.dwarves = state.dwarves.filter((entry) => entry.id !== dwarf.id);
+    state.jobs = state.jobs.filter((entry) => entry.dwarfId !== dwarf.id);
+    record.stats.deaths += 1;
+    return null;
+  }
+  const raw = settings.yieldMin + Math.floor(Math.random() * (settings.yieldMax - settings.yieldMin + 1));
+  // Colony bonuses help hunters take more of the herd, never more than it holds.
+  return Math.min(available, Math.round(raw * getFoodWorkMultiplier(state, config)));
+}
+
+function bringHome(state, record, amount) {
+  state.stockpile.food = num(state.stockpile.food) + amount;
+  recordWorkFlow(state, 'food', 'lodge', amount);
+  record.stats.hunts += 1;
+  record.stats.food += amount;
+}
+
 registerTaskProvider({
   name: 'hunt',
   demand(state, config) {
@@ -344,10 +488,21 @@ registerTaskProvider({
     const intensity = Math.min(1, Math.max(0, getLeverSetting(state, 'hunting.intensity', settings.intensity)));
     // Hunters leave for the lodge when a herd approaches and wait there for it to come within reach.
     for (const lodge of lodges(state)) {
-      const herd = herdsNear(state, settings, lodge, settings.approach).find((entry) => entry.taken < entry.initial * intensity);
+      const herd = herdsNear(state, settings, lodge, settings.approach).find((entry) => herdOpen(state, settings, entry, intensity));
       if (!herd) continue;
       for (let n = 0; n < settings.huntersPerLodge; n += 1) {
         out.push({ key: `hunt:${lodge.id}:${n}`, target: { x: lodge.x, y: lodge.y }, workTicks: settings.huntTicks, priority: 3, data: { action: 'hunt', lodgeId: lodge.id } });
+      }
+    }
+    // Ambushes at the resting places of the herds on their ranges.
+    for (const lodge of settings.ranges.enabled ? lodges(state) : []) {
+      for (const { route, group } of rangeTargets(state, settings, lodge, intensity)) {
+        for (let n = 0; n < settings.ranges.huntersPerRange; n += 1) {
+          out.push({
+            key: `hunt:${lodge.id}:${group.kind}:${n}`, target: { x: group.site.rest.x, y: group.site.rest.y }, workTicks: settings.huntTicks, priority: 3,
+            data: { action: 'rangeHunt', lodgeId: lodge.id, routeId: route.id, kind: group.kind },
+          });
+        }
       }
     }
     return out;
@@ -361,7 +516,11 @@ registerTaskProvider({
     if (!lodge) return null;
     const settings = getHuntingSettings(config);
     const intensity = Math.min(1, Math.max(0, getLeverSetting(state, 'hunting.intensity', settings.intensity)));
-    const waiting = herdsNear(state, settings, lodge, settings.approach).some((entry) => entry.taken < entry.initial * intensity);
+    if (job.data.action === 'rangeHunt') {
+      const target = rangeTargets(state, settings, lodge, intensity).find((entry) => entry.group.kind === job.data.kind);
+      return target ? { x: target.group.site.rest.x, y: target.group.site.rest.y } : null;
+    }
+    const waiting = herdsNear(state, settings, lodge, settings.approach).some((entry) => herdOpen(state, settings, entry, intensity));
     return waiting ? { x: lodge.x, y: lodge.y } : null;
   },
   // A hunter at the lodge only makes progress while a herd is within reach.
@@ -391,31 +550,31 @@ registerTaskProvider({
     const lodge = lodges(state).find((entry) => entry.id === job.data.lodgeId);
     if (!lodge) return;
     const intensity = Math.min(1, Math.max(0, getLeverSetting(state, 'hunting.intensity', settings.intensity)));
-    const herd = herdsNear(state, settings, lodge).find((entry) => entry.taken < entry.initial * intensity);
-    if (!herd) return;
-    const roll = Math.random();
-    const risk = settings.deathChance * (1 - settings.experienceRelief * huntingExperience(dwarf)) * getTechniqueFactor(state, config, 'tracking')
-      * guildFactor(state, config, 'hunting_survey', 'hunt');
-    if (roll < risk) {
-      state.deathsByCause.hunt = num(state.deathsByCause.hunt) + 1;
-      state.deathsCount = num(state.deathsCount) + 1;
-      state.lastDeathTick = Number(state.tick || 0);
-      state.dwarves = state.dwarves.filter((entry) => entry.id !== dwarf.id);
-      state.jobs = state.jobs.filter((entry) => entry.dwarfId !== dwarf.id);
-      record.stats.deaths += 1;
+    if (job.data.action === 'rangeHunt') {
+      const target = rangeTargets(state, settings, lodge, intensity).find((entry) => entry.group.kind === job.data.kind);
+      if (!target) return;
+      const amount = huntOutcome(state, config, settings, record, dwarf, Math.floor(target.group.heads));
+      if (!amount || amount <= 0) return;
+      const { route, group } = target;
+      if (group.kind === 'summer') route.away = num(route.away) - amount;
+      else route.stock = num(route.stock) - amount;
+      route.yearTaken = num(route.yearTaken) + amount;
+      record.stats.rangeFood = num(record.stats.rangeFood) + amount;
+      bringHome(state, record, amount);
       return;
     }
-    const raw = settings.yieldMin + Math.floor(Math.random() * (settings.yieldMax - settings.yieldMin + 1));
-    // Colony bonuses help hunters take more of the passing herd, never more than it holds.
-    const amount = Math.min(herd.remaining, Math.round(raw * getFoodWorkMultiplier(state, config)));
-    if (amount <= 0) return;
+    const herd = herdsNear(state, settings, lodge).find((entry) => herdOpen(state, settings, entry, intensity));
+    if (!herd) return;
+    const amount = huntOutcome(state, config, settings, record, dwarf, herd.remaining);
+    if (!amount || amount <= 0) return;
     herd.remaining -= amount;
     herd.taken += amount;
-    state.stockpile.food = num(state.stockpile.food) + amount;
-    recordWorkFlow(state, 'food', 'lodge', amount);
-    record.stats.hunts += 1;
-    record.stats.food += amount;
+    if (settings.ranges.enabled) {
+      const route = routeById(state, herd.routeId);
+      if (route) route.yearTaken = num(route.yearTaken) + amount;
+    }
+    bringHome(state, record, amount);
   },
 });
 
-module.exports = { getHuntingSettings, updateHunting, lodges };
+module.exports = { getHuntingSettings, getRangeSettings, updateHunting, lodges, rangeGroups };

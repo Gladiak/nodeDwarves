@@ -5,8 +5,11 @@
 // it as one herd along its route in spring and autumn; this view reads that state and nothing else.
 //   - A herd on its way is a column along its route, dense at the head and thinning at the tail, one glyph for
 //     every `head_per_glyph` animals (at most `max_glyphs`); at a resting place on the route it spreads out.
-//   - Between the migrations the route's stock, which the simulation keeps off the map, grazes on its seasonal
-//     range: the quietest good grazing within `range_radius` of the half of its route it went to (the far half in
+//   - With the herds' ranges in the simulation (`hunting.ranges`, E195) each route's herd is drawn where the
+//     simulation keeps it: its winter range holds the route's stock (the residents all year, everyone in winter), its
+//     summer range the migrants that went there in spring; the ranges are the simulation's (wild_ranges.js).
+//   - Without them, between the migrations the route's stock, which the simulation keeps off the map, grazes on its
+//     seasonal range of this view: the quietest good grazing within `range_radius` of the half of its route it went to (the far half in
 //     spring and summer, the near half in autumn and winter). Quiet is the distance from anything the dwarves
 //     built or use (buildings, roads, camps, summer pastures); summer ranges favour high ground, winter ranges low
 //     ground with forest for shelter, both water nearby, away from the map's edge. Two routes keep their ranges
@@ -20,9 +23,10 @@
 // keep the old drawing (the head and its fixed offsets).
 
 const { normalizeDayNight, darknessAt } = require('./day_night');
+const {
+  grazable, forestEdge, disturbanceCells, quietDistances, computeRangeSites,
+} = require('../../simulation/land/wild_ranges');
 
-// Grazing value of each open land type; forest only shelters a resting herd at its edge.
-const GRAZING = { pasture: 1, grass: 0.9, plain: 0.85, fertile: 0.8, food: 0.8, steppe: 0.7, hill: 0.6 };
 const DEFAULT_CYCLE = { dayTicks: 150, nightTicks: 50, transitionTicks: 40, cycleTicks: 280 };
 const CACHE_LIMIT = 8;
 const quietCache = new Map();
@@ -66,42 +70,6 @@ function idNumber(id) {
   return h | 0;
 }
 
-function terrainType(state, x, y) {
-  const row = state.terrain && state.terrain.types && state.terrain.types[y];
-  return row ? row[x] : undefined;
-}
-
-// Open land a herd grazes on.
-function grazable(state, x, y) {
-  return GRAZING[terrainType(state, x, y)] > 0;
-}
-
-// Forest next to open land: shelter for a resting herd.
-function forestEdge(state, x, y) {
-  if (terrainType(state, x, y) !== 'forest') return false;
-  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => grazable(state, x + dx, y + dy));
-}
-
-// The cells anything of the dwarves stands on or uses: buildings, roads, camps and the farms' summer pastures.
-function disturbanceCells(state, width, height) {
-  const cells = [];
-  const add = (x, y) => {
-    const cx = Math.round(Number(x)); const cy = Math.round(Number(y));
-    if (Number.isFinite(cx) && Number.isFinite(cy) && cx >= 0 && cy >= 0 && cx < width && cy < height) cells.push(cy * width + cx);
-  };
-  for (const structure of state.structures || []) {
-    if (!structure) continue;
-    add(structure.x, structure.y);
-    if (structure.herd && structure.herd.summer) add(structure.herd.summer.x, structure.herd.summer.y);
-  }
-  const roads = state.roads && state.roads.types;
-  if (roads && state.roads.width === width) {
-    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) if (roads[y] && roads[y][x]) cells.push(y * width + x);
-  }
-  for (const camp of (state.externalCamps && state.externalCamps.camps) || []) if (camp) add(camp.x, camp.y);
-  return cells.sort((a, b) => a - b);
-}
-
 function remember(cache, key, value) {
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
   cache.set(key, value);
@@ -114,133 +82,18 @@ function quietField(state, width, height) {
   const key = `${width}x${height}:${(state.mapLayers && state.mapLayers.terrainKey) || ''}:${sources.join(',')}`;
   const cached = quietCache.get(key);
   if (cached) return cached;
-  const cap = 255;
-  const distance = new Uint8Array(width * height).fill(cap);
-  const queue = new Int32Array(width * height);
-  let head = 0; let tail = 0;
-  for (const index of sources) {
-    if (distance[index] === 0) continue;
-    distance[index] = 0;
-    queue[tail++] = index;
-  }
-  while (head < tail) {
-    const index = queue[head++];
-    const x = index % width; const y = (index - x) / width;
-    const next = distance[index] + 1;
-    if (next >= cap) continue;
-    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-      const at = ny * width + nx;
-      if (distance[at] <= next) continue;
-      distance[at] = next;
-      queue[tail++] = at;
-    }
-  }
+  const distance = quietDistances(width, height, sources);
   return remember(quietCache, key, { key, distance });
 }
 
-// Normalised elevation (0 lowest, 1 highest of the map), or null without an elevation layer.
-function elevationAt(layers, index, span) {
-  if (!span) return null;
-  return (layers.elevation[index] - span.min) / span.range;
-}
-
-function elevationSpan(layers) {
-  if (!layers || !layers.elevation || !layers.elevation.length) return null;
-  let min = Infinity; let max = -Infinity;
-  for (const value of layers.elevation) { if (value < min) min = value; if (value > max) max = value; }
-  return max - min > 1e-6 ? { min, range: max - min } : null;
-}
-
-// How good a cell is as the heart of a seasonal range (0 when the herd would not graze there).
-function rangeScore(state, settings, layers, span, quiet, kind, x, y, steps) {
-  const { width } = layers;
-  const index = y * width + x;
-  const forage = GRAZING[terrainType(state, x, y)] || 0;
-  if (forage <= 0) return 0;
-  const d = quiet.distance[index];
-  if (d < settings.minDistance) return 0;
-  const calm = Math.min(1, (d - settings.minDistance + 1) / Math.max(1, settings.quietDistance - settings.minDistance + 1));
-  let room = 0;
-  let shelter = 0;
-  const r = settings.grazeRadius;
-  for (let dy = -r; dy <= r; dy += 1) for (let dx = -r; dx <= r; dx += 1) {
-    if (Math.abs(dx) + Math.abs(dy) > r) continue;
-    const nx = x + dx; const ny = y + dy;
-    if (nx < 0 || ny < 0 || nx >= width || ny >= layers.height) continue;
-    if (grazable(state, nx, ny) && quiet.distance[ny * width + nx] >= settings.minDistance - 1) room += 1;
-    else if (forestEdge(state, nx, ny)) shelter += 1;
-  }
-  const roomFactor = Math.min(1, room / (settings.maxGlyphs * 1.5));
-  const water = layers.waterDistance && layers.waterDistance[index] <= 4 ? 1.15 : 1;
-  const e = elevationAt(layers, index, span);
-  let season = 1;
-  if (e !== null) season = kind === 'summer' ? 0.5 + e : 1.5 - e;
-  if (kind === 'winter' && shelter > 0) season *= 1.2;
-  // Away from the map's edge, so a range lies inside the valley rather than along its frame.
-  const edge = Math.min(x, y, width - 1 - x, layers.height - 1 - y);
-  const inside = Math.min(1, (edge + 1) / 5);
-  return forage * calm * roomFactor * water * season * inside * (1 - 0.01 * steps);
-}
-
 // The heart of each route's range for a season kind ('summer' or 'winter'), routes in order and kept
-// `range_spacing` apart; cached by the quiet field, the routes and the kind.
+// `range_spacing` apart (src/simulation/land/wild_ranges.js); cached by the quiet field, the routes and the kind.
 function rangeSites(state, settings, layers, quiet, routes, kind) {
   const key = `${quiet.key}|${kind}|${JSON.stringify(settings)}|${routes.map((route) => `${route.id}:${route.path.length}`).join(',')}`;
   const cached = rangeCache.get(key);
   if (cached) return cached;
-  const { width, height } = layers;
-  const span = elevationSpan(layers);
-  const sites = new Map();
-  const taken = [];
-  for (const route of routes) {
-    const path = Array.isArray(route.path) ? route.path : [];
-    if (path.length < 2) continue;
-    const half = Math.floor(path.length / 2);
-    const seeds = kind === 'summer' ? path.slice(half) : path.slice(0, half + 1);
-    const steps = new Int16Array(width * height).fill(-1);
-    const queue = [];
-    for (const tile of seeds) {
-      const index = tile.y * width + tile.x;
-      if (tile.x < 0 || tile.y < 0 || tile.x >= width || tile.y >= height || steps[index] >= 0) continue;
-      steps[index] = 0;
-      queue.push(index);
-    }
-    let best = null;
-    let bestScore = 0;
-    for (let head = 0; head < queue.length; head += 1) {
-      const index = queue[head];
-      const x = index % width; const y = (index - x) / width;
-      let score = rangeScore(state, settings, layers, span, quiet, kind, x, y, steps[index]);
-      for (const site of taken) if (Math.abs(site.x - x) + Math.abs(site.y - y) < settings.rangeSpacing) score *= 0.3;
-      if (score > bestScore) { bestScore = score; best = { x, y }; }
-      if (steps[index] >= settings.rangeRadius) continue;
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-        const at = ny * width + nx;
-        if (steps[at] >= 0) continue;
-        const type = terrainType(state, nx, ny);
-        if (!(GRAZING[type] > 0) && type !== 'forest') continue;
-        steps[at] = steps[index] + 1;
-        queue.push(at);
-      }
-    }
-    if (!best) continue;
-    // Where the herd rests: the nearest forest edge, else open land by the water, within the graze radius.
-    let rest = best;
-    let restDistance = Infinity;
-    const r = settings.grazeRadius + 1;
-    for (let dy = -r; dy <= r; dy += 1) for (let dx = -r; dx <= r; dx += 1) {
-      const nx = best.x + dx; const ny = best.y + dy;
-      const d = Math.abs(dx) + Math.abs(dy);
-      if (d > r || d >= restDistance || nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-      const nearWater = layers.waterDistance && layers.waterDistance[ny * width + nx] <= 1 && grazable(state, nx, ny);
-      if ((forestEdge(state, nx, ny) || nearWater) && quiet.distance[ny * width + nx] >= settings.minDistance) { rest = { x: nx, y: ny }; restDistance = d; }
-    }
-    sites.set(route.id, { x: best.x, y: best.y, rest });
-    taken.push(best);
-  }
-  return remember(rangeCache, key, sites);
+  const shared = { ...settings, roomCells: settings.maxGlyphs * 1.5 };
+  return remember(rangeCache, key, computeRangeSites(state, shared, layers, quiet.distance, routes, kind));
 }
 
 // Where in its day a herd on its range is: resting at night and in the middle of the day, else grazing.
@@ -340,7 +193,6 @@ function wildHerdsView(state, config) {
   const { width, height } = layers;
   const season = state.season && state.season.name;
   const coat = season === 'autumn' || season === 'winter' ? 'winter' : 'summer';
-  const tick = Math.floor(Number(state.tick) || 0);
   const byId = new Map(routes.map((route) => [route.id, route]));
   const view = [];
   const onMap = new Set();
@@ -360,23 +212,16 @@ function wildHerdsView(state, config) {
       x: herd.x, y: herd.y, cells,
     });
   }
-  const grazingRoutes = routes.filter((route) => !onMap.has(route.id) && Math.floor(Number(route.stock) || 0) >= 1);
-  if (!grazingRoutes.length || !season) return view;
-  const kind = season === 'spring' || season === 'summer' ? 'summer' : 'winter';
-  const quiet = quietField(state, width, height);
-  const sites = rangeSites(state, settings, layers, quiet, routes, kind);
+  if (!season) return view;
+  const tick = Math.floor(Number(state.tick) || 0);
   const resting = restingNow(config, tick);
-  for (const route of grazingRoutes) {
-    const site = sites.get(route.id);
-    if (!site) continue;
-    const salt = idNumber(route.id);
-    const animals = Math.floor(Number(route.stock));
+  const quiet = quietField(state, width, height);
+  // A group of a route's herd on a range: spread out and wandering while it grazes, close together at rest.
+  const drawGroup = (route, site, kind, animals, id, salt) => {
     const count = glyphCount(settings, animals);
     let cells;
-    let anchor;
     if (resting) {
-      anchor = site.rest;
-      cells = clusterCells(state, width, height, anchor.x, anchor.y, count, salt);
+      cells = clusterCells(state, width, height, site.rest.x, site.rest.y, count, salt);
     } else {
       // The grazing centre drifts from one hashed point of the range to the next over `wander_ticks`.
       const period = Math.floor(tick / settings.wanderTicks);
@@ -389,15 +234,40 @@ function wildHerdsView(state, config) {
       const [bx, by] = point(period + 1);
       const cx = site.x + Math.round(ax + (bx - ax) * t);
       const cy = site.y + Math.round(ay + (by - ay) * t);
-      anchor = cx >= 0 && cy >= 0 && cx < width && cy < height && grazable(state, cx, cy) && quiet.distance[cy * width + cx] >= settings.minDistance
+      const anchor = cx >= 0 && cy >= 0 && cx < width && cy < height && grazable(state, cx, cy) && quiet.distance[cy * width + cx] >= settings.minDistance
         ? { x: cx, y: cy } : { x: site.x, y: site.y };
       cells = spreadCells(state, settings, quiet, width, height, anchor.x, anchor.y, count, salt + period, settings.minDistance - 1);
     }
     if (!cells.length) cells = [{ x: site.x, y: site.y }];
     view.push({
-      id: `range:${route.id}`, routeId: route.id, mode: resting ? 'resting' : 'grazing', range: kind, heading: null,
+      id, routeId: route.id, mode: resting ? 'resting' : 'grazing', range: kind, heading: null,
       remaining: animals, initial: 0, taken: 0, coat, x: cells[0].x, y: cells[0].y, cells,
     });
+  };
+  // With the simulation's ranges (`hunting.ranges`, E195) the herds live on the map: the winter range holds the
+  // route's stock, the summer range the migrants that went there in spring.
+  if (routes.some((route) => route.ranges)) {
+    for (const route of routes) {
+      if (!route.ranges) continue;
+      for (const [kind, heads, extra] of [['winter', route.stock, 0], ['summer', route.away, 7]]) {
+        const site = route.ranges[kind];
+        const animals = Math.floor(Number(heads) || 0);
+        if (!site || !site.rest || animals < 1) continue;
+        drawGroup(route, site, kind, animals, `range:${route.id}:${kind}`, idNumber(route.id) + extra);
+      }
+    }
+    return view;
+  }
+  // Without them the stock the simulation keeps off the map between the migrations grazes on the range of the
+  // season, chosen here.
+  const grazingRoutes = routes.filter((route) => !onMap.has(route.id) && Math.floor(Number(route.stock) || 0) >= 1);
+  if (!grazingRoutes.length) return view;
+  const kind = season === 'spring' || season === 'summer' ? 'summer' : 'winter';
+  const sites = rangeSites(state, settings, layers, quiet, routes, kind);
+  for (const route of grazingRoutes) {
+    const site = sites.get(route.id);
+    if (!site) continue;
+    drawGroup(route, site, kind, Math.floor(Number(route.stock)), `range:${route.id}`, idNumber(route.id));
   }
   return view;
 }
