@@ -1086,7 +1086,7 @@ function toggleLensMode() {
 // under the cursor.
 function openLensSheet() {
   const here = viewDepth(state) === 0 ? dwarvesAt(state, lens.x, lens.y)[0] : null;
-  const id = (lens.detail && detailDwarfId(lens, state)) || lens.followId || (here && here.id);
+  const id = (lens.detail && detailDwarfId(lens, state, config)) || lens.followId || (here && here.id);
   if (!id) return false;
   openInspect(state);
   const index = state.ui.inspect.ids.indexOf(id);
@@ -1119,8 +1119,8 @@ function handleLensKey(text, i) {
   const settings = getLensSettings(config);
   // In the detail view Tab walks through the tile's elements; otherwise it jumps to the next point of interest.
   if (char === '\t') {
-    if (lens.detail) cycleDetailItem(lens, state, 1);
-    else cycleLensTarget(lens, state, runtime, 1);
+    if (lens.detail) cycleDetailItem(lens, state, 1, config);
+    else cycleLensTarget(lens, state, runtime, 1, config);
     return 1;
   }
   if (char === 'd' || char === 'D') { toggleLensDetail(lens, startItem(lens)); return 1; }
@@ -1139,8 +1139,8 @@ function handleLensKey(text, i) {
     if (text.startsWith(seq, i)) { lensGoHome(lens, state, runtime); return seq.length; }
   }
   if (text.startsWith('\u001b[Z', i)) {
-    if (lens.detail) cycleDetailItem(lens, state, -1);
-    else cycleLensTarget(lens, state, runtime, -1);
+    if (lens.detail) cycleDetailItem(lens, state, -1, config);
+    else cycleLensTarget(lens, state, runtime, -1, config);
     return 3;
   }
   return 0;

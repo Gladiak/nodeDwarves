@@ -25,6 +25,7 @@ const {
   HEADING, MUTED, VALUE, BAD, lensTranslator, viewDepth, row, seg, heading, wrapRow, keepRows, fitRow, nodeAt, buildSite,
   structureInfo, nodeReasons, campsAt, campInfo, merchantInfo, herdInfo, dwarfInfo, tileInfo, floorInfo,
 } = require('./lens_text');
+const { wildHerdsView, herdsAtCell } = require('../map/wild_herds');
 const { buildDetailLines, detailTitle } = require('./lens_detail');
 
 // Rows of block 2 and the problems found there ({ status, text }).
@@ -64,8 +65,8 @@ function hereRows(state, config, x, y, depth, tr) {
   if (merchant && merchant.x === x && merchant.y === y && merchant.phase && merchant.phase !== 'away') {
     rows.push(row([seg(tr('lens.here.merchant'), VALUE), seg(` · ${merchantInfo(merchant, tr).facts.join(' · ')}`, MUTED)], 1));
   }
-  for (const herd of (state.wildlife && state.wildlife.herds) || []) {
-    if (herd && herd.x === x && herd.y === y) rows.push(row([seg(tr('lens.here.wild_herd'), VALUE), seg(` · ${herdInfo(herd, tr).facts.join(' · ')}`, MUTED)], 2));
+  for (const herd of herdsAtCell(wildHerdsView(state, config), x, y)) {
+    rows.push(row([seg(tr('lens.here.wild_herd'), VALUE), seg(` · ${herdInfo(herd, tr).facts.join(' · ')}`, MUTED)], 2));
   }
   if (((state.raid && state.raid.beasts) || []).some((beast) => beast && beast.x === x && beast.y === y)) {
     rows.push(row([seg(tr('lens.here.beast'), BAD)], 1));

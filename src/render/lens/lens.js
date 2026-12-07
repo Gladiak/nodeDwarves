@@ -6,6 +6,7 @@
 // here reads the game state and changes only the lens object it is given; none draws a random number.
 
 const { isMapInsetCell } = require('../../runtime');
+const { wildHerdsView } = require('../map/wild_herds');
 
 // Lens settings (display.lens) with safe bounds.
 function getLensSettings(config) {
@@ -144,8 +145,9 @@ function dwarvesAt(state, x, y) {
     .sort((a, b) => Number(a.spawnIndex || 0) - Number(b.spawnIndex || 0));
 }
 
-// The cells worth a look, each once: dwarves, buildings, camps, the merchant, wild herds and beasts.
-function pointsOfInterest(state, runtime) {
+// The cells worth a look, each once: dwarves, buildings, camps, the merchant, wild herds (the first cell of each
+// herd the map draws) and beasts.
+function pointsOfInterest(state, runtime, config) {
   const seen = new Set();
   const points = [];
   const add = (x, y) => {
@@ -159,17 +161,17 @@ function pointsOfInterest(state, runtime) {
   for (const camp of (state && state.externalCamps && state.externalCamps.camps) || []) add(camp.x, camp.y);
   const merchant = state && state.merchant;
   if (merchant && merchant.phase && merchant.phase !== 'away' && Number.isFinite(merchant.x)) add(merchant.x, merchant.y);
-  for (const herd of (state && state.wildlife && state.wildlife.herds) || []) add(herd.x, herd.y);
+  for (const herd of wildHerdsView(state, config)) add(herd.x, herd.y);
   for (const beast of (state && state.raid && state.raid.beasts) || []) add(beast.x, beast.y);
   return points;
 }
 
 // Jump to the next (dir 1) or previous (dir -1) point of interest, nearest first from where the jumping began.
-function cycleLensTarget(lens, state, runtime, dir = 1) {
+function cycleLensTarget(lens, state, runtime, dir = 1, config) {
   if (!lens.open) return false;
   if (!lens.poi) lens.poi = { x: lens.x, y: lens.y, index: -1 };
   const anchor = lens.poi;
-  const points = pointsOfInterest(state, runtime)
+  const points = pointsOfInterest(state, runtime, config)
     .filter((point) => point.x !== anchor.x || point.y !== anchor.y)
     .map((point) => ({ ...point, d: Math.abs(point.x - anchor.x) + Math.abs(point.y - anchor.y) }))
     .sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);

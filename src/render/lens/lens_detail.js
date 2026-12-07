@@ -11,9 +11,10 @@ const {
   VALUE, MUTED, BAD, row, seg, fact, heading, wrapRow, keepRows, fitRow, viewDepth, nodeAt, buildSite, nameList,
   structureInfo, nodeReasons, campsAt, campInfo, merchantInfo, herdInfo, dwarfInfo, tileInfo, floorInfo, dwarvesAt,
 } = require('./lens_text');
+const { wildHerdsView, herdsAtCell } = require('../map/wild_herds');
 
 // The elements of the tile at (x, y), most telling first: [{ kind, id }].
-function lensItems(state, x, y, depth = viewDepth(state)) {
+function lensItems(state, x, y, depth = viewDepth(state), config) {
   if (depth > 0) return [{ kind: 'floor', id: String(depth) }, { kind: 'tile', id: 'tile' }];
   const items = [];
   const structures = (state.structures || []).filter((entry) => entry && entry.x === x && entry.y === y);
@@ -24,7 +25,7 @@ function lensItems(state, x, y, depth = viewDepth(state)) {
   for (const camp of campsAt(state, x, y)) items.push({ kind: 'camp', id: camp.id });
   const merchant = state.merchant;
   if (merchant && merchant.x === x && merchant.y === y && merchant.phase && merchant.phase !== 'away') items.push({ kind: 'merchant', id: 'merchant' });
-  for (const herd of (state.wildlife && state.wildlife.herds) || []) if (herd && herd.x === x && herd.y === y) items.push({ kind: 'herd', id: herd.id });
+  for (const herd of herdsAtCell(wildHerdsView(state, config), x, y)) items.push({ kind: 'herd', id: herd.id });
   if (((state.raid && state.raid.beasts) || []).some((beast) => beast && beast.x === x && beast.y === y)) items.push({ kind: 'beast', id: 'beast' });
   for (const dwarf of dwarvesAt(state, x, y)) items.push({ kind: 'dwarf', id: dwarf.id });
   items.push({ kind: 'tile', id: 'tile' });
@@ -48,17 +49,17 @@ function startItem(lens) {
 }
 
 // Show the next (dir 1) or previous (dir -1) element of the tile in the detail view.
-function cycleDetailItem(lens, state, dir = 1) {
+function cycleDetailItem(lens, state, dir = 1, config) {
   if (!lens.open || !lens.detail) return false;
-  const items = lensItems(state, lens.x, lens.y);
+  const items = lensItems(state, lens.x, lens.y, undefined, config);
   const next = (itemIndex(lens, items) + (dir < 0 ? -1 : 1) + items.length) % items.length;
   lens.itemKey = itemKeyOf(items[next]);
   return true;
 }
 
 // The dwarf the detail view shows, if it shows one (for Enter: the dwarf sheet).
-function detailDwarfId(lens, state) {
-  const items = lensItems(state, lens.x, lens.y);
+function detailDwarfId(lens, state, config) {
+  const items = lensItems(state, lens.x, lens.y, undefined, config);
   const item = items[itemIndex(lens, items)];
   return item && item.kind === 'dwarf' ? item.id : null;
 }
@@ -111,7 +112,7 @@ function itemCard(item, state, config, lens, tr, cache) {
     return { name, rows: [row([seg(name, VALUE)], 0), row([seg(info.facts.join(' · '))], 1)], details: info.details, reasons: [] };
   }
   if (item.kind === 'herd') {
-    const herd = ((state.wildlife && state.wildlife.herds) || []).find((entry) => entry && entry.id === item.id);
+    const herd = wildHerdsView(state, config).find((entry) => entry.id === item.id);
     if (herd) {
       const info = herdInfo(herd, tr);
       const name = tr('lens.here.wild_herd');
@@ -141,7 +142,7 @@ function itemCard(item, state, config, lens, tr, cache) {
 
 // The detail view's title parts: the element's name, its place in the list and the list's length.
 function detailTitle(state, config, lens, tr) {
-  const items = lensItems(state, lens.x, lens.y);
+  const items = lensItems(state, lens.x, lens.y, undefined, config);
   const index = itemIndex(lens, items);
   const card = itemCard(items[index], state, config, lens, tr, createDwarfIdentityCache());
   const name = String(card.name || '');
@@ -150,7 +151,7 @@ function detailTitle(state, config, lens, tr) {
 
 // The detail view's content rows, fitted to `width` and at most `room` rows.
 function buildDetailLines(state, config, lens, width, room, tr) {
-  const items = lensItems(state, lens.x, lens.y);
+  const items = lensItems(state, lens.x, lens.y, undefined, config);
   const index = itemIndex(lens, items);
   const card = itemCard(items[index], state, config, lens, tr, createDwarfIdentityCache());
   const rows = card.rows.filter((entry) => entry.text);

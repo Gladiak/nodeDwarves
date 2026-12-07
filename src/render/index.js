@@ -12,6 +12,7 @@ const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./map/story_
 const { renderEpicConflicts } = require('./map/epic_conflicts');
 const { renderLandmarks } = require('./map/landmarks');
 const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
+const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { getColorConfig, applyColor } = require('./colors');
 const { resolveDayNight, applyDayNight, nightPanelColors } = require('./map/day_night');
 const { resolveWeatherAtmosphere, applyWeatherClouds } = require('./map/weather_atmosphere');
@@ -774,23 +775,15 @@ function renderFrame(state, config, runtime, options = {}) {
       }
     }
 
-    const wildlife = state.wildlife;
-    if (wildlife && Array.isArray(wildlife.herds)) {
-      const herdSymbol = symbols.herd || '&';
-      for (const herd of wildlife.herds) {
-        if (!herd || Number(herd.remaining || 0) <= 0) {
-          continue;
-        }
-        const offsets = Array.isArray(herd.offsets) && herd.offsets.length > 0
-          ? herd.offsets
-          : [{ dx: 0, dy: 0 }];
-        for (const offset of offsets) {
-          const x = herd.x + Number(offset.dx || 0);
-          const y = herd.y + Number(offset.dy || 0);
-          if (grid[y] && grid[y][x] !== undefined) {
-            grid[y][x] = applyColor(herdSymbol, 'herd', colors);
-          }
-        }
+    // Wild herds (display.wild_herds): columns on their routes, grazing or resting on their seasonal ranges in
+    // between, in the season's coat; never over a building or a dwarf.
+    const herdSymbol = symbols.herd || '&';
+    for (const herd of wildHerdsView(state, config)) {
+      const herdKey = herdColorKey(herd, colors);
+      for (const cell of herd.cells) {
+        const at = `${cell.x},${cell.y}`;
+        if (!grid[cell.y] || grid[cell.y][cell.x] === undefined || structurePositions.has(at) || dwarfPositions.has(at)) continue;
+        grid[cell.y][cell.x] = applyColor(herdSymbol, herdKey, colors);
       }
     }
 

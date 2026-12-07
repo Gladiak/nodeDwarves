@@ -61,7 +61,7 @@ const WATER_MOTION_GROUP_MIN = 8; // moving water at its extremes vs open land, 
 const activeTheme = ((config.display || {}).themes || {})[(config.display || {}).theme] || {};
 const BACKGROUND = Array.isArray(activeTheme.background) && activeTheme.background.length === 3 ? activeTheme.background.map(Number) : [24, 24, 27];
 const GAMEPLAY = ['dwarf', 'house', 'mine', 'ruins', 'workshop', 'sawmill', 'watchtower', 'brewery', 'armory', 'granary', 'farm',
-  'lodge', 'latrine', 'hospital', 'beast', 'herd', 'terrain_road',
+  'lodge', 'latrine', 'hospital', 'beast', 'herd', 'herd_winter', 'terrain_road',
   'merchant', 'external_camp_caravan'];
 
 // Typical dark-terminal ANSI 16 palette (VS Code / xterm-like).

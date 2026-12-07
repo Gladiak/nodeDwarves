@@ -996,6 +996,18 @@
     "livingMap": {
       "enabled": true
     },
+    "wild_herds": {
+      "enabled": true,
+      "head_per_glyph": 9,
+      "max_glyphs": 8,
+      "quiet_distance": 12,
+      "min_distance": 5,
+      "range_radius": 20,
+      "range_spacing": 8,
+      "graze_radius": 3,
+      "wander_radius": 3,
+      "wander_ticks": 80
+    },
     "map_animations": {
       "enabled": true,
       "water": {
@@ -2093,6 +2105,7 @@
             "story_focus_critical": "\u001b[38;2;238;212;159m",
             "story_focus_legendary": "\u001b[38;2;245;189;230m",
             "herd": "\u001b[38;2;226;194;174m",
+            "herd_winter": "\u001b[38;2;150;112;66m",
             "food": "\u001b[38;2;166;218;149m",
             "water": "\u001b[38;2;138;173;244m",
             "wood": "\u001b[38;2;238;212;159m",
@@ -2349,6 +2362,7 @@
         "story_focus_critical": "\u001b[93m",
         "story_focus_legendary": "\u001b[95m",
         "herd": "\u001b[38;2;222;196;170m",
+        "herd_winter": "\u001b[38;2;150;112;66m",
         "food": "\u001b[32m",
         "water": "\u001b[34m",
         "wood": "\u001b[33m",

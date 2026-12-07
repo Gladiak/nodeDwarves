@@ -457,9 +457,19 @@ function merchantInfo(merchant, tr) {
   return { facts, details, reasons: [] };
 }
 
-// A wild herd's facts.
+// A wild herd's facts: its head count and, for a herd of the map's view (src/render/map/wild_herds.js), what
+// it is doing (on its way and where to, resting on its way, grazing or resting on its summer or winter range).
 function herdInfo(herd, tr) {
   const facts = [tr('lens.here.herd', { count: Math.round(Number(herd.remaining || 0)) })];
+  const heading = { east: 'lens.here.herd_migrating_east', west: 'lens.here.herd_migrating_west', north: 'lens.here.herd_migrating_north', south: 'lens.here.herd_migrating_south' };
+  const doing = { grazing: 'lens.here.herd_grazing', resting: 'lens.here.herd_resting' };
+  const range = { summer: 'lens.here.herd_range_summer', winter: 'lens.here.herd_range_winter' };
+  if (herd.mode === 'migrating' && heading[herd.heading]) facts.push(tr(heading[herd.heading]));
+  else if (herd.mode === 'stopover') facts.push(tr('lens.here.herd_stopover'));
+  else if (doing[herd.mode]) {
+    facts.push(tr(doing[herd.mode]));
+    if (range[herd.range]) facts.push(tr(range[herd.range]));
+  }
   const details = [];
   if (Number(herd.initial) > 0) details.push([tr('lens.detail.hunted'), tr('lens.detail.hunted_value', { taken: Math.round(Number(herd.taken || 0)), initial: Math.round(Number(herd.initial)) })]);
   return { facts, details, reasons: [] };
