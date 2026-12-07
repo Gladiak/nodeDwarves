@@ -11,7 +11,7 @@
 // or below ground, and the map stays in daylight when a whole day would pass in under `min_cycle_seconds`
 // of wall time (no flashing at the high speeds).
 
-const { foregroundRgb } = require('../colors');
+const { foregroundRgb, hasBackgroundColor } = require('../colors');
 
 // Clamp a number to [min, max], falling back when it is not finite.
 function clampNumber(value, min, max, fallback) {
@@ -219,7 +219,7 @@ function nightForeground(rgb, kind, settings, darkness, light, spark) {
 const cellCache = new Map();
 function nightCell(cell, kind, settings, darkness, light, spark) {
   const text = String(cell);
-  if (text.includes('[48;') || /\x1b\[(?:[0-9;]*;)?4[0-7]m/.test(text)) return cell;
+  if (hasBackgroundColor(text)) return cell;
   const d = Math.round(darkness * 64) / 64;
   const l = Math.round(light * 24) / 24;
   const key = `${kind}|${d}|${l}|${spark ? 1 : 0}|${text}`;

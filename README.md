@@ -90,6 +90,9 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   outcomes.
 - 🎞️ A restrained story-focus overlay highlights involved dwarves and critical locations.
   Follow event and saga context in the Event Log and the Colony Report.
+- ☻ Dwarves wear the full face; every other character wears the hollow one ☺, each in its own colour:
+  the merchant, the camps' caravans and the raiders of the deep. A dwarf painted teal, pale gold or pink
+  is in the current story's spotlight.
 - ⏱️ Explicit controls from `0.5x` through batched `100x`, plus exact single-step, support both close
   observation and rapid endgame trials. Critical beats temporarily slow the visible loop, legendary
   beats briefly hold it, and every accelerated tick still runs the full simulation, AI cadence, and

@@ -223,8 +223,26 @@ function dimCell(cell, factor) {
   });
 }
 
+// Whether a coloured cell sets a background: 48;2;r;g;b, 48;5;n or a basic 40-47 / 100-107 code, read
+// parameter by parameter, so a foreground such as 38;2;80;138;43 never counts as the background 43.
+function hasBackgroundColor(cell) {
+  const text = String(cell || '');
+  if (!text.includes('\x1b[')) return false;
+  for (const match of text.matchAll(/\x1b\[([0-9;]*)m/g)) {
+    const codes = match[1] === '' ? [0] : match[1].split(';').map(Number);
+    for (let index = 0; index < codes.length; index += 1) {
+      const code = codes[index];
+      if (code === 48) return true;
+      if (code === 38) { index += codes[index + 1] === 2 ? 4 : codes[index + 1] === 5 ? 2 : 0; continue; }
+      if ((code >= 40 && code <= 47) || (code >= 100 && code <= 107)) return true;
+    }
+  }
+  return false;
+}
+
 module.exports = {
   getColorConfig,
+  hasBackgroundColor,
   getResolvedDisplayColors,
   applyColor,
   colorizeLegend,

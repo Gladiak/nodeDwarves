@@ -101,7 +101,8 @@ function readLeafParent(root, parts) {
 // colour change reaches old saves; the Options choices are applied on top (displayChoices).
 const PRESENTATION_KEYS = ['themes', 'colors', 'colorblind', 'day_night', 'weather_effects', 'map_animations', 'ruins'];
 
-// Replace a loaded colony's presentation sections with the current config's, in place.
+// Replace a loaded colony's presentation sections with the current config's, in place, and its map glyph
+// table (`symbols`), so a glyph change (the other characters' hollow face) reaches old saves too.
 function refreshPresentation(target, current) {
   const display = target && target.display;
   const source = current && current.display;
@@ -109,6 +110,7 @@ function refreshPresentation(target, current) {
   for (const key of PRESENTATION_KEYS) {
     if (source[key] && typeof source[key] === 'object') display[key] = structuredClone(source[key]);
   }
+  if (current.symbols && typeof current.symbols === 'object') target.symbols = structuredClone(current.symbols);
   return target;
 }
 

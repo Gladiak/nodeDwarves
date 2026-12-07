@@ -189,7 +189,7 @@ function startSession(choice) {
   saveSettings = getSaveSettings(baseConfig);
   if (choice.loaded) {
     session = choice.loaded.session;
-    // A loaded colony keeps its own config; its palettes and map effects come from the current config and
+    // A loaded colony keeps its own config; its palettes, map effects and map glyphs come from the current config and
     // its display options follow the player's current choice (an option never chosen takes the default).
     refreshPresentation(session.config, fileConfig);
     applyPreferences(session.config, displayChoices(fileConfig, preferences), getMenuOptions(fileConfig), ['display.']);

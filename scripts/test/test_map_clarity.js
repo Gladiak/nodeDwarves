@@ -2,9 +2,11 @@
 'use strict';
 
 // Map clarity contracts (STRATEGY.md E79): in every season the terrain groups (open land, forest, water)
-// stay apart in perceived colour, the gameplay glyphs (dwarves, buildings, roads, beasts, herds) stand
-// out from every terrain colour of that season and from the dark terminal background, and no building
-// shares both glyph and colour with a road. Distances are OKLab Delta E x 100 (below 5 two colours are
+// stay apart in perceived colour, the gameplay glyphs (dwarves, buildings, roads, beasts, herds, merchant,
+// caravans) stand out from every terrain colour of that season and from the dark terminal background, and no
+// building shares both glyph and colour with a road. The other characters (merchant, camp caravans, Underrealm
+// hostiles) share the hollow face ☺, the dwarves keep the full one ☻, and in every theme each character's
+// colour stays apart from the dwarves, the story focus colours, the delvers and the other characters. Distances are OKLab Delta E x 100 (below 5 two colours are
 // hard to tell apart); ANSI 16 colours are measured on a typical dark-terminal palette, since terminals differ.
 // Water motion (`display.map_animations.water`) is checked at its brightest and darkest frame, and the
 // animated map is checked on a real world: colour only, same clock same frame, no clock no motion, no RNG.
@@ -27,12 +29,12 @@
 const assert = require('assert');
 const path = require('path');
 const { loadConfig } = require('../../src/config');
-const { getResolvedDisplayColors, getColorConfig, foregroundRgb } = require('../../src/render/colors');
+const { getResolvedDisplayColors, getColorConfig, foregroundRgb, hasBackgroundColor } = require('../../src/render/colors');
 const { buildGridBase } = require('../../src/render/map/grid');
 const { resolveWaterMotion, waterColorCode } = require('../../src/render/map/water_motion');
 const { normalizeWeatherLook } = require('../../src/render/map/weather_effects');
 const { resolveWeatherAtmosphere } = require('../../src/render/map/weather_atmosphere');
-const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors } = require('../../src/render/map/day_night');
+const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors, applyDayNight } = require('../../src/render/map/day_night');
 const { renderFrame } = require('../../src/render');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
@@ -52,13 +54,15 @@ const WITHIN_MIN = 3;        // inside a group the glyphs differ; colours may be
 const GLYPH_MIN = 6;         // gameplay glyph vs any terrain colour of the season
 const CONTRAST_MIN = 3;      // gameplay glyph vs the dark terminal background (WCAG ratio)
 const ROAD_MOUNTAIN_MIN = 10;
+const FIGURE_MIN = 12;       // a hollow-face character vs the dwarves, the story focus colours, the delvers and each other
 const WATER_MOTION_GROUP_MIN = 8; // moving water at its extremes vs open land, forest and rock
 // The dark terminal background the palette is drawn on: the active theme's own (`display.themes.<id>.background`),
 // or a typical dark terminal.
 const activeTheme = ((config.display || {}).themes || {})[(config.display || {}).theme] || {};
 const BACKGROUND = Array.isArray(activeTheme.background) && activeTheme.background.length === 3 ? activeTheme.background.map(Number) : [24, 24, 27];
 const GAMEPLAY = ['dwarf', 'house', 'mine', 'ruins', 'workshop', 'sawmill', 'watchtower', 'brewery', 'armory', 'granary', 'farm',
-  'lodge', 'latrine', 'hospital', 'beast', 'herd', 'terrain_road'];
+  'lodge', 'latrine', 'hospital', 'beast', 'herd', 'terrain_road',
+  'merchant', 'external_camp_caravan'];
 
 // Typical dark-terminal ANSI 16 palette (VS Code / xterm-like).
 const ANSI16 = { 30: [0, 0, 0], 31: [205, 49, 49], 32: [13, 188, 121], 33: [229, 229, 16], 34: [36, 114, 200], 35: [188, 63, 188],
@@ -76,8 +80,8 @@ function xterm256(index) {
 }
 
 // RGB of a colour key (truecolor, 256-colour or ANSI 16 foreground code), or null.
-function rgbOf(key) {
-  const value = String(map[key] || '');
+function rgbOf(key, palette = map) {
+  const value = String(palette[key] || '');
   let match = value.match(/38;2;(\d+);(\d+);(\d+)/);
   if (match) return match.slice(1).map(Number);
   match = value.match(/38;5;(\d+)/);
@@ -159,7 +163,9 @@ check(!roadGlyphs.has(config.symbols.watchtower), `the watchtower glyph ${config
 // glyph except the listed intentional pairs (the same thing seen twice, or told apart by colour and outline).
 const CP437 = new Set([...' ☺☻♥♦♣♠•◘○◙♂♀♪♫☼►◄↕‼¶§▬↨↑↓→←∟↔▲▼ !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~⌂'
   + 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■']);
-const SHARED_OK = [['armory', 'temple_of_ancestors', 'landmark_warrior_arena'], ['underrealm_lift_down', 'underrealm_lift_locked']];
+// The other characters share the hollow face (the dwarves keep the full one) and are told apart by colour.
+const FIGURES = ['merchant', 'external_camp_caravan', 'underrealm_hostile'];
+const SHARED_OK = [['armory', 'temple_of_ancestors', 'landmark_warrior_arena'], ['underrealm_lift_down', 'underrealm_lift_locked'], FIGURES];
 const terrainConfig = config.display.terrain;
 const glyphSources = { ...Object.fromEntries(Object.entries(config.symbols).map(([k, v]) => [`symbols.${k}`, v])),
   ...Object.fromEntries(['symbols', 'plainSymbols', 'mountainSymbols', 'hillSymbols', 'forestSymbols', 'roadSymbols', 'roadSpecialSymbols']
@@ -172,6 +178,26 @@ for (const [key, glyph] of Object.entries(config.symbols)) (byGlyph[glyph] = byG
 for (const [glyph, keys] of Object.entries(byGlyph)) {
   if (keys.length < 2) continue;
   check(SHARED_OK.some((group) => keys.every((k) => group.includes(k))), `map symbols ${keys.join(', ')} share the glyph ${glyph}`);
+}
+check(FIGURES.every((key) => config.symbols[key] !== config.symbols.dwarf), 'a character shares the dwarves\' glyph');
+// In every theme each hollow-face character stays apart in colour from the dwarves, the Story Director's focus
+// colours (which repaint dwarves), the delvers and the other characters, and readable on the theme's background.
+for (const themeId of Object.keys((config.display || {}).themes || {})) {
+  const themed = structuredClone(config);
+  themed.display.theme = themeId;
+  const palette = getResolvedDisplayColors(themed).map;
+  const themeBackground = Array.isArray(config.display.themes[themeId].background) ? config.display.themes[themeId].background.map(Number) : [24, 24, 27];
+  const references = ['dwarf', 'story_focus_major', 'story_focus_critical', 'story_focus_legendary', 'underrealm_delver'];
+  for (const key of FIGURES) {
+    const value = rgbOf(key, palette);
+    assert.ok(value, `${themeId}: ${key} has no colour`);
+    for (const other of [...references, ...FIGURES.filter((k) => k !== key)]) {
+      const d = deltaE(value, rgbOf(other, palette));
+      check(d >= FIGURE_MIN, `${themeId}: ${key} looks like ${other} (${d.toFixed(1)} < ${FIGURE_MIN})`);
+    }
+    const ratio = contrast(value, themeBackground);
+    check(ratio >= CONTRAST_MIN, `${themeId}: ${key} too dark on its background (contrast ${ratio.toFixed(1)} < ${CONTRAST_MIN})`);
+  }
 }
 
 // Water motion: at its brightest and darkest frame water stays apart from the other terrain groups and
@@ -595,6 +621,14 @@ if (Object.keys(ruinGlyphs).length) {
   check(dark > 0, 'no dark land far from the village at night');
   check(roadCells > 0, 'no road drawn at night');
   check(dimmed === figures.size, `only ${dimmed} of the ${figures.size} field, herd and merchant cells drawn at night`);
+  // A foreground ending in 40-47 (38;2;80;138;43, the thinned forest) is not the background 43: it darkens.
+  check(!hasBackgroundColor('\x1b[38;2;80;138;43m♣\x1b[0m') && hasBackgroundColor('\x1b[43m♣') && hasBackgroundColor('\x1b[38;2;1;2;3m\x1b[48;2;4;5;6m♣'),
+    'a foreground colour was read as a background');
+  {
+    const cell = '\x1b[38;2;80;138;43m♣\x1b[0m';
+    const out = applyDayNight([[cell]], [[cell]], { settings, darkness: 1 }, { state: { structures: [], villages: [] }, width: 1, height: 1, structures: new Set() });
+    check(out[0][0] !== cell && hasBackgroundColor(out[0][0]), 'a land cell coloured 38;2;80;138;43 keeps its day colour at night');
+  }
 
   // The panels (map dashboard and overlays): on the theme's panel colour by day, not darker than the map,
   // darkening towards `panel_background` at night; every text and status colour readable at both ends.
