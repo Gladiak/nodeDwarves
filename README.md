@@ -51,7 +51,7 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - 🤝 External camps, diplomacy pressure, contracts, and faction trade opportunities.
 - 🎭 Social drama + schism systems for long-horizon political and morale instability. Friendships,
   mentorships, rivalries, and grudges leave slow, bounded memories that shape mood and colony climate.
-- 🕳️ Underrealm exploration with depth progression, combat pressure, and endgame cadence.
+- 🕳️ Underrealm exploration with depth progression, combat pressure, and endgame cadence: dark caves lit by the delvers' torches, glowing crystals and pulsing magma, a rock of its own colour every few floors (limestone, sandstone, granite, basalt), and each floor's map uncovered as the crews explore it.
 - 🏅 Warrior League with hero progression, tournaments, injuries, and lineage memory.
 - 🧭 Explorers' Guild (`guild.enabled`, on since v3.2.0): a mission board of scouting trips, surveys and
   Underrealm missions; once the colony has grown (150 able adults), parties of idle adults leave the map, earn
@@ -144,7 +144,7 @@ sheet's lore and the map dashboard; names of dwarves, places and factions stay a
 the classic Forge palette), a color-blind palette, menu animations, map animations
 (🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (☁️ clouds large and small drifting
 with the wind, 🌧️ rain rings on the water, 🔥 patches of grass drying to straw in a drought and ❄️ in the cold frost on
-the meadows, snow on the trees and snowfields coming down the mountains; colour only, every symbol stays where it is, clouds and rain fade out at night, and it
+the meadows and snowfields coming down the mountains; colour only, every symbol stays where it is, clouds and rain fade out at night, and it
 holds still while the game is paused), day and night (☀️ a long day and 🌙 a shorter
 night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land, fields, herds and travellers darken and 🏮 lantern light glows
 warm around villages, houses and roads; the map stays in daylight at the highest speeds), the ruins on the map (🏚️ scenery only),

@@ -15,6 +15,7 @@ const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, rende
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { getColorConfig, applyColor } = require('./colors');
 const { resolveDayNight, applyDayNight, nightPanelColors } = require('./map/day_night');
+const { resolveUnderrealmView, applyUnderrealmView, isRevealedOpenCell } = require('./map/underrealm_view');
 const { resolveWeatherAtmosphere, applyWeatherClouds } = require('./map/weather_atmosphere');
 const { resolveWeatherEffects, weatherParticleCell } = require('./map/weather_effects');
 const { formatMapLine } = require('./format');
@@ -404,7 +405,10 @@ function renderUnderrealmOccupants(grid, state, config, colors, depth) {
   const underrealmConfig = (config && config.underrealm) || {};
   const terrainConfig = underrealmConfig.terrain || {};
   const walkableConfig = terrainConfig.walkable || {};
-  const walkableCells = collectUnderrealmWalkableCells(layer.terrain, walkableConfig);
+  // With the Underrealm view's fog (display.underrealm_view) delvers and raiders walk only where the floor is known.
+  const view = resolveUnderrealmView(config);
+  const walkableCells = collectUnderrealmWalkableCells(layer.terrain, walkableConfig)
+    .filter((cell) => !view || isRevealedOpenCell(view, layer, cell.x, cell.y));
   if (walkableCells.length === 0) {
     return actorPositions;
   }
@@ -835,6 +839,9 @@ function renderFrame(state, config, runtime, options = {}) {
       }
     };
   } else {
+    // The floor as drawn before any gameplay glyph, so the Underrealm view tells rock and floor from what stands on it.
+    const underrealmView = colors.enabled === false ? null : resolveUnderrealmView(config);
+    const underTerrain = underrealmView ? grid.map((row) => row.slice()) : null;
     storyActorPositions = renderUnderrealmOccupants(
       grid,
       state,
@@ -849,6 +856,16 @@ function renderFrame(state, config, runtime, options = {}) {
       colors,
       activeUnderrealmDepth,
     );
+    if (underrealmView) {
+      const layer = getUnderrealmLayerByDepth(state, activeUnderrealmDepth);
+      applyUnderrealmView(grid, underTerrain, {
+        view: underrealmView,
+        layer,
+        depth: activeUnderrealmDepth,
+        delvers: [...storyActorPositions.values()],
+        animationMs: options.animationMs === null || options.animationMs === undefined ? null : Number(options.animationMs),
+      });
+    }
   }
 
   const storyFocusOverlay = buildStoryFocusOverlay(

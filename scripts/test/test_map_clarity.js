@@ -25,6 +25,8 @@
 // and the merchant darken, roads glow gold and lantern light is warm, every building, road and lit cell stays
 // readable on its night background, dusk and dawn change softly from tick to tick, no speed level flashes, the
 // same tick and clock draw the same frame, and no Math.random.
+// The Underrealm view (`display.underrealm_view`): rock as a band of colour, CP437 glyphs, the delvers, raiders and lifts
+// readable on every rock layer's floor, the fog, the animation colour-only and frame-stable, no Math.random.
 
 const assert = require('assert');
 const path = require('path');
@@ -40,6 +42,7 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { altitudeBelts, snowlineNow, beltLook } = require('../../src/render/map/altitude_belts');
 const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/map/ruins');
+const { resolveUnderrealmView, applyUnderrealmView, terrainShape, stratumAt, floorBackground, isRevealedOpenCell } = require('../../src/render/map/underrealm_view');
 
 // `--config <file>` checks another configuration (e.g. a palette draft); config.json by default.
 const configArg = process.argv.indexOf('--config');
@@ -745,8 +748,128 @@ if (Object.keys(ruinGlyphs).length) {
   check(altitudeBelts(createInitialState(valley, runtime).terrain, valley) === null, 'altitude belts on the valley generator');
 }
 
+// The Underrealm view (`display.underrealm_view`): the rock drawn as a band of colour along the cave's edge (no wall
+// glyph, lone columns as the pillar glyph), every glyph CP437, the delvers, raiders and lifts readable on the floor of
+// every rock layer from darkness to full light, the fog hiding the floor beyond what is explored (delvers and raiders
+// drawn only where it is known), the same clock drawing the same frame and a still frame without one, the animation
+// changing colours only, nothing with the option or colours off, the state unchanged and no Math.random.
+{
+  const world = loadConfig(configPath);
+  world.display.terrain.seed = 2800005;
+  const view = resolveUnderrealmView(world);
+  check(view !== null, 'the Underrealm view is off in the default config');
+  for (const glyph of [view.floorGlyph, view.rubbleGlyph, view.pillarGlyph, ...Object.values(view.features).map((f) => f.glyph)]) {
+    check(CP437.has(glyph), `the Underrealm view uses ${glyph}, which is not a CP437 character`);
+  }
+  const figures = ['underrealm_delver', 'underrealm_hostile', 'underrealm_lift_up', 'underrealm_lift_down', 'underrealm_lift_locked', 'underrealm_lift_active'];
+  for (const stratum of view.strata) {
+    for (const level of [0, 0.5, 1]) {
+      for (const glow of [null, ...Object.values(view.lights).filter(Boolean).map((light) => light.color)]) {
+        const bg = floorBackground(view, stratum, level, glow);
+        for (const key of figures) {
+          const fg = rgbOf(key);
+          if (!fg) continue;
+          check(contrast(fg, bg) >= CONTRAST_MIN, `${key} unreadable on the ${stratum.name} floor at light ${level} (${contrast(fg, bg).toFixed(2)} < ${CONTRAST_MIN})`);
+        }
+      }
+    }
+  }
+  check(resolveUnderrealmView({ ...world, display: { ...world.display, colors: { ...world.display.colors, enabled: false } } }) === null,
+    'the Underrealm view draws with colours off');
+  const runtime = buildRuntime({ ...world.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+  const state = createInitialState(world, runtime);
+  const underrealm = state.underrealm;
+  underrealm.maxUnlockedDepth = 10;
+  for (const layer of underrealm.layers) layer.unlocked = true;
+  const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
+  const palette = getColorConfig(world);
+  const random = Math.random;
+  let randomCalls = 0;
+  Math.random = () => { randomCalls += 1; return random(); };
+  try {
+    for (const depth of [2, 6, 10]) {
+      underrealm.activeDepth = depth;
+      const layer = underrealm.layers.find((entry) => entry.depth === depth);
+      const terrain = layer.terrain;
+      const shape = terrainShape(terrain);
+      const base = buildGridBase(state, world, runtime, palette, '.');
+      const draw = (animationMs, delvers = []) => {
+        const grid = base.map((row) => row.slice());
+        applyUnderrealmView(grid, base, { view, layer, depth, delvers, animationMs });
+        return grid;
+      };
+      const still = draw(null);
+      const first = draw(2500, [terrain.start]);
+      const again = draw(2500, [terrain.start]);
+      const later = draw(3700, [terrain.start]);
+      const same = (a, b) => a.every((row, y) => row.every((cell, x) => cell === b[y][x]));
+      check(same(first, again), `depth ${depth}: the same clock drew two different floors`);
+      check(same(still, draw(null)), `depth ${depth}: two still floors differ`);
+      check(later.some((row, y) => row.some((cell, x) => cell !== first[y][x])), `depth ${depth}: nothing moves on the floor`);
+      const deep = view.deepBackground.join(';');
+      let edge = 0;
+      for (let y = 0; y < shape.height; y += 1) {
+        for (let x = 0; x < shape.width; x += 1) {
+          const type = terrain.types[y][x];
+          check(strip(later[y][x]) === strip(first[y][x]), `depth ${depth}: the animation changed the glyph at ${x},${y}`);
+          if (type !== 'wall') continue;
+          const glyph = strip(still[y][x]);
+          check(glyph === ' ' || glyph === view.pillarGlyph, `depth ${depth}: rock drawn with a glyph (${glyph}) at ${x},${y}`);
+          const d = shape.distance[y * shape.width + x];
+          if (d > 1) check(still[y][x].includes(`48;2;${deep}m`), `depth ${depth}: solid rock at ${x},${y} is not dark`);
+          else if (glyph === ' ') { edge += 1; check(!still[y][x].includes(`48;2;${deep}m`), `depth ${depth}: the cave's edge at ${x},${y} has no rock tone`); }
+        }
+      }
+      check(edge > 0, `depth ${depth}: no rock edge drawn`);
+      // Fog: a third explored shows the floor near the lift and hides the rest.
+      const saved = layer.economy;
+      layer.economy = { explored: false, explorationProgress: 30, explorationTarget: 100 };
+      const fogged = draw(null);
+      let hidden = 0;
+      for (let y = 0; y < shape.height; y += 1) {
+        for (let x = 0; x < shape.width; x += 1) {
+          const rank = shape.rank[y * shape.width + x];
+          if (rank < 0) continue;
+          if (isRevealedOpenCell(view, layer, x, y)) continue;
+          let nearKnown = false;
+          for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if (isRevealedOpenCell(view, layer, x + dx, y + dy) && (terrain.types[y + dy] || [])[x + dx] !== undefined && (terrain.types[y + dy][x + dx] !== 'wall')) nearKnown = true;
+          if (nearKnown) continue;
+          hidden += 1;
+          check(strip(fogged[y][x]) === ' ', `depth ${depth}: unexplored floor drawn at ${x},${y}`);
+        }
+      }
+      check(hidden > 0, `depth ${depth}: the fog hides nothing at a third explored`);
+      check(isRevealedOpenCell(view, layer, terrain.start.x, terrain.start.y), `depth ${depth}: the lift is not in the explored floor`);
+      // The full renderer: delvers drawn only on the explored floor, and the state unchanged but the render memory.
+      underrealm.crew = underrealm.crew || {};
+      underrealm.crew.membersByDepth = { [String(depth)]: state.dwarves.slice(0, 8).map((dwarf) => dwarf.id) };
+      const before = JSON.stringify({ ...state, renderState: null });
+      renderFrame(state, world, runtime, { animationMs: 1200 });
+      check(JSON.stringify({ ...state, renderState: null }) === before, `depth ${depth}: drawing the floor changed the state`);
+      const actors = (state.renderState && state.renderState.underrealmActors && state.renderState.underrealmActors[String(depth)]) || {};
+      for (const [key, cell] of Object.entries(actors)) {
+        if (cell && Number.isFinite(cell.x)) check(isRevealedOpenCell(view, layer, cell.x, cell.y), `depth ${depth}: ${key} walks the unexplored floor at ${cell.x},${cell.y}`);
+      }
+      layer.economy = saved;
+      underrealm.crew.membersByDepth = {};
+    }
+    // With the option off the rock is drawn with its old wall glyph.
+    underrealm.activeDepth = 2;
+    const plain = loadConfig(configPath);
+    plain.display.terrain.seed = 2800005;
+    plain.display.underrealm_view.enabled = false;
+    const frameOff = renderFrame(state, plain, runtime, {});
+    const frameOn = renderFrame(state, world, runtime, {});
+    const wallGlyph = String(world.underrealm.terrain.symbols.wall);
+    check(strip(frameOff).includes(wallGlyph.repeat(4)) && !strip(frameOn).includes(wallGlyph.repeat(4)), 'the Underrealm view does not replace the wall glyph, or its option does not turn it off');
+  } finally {
+    Math.random = random;
+  }
+  check(randomCalls === 0, `drawing the Underrealm view called Math.random ${randomCalls} times`);
+}
+
 if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map weather_atmosphere day_night altitude_belts`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map weather_atmosphere day_night altitude_belts underrealm_view`);
