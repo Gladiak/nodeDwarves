@@ -346,7 +346,8 @@
     "houses": "Case",
     "founded_year": "anno {year}",
     "ruins": "Rovine",
-    "ruins_value": "{name}, di un'epoca perduta (solo paesaggio)"
+    "ruins_value": "{name}, di un'epoca perduta (solo paesaggio)",
+    "belt": "Fascia altitudinale"
   },
   "lines": {
     "farming": "agricoltura",
@@ -379,5 +380,11 @@
     "mithril_forge": "Lavora il mithril delle profondità nell'equipaggiamento migliore.",
     "alchemy_lab": "Distilla elisir rari dai cristalli profondi, con il rischio di un contraccolpo.",
     "temple_of_ancestors": "Si innalza per fasi; ognuna porta prestigio e una benedizione duratura."
+  },
+  "belts": {
+    "lowland": "fascia basale",
+    "montane": "fascia del bosco montano",
+    "alpine": "sopra il limite degli alberi",
+    "snow": "sotto la neve"
   }
 }

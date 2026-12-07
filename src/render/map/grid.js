@@ -8,6 +8,7 @@ const {
 const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require("./water_motion");
 const { resolveWeatherEffects, applyWeatherEffects } = require("./weather_effects");
 const { ruinsView, ruinCell, ruinColorCode } = require("./ruins");
+const { altitudeBelts, snowlineNow, beltLook } = require("./altitude_belts");
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -911,6 +912,10 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
     : null;
   const reliefMountainSymbols = terrainConfig.mountainSymbols || {};
   const reliefHillSymbols = terrainConfig.hillSymbols || {};
+  // Altitude belts (display.terrain.belts): conifers, alpine meadow and snow by height, on the surface only.
+  const belts = underrealmViewActive || !terrainEnabled ? null : altitudeBelts(terrain, config);
+  const beltSnowline = belts ? snowlineNow(belts, state, config) : 0;
+  const coniferSymbol = (terrainConfig.forestSymbols && terrainConfig.forestSymbols.dense) || null;
   // Ruins of a lost civilization (display.ruins): part of the terrain layer, on the colony's own surface only.
   const ruins = !underrealmViewActive && terrainEnabled && terrain === state.terrain ? ruinsView(state, config) : null;
   for (let y = 0; y < height; y += 1) {
@@ -1007,6 +1012,13 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
             baseSymbol,
           );
         }
+        const beltLookHere = belts
+          ? beltLook(type, belts.level[terrainY * belts.width + terrainX], belts.settings, beltSnowline)
+          : null;
+        if (beltLookHere === "conifer" && coniferSymbol) {
+          symbol = coniferSymbol;
+          forestDense = false;
+        }
         const colorType = type === "stone" ? "mountain" : type;
         const baseColorKey = colorType ? `terrain_${colorType}` : null;
         const seasonalLocked = colorType === "hill" || colorType === "mountain" || colorType === "scarp";
@@ -1025,14 +1037,23 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
           colorKey = resolveDenseForestColorKey(colorKey, colors);
         }
         if (colorType === "mountain") {
-          colorKey = resolveMountainColorKey(colorKey, colors, mountainHigh);
+          // With altitude belts the light tier is the snow: rock below the snow line stays grey.
+          colorKey = resolveMountainColorKey(colorKey, colors, belts ? beltLookHere === "snow" : mountainHigh);
           if (reliefDrawing && reliefDrawing.peak[terrainY * reliefDrawing.width + terrainX] === 1
+              && (!belts || beltLookHere === "snow")
               && colors && colors.map && colors.map.terrain_mountain_peak) {
             colorKey = "terrain_mountain_peak";
           }
         }
         if (hillPronounced) {
           colorKey = resolvePronouncedHillColorKey(colorKey, colors);
+        }
+        if (beltLookHere && colors && colors.map && colors.map[`terrain_${beltLookHere}`]
+            && colorKey !== "terrain_mountain_peak") {
+          const beltKey = `terrain_${beltLookHere}`;
+          colorKey = beltLookHere === "snow"
+            ? beltKey
+            : resolveSeasonalTerrainColorKey(seasonalContext, beltLookHere, terrainX, terrainY, beltKey);
         }
         if (colorType === "pasture"
             && terrain === state.terrain

@@ -125,6 +125,9 @@
     "wayside_shrine": "Edicola votiva",
     "abandoned_hamlet": "Borgo abbandonato",
     "elven_ruin": "Rovina elfica",
-    "dark_pit": "Pozzo oscuro"
+    "dark_pit": "Pozzo oscuro",
+    "mountain_forest": "Bosco montano",
+    "alpine_meadow": "Prato alpino",
+    "snowfield": "Nevaio"
   }
 }

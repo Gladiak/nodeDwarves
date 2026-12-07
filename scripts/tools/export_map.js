@@ -1460,7 +1460,8 @@ async function renderToPng(rows, options) {
     if (!mapHandle) {
       throw new Error("Failed to locate map element for export.");
     }
-    const buffer = await mapHandle.screenshot({ type: "png" });
+    // Puppeteer 26 returns a Uint8Array; the PNG chunk writer needs a Buffer.
+    const buffer = Buffer.from(await mapHandle.screenshot({ type: "png" }));
     return { buffer, metrics };
   } finally {
     if (browser) {

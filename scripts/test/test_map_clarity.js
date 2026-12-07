@@ -31,6 +31,7 @@ const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors } = req
 const { renderFrame } = require('../../src/render');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
+const { altitudeBelts, snowlineNow, beltLook } = require('../../src/render/map/altitude_belts');
 const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/map/ruins');
 
 // `--config <file>` checks another configuration (e.g. a palette draft); config.json by default.
@@ -103,10 +104,12 @@ function seasonTerrain(season) {
   const dense = `terrain_forest_dense${forest.slice('terrain_forest'.length)}`;
   return { plain: palette.plain || 'terrain_plain', fertile: palette.fertile || 'terrain_fertile', food: palette.food || 'terrain_food',
     steppe: palette.steppe || 'terrain_steppe', forest, forest_dense: map[dense] ? dense : forest, river: palette.river || 'terrain_river',
-    lake: palette.lake || 'terrain_lake', marsh: palette.marsh || 'terrain_marsh', scarp: 'terrain_scarp' };
+    lake: palette.lake || 'terrain_lake', marsh: palette.marsh || 'terrain_marsh', scarp: 'terrain_scarp',
+    // Altitude belts (display.terrain.belts): mountain conifers are forest, alpine meadow is open land.
+    conifer: palette.conifer || 'terrain_conifer', alpine: palette.alpine || 'terrain_alpine' };
 }
 
-const GROUPS = { land: ['plain', 'fertile', 'food', 'steppe'], forest: ['forest', 'forest_dense'], water: ['river', 'lake', 'marsh'], rock: ['scarp'] };
+const GROUPS = { land: ['plain', 'fertile', 'food', 'steppe', 'alpine'], forest: ['forest', 'forest_dense', 'conifer'], water: ['river', 'lake', 'marsh'], rock: ['scarp'] };
 const failures = [];
 const check = (ok, message) => { if (!ok) failures.push(message); };
 
@@ -132,6 +135,11 @@ for (const season of config.seasons.order) {
       check(d >= GLYPH_MIN, `${season}: ${key} blends into ${name} (${d.toFixed(1)} < ${GLYPH_MIN})`);
     }
   }
+}
+// The snowfield of the altitude belts never hides a gameplay glyph.
+for (const key of GAMEPLAY) {
+  const d = deltaE(rgbOf(key), rgbOf('terrain_snow'));
+  check(d >= GLYPH_MIN, `${key} blends into the snowfield (${d.toFixed(1)} < ${GLYPH_MIN})`);
 }
 for (const key of GAMEPLAY) {
   const ratio = contrast(rgbOf(key), BACKGROUND);
@@ -494,8 +502,78 @@ if (Object.keys(ruinGlyphs).length) {
   }
 }
 
+// Altitude belts (display.terrain.belts) on a highland world: conifers, alpine meadow and snow drawn from the
+// relief, the snow line lower in winter than in summer, the terrain types untouched, the levels pure and cached,
+// nothing with the belts off or on the valley generator, and no Math.random.
+{
+  const world = loadConfig(configPath);
+  world.display.terrain.seed = 34;
+  if (world.display.weather_effects) world.display.weather_effects.enabled = false;
+  const runtime = { gridWidth: 118, gridHeight: 38 };
+  const state = createInitialState(world, runtime);
+  const palette = getColorConfig(world);
+  const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
+  const at = (name) => {
+    const order = world.seasons.order;
+    const duration = 200;
+    state.season = { ...(state.season || {}), name, index: order.indexOf(name), globalIndex: order.indexOf(name), tickInSeason: duration, duration };
+  };
+  const types = JSON.stringify(state.terrain.types);
+  const random = Math.random;
+  let randomCalls = 0;
+  Math.random = () => { randomCalls += 1; return random(); };
+  let summer; let winter; let off; let belts; let again;
+  let summerLine = 0; let winterLine = 0;
+  try {
+    at('summer');
+    belts = altitudeBelts(state.terrain, world);
+    again = altitudeBelts(state.terrain, world);
+    summerLine = snowlineNow(belts, state, world);
+    summer = buildGridBase(state, world, runtime, palette, '.');
+    at('winter');
+    winterLine = snowlineNow(belts, state, world);
+    winter = buildGridBase(state, world, runtime, palette, '.');
+    world.display.terrain.belts.enabled = false;
+    off = buildGridBase(state, world, runtime, palette, '.');
+    check(altitudeBelts(state.terrain, world) === null, 'altitude belts drawn with the option off');
+    world.display.terrain.belts.enabled = true;
+  } finally {
+    Math.random = random;
+  }
+  check(randomCalls === 0, `drawing the altitude belts called Math.random ${randomCalls} times`);
+  check(JSON.stringify(state.terrain.types) === types, 'drawing the altitude belts changed the terrain types');
+  check(belts && belts === again, 'the altitude belt levels are not cached per terrain');
+  const fresh = altitudeBelts({ ...state.terrain }, world);
+  check(fresh && fresh.level.every((value, index) => value === belts.level[index]), 'the altitude belt levels are not pure');
+  check(winterLine < summerLine, `the winter snow line (${winterLine}) is not below the summer one (${summerLine})`);
+  const counts = { conifer: 0, alpine: 0, snowSummer: 0, snowWinter: 0 };
+  const dense = world.display.terrain.forestSymbols.dense;
+  let glyphOnly = true;
+  for (let y = 0; y < state.terrain.height; y += 1) {
+    for (let x = 0; x < state.terrain.width; x += 1) {
+      const type = state.terrain.types[y][x];
+      const level = belts.level[y * belts.width + x];
+      const look = beltLook(type, level, belts.settings, summerLine);
+      if (look === 'conifer') { counts.conifer += 1; if (strip(summer[y][x]) !== dense) glyphOnly = false; }
+      if (look === 'alpine') counts.alpine += 1;
+      if (look === 'snow') counts.snowSummer += 1;
+      if (beltLook(type, level, belts.settings, winterLine) === 'snow') counts.snowWinter += 1;
+      // Off the belts the glyph is the old one; on them only conifers change glyph.
+      if (look !== 'conifer' && strip(summer[y][x]) !== strip(off[y][x])) glyphOnly = false;
+    }
+  }
+  check(glyphOnly, 'altitude belts changed a glyph other than the conifers\' (or conifers lack the dense-forest glyph)');
+  check(counts.conifer > 0 && counts.alpine > 0 && counts.snowSummer > 0, `highland world without every belt (${JSON.stringify(counts)})`);
+  check(counts.snowWinter > counts.snowSummer, `no more snow in winter than in summer (${JSON.stringify(counts)})`);
+  check(summer.some((row, y) => row.some((cell, x) => cell !== winter[y][x])), 'the belts look the same in summer and winter');
+  const valley = loadConfig(configPath);
+  valley.display.terrain.generator = 'valley';
+  valley.display.terrain.seed = 34;
+  check(altitudeBelts(createInitialState(valley, runtime).terrain, valley) === null, 'altitude belts on the valley generator');
+}
+
 if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map day_night`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map day_night altitude_belts`);

@@ -11,6 +11,7 @@ const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../../identi
 const { getOutcomeRewardSettings } = require('../../ai/outcome_reward');
 const { levyActive } = require('../../simulation/people/castes');
 const { ruinFeatureAt } = require('../map/ruins');
+const { beltAt } = require('../map/altitude_belts');
 const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
 const { slugKey, maybeT } = require('../../i18n');
@@ -583,6 +584,10 @@ function tileInfo(state, config, x, y, depth, tr) {
   const ruin = road ? null : ruinFeatureAt(state, config, x, y);
   const ruinName = ruin ? tr(`lens.ruins.${ruin}`, null, ruin) : null;
   if (ruinName) extra.push(ruinName);
+  // Altitude belt (display.terrain.belts): presentation, shown above the lowland only.
+  const belt = beltAt(state, config, terrain, x, y);
+  const beltName = belt ? tr(`lens.belts.${belt}`) : null;
+  if (beltName && belt !== 'lowland') extra.push(beltName);
   const village = villageText(state, x, y, tr);
   if (village) extra.push(village);
   if (extra.length) rows.push(row([seg(extra.join(' · '), MUTED)], 4));
@@ -592,6 +597,7 @@ function tileInfo(state, config, x, y, depth, tr) {
   if (pasture !== null) details.push([tr('lens.detail.pasture'), `${bar(pasture)} ${pct(pasture)}%`]);
   const elevation = layerAt(state, 'elevation', x, y);
   if (elevation !== null) details.push([tr('lens.detail.elevation'), `${bar(elevation)} ${pct(elevation)}%`]);
+  if (beltName) details.push([tr('lens.detail.belt'), beltName]);
   if (water !== null) details.push([tr('lens.detail.water'), water === 0 ? tr('lens.tile.water_here') : tr('lens.detail.steps', { count: Math.round(water) })]);
   if (route !== null && route > 0) details.push([tr('lens.detail.herd_route'), tr('lens.detail.yes')]);
   if (ruinName) details.push([tr('lens.detail.ruins'), tr('lens.detail.ruins_value', { name: ruinName })]);

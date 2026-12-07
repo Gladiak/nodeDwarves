@@ -350,6 +350,16 @@ function buildLegendSections(config, options = {}) {
       if (colors.map.terrain_mountain_peak) {
         pushTerrain(pickSymbol(mountainSymbols.high, mountainMedium), "peak", "terrain_mountain_peak");
       }
+      // Altitude belts (display.terrain.belts): conifers on the mountain slopes, alpine meadow above the tree
+      // line and the snowfield above the snow line.
+      const belts = terrainConfig.belts;
+      if (belts && belts.enabled !== false) {
+        if (colors.map.terrain_conifer) {
+          pushTerrain(pickSymbol(forestSymbols.dense, terrainSymbols.forest), "mountain forest", "terrain_conifer");
+        }
+        if (colors.map.terrain_alpine) pushTerrain(hillGentle, "alpine meadow", "terrain_alpine");
+        if (colors.map.terrain_snow) pushTerrain(mountainMedium, "snowfield", "terrain_snow");
+      }
     }
 
     const forestNormal = pickSymbol(

@@ -346,7 +346,8 @@
     "houses": "Houses",
     "founded_year": "year {year}",
     "ruins": "Ruins",
-    "ruins_value": "{name}, from a lost age (scenery only)"
+    "ruins_value": "{name}, from a lost age (scenery only)",
+    "belt": "Altitude belt"
   },
   "lines": {
     "farming": "farming",
@@ -379,5 +380,11 @@
     "mithril_forge": "Works mithril from the deep into the best gear.",
     "alchemy_lab": "Brews rare elixirs from deep crystals, with a risk of backlash.",
     "temple_of_ancestors": "Raised in stages; each one brings prestige and a lasting blessing."
+  },
+  "belts": {
+    "lowland": "lowland belt",
+    "montane": "mountain forest belt",
+    "alpine": "above the tree line",
+    "snow": "under snow"
   }
 }

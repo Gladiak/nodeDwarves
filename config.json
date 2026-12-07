@@ -1772,6 +1772,18 @@
         "maxLight": 0.35,
         "maxShadow": 0.45,
         "types": ["mountain", "stone", "hill", "scarp"]
+      },
+      "belts": {
+        "enabled": true,
+        "montane": 0.32,
+        "alpine": 0.55,
+        "snowline": 0.72,
+        "seasonSnowline": { "spring": -0.04, "summer": 0.08, "autumn": 0.02, "winter": -0.12 },
+        "aspect": 0.05,
+        "aspectGain": 25,
+        "noise": 0.04,
+        "noiseScale": 0.15,
+        "seedOffset": 4093
       }
     },
     "dwarves": {
@@ -2337,7 +2349,22 @@
         "terrain_steppe_autumn": "\u001b[38;2;204;160;100m",
         "terrain_steppe_winter_clear": "\u001b[38;2;190;184;142m",
         "terrain_scarp": "\u001b[38;2;154;100;112m",
-        "terrain_mountain_peak": "\u001b[38;2;248;250;255m"
+        "terrain_mountain_peak": "\u001b[38;2;248;250;255m",
+        "terrain_conifer": "\u001b[38;2;56;98;90m",
+        "terrain_conifer_spring": "\u001b[38;2;58;102;92m",
+        "terrain_conifer_summer": "\u001b[38;2;52;96;86m",
+        "terrain_conifer_autumn": "\u001b[38;2;56;94;84m",
+        "terrain_conifer_winter": "\u001b[38;2;176;196;198m",
+        "terrain_conifer_winter_clear": "\u001b[38;2;54;98;106m",
+        "terrain_conifer_winter_ice": "\u001b[38;2;84;116;124m",
+        "terrain_alpine": "\u001b[38;2;150;174;110m",
+        "terrain_alpine_spring": "\u001b[38;2;146;178;116m",
+        "terrain_alpine_summer": "\u001b[38;2;160;182;102m",
+        "terrain_alpine_autumn": "\u001b[38;2;160;146;84m",
+        "terrain_alpine_winter": "\u001b[38;2;206;214;222m",
+        "terrain_alpine_winter_clear": "\u001b[38;2;188;198;214m",
+        "terrain_alpine_winter_ice": "\u001b[38;2;196;212;228m",
+        "terrain_snow": "\u001b[38;2;200;210;226m"
       },
       "seasonal": {
         "enabled": true,
@@ -2351,7 +2378,9 @@
           "river",
           "lake",
           "marsh",
-          "steppe"
+          "steppe",
+          "conifer",
+          "alpine"
         ],
         "palettes": {
           "spring": {
@@ -2362,7 +2391,9 @@
             "grass": "terrain_plain_spring",
             "cherry": "terrain_cherry",
             "marsh": "terrain_marsh_spring",
-            "steppe": "terrain_steppe_spring"
+            "steppe": "terrain_steppe_spring",
+            "conifer": "terrain_conifer_spring",
+            "alpine": "terrain_alpine_spring"
           },
           "summer": {
             "plain": "terrain_plain_summer",
@@ -2371,7 +2402,9 @@
             "food": "terrain_food_summer",
             "grass": "terrain_plain_summer",
             "marsh": "terrain_marsh_summer",
-            "steppe": "terrain_steppe_summer"
+            "steppe": "terrain_steppe_summer",
+            "conifer": "terrain_conifer_summer",
+            "alpine": "terrain_alpine_summer"
           },
           "autumn": {
             "plain": "terrain_plain_autumn",
@@ -2380,7 +2413,9 @@
             "food": "terrain_food_autumn",
             "grass": "terrain_plain_autumn",
             "marsh": "terrain_marsh_autumn",
-            "steppe": "terrain_steppe_autumn"
+            "steppe": "terrain_steppe_autumn",
+            "conifer": "terrain_conifer_autumn",
+            "alpine": "terrain_alpine_autumn"
           },
           "winter": {
             "plain": "terrain_plain_winter",
@@ -2389,7 +2424,9 @@
             "food": "terrain_food_winter",
             "grass": "terrain_plain_winter",
             "marsh": "terrain_marsh_winter_clear",
-            "steppe": "terrain_steppe_winter_clear"
+            "steppe": "terrain_steppe_winter_clear",
+            "conifer": "terrain_conifer_winter",
+            "alpine": "terrain_alpine_winter"
           }
         },
         "presets": {
@@ -2403,7 +2440,9 @@
               "river": "terrain_river_winter_clear",
               "lake": "terrain_lake_winter_clear",
               "marsh": "terrain_marsh_winter_clear",
-              "steppe": "terrain_steppe_winter_clear"
+              "steppe": "terrain_steppe_winter_clear",
+              "conifer": "terrain_conifer_winter_clear",
+              "alpine": "terrain_alpine_winter_clear"
             }
           },
           "ice_fantasy": {
@@ -2414,7 +2453,9 @@
               "food": "terrain_food_winter_ice",
               "grass": "terrain_plain_winter_ice",
               "river": "terrain_river_winter_ice",
-              "lake": "terrain_lake_winter_ice"
+              "lake": "terrain_lake_winter_ice",
+              "conifer": "terrain_conifer_winter_ice",
+              "alpine": "terrain_alpine_winter_ice"
             }
           }
         },
