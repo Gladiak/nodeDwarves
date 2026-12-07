@@ -361,7 +361,8 @@ npm run map:export -- --resolution=1290x2796 --seed=7 --ticks=12000 --outDir=map
 ## Checks & Benchmarks ⚖️
 
 ```bash
-npm test                                   # every contract suite (or node scripts/<suite>.js)
+npm test                                   # every contract suite, several at once (or node scripts/test/<suite>.js)
+npm run test:serial                        # the same, one suite after another
 npm run bench:candidate -- --set path=value
 npm run bench:diff                         # refreshes the cached baseline when the profile changed
 npm run debug:clean

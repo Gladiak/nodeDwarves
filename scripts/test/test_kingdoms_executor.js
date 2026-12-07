@@ -30,6 +30,7 @@ const {
 } = require('../../src/modes/kingdoms/executor');
 const { renderKingdomsFrame } = require('../../src/render/kingdoms');
 const { stripAnsi } = require('../../src/utils');
+const { runSections, shardLabel } = require('./shard');
 
 const FULL = process.argv.includes('--full');
 const HORIZON = FULL ? 1000 : 300;
@@ -87,8 +88,8 @@ function playToHorizon(world, everyBarrier, reference) {
   return worldDigest(world).digest;
 }
 
-function parity(text, reference) {
-  for (const workers of [1, 2, 4, 7]) {
+function parity(text, reference, counts = [1, 2, 4, 7]) {
+  for (const workers of counts) {
     const world = clone(text, { mode: 'workers', workers });
     try {
       assert.equal(world.executor.pool.entries.length, workers);
@@ -96,7 +97,10 @@ function parity(text, reference) {
       assert.equal(playToHorizon(world, true, reference), reference.final, `${workers} workers`);
     } finally { closeExecutor(world); }
   }
-  // Odd block lengths, and a world moved between executors halfway, give the same world.
+}
+
+// Odd block lengths, and a world moved between executors halfway, give the same world.
+function oddBlocks(text, reference) {
   const odd = clone(text, { mode: 'workers', workers: 3 });
   try {
     while (odd.tick < HORIZON) {
@@ -324,17 +328,26 @@ async function noThreadsLeft(text) {
 }
 
 async function main() {
-  settings();
-  const text = tradingWorldText();
-  const reference = serialReference(text);
-  parity(text, reference);
-  acknowledgements(text, reference);
-  faults(text, reference);
-  savesAndViews(text, reference);
-  sharedPolicySaves();
-  diplomacyParity();
-  await terminalLoop(text);
-  await noThreadsLeft(text);
+  // Sections share the trading world and its serial reference, built once per process when a section needs
+  // them; with TEST_SHARD (scripts/test/shard.js) each process runs only its own sections.
+  let text = null;
+  let reference = null;
+  const world = () => { if (text === null) text = tradingWorldText(); return text; };
+  const serial = () => { if (reference === null) reference = serialReference(world()); return reference; };
+  await runSections([
+    ['settings', () => settings(), 0.1],
+    ['parity with 1 and 2 workers', () => parity(world(), serial(), [1, 2]), 12],
+    ['parity with 4 and 7 workers', () => parity(world(), serial(), [4, 7]), 10],
+    ['odd blocks across executors', () => oddBlocks(world(), serial()), 6],
+    ['acknowledgements', () => acknowledgements(world(), serial()), 5.5],
+    ['faults', () => faults(world(), serial()), 11.5],
+    ['saves and views', () => savesAndViews(world(), serial()), 7.7],
+    ['shared policy saves', () => sharedPolicySaves(), 5.7],
+    ['diplomacy parity', () => diplomacyParity(), 18.8],
+    ['terminal loop', () => terminalLoop(world()), 2.8],
+    ['no threads left', () => noThreadsLeft(world()), 0.9],
+  ]);
+  if (shardLabel()) { console.log(`Seven Kingdoms executor: PASS (${shardLabel()})`); return; }
   console.log(`Seven Kingdoms executor: PASS parity with 1/2/4/7 workers at every barrier to ${HORIZON}, diplomacy `
     + 'and aid on 2/7 workers, reordered, '
     + 'delayed, duplicated and stale answers, apply/advance faults recovered from checkpoint, cross-executor saves, '

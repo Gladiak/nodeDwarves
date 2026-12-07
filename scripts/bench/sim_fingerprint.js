@@ -12,12 +12,17 @@
 //   [--seeds 101,202,303,404] [--checkpoints 1000,4000,8000]
 //   [--ignore production,...]   top-level state keys left out of the hash: a pure measurement block
 //                               (write-only, never read by the game) may be added without changing the game
+//   [--workers auto|n]          games played at once, each in a fresh worker thread (default auto, from the
+//                               chip; 1 plays them one after another here): speed only, never the hashes
 
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const { isMainThread, workerData } = require('worker_threads');
+
 const ROOT = path.resolve(__dirname, '..', '..');
+const { resolvePoolWorkers, runWorkerPool, serveWorkerJobs } = require(path.join(ROOT, 'scripts', 'tools', 'worker_pool'));
 const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
 const { buildRuntime } = require(path.join(ROOT, 'src', 'runtime'));
 const { createInitialState } = require(path.join(ROOT, 'src', 'state'));
@@ -25,7 +30,7 @@ const { stepState } = require(path.join(ROOT, 'src', 'simulation'));
 
 // Parse --key value options.
 function parseArgs(argv) {
-  const options = { seeds: '101,202,303,404', checkpoints: '1000,4000,8000', save: null, compare: null, ignore: '' };
+  const options = { seeds: '101,202,303,404', checkpoints: '1000,4000,8000', save: null, compare: null, ignore: '', workers: 'auto' };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i].replace(/^--/, '');
     if (!(key in options)) throw new Error(`Unknown option ${argv[i]}`);
@@ -34,6 +39,7 @@ function parseArgs(argv) {
   options.seeds = options.seeds.split(',').map(Number);
   options.checkpoints = options.checkpoints.split(',').map(Number).sort((a, b) => a - b);
   options.ignore = options.ignore.split(',').map((key) => key.trim()).filter(Boolean);
+  options.workers = resolvePoolWorkers(options.workers);
   return options;
 }
 
@@ -135,15 +141,25 @@ function fingerprintGame(seed, checkpoints, ignore = []) {
   }
 }
 
-function main() {
+// Every seed's fingerprint, in seed order: here one after another with one worker, else one fresh worker
+// thread per game.
+async function fingerprintGames(options) {
+  if (options.workers <= 1 || options.seeds.length <= 1) {
+    return options.seeds.map((seed) => fingerprintGame(seed, options.checkpoints, options.ignore));
+  }
+  const jobs = options.seeds.map((seed) => ({ seed, checkpoints: options.checkpoints, ignore: options.ignore }));
+  return runWorkerPool(__filename, jobs, { workers: options.workers, fresh: true });
+}
+
+async function main() {
   const options = parseArgs(process.argv.slice(2));
   const started = Date.now();
-  const games = options.seeds.map((seed) => fingerprintGame(seed, options.checkpoints, options.ignore));
+  const games = await fingerprintGames(options);
   const report = { seeds: options.seeds, checkpoints: options.checkpoints, ignore: options.ignore, games };
   for (const game of games) {
     console.log(`seed ${game.seed}: ${game.marks.map((m) => `t${m.tick} pop=${m.population} ${m.state} rng=${m.rng.toFixed(9)}`).join('  ')}`);
   }
-  console.log(`[fingerprint] ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  console.log(`[fingerprint] ${((Date.now() - started) / 1000).toFixed(1)}s, ${Math.min(options.workers, options.seeds.length)} worker(s)`);
   if (options.save) {
     fs.writeFileSync(path.resolve(options.save), `${JSON.stringify(report, null, 2)}\n`);
     console.log(`[fingerprint] saved ${options.save}`);
@@ -169,4 +185,8 @@ function main() {
   }
 }
 
-main();
+if (isMainThread) {
+  main().catch((error) => { console.error(error); process.exit(1); });
+} else if (workerData && workerData.poolWorker) {
+  serveWorkerJobs((job) => fingerprintGame(job.seed, job.checkpoints, job.ignore));
+}

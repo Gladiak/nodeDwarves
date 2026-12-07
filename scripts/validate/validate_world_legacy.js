@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isMainThread, workerData } = require('worker_threads');
 
 const baseConfig = require('../../config.json');
 const { createInitialState } = require('../../src/state');
@@ -11,13 +12,14 @@ const { stepState } = require('../../src/simulation');
 const { resolveLegacyEffects } = require('../../src/simulation/narrative/legacy_effects');
 const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 const { countLegacyRecords, getWorldLegacySettings } = require('../../src/simulation/narrative/world_legacy');
+const { resolvePoolWorkers, runWorkerPool, serveWorkerJobs } = require('../tools/worker_pool');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const PROFILES = { '2-cycle': 2, '5-cycle': 5, '10-cycle': 10 };
 const TICKS_PER_CYCLE = 1500;
 
 function parseArgs(argv) {
-  const options = { profiles: Object.keys(PROFILES), reportJson: null };
+  const options = { profiles: Object.keys(PROFILES), reportJson: null, workers: 'auto' };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--profile') {
@@ -27,6 +29,9 @@ function parseArgs(argv) {
       index += 1;
     } else if (arg === '--report-json') {
       options.reportJson = path.resolve(ROOT, String(argv[index + 1] || ''));
+      index += 1;
+    } else if (arg === '--workers') {
+      options.workers = argv[index + 1];
       index += 1;
     } else if (arg === '--help' || arg === '-h') {
       options.help = true;
@@ -97,9 +102,7 @@ function runVariant(name, enabled) {
 }
 
 // Apply the workbook budgets to each controlled cycle rather than hiding a weak seed in a mean.
-function runProfile(name) {
-  const baseline = runVariant(name, false);
-  const candidate = runVariant(name, true);
+function judgeProfile(name, baseline, candidate) {
   const failures = [...baseline.failures, ...candidate.failures];
   for (let index = 0; index < candidate.cycles.length; index += 1) {
     const base = baseline.cycles[index];
@@ -119,14 +122,23 @@ function runProfile(name) {
     baseline: baseline.cycles, cycles: candidate.cycles, failures, passed: failures.length === 0 };
 }
 
-function main() {
+// Baseline and candidate of every profile: one after another here with one worker, else each run in a fresh
+// worker thread (each run reseeds its own RNG, so the rows are the same).
+async function runProfiles(names, workers) {
+  const jobs = names.flatMap((name) => [{ name, enabled: false }, { name, enabled: true }]);
+  const runs = workers <= 1 ? jobs.map((job) => runVariant(job.name, job.enabled))
+    : await runWorkerPool(__filename, jobs, { workers, fresh: true });
+  return names.map((name, index) => judgeProfile(name, runs[2 * index], runs[2 * index + 1]));
+}
+
+async function main() {
   try {
     const options = parseArgs(process.argv.slice(2));
     if (options.help) {
-      process.stdout.write('Usage: node scripts/validate/validate_world_legacy.js [--profile 2-cycle|5-cycle|10-cycle] [--report-json path]\n');
+      process.stdout.write('Usage: node scripts/validate/validate_world_legacy.js [--profile 2-cycle|5-cycle|10-cycle] [--report-json path] [--workers auto|n]\n');
       return;
     }
-    const profiles = options.profiles.map(runProfile);
+    const profiles = await runProfiles(options.profiles, resolvePoolWorkers(options.workers));
     const report = { schemaVersion: 2, profiles, allPassed: profiles.every((entry) => entry.passed) };
     for (const profile of profiles) {
       const last = profile.cycles[profile.cycles.length - 1];
@@ -147,4 +159,8 @@ function main() {
   }
 }
 
-main();
+if (isMainThread) {
+  main();
+} else if (workerData && workerData.poolWorker) {
+  serveWorkerJobs((job) => runVariant(job.name, job.enabled));
+}

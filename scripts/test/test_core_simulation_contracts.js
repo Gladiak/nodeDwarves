@@ -32,6 +32,10 @@ const runtime = { gridWidth: 60, gridHeight: 30, playableArea: 1800,
   terminalWidth: 60, terminalHeight: 30, frameEnabled: false };
 const clone = (value) => JSON.parse(JSON.stringify(value));
 let cases = 0;
+let caseIndex = 0;
+// Optional shard (scripts/test/shard.js, `TEST_SHARD=k/n`): each case runs on its own fresh config, state and
+// seeded RNG, so it passes or fails the same way in any shard.
+const { shard, inShard } = require('./shard');
 
 // Restore the process RNG even when a fixture throws.
 function seeded(seed, callback) {
@@ -46,6 +50,9 @@ function seeded(seed, callback) {
 
 // Give every case independent config, state, and random-stream ownership.
 function test(name, callback) {
+  const position = caseIndex;
+  caseIndex += 1;
+  if (!inShard(position)) return;
   const before = JSON.stringify(baseConfig);
   const originalRandom = Math.random;
   seeded(101, () => {
@@ -2132,6 +2139,33 @@ test('v2 alignment: real rivers, provisions in store, births capped by real supp
   assert.equal(getUnderrealmEconomyConfig(config).veins.enabled, false, 'off in the default game');
 });
 
+test('village shapes: the cached house order follows the land, so a game never reuses another game\'s order (E191)', () => {
+  // Two games with one world seed and one village centre but other land (a scenario that changes the terrain):
+  // the second game's house order must be the one it gets in a fresh process, whatever game came first.
+  const modulePath = require.resolve('../../src/simulation/economy/village_shape');
+  const fresh = () => { delete require.cache[modulePath]; return require(modulePath); };
+  const shapeConfig = { villages: { shape: { enabled: true } } };
+  const grid = { gridWidth: 60, gridHeight: 30 };
+  const land = (open) => ({ terrain: { seed: 5, types: Array.from({ length: 30 }, (_, y) =>
+    Array.from({ length: 60 }, (_, x) => (open(x, y) ? 'plain' : 'lake'))) } });
+  const wide = land(() => true);
+  const strip = land((x) => x >= 27 && x <= 33);
+  const houses = (shape, state) => {
+    const reserved = new Set();
+    for (let i = 0; i < 12; i += 1) {
+      const spot = shape.findShapedHouseSpot(state, shapeConfig, grid, { x: 30, y: 15 }, reserved, () => true);
+      reserved.add(`${spot.x},${spot.y}`);
+    }
+    return [...reserved];
+  };
+  const stripAlone = houses(fresh(), strip);
+  const shared = fresh();
+  const wideFirst = houses(shared, wide);
+  assert.notDeepEqual(wideFirst, stripAlone, 'the two lands give different orders');
+  assert.deepEqual(houses(shared, strip), stripAlone, 'the strip reused the wide land\'s cached order');
+  fresh();
+});
+
 test('map density: upgrade-first houses stay within the village quota; apartments split a raised house (E150)', (config) => {
   const { householdKeyOf, getHealthSettings } = require('../../src/simulation/people/health');
   // Apartments: off = the home id; on = a 6-bed house stays one household, an 88-bed one splits into round(88 / 6).
@@ -2168,4 +2202,4 @@ test('map density: upgrade-first houses stay within the village quota; apartment
   }
 });
 
-process.stdout.write(`core-simulation contracts: PASS (${cases} cases; isolated seed=101)\n`);
+process.stdout.write(`core-simulation contracts: PASS (${cases} cases${shard ? ` of ${caseIndex}, shard ${shard.index + 1}/${shard.count}` : ''}; isolated seed=101)\n`);

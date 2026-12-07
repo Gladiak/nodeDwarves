@@ -33,6 +33,7 @@ const { kingdomPanelKey } = require('../../src/modes/kingdoms/executor');
 const { closeHoldPanels, openHoldPanel } = require('../../src/modes/kingdoms/hold_panels');
 const { getSpawnOrderedIds } = require('../../src/identity/dwarf_lore');
 const { stripAnsi } = require('../../src/utils');
+const { runSections } = require('./shard');
 
 function configForTests(language = 'en') {
   const config = structuredClone(baseConfig);
@@ -183,9 +184,15 @@ function crisisPlan(config) {
 }
 
 // Saving at 137, one tick before and one tick after the first delivery gives the continuous run's digest.
-function resumeContracts(config, directory) {
+// Save settings and world spec shared by the resume and persistence contracts.
+function saveFixture(config, directory) {
   const settings = { ...getWorldSaveSettings(config, { ...getSaveSettings(config), directory }) };
   const spec = { seed: 101, controller: 'council', preset: 'atlas', locations: sevenSites(config, 101) };
+  return { settings, spec };
+}
+
+function resumeContracts(config, directory) {
+  const { settings, spec } = saveFixture(config, directory);
   const reference = createWorld(config, spec);
   let delivery = null;
   while (!delivery && reference.tick < 3000) {
@@ -210,7 +217,6 @@ function resumeContracts(config, directory) {
     deleteSavedWorld(file, settings);
   }
   console.log(`Seven Kingdoms world: PASS resume at 137, ${delivery.tick - 1} and ${delivery.tick + 1} matches the continuous run at ${horizon}`);
-  return { settings, spec };
 }
 
 // The schema 1 text of a world, as saves were written before colony blocks: one checksummed envelope with
@@ -652,14 +658,17 @@ async function main() {
   const config = configForTests();
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-kingdoms-world-'));
   try {
-    generationContracts(config, args.length > 0);
-    networkContracts();
-    renderContracts(config);
-    holdPanelContracts();
-    surroundingsContracts(config);
-    const saves = resumeContracts(config, directory);
-    persistenceContracts(config, saves);
-    await flowContracts(directory);
+    // With TEST_SHARD (scripts/test/shard.js) each process runs only its own sections.
+    await runSections([
+      ['generation', () => generationContracts(config, args.length > 0), 5.5],
+      ['network', () => networkContracts(), 0.1],
+      ['render', () => renderContracts(config), 2.9],
+      ['hold panels', () => holdPanelContracts(), 6.8],
+      ['surroundings', () => surroundingsContracts(config), 1.3],
+      ['resume', () => resumeContracts(config, directory), 15],
+      ['persistence', () => persistenceContracts(config, saveFixture(config, directory)), 5],
+      ['flow', () => flowContracts(directory), 4.3],
+    ]);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

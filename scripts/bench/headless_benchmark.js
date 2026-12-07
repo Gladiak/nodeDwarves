@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { isMainThread, workerData } = require('worker_threads');
 
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
@@ -17,6 +18,7 @@ const {
   summarizeStoryDirectorReports,
   trackStoryDirectorCounters,
 } = require('../../src/telemetry/story_director');
+const { resolvePoolWorkers, runWorkerPool, serveWorkerJobs } = require('../tools/worker_pool');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const DEFAULT_CONFIG_PATH = path.join(ROOT, 'config.json');
@@ -65,6 +67,8 @@ function printHelp() {
     '  --snapshot-json <path>    Write the final seed state for routing replay (last variant wins)',
     '  --progress                Print progress updates to stderr',
     '  --progress-every <n>      Progress update interval in ticks',
+    '  --workers <auto|n>        Seeds played at once, one fresh worker thread each (default: auto from the chip;',
+    '                            1 plays them one after another): speed only, never the report',
     '  --help                    Show this help',
     '',
     'Examples:',
@@ -97,6 +101,7 @@ function parseArgs(argv) {
     reportJsonPath: null,
     reportMarkdownPath: null,
     snapshotJsonPath: null,
+    workers: 'auto',
     variants: [],
   };
 
@@ -235,6 +240,11 @@ function parseArgs(argv) {
       options.progress = true;
       continue;
     }
+    if (arg === '--workers') {
+      options.workers = argv[i + 1];
+      i += 1;
+      continue;
+    }
     if (arg === '--progress-every') {
       const progressEvery = Math.max(1, Math.floor(Number(argv[i + 1] || 0)));
       if (!Number.isFinite(progressEvery) || progressEvery <= 0) {
@@ -251,6 +261,7 @@ function parseArgs(argv) {
   if (!options.variants.length) {
     options.variants.push({ label: DEFAULT_VARIANT_LABEL, assignments: [] });
   }
+  if (!options.help) options.workers = resolvePoolWorkers(options.workers);
 
   return options;
 }
@@ -871,71 +882,68 @@ function summarizeRows(rows, resources) {
   };
 }
 
-// Run all seeds for one variant and return rows + summary.
-function runVariant(baseConfig, options, variant) {
-  const rows = [];
-  const totalSeeds = options.seeds.length;
-  writeProgress(options, `variant=${variant.label} start seeds=${totalSeeds} ticks=${options.ticks}`);
-  for (const seed of options.seeds) {
-    const row = withSeed(seed, () => {
-      const seedStartMs = Date.now();
-      const variantConfig = buildVariantConfig(baseConfig, variant);
-      variantConfig.display = variantConfig.display || {};
-      variantConfig.display.terrain = variantConfig.display.terrain || {};
-      variantConfig.display.terrain.seed = Number(seed);
+// Play one seed of one variant and return its row. `writeSnapshot` saves the final state for routing replay.
+function runSeed(baseConfig, options, variant, seed, writeSnapshot) {
+  return withSeed(seed, () => {
+    const seedStartMs = Date.now();
+    const variantConfig = buildVariantConfig(baseConfig, variant);
+    variantConfig.display = variantConfig.display || {};
+    variantConfig.display.terrain = variantConfig.display.terrain || {};
+    variantConfig.display.terrain.seed = Number(seed);
 
-      const runtime = buildFixedRuntime(variantConfig, options.width, options.height);
-      const state = createInitialState(variantConfig, runtime);
-      const decreeTracker = createSchismDecreeTracker();
-      const storyTracker = createStoryDirectorCounterTracker();
-      const refinementTracker = createRefinementTracker(state, variantConfig);
-      const progressEvery = resolveProgressEvery(options.ticks, options.progressEvery);
-      let nextProgressTick = progressEvery;
+    const runtime = buildFixedRuntime(variantConfig, options.width, options.height);
+    const state = createInitialState(variantConfig, runtime);
+    const decreeTracker = createSchismDecreeTracker();
+    const storyTracker = createStoryDirectorCounterTracker();
+    const refinementTracker = createRefinementTracker(state, variantConfig);
+    const progressEvery = resolveProgressEvery(options.ticks, options.progressEvery);
+    let nextProgressTick = progressEvery;
 
-      for (let index = 0; index < options.ticks; index += 1) {
-        stepState(state, variantConfig, runtime, null);
-        trackSchismDecreeTick(state, decreeTracker);
-        trackStoryDirectorCounters(state, storyTracker);
-        trackRefinementTick(state, refinementTracker);
-        const tick = index + 1;
-        if (options.progress === true && (tick >= nextProgressTick || tick === options.ticks)) {
-          const elapsedMs = Date.now() - seedStartMs;
-          const population = Array.isArray(state.dwarves) ? state.dwarves.length : 0;
-          const etaMs = tick > 0
-            ? Math.max(0, (elapsedMs / tick) * (options.ticks - tick))
-            : 0;
-          writeProgress(
-            options,
-            `variant=${variant.label} seed=${seed} tick=${tick}/${options.ticks} pop=${population} elapsed=${formatElapsedMs(elapsedMs)} eta=${formatElapsedMs(etaMs)}`,
-          );
-          while (nextProgressTick <= tick) {
-            nextProgressTick += progressEvery;
-          }
+    for (let index = 0; index < options.ticks; index += 1) {
+      stepState(state, variantConfig, runtime, null);
+      trackSchismDecreeTick(state, decreeTracker);
+      trackStoryDirectorCounters(state, storyTracker);
+      trackRefinementTick(state, refinementTracker);
+      const tick = index + 1;
+      if (options.progress === true && (tick >= nextProgressTick || tick === options.ticks)) {
+        const elapsedMs = Date.now() - seedStartMs;
+        const population = Array.isArray(state.dwarves) ? state.dwarves.length : 0;
+        const etaMs = tick > 0
+          ? Math.max(0, (elapsedMs / tick) * (options.ticks - tick))
+          : 0;
+        writeProgress(
+          options,
+          `variant=${variant.label} seed=${seed} tick=${tick}/${options.ticks} pop=${population} elapsed=${formatElapsedMs(elapsedMs)} eta=${formatElapsedMs(etaMs)}`,
+        );
+        while (nextProgressTick <= tick) {
+          nextProgressTick += progressEvery;
         }
       }
+    }
 
-      const collected = collectRow(
-        state,
-        options.resources,
-        seed,
-        decreeTracker,
-        storyTracker,
-        variantConfig,
-      );
-      collected.refinement = getRefinementReport(state, refinementTracker, Date.now() - seedStartMs);
-      if (options.snapshotJsonPath && seed === options.seeds[options.seeds.length - 1]) {
-        fs.mkdirSync(path.dirname(options.snapshotJsonPath), { recursive: true });
-        fs.writeFileSync(options.snapshotJsonPath, `${JSON.stringify({ runtime, state, config: variantConfig })}\n`);
-      }
-      writeProgress(
-        options,
-        `variant=${variant.label} seed=${seed} done tick=${collected.tick} pop=${collected.population} elapsed=${formatElapsedMs(Date.now() - seedStartMs)}`,
-      );
-      return collected;
-    });
-    rows.push(row);
-  }
-  writeProgress(options, `variant=${variant.label} completed seeds=${totalSeeds}`);
+    const collected = collectRow(
+      state,
+      options.resources,
+      seed,
+      decreeTracker,
+      storyTracker,
+      variantConfig,
+    );
+    collected.refinement = getRefinementReport(state, refinementTracker, Date.now() - seedStartMs);
+    if (writeSnapshot) {
+      fs.mkdirSync(path.dirname(options.snapshotJsonPath), { recursive: true });
+      fs.writeFileSync(options.snapshotJsonPath, `${JSON.stringify({ runtime, state, config: variantConfig })}\n`);
+    }
+    writeProgress(
+      options,
+      `variant=${variant.label} seed=${seed} done tick=${collected.tick} pop=${collected.population} elapsed=${formatElapsedMs(Date.now() - seedStartMs)}`,
+    );
+    return collected;
+  });
+}
+
+// One variant's result from its rows (in seed order).
+function variantResult(baseConfig, options, variant, rows) {
   return {
     label: variant.label,
     assignments: variant.assignments,
@@ -944,6 +952,41 @@ function runVariant(baseConfig, options, variant) {
     rows,
     summary: summarizeRows(rows, options.resources),
   };
+}
+
+// The snapshot is the last seed of the last variant ("last variant wins").
+function writesSnapshot(options, variantIndex, seed) {
+  return Boolean(options.snapshotJsonPath) && variantIndex === options.variants.length - 1
+    && seed === options.seeds[options.seeds.length - 1];
+}
+
+// Run every seed of every variant: one after another here with one worker, else every (variant, seed) game
+// in a fresh worker thread of its own (a new module state, like a new process), rows kept in seed order.
+async function runVariants(baseConfig, options) {
+  const jobs = [];
+  options.variants.forEach((variant, variantIndex) => {
+    for (const seed of options.seeds) jobs.push({ variantIndex, seed });
+  });
+  if (options.workers <= 1 || jobs.length <= 1) {
+    return options.variants.map((variant, variantIndex) => {
+      writeProgress(options, `variant=${variant.label} start seeds=${options.seeds.length} ticks=${options.ticks}`);
+      const rows = options.seeds.map((seed) => runSeed(baseConfig, options, variant, seed, writesSnapshot(options, variantIndex, seed)));
+      writeProgress(options, `variant=${variant.label} completed seeds=${options.seeds.length}`);
+      return variantResult(baseConfig, options, variant, rows);
+    });
+  }
+  writeProgress(options, `games=${jobs.length} (${options.variants.length} variant(s) x ${options.seeds.length} seeds) ticks=${options.ticks} workers=${Math.min(options.workers, jobs.length)}`);
+  const workerOptions = { ...options, variants: undefined };
+  const rows = await runWorkerPool(__filename, jobs.map((job) => ({ ...job, options: workerOptions,
+    variant: options.variants[job.variantIndex], writeSnapshot: writesSnapshot(options, job.variantIndex, job.seed) })),
+  { workers: options.workers, fresh: true });
+  return options.variants.map((variant, variantIndex) => variantResult(baseConfig, options, variant,
+    rows.filter((row, index) => jobs[index].variantIndex === variantIndex)));
+}
+
+// Worker side of runVariants: one game.
+function runSeedJob(job) {
+  return runSeed(loadConfig(job.options.configPath), job.options, job.variant, job.seed, job.writeSnapshot);
 }
 
 // Format a number with fixed decimals for table output.
@@ -1724,10 +1767,10 @@ function printJson(report) {
 }
 
 // Build report from CLI options and simulation runs.
-function runBenchmark(options) {
+async function runBenchmark(options) {
   const baseConfig = loadConfig(options.configPath);
   const configHash = computeFileHash(options.configPath);
-  const variants = options.variants.map((variant) => runVariant(baseConfig, options, variant));
+  const variants = await runVariants(baseConfig, options);
   const comparisons = buildSummaryComparisons(variants, options.resources);
   const seedDeltas = buildSeedDeltas(variants, options.resources);
   const gate = options.gate === true
@@ -1761,14 +1804,14 @@ function runBenchmark(options) {
 }
 
 // Main CLI entrypoint.
-function main() {
+async function main() {
   try {
     const options = parseArgs(process.argv.slice(2));
     if (options.help) {
       printHelp();
       return;
     }
-    const report = runBenchmark(options);
+    const report = await runBenchmark(options);
     if (options.output === 'table' || options.output === 'both') {
       printTable(report);
     }
@@ -1799,4 +1842,8 @@ function main() {
   }
 }
 
-main();
+if (isMainThread) {
+  main();
+} else if (workerData && workerData.poolWorker) {
+  serveWorkerJobs(runSeedJob);
+}

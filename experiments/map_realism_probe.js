@@ -6,13 +6,17 @@
 // eye. Read-only: it builds terrains the way a new game does and never runs the simulation.
 //
 //   node experiments/map_realism_probe.js [--seed-base 1 --count 200 | --seeds a,b,...] [--cols 120 --rows 40]
-//        [--config file] [--threshold 12] [--out debug/map_realism_latest.json]
+//        [--config file] [--threshold 12] [--out debug/map_realism_latest.json] [--workers auto|n]
+//
+// `--workers` measures maps on several worker threads at once (default auto, from the chip; 1 measures them one
+// after another here); the maps are pure functions of their seed, so the report is the same.
 //
 // Distances and areas are in display space: a terminal cell is `aspect` (2) times as tall as it is wide, so a
 // vertical step counts `aspect` and a cell's area is `aspect`.
 
 const fs = require('fs');
 const path = require('path');
+const { isMainThread, workerData } = require('worker_threads');
 
 const ROOT = path.join(__dirname, '..');
 const VEGETATION = ['plain', 'fertile', 'forest', 'steppe', 'pasture', 'food', 'marsh'];
@@ -354,14 +358,27 @@ function meanMap(rows, key) {
   return Object.fromEntries(Object.entries(out).map(([k, list]) => [k, list.reduce((s, v) => s + v, 0) / rows.length]));
 }
 
-function main() {
+// Every seed's measurement in seed order: here one after another with one worker, else on a pool of worker
+// threads that each read the config once and measure maps until none is left.
+async function measureSeeds(configFile, seeds, size, threshold, workers) {
+  if (workers <= 1 || seeds.length <= 1) {
+    const config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    return seeds.map((seed) => measureSeed(config, seed, size, threshold));
+  }
+  const { runWorkerPool } = require('../scripts/tools/worker_pool');
+  return runWorkerPool(__filename, seeds.map((seed) => ({ seed, size, threshold })), { workers, workerData: { configFile } });
+}
+
+async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const config = JSON.parse(fs.readFileSync(options.config ? path.resolve(options.config) : path.join(ROOT, 'config.json'), 'utf8'));
+  const configFile = options.config ? path.resolve(options.config) : path.join(ROOT, 'config.json');
+  const { resolvePoolWorkers } = require('../scripts/tools/worker_pool');
+  const workers = resolvePoolWorkers(options.workers);
   const seeds = options.seeds ? String(options.seeds).split(',').map(Number)
     : Array.from({ length: Number(options.count || 200) }, (_, i) => Number(options['seed-base'] || 1) + i);
   const size = { columns: Number(options.cols || 120), rows: Number(options.rows || 40) };
   const threshold = Number(options.threshold || 12);
-  const rows = seeds.map((seed) => measureSeed(config, seed, size, threshold));
+  const rows = await measureSeeds(configFile, seeds, size, threshold, workers);
   const keys = ['hypsometricIntegral', 'hurst', 'pitsPer1000', 'bifurcationRatio', 'maxOrder', 'hackExponent', 'drainageDensity',
     'riverSinuosity', 'riverShare', 'lakes', 'lakesWithOutlet', 'patchFractal', 'singletonShare', 'edgeDensity', 'elevationNMI', 'waterNMI', 'coverElevationNMI', 'visibleElevationNMI'];
   const summarize = (list) => ({ games: list.length, ...Object.fromEntries(keys.map((k) => [k, spread(list, k)])),
@@ -401,6 +418,12 @@ function main() {
   }
 }
 
-if (require.main === module) main();
+if (isMainThread) {
+  if (require.main === module) main().catch((error) => { console.error(error); process.exit(1); });
+} else if (workerData && workerData.poolWorker) {
+  const { serveWorkerJobs } = require('../scripts/tools/worker_pool');
+  const config = JSON.parse(fs.readFileSync(workerData.data.configFile, 'utf8'));
+  serveWorkerJobs((job) => measureSeed(config, job.seed, job.size, job.threshold));
+}
 
 module.exports = { measureSeed, REFERENCE };

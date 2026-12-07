@@ -395,8 +395,12 @@ async function main() {
     for (let i = 0; i < 150; i += 1) advanceGameSession(governed);
     assertSessionEqual(loadGame(policyFile, settings).session, governed, 'Fresh-process canonical policy continuation');
 
+    // The checkpoint this process wrote becomes the backup without being read again (a hard link), byte for byte.
+    const previousText = fs.readFileSync(filePath, 'utf8');
     saveGame(session, settings, 'autosave');
     assert(fs.existsSync(`${filePath}.bak`));
+    assert.equal(fs.readFileSync(`${filePath}.bak`, 'utf8'), previousText, 'Backup does not hold the previous checkpoint');
+    assert.notEqual(fs.statSync(`${filePath}.bak`).ino, fs.statSync(filePath).ino, 'Backup shares the new checkpoint');
     fs.writeFileSync(filePath, 'interrupted checkpoint');
     const recovered = loadGame(filePath, settings);
     assert(recovered.recovered);

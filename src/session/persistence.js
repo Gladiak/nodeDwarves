@@ -144,8 +144,11 @@ function encodeSave(session, reason = 'manual') {
     summary: summarizeSession(session, reason),
     data: v8.serialize(session).toString('base64'),
   };
-  const checksum = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');
-  return JSON.stringify({ ...body, checksum }) + '\n';
+  // The envelope is the body's JSON with the checksum as its last key: the same bytes as stringifying
+  // { ...body, checksum }, without serializing the multi-megabyte payload a second time.
+  const json = JSON.stringify(body);
+  const checksum = crypto.createHash('sha256').update(json).digest('hex');
+  return `${json.slice(0, -1)},"checksum":${JSON.stringify(checksum)}}\n`;
 }
 
 // Verify version, integrity and engine before deserializing a complete session graph.
@@ -205,6 +208,45 @@ function atomicWrite(filePath, text) {
   }
 }
 
+// Checkpoints this process wrote, or loaded and verified, by path: the file identity (inode, size,
+// modification time) they had then. A primary that still has it holds exactly those verified bytes.
+const verifiedCheckpoints = new Map();
+
+// Identity of a file on disk, or null when it cannot be read.
+function fileIdentity(filePath) {
+  try {
+    const stat = fs.statSync(filePath);
+    return `${stat.ino}:${stat.size}:${stat.mtimeMs}`;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Remember a checkpoint whose content is known to be valid.
+function rememberCheckpoint(filePath) {
+  const identity = fileIdentity(filePath);
+  if (identity) verifiedCheckpoints.set(filePath, identity);
+  else verifiedCheckpoints.delete(filePath);
+}
+
+// Keep the verified primary as the backup through a hard link (no read, decode or copy; the primary stays in
+// place until its replacement is written). False when the primary is not the verified one or the file
+// system refuses links, so the caller verifies and copies it instead.
+function linkVerifiedBackup(filePath) {
+  const known = verifiedCheckpoints.get(filePath);
+  if (!known || fileIdentity(filePath) !== known) return false;
+  const temporary = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  try {
+    fs.linkSync(filePath, temporary);
+    fs.renameSync(temporary, `${filePath}.bak`);
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+}
+
 // Persist one colony; preserve a valid previous checkpoint even after primary corruption.
 function saveGame(session, settings, reason = 'manual') {
   if (!settings.enabled) throw new Error('Game saving is disabled in config.json.');
@@ -212,7 +254,7 @@ function saveGame(session, settings, reason = 'manual') {
   if (Buffer.byteLength(text) > settings.maxBytes) throw new Error('Saved game exceeds max_save_bytes.');
   fs.mkdirSync(settings.directory, { recursive: true });
   const filePath = path.join(settings.directory, `${session.id}.json`);
-  if (settings.keepBackup && fs.existsSync(filePath)) {
+  if (settings.keepBackup && fs.existsSync(filePath) && !linkVerifiedBackup(filePath)) {
     let previous;
     try {
       readSave(filePath, settings);
@@ -220,7 +262,9 @@ function saveGame(session, settings, reason = 'manual') {
     } catch (_) { /* Keep the existing backup when the primary is damaged. */ }
     if (previous) atomicWrite(`${filePath}.bak`, previous);
   }
+  verifiedCheckpoints.delete(filePath);
   atomicWrite(filePath, text);
+  rememberCheckpoint(filePath);
   return filePath;
 }
 
@@ -228,7 +272,9 @@ function saveGame(session, settings, reason = 'manual') {
 function loadGame(filePath, settings) {
   const resolved = path.resolve(filePath);
   try {
-    return { ...readSave(resolved, settings), filePath: resolved, recovered: false };
+    const loaded = { ...readSave(resolved, settings), filePath: resolved, recovered: false };
+    if (!resolved.endsWith('.bak')) rememberCheckpoint(resolved);
+    return loaded;
   } catch (primaryError) {
     if (!resolved.endsWith('.bak')) {
       try {

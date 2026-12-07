@@ -6,8 +6,8 @@
 // around it (the principal axis of the cells a house could stand on within `axisRadius`, turned a little by the
 // hash), an elongation along that axis, a few lobes and a ragged edge (`jitter`). Distances are measured in display
 // space (a row is `aspect` columns tall), so a round village looks round. Cells of `avoidTerrain` (water, marsh,
-// scarp) take no house. The ordered cell list is a pure function of (seed, centre, map size, settings), cached;
-// buildability is checked at call time. With no shaped cell left the caller falls back to the rings.
+// scarp) take no house. The ordered cell list is a pure function of (seed, centre, the open land around it, map
+// size, settings), cached; buildability is checked at call time. With no shaped cell left the caller falls back to the rings.
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -84,13 +84,16 @@ function villageProfile(state, settings, center, open) {
 const cache = new Map();
 const CACHE_LIMIT = 64;
 
-// Cells around the centre in the order houses take them (packed y * width + x).
+// Cells around the centre in the order houses take them (packed y * width + x). The order is a pure function of
+// the profile (seed, the land axis read from the terrain around the centre, the shape draws), the centre, the map
+// size and the settings, so the cache key holds the profile's seed and axis: two games with one world seed and
+// one centre but other land (scenarios that change the terrain) never share an entry (E191).
 function shapedOrder(state, runtime, settings, center, open) {
   const width = runtime.gridWidth;
   const height = runtime.gridHeight;
-  const key = `${worldSeed(state)}|${center.x},${center.y}|${width}x${height}|${JSON.stringify(settings)}`;
-  if (cache.has(key)) return cache.get(key);
   const profile = villageProfile(state, settings, center, open);
+  const key = `${profile.seed}|${profile.axis}|${center.x},${center.y}|${width}x${height}|${JSON.stringify(settings)}`;
+  if (cache.has(key)) return cache.get(key);
   const cos = Math.cos(profile.axis); const sin = Math.sin(profile.axis);
   const cells = [];
   const R = settings.maxRadius;
