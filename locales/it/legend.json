@@ -49,6 +49,8 @@
     "fertile": "Terra fertile",
     "field": "Campo",
     "field_fallow": "Campo a riposo",
+    "fallow_in_weeds": "Maggese inerbito",
+    "fallow_ploughed": "Maggese arato",
     "field_growing": "Campo in crescita",
     "field_harvested": "Campo mietuto",
     "field_idle": "Campo incolto",

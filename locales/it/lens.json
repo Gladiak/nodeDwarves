@@ -117,7 +117,10 @@
     "sown": "seminato",
     "growing": "in crescita",
     "ripe": "maturo",
-    "stubble": "mietuto"
+    "stubble": "mietuto",
+    "resting": "maggese",
+    "fallow_weeds": "maggese inerbito",
+    "fallow_ploughed": "maggese arato"
   },
   "structures": {
     "mine": "Miniera",

@@ -12,6 +12,7 @@ const { getOutcomeRewardSettings } = require('../../ai/outcome_reward');
 const { levyActive } = require('../../simulation/people/castes');
 const { ruinFeatureAt } = require('../map/ruins');
 const { beltAt } = require('../map/altitude_belts');
+const { fieldDisplayStage } = require('../map/living_map');
 const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
 const { slugKey, maybeT } = require('../../i18n');
@@ -307,7 +308,9 @@ function structureInfo(structure, state, config, tr) {
     if (beds > 0 && residents.length >= beds) reasons.push({ status: 'watch', text: tr('lens.why.house_full', { occupants: residents.length, beds }) });
   } else if (type === 'field' && structure.crop) {
     const crop = structure.crop;
-    facts.push(tr(`lens.crop.${crop.stage}`, null, crop.stage));
+    // The stage as the map draws it: a field in fallow shows the season's fallow look.
+    const shown = fieldDisplayStage(crop, state.season && state.season.name);
+    facts.push(tr(`lens.crop.${shown}`, null, shown));
     const growing = crop.stage === 'sown' || crop.stage === 'growing' || crop.stage === 'ripe';
     if (growing && Number(crop.growthTicks) > 0) facts.push(tr('lens.here.quality', { pct: pct(Number(crop.growth || 0) / Number(crop.growthTicks)) }));
     if (crop.harvestedThisYear) facts.push(tr('lens.here.harvested'));

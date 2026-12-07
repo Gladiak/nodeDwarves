@@ -1704,6 +1704,18 @@ test('living map: field stages and v2 glyphs drawn, overlays only on request, ev
   for (const [, label] of entries) assert(legend.toLowerCase().includes(label.split(' ')[0]), `legend lists ${label}`);
   assert.equal(livingStructureGlyph({ type: 'field', crop: { stage: 'ripe' } }, local).symbol, local.symbols.field_ripe);
   assert.equal(livingStructureGlyph({ type: 'house' }, local), null);
+  // A field in fallow changes look with the season (weeds in spring, ploughed in summer, at rest in autumn and
+  // winter or without seasons); a fallow look missing from the symbol table falls back to the plain fallow glyph.
+  const fallow = { type: 'field', crop: { stage: 'idle', resting: true } };
+  const looks = { spring: 'field_fallow_weeds', summer: 'field_fallow_ploughed', autumn: 'field_resting', winter: 'field_resting', undefined: 'field_resting' };
+  for (const [season, key] of Object.entries(looks)) {
+    const look = livingStructureGlyph(fallow, local, season === 'undefined' ? undefined : season);
+    assert.deepEqual(look, { symbol: local.symbols[key], colorKey: key }, `fallow in ${season}`);
+  }
+  assert.equal(livingStructureGlyph({ type: 'field', crop: { stage: 'idle' } }, local, 'spring').colorKey, 'field_idle', 'a field not resting stays idle');
+  const bare = clone(local);
+  delete bare.symbols.field_fallow_weeds;
+  assert.deepEqual(livingStructureGlyph(fallow, bare, 'spring'), { symbol: local.symbols.field_resting, colorKey: 'field_resting' });
 });
 
 test('v2 profile: every lever path has a finite config base, v3 features are strategic and in [0, 1] (G1 levers/observation v3)', (config) => {

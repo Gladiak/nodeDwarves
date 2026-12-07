@@ -7,7 +7,19 @@
 
 const { applyColor } = require('../colors');
 
-const FIELD_STAGES = ['idle', 'sown', 'growing', 'ripe', 'stubble', 'resting'];
+const FIELD_STAGES = ['idle', 'sown', 'growing', 'ripe', 'stubble', 'resting', 'fallow_weeds', 'fallow_ploughed'];
+
+// The look of a field resting in fallow through its year off: weeds come up in spring (grazed by the herds of
+// old), the fallow is ploughed in summer (the May-June ploughing that gives fallow its name in some languages)
+// and lies at rest in autumn and winter. Presentation only: the simulation knows just `crop.resting`.
+const FALLOW_BY_SEASON = { spring: 'fallow_weeds', summer: 'fallow_ploughed' };
+
+// Display stage of a field's crop: its simulation stage, or the fallow look of the season while it rests.
+function fieldDisplayStage(crop, seasonName) {
+  if (!crop) return 'idle';
+  if (!(crop.resting && crop.stage === 'idle')) return FIELD_STAGES.includes(crop.stage) ? crop.stage : 'idle';
+  return FALLOW_BY_SEASON[seasonName] || 'resting';
+}
 
 function isLivingMap(config) {
   return Boolean(config && config.display && config.display.livingMap && config.display.livingMap.enabled === true);
@@ -17,12 +29,13 @@ function overlaysOn(state) {
   return Boolean(state && state.ui && state.ui.overlays);
 }
 
-// Glyph and colour of a structure under the living map (fields by crop stage), or null.
-function livingStructureGlyph(structure, config) {
+// Glyph and colour of a structure under the living map (fields by crop stage and, in fallow, by season), or null.
+// A fallow look missing from the symbol table falls back to the plain fallow glyph.
+function livingStructureGlyph(structure, config, seasonName) {
   if (!structure || structure.type !== 'field' || !structure.crop) return null;
   const symbols = config.symbols || {};
-  const stage = structure.crop.resting && structure.crop.stage === 'idle' ? 'resting' : structure.crop.stage;
-  const key = `field_${FIELD_STAGES.includes(stage) ? stage : 'idle'}`;
+  let key = `field_${fieldDisplayStage(structure.crop, seasonName)}`;
+  if (!symbols[key] && key.startsWith('field_fallow_')) key = 'field_resting';
   return { symbol: symbols[key] || symbols.field || ';', colorKey: key };
 }
 
@@ -69,7 +82,8 @@ function livingLegendEntries(config) {
   const entries = [
     [s.field_sown, 'field sown', 'field_sown'], [s.field_growing, 'field growing', 'field_growing'],
     [s.field_ripe, 'field ripe', 'field_ripe'], [s.field_stubble, 'field harvested', 'field_stubble'],
-    [s.field_idle, 'field idle', 'field_idle'], [s.field_resting, 'field fallow', 'field_resting'],
+    [s.field_idle, 'field idle', 'field_idle'], [s.field_fallow_weeds, 'fallow in weeds', 'field_fallow_weeds'],
+    [s.field_fallow_ploughed, 'fallow ploughed', 'field_fallow_ploughed'], [s.field_resting, 'field fallow', 'field_resting'],
     [s.canal, 'canal', 'canal'], [s.farm, 'farm', 'farm'], [s.livestock, 'livestock', 'livestock'],
     [s.lodge, 'hunting lodge', 'lodge'], [s.granary, 'granary', 'granary'], [s.latrine, 'latrine', 'latrine'],
     [s.hospital, 'hospital', 'hospital'], [s.outpost, 'outpost hall', 'outpost'], [s.forest_cleared, 'cleared forest', 'forest_cleared'],
@@ -77,4 +91,7 @@ function livingLegendEntries(config) {
   return entries.filter(([symbol]) => symbol);
 }
 
-module.exports = { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals, livingLegendEntries, FIELD_STAGES };
+module.exports = {
+  isLivingMap, overlaysOn, livingStructureGlyph, fieldDisplayStage, applyLivingTerrain, renderFarmAnimals, livingLegendEntries,
+  FIELD_STAGES, FALLOW_BY_SEASON,
+};

@@ -75,7 +75,8 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   transitions; surface nemeses can drive readable warning → approach → demand → breach → battle →
   aftermath sieges with guarded losses and visible recovery. Independent deep threats may still
   overlap, because a dwarven epic should occasionally produce a genuinely terrifying bad year. ☠️
-- 🗺️ A living map: fields change glyph from sown to ripe to fallow, herds graze around their farms, forests thin
+- 🗺️ A living map: fields change glyph from sown to ripe to fallow (weeds in spring, ploughed
+  in summer), herds graze around their farms, forests thin
   where the camps cut, and the Ancestor Temple stays compact. Press `o` for overlays.
 - 👁️ When population exceeds the map cap, urgent story actors, endangered dwarves, champions, saga
   protagonists, and recent incident actors keep their place on-screen through a stable RNG-free

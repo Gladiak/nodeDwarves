@@ -117,7 +117,10 @@
     "sown": "sown",
     "growing": "growing",
     "ripe": "ripe",
-    "stubble": "harvested"
+    "stubble": "harvested",
+    "resting": "fallow",
+    "fallow_weeds": "fallow, in weeds",
+    "fallow_ploughed": "fallow, ploughed"
   },
   "structures": {
     "mine": "Mine",

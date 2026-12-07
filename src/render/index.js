@@ -721,7 +721,7 @@ function renderFrame(state, config, runtime, options = {}) {
           // follow the current symbol table (map clarity E79, CP437 table E80).
           symbol = symbols[structure.type];
         }
-        const living = livingMap ? livingStructureGlyph(structure, config) : null;
+        const living = livingMap ? livingStructureGlyph(structure, config, state.season && state.season.name) : null;
         if (living) {
           symbol = living.symbol;
           colorKey = living.colorKey;
