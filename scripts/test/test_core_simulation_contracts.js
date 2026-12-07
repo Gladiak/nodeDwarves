@@ -2234,4 +2234,59 @@ test('map density: upgrade-first houses stay within the village quota; apartment
   }
 });
 
+test('geological Underrealm floors (E201): the caves generator\'s features, every open cell reached, pure and seeded', (config) => {
+  const { generateGeologicalFloor, countFloorFeatures, geologyKind, MIN_WIDTH, MIN_HEIGHT } = require('../../src/state/underrealm_geology');
+  const released = require('../../src/config').loadConfig();
+  assert.equal(released.underrealm.terrain.generator, 'geology', 'the released game carves geological floors');
+  assert.equal(released.kingdoms.colonyOverrides['underrealm.terrain.generator'], 'caves', 'the World map keeps the caves generator');
+  assert.deepEqual([1, 3, 4, 6, 7, 8, 9, 10].map(geologyKind), ['karst', 'karst', 'maze', 'maze', 'fissure', 'fissure', 'tube', 'tube']);
+  const sizes = [runtime, { ...runtime, gridWidth: 120, gridHeight: 40, playableArea: 4800, terminalWidth: 120, terminalHeight: 40 }];
+  const floors = (generator, seed, size) => seeded(seed, () => {
+    const local = clone(config);
+    local.underrealm.terrain.generator = generator;
+    local.display.terrain.seed = seed;
+    return createInitialState(local, size).underrealm.layers.map((layer) => layer.terrain);
+  });
+  for (const size of sizes) {
+    for (const seed of [101, 202]) {
+      const caves = floors('caves', seed, size);
+      const geology = floors('geology', seed, size);
+      assert.deepEqual(floors('geology', seed, size).map((t) => t.types), geology.map((t) => t.types), 'same seed, same floors');
+      geology.forEach((terrain, index) => {
+        const where = `seed ${seed}, ${terrain.width}x${terrain.height}, depth ${index + 1}`;
+        assert(terrain.width >= MIN_WIDTH && terrain.height >= MIN_HEIGHT, `${where}: large enough for the shapes`);
+        assert.notDeepEqual(terrain.types, caves[index].types, `${where}: a geological floor, not the caves one`);
+        assert.deepEqual(countFloorFeatures(terrain.types), countFloorFeatures(caves[index].types), `${where}: the caves floor's features`);
+        assert.deepEqual(terrain.start, caves[index].start, `${where}: the lift stays put`);
+        const { width, height, walkable, start } = terrain;
+        assert(walkable[start.y][start.x], `${where}: the lift stands on open floor`);
+        const seen = new Set([start.y * width + start.x]);
+        const queue = [start];
+        for (let head = 0; head < queue.length; head += 1) {
+          const { x, y } = queue[head];
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + dx; const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height || !walkable[ny][nx] || seen.has(ny * width + nx)) continue;
+            seen.add(ny * width + nx);
+            queue.push({ x: nx, y: ny });
+          }
+        }
+        const open = walkable.reduce((sum, row) => sum + row.filter(Boolean).length, 0);
+        assert.equal(seen.size, open, `${where}: every open cell is reached from the lift`);
+        assert(terrain.types.every((row) => row.every((type) => ['wall', 'cave', 'corridor', 'chasm', 'crystal', 'magma', 'shrine'].includes(type))), `${where}: known types only`);
+      });
+    }
+  }
+  // Too small for the shapes: the caves floor stays.
+  assert.equal(generateGeologicalFloor(MIN_WIDTH - 1, 30, 7, 1, { chasm: 1 }, { x: 19, y: 15 }), null);
+  const small = floors('geology', 101, { ...runtime, gridWidth: 36, gridHeight: 14, playableArea: 504, terminalWidth: 36, terminalHeight: 14 });
+  assert.deepEqual(small.map((t) => t.types), floors('caves', 101, { ...runtime, gridWidth: 36, gridHeight: 14, playableArea: 504, terminalWidth: 36, terminalHeight: 14 }).map((t) => t.types), 'a small map keeps the caves floors');
+  // Never the process RNG.
+  const original = Math.random;
+  Math.random = () => { throw new Error('Math.random called'); };
+  try {
+    for (let depth = 1; depth <= 10; depth += 1) generateGeologicalFloor(120, 40, 99, depth, { chasm: 40, magma: depth >= 3 ? 20 : 0, crystal: 30, shrine: depth >= 2 ? depth : 0 }, { x: 60, y: 20 });
+  } finally { Math.random = original; }
+});
+
 process.stdout.write(`core-simulation contracts: PASS (${cases} cases${shard ? ` of ${caseIndex}, shard ${shard.index + 1}/${shard.count}` : ''}; isolated seed=101)\n`);

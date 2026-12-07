@@ -11,7 +11,8 @@
       "hunting.ranges.enabled": false,
       "hunting.risk.deathChance": 0.05,
       "raids.shelterBelow": false,
-      "underrealm.shrines.ward.consume_on_raid_start": 2
+      "underrealm.shrines.ward.consume_on_raid_start": 2,
+      "underrealm.terrain.generator": "caves"
     },
     "controller": "policy",
     "atlas": {
@@ -5940,6 +5941,7 @@
       }
     },
     "terrain": {
+      "generator": "geology",
       "wall_fill_ratio": 0.59,
       "smooth_passes": 5,
       "start_chamber_radius": 3,

@@ -15,6 +15,7 @@ const { createLandmarkState } = require('../simulation/culture/landmarks');
 const { createWorldProfile } = require('../simulation/land/world_profile');
 const { bootstrapPlaceRegistry, createPlaceRegistry } = require('../identity/place_identity');
 const { ensureMapLayers } = require('../simulation/map_layers');
+const { generateGeologicalFloor, countFloorFeatures } = require('./underrealm_geology');
 const {
   createTerrain,
   getTerrainSpawnPredicate,
@@ -144,6 +145,7 @@ function getUnderrealmTerrainConfig(config) {
   const underrealm = getUnderrealmConfig(config);
   const terrain = underrealm.terrain || {};
   return {
+    generator: terrain.generator === 'geology' ? 'geology' : 'caves',
     wallFillRatio: clamp(Number(terrain.wall_fill_ratio ?? 0.59), 0.2, 0.85),
     smoothPasses: Math.max(0, Math.floor(Number(terrain.smooth_passes ?? 5))),
     startChamberRadius: Math.max(2, Math.floor(Number(terrain.start_chamber_radius ?? 3))),
@@ -894,6 +896,14 @@ function createUnderrealmLayerTerrain(config, width, height, seed, depth) {
   addUnderrealmPillars(types, depth, terrainConfig, start, rng);
   pruneDisconnectedCaves(types, start.x, start.y);
   placeUnderrealmFeatures(types, depth, terrainConfig, start, rng);
+  if (terrainConfig.generator === 'geology') {
+    // The geological floor holds exactly the features this floor would have (the economy reads their counts);
+    // a map too small for its shapes, or one that could not hold every feature, keeps this floor.
+    const floor = generateGeologicalFloor(width, height, seed, depth, countFloorFeatures(types), start);
+    if (floor && Object.values(floor.unplaced).every((left) => left === 0)) {
+      types = floor.types;
+    }
+  }
   const walkable = buildUnderrealmWalkableMap(types, terrainConfig.walkableTypes);
   const spawnable = buildUnderrealmSpawnableMap(walkable, start.x, start.y);
   return {

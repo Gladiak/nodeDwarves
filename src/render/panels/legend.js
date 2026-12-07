@@ -257,6 +257,11 @@ function buildLegendSections(config, options = {}) {
       pushTerrain(deepGlyph("wall"), "rock wall", "terrain_wall");
       if (view) pushTerrain(deepGlyph("pillar"), "rock column", "terrain_wall");
       pushTerrain(deepGlyph("cave"), "echo cavern", "terrain_cave");
+      pushTerrain(
+        (underrealmTerrainConfig.corridor_symbols || {}).horizontal || underrealmSymbols.corridor,
+        "dwarven tunnel",
+        "terrain_corridor",
+      );
       pushTerrain(deepGlyph("chasm"), "abyssal rift", "terrain_chasm");
       pushTerrain(deepGlyph("crystal"), "mana crystal", "terrain_crystal");
       pushTerrain(deepGlyph("magma"), "emberflow", "terrain_magma");

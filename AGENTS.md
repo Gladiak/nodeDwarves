@@ -186,6 +186,7 @@ This file defines how to implement new features in a consistent, stable way.
 
 - `src/state/`: state creation and terrain generation (`terrain.js`: the valley generator of the old game and the shared helpers; `display.terrain.generator` picks it or the relief generator).
 - `src/state/relief.js`: relief terrain generator (E80): seeded world archetypes, crest ranges in display space, traced rivers, rain shadow, marshes, steppe and rock faces, pure on (size, seed, settings) with its own PRNG; settings in `display.terrain.relief`.
+- `src/state/underrealm_geology.js`: geological Underrealm floors (`underrealm.terrain.generator` `geology`, E201): karst passages in the limestone (depths 1-3), a joint maze in the sandstone (4-6), fissures in the granite (7-8), lava tubes in the basalt (9-10), every open cell reached from the lift, magma pools, rifts, crystal clusters and shrines placed where they make sense and exactly as many as the caves floor of the same seed holds (the economy reads only their counts, so the game is the same on either generator), dwarven tunnels from the lift; maps below 40x16 keep the caves floor; the World map's holds keep `caves` (`kingdoms.colonyOverrides`); pure on (size, seed, depth, targets, start) with its own PRNG.
 - `src/state/index.js`: state orchestrator.
 
 ### `src/render/`: the frame and shared render pieces
@@ -450,7 +451,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test/test_legacy_effect_contracts.js`: inherited-effect evidence, consumer, decay, caps, migration, serialization, RNG and PPO isolation contracts (included in `npm test`).
 - `scripts/test/test_road_routing_contracts.js`: deterministic road dominance, actual-mover, RNG, work-family, cache, reload and PPO contracts (included in `npm test`).
 - `scripts/test/test_social_memory_contracts.js`: focused long-arc support/burden, mood, shock, decay, disabled-mode, and save contracts for M1.
-- `scripts/test/test_core_simulation_contracts.js`: deterministic economy, consumption, population, structure, movement, raid, save, and read-only measurement contracts (included in `npm test`, in shards).
+- `scripts/test/test_core_simulation_contracts.js`: deterministic economy, consumption, population, structure, movement, raid, save, and read-only measurement contracts, geological Underrealm floors (the caves floor's features, every open cell reached from the lift, same seed same floors, no `Math.random`) (included in `npm test`, in shards).
 - `scripts/test/test_governor_contracts.js`: game governor action-envelope contracts (external camps, contracts, ruins, Underrealm, warriors, social) and warrior/social observation parity across JS, JSON and compact transports (included in `npm test`).
 
 ### `scripts/validate/`: milestone validators
