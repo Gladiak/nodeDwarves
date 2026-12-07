@@ -1,0 +1,4105 @@
+{
+  "meta": {
+    "reportSchemaVersion": 3,
+    "ticks": 8000,
+    "seeds": [
+      101,
+      202,
+      303,
+      404
+    ],
+    "configPath": "/Users/gladiak/ProgettiLavoro/nodeDwarves/config.json",
+    "configHash": "71c4b2ece5cb5ddb847ca935078eb8d468bf565bc7426d93fb7e39fda15d09e0",
+    "resources": [
+      "beer",
+      "food",
+      "water"
+    ],
+    "width": 120,
+    "height": 40,
+    "nodeMajor": 26,
+    "generatedAt": "2026-12-07T15:11:57.766Z"
+  },
+  "variants": [
+    {
+      "label": "candidate",
+      "assignments": [],
+      "effectiveConfigHash": "fe58c7bc083787ddde04b25ad5cd00cbe68984a631d8095229cf57d0d7490664",
+      "rows": [
+        {
+          "seed": 101,
+          "tick": 8000,
+          "population": 331,
+          "morale": 0.7726956267314439,
+          "beerBoost": 0,
+          "hunger": 0.2701976799639568,
+          "thirst": 0.18620213847647915,
+          "underrealmDepth": 3,
+          "underrealmChampions": 2,
+          "underrealmFailedExpeditions": 1,
+          "underrealmBlockedDispatches": 5,
+          "underrealmFrontierContested": 1,
+          "underrealmReadinessScore": 0.7507197669220896,
+          "underrealmHeroPromotions": 7,
+          "underrealmHeroLosses": 0,
+          "underrealmHeroActive": 1,
+          "underrealmHeroSurvivals": 1,
+          "schismDecreeIssued": 0,
+          "schismDecreeActiveTicks": 0,
+          "schismDecreeById": {},
+          "schismDecreeActiveTicksById": {},
+          "storyDirector": {
+            "considered": 1636,
+            "selected": 34,
+            "suppressed": 1602,
+            "preempted": 9,
+            "criticalConsidered": 8,
+            "criticalSelected": 8,
+            "criticalSuppressed": 0,
+            "criticalContextCovered": 8,
+            "legendaryConsidered": 3,
+            "legendarySelected": 1,
+            "legendarySuppressed": 2,
+            "legendaryContextCovered": 3,
+            "sagasOpened": 61,
+            "sagasResolved": 14,
+            "sagasFailed": 20,
+            "sagasArchived": 37,
+            "sagasEvicted": 37,
+            "chaptersOpened": 107,
+            "chaptersCompacted": 15,
+            "focusCoverage": 0.02078239608801956,
+            "criticalFocusCoverage": 1,
+            "legendaryFocusCoverage": 0.3333333333333333,
+            "priorityConsidered": 11,
+            "prioritySelected": 9,
+            "priorityFocusCoverage": 0.8181818181818182,
+            "criticalContextCoverage": 1,
+            "legendaryContextCoverage": 1,
+            "priorityContextCovered": 11,
+            "priorityContextCoverage": 1,
+            "sagaTerminal": 34,
+            "sagaResolutionRate": 0.5573770491803278
+          },
+          "worldLegacy": {
+            "completedCycles": 0,
+            "lastCycleTicks": 0,
+            "records": 0,
+            "identities": 0,
+            "places": 0,
+            "memorials": 0,
+            "institutions": 0,
+            "echoes": 0,
+            "nemeses": 0,
+            "modifierMagnitude": 0,
+            "effectiveMagnitude": 0,
+            "activeModifiers": 0,
+            "evictedRecords": 0,
+            "stateBytes": 224
+          },
+          "epicConflicts": {
+            "nemeses": 3,
+            "activeSiege": 0,
+            "activeStage": "",
+            "siegesStarted": 1,
+            "siegesCompleted": 1,
+            "colonyVictories": 1,
+            "nemesisVictories": 0,
+            "reconciliations": 0,
+            "injuries": 0,
+            "structuresDamaged": 2,
+            "structuresRestored": 2,
+            "recoveryTicks": 0,
+            "stateBytes": 4357
+          },
+          "landmarks": {
+            "founded": 0,
+            "completed": 0,
+            "stagesBuilt": 0,
+            "damaged": 0,
+            "abandoned": 0,
+            "restored": 0,
+            "stateBytes": 1008
+          },
+          "deaths": 25,
+          "resources": {
+            "beer": 12.435978709348086,
+            "food": 0,
+            "water": 477.40461429409953
+          },
+          "refinement": {
+            "schemaVersion": 1,
+            "samples": 8000,
+            "economy": {
+              "population": 331,
+              "births": 344,
+              "deaths": 25,
+              "idleAdultRatio": 0.563377678073479,
+              "invalidStockpiles": 0,
+              "resources": {
+                "food": {
+                  "floor": 0,
+                  "average": 132.2823082338797
+                },
+                "water": {
+                  "floor": 49.92755072716992,
+                  "average": 203.2828286877997
+                },
+                "beer": {
+                  "floor": 0,
+                  "average": 9.192458145458025
+                }
+              }
+            },
+            "social": {
+              "enabled": true,
+              "longArcEnabled": true,
+              "invalidMoodMemory": 0,
+              "invalidAggregateSamples": 0,
+              "average": {
+                "cohesion": 0.18291127216178188,
+                "conflictPressure": 0.360959726734665,
+                "mentorshipCoverage": 0.003491835972670196,
+                "grudgeLoad": 0.11795596439759187,
+                "support": 0.002366451679680569,
+                "burden": 0.002728793064169647,
+                "harmony": 0.0049812160051712915,
+                "strife": 0.034778361570473294
+              },
+              "peak": {
+                "cohesion": 0.28346632385019094,
+                "conflictPressure": 1,
+                "mentorshipCoverage": 0.013422818791946308,
+                "grudgeLoad": 0.4682469159093175,
+                "support": 0.0029853160886498258,
+                "burden": 0.0070191242429319955,
+                "harmony": 0.01519271835481038,
+                "strife": 0.050016229062820966
+              },
+              "saturatedTickShare": {
+                "cohesion": 0,
+                "conflictPressure": 0.153,
+                "mentorshipCoverage": 0,
+                "grudgeLoad": 0,
+                "support": 0,
+                "burden": 0,
+                "harmony": 0,
+                "strife": 0
+              },
+              "incidents": 224,
+              "incidentsByType": {
+                "mentorship_breakthrough": 89,
+                "rivalry_clash": 64,
+                "grudge_escalation": 40,
+                "reconciliation": 31
+              }
+            },
+            "narrative": {
+              "opened": 61,
+              "assignedEvents": 197,
+              "resolved": 14,
+              "failed": 20,
+              "archived": 0,
+              "evicted": 37,
+              "retired": 37,
+              "singleEventRetired": 31,
+              "retiredEvents": 73,
+              "skippedEvents": 1439,
+              "priorityAssigned": 11,
+              "priorityUnowned": 0,
+              "merged": 0,
+              "mergeStatus": "no_registry_merge_operation",
+              "diagnostics": {
+                "openingsByType": {
+                  "combat.deep_raid_started": 5,
+                  "combat.ruins_expedition_failed": 1,
+                  "combat.ruins_expedition_succeeded": 3,
+                  "combat.underrealm_champion_defeated": 2,
+                  "contract.failed": 9,
+                  "external_camp.skirmish": 1,
+                  "lifecycle.death": 8,
+                  "lifecycle.settlement_founded": 1,
+                  "myth.awakened": 1,
+                  "myth.tradition_formed": 1,
+                  "nemesis.promoted": 3,
+                  "schism.ritual_window_opened": 1,
+                  "social.grudge_escalation": 8,
+                  "underrealm.gate_discovered": 1,
+                  "village.founded": 2,
+                  "warrior.retired": 1,
+                  "warrior.tournament_champion_crowned": 1,
+                  "world.limited_opportunities_completed": 2,
+                  "world.limited_opportunities_expired": 10
+                },
+                "openingsByFamily": {
+                  "combat": 11,
+                  "contract": 9,
+                  "external_camp": 1,
+                  "lifecycle": 9,
+                  "myth": 2,
+                  "nemesis": 3,
+                  "schism": 1,
+                  "social": 8,
+                  "underrealm": 1,
+                  "village": 2,
+                  "warrior": 2,
+                  "world": 12
+                },
+                "openingsByReason": {
+                  "explicit_id_new": 4,
+                  "no_active_saga": 1,
+                  "no_shared_evidence": 56
+                },
+                "matchesByPath": {
+                  "actor": 46,
+                  "explicit_id": 34,
+                  "faction": 29,
+                  "place": 27
+                },
+                "skippedByType": {
+                  "caravan.arrived": 16,
+                  "combat.ruins_expedition_started": 4,
+                  "construction.house_upgraded": 1,
+                  "construction.structure_completed": 159,
+                  "construction.structure_upgraded": 25,
+                  "construction.tools_upgraded": 9,
+                  "contract.buff_granted": 12,
+                  "contract.completed": 12,
+                  "contract.mineral_rewarded": 2,
+                  "contract.offered": 21,
+                  "external_camp.activated": 17,
+                  "external_camp.arrived": 17,
+                  "external_camp.caravan_dispatched": 16,
+                  "external_camp.departed": 15,
+                  "external_camp.militia_support_renewed": 8,
+                  "external_camp.militia_support_skipped": 21,
+                  "external_camp.trade_completed": 90,
+                  "external_camp.tribute_paid": 5,
+                  "external_camp.withdrawing": 15,
+                  "lifecycle.birth": 344,
+                  "lifecycle.partnership_formed": 138,
+                  "merchant.arrived": 28,
+                  "merchant.departed": 27,
+                  "merchant.trade_summary": 22,
+                  "myth.faded": 1,
+                  "road.completed": 3,
+                  "ruins.readiness_blocked_deep_guard": 1,
+                  "ruins.readiness_blocked_score": 4,
+                  "ruins.warning_dispatch": 3,
+                  "social.mentorship_breakthrough": 89,
+                  "social.reconciliation": 31,
+                  "social.rivalry_clash": 64,
+                  "underrealm.delver_oath_failed": 11,
+                  "underrealm.delver_oath_sealed": 8,
+                  "underrealm.gate_rumors_awakened": 1,
+                  "underrealm.lift_blocked_by_champion": 3,
+                  "underrealm.lift_started": 3,
+                  "underrealm.prospection_resource_found": 24,
+                  "underrealm.rare_resource_found": 2,
+                  "warrior.company_doctrine_active": 24,
+                  "warrior.scar_earned": 4,
+                  "warrior.title_earned": 6,
+                  "warrior.tournament_injury": 45,
+                  "warrior.vow_sworn": 2,
+                  "weather.changed": 38,
+                  "world.limited_opportunities_started": 12,
+                  "world.rival_caravans_contest_lose": 12,
+                  "world.rival_caravans_ended": 12,
+                  "world.rival_caravans_started": 12
+                },
+                "exitsByReasonAndStatus": {
+                  "capacity:dormant": 4,
+                  "capacity:failed": 16,
+                  "capacity:open": 10,
+                  "capacity:resolved": 7,
+                  "outcome:active": 3,
+                  "outcome:open": 31
+                },
+                "exits": {
+                  "resolved": {
+                    "count": 14,
+                    "events": 31,
+                    "lifetime": 2783,
+                    "meanEvents": 2.2142857142857144,
+                    "meanLifetimeTicks": 198.78571428571428
+                  },
+                  "failed": {
+                    "count": 20,
+                    "events": 20,
+                    "lifetime": 0,
+                    "meanEvents": 1,
+                    "meanLifetimeTicks": 0
+                  },
+                  "evicted": {
+                    "count": 37,
+                    "events": 73,
+                    "lifetime": 86910,
+                    "meanEvents": 1.972972972972973,
+                    "meanLifetimeTicks": 2348.9189189189187
+                  }
+                },
+                "samples": [
+                  {
+                    "id": "saga_c0000_0000",
+                    "openingType": "lifecycle.settlement_founded",
+                    "openingReason": "no_active_saga",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000000:s0000",
+                        "tick": 0,
+                        "type": "lifecycle.settlement_founded",
+                        "fact": "Founding: 12 dwarves established First Hold"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005845:s0000",
+                        "tick": 5845,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Dranbek Copperanvil (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007345:s0000",
+                        "tick": 7345,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Galdgoth Brightforge (old age)"
+                      }
+                    ],
+                    "finalStatus": "active"
+                  },
+                  {
+                    "id": "saga_schism_c0",
+                    "openingType": "schism.ritual_window_opened",
+                    "openingReason": "explicit_id_new",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000001:s0001",
+                        "tick": 1,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005201:s0007",
+                        "tick": 5201,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005601:s0005",
+                        "tick": 5601,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006001:s0008",
+                        "tick": 6001,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006401:s0004",
+                        "tick": 6401,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006801:s0005",
+                        "tick": 6801,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007201:s0005",
+                        "tick": 7201,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007601:s0003",
+                        "tick": 7601,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      }
+                    ],
+                    "finalStatus": "resolved",
+                    "exitReason": "outcome",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000302:s0000",
+                      "tick": 302,
+                      "type": "schism.climax_resolved",
+                      "fact": "Schism resolved: austerity covenant reforges the ancestral law"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0001",
+                    "openingType": "social.grudge_escalation",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000289:s0000",
+                        "tick": 289,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Rordrim Shadowstride and Dranbek Copperanvil"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005365:s0002",
+                        "tick": 5365,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Rordrim Shadowstride (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005988:s0000",
+                        "tick": 5988,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Galdborn Stoutward (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006001:s0001",
+                        "tick": 6001,
+                        "type": "warrior.retired",
+                        "fact": "Warrior League: Morngath Anvilcleaver retired after tournament injuries"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006987:s0000",
+                        "tick": 6987,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Fornmorn Peakward (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007001:s0004",
+                        "tick": 7001,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Vornfarn Boulderscar (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007213:s0000",
+                        "tick": 7213,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Skarrin Trueroot and Kragdain Riverspire"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007657:s0000",
+                        "tick": 7657,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Skarrin Trueroot and Kragdain Riverspire"
+                      }
+                    ],
+                    "finalStatus": "active"
+                  },
+                  {
+                    "id": "saga_c0000_0002",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000373:s0000",
+                        "tick": 373,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Thronesteel Concord"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000373:s0000",
+                      "tick": 373,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Thronesteel Concord"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0003",
+                    "openingType": "world.limited_opportunities_expired",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000406:s0000",
+                        "tick": 406,
+                        "type": "world.limited_opportunities_expired",
+                        "fact": "Opportunity expired: losses food x2, water x3"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000406:s0000",
+                      "tick": 406,
+                      "type": "world.limited_opportunities_expired",
+                      "fact": "Opportunity expired: losses food x2, water x3"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0004",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000780:s0000",
+                        "tick": 780,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Thronesteel Concord"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000780:s0000",
+                      "tick": 780,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Thronesteel Concord"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0005",
+                    "openingType": "world.limited_opportunities_expired",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000001072:s0000",
+                        "tick": 1072,
+                        "type": "world.limited_opportunities_expired",
+                        "fact": "Opportunity expired: losses food x3, water x4, wood x3"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000001072:s0000",
+                      "tick": 1072,
+                      "type": "world.limited_opportunities_expired",
+                      "fact": "Opportunity expired: losses food x3, water x4, wood x3"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0006",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000001157:s0000",
+                        "tick": 1157,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Shadowdeep Vanguard"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000001157:s0000",
+                      "tick": 1157,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Shadowdeep Vanguard"
+                    }
+                  }
+                ]
+              },
+              "priorityOwnership": 1,
+              "terminalRate": 0.5573770491803278,
+              "fragmentationRate": 0.7377049180327869,
+              "eventsPerSaga": 3.2295081967213113
+            },
+            "movement": {
+              "attempts": 208011,
+              "steps": 199055,
+              "roadSteps": 18165,
+              "longSteps": 18520,
+              "longRoadSteps": 1769,
+              "stays": 8956,
+              "failedSteps": 4764,
+              "cooldowns": 4192,
+              "targetDistanceSum": 1918343,
+              "fieldRebuilds": 217767,
+              "roadRebuilds": 0,
+              "completedTrips": 29167,
+              "travelTicks": 183848,
+              "abortedTrips": 11507,
+              "referenceLongSteps": 110719,
+              "referenceLongRoadSteps": 8727,
+              "roadEvaluations": 279,
+              "roadSubstitutions": 0,
+              "roadProgressProtections": 0,
+              "roadTripsStarted": 0,
+              "firstRoadTripTick": null,
+              "measurementVersion": 2,
+              "meanTargetDistance": 9.222315166024874,
+              "meanTravelTicks": 6.303287962423287,
+              "p95TravelTicks": 22,
+              "p95Overflow": false,
+              "travelOverflowSamples": 0,
+              "referenceLongTripDistance": 10,
+              "referenceLongRoadStepShare": 0.07882115987319249,
+              "byJobFamily": {
+                "armory": {
+                  "attempts": 1264,
+                  "steps": 1241,
+                  "completedTrips": 116,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 10.89655172413793,
+                  "p95TravelTicks": 37,
+                  "travelOverflowSamples": 0
+                },
+                "brewery": {
+                  "attempts": 6164,
+                  "steps": 6027,
+                  "completedTrips": 612,
+                  "abortedTrips": 435,
+                  "meanTravelTicks": 6.771241830065359,
+                  "p95TravelTicks": 16,
+                  "travelOverflowSamples": 0
+                },
+                "build": {
+                  "attempts": 5515,
+                  "steps": 5304,
+                  "completedTrips": 158,
+                  "abortedTrips": 5,
+                  "meanTravelTicks": 34.27215189873418,
+                  "p95TravelTicks": 67,
+                  "travelOverflowSamples": 0
+                },
+                "gather_food": {
+                  "attempts": 14106,
+                  "steps": 13863,
+                  "completedTrips": 800,
+                  "abortedTrips": 1,
+                  "meanTravelTicks": 17.59,
+                  "p95TravelTicks": 39,
+                  "travelOverflowSamples": 0
+                },
+                "gather_stone": {
+                  "attempts": 14948,
+                  "steps": 14525,
+                  "completedTrips": 725,
+                  "abortedTrips": 1,
+                  "meanTravelTicks": 20.61103448275862,
+                  "p95TravelTicks": 37,
+                  "travelOverflowSamples": 0
+                },
+                "gather_water": {
+                  "attempts": 46087,
+                  "steps": 44205,
+                  "completedTrips": 6803,
+                  "abortedTrips": 7,
+                  "meanTravelTicks": 6.766426576510363,
+                  "p95TravelTicks": 18,
+                  "travelOverflowSamples": 0
+                },
+                "gather_wood": {
+                  "attempts": 19604,
+                  "steps": 19034,
+                  "completedTrips": 1756,
+                  "abortedTrips": 3,
+                  "meanTravelTicks": 11.16002277904328,
+                  "p95TravelTicks": 31,
+                  "travelOverflowSamples": 0
+                },
+                "home": {
+                  "attempts": 75437,
+                  "steps": 70713,
+                  "completedTrips": 16436,
+                  "abortedTrips": 1904,
+                  "meanTravelTicks": 3.8309199318568994,
+                  "p95TravelTicks": 12,
+                  "travelOverflowSamples": 0
+                },
+                "idle": {
+                  "attempts": 9052,
+                  "steps": 8899,
+                  "completedTrips": 443,
+                  "abortedTrips": 8428,
+                  "meanTravelTicks": 1.0948081264108351,
+                  "p95TravelTicks": 1,
+                  "travelOverflowSamples": 0
+                },
+                "mine": {
+                  "attempts": 3493,
+                  "steps": 3188,
+                  "completedTrips": 72,
+                  "abortedTrips": 1,
+                  "meanTravelTicks": 48.5,
+                  "p95TravelTicks": 58,
+                  "travelOverflowSamples": 0
+                },
+                "sawmill": {
+                  "attempts": 2442,
+                  "steps": 2377,
+                  "completedTrips": 96,
+                  "abortedTrips": 665,
+                  "meanTravelTicks": 17.3125,
+                  "p95TravelTicks": 36,
+                  "travelOverflowSamples": 0
+                },
+                "task": {
+                  "attempts": 9178,
+                  "steps": 9002,
+                  "completedTrips": 1113,
+                  "abortedTrips": 57,
+                  "meanTravelTicks": 8.136567834681042,
+                  "p95TravelTicks": 19,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade": {
+                  "attempts": 3,
+                  "steps": 3,
+                  "completedTrips": 1,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 3,
+                  "p95TravelTicks": 3,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade_structure": {
+                  "attempts": 647,
+                  "steps": 603,
+                  "completedTrips": 26,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 24.884615384615383,
+                  "p95TravelTicks": 59,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade_tools": {
+                  "attempts": 71,
+                  "steps": 71,
+                  "completedTrips": 10,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 7.1,
+                  "p95TravelTicks": 13,
+                  "travelOverflowSamples": 0
+                }
+              },
+              "gatherUnits": {
+                "food": 736.9160000000091,
+                "water": 5737.455750000196,
+                "beer": 0,
+                "wood": 2000.909049999984,
+                "stone": 727.3399499999996,
+                "iron": 0,
+                "expedition_kit": 0,
+                "weapon_tier_1": 0,
+                "weapon_tier_2": 0,
+                "weapon_tier_3": 0,
+                "weapon_tier_4": 0,
+                "weapon_tier_5": 0,
+                "weapon_tier_6": 0,
+                "weapon_tier_7": 0,
+                "weapon_tier_8": 0,
+                "weapon_tier_9": 0,
+                "weapon_tier_10": 0,
+                "armor_tier_1": 0,
+                "armor_tier_2": 0,
+                "armor_tier_3": 0,
+                "armor_tier_4": 0,
+                "armor_tier_5": 0,
+                "armor_tier_6": 0,
+                "armor_tier_7": 0,
+                "armor_tier_8": 0,
+                "armor_tier_9": 0,
+                "armor_tier_10": 0,
+                "mithril": 0,
+                "adamantio": 0,
+                "mana_crystal": 0,
+                "embersteel": 0,
+                "ironshade": 0,
+                "void_shard": 0,
+                "ember_resin": 0
+              },
+              "gatherJobs": {
+                "food": 802,
+                "water": 6879,
+                "beer": 0,
+                "wood": 1855,
+                "stone": 721,
+                "iron": 0,
+                "expedition_kit": 0,
+                "weapon_tier_1": 0,
+                "weapon_tier_2": 0,
+                "weapon_tier_3": 0,
+                "weapon_tier_4": 0,
+                "weapon_tier_5": 0,
+                "weapon_tier_6": 0,
+                "weapon_tier_7": 0,
+                "weapon_tier_8": 0,
+                "weapon_tier_9": 0,
+                "weapon_tier_10": 0,
+                "armor_tier_1": 0,
+                "armor_tier_2": 0,
+                "armor_tier_3": 0,
+                "armor_tier_4": 0,
+                "armor_tier_5": 0,
+                "armor_tier_6": 0,
+                "armor_tier_7": 0,
+                "armor_tier_8": 0,
+                "armor_tier_9": 0,
+                "armor_tier_10": 0,
+                "mithril": 0,
+                "adamantio": 0,
+                "mana_crystal": 0,
+                "embersteel": 0,
+                "ironshade": 0,
+                "void_shard": 0,
+                "ember_resin": 0
+              },
+              "constructionJobs": 159,
+              "roadStepShare": 0.09125618547637587,
+              "longRoadStepShare": 0.0955183585313175,
+              "stayShare": 0.0430554153386119,
+              "incompleteTrips": 38
+            },
+            "legacy": {
+              "records": 0,
+              "activeModifiers": 0,
+              "activeMagnitude": 0,
+              "effectiveModifiers": {
+                "constructionSpeed": 0
+              },
+              "contributions": [],
+              "serializedBytes": 224,
+              "evictions": 0
+            },
+            "runtime": {
+              "elapsedMs": 10999,
+              "ticksPerSecond": 727.3388489862715,
+              "pathingMs": 912.2442519998144,
+              "renderMeanMs": null,
+              "renderP95Ms": null,
+              "renderStatus": "not_rendered_headless"
+            }
+          }
+        },
+        {
+          "seed": 202,
+          "tick": 8000,
+          "population": 245,
+          "morale": 0.7777676807707635,
+          "beerBoost": 0.003954455988416264,
+          "hunger": 0.26831056705691436,
+          "thirst": 0.18464603643961464,
+          "underrealmDepth": 2,
+          "underrealmChampions": 1,
+          "underrealmFailedExpeditions": 0,
+          "underrealmBlockedDispatches": 4,
+          "underrealmFrontierContested": 1,
+          "underrealmReadinessScore": 0.9216288608823998,
+          "underrealmHeroPromotions": 4,
+          "underrealmHeroLosses": 0,
+          "underrealmHeroActive": 1,
+          "underrealmHeroSurvivals": 0,
+          "schismDecreeIssued": 0,
+          "schismDecreeActiveTicks": 0,
+          "schismDecreeById": {},
+          "schismDecreeActiveTicksById": {},
+          "storyDirector": {
+            "considered": 1356,
+            "selected": 33,
+            "suppressed": 1323,
+            "preempted": 8,
+            "criticalConsidered": 11,
+            "criticalSelected": 8,
+            "criticalSuppressed": 3,
+            "criticalContextCovered": 11,
+            "legendaryConsidered": 5,
+            "legendarySelected": 1,
+            "legendarySuppressed": 4,
+            "legendaryContextCovered": 5,
+            "sagasOpened": 38,
+            "sagasResolved": 9,
+            "sagasFailed": 15,
+            "sagasArchived": 14,
+            "sagasEvicted": 14,
+            "chaptersOpened": 101,
+            "chaptersCompacted": 23,
+            "focusCoverage": 0.024336283185840708,
+            "criticalFocusCoverage": 0.7272727272727273,
+            "legendaryFocusCoverage": 0.2,
+            "priorityConsidered": 16,
+            "prioritySelected": 9,
+            "priorityFocusCoverage": 0.5625,
+            "criticalContextCoverage": 1,
+            "legendaryContextCoverage": 1,
+            "priorityContextCovered": 16,
+            "priorityContextCoverage": 1,
+            "sagaTerminal": 24,
+            "sagaResolutionRate": 0.631578947368421
+          },
+          "worldLegacy": {
+            "completedCycles": 0,
+            "lastCycleTicks": 0,
+            "records": 0,
+            "identities": 0,
+            "places": 0,
+            "memorials": 0,
+            "institutions": 0,
+            "echoes": 0,
+            "nemeses": 0,
+            "modifierMagnitude": 0,
+            "effectiveMagnitude": 0,
+            "activeModifiers": 0,
+            "evictedRecords": 0,
+            "stateBytes": 224
+          },
+          "epicConflicts": {
+            "nemeses": 2,
+            "activeSiege": 1,
+            "activeStage": "aftermath",
+            "siegesStarted": 2,
+            "siegesCompleted": 1,
+            "colonyVictories": 2,
+            "nemesisVictories": 0,
+            "reconciliations": 0,
+            "injuries": 0,
+            "structuresDamaged": 4,
+            "structuresRestored": 2,
+            "recoveryTicks": 0,
+            "stateBytes": 3985
+          },
+          "landmarks": {
+            "founded": 0,
+            "completed": 0,
+            "stagesBuilt": 0,
+            "damaged": 0,
+            "abandoned": 0,
+            "restored": 0,
+            "stateBytes": 1008
+          },
+          "deaths": 22,
+          "resources": {
+            "beer": 27.076265748161823,
+            "food": 170.32425677181516,
+            "water": 339.75068812051825
+          },
+          "refinement": {
+            "schemaVersion": 1,
+            "samples": 8000,
+            "economy": {
+              "population": 245,
+              "births": 255,
+              "deaths": 22,
+              "idleAdultRatio": 0.5370621466498484,
+              "invalidStockpiles": 0,
+              "resources": {
+                "food": {
+                  "floor": 0,
+                  "average": 128.76003257919214
+                },
+                "water": {
+                  "floor": 48.31611748904369,
+                  "average": 176.3177193513916
+                },
+                "beer": {
+                  "floor": 0,
+                  "average": 10.33058867835046
+                }
+              }
+            },
+            "social": {
+              "enabled": true,
+              "longArcEnabled": true,
+              "invalidMoodMemory": 0,
+              "invalidAggregateSamples": 0,
+              "average": {
+                "cohesion": 0.11390969807414791,
+                "conflictPressure": 0.5237989196259586,
+                "mentorshipCoverage": 0.0005160579696241373,
+                "grudgeLoad": 0.2111726332339195,
+                "support": 0.0024149129581941767,
+                "burden": 0.0048096233439022095,
+                "harmony": 0.0015350671821627651,
+                "strife": 0.05568422794465511
+              },
+              "peak": {
+                "cohesion": 0.27748454774052866,
+                "conflictPressure": 1,
+                "mentorshipCoverage": 0.006896551724137931,
+                "grudgeLoad": 0.5401314298704126,
+                "support": 0.0031176069292083463,
+                "burden": 0.008995631937364319,
+                "harmony": 0.009840891054344944,
+                "strife": 0.07875608411416783
+              },
+              "saturatedTickShare": {
+                "cohesion": 0,
+                "conflictPressure": 0.1875,
+                "mentorshipCoverage": 0,
+                "grudgeLoad": 0,
+                "support": 0,
+                "burden": 0,
+                "harmony": 0,
+                "strife": 0
+              },
+              "incidents": 228,
+              "incidentsByType": {
+                "mentorship_breakthrough": 68,
+                "rivalry_clash": 83,
+                "grudge_escalation": 56,
+                "reconciliation": 21
+              }
+            },
+            "narrative": {
+              "opened": 38,
+              "assignedEvents": 204,
+              "resolved": 9,
+              "failed": 15,
+              "archived": 1,
+              "evicted": 14,
+              "retired": 14,
+              "singleEventRetired": 14,
+              "retiredEvents": 14,
+              "skippedEvents": 1152,
+              "priorityAssigned": 16,
+              "priorityUnowned": 0,
+              "merged": 0,
+              "mergeStatus": "no_registry_merge_operation",
+              "diagnostics": {
+                "openingsByType": {
+                  "combat.deep_raid_started": 2,
+                  "combat.ruins_expedition_succeeded": 2,
+                  "combat.underrealm_champion_defeated": 1,
+                  "contract.failed": 5,
+                  "external_camp.skirmish": 1,
+                  "lifecycle.death": 2,
+                  "lifecycle.settlement_founded": 1,
+                  "myth.awakened": 1,
+                  "myth.tradition_formed": 1,
+                  "nemesis.promoted": 2,
+                  "schism.ritual_window_opened": 1,
+                  "social.grudge_escalation": 4,
+                  "underrealm.gate_discovered": 1,
+                  "village.founded": 1,
+                  "warrior.tournament_champion_crowned": 1,
+                  "world.limited_opportunities_completed": 2,
+                  "world.limited_opportunities_expired": 10
+                },
+                "openingsByFamily": {
+                  "combat": 5,
+                  "contract": 5,
+                  "external_camp": 1,
+                  "lifecycle": 3,
+                  "myth": 2,
+                  "nemesis": 2,
+                  "schism": 1,
+                  "social": 4,
+                  "underrealm": 1,
+                  "village": 1,
+                  "warrior": 1,
+                  "world": 12
+                },
+                "openingsByReason": {
+                  "explicit_id_new": 3,
+                  "no_active_saga": 1,
+                  "no_shared_evidence": 34
+                },
+                "matchesByPath": {
+                  "actor": 50,
+                  "explicit_id": 42,
+                  "faction": 33,
+                  "place": 41
+                },
+                "skippedByType": {
+                  "caravan.arrived": 9,
+                  "combat.ruins_expedition_started": 3,
+                  "construction.house_upgraded": 2,
+                  "construction.structure_completed": 121,
+                  "construction.structure_upgraded": 36,
+                  "construction.tools_upgraded": 9,
+                  "contract.buff_granted": 16,
+                  "contract.completed": 16,
+                  "contract.mineral_rewarded": 1,
+                  "contract.offered": 21,
+                  "external_camp.activated": 18,
+                  "external_camp.arrived": 18,
+                  "external_camp.caravan_dispatched": 9,
+                  "external_camp.departed": 15,
+                  "external_camp.militia_support_renewed": 23,
+                  "external_camp.militia_support_skipped": 23,
+                  "external_camp.trade_completed": 52,
+                  "external_camp.tribute_paid": 16,
+                  "external_camp.withdrawing": 15,
+                  "lifecycle.birth": 255,
+                  "lifecycle.partnership_formed": 103,
+                  "merchant.arrived": 6,
+                  "merchant.departed": 5,
+                  "merchant.trade_summary": 5,
+                  "myth.faded": 1,
+                  "road.completed": 3,
+                  "ruins.readiness_blocked_deep_guard": 1,
+                  "ruins.readiness_blocked_score": 3,
+                  "ruins.warning_dispatch": 2,
+                  "social.mentorship_breakthrough": 68,
+                  "social.reconciliation": 21,
+                  "social.rivalry_clash": 83,
+                  "underrealm.delver_oath_failed": 7,
+                  "underrealm.delver_oath_sealed": 2,
+                  "underrealm.gate_rumors_awakened": 1,
+                  "underrealm.lift_blocked_by_champion": 2,
+                  "underrealm.lift_started": 2,
+                  "underrealm.prospection_resource_found": 10,
+                  "underrealm.rare_resource_found": 2,
+                  "warrior.company_doctrine_active": 21,
+                  "warrior.title_earned": 3,
+                  "warrior.tournament_injury": 36,
+                  "weather.changed": 39,
+                  "world.limited_opportunities_started": 12,
+                  "world.rival_caravans_contest_lose": 12,
+                  "world.rival_caravans_ended": 12,
+                  "world.rival_caravans_started": 12
+                },
+                "exitsByReasonAndStatus": {
+                  "age_timeout:dormant": 1,
+                  "capacity:archived": 1,
+                  "capacity:failed": 11,
+                  "capacity:resolved": 2,
+                  "outcome:active": 4,
+                  "outcome:open": 20
+                },
+                "exits": {
+                  "resolved": {
+                    "count": 9,
+                    "events": 24,
+                    "lifetime": 3721,
+                    "meanEvents": 2.6666666666666665,
+                    "meanLifetimeTicks": 413.44444444444446
+                  },
+                  "failed": {
+                    "count": 15,
+                    "events": 15,
+                    "lifetime": 0,
+                    "meanEvents": 1,
+                    "meanLifetimeTicks": 0
+                  },
+                  "evicted": {
+                    "count": 14,
+                    "events": 14,
+                    "lifetime": 63897,
+                    "meanEvents": 1,
+                    "meanLifetimeTicks": 4564.071428571428
+                  },
+                  "archived": {
+                    "count": 1,
+                    "events": 1,
+                    "lifetime": 7200,
+                    "meanEvents": 1,
+                    "meanLifetimeTicks": 7200
+                  }
+                },
+                "samples": [
+                  {
+                    "id": "saga_c0000_0000",
+                    "openingType": "lifecycle.settlement_founded",
+                    "openingReason": "no_active_saga",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000000:s0000",
+                        "tick": 0,
+                        "type": "lifecycle.settlement_founded",
+                        "fact": "Founding: 12 dwarves established First Hold"
+                      }
+                    ],
+                    "finalStatus": "archived",
+                    "exitReason": "capacity"
+                  },
+                  {
+                    "id": "saga_schism_c0",
+                    "openingType": "schism.ritual_window_opened",
+                    "openingReason": "explicit_id_new",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000001:s0001",
+                        "tick": 1,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005201:s0005",
+                        "tick": 5201,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005601:s0003",
+                        "tick": 5601,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006001:s0004",
+                        "tick": 6001,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006401:s0003",
+                        "tick": 6401,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006801:s0003",
+                        "tick": 6801,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007201:s0005",
+                        "tick": 7201,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007601:s0008",
+                        "tick": 7601,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      }
+                    ],
+                    "finalStatus": "resolved",
+                    "exitReason": "outcome",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000334:s0000",
+                      "tick": 334,
+                      "type": "schism.climax_resolved",
+                      "fact": "Schism resolved: austerity covenant reforges the ancestral law"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0001",
+                    "openingType": "social.grudge_escalation",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000193:s0000",
+                        "tick": 193,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Balddin Lowpath and Baldar Cragcleaver"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006319:s0000",
+                        "tick": 6319,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Ulfhild Moondrum (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006373:s0000",
+                        "tick": 6373,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Kromdan Longcarver and Bromrann Deepenheart"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006389:s0001",
+                        "tick": 6389,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Dainmir Farbreaker (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006757:s0000",
+                        "tick": 6757,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Kromdan Longcarver and Bromrann Deepenheart"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006844:s0000",
+                        "tick": 6844,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Nornkar Trueforge (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007837:s0001",
+                        "tick": 7837,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Grimrin Cindertrace and Yordin Broadtrail"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007957:s0000",
+                        "tick": 7957,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Yordin Broadtrail (old age)"
+                      }
+                    ],
+                    "finalStatus": "active"
+                  },
+                  {
+                    "id": "saga_c0000_0002",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000362:s0000",
+                        "tick": 362,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Thronesteel Concord"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000362:s0000",
+                      "tick": 362,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Thronesteel Concord"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0003",
+                    "openingType": "world.limited_opportunities_expired",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000413:s0000",
+                        "tick": 413,
+                        "type": "world.limited_opportunities_expired",
+                        "fact": "Opportunity expired: losses food x2, water x3"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000413:s0000",
+                      "tick": 413,
+                      "type": "world.limited_opportunities_expired",
+                      "fact": "Opportunity expired: losses food x2, water x3"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0004",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000743:s0000",
+                        "tick": 743,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Shadowdeep Vanguard"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000743:s0000",
+                      "tick": 743,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Shadowdeep Vanguard"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0005",
+                    "openingType": "world.limited_opportunities_expired",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000001031:s0000",
+                        "tick": 1031,
+                        "type": "world.limited_opportunities_expired",
+                        "fact": "Opportunity expired: losses food x3, water x4, wood x3"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000001031:s0000",
+                      "tick": 1031,
+                      "type": "world.limited_opportunities_expired",
+                      "fact": "Opportunity expired: losses food x3, water x4, wood x3"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0006",
+                    "openingType": "external_camp.skirmish",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000001096:s0000",
+                        "tick": 1096,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -2, food -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006747:s0000",
+                        "tick": 6747,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -4, wood -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006835:s0000",
+                        "tick": 6835,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -4, food -1, wood -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007187:s0000",
+                        "tick": 7187,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -3, stone -2, food -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007275:s0000",
+                        "tick": 7275,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -3, stone -2, iron -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007363:s0000",
+                        "tick": 7363,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (stone -4, water -3, iron -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007451:s0000",
+                        "tick": 7451,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -4, stone -3, iron -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007539:s0000",
+                        "tick": 7539,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -4, stone -4, iron -2)"
+                      }
+                    ],
+                    "finalStatus": "active"
+                  }
+                ]
+              },
+              "priorityOwnership": 1,
+              "terminalRate": 0.631578947368421,
+              "fragmentationRate": 0.7105263157894737,
+              "eventsPerSaga": 5.368421052631579
+            },
+            "movement": {
+              "attempts": 151663,
+              "steps": 143783,
+              "roadSteps": 18184,
+              "longSteps": 8574,
+              "longRoadSteps": 436,
+              "stays": 7880,
+              "failedSteps": 2954,
+              "cooldowns": 4926,
+              "targetDistanceSum": 1206910,
+              "fieldRebuilds": 155327,
+              "roadRebuilds": 0,
+              "completedTrips": 20586,
+              "travelTicks": 134415,
+              "abortedTrips": 8596,
+              "referenceLongSteps": 81129,
+              "referenceLongRoadSteps": 7835,
+              "roadEvaluations": 6,
+              "roadSubstitutions": 0,
+              "roadProgressProtections": 0,
+              "roadTripsStarted": 0,
+              "firstRoadTripTick": null,
+              "measurementVersion": 2,
+              "meanTargetDistance": 7.957840739006877,
+              "meanTravelTicks": 6.529437481783736,
+              "p95TravelTicks": 23,
+              "p95Overflow": false,
+              "travelOverflowSamples": 0,
+              "referenceLongTripDistance": 10,
+              "referenceLongRoadStepShare": 0.09657459108333641,
+              "byJobFamily": {
+                "armory": {
+                  "attempts": 1024,
+                  "steps": 1006,
+                  "completedTrips": 99,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 10.303030303030303,
+                  "p95TravelTicks": 28,
+                  "travelOverflowSamples": 0
+                },
+                "brewery": {
+                  "attempts": 6165,
+                  "steps": 5933,
+                  "completedTrips": 898,
+                  "abortedTrips": 433,
+                  "meanTravelTicks": 5.131403118040089,
+                  "p95TravelTicks": 15,
+                  "travelOverflowSamples": 0
+                },
+                "build": {
+                  "attempts": 2629,
+                  "steps": 2577,
+                  "completedTrips": 123,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 21.3739837398374,
+                  "p95TravelTicks": 58,
+                  "travelOverflowSamples": 0
+                },
+                "gather_food": {
+                  "attempts": 16252,
+                  "steps": 15652,
+                  "completedTrips": 926,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 17.550755939524837,
+                  "p95TravelTicks": 33,
+                  "travelOverflowSamples": 0
+                },
+                "gather_stone": {
+                  "attempts": 9334,
+                  "steps": 8824,
+                  "completedTrips": 613,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 15.226753670473084,
+                  "p95TravelTicks": 35,
+                  "travelOverflowSamples": 0
+                },
+                "gather_water": {
+                  "attempts": 34736,
+                  "steps": 32775,
+                  "completedTrips": 4216,
+                  "abortedTrips": 23,
+                  "meanTravelTicks": 8.190939278937382,
+                  "p95TravelTicks": 21,
+                  "travelOverflowSamples": 0
+                },
+                "gather_wood": {
+                  "attempts": 7958,
+                  "steps": 7749,
+                  "completedTrips": 924,
+                  "abortedTrips": 2,
+                  "meanTravelTicks": 8.558441558441558,
+                  "p95TravelTicks": 26,
+                  "travelOverflowSamples": 0
+                },
+                "home": {
+                  "attempts": 53641,
+                  "steps": 49882,
+                  "completedTrips": 11318,
+                  "abortedTrips": 1829,
+                  "meanTravelTicks": 3.948930906520587,
+                  "p95TravelTicks": 13,
+                  "travelOverflowSamples": 0
+                },
+                "idle": {
+                  "attempts": 6649,
+                  "steps": 6513,
+                  "completedTrips": 300,
+                  "abortedTrips": 6161,
+                  "meanTravelTicks": 1.1833333333333333,
+                  "p95TravelTicks": 2,
+                  "travelOverflowSamples": 0
+                },
+                "mine": {
+                  "attempts": 2798,
+                  "steps": 2763,
+                  "completedTrips": 84,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 33.30952380952381,
+                  "p95TravelTicks": 51,
+                  "travelOverflowSamples": 0
+                },
+                "sawmill": {
+                  "attempts": 979,
+                  "steps": 934,
+                  "completedTrips": 48,
+                  "abortedTrips": 145,
+                  "meanTravelTicks": 16.833333333333332,
+                  "p95TravelTicks": 31,
+                  "travelOverflowSamples": 0
+                },
+                "task": {
+                  "attempts": 8722,
+                  "steps": 8411,
+                  "completedTrips": 988,
+                  "abortedTrips": 3,
+                  "meanTravelTicks": 8.805668016194332,
+                  "p95TravelTicks": 27,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade": {
+                  "attempts": 2,
+                  "steps": 2,
+                  "completedTrips": 2,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 1,
+                  "p95TravelTicks": 1,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade_structure": {
+                  "attempts": 671,
+                  "steps": 663,
+                  "completedTrips": 38,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 17.657894736842106,
+                  "p95TravelTicks": 49,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade_tools": {
+                  "attempts": 103,
+                  "steps": 99,
+                  "completedTrips": 9,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 11.444444444444445,
+                  "p95TravelTicks": 18,
+                  "travelOverflowSamples": 0
+                }
+              },
+              "gatherUnits": {
+                "food": 772.1420000000054,
+                "water": 4087.6718750000496,
+                "beer": 0,
+                "wood": 947.8167000000044,
+                "stone": 620.2274499999962,
+                "iron": 0,
+                "expedition_kit": 0,
+                "weapon_tier_1": 0,
+                "weapon_tier_2": 0,
+                "weapon_tier_3": 0,
+                "weapon_tier_4": 0,
+                "weapon_tier_5": 0,
+                "weapon_tier_6": 0,
+                "weapon_tier_7": 0,
+                "weapon_tier_8": 0,
+                "weapon_tier_9": 0,
+                "weapon_tier_10": 0,
+                "armor_tier_1": 0,
+                "armor_tier_2": 0,
+                "armor_tier_3": 0,
+                "armor_tier_4": 0,
+                "armor_tier_5": 0,
+                "armor_tier_6": 0,
+                "armor_tier_7": 0,
+                "armor_tier_8": 0,
+                "armor_tier_9": 0,
+                "armor_tier_10": 0,
+                "mithril": 0,
+                "adamantio": 0,
+                "mana_crystal": 0,
+                "embersteel": 0,
+                "ironshade": 0,
+                "void_shard": 0,
+                "ember_resin": 0
+              },
+              "gatherJobs": {
+                "food": 936,
+                "water": 4237,
+                "beer": 0,
+                "wood": 937,
+                "stone": 613,
+                "iron": 0,
+                "expedition_kit": 0,
+                "weapon_tier_1": 0,
+                "weapon_tier_2": 0,
+                "weapon_tier_3": 0,
+                "weapon_tier_4": 0,
+                "weapon_tier_5": 0,
+                "weapon_tier_6": 0,
+                "weapon_tier_7": 0,
+                "weapon_tier_8": 0,
+                "weapon_tier_9": 0,
+                "weapon_tier_10": 0,
+                "armor_tier_1": 0,
+                "armor_tier_2": 0,
+                "armor_tier_3": 0,
+                "armor_tier_4": 0,
+                "armor_tier_5": 0,
+                "armor_tier_6": 0,
+                "armor_tier_7": 0,
+                "armor_tier_8": 0,
+                "armor_tier_9": 0,
+                "armor_tier_10": 0,
+                "mithril": 0,
+                "adamantio": 0,
+                "mana_crystal": 0,
+                "embersteel": 0,
+                "ironshade": 0,
+                "void_shard": 0,
+                "ember_resin": 0
+              },
+              "constructionJobs": 121,
+              "roadStepShare": 0.12646835856812003,
+              "longRoadStepShare": 0.050851411243293676,
+              "stayShare": 0.05195730006659502,
+              "incompleteTrips": 15
+            },
+            "legacy": {
+              "records": 0,
+              "activeModifiers": 0,
+              "activeMagnitude": 0,
+              "effectiveModifiers": {
+                "constructionSpeed": 0
+              },
+              "contributions": [],
+              "serializedBytes": 224,
+              "evictions": 0
+            },
+            "runtime": {
+              "elapsedMs": 8320,
+              "ticksPerSecond": 961.5384615384615,
+              "pathingMs": 668.4066110000674,
+              "renderMeanMs": null,
+              "renderP95Ms": null,
+              "renderStatus": "not_rendered_headless"
+            }
+          }
+        },
+        {
+          "seed": 303,
+          "tick": 8000,
+          "population": 298,
+          "morale": 0.7728754727731202,
+          "beerBoost": 0,
+          "hunger": 0.26809991671837236,
+          "thirst": 0.1856078950421654,
+          "underrealmDepth": 3,
+          "underrealmChampions": 2,
+          "underrealmFailedExpeditions": 1,
+          "underrealmBlockedDispatches": 5,
+          "underrealmFrontierContested": 1,
+          "underrealmReadinessScore": 1,
+          "underrealmHeroPromotions": 8,
+          "underrealmHeroLosses": 0,
+          "underrealmHeroActive": 1,
+          "underrealmHeroSurvivals": 0,
+          "schismDecreeIssued": 0,
+          "schismDecreeActiveTicks": 0,
+          "schismDecreeById": {},
+          "schismDecreeActiveTicksById": {},
+          "storyDirector": {
+            "considered": 1538,
+            "selected": 33,
+            "suppressed": 1505,
+            "preempted": 7,
+            "criticalConsidered": 7,
+            "criticalSelected": 7,
+            "criticalSuppressed": 0,
+            "criticalContextCovered": 7,
+            "legendaryConsidered": 3,
+            "legendarySelected": 1,
+            "legendarySuppressed": 2,
+            "legendaryContextCovered": 3,
+            "sagasOpened": 50,
+            "sagasResolved": 11,
+            "sagasFailed": 16,
+            "sagasArchived": 26,
+            "sagasEvicted": 26,
+            "chaptersOpened": 93,
+            "chaptersCompacted": 15,
+            "focusCoverage": 0.021456436931079324,
+            "criticalFocusCoverage": 1,
+            "legendaryFocusCoverage": 0.3333333333333333,
+            "priorityConsidered": 10,
+            "prioritySelected": 8,
+            "priorityFocusCoverage": 0.8,
+            "criticalContextCoverage": 1,
+            "legendaryContextCoverage": 1,
+            "priorityContextCovered": 10,
+            "priorityContextCoverage": 1,
+            "sagaTerminal": 27,
+            "sagaResolutionRate": 0.54
+          },
+          "worldLegacy": {
+            "completedCycles": 0,
+            "lastCycleTicks": 0,
+            "records": 0,
+            "identities": 0,
+            "places": 0,
+            "memorials": 0,
+            "institutions": 0,
+            "echoes": 0,
+            "nemeses": 0,
+            "modifierMagnitude": 0,
+            "effectiveMagnitude": 0,
+            "activeModifiers": 0,
+            "evictedRecords": 0,
+            "stateBytes": 224
+          },
+          "epicConflicts": {
+            "nemeses": 3,
+            "activeSiege": 0,
+            "activeStage": "",
+            "siegesStarted": 1,
+            "siegesCompleted": 1,
+            "colonyVictories": 1,
+            "nemesisVictories": 0,
+            "reconciliations": 0,
+            "injuries": 0,
+            "structuresDamaged": 2,
+            "structuresRestored": 2,
+            "recoveryTicks": 0,
+            "stateBytes": 4374
+          },
+          "landmarks": {
+            "founded": 0,
+            "completed": 0,
+            "stagesBuilt": 0,
+            "damaged": 0,
+            "abandoned": 0,
+            "restored": 0,
+            "stateBytes": 1008
+          },
+          "deaths": 16,
+          "resources": {
+            "beer": 1.9030639512752447,
+            "food": 470.6677734426733,
+            "water": 420.66809891324976
+          },
+          "refinement": {
+            "schemaVersion": 1,
+            "samples": 8000,
+            "economy": {
+              "population": 298,
+              "births": 302,
+              "deaths": 16,
+              "idleAdultRatio": 0.5488053928575439,
+              "invalidStockpiles": 0,
+              "resources": {
+                "food": {
+                  "floor": 0,
+                  "average": 184.9468835233292
+                },
+                "water": {
+                  "floor": 49.96750974821273,
+                  "average": 199.73782307236021
+                },
+                "beer": {
+                  "floor": 0,
+                  "average": 7.532464001021138
+                }
+              }
+            },
+            "social": {
+              "enabled": true,
+              "longArcEnabled": true,
+              "invalidMoodMemory": 0,
+              "invalidAggregateSamples": 0,
+              "average": {
+                "cohesion": 0.15443238215686206,
+                "conflictPressure": 0.42982080242826104,
+                "mentorshipCoverage": 0.002020981403618247,
+                "grudgeLoad": 0.15436202336209806,
+                "support": 0.0023147353424977867,
+                "burden": 0.003500021042043778,
+                "harmony": 0.0025379665308272563,
+                "strife": 0.043498532390062884
+              },
+              "peak": {
+                "cohesion": 0.2771898707471993,
+                "conflictPressure": 1,
+                "mentorshipCoverage": 0.009708737864077669,
+                "grudgeLoad": 0.4685203580748281,
+                "support": 0.0031047101768561848,
+                "burden": 0.008265240725621103,
+                "harmony": 0.012065487319522408,
+                "strife": 0.0579063131444646
+              },
+              "saturatedTickShare": {
+                "cohesion": 0,
+                "conflictPressure": 0.183,
+                "mentorshipCoverage": 0,
+                "grudgeLoad": 0,
+                "support": 0,
+                "burden": 0,
+                "harmony": 0,
+                "strife": 0
+              },
+              "incidents": 214,
+              "incidentsByType": {
+                "mentorship_breakthrough": 81,
+                "rivalry_clash": 65,
+                "grudge_escalation": 42,
+                "reconciliation": 26
+              }
+            },
+            "narrative": {
+              "opened": 50,
+              "assignedEvents": 183,
+              "resolved": 11,
+              "failed": 16,
+              "archived": 0,
+              "evicted": 26,
+              "retired": 26,
+              "singleEventRetired": 20,
+              "retiredEvents": 59,
+              "skippedEvents": 1355,
+              "priorityAssigned": 10,
+              "priorityUnowned": 0,
+              "merged": 0,
+              "mergeStatus": "no_registry_merge_operation",
+              "diagnostics": {
+                "openingsByType": {
+                  "combat.deep_raid_started": 2,
+                  "combat.ruins_expedition_failed": 1,
+                  "combat.ruins_expedition_succeeded": 3,
+                  "combat.underrealm_champion_defeated": 2,
+                  "contract.failed": 6,
+                  "endgame.artifact_recovered": 1,
+                  "external_camp.skirmish": 2,
+                  "lifecycle.death": 3,
+                  "lifecycle.settlement_founded": 1,
+                  "myth.awakened": 2,
+                  "myth.tradition_formed": 1,
+                  "nemesis.promoted": 3,
+                  "schism.ritual_window_opened": 1,
+                  "social.grudge_escalation": 7,
+                  "underrealm.gate_discovered": 1,
+                  "village.founded": 2,
+                  "warrior.tournament_champion_crowned": 1,
+                  "world.limited_opportunities_completed": 2,
+                  "world.limited_opportunities_expired": 9
+                },
+                "openingsByFamily": {
+                  "combat": 8,
+                  "contract": 6,
+                  "endgame": 1,
+                  "external_camp": 2,
+                  "lifecycle": 4,
+                  "myth": 3,
+                  "nemesis": 3,
+                  "schism": 1,
+                  "social": 7,
+                  "underrealm": 1,
+                  "village": 2,
+                  "warrior": 1,
+                  "world": 11
+                },
+                "openingsByReason": {
+                  "explicit_id_new": 4,
+                  "no_active_saga": 1,
+                  "no_shared_evidence": 45
+                },
+                "matchesByPath": {
+                  "actor": 47,
+                  "explicit_id": 34,
+                  "faction": 22,
+                  "place": 30
+                },
+                "skippedByType": {
+                  "caravan.arrived": 15,
+                  "combat.ruins_expedition_started": 5,
+                  "construction.house_upgraded": 1,
+                  "construction.structure_completed": 120,
+                  "construction.structure_upgraded": 28,
+                  "construction.tools_upgraded": 11,
+                  "contract.buff_granted": 15,
+                  "contract.completed": 15,
+                  "contract.mineral_rewarded": 2,
+                  "contract.offered": 21,
+                  "external_camp.activated": 16,
+                  "external_camp.arrived": 16,
+                  "external_camp.caravan_dispatched": 15,
+                  "external_camp.departed": 14,
+                  "external_camp.militia_support_renewed": 12,
+                  "external_camp.militia_support_skipped": 17,
+                  "external_camp.trade_completed": 108,
+                  "external_camp.tribute_paid": 3,
+                  "external_camp.withdrawing": 14,
+                  "lifecycle.birth": 302,
+                  "lifecycle.partnership_formed": 120,
+                  "merchant.arrived": 26,
+                  "merchant.departed": 25,
+                  "merchant.trade_summary": 23,
+                  "myth.faded": 2,
+                  "road.completed": 2,
+                  "ruins.readiness_blocked_deep_guard": 2,
+                  "ruins.readiness_blocked_score": 3,
+                  "ruins.warning_dispatch": 3,
+                  "social.mentorship_breakthrough": 81,
+                  "social.reconciliation": 26,
+                  "social.rivalry_clash": 65,
+                  "underrealm.delver_oath_failed": 33,
+                  "underrealm.delver_oath_sealed": 6,
+                  "underrealm.gate_rumors_awakened": 1,
+                  "underrealm.lift_blocked_by_champion": 3,
+                  "underrealm.lift_started": 3,
+                  "underrealm.prospection_resource_found": 31,
+                  "warrior.company_doctrine_active": 23,
+                  "warrior.scar_earned": 5,
+                  "warrior.title_earned": 6,
+                  "warrior.tournament_injury": 32,
+                  "warrior.vow_sworn": 2,
+                  "weather.changed": 37,
+                  "world.limited_opportunities_started": 12,
+                  "world.rival_caravans_contest_lose": 11,
+                  "world.rival_caravans_ended": 11,
+                  "world.rival_caravans_started": 11
+                },
+                "exitsByReasonAndStatus": {
+                  "capacity:dormant": 8,
+                  "capacity:failed": 12,
+                  "capacity:resolved": 6,
+                  "outcome:active": 2,
+                  "outcome:open": 25
+                },
+                "exits": {
+                  "resolved": {
+                    "count": 11,
+                    "events": 24,
+                    "lifetime": 2507,
+                    "meanEvents": 2.1818181818181817,
+                    "meanLifetimeTicks": 227.9090909090909
+                  },
+                  "failed": {
+                    "count": 16,
+                    "events": 16,
+                    "lifetime": 0,
+                    "meanEvents": 1,
+                    "meanLifetimeTicks": 0
+                  },
+                  "evicted": {
+                    "count": 26,
+                    "events": 59,
+                    "lifetime": 81722,
+                    "meanEvents": 2.269230769230769,
+                    "meanLifetimeTicks": 3143.153846153846
+                  }
+                },
+                "samples": [
+                  {
+                    "id": "saga_c0000_0000",
+                    "openingType": "lifecycle.settlement_founded",
+                    "openingReason": "no_active_saga",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000000:s0000",
+                        "tick": 0,
+                        "type": "lifecycle.settlement_founded",
+                        "fact": "Founding: 12 dwarves established First Hold"
+                      }
+                    ],
+                    "finalStatus": "dormant",
+                    "exitReason": "capacity"
+                  },
+                  {
+                    "id": "saga_schism_c0",
+                    "openingType": "schism.ritual_window_opened",
+                    "openingReason": "explicit_id_new",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000001:s0001",
+                        "tick": 1,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005201:s0004",
+                        "tick": 5201,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005601:s0004",
+                        "tick": 5601,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006001:s0002",
+                        "tick": 6001,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006401:s0005",
+                        "tick": 6401,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006801:s0003",
+                        "tick": 6801,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007201:s0004",
+                        "tick": 7201,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007601:s0005",
+                        "tick": 7601,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      }
+                    ],
+                    "finalStatus": "resolved",
+                    "exitReason": "outcome",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000331:s0000",
+                      "tick": 331,
+                      "type": "schism.climax_resolved",
+                      "fact": "Schism resolved: austerity covenant reforges the ancestral law"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0001",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000381:s0000",
+                        "tick": 381,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Shadowdeep Vanguard"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000381:s0000",
+                      "tick": 381,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Shadowdeep Vanguard"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0002",
+                    "openingType": "world.limited_opportunities_expired",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000424:s0000",
+                        "tick": 424,
+                        "type": "world.limited_opportunities_expired",
+                        "fact": "Opportunity expired: losses food x1, water x3"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000424:s0000",
+                      "tick": 424,
+                      "type": "world.limited_opportunities_expired",
+                      "fact": "Opportunity expired: losses food x1, water x3"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0003",
+                    "openingType": "social.grudge_escalation",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000445:s0000",
+                        "tick": 445,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Garlin Redmantle and Zanstor Steelstride"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005856:s0000",
+                        "tick": 5856,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Garlin Redmantle (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005921:s0000",
+                        "tick": 5921,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Drandor Bronzehold (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006048:s0000",
+                        "tick": 6048,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Mornzor Strongforge (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006381:s0001",
+                        "tick": 6381,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Dainar Sunforge (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006912:s0000",
+                        "tick": 6912,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Lodwin Ironspire (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007656:s0000",
+                        "tick": 7656,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Kromthar Forgebrand (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007662:s0000",
+                        "tick": 7662,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Yorwin Grayaxe (old age)"
+                      }
+                    ],
+                    "finalStatus": "active"
+                  },
+                  {
+                    "id": "saga_c0000_0004",
+                    "openingType": "external_camp.skirmish",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000981:s0000",
+                        "tick": 981,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (food -1, water -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000002308:s0000",
+                        "tick": 2308,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (food -1, water -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000002396:s0000",
+                        "tick": 2396,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -2, food -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000002572:s0000",
+                        "tick": 2572,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (food -1, water -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000002660:s0000",
+                        "tick": 2660,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000002748:s0000",
+                        "tick": 2748,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -2, food -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000002836:s0000",
+                        "tick": 2836,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -2)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000003332:s0000",
+                        "tick": 3332,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -2, food -1)"
+                      }
+                    ],
+                    "finalStatus": "dormant",
+                    "exitReason": "capacity"
+                  },
+                  {
+                    "id": "saga_nemesis_raider_leader_ashen_marauders",
+                    "openingType": "nemesis.promoted",
+                    "openingReason": "explicit_id_new",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000001080:s0000",
+                        "tick": 1080,
+                        "type": "nemesis.promoted",
+                        "fact": "Morgul the Road-Wolf, covets the deep roads, rises for Ashen Marauders Camp."
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000002916:s0000",
+                        "tick": 2916,
+                        "type": "siege.approach",
+                        "fact": "Morgul the Road-Wolf advances along the frontier roads toward the hold."
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000003006:s0001",
+                        "tick": 3006,
+                        "type": "siege.demand",
+                        "fact": "Morgul the Road-Wolf demands tribute and submission from the council."
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000003076:s0000",
+                        "tick": 3076,
+                        "type": "siege.breach",
+                        "fact": "Morgul the Road-Wolf breaches the outer works; structures and territory are contested."
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000003121:s0000",
+                        "tick": 3121,
+                        "type": "siege.battle",
+                        "fact": "Morgul the Road-Wolf meets Odrthul Stormholdroot <dwarf_28> in the decisive battle."
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000003181:s0000",
+                        "tick": 3181,
+                        "type": "siege.battle_resolved",
+                        "fact": "Odrthul Stormholdroot <dwarf_28> turns back Morgul the Road-Wolf through chosen_defender."
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000003181:s0001",
+                        "tick": 3181,
+                        "type": "siege.retreat",
+                        "fact": "Morgul the Road-Wolf retreats from the hold after chosen_defender."
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000003231:s0000",
+                        "tick": 3231,
+                        "type": "siege.aftermath",
+                        "fact": "The hold enters recovery after Morgul the Road-Wolf's siege (colony_victory)."
+                      }
+                    ],
+                    "finalStatus": "resolved",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000003181:s0000",
+                      "tick": 3181,
+                      "type": "siege.battle_resolved",
+                      "fact": "Odrthul Stormholdroot <dwarf_28> turns back Morgul the Road-Wolf through chosen_defender."
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0005",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000001129:s0000",
+                        "tick": 1129,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Thronesteel Concord"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000001129:s0000",
+                      "tick": 1129,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Thronesteel Concord"
+                    }
+                  }
+                ]
+              },
+              "priorityOwnership": 1,
+              "terminalRate": 0.54,
+              "fragmentationRate": 0.7,
+              "eventsPerSaga": 3.66
+            },
+            "movement": {
+              "attempts": 193919,
+              "steps": 180245,
+              "roadSteps": 20142,
+              "longSteps": 14944,
+              "longRoadSteps": 1253,
+              "stays": 13674,
+              "failedSteps": 3742,
+              "cooldowns": 9932,
+              "targetDistanceSum": 1577855,
+              "fieldRebuilds": 197479,
+              "roadRebuilds": 0,
+              "completedTrips": 28668,
+              "travelTicks": 171803,
+              "abortedTrips": 10889,
+              "referenceLongSteps": 85260,
+              "referenceLongRoadSteps": 6382,
+              "roadEvaluations": 126,
+              "roadSubstitutions": 0,
+              "roadProgressProtections": 0,
+              "roadTripsStarted": 0,
+              "firstRoadTripTick": null,
+              "measurementVersion": 2,
+              "meanTargetDistance": 8.136670465503638,
+              "meanTravelTicks": 5.992849169806056,
+              "p95TravelTicks": 19,
+              "p95Overflow": false,
+              "travelOverflowSamples": 0,
+              "referenceLongTripDistance": 10,
+              "referenceLongRoadStepShare": 0.07485338963171476,
+              "byJobFamily": {
+                "armory": {
+                  "attempts": 1190,
+                  "steps": 1158,
+                  "completedTrips": 126,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 9.420634920634921,
+                  "p95TravelTicks": 19,
+                  "travelOverflowSamples": 0
+                },
+                "brewery": {
+                  "attempts": 4267,
+                  "steps": 4028,
+                  "completedTrips": 523,
+                  "abortedTrips": 185,
+                  "meanTravelTicks": 6.730401529636711,
+                  "p95TravelTicks": 20,
+                  "travelOverflowSamples": 0
+                },
+                "build": {
+                  "attempts": 3094,
+                  "steps": 3023,
+                  "completedTrips": 119,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 26,
+                  "p95TravelTicks": 64,
+                  "travelOverflowSamples": 0
+                },
+                "gather_food": {
+                  "attempts": 15361,
+                  "steps": 14884,
+                  "completedTrips": 830,
+                  "abortedTrips": 5,
+                  "meanTravelTicks": 18.418072289156626,
+                  "p95TravelTicks": 48,
+                  "travelOverflowSamples": 0
+                },
+                "gather_stone": {
+                  "attempts": 11232,
+                  "steps": 10566,
+                  "completedTrips": 871,
+                  "abortedTrips": 7,
+                  "meanTravelTicks": 12.793340987370838,
+                  "p95TravelTicks": 26,
+                  "travelOverflowSamples": 0
+                },
+                "gather_water": {
+                  "attempts": 48488,
+                  "steps": 44832,
+                  "completedTrips": 6952,
+                  "abortedTrips": 29,
+                  "meanTravelTicks": 6.917865362485616,
+                  "p95TravelTicks": 17,
+                  "travelOverflowSamples": 0
+                },
+                "gather_wood": {
+                  "attempts": 13796,
+                  "steps": 12989,
+                  "completedTrips": 1529,
+                  "abortedTrips": 5,
+                  "meanTravelTicks": 9.01177240026161,
+                  "p95TravelTicks": 28,
+                  "travelOverflowSamples": 0
+                },
+                "home": {
+                  "attempts": 70758,
+                  "steps": 64220,
+                  "completedTrips": 15824,
+                  "abortedTrips": 1757,
+                  "meanTravelTicks": 3.7589105156723965,
+                  "p95TravelTicks": 11,
+                  "travelOverflowSamples": 0
+                },
+                "idle": {
+                  "attempts": 8854,
+                  "steps": 8346,
+                  "completedTrips": 423,
+                  "abortedTrips": 7875,
+                  "meanTravelTicks": 1.2269503546099292,
+                  "p95TravelTicks": 2,
+                  "travelOverflowSamples": 0
+                },
+                "mine": {
+                  "attempts": 939,
+                  "steps": 928,
+                  "completedTrips": 71,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 13.225352112676056,
+                  "p95TravelTicks": 23,
+                  "travelOverflowSamples": 0
+                },
+                "sawmill": {
+                  "attempts": 2144,
+                  "steps": 1942,
+                  "completedTrips": 87,
+                  "abortedTrips": 974,
+                  "meanTravelTicks": 13.022988505747126,
+                  "p95TravelTicks": 30,
+                  "travelOverflowSamples": 0
+                },
+                "task": {
+                  "attempts": 13355,
+                  "steps": 12906,
+                  "completedTrips": 1273,
+                  "abortedTrips": 52,
+                  "meanTravelTicks": 10.35899450117832,
+                  "p95TravelTicks": 39,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade": {
+                  "attempts": 2,
+                  "steps": 2,
+                  "completedTrips": 1,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 2,
+                  "p95TravelTicks": 2,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade_structure": {
+                  "attempts": 346,
+                  "steps": 330,
+                  "completedTrips": 28,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 12.357142857142858,
+                  "p95TravelTicks": 33,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade_tools": {
+                  "attempts": 93,
+                  "steps": 91,
+                  "completedTrips": 11,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 8.454545454545455,
+                  "p95TravelTicks": 21,
+                  "travelOverflowSamples": 0
+                }
+              },
+              "gatherUnits": {
+                "food": 533.7580000000015,
+                "water": 6361.319374999984,
+                "beer": 0,
+                "wood": 1747.4168499999894,
+                "stone": 924.9662000000011,
+                "iron": 0,
+                "expedition_kit": 0,
+                "weapon_tier_1": 0,
+                "weapon_tier_2": 0,
+                "weapon_tier_3": 0,
+                "weapon_tier_4": 0,
+                "weapon_tier_5": 0,
+                "weapon_tier_6": 0,
+                "weapon_tier_7": 0,
+                "weapon_tier_8": 0,
+                "weapon_tier_9": 0,
+                "weapon_tier_10": 0,
+                "armor_tier_1": 0,
+                "armor_tier_2": 0,
+                "armor_tier_3": 0,
+                "armor_tier_4": 0,
+                "armor_tier_5": 0,
+                "armor_tier_6": 0,
+                "armor_tier_7": 0,
+                "armor_tier_8": 0,
+                "armor_tier_9": 0,
+                "armor_tier_10": 0,
+                "mithril": 0,
+                "adamantio": 0,
+                "mana_crystal": 0,
+                "embersteel": 0,
+                "ironshade": 0,
+                "void_shard": 0,
+                "ember_resin": 0
+              },
+              "gatherJobs": {
+                "food": 831,
+                "water": 7055,
+                "beer": 0,
+                "wood": 1666,
+                "stone": 869,
+                "iron": 0,
+                "expedition_kit": 0,
+                "weapon_tier_1": 0,
+                "weapon_tier_2": 0,
+                "weapon_tier_3": 0,
+                "weapon_tier_4": 0,
+                "weapon_tier_5": 0,
+                "weapon_tier_6": 0,
+                "weapon_tier_7": 0,
+                "weapon_tier_8": 0,
+                "weapon_tier_9": 0,
+                "weapon_tier_10": 0,
+                "armor_tier_1": 0,
+                "armor_tier_2": 0,
+                "armor_tier_3": 0,
+                "armor_tier_4": 0,
+                "armor_tier_5": 0,
+                "armor_tier_6": 0,
+                "armor_tier_7": 0,
+                "armor_tier_8": 0,
+                "armor_tier_9": 0,
+                "armor_tier_10": 0,
+                "mithril": 0,
+                "adamantio": 0,
+                "mana_crystal": 0,
+                "embersteel": 0,
+                "ironshade": 0,
+                "void_shard": 0,
+                "ember_resin": 0
+              },
+              "constructionJobs": 120,
+              "roadStepShare": 0.11174789869344504,
+              "longRoadStepShare": 0.08384635974304068,
+              "stayShare": 0.07051397748544495,
+              "incompleteTrips": 53
+            },
+            "legacy": {
+              "records": 0,
+              "activeModifiers": 0,
+              "activeMagnitude": 0,
+              "effectiveModifiers": {
+                "constructionSpeed": 0
+              },
+              "contributions": [],
+              "serializedBytes": 224,
+              "evictions": 0
+            },
+            "runtime": {
+              "elapsedMs": 11180,
+              "ticksPerSecond": 715.5635062611807,
+              "pathingMs": 853.2141079998116,
+              "renderMeanMs": null,
+              "renderP95Ms": null,
+              "renderStatus": "not_rendered_headless"
+            }
+          }
+        },
+        {
+          "seed": 404,
+          "tick": 8000,
+          "population": 244,
+          "morale": 0.7735733468910759,
+          "beerBoost": 0,
+          "hunger": 0.2710484296180983,
+          "thirst": 0.1813091071655869,
+          "underrealmDepth": 2,
+          "underrealmChampions": 1,
+          "underrealmFailedExpeditions": 1,
+          "underrealmBlockedDispatches": 4,
+          "underrealmFrontierContested": 1,
+          "underrealmReadinessScore": 1,
+          "underrealmHeroPromotions": 5,
+          "underrealmHeroLosses": 0,
+          "underrealmHeroActive": 1,
+          "underrealmHeroSurvivals": 0,
+          "schismDecreeIssued": 0,
+          "schismDecreeActiveTicks": 0,
+          "schismDecreeById": {},
+          "schismDecreeActiveTicksById": {},
+          "storyDirector": {
+            "considered": 1387,
+            "selected": 36,
+            "suppressed": 1351,
+            "preempted": 12,
+            "criticalConsidered": 11,
+            "criticalSelected": 11,
+            "criticalSuppressed": 0,
+            "criticalContextCovered": 11,
+            "legendaryConsidered": 5,
+            "legendarySelected": 1,
+            "legendarySuppressed": 4,
+            "legendaryContextCovered": 5,
+            "sagasOpened": 55,
+            "sagasResolved": 15,
+            "sagasFailed": 19,
+            "sagasArchived": 31,
+            "sagasEvicted": 31,
+            "chaptersOpened": 114,
+            "chaptersCompacted": 23,
+            "focusCoverage": 0.02595529920692141,
+            "criticalFocusCoverage": 1,
+            "legendaryFocusCoverage": 0.2,
+            "priorityConsidered": 16,
+            "prioritySelected": 12,
+            "priorityFocusCoverage": 0.75,
+            "criticalContextCoverage": 1,
+            "legendaryContextCoverage": 1,
+            "priorityContextCovered": 16,
+            "priorityContextCoverage": 1,
+            "sagaTerminal": 34,
+            "sagaResolutionRate": 0.6181818181818182
+          },
+          "worldLegacy": {
+            "completedCycles": 0,
+            "lastCycleTicks": 0,
+            "records": 0,
+            "identities": 0,
+            "places": 0,
+            "memorials": 0,
+            "institutions": 0,
+            "echoes": 0,
+            "nemeses": 0,
+            "modifierMagnitude": 0,
+            "effectiveMagnitude": 0,
+            "activeModifiers": 0,
+            "evictedRecords": 0,
+            "stateBytes": 224
+          },
+          "epicConflicts": {
+            "nemeses": 2,
+            "activeSiege": 1,
+            "activeStage": "approach",
+            "siegesStarted": 3,
+            "siegesCompleted": 2,
+            "colonyVictories": 2,
+            "nemesisVictories": 0,
+            "reconciliations": 0,
+            "injuries": 0,
+            "structuresDamaged": 4,
+            "structuresRestored": 4,
+            "recoveryTicks": 0,
+            "stateBytes": 4173
+          },
+          "landmarks": {
+            "founded": 0,
+            "completed": 0,
+            "stagesBuilt": 0,
+            "damaged": 0,
+            "abandoned": 0,
+            "restored": 0,
+            "stateBytes": 1008
+          },
+          "deaths": 19,
+          "resources": {
+            "beer": 0.9447052779456624,
+            "food": 162.29885939052656,
+            "water": 372.4330847911944
+          },
+          "refinement": {
+            "schemaVersion": 1,
+            "samples": 8000,
+            "economy": {
+              "population": 244,
+              "births": 251,
+              "deaths": 19,
+              "idleAdultRatio": 0.4856382896823564,
+              "invalidStockpiles": 0,
+              "resources": {
+                "food": {
+                  "floor": 0,
+                  "average": 112.10454272022008
+                },
+                "water": {
+                  "floor": 49.985001874875,
+                  "average": 179.41926787461003
+                },
+                "beer": {
+                  "floor": 0,
+                  "average": 6.294495298388682
+                }
+              }
+            },
+            "social": {
+              "enabled": true,
+              "longArcEnabled": true,
+              "invalidMoodMemory": 0,
+              "invalidAggregateSamples": 0,
+              "average": {
+                "cohesion": 0.1651017617486027,
+                "conflictPressure": 0.4058555116251401,
+                "mentorshipCoverage": 0.0008446853873149504,
+                "grudgeLoad": 0.1292808789842434,
+                "support": 0.002397590328102304,
+                "burden": 0.003526618151576331,
+                "harmony": 0.0032869831620278714,
+                "strife": 0.03951273189732273
+              },
+              "peak": {
+                "cohesion": 0.2727434476412659,
+                "conflictPressure": 1,
+                "mentorshipCoverage": 0.01098901098901099,
+                "grudgeLoad": 0.314387055454779,
+                "support": 0.00304866121878338,
+                "burden": 0.008268455163540628,
+                "harmony": 0.012729636907541475,
+                "strife": 0.05342736101958285
+              },
+              "saturatedTickShare": {
+                "cohesion": 0,
+                "conflictPressure": 0.186,
+                "mentorshipCoverage": 0,
+                "grudgeLoad": 0,
+                "support": 0,
+                "burden": 0,
+                "harmony": 0,
+                "strife": 0
+              },
+              "incidents": 209,
+              "incidentsByType": {
+                "mentorship_breakthrough": 68,
+                "rivalry_clash": 86,
+                "grudge_escalation": 34,
+                "reconciliation": 21
+              }
+            },
+            "narrative": {
+              "opened": 55,
+              "assignedEvents": 214,
+              "resolved": 15,
+              "failed": 19,
+              "archived": 0,
+              "evicted": 31,
+              "retired": 31,
+              "singleEventRetired": 30,
+              "retiredEvents": 47,
+              "skippedEvents": 1173,
+              "priorityAssigned": 16,
+              "priorityUnowned": 0,
+              "merged": 0,
+              "mergeStatus": "no_registry_merge_operation",
+              "diagnostics": {
+                "openingsByType": {
+                  "combat.deep_raid_started": 3,
+                  "combat.ruins_expedition_failed": 1,
+                  "combat.ruins_expedition_succeeded": 2,
+                  "combat.surface_raid_resolved": 4,
+                  "combat.surface_raid_started": 1,
+                  "combat.underrealm_champion_defeated": 1,
+                  "contract.failed": 9,
+                  "external_camp.skirmish": 1,
+                  "lifecycle.death": 4,
+                  "lifecycle.settlement_founded": 1,
+                  "myth.awakened": 1,
+                  "myth.tradition_formed": 1,
+                  "nemesis.promoted": 2,
+                  "schism.ritual_window_opened": 1,
+                  "siege.warning": 1,
+                  "social.grudge_escalation": 7,
+                  "underrealm.gate_discovered": 1,
+                  "village.founded": 1,
+                  "warrior.tournament_champion_crowned": 1,
+                  "world.limited_opportunities_completed": 3,
+                  "world.limited_opportunities_expired": 9
+                },
+                "openingsByFamily": {
+                  "combat": 12,
+                  "contract": 9,
+                  "external_camp": 1,
+                  "lifecycle": 5,
+                  "myth": 2,
+                  "nemesis": 2,
+                  "schism": 1,
+                  "siege": 1,
+                  "social": 7,
+                  "underrealm": 1,
+                  "village": 1,
+                  "warrior": 1,
+                  "world": 12
+                },
+                "openingsByReason": {
+                  "explicit_id_new": 4,
+                  "no_active_saga": 1,
+                  "no_shared_evidence": 50
+                },
+                "matchesByPath": {
+                  "actor": 37,
+                  "antagonist": 3,
+                  "explicit_id": 43,
+                  "faction": 48,
+                  "place": 28
+                },
+                "skippedByType": {
+                  "caravan.arrived": 19,
+                  "combat.ruins_expedition_started": 4,
+                  "construction.house_upgraded": 1,
+                  "construction.structure_completed": 109,
+                  "construction.structure_upgraded": 32,
+                  "construction.tools_upgraded": 11,
+                  "contract.buff_granted": 11,
+                  "contract.completed": 11,
+                  "contract.offered": 21,
+                  "external_camp.activated": 16,
+                  "external_camp.arrived": 16,
+                  "external_camp.caravan_dispatched": 20,
+                  "external_camp.departed": 13,
+                  "external_camp.militia_support_renewed": 6,
+                  "external_camp.militia_support_skipped": 13,
+                  "external_camp.trade_completed": 85,
+                  "external_camp.tribute_paid": 6,
+                  "external_camp.withdrawing": 13,
+                  "lifecycle.birth": 251,
+                  "lifecycle.partnership_formed": 108,
+                  "merchant.arrived": 12,
+                  "merchant.departed": 11,
+                  "merchant.trade_summary": 10,
+                  "myth.faded": 1,
+                  "road.completed": 2,
+                  "ruins.readiness_blocked_deep_guard": 1,
+                  "ruins.readiness_blocked_score": 3,
+                  "ruins.warning_dispatch": 1,
+                  "social.mentorship_breakthrough": 68,
+                  "social.reconciliation": 21,
+                  "social.rivalry_clash": 86,
+                  "underrealm.delver_oath_failed": 15,
+                  "underrealm.delver_oath_sealed": 1,
+                  "underrealm.gate_rumors_awakened": 1,
+                  "underrealm.lift_blocked_by_champion": 2,
+                  "underrealm.lift_started": 2,
+                  "underrealm.prospection_resource_found": 10,
+                  "underrealm.rare_resource_found": 2,
+                  "warrior.company_doctrine_active": 20,
+                  "warrior.scar_earned": 5,
+                  "warrior.title_earned": 6,
+                  "warrior.tournament_injury": 42,
+                  "warrior.vow_sworn": 1,
+                  "weather.changed": 36,
+                  "world.limited_opportunities_started": 12,
+                  "world.rival_caravans_contest_lose": 12,
+                  "world.rival_caravans_ended": 12,
+                  "world.rival_caravans_started": 12
+                },
+                "exitsByReasonAndStatus": {
+                  "capacity:dormant": 3,
+                  "capacity:failed": 17,
+                  "capacity:open": 4,
+                  "capacity:resolved": 7,
+                  "outcome:active": 3,
+                  "outcome:open": 31
+                },
+                "exits": {
+                  "resolved": {
+                    "count": 15,
+                    "events": 30,
+                    "lifetime": 2431,
+                    "meanEvents": 2,
+                    "meanLifetimeTicks": 162.06666666666666
+                  },
+                  "failed": {
+                    "count": 19,
+                    "events": 19,
+                    "lifetime": 0,
+                    "meanEvents": 1,
+                    "meanLifetimeTicks": 0
+                  },
+                  "evicted": {
+                    "count": 31,
+                    "events": 47,
+                    "lifetime": 91185,
+                    "meanEvents": 1.5161290322580645,
+                    "meanLifetimeTicks": 2941.451612903226
+                  }
+                },
+                "samples": [
+                  {
+                    "id": "saga_c0000_0000",
+                    "openingType": "lifecycle.settlement_founded",
+                    "openingReason": "no_active_saga",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000000:s0000",
+                        "tick": 0,
+                        "type": "lifecycle.settlement_founded",
+                        "fact": "Founding: 12 dwarves established First Hold"
+                      }
+                    ],
+                    "finalStatus": "dormant",
+                    "exitReason": "capacity"
+                  },
+                  {
+                    "id": "saga_schism_c0",
+                    "openingType": "schism.ritual_window_opened",
+                    "openingReason": "explicit_id_new",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000001:s0001",
+                        "tick": 1,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005201:s0004",
+                        "tick": 5201,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000005601:s0002",
+                        "tick": 5601,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006001:s0003",
+                        "tick": 6001,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006401:s0005",
+                        "tick": 6401,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006801:s0007",
+                        "tick": 6801,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007201:s0005",
+                        "tick": 7201,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: spring council rites"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007601:s0006",
+                        "tick": 7601,
+                        "type": "schism.ritual_window_opened",
+                        "fact": "Ritual window opened: autumn council rites"
+                      }
+                    ],
+                    "finalStatus": "resolved",
+                    "exitReason": "outcome",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000356:s0000",
+                      "tick": 356,
+                      "type": "schism.climax_resolved",
+                      "fact": "Schism resolved: austerity covenant reforges the ancestral law"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0001",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000389:s0000",
+                        "tick": 389,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Thronesteel Concord"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000389:s0000",
+                      "tick": 389,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Thronesteel Concord"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0002",
+                    "openingType": "social.grudge_escalation",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000421:s0000",
+                        "tick": 421,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Urdrak Trueward and Belddrim Redspire"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006003:s0000",
+                        "tick": 6003,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Belddrim Redspire (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006394:s0000",
+                        "tick": 6394,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Skarwin Ironrootfist (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006556:s0000",
+                        "tick": 6556,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Nornrum Deepenward (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006817:s0000",
+                        "tick": 6817,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Urdrak Trueward and Zannorn Stormholdring"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006902:s0000",
+                        "tick": 6902,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Urdrak Trueward (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000006953:s0000",
+                        "tick": 6953,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Nainmir Deepenstride (old age)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007376:s0000",
+                        "tick": 7376,
+                        "type": "lifecycle.death",
+                        "fact": "Death: Kormorn Broadkeeper (old age)"
+                      }
+                    ],
+                    "finalStatus": "active"
+                  },
+                  {
+                    "id": "saga_c0000_0003",
+                    "openingType": "social.grudge_escalation",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000481:s0000",
+                        "tick": 481,
+                        "type": "social.grudge_escalation",
+                        "fact": "Social incident: grudge escalation between Nainmir Deepenstride and Drangund Emberward"
+                      }
+                    ],
+                    "finalStatus": "dormant",
+                    "exitReason": "capacity"
+                  },
+                  {
+                    "id": "saga_c0000_0004",
+                    "openingType": "world.limited_opportunities_expired",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000744:s0000",
+                        "tick": 744,
+                        "type": "world.limited_opportunities_expired",
+                        "fact": "Opportunity expired: losses food x1, water x3"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000744:s0000",
+                      "tick": 744,
+                      "type": "world.limited_opportunities_expired",
+                      "fact": "Opportunity expired: losses food x1, water x3"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0005",
+                    "openingType": "contract.failed",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000000777:s0000",
+                        "tick": 777,
+                        "type": "contract.failed",
+                        "fact": "Contract failed: Shadowdeep Vanguard"
+                      }
+                    ],
+                    "finalStatus": "failed",
+                    "exitReason": "capacity",
+                    "outcome": {
+                      "eventId": "evt:v1:c0000:t0000000777:s0000",
+                      "tick": 777,
+                      "type": "contract.failed",
+                      "fact": "Contract failed: Shadowdeep Vanguard"
+                    }
+                  },
+                  {
+                    "id": "saga_c0000_0006",
+                    "openingType": "external_camp.skirmish",
+                    "openingReason": "no_shared_evidence",
+                    "timeline": [
+                      {
+                        "eventId": "evt:v1:c0000:t0000001136:s0000",
+                        "tick": 1136,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (food -1, water -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007338:s0000",
+                        "tick": 7338,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -5, stone -1, iron -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007426:s0000",
+                        "tick": 7426,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -5, stone -2, iron -1)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007514:s0002",
+                        "tick": 7514,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -5, wood -2, stone -2)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007602:s0000",
+                        "tick": 7602,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (water -5, wood -2, stone -2)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007690:s0000",
+                        "tick": 7690,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (food -7, water -5, iron -2)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007778:s0000",
+                        "tick": 7778,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (food -10, water -7, wood -3)"
+                      },
+                      {
+                        "eventId": "evt:v1:c0000:t0000007866:s0000",
+                        "tick": 7866,
+                        "type": "external_camp.skirmish",
+                        "fact": "Raider camp: Ashen Marauders Camp skirmish (food -7, water -6, wood -1)"
+                      }
+                    ],
+                    "finalStatus": "active"
+                  }
+                ]
+              },
+              "priorityOwnership": 1,
+              "terminalRate": 0.6181818181818182,
+              "fragmentationRate": 0.7272727272727273,
+              "eventsPerSaga": 3.890909090909091
+            },
+            "movement": {
+              "attempts": 183876,
+              "steps": 177630,
+              "roadSteps": 13142,
+              "longSteps": 32696,
+              "longRoadSteps": 651,
+              "stays": 6246,
+              "failedSteps": 3074,
+              "cooldowns": 3172,
+              "targetDistanceSum": 2363603,
+              "fieldRebuilds": 193802,
+              "roadRebuilds": 0,
+              "completedTrips": 22252,
+              "travelTicks": 163480,
+              "abortedTrips": 8030,
+              "referenceLongSteps": 110147,
+              "referenceLongRoadSteps": 3165,
+              "roadEvaluations": 52,
+              "roadSubstitutions": 0,
+              "roadProgressProtections": 0,
+              "roadTripsStarted": 0,
+              "firstRoadTripTick": null,
+              "measurementVersion": 2,
+              "meanTargetDistance": 12.854331179708064,
+              "meanTravelTicks": 7.346755347833903,
+              "p95TravelTicks": 29,
+              "p95Overflow": false,
+              "travelOverflowSamples": 0,
+              "referenceLongTripDistance": 10,
+              "referenceLongRoadStepShare": 0.028734327761990794,
+              "byJobFamily": {
+                "armory": {
+                  "attempts": 1055,
+                  "steps": 1031,
+                  "completedTrips": 103,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 10.019417475728156,
+                  "p95TravelTicks": 28,
+                  "travelOverflowSamples": 0
+                },
+                "brewery": {
+                  "attempts": 2198,
+                  "steps": 2133,
+                  "completedTrips": 318,
+                  "abortedTrips": 178,
+                  "meanTravelTicks": 5.1415094339622645,
+                  "p95TravelTicks": 14,
+                  "travelOverflowSamples": 0
+                },
+                "build": {
+                  "attempts": 3339,
+                  "steps": 3305,
+                  "completedTrips": 109,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 30.63302752293578,
+                  "p95TravelTicks": 75,
+                  "travelOverflowSamples": 0
+                },
+                "gather_food": {
+                  "attempts": 33846,
+                  "steps": 33361,
+                  "completedTrips": 1331,
+                  "abortedTrips": 22,
+                  "meanTravelTicks": 25.18106686701728,
+                  "p95TravelTicks": 62,
+                  "travelOverflowSamples": 0
+                },
+                "gather_stone": {
+                  "attempts": 9133,
+                  "steps": 8674,
+                  "completedTrips": 578,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 15.801038062283737,
+                  "p95TravelTicks": 32,
+                  "travelOverflowSamples": 0
+                },
+                "gather_water": {
+                  "attempts": 43741,
+                  "steps": 42198,
+                  "completedTrips": 5243,
+                  "abortedTrips": 38,
+                  "meanTravelTicks": 8.242609193209994,
+                  "p95TravelTicks": 32,
+                  "travelOverflowSamples": 0
+                },
+                "gather_wood": {
+                  "attempts": 7868,
+                  "steps": 7661,
+                  "completedTrips": 915,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 8.598907103825137,
+                  "p95TravelTicks": 21,
+                  "travelOverflowSamples": 0
+                },
+                "home": {
+                  "attempts": 57807,
+                  "steps": 54746,
+                  "completedTrips": 11980,
+                  "abortedTrips": 1464,
+                  "meanTravelTicks": 3.824540901502504,
+                  "p95TravelTicks": 12,
+                  "travelOverflowSamples": 0
+                },
+                "idle": {
+                  "attempts": 6545,
+                  "steps": 6460,
+                  "completedTrips": 352,
+                  "abortedTrips": 6051,
+                  "meanTravelTicks": 1.1676136363636365,
+                  "p95TravelTicks": 2,
+                  "travelOverflowSamples": 0
+                },
+                "mine": {
+                  "attempts": 751,
+                  "steps": 721,
+                  "completedTrips": 73,
+                  "abortedTrips": 1,
+                  "meanTravelTicks": 10.26027397260274,
+                  "p95TravelTicks": 30,
+                  "travelOverflowSamples": 0
+                },
+                "sawmill": {
+                  "attempts": 1434,
+                  "steps": 1385,
+                  "completedTrips": 67,
+                  "abortedTrips": 253,
+                  "meanTravelTicks": 17.62686567164179,
+                  "p95TravelTicks": 34,
+                  "travelOverflowSamples": 0
+                },
+                "task": {
+                  "attempts": 15614,
+                  "steps": 15422,
+                  "completedTrips": 1137,
+                  "abortedTrips": 23,
+                  "meanTravelTicks": 13.225153913808267,
+                  "p95TravelTicks": 52,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade": {
+                  "attempts": 8,
+                  "steps": 7,
+                  "completedTrips": 1,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 8,
+                  "p95TravelTicks": 8,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade_structure": {
+                  "attempts": 427,
+                  "steps": 417,
+                  "completedTrips": 34,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 12.558823529411764,
+                  "p95TravelTicks": 30,
+                  "travelOverflowSamples": 0
+                },
+                "upgrade_tools": {
+                  "attempts": 110,
+                  "steps": 109,
+                  "completedTrips": 11,
+                  "abortedTrips": 0,
+                  "meanTravelTicks": 10,
+                  "p95TravelTicks": 57,
+                  "travelOverflowSamples": 0
+                }
+              },
+              "gatherUnits": {
+                "food": 932.0259999999773,
+                "water": 5231.0113750001965,
+                "beer": 0,
+                "wood": 922.2473500000034,
+                "stone": 575.9000999999995,
+                "iron": 0,
+                "expedition_kit": 0,
+                "weapon_tier_1": 0,
+                "weapon_tier_2": 0,
+                "weapon_tier_3": 0,
+                "weapon_tier_4": 0,
+                "weapon_tier_5": 0,
+                "weapon_tier_6": 0,
+                "weapon_tier_7": 0,
+                "weapon_tier_8": 0,
+                "weapon_tier_9": 0,
+                "weapon_tier_10": 0,
+                "armor_tier_1": 0,
+                "armor_tier_2": 0,
+                "armor_tier_3": 0,
+                "armor_tier_4": 0,
+                "armor_tier_5": 0,
+                "armor_tier_6": 0,
+                "armor_tier_7": 0,
+                "armor_tier_8": 0,
+                "armor_tier_9": 0,
+                "armor_tier_10": 0,
+                "mithril": 0,
+                "adamantio": 0,
+                "mana_crystal": 0,
+                "embersteel": 0,
+                "ironshade": 0,
+                "void_shard": 0,
+                "ember_resin": 0
+              },
+              "gatherJobs": {
+                "food": 1347,
+                "water": 5383,
+                "beer": 0,
+                "wood": 914,
+                "stone": 578,
+                "iron": 0,
+                "expedition_kit": 0,
+                "weapon_tier_1": 0,
+                "weapon_tier_2": 0,
+                "weapon_tier_3": 0,
+                "weapon_tier_4": 0,
+                "weapon_tier_5": 0,
+                "weapon_tier_6": 0,
+                "weapon_tier_7": 0,
+                "weapon_tier_8": 0,
+                "weapon_tier_9": 0,
+                "weapon_tier_10": 0,
+                "armor_tier_1": 0,
+                "armor_tier_2": 0,
+                "armor_tier_3": 0,
+                "armor_tier_4": 0,
+                "armor_tier_5": 0,
+                "armor_tier_6": 0,
+                "armor_tier_7": 0,
+                "armor_tier_8": 0,
+                "armor_tier_9": 0,
+                "armor_tier_10": 0,
+                "mithril": 0,
+                "adamantio": 0,
+                "mana_crystal": 0,
+                "embersteel": 0,
+                "ironshade": 0,
+                "void_shard": 0,
+                "ember_resin": 0
+              },
+              "constructionJobs": 109,
+              "roadStepShare": 0.07398525023926139,
+              "longRoadStepShare": 0.019910692439442133,
+              "stayShare": 0.033968544018795274,
+              "incompleteTrips": 29
+            },
+            "legacy": {
+              "records": 0,
+              "activeModifiers": 0,
+              "activeMagnitude": 0,
+              "effectiveModifiers": {
+                "constructionSpeed": 0
+              },
+              "contributions": [],
+              "serializedBytes": 224,
+              "evictions": 0
+            },
+            "runtime": {
+              "elapsedMs": 11071,
+              "ticksPerSecond": 722.608617107759,
+              "pathingMs": 801.4295749996186,
+              "renderMeanMs": null,
+              "renderP95Ms": null,
+              "renderStatus": "not_rendered_headless"
+            }
+          }
+        }
+      ],
+      "summary": {
+        "population": 279.5,
+        "morale": 0.7742280317916008,
+        "beerBoost": 0.000988613997104066,
+        "hunger": 0.2694141483393354,
+        "thirst": 0.18444129428096154,
+        "underrealmDepth": 2.5,
+        "underrealmChampions": 1.5,
+        "underrealmFailedExpeditions": 0.75,
+        "underrealmBlockedDispatches": 4.5,
+        "underrealmFrontierContested": 1,
+        "underrealmReadinessScore": 0.9180871569511224,
+        "underrealmHeroPromotions": 6,
+        "underrealmHeroLosses": 0,
+        "underrealmHeroActive": 1,
+        "underrealmHeroSurvivals": 0.25,
+        "schismDecrees": {
+          "issuedTotal": 0,
+          "issuedPerSeedAvg": 0,
+          "activeTicksTotal": 0,
+          "activeTicksPerSeedAvg": 0,
+          "byId": {},
+          "byIdShare": {},
+          "activeTicksById": {},
+          "activeTicksByIdShare": {}
+        },
+        "storyDirector": {
+          "considered": 5917,
+          "selected": 136,
+          "suppressed": 5781,
+          "preempted": 36,
+          "criticalConsidered": 37,
+          "criticalSelected": 34,
+          "criticalSuppressed": 3,
+          "criticalContextCovered": 37,
+          "legendaryConsidered": 16,
+          "legendarySelected": 4,
+          "legendarySuppressed": 12,
+          "legendaryContextCovered": 16,
+          "sagasOpened": 204,
+          "sagasResolved": 49,
+          "sagasFailed": 70,
+          "sagasArchived": 108,
+          "sagasEvicted": 108,
+          "chaptersOpened": 415,
+          "chaptersCompacted": 76,
+          "focusCoverage": 0.02298462058475579,
+          "criticalFocusCoverage": 0.918918918918919,
+          "legendaryFocusCoverage": 0.25,
+          "priorityConsidered": 53,
+          "prioritySelected": 38,
+          "priorityFocusCoverage": 0.7169811320754716,
+          "criticalContextCoverage": 1,
+          "legendaryContextCoverage": 1,
+          "priorityContextCovered": 53,
+          "priorityContextCoverage": 1,
+          "sagaTerminal": 119,
+          "sagaResolutionRate": 0.5833333333333334
+        },
+        "refinement": {
+          "schemaVersion": 1,
+          "samples": 8000,
+          "economy": {
+            "population": 279.5,
+            "births": 288,
+            "deaths": 20.5,
+            "idleAdultRatio": 0.533720876815807,
+            "invalidStockpiles": 0,
+            "resources": {
+              "food": {
+                "floor": 0,
+                "average": 139.52344176415528
+              },
+              "water": {
+                "floor": 49.54904495982534,
+                "average": 189.68940974654038
+              },
+              "beer": {
+                "floor": 0,
+                "average": 8.337501530804577
+              }
+            }
+          },
+          "social": {
+            "enabled": true,
+            "longArcEnabled": true,
+            "invalidMoodMemory": 0,
+            "invalidAggregateSamples": 0,
+            "average": {
+              "cohesion": 0.15408877853534864,
+              "conflictPressure": 0.4301087401035062,
+              "mentorshipCoverage": 0.0017183901833068827,
+              "grudgeLoad": 0.1531928749944632,
+              "support": 0.002373422577118709,
+              "burden": 0.003641263900422991,
+              "harmony": 0.0030853082200472956,
+              "strife": 0.0433684634506285
+            },
+            "peak": {
+              "cohesion": 0.2777210474947962,
+              "conflictPressure": 1,
+              "mentorshipCoverage": 0.010254279842293225,
+              "grudgeLoad": 0.4478214398273343,
+              "support": 0.0030640736033744342,
+              "burden": 0.00813711301736451,
+              "harmony": 0.012457183409054802,
+              "strife": 0.060026496835259055
+            },
+            "saturatedTickShare": {
+              "cohesion": 0,
+              "conflictPressure": 0.177375,
+              "mentorshipCoverage": 0,
+              "grudgeLoad": 0,
+              "support": 0,
+              "burden": 0,
+              "harmony": 0,
+              "strife": 0
+            },
+            "incidents": 218.75,
+            "incidentsByType": {
+              "mentorship_breakthrough": 76.5,
+              "rivalry_clash": 74.5,
+              "grudge_escalation": 43,
+              "reconciliation": 24.75
+            }
+          },
+          "narrative": {
+            "opened": 51,
+            "assignedEvents": 199.5,
+            "resolved": 12.25,
+            "failed": 17.5,
+            "archived": 0.25,
+            "evicted": 27,
+            "retired": 27,
+            "singleEventRetired": 23.75,
+            "retiredEvents": 48.25,
+            "skippedEvents": 1279.75,
+            "priorityAssigned": 13.25,
+            "priorityUnowned": 0,
+            "merged": 0,
+            "mergeStatus": "no_registry_merge_operation",
+            "diagnostics": {
+              "openingsByType": {
+                "combat.deep_raid_started": 3,
+                "combat.ruins_expedition_failed": null,
+                "combat.ruins_expedition_succeeded": 2.5,
+                "combat.underrealm_champion_defeated": 1.5,
+                "contract.failed": 7.25,
+                "external_camp.skirmish": 1.25,
+                "lifecycle.death": 4.25,
+                "lifecycle.settlement_founded": 1,
+                "myth.awakened": 1.25,
+                "myth.tradition_formed": 1,
+                "nemesis.promoted": 2.5,
+                "schism.ritual_window_opened": 1,
+                "social.grudge_escalation": 6.5,
+                "underrealm.gate_discovered": 1,
+                "village.founded": 1.5,
+                "warrior.retired": null,
+                "warrior.tournament_champion_crowned": 1,
+                "world.limited_opportunities_completed": 2.25,
+                "world.limited_opportunities_expired": 9.5,
+                "endgame.artifact_recovered": null,
+                "combat.surface_raid_resolved": null,
+                "combat.surface_raid_started": null,
+                "siege.warning": null
+              },
+              "openingsByFamily": {
+                "combat": 9,
+                "contract": 7.25,
+                "external_camp": 1.25,
+                "lifecycle": 5.25,
+                "myth": 2.25,
+                "nemesis": 2.5,
+                "schism": 1,
+                "social": 6.5,
+                "underrealm": 1,
+                "village": 1.5,
+                "warrior": 1.25,
+                "world": 11.75,
+                "endgame": null,
+                "siege": null
+              },
+              "openingsByReason": {
+                "explicit_id_new": 3.75,
+                "no_active_saga": 1,
+                "no_shared_evidence": 46.25
+              },
+              "matchesByPath": {
+                "actor": 45,
+                "explicit_id": 38.25,
+                "faction": 33,
+                "place": 31.5,
+                "antagonist": null
+              },
+              "skippedByType": {
+                "caravan.arrived": 14.75,
+                "combat.ruins_expedition_started": 4,
+                "construction.house_upgraded": 1.25,
+                "construction.structure_completed": 127.25,
+                "construction.structure_upgraded": 30.25,
+                "construction.tools_upgraded": 10,
+                "contract.buff_granted": 13.5,
+                "contract.completed": 13.5,
+                "contract.mineral_rewarded": null,
+                "contract.offered": 21,
+                "external_camp.activated": 16.75,
+                "external_camp.arrived": 16.75,
+                "external_camp.caravan_dispatched": 15,
+                "external_camp.departed": 14.25,
+                "external_camp.militia_support_renewed": 12.25,
+                "external_camp.militia_support_skipped": 18.5,
+                "external_camp.trade_completed": 83.75,
+                "external_camp.tribute_paid": 7.5,
+                "external_camp.withdrawing": 14.25,
+                "lifecycle.birth": 288,
+                "lifecycle.partnership_formed": 117.25,
+                "merchant.arrived": 18,
+                "merchant.departed": 17,
+                "merchant.trade_summary": 15,
+                "myth.faded": 1.25,
+                "road.completed": 2.5,
+                "ruins.readiness_blocked_deep_guard": 1.25,
+                "ruins.readiness_blocked_score": 3.25,
+                "ruins.warning_dispatch": 2.25,
+                "social.mentorship_breakthrough": 76.5,
+                "social.reconciliation": 24.75,
+                "social.rivalry_clash": 74.5,
+                "underrealm.delver_oath_failed": 16.5,
+                "underrealm.delver_oath_sealed": 4.25,
+                "underrealm.gate_rumors_awakened": 1,
+                "underrealm.lift_blocked_by_champion": 2.5,
+                "underrealm.lift_started": 2.5,
+                "underrealm.prospection_resource_found": 18.75,
+                "underrealm.rare_resource_found": null,
+                "warrior.company_doctrine_active": 22,
+                "warrior.scar_earned": null,
+                "warrior.title_earned": 5.25,
+                "warrior.tournament_injury": 38.75,
+                "warrior.vow_sworn": null,
+                "weather.changed": 37.5,
+                "world.limited_opportunities_started": 12,
+                "world.rival_caravans_contest_lose": 11.75,
+                "world.rival_caravans_ended": 11.75,
+                "world.rival_caravans_started": 11.75
+              },
+              "exitsByReasonAndStatus": {
+                "capacity:dormant": null,
+                "capacity:failed": 14,
+                "capacity:open": null,
+                "capacity:resolved": 5.5,
+                "outcome:active": 3,
+                "outcome:open": 26.75,
+                "age_timeout:dormant": null,
+                "capacity:archived": null
+              },
+              "exits": {
+                "resolved": {
+                  "count": 12.25,
+                  "events": 27.25,
+                  "lifetime": 2860.5,
+                  "meanEvents": 2.2656926406926408,
+                  "meanLifetimeTicks": 250.5514790764791
+                },
+                "failed": {
+                  "count": 17.5,
+                  "events": 17.5,
+                  "lifetime": 0,
+                  "meanEvents": 1,
+                  "meanLifetimeTicks": 0
+                },
+                "evicted": {
+                  "count": 27,
+                  "events": 48.25,
+                  "lifetime": 80928.5,
+                  "meanEvents": 1.6895831936154515,
+                  "meanLifetimeTicks": 3249.3989516368547
+                },
+                "archived": null
+              },
+              "samples": null
+            },
+            "priorityOwnership": 1,
+            "terminalRate": 0.5867844536826418,
+            "fragmentationRate": 0.7188759902737469,
+            "eventsPerSaga": 4.037209585065495
+          },
+          "movement": {
+            "attempts": 184367.25,
+            "steps": 175178.25,
+            "roadSteps": 17408.25,
+            "longSteps": 18683.5,
+            "longRoadSteps": 1027.25,
+            "stays": 9189,
+            "failedSteps": 3633.5,
+            "cooldowns": 5555.5,
+            "targetDistanceSum": 1766677.75,
+            "fieldRebuilds": 191093.75,
+            "roadRebuilds": 0,
+            "completedTrips": 25168.25,
+            "travelTicks": 163386.5,
+            "abortedTrips": 9755.5,
+            "referenceLongSteps": 96813.75,
+            "referenceLongRoadSteps": 6527.25,
+            "roadEvaluations": 115.75,
+            "roadSubstitutions": 0,
+            "roadProgressProtections": 0,
+            "roadTripsStarted": 0,
+            "firstRoadTripTick": null,
+            "measurementVersion": 2,
+            "meanTargetDistance": 9.542789387560862,
+            "meanTravelTicks": 6.543082490461745,
+            "p95TravelTicks": 23.25,
+            "p95Overflow": false,
+            "travelOverflowSamples": 0,
+            "referenceLongTripDistance": 10,
+            "referenceLongRoadStepShare": 0.06974586708755862,
+            "byJobFamily": {
+              "armory": {
+                "attempts": 1133.25,
+                "steps": 1109,
+                "completedTrips": 111,
+                "abortedTrips": 0,
+                "meanTravelTicks": 10.159908605882828,
+                "p95TravelTicks": 28,
+                "travelOverflowSamples": 0
+              },
+              "brewery": {
+                "attempts": 4698.5,
+                "steps": 4530.25,
+                "completedTrips": 587.75,
+                "abortedTrips": 307.75,
+                "meanTravelTicks": 5.943638977926106,
+                "p95TravelTicks": 16.25,
+                "travelOverflowSamples": 0
+              },
+              "build": {
+                "attempts": 3644.25,
+                "steps": 3552.25,
+                "completedTrips": 127.25,
+                "abortedTrips": 1.25,
+                "meanTravelTicks": 28.06979079037684,
+                "p95TravelTicks": 66,
+                "travelOverflowSamples": 0
+              },
+              "gather_food": {
+                "attempts": 19891.25,
+                "steps": 19440,
+                "completedTrips": 971.75,
+                "abortedTrips": 7,
+                "meanTravelTicks": 19.684973773924686,
+                "p95TravelTicks": 45.5,
+                "travelOverflowSamples": 0
+              },
+              "gather_stone": {
+                "attempts": 11161.75,
+                "steps": 10647.25,
+                "completedTrips": 696.75,
+                "abortedTrips": 2,
+                "meanTravelTicks": 16.10804180072157,
+                "p95TravelTicks": 32.5,
+                "travelOverflowSamples": 0
+              },
+              "gather_water": {
+                "attempts": 43263,
+                "steps": 41002.5,
+                "completedTrips": 5803.5,
+                "abortedTrips": 24.25,
+                "meanTravelTicks": 7.529460102785839,
+                "p95TravelTicks": 22,
+                "travelOverflowSamples": 0
+              },
+              "gather_wood": {
+                "attempts": 12306.5,
+                "steps": 11858.25,
+                "completedTrips": 1281,
+                "abortedTrips": 2.5,
+                "meanTravelTicks": 9.332285960392896,
+                "p95TravelTicks": 26.5,
+                "travelOverflowSamples": 0
+              },
+              "home": {
+                "attempts": 64410.75,
+                "steps": 59890.25,
+                "completedTrips": 13889.5,
+                "abortedTrips": 1738.5,
+                "meanTravelTicks": 3.8408255638880964,
+                "p95TravelTicks": 12,
+                "travelOverflowSamples": 0
+              },
+              "idle": {
+                "attempts": 7775,
+                "steps": 7554.5,
+                "completedTrips": 379.5,
+                "abortedTrips": 7128.75,
+                "meanTravelTicks": 1.1681763626794337,
+                "p95TravelTicks": 1.75,
+                "travelOverflowSamples": 0
+              },
+              "mine": {
+                "attempts": 1995.25,
+                "steps": 1900,
+                "completedTrips": 75,
+                "abortedTrips": 0.5,
+                "meanTravelTicks": 26.323787473700648,
+                "p95TravelTicks": 40.5,
+                "travelOverflowSamples": 0
+              },
+              "sawmill": {
+                "attempts": 1749.75,
+                "steps": 1659.5,
+                "completedTrips": 74.5,
+                "abortedTrips": 509.25,
+                "meanTravelTicks": 16.19892187768056,
+                "p95TravelTicks": 32.75,
+                "travelOverflowSamples": 0
+              },
+              "task": {
+                "attempts": 11717.25,
+                "steps": 11435.25,
+                "completedTrips": 1127.75,
+                "abortedTrips": 33.75,
+                "meanTravelTicks": 10.131596066465491,
+                "p95TravelTicks": 34.25,
+                "travelOverflowSamples": 0
+              },
+              "upgrade": {
+                "attempts": 3.75,
+                "steps": 3.5,
+                "completedTrips": 1.25,
+                "abortedTrips": 0,
+                "meanTravelTicks": 3.5,
+                "p95TravelTicks": 3.5,
+                "travelOverflowSamples": 0
+              },
+              "upgrade_structure": {
+                "attempts": 522.75,
+                "steps": 503.25,
+                "completedTrips": 31.5,
+                "abortedTrips": 0,
+                "meanTravelTicks": 16.864619127003028,
+                "p95TravelTicks": 42.75,
+                "travelOverflowSamples": 0
+              },
+              "upgrade_tools": {
+                "attempts": 94.25,
+                "steps": 92.5,
+                "completedTrips": 10.25,
+                "abortedTrips": 0,
+                "meanTravelTicks": 9.249747474747474,
+                "p95TravelTicks": 27.25,
+                "travelOverflowSamples": 0
+              }
+            },
+            "gatherUnits": {
+              "food": 743.7104999999983,
+              "water": 5354.364593750106,
+              "beer": 0,
+              "wood": 1404.5974874999954,
+              "stone": 712.1084249999991,
+              "iron": 0,
+              "expedition_kit": 0,
+              "weapon_tier_1": 0,
+              "weapon_tier_2": 0,
+              "weapon_tier_3": 0,
+              "weapon_tier_4": 0,
+              "weapon_tier_5": 0,
+              "weapon_tier_6": 0,
+              "weapon_tier_7": 0,
+              "weapon_tier_8": 0,
+              "weapon_tier_9": 0,
+              "weapon_tier_10": 0,
+              "armor_tier_1": 0,
+              "armor_tier_2": 0,
+              "armor_tier_3": 0,
+              "armor_tier_4": 0,
+              "armor_tier_5": 0,
+              "armor_tier_6": 0,
+              "armor_tier_7": 0,
+              "armor_tier_8": 0,
+              "armor_tier_9": 0,
+              "armor_tier_10": 0,
+              "mithril": 0,
+              "adamantio": 0,
+              "mana_crystal": 0,
+              "embersteel": 0,
+              "ironshade": 0,
+              "void_shard": 0,
+              "ember_resin": 0
+            },
+            "gatherJobs": {
+              "food": 979,
+              "water": 5888.5,
+              "beer": 0,
+              "wood": 1343,
+              "stone": 695.25,
+              "iron": 0,
+              "expedition_kit": 0,
+              "weapon_tier_1": 0,
+              "weapon_tier_2": 0,
+              "weapon_tier_3": 0,
+              "weapon_tier_4": 0,
+              "weapon_tier_5": 0,
+              "weapon_tier_6": 0,
+              "weapon_tier_7": 0,
+              "weapon_tier_8": 0,
+              "weapon_tier_9": 0,
+              "weapon_tier_10": 0,
+              "armor_tier_1": 0,
+              "armor_tier_2": 0,
+              "armor_tier_3": 0,
+              "armor_tier_4": 0,
+              "armor_tier_5": 0,
+              "armor_tier_6": 0,
+              "armor_tier_7": 0,
+              "armor_tier_8": 0,
+              "armor_tier_9": 0,
+              "armor_tier_10": 0,
+              "mithril": 0,
+              "adamantio": 0,
+              "mana_crystal": 0,
+              "embersteel": 0,
+              "ironshade": 0,
+              "void_shard": 0,
+              "ember_resin": 0
+            },
+            "constructionJobs": 127.25,
+            "roadStepShare": 0.10086442324430059,
+            "longRoadStepShare": 0.0625317054892735,
+            "stayShare": 0.04987380922736179,
+            "incompleteTrips": 33.75
+          },
+          "legacy": {
+            "records": 0,
+            "activeModifiers": 0,
+            "activeMagnitude": 0,
+            "effectiveModifiers": {
+              "constructionSpeed": 0
+            },
+            "contributions": null,
+            "serializedBytes": 224,
+            "evictions": 0
+          },
+          "runtime": {
+            "elapsedMs": 10392.5,
+            "ticksPerSecond": 781.7623584734182,
+            "pathingMs": 808.823636499828,
+            "renderMeanMs": null,
+            "renderP95Ms": null,
+            "renderStatus": "not_rendered_headless"
+          }
+        },
+        "worldLegacy": {
+          "completedCycles": 0,
+          "lastCycleTicks": 0,
+          "records": 0,
+          "identities": 0,
+          "places": 0,
+          "memorials": 0,
+          "institutions": 0,
+          "echoes": 0,
+          "nemeses": 0,
+          "modifierMagnitude": 0,
+          "effectiveMagnitude": 0,
+          "activeModifiers": 0,
+          "evictedRecords": 0,
+          "stateBytes": 224
+        },
+        "epicConflicts": {
+          "nemeses": 2.5,
+          "activeSiege": 0.5,
+          "siegesStarted": 1.75,
+          "siegesCompleted": 1.25,
+          "colonyVictories": 1.5,
+          "nemesisVictories": 0,
+          "reconciliations": 0,
+          "injuries": 0,
+          "structuresDamaged": 3,
+          "structuresRestored": 2.5,
+          "recoveryTicks": 0,
+          "stateBytes": 4222.25
+        },
+        "landmarks": {
+          "founded": 0,
+          "completed": 0,
+          "stagesBuilt": 0,
+          "damaged": 0,
+          "abandoned": 0,
+          "restored": 0,
+          "stateBytes": 1008
+        },
+        "deaths": 20.5,
+        "resources": {
+          "beer": 10.590003421682704,
+          "food": 200.82272240125377,
+          "water": 402.5641215297655
+        }
+      }
+    }
+  ],
+  "deltas": [],
+  "comparisons": [],
+  "seedDeltas": [],
+  "gate": {
+    "enabled": false,
+    "thresholds": {
+      "minScore": -2,
+      "maxPopulationDrop": 0.08,
+      "maxMoraleDrop": 0.05,
+      "maxHungerRise": 0.1,
+      "maxThirstRise": 0.1,
+      "maxResourceDrop": 0.12
+    },
+    "results": [],
+    "failed": [],
+    "allPassed": true
+  }
+}
