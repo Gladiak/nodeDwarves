@@ -23,7 +23,7 @@ Contents:
 9. Code plan
 10. Measurement plan
 11. Stages and order
-12. Open questions for the user
+12. Decisions of the user
 13. Sources
 
 ---
@@ -64,6 +64,9 @@ Contents:
   and lake fishing, (2) curing and salt, (3) sea fishing with jetties and boats, (4) the lighthouse and the harbour,
   (5) swimming, ice and drowning, (6) fish ponds and the salt trade. Stage 0 is a change of the game on coast
   worlds only; with its switch off the game stays bit-identical.
+- **The user's decisions** (section 12, 2026-12-08): boats may fish beyond the map's edge, cured fish joins the
+  provisions, salt comes only from the sea, the dwarves swim prudently, fish counts for its calories only, a fishing
+  hamlet reaches the sea, and a coast colony may be thirstier within the safety rules.
 
 ## 2. Evidence from the game
 
@@ -313,7 +316,7 @@ the simulation keeps only their books.
 
 - **Water bodies.** Each lake (4-connected component) is a stock; each river from its head to its mouth is a stock
   of resident fish plus its runs; the sea is one stock for the on-map sea plus one for the grounds beyond the map
-  (`sea.offshoreReach` cells out along the shore, off by default until the user decides, section 12).
+  (`sea.offshoreReach` 30 cells, about 5 km, out along the shore, fished by sailing boats: section 12, decision 1).
 - **Carrying capacity.** `K = area (ha) x kPerHa` by water type: lakes `kPerHa` 300 kg (r 0.5, so MSY 37 kg/ha),
   rivers 200 kg on their water area, the sea 1,000 kg/ha on the shallow shelf (depth under 20 m), less deeper. The
   books are in food units (kg divided by the kg per food of the stock's fish mix: 400 freshwater, 300 sea).
@@ -352,7 +355,7 @@ the simulation keeps only their books.
 - **Fishing hamlet.** The first village is rarely near the sea (2.1), so the sea needs a hamlet on the shore: an
   outpost founded for the sea (`outposts` with a `fishing` reason: the best low, flat shore cell with fresh water
   within reach, by the river mouth when there is one) once the colony has `minDwarvesForSea` (120) dwarves and the
-  fishery's planned share is not met inland. A founding rule that values the coast is a separate, later question.
+  fishery's planned share is not met inland. No founding rule for the coast is planned (section 12, decision 6).
 - **Landing and jetty** (`jetty`): a timber jetty from a shore cell into the sea, one cell long (two where the water
   is shallow); cost 8 wood, 60 ticks; up to `boatsPerJetty` (3) boats. Upgrade to a **harbour** (a stone mole, 20
   stone and 6 wood, 120 ticks): shelter in storms (5.6).
@@ -402,8 +405,8 @@ the simulation keeps only their books.
   when granaries are full.
 - **Granaries.** Dried fish is light (a quarter of its fresh weight): `granaryCapacity` counts dried fish at
   `driedSpace` 0.5, so a granary holds more of it.
-- **Diet** (optional, section 12): a small `diet` factor (for example disease mortality x0.95 when fish or meat was at
-  least a tenth of the season's food) gives inland fishing a reason beyond calories; off unless the user wants it.
+- **Diet**: not now (section 12, decision 5). Fish counts for its calories; a small `diet` factor (for example
+  disease mortality x0.95 when fish or meat was at least a tenth of the season's food) stays an idea for later.
 - **Share cap.** Lean fish cannot feed a dwarf alone (protein above about 35-40% of the energy is harmful): eating
   stays mixed by rule, and the planner's share (5.9) stays at most `maxShare` 0.35.
 
@@ -420,8 +423,8 @@ the simulation keeps only their books.
   fuel per t of salt), the fallback when the summer was wet.
 - **Uses.** Salting fish (5.6) and the hunters' meat; salted provisions; a trade good with the merchant (a high
   value, low weight good) and later on the World map, where inland holds have none.
-- **Inland salt** (section 12): rock salt in the mountains (a rare mine drop) or brine springs would give inland worlds
-  salt too; not proposed in the first stages.
+- **Inland salt**: none (section 12, decision 3). Salt comes only from the sea; worlds without sea cure fish by
+  drying and smoking.
 
 ### 5.8 Fresh water on the coast (stage 0, with the sea)
 
@@ -591,7 +594,7 @@ Every block off until measured; names and values are proposals to be fixed with 
 ```json
 {
   "display": { "terrain": { "relief": { "variety": { "seaTerrain": false, "estuaryReach": 3 } } } },
-  "sea": { "enabled": false, "wadeDepth": 1, "offshoreReach": 0, "lens": { "reach": 10, "recoverPerSeason": 0.15, "brackishAt": 0.5 } },
+  "sea": { "enabled": false, "wadeDepth": 1, "offshoreReach": 30, "lens": { "reach": 10, "recoverPerSeason": 0.15, "brackishAt": 0.5 } },
   "fishing": {
     "enabled": false, "intensity": 0.15, "share": 0.1, "maxShare": 0.35,
     "stocks": { "lake": { "kPerHa": 300, "r": 0.5, "winterkill": 0.2 }, "river": { "kPerHa": 200, "r": 0.5 }, "sea": { "kPerHa": 1000, "r": 0.4 } },
@@ -677,20 +680,20 @@ Rules are written here as proposals; the real ones are fixed in `DEVELOPMENT.md`
 Stage 0 comes first because every later stage needs the sea, and it settles the water balance on coasts before fish
 changes the food balance; stages 1 and 2 can be measured together; 3 and 4 likewise.
 
-## 12. Open questions for the user
+## 12. Decisions of the user
 
-1. **Grounds beyond the map.** May sea boats fish beyond the map's edge (realistic, the sea can give up to about a
-   fifth of the food) or only on the map's own sea (2-3%)?
-2. **Fish as its own stock.** A short-lived `freshFish` store and fish curing into the existing provisions (no new
-   observed resource, the policy unchanged), or fish kept as a separate food all the way?
-3. **Salt inland.** Salt only from the sea, or also rock salt in the mines or brine springs on some worlds?
-4. **Swimming.** Rivers forded, lakes swum slowly, the sea only in its shallow band, nobody in winter: is that the
-   swimming the user has in mind, or should the dwarves swim more freely?
-5. **Diet.** A small health factor for a varied diet (the reason to fish inland beyond calories), or calories only?
-6. **The founding site.** Keep the first village where it is and reach the sea with a fishing hamlet, or later let
-   the founding rule value the coast (it would change every coast world's start)?
-7. **The coast's water.** Is a coast colony allowed to be thirstier than an inland one (cisterns and the lens as its
-   answer), or must stage 0 keep its drink sufficiency where it is today?
+The open questions of the first version, answered by the user on 2026-12-08 (each answer was the recommended
+option). They fix the design above; its numbers stay proposals until measured.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | May sea boats fish beyond the map's edge? | Yes: sailing boats (with `seamanship`) fish the grounds beyond the edge within a day's sail (`sea.offshoreReach`); the sea may give 5-25% of the food, always within the food plan's share |
+| 2 | Fish as its own stock? | No: a short-lived fresh fish store, and cured fish becomes the existing provisions; no new resource observed by the policy, so the champion keeps playing without retraining |
+| 3 | Salt inland? | No: salt only from the sea (pans and boiling); worlds without sea cure fish by drying and smoking only |
+| 4 | How freely do the dwarves swim? | Prudently: rivers forded where shallow, lakes and the great river swum slowly, the sea only in its shallow band, nobody swims in winter, ice walked with a thin-ice risk at the start and end of the frost |
+| 5 | A health factor for a varied diet? | Not now: fish counts for its calories; the diet factor stays an idea for later |
+| 6 | How does the colony reach the sea? | With a fishing hamlet: the first village stays where it is, an outpost is founded on the shore (by a river mouth when there is one) from about 120 dwarves; no founding rule for the coast is planned |
+| 7 | May a coast colony be thirstier than an inland one? | Yes, within the safety rules: drink at least the need (median from tick 4,000), no game below 0.8 for a year, no thirst death, the avoidable rate not up beyond one SE (the stage 0 rules of section 10) |
 
 ## 13. Sources
 
