@@ -392,6 +392,76 @@ function cureMethod(state, settings, amount) {
   return null;
 }
 
+// The year's run fish a hut may still take from a passing run (`runs.share` of what passes this season).
+function runLeft(settings, book) {
+  return Math.max(0, num(book.runPassing) * settings.runs.share - num(book.runTaken));
+}
+
+// Fishing huts: a planned hut is built once its wood is in store; each hut keeps `hut.fishers` fishers at work while
+// its body's quota (or a passing run) is open. A haul is `catchPerTick` per tick of work times the stock's ratio (N / K),
+// the season and the weather, plus `runPerTick` from a passing salmon and eel run.
+registerTaskProvider({
+  name: 'fish',
+  demand(state, config) {
+    const settings = getFishingSettings(config);
+    if (!settings.enabled || !state.fishery) return [];
+    const record = state.fishery;
+    const out = [];
+    for (const site of record.planned) {
+      if (!hasInputs(state.stockpile, settings.hut.cost)) break;
+      out.push({ key: `hut:${site.x},${site.y}`, target: { x: site.x, y: site.y }, workTicks: settings.hut.buildTicks, priority: 1, data: { action: 'build', site } });
+    }
+    for (const hut of fishingHuts(state)) {
+      const book = record.books[hut.bodyId];
+      if (!book || !(quotaLeft(state, settings, book) > 0 || runLeft(settings, book) > 0)) continue;
+      for (let n = 0; n < settings.hut.fishers; n += 1) {
+        out.push({ key: `fish:${hut.id}:${n}`, target: { x: hut.x, y: hut.y }, workTicks: settings.hut.fishTicks, priority: 1, data: { action: 'fish', hutId: hut.id } });
+      }
+    }
+    return out;
+  },
+  resolve(state, config, job) {
+    if (job.data.action === 'build') {
+      const { site } = job.data;
+      return ensureFisheryState(state).planned.some((entry) => entry.x === site.x && entry.y === site.y) ? { x: site.x, y: site.y } : null;
+    }
+    const hut = fishingHuts(state).find((entry) => entry.id === job.data.hutId);
+    return hut ? { x: hut.x, y: hut.y } : null;
+  },
+  complete(state, config, job) {
+    const settings = getFishingSettings(config);
+    const record = ensureFisheryState(state);
+    if (job.data.action === 'build') {
+      const { site } = job.data;
+      record.planned = record.planned.filter((entry) => entry.x !== site.x || entry.y !== site.y);
+      if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) return;
+      if (!hasInputs(state.stockpile, settings.hut.cost)) return;
+      consumeInputs(state.stockpile, settings.hut.cost);
+      const structure = createStructure(state, config, 'fishing_hut', site.x, site.y);
+      structure.bodyId = site.bodyId;
+      state.structures.push(structure);
+      record.stats.huts += 1;
+      return;
+    }
+    const hut = fishingHuts(state).find((entry) => entry.id === job.data.hutId);
+    const { bodies } = fishBodies(state.terrain, config);
+    const body = hut && bodies.find((entry) => entry.id === hut.bodyId);
+    const book = body && record.books[body.id];
+    if (!book || !(body.K > 0)) return;
+    record.stats.tasks += 1;
+    const factor = catchFactor(state, config, settings, body.kind);
+    const ratio = clamp01(num(book.N) / body.K);
+    let amount = takeFromBody(state, settings, book, settings.hut.catchPerTick * settings.hut.fishTicks * ratio * factor);
+    if (body.run) {
+      const run = Math.min(runLeft(settings, book), settings.hut.runPerTick * settings.hut.fishTicks * factor);
+      book.runTaken = num(book.runTaken) + run;
+      record.stats.runFish += run;
+      amount += run;
+    }
+    landFish(state, config, amount, 'hut');
+  },
+});
+
 module.exports = {
   getFishingSettings, fishingEnabled, ensureFisheryState, ensureBooks, updateFishery, fishSupplyPerYear, fishCapacityPerTick,
   slowProvisionFactor, settleSlowProvisions, takeFromBody, quotaLeft, catchFactor, landFish, fishingHuts, villageCenters,

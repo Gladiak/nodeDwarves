@@ -5,9 +5,9 @@
 // measured). The water bodies are pure and cached: every water cell belongs to exactly one body, a river is one body
 // across its diagonal steps, a coast world has a sea and grounds beyond the edge, K grows with the area and the
 // logistic growth stays within [0, K]. With the switches off a coast game keeps no fishery, sea works or coastal water
-// state. On a seeded coast game played with every switch on: huts stand by their lake or river, jetties by the sea,
-// boats within `perJetty`, every stock within [0, K] and every year's take within the year's quota, a fishing hamlet
-// is founded by the sea, fish is landed, eaten and cured (salted with the pans' salt), no stock is negative, a
+// state. On a seeded coast game played with every switch on: huts are built, fished and stand by their lake or
+// river, jetties by the sea, boats within `perJetty`, every stock within [0, K] and every year's take within the
+// year's quota, a fishing hamlet is founded by the sea, fish is landed, eaten and cured (salted with the pans' salt), no stock is negative, a
 // drowned crew is counted as avoidable, the frame draws the boats and the crews at sea are not drawn at the jetty,
 // the lens describes every new building in English and Italian without a raw key, the Colony Report shows the
 // fishery row, the legend lists the new buildings only with their switches on, and the same seed plays the same
@@ -145,6 +145,8 @@ function checkOn() {
     });
     assert.ok(near, `hut ${hut.id} stands by its water`);
   }
+  assert.ok(huts.length > 0, 'fishing huts are built by the lakes and rivers');
+  assert.ok(Number(state.fishery.stats.landed_hut) > 0 && state.fishery.stats.tasks > 0, 'and fished');
   assert.ok(jetties.length > 0, 'a jetty is built');
   const { distance } = seaDistance(state.terrain.types);
   for (const jetty of jetties) {
