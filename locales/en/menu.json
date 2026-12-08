@@ -6,6 +6,7 @@
   "resize": "Resize to view menu",
   "titles": {
     "main": "A MOUNTAIN AWAITS",
+    "colony": "ONE COLONY",
     "new": "FOUND A NEW HOLD",
     "load": "THE HOLD ARCHIVES",
     "options": "OPTIONS"
@@ -24,20 +25,35 @@
     "new_seed": "new seed"
   },
   "main": {
-    "new_label": "New colony",
-    "new_detail": "Found a hold on a fresh mountain, or pick one of {count} scenarios.",
     "continue_label": "Continue",
-    "continue_detail": "Resume the latest saved world (seed {seed}, world tick {tick}).",
-    "continue_none_hint": "no saved colony",
-    "continue_none_detail": "No saved colonies yet. Found a new hold first.",
-    "load_label": "Load colony",
-    "load_hint_one": "{count} archive",
-    "load_hint_other": "{count} archives",
-    "load_detail": "Browse every saved colony with its map, population and stores.",
+    "continue_detail": "Resume your latest game: {name}, saved {when}.",
+    "continue_world_detail": "Resume your latest game: the Seven Kingdoms world {seed}, saved {when}.",
+    "continue_none_hint": "no saved game",
+    "continue_none_detail": "Nothing saved yet: found a colony or a world first.",
+    "colony_label": "One colony",
+    "colony_hint_one": "{count} saved",
+    "colony_hint_other": "{count} saved",
+    "colony_detail": "Lead a single hold from its founding through the Ages: continue it, found a new one or open the colony archive.",
+    "kingdoms_hint_one": "{holds} holds · {count} saved",
+    "kingdoms_hint_other": "{holds} holds · {count} saved",
     "options_label": "Options",
     "options_detail": "Language, starting speed, colors and theme, menu and map animations, weather on the map, day and night, autosave and tips for new players.",
     "quit_label": "Quit",
     "quit_detail": "The mountain can wait."
+  },
+  "colony": {
+    "continue_label": "Continue colony",
+    "continue_detail": "Resume the latest saved colony: {name}, saved {when}.",
+    "continue_none_hint": "no saved colony",
+    "continue_none_detail": "No saved colonies yet. Found a new hold first.",
+    "new_label": "New colony",
+    "new_hint_one": "{count} scenario",
+    "new_hint_other": "{count} scenarios",
+    "new_detail": "Found a hold on a fresh mountain, or pick one of {count} scenarios.",
+    "load_label": "Colony archive",
+    "load_hint_one": "{count} archive",
+    "load_hint_other": "{count} archives",
+    "load_detail": "Browse every saved colony with its map, population and stores."
   },
   "kingdoms": {
     "title": "The Seven Kingdoms",

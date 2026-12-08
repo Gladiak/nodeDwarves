@@ -6,6 +6,7 @@
   "resize": "Allarga per vedere il menu",
   "titles": {
     "main": "UNA MONTAGNA TI ATTENDE",
+    "colony": "UNA COLONIA",
     "new": "FONDA UNA NUOVA ROCCA",
     "load": "GLI ARCHIVI DELLA ROCCA",
     "options": "OPZIONI"
@@ -24,20 +25,35 @@
     "new_seed": "nuovo seme"
   },
   "main": {
-    "new_label": "Nuova colonia",
-    "new_detail": "Fonda una rocca su una montagna nuova, o scegli uno dei {count} scenari.",
     "continue_label": "Continua",
-    "continue_detail": "Riprendi l’ultimo mondo salvato (seme {seed}, tick del mondo {tick}).",
-    "continue_none_hint": "nessuna colonia salvata",
-    "continue_none_detail": "Nessuna colonia salvata. Fonda prima una nuova rocca.",
-    "load_label": "Carica colonia",
-    "load_hint_one": "{count} archivio",
-    "load_hint_other": "{count} archivi",
-    "load_detail": "Sfoglia tutte le colonie salvate con mappa, popolazione e scorte.",
+    "continue_detail": "Riprendi l’ultima partita: {name}, salvata {when}.",
+    "continue_world_detail": "Riprendi l’ultima partita: il mondo dei Sette Regni {seed}, salvato {when}.",
+    "continue_none_hint": "nessuna partita salvata",
+    "continue_none_detail": "Ancora nulla di salvato: fonda prima una colonia o un mondo.",
+    "colony_label": "Una colonia",
+    "colony_hint_one": "{count} salvata",
+    "colony_hint_other": "{count} salvate",
+    "colony_detail": "Guida una sola rocca dalla fondazione attraverso le Ere: riprendila, fondane una nuova o apri l’archivio delle colonie.",
+    "kingdoms_hint_one": "{holds} rocche · {count} salvato",
+    "kingdoms_hint_other": "{holds} rocche · {count} salvati",
     "options_label": "Opzioni",
     "options_detail": "Personalizza le impostazioni del gioco.",
     "quit_label": "Esci",
     "quit_detail": "La montagna può aspettare."
+  },
+  "colony": {
+    "continue_label": "Continua colonia",
+    "continue_detail": "Riprendi l’ultima colonia salvata: {name}, salvata {when}.",
+    "continue_none_hint": "nessuna colonia salvata",
+    "continue_none_detail": "Nessuna colonia salvata. Fonda prima una nuova rocca.",
+    "new_label": "Nuova colonia",
+    "new_hint_one": "{count} scenario",
+    "new_hint_other": "{count} scenari",
+    "new_detail": "Fonda una rocca su una montagna nuova, o scegli uno dei {count} scenari.",
+    "load_label": "Archivio colonie",
+    "load_hint_one": "{count} archivio",
+    "load_hint_other": "{count} archivi",
+    "load_detail": "Sfoglia tutte le colonie salvate con mappa, popolazione e scorte."
   },
   "kingdoms": {
     "title": "I Sette Regni",

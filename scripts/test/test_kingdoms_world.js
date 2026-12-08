@@ -638,6 +638,16 @@ async function flowContracts(directory) {
   assert.equal(loaded.world.id, world.id);
   assert.equal(worldDigest(loaded.world).digest, saved);
 
+  // The home screen's Continue resumes the latest game of either kind: here the world just saved.
+  const home = menu();
+  assert.match(home.term.frame(), /► Continua[^\n]*Sette Regni/);
+  assert.match(home.term.frame(), /mondo dei Sette Regni \d+, salvato/);
+  home.term.key('c');
+  const homeResume = await home.choice;
+  home.term.clean();
+  assert.equal(homeResume.action, 'load');
+  assert.equal(homeResume.filePath, resume.filePath);
+
   const third = menu({ initialScreen: 'kingdoms' });
   third.term.key('\x1b[A\r'); // Wraps to the World archive, the last row.
   assert.match(third.term.frame(), /ARCHIVIO DEI MONDI|Archivio dei mondi/i);

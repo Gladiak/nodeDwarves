@@ -192,11 +192,11 @@ function cutRows(text) {
   return String(text).split('\n').filter((row) => CUT.test(row)).length;
 }
 
-// The start menu's four screens in every language and size.
+// The start menu's screens (home, the colony door, scenarios, archive, options) in every language and size.
 async function checkMenu(config, languages) {
   const settings = { enabled: false, directory: fs.mkdtempSync(path.join(require('os').tmpdir(), 'i18n-')) };
-  // The main screen, the scenario list on its first and a hard-tier card, the archive and the options.
-  const screens = { main: [], new: ['n'], newHard: ['n', ...Array(6).fill('\x1b[B')], load: ['l'], options: ['o'] };
+  // The home screen, the colony door, the scenario list on its first and a hard-tier card, the archive and the options.
+  const screens = { main: [], colony: ['u'], new: ['n'], newHard: ['n', ...Array(6).fill('\x1b[B')], load: ['l'], options: ['o'] };
   const seen = {};
   for (const lang of languages) {
     const menuConfig = structuredClone(config);

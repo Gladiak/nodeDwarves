@@ -161,7 +161,8 @@ function renderStartMenu(model, width, height, suppliedConfig) {
       rows[y][x + index] = foreground + background + char + colors.reset;
     });
   };
-  const main = (model.screen || 'main') === 'main';
+  // The home screen and the colony door share the logo layout; every other screen is a list.
+  const main = ['main', 'colony'].includes(model.screen || 'main');
   const areaTop = framed ? 1 : 0;
   const areaHeight = height - (framed ? 2 : 0);
   // The shadow's cell is reserved in every color mode so switching colors never moves the panel.

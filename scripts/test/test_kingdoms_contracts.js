@@ -77,11 +77,12 @@ async function menuContracts(directory) {
 
   const term = terminal();
   const choice = begin(term);
-  assert.match(term.frame(), /Nuova colonia[^\n]*\n[^\n]*I Sette Regni/);
-  term.key('\x1b[A\x1b[A');
+  // The home screen: Continue, then one door per way to play; with nothing saved it opens on One colony.
+  assert.match(term.frame(), /Continua[^\n]*nessuna partita salvata[^\n]*\n[^\n]*► Una colonia[^\n]*\n[^\n]*I Sette Regni/);
+  term.key('\x1b[A\x1b[A\x1b[A');
   assert.match(term.frame(), /Personalizza le impostazioni del gioco\./);
-  term.key('\x1b[B\x1b[B');
-  term.key('\x1b[B\r');
+  term.key('\x1b[B\x1b[B\x1b[B\x1b[B');
+  term.key('\r');
   // No saved world yet: the screen opens on New world, its groups and settings in place.
   assert.match(term.frame(), /► Nuovo mondo/);
   for (const text of [/GIOCA/, /IL PROSSIMO MONDO/, /◄ 101 ►/, /◄ Bilanciato ►/, /◄ Policy IA ►/]) {
@@ -135,6 +136,26 @@ async function menuContracts(directory) {
     else assert.equal(await result, null);
     classic.clean();
   }
+
+  // The colony door (U): continue the colony, a new one or the archive; Esc goes back one screen at a time.
+  const door = terminal();
+  const doorResult = begin(door);
+  assert.match(door.frame(), /► Continua[^\n]*Colonia libera/, 'the home screen opens on Continue with a save');
+  door.key('u');
+  assert.match(door.frame(), /UNA COLONIA/);
+  assert.match(door.frame(), /► Continua colonia[^\n]*\n[^\n]*Nuova colonia[^\n]*\n[^\n]*Archivio colonie/);
+  door.key('n');
+  assert.match(door.frame(), /FONDA UNA NUOVA ROCCA/);
+  const back = async () => { door.key('\x1b'); await new Promise((resolve) => setTimeout(resolve, 150)); };
+  await back();
+  assert.match(door.frame(), /UNA COLONIA/);
+  assert.match(door.frame(), /► Nuova colonia/, 'Esc from the scenario list returns to its row in the colony door');
+  await back();
+  assert.match(door.frame(), /UNA MONTAGNA TI ATTENDE/);
+  assert.match(door.frame(), /► Una colonia/);
+  door.key('u\r');
+  assert.equal((await doorResult).loaded.session.id, session.id);
+  door.clean();
 }
 
 function assertAtlasFrame(term) {

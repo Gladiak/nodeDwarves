@@ -21,6 +21,9 @@ const { clamp } = require('../utils');
 const DWARF = '☻';
 const DOT = '·';
 const MAIN_KEYS = [['↑↓', 'choose'], ['Enter', 'confirm'], ['Q', 'quit']];
+const COLONY_KEYS = [['↑↓', 'choose'], ['Enter', 'confirm'], ['Esc', 'back']];
+// The home screen's shortcuts into the colony door: N and L still open the scenario list and the colony archive.
+const COLONY_SHORTCUTS = { n: 'new', l: 'load' };
 const CARAVAN = [
   { id: 'food', color: 'menu_bar_food' },
   { id: 'water', color: 'menu_bar_water' },
@@ -332,7 +335,8 @@ function showStartMenu(config, settings, options = {}) {
   let latestWorld = worlds.find((world) => !world.error);
   let seedEntry = null;
   let returnAction = null;
-  let selected = screen === 'kingdoms' && !latestWorld ? 1 : 0;
+  // Each screen opens on Continue when there is something to continue, else on the next row (New world, One colony).
+  let selected = (screen === 'kingdoms' ? latestWorld : latest || latestWorld) ? 0 : 1;
   let message = options.message || '';
   let confirmDelete = null;
   let pending = '';
@@ -367,24 +371,48 @@ function showStartMenu(config, settings, options = {}) {
       title = tr('menu.kingdoms.archive');
       items = buildWorldItems(worlds, Date.now(), liveConfig, (world) => kingdomsPreview(savedWorldPreviewJob(liveConfig, world)));
       keys = WORLD_LOAD_KEYS;
+    } else if (screen === 'colony') {
+      // The colony door: continue the latest colony, found a new one, or open the colony archive.
+      title = tr('menu.titles.colony');
+      keys = COLONY_KEYS;
+      items = [
+        latest
+          ? { label: tr('menu.colony.continue_label'), action: 'continue_colony', hotkey: 'C', hint: colonyHint(latest),
+            detail: tr('menu.colony.continue_detail', { name: savedScenarioName(liveConfig, latest.scenario),
+              when: relativeTime(latest.savedAt, Date.now(), liveConfig) }) }
+          : { label: tr('menu.colony.continue_label'), action: 'continue_colony', hotkey: 'C', tone: 'muted',
+            hint: tr('menu.colony.continue_none_hint'), detail: tr('menu.colony.continue_none_detail') },
+        { label: tr('menu.colony.new_label'), action: 'new', hotkey: 'N', hint: tr('menu.colony.new_hint', { count: scenarioItems.length }),
+          detail: tr('menu.colony.new_detail', { count: scenarioItems.length }) },
+        { label: tr('menu.colony.load_label'), action: 'load', hotkey: 'L', hint: tr('menu.colony.load_hint', { count: slots.length }),
+          detail: tr('menu.colony.load_detail') },
+      ];
     } else {
+      // The home screen: Continue (the latest game of either kind), then one door per way to play.
       title = tr('menu.titles.main');
       keys = MAIN_KEYS;
-      const archives = slots.length;
-      const latestName = latest ? savedScenarioName(liveConfig, latest.scenario) : '';
+      const game = latestGame();
+      let continueItem;
+      if (game && game.kind === 'colony') {
+        continueItem = { label: tr('menu.main.continue_label'), action: 'continue', hotkey: 'C', hint: colonyHint(game.save),
+          detail: tr('menu.main.continue_detail', { name: savedScenarioName(liveConfig, game.save.scenario),
+            when: relativeTime(game.save.savedAt, Date.now(), liveConfig) }) };
+      } else if (game) {
+        continueItem = { label: tr('menu.main.continue_label'), action: 'continue', hotkey: 'C',
+          hint: `${tr('menu.kingdoms.title')} ${DOT} ${game.save.population} ${DWARF}`,
+          detail: tr('menu.main.continue_world_detail', { seed: game.save.seed,
+            when: relativeTime(game.save.savedAt, Date.now(), liveConfig) }) };
+      } else {
+        continueItem = { label: tr('menu.main.continue_label'), action: 'continue', hotkey: 'C', tone: 'muted',
+          hint: tr('menu.main.continue_none_hint'), detail: tr('menu.main.continue_none_detail') };
+      }
       items = [
-        { label: tr('menu.main.new_label'), action: 'new', hotkey: 'N',
-          detail: tr('menu.main.new_detail', { count: scenarioItems.length }) },
+        continueItem,
+        { label: tr('menu.main.colony_label'), action: 'colony', hotkey: 'U',
+          hint: tr('menu.main.colony_hint', { count: slots.length }), detail: tr('menu.main.colony_detail') },
         ...(kingdomsEnabled ? [{ label: tr('menu.kingdoms.title'), action: 'kingdoms', hotkey: 'K',
+          hint: tr('menu.main.kingdoms_hint', { holds: atlasHoldCount(liveConfig), count: worlds.length }),
           detail: tr('menu.kingdoms.main_detail', { count: atlasHoldCount(liveConfig) }) }] : []),
-        latest
-          ? { label: tr('menu.main.continue_label'), action: 'continue', hotkey: 'C',
-            hint: `${latestName} ${DOT} ${ageShort(latest.cycle, liveConfig)} ${DOT} ${latest.population} ${DWARF}`,
-            detail: tr('menu.main.continue_detail', { name: latestName, when: relativeTime(latest.savedAt, Date.now(), liveConfig) }) }
-          : { label: tr('menu.main.continue_label'), action: 'continue', hotkey: 'C', tone: 'muted', hint: tr('menu.main.continue_none_hint'),
-            detail: tr('menu.main.continue_none_detail') },
-        { label: tr('menu.main.load_label'), action: 'load', hotkey: 'L', hint: tr('menu.main.load_hint', { count: archives }),
-          detail: tr('menu.main.load_detail') },
         { label: tr('menu.main.options_label'), action: 'options', hotkey: 'O', detail: tr('menu.main.options_detail') },
         { label: tr('menu.main.quit_label'), action: 'quit', hotkey: 'Q', detail: tr('menu.main.quit_detail') },
       ];
@@ -397,6 +425,16 @@ function showStartMenu(config, settings, options = {}) {
       frame: getMenuSettings(liveConfig).animations ? frame : null,
       empty: screen === 'load' ? tr('menu.empty_load') : undefined, minBody: listBody() };
   };
+  // A saved colony's hint: its scenario, Age and dwarves.
+  function colonyHint(save) {
+    return `${savedScenarioName(liveConfig, save.scenario)} ${DOT} ${ageShort(save.cycle, liveConfig)} ${DOT} ${save.population} ${DWARF}`;
+  }
+  // The most recently saved game of either kind ({ kind: 'colony' | 'world', save }), or null.
+  function latestGame() {
+    const when = (save) => (save ? Date.parse(save.savedAt) || 0 : -1);
+    if (!latest && !latestWorld) return null;
+    return when(latestWorld) > when(latest) ? { kind: 'world', save: latestWorld } : { kind: 'colony', save: latest };
+  }
   // The new world's preview job: the draft seed at the configured atlas size, with the suggested sites.
   const draftPreviewJob = () => describeKingdomsPreview(liveConfig, { seed: kingdomsDraft.seed,
     holds: atlasHoldCount(liveConfig), width: KINGDOMS_MAP_COLUMNS, height: KINGDOMS_MAP_ROWS });
@@ -615,7 +653,7 @@ function showStartMenu(config, settings, options = {}) {
       slots.splice(slots.indexOf(slot), 1);
       latest = slots.find((entry) => !entry.error);
       if (!slots.length) {
-        screen = 'main'; returnAction = 'load';
+        screen = 'colony'; returnAction = 'load';
         message = t(liveConfig, 'menu.messages.deleted_last');
         return;
       }
@@ -675,7 +713,19 @@ function showStartMenu(config, settings, options = {}) {
         return;
       }
       if (item.action === 'quit') { finish(null); return; }
-      if (item.action === 'continue') { openSlot(latest); return; }
+      if (item.action === 'continue') {
+        const game = latestGame();
+        if (!game) { message = t(liveConfig, 'menu.main.continue_none_detail'); return; }
+        if (game.kind === 'world') openWorld(game.save);
+        else openSlot(game.save);
+        return;
+      }
+      if (item.action === 'continue_colony') { openSlot(latest); return; }
+      if (item.action === 'colony') {
+        screen = 'colony';
+        selected = latest ? 0 : 1;
+        return;
+      }
       if (item.action === 'kingdoms') {
         screen = 'kingdoms';
         selected = latestWorld ? 0 : 1;
@@ -692,6 +742,7 @@ function showStartMenu(config, settings, options = {}) {
       if (seedEntry !== null) seedEntry = null;
       else if (screen === 'kingdoms_atlas') { returnAction = 'atlas'; screen = 'kingdoms'; }
       else if (screen === 'kingdoms_load') { returnAction = 'world_archive'; screen = 'kingdoms'; }
+      else if (screen === 'new' || screen === 'load') { returnAction = screen; screen = 'colony'; }
       else { returnAction = screen; screen = 'main'; }
       message = ''; draw();
     };
@@ -796,8 +847,13 @@ function showStartMenu(config, settings, options = {}) {
         else if (screen === 'kingdoms' && key.toLowerCase() === 'r') {
           changeKingdomsSetting('seed', 1);
           message = '';
-        } else if (screen === 'main') {
-          const index = items.findIndex((item) => item.hotkey.toLowerCase() === key.toLowerCase());
+        } else if (screen === 'main' || screen === 'colony') {
+          let index = items.findIndex((item) => item.hotkey.toLowerCase() === key.toLowerCase());
+          if (index < 0 && screen === 'main' && COLONY_SHORTCUTS[key.toLowerCase()]) {
+            screen = 'colony';
+            model();
+            index = items.findIndex((item) => item.action === COLONY_SHORTCUTS[key.toLowerCase()]);
+          }
           if (index >= 0) { selected = index; activate(); }
         }
         if (finished) return;
