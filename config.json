@@ -5324,7 +5324,7 @@
     "kgPerFood": { "fresh": 400, "sea": 300 },
     "stocks": {
       "lake": { "kPerHa": 300, "r": 0.5, "haPerCell": 2, "winterkill": 0.2 },
-      "river": { "kPerHa": 200, "r": 0.5, "haPerCell": 0.3 },
+      "river": { "kPerHa": 200, "r": 0.5, "haPerCell": 0.3, "throughMarsh": true },
       "sea": { "kPerHa": 200, "r": 0.4, "haPerCell": 2, "shelfDepth": 20, "deepFactor": 0.5 },
       "offshore": { "reach": 30, "kPerHa": 200, "r": 0.4, "haPerCell": 2, "deepFactor": 0.5 }
     },

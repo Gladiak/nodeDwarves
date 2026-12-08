@@ -3,9 +3,9 @@
 
 // Fishing, the sea and fresh water on the coast (FISHING.md; `fishing`, `salt`, `coastalWater`, all off until
 // measured). The water bodies are pure and cached: every water cell belongs to exactly one body, a river is one body
-// across its diagonal steps, a coast world has a sea and grounds beyond the edge, K grows with the area and the
-// logistic growth stays within [0, K]. With the switches off a coast game keeps no fishery, sea works or coastal water
-// state. On a seeded coast game played with every switch on: huts are built, fished and stand by their lake or
+// across its diagonal steps and the marshes it crosses, a coast world has a sea and grounds beyond the edge, K grows
+// with the area and the logistic growth stays within [0, K]. With the switches off a coast game keeps no fishery, sea
+// works or coastal water state. On a seeded coast game played with every switch on: huts are built, fished and stand by their lake or
 // river, jetties by the sea, boats within `perJetty`, every stock within [0, K] and every year's take within the
 // year's quota, a fishing hamlet is founded by the sea, fish is landed, eaten and cured (salted with the pans' salt), no stock is negative, a
 // drowned crew is counted as avoidable, the frame draws the boats and the crews at sea are not drawn at the jetty,
@@ -103,6 +103,15 @@ function checkBodies() {
   const diagonal = [['plain', 'river'], ['river', 'plain']];
   const tiny = fishBodies({ types: diagonal }, config);
   assert.equal(tiny.bodies.length, 1, 'a river is one body across its diagonal steps');
+  // One river across the marsh it crosses (the marsh no part of it), two with `throughMarsh` off.
+  const crossing = { types: [['river', 'marsh', 'marsh', 'river', 'plain', 'river']] };
+  const joined = fishBodies(crossing, config);
+  assert.equal(joined.bodies.length, 2, 'a river is one body across a marsh, not across dry land');
+  assert.equal(joined.bodies[0].cells, 2, 'the marsh is not part of the river');
+  assert.equal(joined.index[1], -1, 'a marsh cell belongs to no body');
+  const apart = structuredClone(config);
+  apart.fishing.stocks.river.throughMarsh = false;
+  assert.equal(fishBodies({ types: crossing.types.map((row) => [...row]) }, apart).bodies.length, 3, 'with throughMarsh off the marsh splits it');
   for (const [n, K, r] of [[0, 10, 0.5], [5, 10, 0.5], [10, 10, 0.5], [12, 10, 0.5], [3, 10, 3]]) {
     const next = logisticGrowth(n, K, r);
     assert.ok(next >= 0 && next <= K, `growth of ${n} stays within [0, K]`);

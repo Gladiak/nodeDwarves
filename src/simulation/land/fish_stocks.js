@@ -14,7 +14,7 @@ const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(va
 
 const STOCK_DEFAULTS = {
   lake: { kPerHa: 300, r: 0.5, haPerCell: 2, winterkill: 0.2 },
-  river: { kPerHa: 200, r: 0.5, haPerCell: 0.3 },
+  river: { kPerHa: 200, r: 0.5, haPerCell: 0.3, throughMarsh: true },
   sea: { kPerHa: 250, r: 0.4, haPerCell: 2, shelfDepth: 20, deepFactor: 0.5 },
   offshore: { reach: 30, kPerHa: 250, r: 0.4, haPerCell: 2, deepFactor: 0.5 },
 };
@@ -65,6 +65,23 @@ function buildBodies(types, settings, sea) {
   const typeAt = (i) => types[(i / width) | 0][i % width];
   const depth = seaDepths(types, sea);
   const queue = new Int32Array(width * height);
+  // Marsh cells a river crossed (the body's id): walked to join the river's stretches, never part of a body.
+  const marsh = new Int32Array(width * height).fill(-1);
+  const joinMarsh = settings.river.throughMarsh !== false;
+  const neighbours = (i, diagonal) => {
+    const x = i % width;
+    const y = (i / width) | 0;
+    const out = [];
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if ((!dx && !dy) || (!diagonal && dx && dy)) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < width && ny < height) out.push(ny * width + nx);
+      }
+    }
+    return out;
+  };
   let seaBody = -1;
   for (let start = 0; start < width * height; start += 1) {
     const type = typeAt(start);
@@ -81,6 +98,24 @@ function buildBodies(types, settings, sea) {
     let edge = 0;
     let meetsSea = false;
     let meetsEdge = false;
+    // Walk a marsh from cell `m`: the river cells around it join this body.
+    const wade = (m) => {
+      const stack = [m];
+      while (stack.length) {
+        const c = stack.pop();
+        for (const j of neighbours(c, true)) {
+          const other = typeAt(j);
+          if (other === SEA) meetsSea = true;
+          if (other === 'marsh' && marsh[j] < 0) {
+            marsh[j] = id;
+            stack.push(j);
+          } else if (other === 'river' && index[j] < 0) {
+            index[j] = id;
+            queue[tail++] = j;
+          }
+        }
+      }
+    };
     while (head < tail) {
       const i = queue[head++];
       const x = i % width;
@@ -95,16 +130,15 @@ function buildBodies(types, settings, sea) {
         meetsEdge = true;
         edge += 1;
       }
-      const around = [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, y > 0 ? i - width : -1, y < height - 1 ? i + width : -1];
-      // A river's cells run diagonally too: one river is one body.
-      if (type === 'river') {
-        around.push(x > 0 && y > 0 ? i - width - 1 : -1, x < width - 1 && y > 0 ? i - width + 1 : -1,
-          x > 0 && y < height - 1 ? i + width - 1 : -1, x < width - 1 && y < height - 1 ? i + width + 1 : -1);
-      }
-      for (const j of around) {
-        if (j < 0) continue;
+      // A river's cells run diagonally too, and on through the marshes it crosses: one river is one body.
+      for (const j of neighbours(i, type === 'river')) {
         const other = typeAt(j);
         if (type === 'river' && other === SEA) meetsSea = true;
+        if (type === 'river' && joinMarsh && other === 'marsh' && marsh[j] < 0) {
+          marsh[j] = id;
+          wade(j);
+          continue;
+        }
         if (other !== type || index[j] >= 0) continue;
         index[j] = id;
         queue[tail++] = j;
