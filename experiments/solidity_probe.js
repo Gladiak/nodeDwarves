@@ -381,10 +381,14 @@ function runWorker() {
   // The wild herds and the hunting of the first Age (E195), read every 20 ticks until its end (an Age end replaces
   // the state and its counters).
   let hunting = null;
+  let fishery = null;
   const after = tracker.hooks.after;
-  const hooks = { ...tracker.hooks, after(state, ...rest) {
-    if (!Number(state.cycleStats && state.cycleStats.count || 0) && Number(state.tick || 0) % SAMPLE === 0) hunting = huntingSummary(state);
-    return after ? after(state, ...rest) : undefined;
+  const hooks = { ...tracker.hooks, after(state, config, ...rest) {
+    if (!Number(state.cycleStats && state.cycleStats.count || 0) && Number(state.tick || 0) % SAMPLE === 0) {
+      hunting = huntingSummary(state);
+      fishery = fisherySummary(state, config);
+    }
+    return after ? after(state, config, ...rest) : undefined;
   } };
   const episode = probe.runEpisode(task, options, hooks);
   const summary = probe.summarize(episode);
@@ -392,7 +396,7 @@ function runWorker() {
     final_pop: summary.final_pop, avoidable_deaths: summary.avoidable_deaths, mean_pop_second_half: summary.mean_pop_second_half,
     extinction_tick: summary.extinction_tick, outcome_score: summary.outcome_score, births: summary.births, deaths: summary.deaths },
   stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons),
-  ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}) });
+  ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}), ...(fishery ? { fishery } : {}) });
 }
 
 // Wild herds and hunting so far (E195): food hunted (at the ranges too) against the fields' harvest,
@@ -411,6 +415,38 @@ function huntingSummary(state) {
     routes: record.routes.map((route) => ({ herd: +(Number(route.stock || 0) + Number(route.away || 0) + (moving.get(route.id) || 0)).toFixed(1),
       carrying: route.carrying === undefined ? null : +Number(route.carrying).toFixed(1), capacity: +Number(route.capacity || 0).toFixed(1) })),
   };
+}
+
+// Fishing, the sea and coastal water so far (FISHING.md 10): fish landed, eaten, cured and spoiled, its share of the
+// food produced, the fished bodies' stocks against their capacity, boats, trips, losses and drownings, salt, and the
+// coastal wells, cisterns and stills; null when none of it is on.
+function fisherySummary(state, config) {
+  const record = state.fishery;
+  const sea = state.seaWorks;
+  const coast = state.coastalWater;
+  if (!record && !coast) return null;
+  const out = { drowned: Number(state.deathsByCause && state.deathsByCause.drowning || 0) };
+  if (record) {
+    const stats = record.stats || {};
+    const food = bookTotal(state, 'produced', 'food');
+    const eaten = Number(stats.eaten || 0);
+    const cured = Number(stats.cured || 0);
+    const { fishBodies } = require(path.join(ROOT, 'src', 'simulation', 'land', 'fish_stocks'));
+    const { bodies } = fishBodies(state.terrain, config);
+    const fished = new Set((state.structures || []).filter((s) => s && s.bodyId).map((s) => s.bodyId));
+    const stocks = bodies.filter((b) => b.K > 0 && (fished.has(b.id) || (b.kind === 'offshore' && fished.has(b.of))))
+      .map((b) => ({ kind: b.kind, share: +(Number(record.books[b.id] ? record.books[b.id].N : 0) / b.K).toFixed(3) }));
+    Object.assign(out, {
+      landed: Math.round(Number(stats.landed || 0)), eaten: Math.round(eaten), cured: Math.round(cured), spoiled: Math.round(Number(stats.spoiled || 0)),
+      curedBy: Object.fromEntries(Object.entries(stats.curedBy || {}).map(([k, v]) => [k, Math.round(Number(v))])),
+      hut: Math.round(Number(stats.landed_hut || 0)), boat: Math.round(Number(stats.landed_boat || 0)), offshore: Math.round(Number(stats.landed_offshore || 0)),
+      share: food + cured > 0 ? +((eaten + cured) / (food + cured)).toFixed(4) : 0, stocks,
+      huts: (state.structures || []).filter((s) => s.type === 'fishing_hut').length,
+    });
+  }
+  if (sea) Object.assign(out, { sea: sea.stats, salt: Math.round(Number(sea.salt || 0)) });
+  if (coast) Object.assign(out, { coast: coast.stats });
+  return out;
 }
 
 async function run(options) {
