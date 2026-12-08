@@ -734,7 +734,8 @@ planned on the need minus the fish landed (the three-year mean), never below 65%
 Fish counts for its calories only (decision 5); there is no new resource.
 
 **The fishing hamlet, jetties and boats** (`src/simulation/economy/seafaring.js`): a colony of 120 dwarves with no
-village within 12 cells of the sea asks the outpost planner for a hamlet on the shore (2-5 cells from the water, 15
+village within 12 cells of the sea, once it has founded its first farming outpost (`afterOutposts`, E207: a hamlet
+founded first took that outpost's place and slowed the colony), asks the outpost planner for a hamlet on the shore (2-5 cells from the water, 15
 or more from the other settlements, off fertile land and marsh, nearest fresh water); each village by the sea builds
 up to two jetties (8 wood, 60 ticks, on a land cell touching the sea within 10 of the village, deeper water
 preferred; `╥` drawn towards the sea), the second once the first has its three boats (6 wood, 40 ticks each). A boat sails with a crew of three: two ticks
@@ -757,7 +758,8 @@ store. No brine boiling.
 on the fresh-water lens: its salinity rises with every unit drawn (0.012, less near the lens's inner edge) and
 falls back with rain (0.006 a tick) or slowly in clear weather; at 0.5 it is brackish and nobody draws from it
 until it is back under 0.25. Cisterns (`◙`, 6 stone and 2 wood, 60 ticks, up to 12, built when water is under 3
-months in store) hold 15 water and fill only in rain and storms (0.16 a tick). The still (`σ`, 4 stone and 2 iron)
+months in store) hold 15 water and fill only in rain and storms (0.16 a tick); the births count them at their wet-weather mean
+(`inCapacity`; off, they are a reserve only). The still (`σ`, 4 stone and 2 iron)
 turns wood into water (0.15 wood a unit, two hands, batches of 2) when water in store is under one month.
 
 **Map, lens and report**: boats are drawn on their lanes (out and back, leaving the map for the offshore grounds;
@@ -765,6 +767,12 @@ crews at sea are on their boat); the lighthouse `♀` keeps its light at night; 
 (plenty, fair, scarce), the year's catch against the quota, a jetty's boats and losses, a well's salinity, a
 cistern's fill and the still's output; the Colony Report's Economy page has a fishing row and a coastal water
 row. The Seven Kingdoms' holds keep fishing and coastal water off (`kingdoms.colonyOverrides`).
+
+**Measured** (`DEVELOPMENT.md` E206-E208, council, to the first Age end): safe on coast worlds once the hamlet comes
+after the first farming outpost (avoidable rate 0.138 -> 0.110 on 24 coast worlds; on the complete set the fresh
+set is green and set D up by 0.003 against an SE of 0.002, carried by five coast games), a drowning every 10-25
+games, every fished stock above half its capacity; worlds without sea play the same game. The fish feeds 3-5% of a
+coast colony (up to 8.6%) and nothing inland, under the planned share. The switches stay off until the user decides.
 
 **Not built**: weirs, ice fishing, the curing house as a building, the herring glut as an event, the harbour,
 swimming and rescue (stage 5), fish ponds and the salt trade (stage 6), the `seamanship` technique (the boats
