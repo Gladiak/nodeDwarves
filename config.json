@@ -1881,7 +1881,7 @@
           "seaShare": [0.1, 0.2],
           "coastLakeShare": 0.02,
           "cliffGap": -0.05,
-          "sea": { "terrain": false, "estuaryReach": 3, "depthPerStep": 0.5, "maxDepth": 30, "wadeDepth": 1, "wadeDelay": 2 }
+          "sea": { "terrain": false, "estuaryReach": 3, "depthPerStep": 0.5, "maxDepth": 30, "wadeDepth": 1, "wadeDelay": 2, "midDepth": 6 }
         }
       },
       "reliefShading": {
@@ -2068,7 +2068,10 @@
             "terrain_river": "\u001b[38;2;138;173;244m",
             "terrain_river_winter_ice": "\u001b[38;2;98;131;147m",
             "terrain_lake": "\u001b[38;2;84;219;208m",
-            "terrain_sea": "\u001b[38;2;84;219;208m",
+            "terrain_sea_surf": "\u001b[38;2;150;240;214m",
+            "terrain_sea_shallow": "\u001b[38;2;64;196;232m",
+            "terrain_sea": "\u001b[38;2;56;126;222m",
+            "terrain_sea_deep": "\u001b[38;2;44;82;178m",
             "terrain_lake_winter_ice": "\u001b[38;2;115;146;160m",
             "terrain_road": "\u001b[38;2;174;105;62m",
             "terrain_bridge": "\u001b[38;2;148;122;106m",
@@ -2338,7 +2341,10 @@
         "terrain_river": "\u001b[34m",
         "terrain_river_winter_ice": "\u001b[38;2;99;131;148m",
         "terrain_lake": "\u001b[36m",
-        "terrain_sea": "\u001b[36m",
+        "terrain_sea_surf": "\u001b[38;2;150;240;214m",
+        "terrain_sea_shallow": "\u001b[38;2;64;196;232m",
+        "terrain_sea": "\u001b[38;2;56;126;222m",
+        "terrain_sea_deep": "\u001b[38;2;44;82;178m",
         "terrain_lake_winter_ice": "\u001b[38;2;115;146;160m",
         "terrain_road": "\u001b[38;2;172;106;58m",
         "terrain_bridge": "\u001b[38;2;145;124;103m",

@@ -49,7 +49,7 @@ const DEFAULTS = {
   // until measured; applied by `src/state/sea.js` after the generator, which draws the same world either way).
   variety: {
     enabled: false, seaShare: [0.1, 0.2], coastLakeShare: 0.02, cliffGap: -0.05,
-    sea: { terrain: false, estuaryReach: 3, depthPerStep: 0.5, maxDepth: 30, wadeDepth: 1, wadeDelay: 2 },
+    sea: { terrain: false, estuaryReach: 3, depthPerStep: 0.5, maxDepth: 30, wadeDepth: 1, wadeDelay: 2, midDepth: 6 },
   },
 };
 

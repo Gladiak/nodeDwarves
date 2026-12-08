@@ -10,7 +10,7 @@ const { resolveWeatherEffects, applyWeatherEffects } = require("./weather_effect
 const { resolveWeatherAtmosphere, weatherSnowDrop, groundCell } = require("./weather_atmosphere");
 const { ruinsView, ruinCell, ruinColorCode } = require("./ruins");
 const { altitudeBelts, snowlineNow, beltLook } = require("./altitude_belts");
-const { terrainGlyph } = require("../../state/sea");
+const { terrainGlyph, seaColorKey } = require("../../state/sea");
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -1043,6 +1043,11 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
           : null;
         if (forestDense) {
           colorKey = resolveDenseForestColorKey(colorKey, colors);
+        }
+        if (type === "sea") {
+          // The sea by depth with a line of surf on the shallows touching land (FISHING.md 6, look C).
+          const seaKey = seaColorKey(terrain, config, terrainX, terrainY);
+          if (seaKey && colors && colors.map && colors.map[seaKey]) colorKey = seaKey;
         }
         if (colorType === "mountain") {
           // With altitude belts the light tier is the snow: rock below the snow line stays grey.

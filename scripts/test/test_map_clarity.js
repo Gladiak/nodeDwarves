@@ -148,6 +148,32 @@ for (const season of config.seasons.order) {
     }
   }
 }
+// The sea as salt water (FISHING.md 6, look C): its four looks are water, apart from open land and forest in every
+// season, from each other and the fresh waters, and never hide a gameplay glyph.
+const SEA_LOOKS = ['terrain_sea_surf', 'terrain_sea_shallow', 'terrain_sea', 'terrain_sea_deep'];
+for (const season of config.seasons.order) {
+  const terrain = seasonTerrain(season);
+  for (const key of SEA_LOOKS) {
+    const value = rgbOf(key);
+    assert.ok(value, `${key} has no colour`);
+    for (const [name, terrainKey] of Object.entries(terrain)) {
+      const d = deltaE(value, rgbOf(terrainKey));
+      const water = GROUPS.water.includes(name);
+      check(d >= (water ? WITHIN_MIN : GROUP_MIN), `${season}: ${key} and ${name} too close (${d.toFixed(1)})`);
+    }
+  }
+}
+for (let i = 0; i < SEA_LOOKS.length; i += 1) {
+  for (let j = i + 1; j < SEA_LOOKS.length; j += 1) {
+    const d = deltaE(rgbOf(SEA_LOOKS[i]), rgbOf(SEA_LOOKS[j]));
+    check(d >= WITHIN_MIN, `${SEA_LOOKS[i]} and ${SEA_LOOKS[j]} too close (${d.toFixed(1)})`);
+  }
+  for (const key of GAMEPLAY) {
+    const d = deltaE(rgbOf(key), rgbOf(SEA_LOOKS[i]));
+    check(d >= GLYPH_MIN, `${key} blends into ${SEA_LOOKS[i]} (${d.toFixed(1)} < ${GLYPH_MIN})`);
+  }
+}
+
 // The snowfield of the altitude belts never hides a gameplay glyph.
 for (const key of GAMEPLAY) {
   const d = deltaE(rgbOf(key), rgbOf('terrain_snow'));

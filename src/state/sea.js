@@ -31,6 +31,7 @@ function seaSettings(reliefConfig) {
     maxDepth: Math.max(0, num(raw.maxDepth, 30)),
     wadeDepth: Math.max(0, num(raw.wadeDepth, 1)),
     wadeDelay: Math.max(0, Math.floor(num(raw.wadeDelay, 2))),
+    midDepth: Math.max(0, num(raw.midDepth, 6)),
   };
 }
 
@@ -150,6 +151,39 @@ function seaDepths(types, settings) {
   return depth;
 }
 
+// How each sea cell is drawn (look C, chosen by the user): 1 surf (shallows touching land), 2 shallows (wadeable),
+// 3 open water (to `midDepth`), 4 deep sea; 0 off the sea. Cached like the depths.
+const LOOK_CACHE = new WeakMap();
+const LOOK_KEYS = [null, "terrain_sea_surf", "terrain_sea_shallow", "terrain_sea", "terrain_sea_deep"];
+function seaLooks(types, settings) {
+  const key = `${settings.depthPerStep}:${settings.maxDepth}:${settings.wadeDepth}:${settings.midDepth}`;
+  const hit = LOOK_CACHE.get(types);
+  if (hit && hit.key === key) return hit.looks;
+  const height = types.length;
+  const width = height ? types[0].length : 0;
+  const depth = seaDepths(types, settings);
+  const looks = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (types[y][x] !== SEA) continue;
+      const d = depth[y * width + x];
+      if (d > settings.midDepth) { looks[y * width + x] = 4; continue; }
+      if (d > settings.wadeDepth) { looks[y * width + x] = 3; continue; }
+      const land = (x > 0 && types[y][x - 1] !== SEA) || (x < width - 1 && types[y][x + 1] !== SEA)
+        || (y > 0 && types[y - 1][x] !== SEA) || (y < height - 1 && types[y + 1][x] !== SEA);
+      looks[y * width + x] = land ? 1 : 2;
+    }
+  }
+  LOOK_CACHE.set(types, { key, looks });
+  return looks;
+}
+
+// The colour key of a sea cell for the map (its look), or null off the sea.
+function seaColorKey(terrain, config, x, y) {
+  if (!terrain || !terrain.types || !terrain.types[y] || terrain.types[y][x] !== SEA) return null;
+  return LOOK_KEYS[seaLooks(terrain.types, seaSettingsOf(config))[y * terrain.width + x]] || "terrain_sea";
+}
+
 // Make the sea deeper than a dwarf can wade unwalkable.
 function markDeepSea(walkable, types, settings) {
   const width = types.length ? types[0].length : 0;
@@ -194,5 +228,5 @@ function seaDepthAt(terrain, config, x, y) {
 
 module.exports = {
   SEA, seaSettings, seaSettingsOf, applySeaTerrain, estuaryCells, shoreSteps, seaDepths, markDeepSea,
-  isBrackishCell, salinityAt, seaDepthAt, terrainGlyph,
+  isBrackishCell, salinityAt, seaDepthAt, terrainGlyph, seaLooks, seaColorKey,
 };
