@@ -47,7 +47,7 @@ function getSeafaringSettings(config) {
       catchPerTick: Math.max(0, num(boats.catchPerTick, 0.08)),
       yearCatch: Math.max(1, num(boats.yearCatch, 80)),
       wearPerTrip: Math.max(0, num(boats.wearPerTrip, 0.0015)),
-      risk: { clear: 0.00002, rain: 0.00006, cold: 0.00006, drought: 0.00002, storm: 0.01, ...(boats.risk || {}) },
+      risk: { clear: 0.000007, rain: 0.00002, cold: 0.00002, drought: 0.000007, storm: 0.0035, ...(boats.risk || {}) },
       noDeparture: Array.isArray(boats.noDeparture) ? boats.noDeparture : ['storm'],
       experienceRelief: clamp01(num(boats.experienceRelief, 0.5)),
     },
