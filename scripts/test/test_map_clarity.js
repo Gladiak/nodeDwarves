@@ -25,7 +25,7 @@
 // and the merchant darken, roads glow gold and lantern light is warm, every building, road and lit cell stays
 // readable on its night background, dusk and dawn change softly from tick to tick, no speed level flashes, the
 // same tick and clock draw the same frame, and no Math.random.
-// The Underrealm view (`display.underrealm_view`): rock as a band of colour, CP437 glyphs, the delvers, raiders and lifts
+// The Underrealm view (`display.underrealm_view`): rock as a mass of stone lighter than the cave, CP437 glyphs, the delvers, raiders and lifts
 // readable on every rock layer's floor, the fog, the animation colour-only and frame-stable, no Math.random.
 
 const assert = require('assert');
@@ -748,8 +748,8 @@ if (Object.keys(ruinGlyphs).length) {
   check(altitudeBelts(createInitialState(valley, runtime).terrain, valley) === null, 'altitude belts on the valley generator');
 }
 
-// The Underrealm view (`display.underrealm_view`): the rock drawn as a band of colour along the cave's edge (no wall
-// glyph, lone columns as the pillar glyph), every glyph CP437, the delvers, raiders and lifts readable on the floor of
+// The Underrealm view (`display.underrealm_view`): the rock drawn as a mass of stone without a glyph, lighter than the
+// unlit cave floor so the cave reads as a hollow in it (E204), every glyph CP437, the delvers, raiders and lifts readable on the floor of
 // every rock layer from darkness to full light, the fog hiding the floor beyond what is explored (delvers and raiders
 // drawn only where it is known), the same clock drawing the same frame and a still frame without one, the animation
 // changing colours only, nothing with the option or colours off, the state unchanged and no Math.random.
@@ -758,7 +758,7 @@ if (Object.keys(ruinGlyphs).length) {
   world.display.terrain.seed = 2800005;
   const view = resolveUnderrealmView(world);
   check(view !== null, 'the Underrealm view is off in the default config');
-  for (const glyph of [view.floorGlyph, view.rubbleGlyph, view.pillarGlyph, view.water.dropGlyph, ...Object.values(view.features).map((f) => f.glyph)]) {
+  for (const glyph of [view.floorGlyph, view.rubbleGlyph, view.water.dropGlyph, ...Object.values(view.features).flatMap((f) => [f.glyph, f.altGlyph])]) {
     check(CP437.has(glyph), `the Underrealm view uses ${glyph}, which is not a CP437 character`);
   }
   const figures = ['underrealm_delver', 'underrealm_hostile', 'underrealm_lift_up', 'underrealm_lift_down', 'underrealm_lift_locked', 'underrealm_lift_active'];
@@ -810,6 +810,9 @@ if (Object.keys(ruinGlyphs).length) {
       check(same(still, draw(null)), `depth ${depth}: two still floors differ`);
       check(later.some((row, y) => row.some((cell, x) => cell !== first[y][x])), `depth ${depth}: nothing moves on the floor`);
       const deep = view.deepBackground.join(';');
+      const stratum = stratumAt(view, depth);
+      const darkFloor = luminance(floorBackground(view, stratum, 0, null));
+      const backgroundOf = (cell) => { const m = /48;2;(\d+);(\d+);(\d+)/.exec(String(cell)); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null; };
       let edge = 0;
       for (let y = 0; y < shape.height; y += 1) {
         for (let x = 0; x < shape.width; x += 1) {
@@ -817,10 +820,10 @@ if (Object.keys(ruinGlyphs).length) {
           check(strip(later[y][x]) === strip(first[y][x]), `depth ${depth}: the animation changed the glyph at ${x},${y}`);
           if (type !== 'wall') continue;
           const glyph = strip(still[y][x]);
-          check(glyph === ' ' || glyph === view.pillarGlyph, `depth ${depth}: rock drawn with a glyph (${glyph}) at ${x},${y}`);
-          const d = shape.distance[y * shape.width + x];
-          if (d > 1) check(still[y][x].includes(`48;2;${deep}m`), `depth ${depth}: solid rock at ${x},${y} is not dark`);
-          else if (glyph === ' ') { edge += 1; check(!still[y][x].includes(`48;2;${deep}m`), `depth ${depth}: the cave's edge at ${x},${y} has no rock tone`); }
+          check(glyph === ' ', `depth ${depth}: rock drawn with a glyph (${glyph}) at ${x},${y}`);
+          const bg = backgroundOf(still[y][x]);
+          check(bg !== null && luminance(bg) > darkFloor, `depth ${depth}: the rock at ${x},${y} is not lighter than the unlit cave floor`);
+          if (shape.distance[y * shape.width + x] === 1) { edge += 1; check(!still[y][x].includes(`48;2;${deep}m`), `depth ${depth}: the cave's edge at ${x},${y} has no rock tone`); }
         }
       }
       check(edge > 0, `depth ${depth}: no rock edge drawn`);

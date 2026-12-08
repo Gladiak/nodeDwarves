@@ -181,8 +181,10 @@ function preferenceContracts(directory) {
   colony.display.themes[themeId].colors.map.menu_background = '\x1b[48;2;1;2;3m';
   colony.display.width = 77;
   colony.symbols.merchant = '$';
+  colony.display.underrealm_view = { enabled: true, edge_tone: 0.42 };
   refreshPresentation(colony, config);
   assert.deepEqual(colony.display.themes, config.display.themes, 'A loaded colony kept an old palette');
+  assert.deepEqual(colony.display.underrealm_view, config.display.underrealm_view, 'A loaded colony kept an old Underrealm look');
   assert.deepEqual(colony.symbols, config.symbols, 'A loaded colony kept an old map glyph');
   assert.equal(colony.display.width, 77, 'Presentation refresh touched the world size');
   applyPreferences(colony, displayChoices(config, { speed: 'fast' }), getMenuOptions(config), ['display.']);

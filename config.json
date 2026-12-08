@@ -1127,18 +1127,18 @@
     "underrealm_view": {
       "enabled": true,
       "deep_background": [24, 25, 37],
-      "edge_tone": 0.42,
       "ambient": 0.42,
-      "glow": 0.55,
-      "floor_marks": 0.22,
-      "pillar_open_neighbours": 6,
-      "glyphs": { "floor": "\u00b7", "rubble": ",", "pillar": "\u25a0" },
+      "glow": 0.45,
+      "floor_marks": 0.12,
+      "glyphs": { "floor": "\u00b7", "rubble": "," },
+      "rock": { "tone": 0.3, "grain": 0.14, "grain_scale": 6, "fade": 0.025, "fade_cells": 5, "rim": 0.05, "face": 0.08, "lit": 0.2 },
+      "floor": { "dark": 0.25, "light": 0.5, "glow_scale": 0.3, "occlusion": 0.25, "ink": 0.8 },
       "fog": { "enabled": true, "min_cells": 60 },
       "animation": { "magma_pulse": 0.18, "magma_seconds": 2.4, "crystal_twinkle": 0.3, "crystal_seconds": 3.5, "torch_flicker": 0.08 },
       "strata": [
-        { "to_depth": 3, "name": "limestone", "rock": [214, 200, 172], "floor": [150, 140, 120], "floor_background": [58, 57, 70], "drip": 0.02 },
-        { "to_depth": 6, "name": "sandstone", "rock": [226, 170, 150], "floor": [166, 124, 114], "floor_background": [64, 52, 66], "drip": 0.03 },
-        { "to_depth": 8, "name": "granite", "rock": [170, 186, 220], "floor": [120, 132, 162], "floor_background": [50, 57, 80], "drip": 0.12 },
+        { "to_depth": 3, "name": "limestone", "rock": [214, 200, 172], "floor": [150, 140, 120], "floor_background": [58, 57, 70], "drip": 0.008 },
+        { "to_depth": 6, "name": "sandstone", "rock": [226, 170, 150], "floor": [166, 124, 114], "floor_background": [64, 52, 66], "drip": 0.012 },
+        { "to_depth": 8, "name": "granite", "rock": [170, 186, 220], "floor": [120, 132, 162], "floor_background": [50, 57, 80], "drip": 0.05 },
         { "to_depth": 99, "name": "basalt", "rock": [172, 148, 192], "floor": [132, 106, 136], "floor_background": [56, 44, 66], "drip": 0 }
       ],
       "lights": {
@@ -1149,16 +1149,16 @@
         "shrine": { "radius": 4.5, "strength": 0.85, "color": [240, 200, 110] }
       },
       "features": {
-        "crystal": { "glyph": "\u2666", "color": [150, 232, 240], "background": [60, 110, 130] },
-        "magma": { "glyph": "\u2248", "color": [255, 170, 90], "background": [120, 40, 24] },
-        "chasm": { "glyph": "\u2219", "color": [96, 76, 130], "background": [16, 13, 24] },
+        "crystal": { "glyph": "\u2666", "color": [150, 232, 240], "background": [60, 110, 130], "alt_glyph": "*", "alt_share": 0.45, "alt_color": 0.8, "tint": 0.22 },
+        "magma": { "glyph": "\u2248", "color": [255, 170, 90], "background": [120, 40, 24], "alt_glyph": "~", "alt_share": 0.5, "background_alt": [150, 52, 20], "tint": 0.5 },
+        "chasm": { "glyph": "\u2219", "color": [74, 58, 100], "background": [9, 7, 14], "mark_share": 0.22 },
         "shrine": { "glyph": "+", "color": [245, 210, 130], "background": [110, 84, 40] },
         "stream": { "glyph": "~", "color": [120, 186, 230], "background": [34, 74, 116] },
         "pool": { "glyph": "~", "color": [104, 160, 214], "background": [20, 44, 84] },
         "spring": { "glyph": "~", "color": [178, 236, 220], "background": [40, 104, 108] },
         "sinkhole": { "glyph": "\u25cb", "color": [226, 244, 255], "background": [52, 104, 150] }
       },
-      "water": { "ripple": 0.12, "ripple_seconds": 2.8, "stream_marks": 0.55, "pool_marks": 0.25, "spring_marks": 0.5, "reflect": 0.45, "drop_glyph": "\u00b0", "drip_color": [150, 200, 236], "steam_color": [206, 206, 216], "damp_radius": 4, "damp_share": 0.12, "steam_share": 0.35, "spray_share": 0.45 }
+      "water": { "ripple": 0.12, "ripple_seconds": 2.8, "stream_marks": 0.55, "pool_marks": 0.25, "spring_marks": 0.5, "reflect": 0.45, "drop_glyph": "\u00b0", "drip_color": [150, 200, 236], "steam_color": [206, 206, 216], "damp_radius": 4, "damp_share": 0.12, "steam_share": 0.14, "spray_share": 0.45 }
     },
     "day_night": {
       "enabled": true,

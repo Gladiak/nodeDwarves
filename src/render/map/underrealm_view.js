@@ -1,9 +1,10 @@
 'use strict';
 
-// The look of an Underrealm floor (`display.underrealm_view`): the rock drawn as a silhouette of colour (a band of
-// the rock's tone along the cave's edge, solid rock dark beyond it, no wall glyph), the colours of the floor's rock
-// layer (limestone, sandstone, granite, basalt by depth), a dark cave lit by the delvers' torches, the lift's
-// lantern, the crystals, the magma and the shrines, and the fog of exploration (the open cells revealed in order of
+// The look of an Underrealm floor (`display.underrealm_view`): the rock drawn as a mass of stone without a glyph (its
+// layer's tone with a grain of noise, darker deeper into the rock, its edge and the faces above the cave lighter, E204),
+// the cave carved into it as a dark hollow, darker in its narrow parts, the colours of the floor's rock layer
+// (limestone, sandstone, granite, basalt by depth), the cave lit by the delvers' torches, the lift's lantern, the
+// crystals, the magma and the shrines, and the fog of exploration (the open cells revealed in order of
 // walking distance from the lift as the floor's exploration progresses). Presentation only: it reads the state and
 // the presentation clock, never `Math.random`, and changes neither the state nor the simulation; caches are keyed by
 // the terrain object and the settings. The cells a gameplay glyph covers keep their glyph and colour and only take
@@ -26,9 +27,9 @@ const DEFAULT_LIGHTS = {
   shrine: { radius: 4.5, strength: 0.85, color: [240, 200, 110] },
 };
 const DEFAULT_FEATURES = {
-  crystal: { glyph: '♦', color: [150, 232, 240], background: [60, 110, 130] },
-  magma: { glyph: '≈', color: [255, 170, 90], background: [120, 40, 24] },
-  chasm: { glyph: '∙', color: [96, 76, 130], background: [16, 13, 24] },
+  crystal: { glyph: '♦', color: [150, 232, 240], background: [60, 110, 130], alt_glyph: '*', alt_share: 0.45, alt_color: 0.8, tint: 0.22 },
+  magma: { glyph: '≈', color: [255, 170, 90], background: [120, 40, 24], alt_glyph: '~', alt_share: 0.5, background_alt: [150, 52, 20], tint: 0.5 },
+  chasm: { glyph: '∙', color: [74, 58, 100], background: [9, 7, 14], mark_share: 0.22 },
   shrine: { glyph: '+', color: [245, 210, 130], background: [110, 84, 40] },
   stream: { glyph: '~', color: [120, 186, 230], background: [34, 74, 116] },
   pool: { glyph: '~', color: [104, 160, 214], background: [20, 44, 84] },
@@ -91,22 +92,52 @@ function resolveUnderrealmView(config) {
       glyph: glyphOf(entry.glyph, fallback.glyph),
       color: rgb(entry.color, fallback.color),
       background: rgb(entry.background, fallback.background),
+      // Crystals and magma alternate two glyphs so a vein or a pool never reads as a row of text; rifts show their
+      // mark on a share of their cells only.
+      altGlyph: glyphOf(entry.alt_glyph, fallback.alt_glyph || fallback.glyph),
+      altShare: clamp01(num(entry.alt_share, fallback.alt_share || 0)),
+      altColor: clamp01(num(entry.alt_color, fallback.alt_color === undefined ? 1 : fallback.alt_color)),
+      backgroundAlt: rgb(entry.background_alt, fallback.background_alt || fallback.background),
+      tint: clamp01(num(entry.tint, fallback.tint === undefined ? 0.5 : fallback.tint)),
+      markShare: clamp01(num(entry.mark_share, fallback.mark_share === undefined ? 1 : fallback.mark_share)),
     };
   }
   const fog = raw.fog && typeof raw.fog === 'object' ? raw.fog : {};
   const animation = raw.animation && typeof raw.animation === 'object' ? raw.animation : {};
   const glyphs = raw.glyphs && typeof raw.glyphs === 'object' ? raw.glyphs : {};
   const water = raw.water && typeof raw.water === 'object' ? raw.water : {};
+  const rock = raw.rock && typeof raw.rock === 'object' ? raw.rock : {};
+  const floor = raw.floor && typeof raw.floor === 'object' ? raw.floor : {};
   return {
     deepBackground: rgb(raw.deep_background, [24, 25, 37]),
-    edgeTone: clamp01(num(raw.edge_tone, 0.42)),
     ambient: clamp01(num(raw.ambient, 0.42)),
-    glow: clamp01(num(raw.glow, 0.55)),
-    floorMarks: clamp01(num(raw.floor_marks, 0.22)),
+    glow: clamp01(num(raw.glow, 0.45)),
+    floorMarks: clamp01(num(raw.floor_marks, 0.12)),
     floorGlyph: glyphOf(glyphs.floor, '·'),
     rubbleGlyph: glyphOf(glyphs.rubble, ','),
-    pillarGlyph: glyphOf(glyphs.pillar, '■'),
-    pillarOpenNeighbours: Math.min(8, Math.max(1, Math.floor(num(raw.pillar_open_neighbours, 6)))),
+    // The rock: the share of the layer's rock tone over the deep background, a grain of noise, darker by `fade` per
+    // cell into the rock (up to `fade_cells`), lighter at the cave's edge (`rim`) and on faces above the cave
+    // (`face`), and a share (`lit`) following the light.
+    rock: {
+      tone: clamp01(num(rock.tone, 0.3)),
+      grain: clamp01(num(rock.grain, 0.14)),
+      grainScale: Math.max(1, num(rock.grain_scale, 6)),
+      fade: clamp01(num(rock.fade, 0.025)),
+      fadeCells: Math.min(MAX_ROCK_DISTANCE, Math.max(1, Math.floor(num(rock.fade_cells, 5)))),
+      rim: clamp01(num(rock.rim, 0.05)),
+      face: clamp01(num(rock.face, 0.08)),
+      lit: clamp01(num(rock.lit, 0.2)),
+    },
+    // The cave floor: the share of the layer's floor tone over the deep background in the dark and the share the
+    // light adds, the light's colour (`glow` above, at `glow_scale` of its strength) and how much darker the narrow
+    // parts of the cave are (`occlusion`), with the floor's marks at `ink` of the rock layer's floor colour.
+    floor: {
+      dark: clamp01(num(floor.dark, 0.25)),
+      light: clamp01(num(floor.light, 0.5)),
+      glowScale: clamp01(num(floor.glow_scale, 0.3)),
+      occlusion: clamp01(num(floor.occlusion, 0.25)),
+      ink: Math.max(0, num(floor.ink, 0.8)),
+    },
     fog: fog.enabled !== false,
     fogMinCells: Math.max(1, Math.floor(num(fog.min_cells, 60))),
     magmaPulse: clamp01(num(animation.magma_pulse, 0.18)),
@@ -151,9 +182,26 @@ function cellHash(x, y, salt) {
 }
 
 const isOpenType = (type) => typeof type === 'string' && type !== 'wall';
+const MAX_ROCK_DISTANCE = 8;
+
+// Value noise in [0, 1) on a lattice of `sx` by `sy` cells, smoothly interpolated.
+function valueNoise(x, y, salt, sx, sy) {
+  const fx = x / sx;
+  const fy = y / sy;
+  const x0 = Math.floor(fx);
+  const y0 = Math.floor(fy);
+  const ease = (t) => t * t * (3 - 2 * t);
+  const tx = ease(fx - x0);
+  const ty = ease(fy - y0);
+  const top = cellHash(x0, y0, salt) + (cellHash(x0 + 1, y0, salt) - cellHash(x0, y0, salt)) * tx;
+  const bottom = cellHash(x0, y0 + 1, salt) + (cellHash(x0 + 1, y0 + 1, salt) - cellHash(x0, y0 + 1, salt)) * tx;
+  return top + (bottom - top) * ty;
+}
 
 // Per-terrain shape facts, cached by the terrain object: every wall's distance from the open cave (8 neighbours,
-// capped at 3), the open neighbours of every cell, and the open cells in order of walking distance from the start.
+// capped at MAX_ROCK_DISTANCE), the open neighbours of every cell, the openness of every open cell (its share of open
+// cells in a 7x3 window, cells being twice as tall as wide) and the open cells in order of walking distance from the
+// start.
 const shapeCache = new WeakMap();
 function terrainShape(terrain) {
   const cached = shapeCache.get(terrain);
@@ -177,21 +225,35 @@ function terrainShape(terrain) {
       if (open > 0) distance[y * width + x] = 1;
     }
   }
-  for (let ring = 2; ring <= 3; ring += 1) {
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const i = y * width + x;
-        if (distance[i] !== 255) continue;
-        let near = false;
-        for (let dy = -1; dy <= 1 && !near; dy += 1) {
-          for (let dx = -1; dx <= 1; dx += 1) {
-            const nx = x + dx;
-            const ny = y + dy;
-            if (nx >= 0 && ny >= 0 && nx < width && ny < height && distance[ny * width + nx] === ring - 1) { near = true; break; }
-          }
+  let frontier = [];
+  for (let i = 0; i < width * height; i += 1) if (distance[i] === 1) frontier.push(i);
+  for (let ring = 2; ring <= MAX_ROCK_DISTANCE && frontier.length > 0; ring += 1) {
+    const next = [];
+    for (const i of frontier) {
+      const x = i % width;
+      const y = (i - x) / width;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          const j = ny * width + nx;
+          if (distance[j] !== 255) continue;
+          distance[j] = ring;
+          next.push(j);
         }
-        if (near) distance[i] = ring;
       }
+    }
+    frontier = next;
+  }
+  for (let i = 0; i < width * height; i += 1) if (distance[i] === 255) distance[i] = MAX_ROCK_DISTANCE;
+  const openness = new Float32Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (distance[y * width + x] !== 0) continue;
+      let open = 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -3; dx <= 3; dx += 1) if (isOpenType(typeAt(x + dx, y + dy))) open += 1;
+      openness[y * width + x] = open / 21;
     }
   }
   // Walking order from the start over the open cells (4 neighbours); unreached cells come last.
@@ -224,7 +286,7 @@ function terrainShape(terrain) {
   }
   const rank = new Int32Array(width * height).fill(-1);
   order.forEach((i, index) => { rank[i] = index; });
-  const shape = { width, height, distance, openAround, rank, reachable: order.length, start: { x: sx, y: sy } };
+  const shape = { width, height, distance, openAround, openness, rank, reachable: order.length, start: { x: sx, y: sy } };
   shapeCache.set(terrain, shape);
   return shape;
 }
@@ -373,12 +435,24 @@ function frameLights(terrain, view, shape, delvers, seconds) {
 }
 
 // The floor's background at a light level (0 dark, 1 full light) under the strongest light's colour: the rock
-// layer's floor tone over the deep background, warmed or cooled by the light.
+// layer's floor tone over the deep background, a dark hollow in the rock, warmed or cooled by the light.
 function floorBackground(view, stratum, level, glowColor) {
-  const deep = view.deepBackground;
-  if (!glowColor || level <= 0) return mix(deep, stratum.floorBackground, 0.55);
-  return mix(mix(deep, stratum.floorBackground, 0.55 + 0.45 * level),
-    mix(stratum.floorBackground, scale(glowColor, 0.35), view.glow), level * 0.6);
+  const floor = view.floor;
+  const base = mix(view.deepBackground, stratum.floorBackground, floor.dark + floor.light * Math.max(0, level));
+  if (!glowColor || level <= 0) return base;
+  return mix(base, scale(glowColor, floor.glowScale), level * view.glow);
+}
+
+// A rock cell's background: the layer's rock tone with its grain, darker deeper into the rock, lighter at the cave's
+// edge and on a face above the cave, partly following the light.
+function rockBackground(view, stratum, shape, x, y, salt, faceBelow, bright) {
+  const rock = view.rock;
+  const d = shape.distance[y * shape.width + x];
+  const grain = valueNoise(x, y, salt, rock.grainScale, rock.grainScale / 2) * 0.6
+    + valueNoise(x, y, salt + 2, rock.grainScale / 3, rock.grainScale / 6) * 0.4;
+  const tone = rock.tone + rock.grain * grain - rock.fade * Math.min(d, rock.fadeCells)
+    + (d === 1 ? rock.rim : 0) + (d === 1 && faceBelow ? rock.face : 0);
+  return scale(mix(view.deepBackground, stratum.rock, clamp01(tone)), 1 - rock.lit + rock.lit * bright);
 }
 
 // The background of a water cell: the water's own colour over the floor, lit by the strongest light near it.
@@ -454,21 +528,16 @@ function applyUnderrealmView(grid, terrainLayer, context) {
       const covered = baseRow ? row[gx] !== baseRow[gx] : false;
       const level = lights.level[i];
       const bright = view.ambient + (1 - view.ambient) * level;
-      const floorBg = floorBackground(view, stratum, level, lights.color[i]);
       if (!cellSeen(shape, count, x, y)) {
         row[gx] = covered ? underlay(row[gx], deep) : paint(' ', null, deep);
         continue;
       }
       if (!isOpenType(type)) {
-        const d = shape.distance[i];
-        if (d === 1 && shape.openAround[i] >= view.pillarOpenNeighbours) {
-          row[gx] = covered ? underlay(row[gx], floorBg) : paint(view.pillarGlyph, scale(stratum.rock, 0.9 * bright), floorBg);
-          continue;
-        }
-        const bg = d === 1 ? mix(deep, scale(stratum.rock, bright), view.edgeTone) : deep;
+        const bg = rockBackground(view, stratum, shape, x, y, depth * 7 + 3, isOpenType(types[y + 1] ? types[y + 1][x] : undefined), bright);
         row[gx] = covered ? underlay(row[gx], bg) : paint(' ', null, bg);
         continue;
       }
+      const floorBg = scale(floorBackground(view, stratum, level, lights.color[i]), 1 - view.floor.occlusion * (1 - shape.openness[i]));
       if (WATER.has(type)) {
         row[gx] = covered ? underlay(row[gx], waterBackground(view, type, floorBg, level, lights.color[i]))
           : paintWater(view, type, x, y, floorBg, level, bright, lights.color[i], seconds);
@@ -488,20 +557,24 @@ function applyUnderrealmView(grid, terrainLayer, context) {
       if (type === 'cave') {
         const h = cellHash(x, y, depth);
         const glyph = h < view.floorMarks ? view.floorGlyph : h < view.floorMarks * 1.25 ? view.rubbleGlyph : ' ';
-        row[gx] = paint(glyph, scale(stratum.floor, bright), floorBg);
+        row[gx] = paint(glyph, scale(stratum.floor, bright * view.floor.ink), floorBg);
       } else if (type === 'crystal') {
         const f = view.features.crystal;
         const twinkle = seconds === null || view.crystalTwinkle <= 0 ? 0
           : view.crystalTwinkle * Math.max(0, Math.sin((seconds / view.crystalSeconds + cellHash(x, y, 11)) * Math.PI * 2)) ** 6;
-        row[gx] = paint(f.glyph, mix(f.color, [255, 255, 255], twinkle), mix(floorBg, f.background, 0.5));
+        const alt = cellHash(x, y, 91) < f.altShare;
+        row[gx] = paint(alt ? f.altGlyph : f.glyph, mix(alt ? scale(f.color, f.altColor) : f.color, [255, 255, 255], twinkle),
+          mix(floorBg, f.background, f.tint));
       } else if (type === 'magma') {
         const f = view.features.magma;
         const pulse = seconds === null || view.magmaPulse <= 0 ? 0
           : view.magmaPulse * Math.sin((seconds / view.magmaSeconds + cellHash(x, y, 13)) * Math.PI * 2);
-        row[gx] = paint(f.glyph, scale(f.color, 1 + pulse * 0.4), scale(f.background, 1 + pulse));
+        const glyph = cellHash(x, y, 93) < f.altShare ? f.altGlyph : f.glyph;
+        row[gx] = paint(glyph, scale(f.color, 1 + pulse * 0.4),
+          scale(mix(f.background, f.backgroundAlt, cellHash(x, y, 95) * f.tint), 1 + pulse));
       } else if (type === 'chasm') {
         const f = view.features.chasm;
-        row[gx] = paint(f.glyph, f.color, f.background);
+        row[gx] = paint(cellHash(x, y, 97) < f.markShare ? f.glyph : ' ', f.color, f.background);
       } else if (type === 'shrine') {
         const f = view.features.shrine;
         row[gx] = paint(f.glyph, f.color, mix(floorBg, f.background, 0.5));
@@ -517,7 +590,6 @@ function applyUnderrealmView(grid, terrainLayer, context) {
 function underrealmViewGlyph(view, type) {
   if (!view) return null;
   if (type === 'cave') return view.floorGlyph;
-  if (type === 'pillar') return view.pillarGlyph;
   if (type === 'wall') return '█';
   if (type === 'drip') return view.water.dropGlyph;
   return view.features[type] ? view.features[type].glyph : null;
@@ -533,4 +605,5 @@ module.exports = {
   terrainShape,
   stratumAt,
   floorBackground,
+  rockBackground,
 };

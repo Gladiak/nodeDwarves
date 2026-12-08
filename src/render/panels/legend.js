@@ -251,11 +251,10 @@ function buildLegendSections(config, options = {}) {
         terrainParts.push(formatEntry(symbol, label, colorKey));
       };
       // With the Underrealm view (display.underrealm_view) the floor is drawn in its own glyphs: the rock as a
-      // band of colour, lone columns of rock, the view's crystals, magma and rifts.
+      // mass of stone, the view's crystals, magma and rifts.
       const view = resolveUnderrealmView(config);
       const deepGlyph = (type) => underrealmViewGlyph(view, type) || underrealmSymbols[type];
       pushTerrain(deepGlyph("wall"), "rock wall", "terrain_wall");
-      if (view) pushTerrain(deepGlyph("pillar"), "rock column", "terrain_wall");
       pushTerrain(deepGlyph("cave"), "echo cavern", "terrain_cave");
       pushTerrain(
         (underrealmTerrainConfig.corridor_symbols || {}).horizontal || underrealmSymbols.corridor,
