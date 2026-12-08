@@ -26,8 +26,8 @@ This file defines how to implement new features in a consistent, stable way.
   surface, evidence rows and decision log) and
   `TRAINING.md` (the training guide: routine, commands, console output and how to read it, hardware,
   theory and best practices; keep it aligned with `ai:train`'s output and the `ai.training` settings).
-  Other Markdown files may be added when they serve a lasting purpose (today `PROPOSALS.md`, design proposals, and
-  `FISHING.md`, the fishing, salt and coastal water analysis);
+  Other Markdown files may be added when they serve a lasting purpose (today `PROPOSALS.md`, design proposals,
+  `FISHING.md`, the fishing, salt and coastal water analysis, and `TRADE.md`, the trade and money analysis);
   each is listed in the project structure below. Measurements and evidence still go to `DEVELOPMENT.md`, and
   scripts write JSON reports.
 - Every simulation, reward, action/observation or training-recipe change is measured with the
@@ -63,6 +63,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `TRAINING.md`: training guide: routine, npm commands, annotated console output, hardware auto-sensing, theory and best practices.
 - `PROPOSALS.md`: design proposals to make the game more stimulating (threats that answer the colony's play, economic pressure, choices that matter), each with how it would be measured; ideas, not decisions: an adopted proposal becomes an open step in `DEVELOPMENT.md`.
 - `FISHING.md`: design analysis for fishing (rivers, lakes and the sea: stocks, huts, weirs, jetties, boats, the lighthouse), curing and salt works, and fresh water on the coast (the sea as salt water, coastal wells, cisterns, stills), with the game's evidence, real-world sources, glyphs, the game loop, a config sketch, code and measurement plans, staged order, the user's decisions and what was built (section 13).
+- `TRADE.md`: design analysis for trade and money in the Classic colony (a treasury in coins, prices from scarcity, abstract towns beyond the map's edge, the colony's caravans and ships, automatic routes run by the council, work for export, what wealth buys, the merchant house's ranks, wealth drawing raiders, households and wages as an optional last stage), with the game's evidence (a survey of today's trade and surpluses), real-world sources, its impacts on the current game, the look, a config sketch, code and measurement plans, staged order and the user's open decisions; ideas, not decisions.
 - `locales/`: one folder per language (`en`, `it`), one JSON file per namespace (`menu`, `content`, `calendar`, `hud`, `legend`, `panels`, `notices`, `guild`, `report` (Colony Report), `telemetry` (Warrior League and Technical rows), `events` (event texts translated at draw time), `lore` (the dwarf sheet's lore pools), `lens` (the lens panel)); `en` holds every key the code uses, other languages every English key plus the config-driven ones.
 - `ai_server.js`: JS inference bridge for training.
 

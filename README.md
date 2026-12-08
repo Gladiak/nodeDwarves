@@ -391,6 +391,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - [PROPOSALS.md](PROPOSALS.md): ideas to make the game more stimulating 💡, each with how it would be measured.
 - [FISHING.md](FISHING.md): how fishing, salt pans and fresh water on the coast could enter the game 🎣, built on
   real-world numbers.
+- [TRADE.md](TRADE.md): how money, caravans and trade with towns beyond the map could make a colony rich 💰, and
+  what that would change in today's game.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
 
