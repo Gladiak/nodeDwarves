@@ -23,6 +23,11 @@ const MIGRATIONS = [
   // and gains the new keys from the defaults on load (the well switches `waterWorks.gatherCost` and `payAtStart`,
   // off in Classic, the ruins option and the `kingdoms` section). World map saves carry their own schema.
   { to: '3.4.0', migrate: () => {} },
+  // 3.5.0: no saved field of the session graph changed (the shape digest is the 3.4.0 one). A 3.4.0 colony keeps its
+  // saved values and gains the new keys from the defaults on load (village shapes, field districts and levels, the
+  // wild herds' ranges, the raids' `shelterBelow`, the Underrealm's geology and water); Underrealm floors already
+  // carved stay as saved, and floors drawn by the new view keep their cave terrain.
+  { to: '3.5.0', migrate: () => {} },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -30,7 +35,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.4.0', digest: '9ddc216d33d26691' };
+const SESSION_SHAPE = { version: '3.5.0', digest: '9ddc216d33d26691' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

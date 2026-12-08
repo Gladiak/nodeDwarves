@@ -4,8 +4,8 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v3.4.0 - The Seven Kingdoms**: seven holds founded on one World map, trading food, water, wood and stone by caravan, signing pacts, sending aid and quarrelling over roads, each hold run by the trained AI steward, plus the ruins of a lost civilization on every map. 👑🏰🐫
-Before it, **v3.3.0 - A Hold in Two Tongues** brought the whole game in English or Italian and a lens to look at any tile of the map, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
+Current release: **v3.5.0 - The Deep and the Wild**: villages that grow in their own shape with fields in tidy blocks, wild herds living on summer and winter ranges, safer raids, an Underrealm carved by its rock with underground rivers, deep pools and hot springs, mountains with conifers, alpine meadows and snow, clouds drifting over the map, and a stronger trained AI steward. 🌲🦌🕳️💧
+Before it, **v3.4.0 - The Seven Kingdoms** founded seven holds on one World map, trading by caravan, signing pacts and quarrelling over roads, **v3.3.0 - A Hold in Two Tongues** brought the whole game in English or Italian and a lens to look at any tile of the map, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
 Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸

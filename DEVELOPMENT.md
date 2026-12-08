@@ -20,7 +20,7 @@ rows here continue from E158.
 
 Contents:
 1. Goal and game specification
-2. Where the game stands (v3.4.0)
+2. Where the game stands (v3.5.0)
 3. Measurement protocol
 4. What is known (summary of the archive)
 5. Open steps
@@ -58,14 +58,15 @@ Avoidable deaths: every death except old age (starvation, thirst, cold, disease,
 ruins expeditions, hunting accidents, guild missions; `AVOIDABLE_CAUSES` in `src/ai/outcome_reward.js`). Every
 life counts: an avoidable death must cost more than a new life can earn (E73).
 
-## 2. Where the game stands (v3.4.0)
+## 2. Where the game stands (v3.5.0)
 
 Classic play is the 3.3.0 game with the village layout on (E186, 2026-12-07: forest clearing for fields, field
 districts, field levels and village shapes) and the wild herds on their seasonal ranges (E196, 2026-12-07: logistic
 herds, ambushes at the ranges, a yearly quota per route, the hunt death chance at 0.01) and safer raids (E199,
-2026-12-07: a deep raid spends 4 ward charges, delvers below ground are out of the surface raids). The other 3.4.0 changes
-(the Seven Kingdoms, the wells switches, ruins, weather and day and night on the map) leave a Classic colony's
-simulation untouched; the World map's holds keep the layout, the herds' ranges and the E199 raid settings off
+2026-12-07: a deep raid spends 4 ward charges, delvers below ground are out of the surface raids), released as game 3.5.0 on 2026-12-08 with the geological
+Underrealm floors and their water (E201-E202) and the champion of E203. The 3.4.0 and 3.5.0 presentation changes
+(the Seven Kingdoms, the wells switches, ruins, weather and day and night on the map, altitude belts, the
+Underrealm view, the floors' shapes) leave a Classic colony's simulation untouched; the World map's holds keep the layout, the herds' ranges and the E199 raid settings off
 (`kingdoms.colonyOverrides`).
 The preset tiers were rechecked on the layout game (E188) and the champion and the council rescored on it (E189),
 then again with the herds (E196).
@@ -474,3 +475,4 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-08 | E201 | The Underrealm floors carved by their rock: karst passages in the limestone, a joint maze in the sandstone, fissures in the granite, lava tubes in the basalt, with magma pools, rifts, crystal clusters and shrines where they belong and dwarven tunnels from the lift; the same number of each feature as before, so the game plays exactly as it did. |
 | 2026-12-08 | E202 | Water in the Underrealm: an underground river through the limestone (on the first floor under the surface river, falling in through a sinkhole), deep pools in the sandstone and granite, hot springs beside the basalt's magma, dripping water, damp floor and steam; drawn rippling and catching the torches' light, and the game plays exactly as before. |
 | 2026-12-08 | E203 | Eight hours of training: two candidates in a row beat the champion and were promoted; the new champion `train/c02_focus` keeps about 340 more dwarves than the council in a long game, with fewer avoidable deaths per dwarf-year. |
+| 2026-12-08 | - | Release v3.5.0 - The Deep and the Wild (game version 3.5.0): the village layout (E186), the wild herds on their ranges (E195-E196), safer raids (E199), the Underrealm drawn anew, carved by its rock and watered (E200-E202), the map's altitude belts, clouds and seasonal fallow (E184, E187, E192-E194, E199) and the champion `train/c02_focus` (E203); the saved session graph is unchanged (same shape digest) and 3.4.0 colonies load unchanged, gaining the new keys from the defaults. |
