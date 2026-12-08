@@ -10,6 +10,7 @@
 const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs, createResourceNode } = require('./resources');
+const { isBrackishCell } = require('../../state/sea');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -70,7 +71,7 @@ function pickWellSite(state, config, runtime, settings, radius) {
         const distance = Math.abs(x - c.x) + Math.abs(y - c.y);
         if (distance > radius || distance < 2) continue;
         const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
-        if (!type || type === 'fertile' || type === 'river' || type === 'lake' || type === 'marsh' || type === 'scarp') continue;
+        if (!type || type === 'fertile' || type === 'river' || type === 'lake' || type === 'marsh' || type === 'scarp' || type === 'sea') continue;
         if (!isBuildableCell(state, runtime, x, y)) continue;
         // A well only where the natural sources (rivers) are too far to fetch from (E70).
         if (settings.minSourceDistance > 0 && naturalSourceWithin(state, config, x, y, settings.minSourceDistance)) continue;
@@ -92,7 +93,7 @@ function naturalSourceWithin(state, config, x0, y0, radius) {
     const row = state.terrain.types[y];
     if (!row) continue;
     for (let x = x0 - radius; x <= x0 + radius; x += 1) {
-      if (Math.abs(x - x0) + Math.abs(y - y0) <= radius && sources.has(row[x])) return true;
+      if (Math.abs(x - x0) + Math.abs(y - y0) <= radius && sources.has(row[x]) && !isBrackishCell(state.terrain, x, y)) return true;
     }
   }
   return false;

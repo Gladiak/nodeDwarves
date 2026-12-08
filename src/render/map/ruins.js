@@ -14,7 +14,7 @@ const ROCK = new Set(['mountain', 'stone', 'scarp']);
 const FLAT = new Set(['plain', 'fertile', 'food', 'pasture', 'steppe']);
 // Ground a ruin may stand on: open land, hills and forest edges; never rock, water or marsh.
 const BUILDABLE = new Set([...FLAT, 'hill', 'forest']);
-const OPEN_WATER = new Set(['river', 'lake']);
+const OPEN_WATER = new Set(['river', 'lake', 'sea']);
 
 const DEFAULT_SYMBOLS = {
   tower: 'o', keep: '#', rubble: '%', wall_top: '╤', wall_bottom: '╧', wall_side: '║',
@@ -444,7 +444,7 @@ function planRuins(terrain, layers, settings, entrance) {
   const majors = features.filter((f) => ['castle', 'castrum', 'town', 'pass_wall'].includes(f.kind) && f.centre);
   const roadCost = (x, y) => {
     const t = v.type(x, y);
-    if (t === 'lake') return 80;
+    if (t === 'lake' || t === 'sea') return 80;
     if (t === 'river') return 7;
     if (ROCK.has(t)) return 14;
     if (t === 'marsh') return 6;

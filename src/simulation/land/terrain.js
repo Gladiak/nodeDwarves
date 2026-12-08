@@ -1,6 +1,7 @@
 'use strict';
 
 const { clamp } = require('../../utils');
+const { SEA, isBrackishCell, seaSettings } = require('../../state/sea');
 
 // Check whether a tile is walkable based on terrain data.
 function isWalkableTile(state, x, y) {
@@ -71,6 +72,8 @@ function getTerrainMoveDelay(state, config, x, y) {
     return 0;
   }
   const terrainConfig = config && config.display && config.display.terrain;
+  // The shallow sea is waded (FISHING.md 5.1); `sea` cells exist only with the sea as salt water on.
+  if (type === SEA) return seaSettings(terrainConfig && terrainConfig.relief).wadeDelay;
   const movementDelay = terrainConfig && terrainConfig.movementDelay;
   if (!movementDelay || typeof movementDelay !== 'object') {
     return 0;
@@ -97,7 +100,8 @@ function ensureTerrainIndex(state) {
       if (spawnRow && spawnRow[x] !== true) {
         continue;
       }
-      const type = row[x];
+      // Brackish water (the rivers' tidal reach by the sea) is indexed apart, so no one fetches water there.
+      const type = isBrackishCell(terrain, x, y) ? 'brackish' : row[x];
       if (!type) {
         continue;
       }
@@ -377,6 +381,9 @@ function isTerrainResourceTile(state, config, resourceId, x, y, options) {
     return false;
   }
   if (isForestBelowFloor(state, config, resourceId, type, x, y)) {
+    return false;
+  }
+  if (resourceId === 'water' && isBrackishCell(state.terrain, x, y)) {
     return false;
   }
   return allowed.includes(type);

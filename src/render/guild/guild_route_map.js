@@ -10,6 +10,7 @@ const { describeBoons, missionEffect } = require('../../simulation/guild/guild_e
 const { seg, rowLength, fitRow, cut } = require('./guild_visuals');
 const { clamp } = require('../../utils');
 const { translator } = require('../../i18n');
+const { terrainGlyph } = require('../../state/sea');
 
 const pathCache = new WeakMap();
 const PATH_CACHE_LIMIT = 32;
@@ -77,7 +78,7 @@ function terrainCell(type, config, colorMap) {
   const terrain = (config.display && config.display.terrain) || {};
   const symbols = terrain.symbols || {};
   const mountain = terrain.mountainSymbols || {};
-  let symbol = symbols[type];
+  let symbol = terrainGlyph(symbols, type);
   if (type === 'stone') symbol = mountain.medium || symbols.mountain;
   if (type === 'river') symbol = symbols.water || symbols.lake;
   const key = colorMap[`terrain_${type}`] ? `terrain_${type}` : 'menu_muted';

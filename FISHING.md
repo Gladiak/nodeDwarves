@@ -290,24 +290,34 @@ idle), so the cost of fishing is the colony's slack, not its safety; the Age end
 
 ### 5.1 The sea as salt water (stage 0)
 
-- **Terrain `sea`.** The generator writes `sea` for the sea mask (behind `display.terrain.relief.variety.seaTerrain`;
-  off keeps `lake`, byte for byte). Map layers gain:
-  - `waterDepth` (metres, rounded): lakes from the filled hollow's depth (`filled - elev`, kept from the generator),
-    the sea from its fall below the shore (the sigmoid of `relief.js:408`, 0 m at the shore to about 20 m 15 cells
-    out), rivers 1 m (the great river 2-3 m in its middle);
-  - `salinity` (0 fresh, 1 sea): sea 1; river cells within `estuaryReach` (3) cells of the sea 0.5 (brackish, the
-    tidal reach); everything else 0;
-  - `shoreDistance`: steps from the nearest sea cell, for the lens, coastal wells and sea motion.
-- **Drinking.** `resources.terrainAllowed.water` and every water-capacity count (`potentialWaterPerTick`, the temple's
-  water, `villages.requiredResources`) read only cells with salinity below 0.2.
-- **Wells.** `minSourceDistance` counts only fresh sources, so wells may stand by the shore (where 5.8's lens rule
-  applies).
+Built behind `display.terrain.relief.variety.sea.terrain` (`src/state/sea.js`, off; `DEVELOPMENT.md` open step 13):
+
+- **Terrain `sea`.** After the generator, the coast's sea mask (`relief.seaMask`) and every lake touching it (a
+  lagoon) become `sea`; the generator itself is unchanged, so the switch draws the same world, and a world without
+  sea is left untouched.
+- **Depth.** From the display steps to the shore (1 across, 2 down): 0.5 m a step (`depthPerStep`, a gently
+  shelving coast, 1:200) up to 30 m (`maxDepth`); computed from the type grid when needed (`seaDepths`), not stored.
+  Lake and river depths come with stage 5 (swimming), where they matter.
+- **Salinity.** Sea cells are salt; the rivers and marshes within `estuaryReach` (3) cells of the sea, walking along
+  the water from it, are brackish (the tidal reach and the salt marsh), kept as `terrain.brackish`; everything else
+  is fresh. Found while building: the generator's rivers reach the sea in only 14 of 62 coast worlds (seeds 1-400
+  at 188x58), so most coast colonies meet no estuary; rivers that run to the sea are a separate generator change.
+- **Drinking.** Sea and brackish cells are never a water source: gathering's terrain index files brackish cells
+  apart, and the water capacity (`potentialWaterPerTick`), the wells' distance rule (`naturalSourceWithin`) and the
+  first nodes skip them.
+- **Wells.** Never dug on the sea; `minSourceDistance` counts only fresh sources, so wells may stand by the shore
+  (where 5.8's lens rule will apply).
 - **Canals** start only from fresh water (salt kills crops). Fertile land by the sea stays fertile (the generator's
-  moisture still counts the sea, as the sea's humidity is real).
-- **Roads** do not bridge the sea (`roads.waterTerrain` without `sea`); a causeway to an island is not proposed.
-- **Walking.** Sea cells deeper than `wadeDepth` (1 m) are not walkable; the shallow band is walked slowly
-  (`movementDelay.sea_shallow` 2). Lakes and rivers keep their walkability until stage 5 (swimming).
-- **Look.** Its own colours (`terrain_sea`, `terrain_sea_deep`, `terrain_surf`) and motion (6.3); the glyph stays `≈`.
+  moisture still counts the sea, as the sea's humidity is real), but the fresh-water distance of the map layers
+  (irrigation, herds, outposts) ignores the sea.
+- **Building and roads.** The sea is unbuildable (`display.terrain.unbuildable`), so no building, road or village
+  stands on it; the placement lists name it too.
+- **Walking.** Sea deeper than `wadeDepth` (1 m) is not walked; the shallow band is waded at `wadeDelay` (2) extra
+  ticks a step (a delay applied only with the switch on, so the movement table of other games is unchanged). Lakes
+  and rivers keep their walkability until stage 5 (swimming).
+- **Look.** For now the lake's glyph `≈` and colour (`terrain_sea`); its own colours (`terrain_sea`,
+  `terrain_sea_deep`, `terrain_surf`) and motion (6.3) come from the previews. The lens names the sea with its
+  depth and every water cell's salinity; the legend shows the sea with the switch on.
 
 ### 5.2 Fish stocks
 
@@ -510,7 +520,7 @@ from terrain and gameplay colours).
 ### 6.2 Colours
 
 - The sea gets its own keys in every theme (`forge_default`, `catppuccin_macchiato` and the presets): `terrain_sea`
-  (a little deeper and greener than the lake), `terrain_sea_deep` (blended by `waterDepth`), `terrain_surf` (the
+  (a little deeper and greener than the lake), `terrain_sea_deep` (blended by the depth, `seaDepths`), `terrain_surf` (the
   shore row's foam), winter keys `terrain_sea_winter_*` (the sea does not freeze; the `ice_fantasy` preset keeps
   only a fringe of shore ice in sheltered bays).
 - New gameplay keys go into the clarity test's GAMEPLAY list: at least 6 OKLab ΔE from every terrain colour, moving
@@ -518,7 +528,7 @@ from terrain and gameplay colours).
 
 ### 6.3 Sea motion
 
-- **Swell** towards the shore: the phase from `shoreDistance`, a slow wave (`sea_speed` 0.8, wavelength 9), brighter
+- **Swell** towards the shore: the phase from `shoreDistance`, a slow wave (`sea_speed` 0.8, wavelength 9; the shore distance is `shoreSteps` of `src/state/sea.js`), brighter
   crests; storm and rain raise the amplitude (the atmosphere's `ripple` already does it for lakes).
 - **Breakers**: the surf row flickers white on the presentation clock (deterministic, colour only, still without a
   clock), stronger in storms.
@@ -593,8 +603,8 @@ Every block off until measured; names and values are proposals to be fixed with 
 
 ```json
 {
-  "display": { "terrain": { "relief": { "variety": { "seaTerrain": false, "estuaryReach": 3 } } } },
-  "sea": { "enabled": false, "wadeDepth": 1, "offshoreReach": 30, "lens": { "reach": 10, "recoverPerSeason": 0.15, "brackishAt": 0.5 } },
+  "display": { "terrain": { "relief": { "variety": { "sea": { "terrain": false, "estuaryReach": 3, "depthPerStep": 0.5, "maxDepth": 30, "wadeDepth": 1, "wadeDelay": 2 } } } } },
+  "sea": { "enabled": false, "offshoreReach": 30, "lens": { "reach": 10, "recoverPerSeason": 0.15, "brackishAt": 0.5 } },
   "fishing": {
     "enabled": false, "intensity": 0.15, "share": 0.1, "maxShare": 0.35,
     "stocks": { "lake": { "kPerHa": 300, "r": 0.5, "winterkill": 0.2 }, "river": { "kPerHa": 200, "r": 0.5 }, "sea": { "kPerHa": 1000, "r": 0.4 } },
@@ -621,8 +631,8 @@ Every block off until measured; names and values are proposals to be fixed with 
 
 | Area | Files | What |
 |---|---|---|
-| Terrain | `src/state/relief.js`, `src/state/terrain.js` | write `sea`; keep `filled` and `down` as `waterDepth` and the flow order |
-| Map layers | `src/simulation/map_layers.js` | `waterDepth`, `salinity`, `shoreDistance`, `flowDown` |
+| Terrain | `src/state/relief.js`, `src/state/terrain.js`, `src/state/sea.js` (built, stage 0) | `sea` from the sea mask, depth from the shore steps, brackish cells; later keep `filled` and `down` for lake depths and the flow order |
+| Map layers | `src/simulation/map_layers.js` | `flowDown` and the lakes' depth when stage 1 needs them (the sea's depth and salinity live in `src/state/sea.js`) |
 | Water | `src/simulation/economy/water_works.js`, `src/simulation/people/demography.js`, `src/simulation/land/canals.js`, `src/simulation/economy/roads.js`, `src/simulation/culture/temple.js`, gathering | fresh water only; wells by the shore; the lens; cisterns; the still |
 | Stocks | new `src/simulation/land/fish_stocks.js` | pure: bodies, K, growth, runs, shoals, quota (shared with the map view) |
 | Fishing | new `src/simulation/land/fishery.js` | huts, weirs, ice fishing, tasks, books, planner |

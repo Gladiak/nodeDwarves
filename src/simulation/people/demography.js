@@ -20,6 +20,7 @@
 //   also slow once fetching food and water takes most of the able hands. RNG-free.
 
 const { getLeverSetting } = require('../council/levers');
+const { isBrackishCell } = require('../../state/sea');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -245,7 +246,7 @@ function potentialWaterPerTick(state, config) {
         const index = y * layers.width + x;
         if (seen.has(index) || Math.abs(x - c.x) + Math.abs(y - c.y) > reach) continue;
         seen.add(index);
-        if (sources.has(state.terrain.types[y][x])) tiles += 1;
+        if (sources.has(state.terrain.types[y][x]) && !isBrackishCell(state.terrain, x, y)) tiles += 1;
       }
     }
   }
@@ -309,7 +310,7 @@ function honestWaterPerTick(state, config, honest, base) {
         const index = y * layers.width + x;
         if (seen.has(index) || Math.abs(x - c.x) + Math.abs(y - c.y) > honest.maxRadius) continue;
         seen.add(index);
-        if (base.sources.has(state.terrain.types[y][x])) list.push({ rate: perTrip / base.cooldown, cost: cost(distanceTo(x, y)) });
+        if (base.sources.has(state.terrain.types[y][x]) && !isBrackishCell(state.terrain, x, y)) list.push({ rate: perTrip / base.cooldown, cost: cost(distanceTo(x, y)) });
       }
     }
   }

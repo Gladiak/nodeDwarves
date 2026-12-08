@@ -12,6 +12,7 @@ const { registerTaskProvider } = require('../economy/v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('../economy/structures');
 const { hasInputs, consumeInputs } = require('../economy/resources');
 const { getAgricultureSettings, refreshIrrigation, waterFactor, fields } = require('./agriculture');
+const { isBrackishCell } = require('../../state/sea');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const WATER = new Set(['river', 'lake', 'marsh']);
@@ -49,7 +50,12 @@ function ensureCanalState(state) {
 
 function isWaterOrCanal(state, canalSet, x, y) {
   const type = state.terrain.types[y] && state.terrain.types[y][x];
-  return WATER.has(type) || canalSet.has(`${x},${y}`);
+  return isFreshWater(state, x, y, type) || canalSet.has(`${x},${y}`);
+}
+
+// Fresh water a canal may draw from: brackish water (the rivers' tidal reach by the sea) would salt the fields.
+function isFreshWater(state, x, y, type) {
+  return WATER.has(type) && !isBrackishCell(state.terrain, x, y);
 }
 
 // Value of irrigating around (x, y): fertility x missing water of the farmable tiles within `radius`.
@@ -103,7 +109,7 @@ function planBestCanal(state, runtime, settings, agri) {
       // canal neighbour), never from the middle of one: lines and trees, not bands.
       const touches = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
         .some(([nx, ny]) => nx >= 0 && ny >= 0 && nx < width && ny < height
-          && (WATER.has(state.terrain.types[ny][nx]) || (canalSet.has(`${nx},${ny}`) && canalNeighbours(nx, ny) <= 1)));
+          && (isFreshWater(state, nx, ny, state.terrain.types[ny][nx]) || (canalSet.has(`${nx},${ny}`) && canalNeighbours(nx, ny) <= 1)));
       if (!touches) continue;
       const index = y * width + x;
       depth[index] = 1;

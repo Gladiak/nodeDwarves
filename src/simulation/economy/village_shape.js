@@ -20,7 +20,7 @@ const DEFAULTS = {
   axisRadius: 12,
   jitter: 0.6,
   maxRadius: 30,
-  avoidTerrain: ['river', 'lake', 'marsh', 'scarp'],
+  avoidTerrain: ['river', 'lake', 'marsh', 'scarp', 'sea'],
   seedOffset: 7919,
 };
 

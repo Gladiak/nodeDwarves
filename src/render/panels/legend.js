@@ -6,6 +6,7 @@ const { maybeT, slugKey } = require("../../i18n");
 const { getColorConfig, colorizeLegend, applyColor } = require("../colors");
 const { wrapLine, fitLine } = require("../format");
 const { ruinsLegendEntries } = require("../map/ruins");
+const { seaSettingsOf, terrainGlyph } = require("../../state/sea");
 
 // Legend labels of the weather particles by weather type (display.weather_effects.types).
 const WEATHER_LABELS = { rain: 'rain', storm: 'storm', drought: 'drought', cold: 'snow' };
@@ -308,6 +309,8 @@ function buildLegendSections(config, options = {}) {
 
     pushTerrain(terrainSymbols.river, "river", "terrain_river");
     pushTerrain(terrainSymbols.lake, "lake", "terrain_lake");
+    // The sea as salt water (FISHING.md 5.1), with its own entry once the coast's sea is the terrain `sea`.
+    if (seaSettingsOf(config).terrain) pushTerrain(terrainGlyph(terrainSymbols, "sea"), "sea", "terrain_sea");
     if (roadsConfig.enabled !== false) {
       const roadSymbol = pickSymbol(roadSymbols.horizontal, null);
       pushTerrain(roadSymbol, "road", "terrain_road");

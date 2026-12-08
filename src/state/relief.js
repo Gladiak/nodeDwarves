@@ -45,8 +45,12 @@ const DEFAULTS = {
   zonation: { enabled: false, coolFrom: 0.16, treeline: 0.55, coolGain: 0.2, shadowMargin: 0.03, hillForest: true },
   // Varied worlds (E205, off until measured): the coast's sea as a share of the map's breadth across the shore
   // ([min, max]), the inland lake share of a coast world, and the noise level below which a cliff cell is left out
-  // (so the steepest band breaks into separate faces).
-  variety: { enabled: false, seaShare: [0.1, 0.2], coastLakeShare: 0.02, cliffGap: -0.05 },
+  // (so the steepest band breaks into separate faces). `sea` is the coast's sea as salt water (FISHING.md 5.1, off
+  // until measured; applied by `src/state/sea.js` after the generator, which draws the same world either way).
+  variety: {
+    enabled: false, seaShare: [0.1, 0.2], coastLakeShare: 0.02, cliffGap: -0.05,
+    sea: { terrain: false, estuaryReach: 3, depthPerStep: 0.5, maxDepth: 30, wadeDepth: 1, wadeDelay: 2 },
+  },
 };
 
 // Merge `display.terrain.relief` over the defaults.
@@ -605,7 +609,7 @@ function generateRelief(width, height, seed, rawSettings) {
   }
   const heights = Array.from({ length: H }, (_, y) => Array.from(elev.subarray(y * W, (y + 1) * W)));
   const distance = Array.from({ length: H }, (_, y) => Array.from(waterDist.subarray(y * W, (y + 1) * W)));
-  return { types, baseTypes, elevation: elev, heights, waterDistance: distance, archetype: kind, wind, rivers };
+  return { types, baseTypes, elevation: elev, heights, waterDistance: distance, archetype: kind, wind, rivers, seaMask: sea };
 }
 
 module.exports = { generateRelief, normalizeReliefSettings, ARCHETYPES, VARIED_ARCHETYPES };

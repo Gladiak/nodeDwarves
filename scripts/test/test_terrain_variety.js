@@ -4,7 +4,8 @@
 // Terrain variety contracts (STRATEGY.md E80) for the relief generator: the same seed gives the same world,
 // every world archetype appears, maps differ from each other (mountain layouts barely overlap), ranges do
 // not form closed rings, mountains have real summits, the gameplay floors hold (food, pasture, stone,
-// mountain tiles, walkable ground, a bounded water share), and the old valley generator stays selectable.
+// mountain tiles, walkable ground, a bounded water share), the old valley generator stays selectable, and the
+// sea as salt water (FISHING.md 5.1) changes only the sea of coast worlds.
 
 const assert = require('assert');
 const path = require('path');
@@ -13,6 +14,11 @@ const { loadConfig } = require('../../src/config');
 const { buildRuntime } = require('../../src/runtime');
 const { createTerrain } = require('../../src/state/terrain');
 const { ARCHETYPES, VARIED_ARCHETYPES } = require('../../src/state/relief');
+const { getTerrainResourcePredicate } = require('../../src/state/terrain');
+const { seaSettings, seaDepths, estuaryCells, isBrackishCell } = require('../../src/state/sea');
+const { getTerrainMoveDelay } = require('../../src/simulation/land/terrain');
+const { buildLegendSections } = require('../../src/render/panels/legend');
+const { tileInfo, lensTranslator } = require('../../src/render/lens/lens_text');
 
 const SEEDS = 80;
 const base = loadConfig(path.join(__dirname, '..', '..', 'config.json'));
@@ -130,5 +136,85 @@ assert.equal(digest(terrainFor(4242, null, variedRelief())), digest(varied), 'va
 const valley = terrainFor(4242, 'valley');
 assert.ok(!valley.generator && !valley.relief, 'the valley generator returned a relief terrain');
 assert.equal(JSON.stringify(terrainFor(4242, 'valley').types), JSON.stringify(valley.types), 'the valley generator is not deterministic');
+
+// The sea as salt water (FISHING.md 5.1, `variety.sea.terrain`): on a coast world the sea and the lakes touching it
+// become `sea` and nothing else changes; deep water is not walked and the shallow band is waded, no sea cell is built
+// on, sea and brackish cells are never a water source; a world without sea stays the same world, the switch off
+// leaves every world as it was.
+function seaRelief(on) {
+  const relief = variedRelief();
+  relief.variety = { ...relief.variety, sea: { ...(relief.variety.sea || {}), terrain: on } };
+  return relief;
+}
+function checkSea() {
+  const settings = seaSettings(seaRelief(true));
+  const config = JSON.parse(JSON.stringify(base));
+  config.display.terrain.relief = seaRelief(true);
+  let coasts = 0; let inland = 0; let shallow = 0; let deep = 0;
+  for (let i = 1; i <= SEEDS && (coasts < 4 || inland < 2); i += 1) {
+    const seed = i * 101;
+    const off = terrainFor(seed, null, seaRelief(false));
+    const on = terrainFor(seed, null, seaRelief(true));
+    const { width: W, height: H } = on;
+    const at = `sea seed ${seed} (${on.relief.archetype})`;
+    assert.ok(!('brackish' in off), `${at}: the switch off added brackish cells`);
+    if (on.relief.archetype !== 'coast') {
+      if (inland >= 2) continue;
+      inland += 1;
+      assert.equal(digest(on), digest(off), `${at}: a world without sea changed with the switch on`);
+      assert.ok(!('brackish' in on), `${at}: a world without sea got brackish cells`);
+      continue;
+    }
+    if (coasts >= 4) continue;
+    coasts += 1;
+    assert.equal(digest(terrainFor(seed, null, seaRelief(true))), digest(on), `${at}: the sea is not deterministic`);
+    const depth = seaDepths(on.types, settings);
+    const water = getTerrainResourcePredicate(on, config.resources.terrainAllowed, 'water');
+    let sea = 0;
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const t = on.types[y][x];
+      if (t !== 'sea') { assert.equal(t, off.types[y][x], `${at}: land at ${x},${y} changed`); continue; }
+      sea += 1;
+      assert.equal(off.types[y][x], 'lake', `${at}: sea at ${x},${y} was not water`);
+      assert.ok(!on.spawnable[y][x], `${at}: sea at ${x},${y} may be built on`);
+      assert.ok(!water(x, y), `${at}: sea at ${x},${y} is a water source`);
+      assert.ok(depth[y * W + x] > 0, `${at}: sea at ${x},${y} without depth`);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const u = on.types[y + dy] && on.types[y + dy][x + dx];
+        assert.notEqual(u, 'lake', `${at}: a lake touches the sea at ${x},${y}`);
+      }
+      if (depth[y * W + x] > settings.wadeDepth) { deep += 1; assert.ok(!on.walkable[y][x], `${at}: deep sea at ${x},${y} is walked`); }
+      else if (on.walkable[y][x]) shallow += 1;
+    }
+    assert.ok(sea > 0, `${at}: no sea`);
+    for (const index of on.brackish) {
+      const x = index % W; const y = (index / W) | 0;
+      assert.ok(['river', 'marsh'].includes(on.types[y][x]), `${at}: brackish ${on.types[y][x]} at ${x},${y}`);
+      assert.ok(!water(x, y), `${at}: brackish water at ${x},${y} is a water source`);
+    }
+    const state = { terrain: on };
+    const seaCell = on.types.flat().indexOf('sea');
+    assert.equal(getTerrainMoveDelay(state, config, seaCell % W, (seaCell / W) | 0), settings.wadeDelay, `${at}: the shallow sea is not waded`);
+    // The lens names the sea with its depth, in every language, without a raw key.
+    for (const language of ['en', 'it']) {
+      const lensConfig = { ...config, display: { ...config.display, language } };
+      const info = tileInfo({ terrain: on, season: { name: 'summer' } }, lensConfig, seaCell % W, (seaCell / W) | 0, 0, lensTranslator(lensConfig));
+      const text = info.rows.map((row) => row.text).join(' ') + info.details.map((entry) => entry.join(' ')).join(' ');
+      assert.ok(/\d m/.test(text) && !/lens\./.test(text), `${at}: the lens row of the sea in ${language} reads "${text}"`);
+    }
+  }
+  assert.ok(coasts >= 2 && inland >= 2, `sea: only ${coasts} coast and ${inland} inland worlds in ${SEEDS} seeds`);
+  assert.ok(shallow > 0 && deep > shallow, `sea: ${shallow} shallow and ${deep} deep sea cells`);
+  // The tidal reach follows the water from the sea: rivers and marshes within the reach, nothing further or on land.
+  const grid = ['..rrrrrr~', '..r....k~', '..r.....~'].map((row) => Array.from(row).map((c) => ({ r: 'river', k: 'marsh', '~': 'sea', '.': 'plain' })[c]));
+  const cells = estuaryCells(grid, 3).map((i) => [i % 9, (i / 9) | 0].join(','));
+  assert.deepEqual(cells, ['5,0', '6,0', '7,0', '7,1'], `sea: tidal reach ${cells.join(' ')}`);
+  assert.ok(isBrackishCell({ width: 9, brackish: [5, 6] }, 6, 0) && !isBrackishCell({ width: 9, brackish: [5, 6] }, 4, 0), 'sea: brackish lookup');
+  // The legend shows the sea only with the switch on.
+  const label = (cfg) => buildLegendSections(cfg, { detailed: true }).terrainParts.map((entry) => entry.text).join(' ');
+  assert.ok(/Sea/.test(label(config)) && !/Sea/.test(label(base)), 'sea: legend entry');
+  return `sea ${coasts} coasts (${shallow} shallow, ${deep} deep cells), ${inland} inland unchanged`;
+}
+results.push(checkSea());
 
 console.log(`Terrain variety: PASS ${SEEDS} worlds each: ${results.join('; ')}; floors, determinism, valley generator`);

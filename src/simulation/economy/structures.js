@@ -19,6 +19,7 @@ const {
   consumeInputs,
 } = require('./resources');
 const { getHousingNeed } = require('../people/population');
+const { isBrackishCell } = require('../../state/sea');
 
 // Clone a cost map while keeping only positive numeric values.
 function cloneCost(cost) {
@@ -2781,7 +2782,7 @@ function getSettlementConfig(config) {
   const edgeBuffer = clamp(Math.floor(Number(raw.edgeBuffer ?? 2)), 0, 12);
   const minOpenRatio = clamp(Number(raw.minOpenRatio ?? 0.65), 0, 1);
   const resourceDistanceCap = Math.max(5, Number(raw.resourceDistanceCap ?? 40));
-  const defaultBlocked = ['river', 'lake', 'mountain', 'forest', 'stone'];
+  const defaultBlocked = ['river', 'lake', 'mountain', 'forest', 'stone', 'sea'];
   const blockedTerrain = Array.isArray(raw.blockedTerrain) && raw.blockedTerrain.length > 0
     ? raw.blockedTerrain.map((value) => String(value))
     : defaultBlocked;
@@ -2878,6 +2879,7 @@ function buildResourceLookup(state, config) {
     terrain.types,
     allowedTypes,
     terrain.spawnable,
+    terrain,
   );
   const maxSamples = 200;
   for (const [resourceId, types] of Object.entries(terrainAllowed)) {
@@ -2909,7 +2911,8 @@ function buildResourceLookup(state, config) {
 }
 
 // Build a lookup of terrain type positions, limited to allowed types.
-function buildTerrainTypePositions(types, allowedTypes, spawnable) {
+// Brackish water (the rivers' tidal reach by the sea, `terrain.brackish`) is left out: no resource comes from it.
+function buildTerrainTypePositions(types, allowedTypes, spawnable, terrain) {
   const height = types.length;
   const width = height > 0 ? types[0].length : 0;
   const positions = {};
@@ -2921,7 +2924,7 @@ function buildTerrainTypePositions(types, allowedTypes, spawnable) {
         continue;
       }
       const type = row[x];
-      if (!allowedTypes.has(type)) {
+      if (!allowedTypes.has(type) || isBrackishCell(terrain, x, y)) {
         continue;
       }
       if (!positions[type]) {

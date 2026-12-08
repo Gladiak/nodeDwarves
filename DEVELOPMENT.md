@@ -316,6 +316,25 @@ are in the evidence rows (section 7) and the archives.
     their ranges carry; champion and council rescored. Still open: reference runs of the herds' game (the complete
     set, about 2 hours), the preset tiers rechecked on it, and stage 3 (the wild herds grazing against the farm
     herds).
+13. Fishing, salt and fresh water on the coast (`FISHING.md`, the user's decisions in its section 12), stage 0: the
+    sea as salt water. Built behind `display.terrain.relief.variety.sea.terrain` (`src/state/sea.js`, off:
+    fingerprint IDENTICAL; on, a world without sea stays the same world): on a coast world the generator's sea and
+    the lakes touching it become the terrain `sea`; its depth is 0.5 m a display step from the shore up to 30 m
+    (a gently shelving coast); water deeper than `wadeDepth` 1 m is not walked and the shallow band is waded
+    (`wadeDelay` 2 ticks a step); no sea cell is built on, crossed by a road or used as a water source; the rivers
+    and marshes within `estuaryReach` 3 cells of the sea along their water are brackish (`terrain.brackish`): never
+    drunk, never a canal's source, out of the water capacity and the wells' distance rule; the lens shows the depth
+    and the salinity, the legend the sea. Found on the way: the relief generator's rivers reach the sea in only 14 of
+    62 coast worlds (seeds 1-400 at 188x58), so most coast colonies meet no estuary; a generator change (rivers
+    running to the sea) is a separate map change with its own previews. Next, before the run: the coastal wells on
+    the fresh-water lens (`FISHING.md` 5.8), cisterns and the still, and the sea's look chosen from previews.
+    Reduced test (rules fixed before the run, from `FISHING.md` 10): a coast set of 24 coast worlds from seeds after
+    set D's range, chosen by archetype before the run, at the standard and hard sizes, council, to the first Age end,
+    both arms on one frozen copy, paired per game. Promising when: drink sufficiency on coast worlds at least 1.0
+    from tick 4,000 (median) and no game below 0.8 for a year; hungry or thirsty at most 1%; no thirst death; the
+    avoidable rate (all games, each tier) not up beyond one SE; Ages ended not fewer; no extinction, famine or new
+    20% drop. Wells turned brackish, cisterns, stills, the Age end, population and idle are reported. Promising goes
+    to the complete set (set D and the fresh set, 48 games each: the switch changes only coast worlds).
 
 ## 6. Tuning surface
 
@@ -348,6 +367,7 @@ are in the evidence rows (section 7) and the archives.
 | Start-menu presets | `startup.scenarios`, `startup.menu.difficulty` | 24 presets by measured tier (E182, rechecked and five strengthened after the village layout in E188); recalibrate a changed preset with `experiments/preset_probe.js` (rules in the script) |
 | Village layout | `agriculture.clearing`, `agriculture.districts`, `agriculture.levels`, `villages.shape` | all on in Classic (E186), off for the World map's holds (`kingdoms.colonyOverrides`): clearing 100 ticks for 23 wood; blocks 4 x 3 (+1 column where it fits), lane 1, at least 4 from the centre, next block reserved under 4 free cells; levels +40% harvest to level 3 for 40 ticks, 6 wood and 4 stone; shapes elongation 1-1.8, lobes 2/3/5 up to 0.22, jitter 0.6 |
 | Wild herds | `hunting.ranges`, `hunting.risk.deathChance` | ranges on (E196; off on the World map's holds): resident share 0.3, growth 0.25, harsh-winter loss 0.25, quiet 5-12 steps, range radius 20, spacing 8, ambush reach 24, 2 hunters a range; death chance 0.01 a hunt (0.05 on the World map's holds and before E196) |
+| Sea as salt water | `display.terrain.relief.variety.sea` | off (`terrain` false, open step 13): estuary reach 3 cells, depth 0.5 m a display step up to 30 m, wade depth 1 m, 2 ticks a waded step |
 | Altitude belts (presentation) | `display.terrain.belts` | montane 0.32, tree line 0.55, snow line 0.72 (summer +0.08, autumn +0.02, spring -0.04, winter -0.12), sun-facing slopes 0.05, noise 0.04 (E184) |
 | Seven Kingdoms evaluation | `kingdoms.evaluation` | gate metric v3 (alive with 3 months of food and 2 of water in store, E177); a candidate passes when on each split the gain's lower bound is above 0 with no new extinction or famine and the avoidable-death bound within +0.05 (no minimum gain, E179); 12 reduced worlds at 8,000 ticks, 48 fixed and 48 fresh at 20,000 (about 43 hours); foreign councils are the rules, learned ones and their training removed (E180) |
 

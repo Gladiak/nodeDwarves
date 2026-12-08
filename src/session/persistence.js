@@ -51,7 +51,7 @@ function getSaveSettings(config) {
 // One letter per terrain type in the save preview map; structures override terrain.
 const PREVIEW_CODES = {
   river: 'r', lake: 'l', lakeland: 'l', mountain: 'm', hill: 'h', plain: 'p', grass: 'p', fertile: 'f',
-  food: 'o', pasture: 'a', forest: 'w', stone: 's', marsh: 'k', steppe: 't', scarp: 'c',
+  food: 'o', pasture: 'a', forest: 'w', stone: 's', marsh: 'k', steppe: 't', scarp: 'c', sea: 'e',
 };
 
 // Downsample the surface map into a small grid of terrain codes, marking settled blocks with 'X'.

@@ -3,6 +3,7 @@
 const { clamp } = require('../../utils');
 const { randomBetween } = require('../random');
 const { getTerrainMoveDelay, isWalkableTile, isSpawnableTile } = require('../land/terrain');
+const { SEA, seaSettings } = require('../../state/sea');
 const { performance } = require('perf_hooks');
 const { getMovementObserver, recordMovement, recordPathRebuild } = require('../../telemetry/refinement');
 const { chooseCostGuardedRoadStep, isRoadTravelCell, hasProgressingRoadContinuation,
@@ -800,9 +801,14 @@ function buildPathField(state, runtime, targetX, targetY, radius, delays = null)
 
 // Terrain move delays of `display.terrain.movementDelay` (whole ticks, as getTerrainMoveDelay reads them), with a key.
 function getTerrainDelays(config) {
-  const raw = (config && config.display && config.display.terrain && config.display.terrain.movementDelay) || {};
+  const terrainConfig = (config && config.display && config.display.terrain) || {};
+  const raw = terrainConfig.movementDelay || {};
   const byType = {};
-  for (const [type, value] of Object.entries(raw)) {
+  // The shallow sea is waded (FISHING.md 5.1), only with the sea as salt water on.
+  const sea = seaSettings(terrainConfig.relief);
+  const entries = Object.entries(raw);
+  if (sea.terrain && sea.wadeDelay > 0) entries.push([SEA, sea.wadeDelay]);
+  for (const [type, value] of entries) {
     const delay = Math.max(0, Math.floor(Number(value || 0)));
     if (delay > 0) byType[type] = delay;
   }

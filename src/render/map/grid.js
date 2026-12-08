@@ -10,6 +10,7 @@ const { resolveWeatherEffects, applyWeatherEffects } = require("./weather_effect
 const { resolveWeatherAtmosphere, weatherSnowDrop, groundCell } = require("./weather_atmosphere");
 const { ruinsView, ruinCell, ruinColorCode } = require("./ruins");
 const { altitudeBelts, snowlineNow, beltLook } = require("./altitude_belts");
+const { terrainGlyph } = require("../../state/sea");
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -939,10 +940,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
         && terrainX < terrain.width;
       if (inTerrainBounds) {
         const type = terrain.types[terrainY] ? terrain.types[terrainY][terrainX] : null;
-        const baseSymbol =
-          type && terrain.symbols && terrain.symbols[type]
-            ? terrain.symbols[type]
-            : emptySymbol;
+        const baseSymbol = terrainGlyph(terrain.symbols, type) || emptySymbol;
         let symbol = baseSymbol;
         let forestDense = false;
         let hillPronounced = false;

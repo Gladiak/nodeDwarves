@@ -5,6 +5,7 @@ const { createTerrain } = require('../state/terrain');
 const { createSessionRandom, withSessionRandom } = require('../session/session_random');
 const { updateSeason } = require('../simulation/season');
 const { PREVIEW_CODES } = require('../session/persistence');
+const { terrainGlyph } = require('../state/sea');
 const { buildGridBase } = require('./map/grid');
 const { applyColor, getColorConfig, dimCell } = require('./colors');
 const { buildSeasonalColorContext, resolveSeasonalTerrainColorKey } = require('./map/seasonal_colors');
@@ -32,7 +33,7 @@ const POINTER = '►';
 const SPARK = '▁▂▃▄▅▆▇█';
 const TORCH_KEYS = ['menu_torch_a', 'menu_torch_b', 'menu_torch_c', 'menu_torch_b'];
 const PREVIEW_TYPES = Object.fromEntries(Object.entries(PREVIEW_CODES).map(([type, code]) => [code, type]).reverse());
-const WET = new Set(['river', 'lake']);
+const WET = new Set(['river', 'lake', 'sea']);
 let atlasCache = null;
 
 // Read the menu presentation settings with safe bounds.
@@ -566,7 +567,7 @@ function drawMiniMap(ui, map, x, y, width, height, marks = null) {
         const type = PREVIEW_TYPES[code];
         const mountain = config.display.terrain && config.display.terrain.mountainSymbols;
         // Rivers read as water at this scale; stone uses the mountain shading glyph like the map.
-        symbol = (type === 'river' ? symbols.water || symbols.lake : null) || symbols[type]
+        symbol = (type === 'river' ? symbols.water || symbols.lake : null) || terrainGlyph(symbols, type)
           || (type === 'stone' && mountain && mountain.medium) || '.';
         key = colors.map && colors.map[`terrain_${type}`] ? `terrain_${type}` : 'menu_muted';
       }

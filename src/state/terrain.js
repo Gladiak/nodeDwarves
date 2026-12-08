@@ -2,6 +2,7 @@
 
 const { clamp } = require("../utils");
 const { generateRelief } = require("./relief");
+const { seaSettings, applySeaTerrain, markDeepSea, isBrackishCell } = require("./sea");
 
 // Function: createTerrain.
 function createTerrain(config, runtime, previousTerrain) {
@@ -58,7 +59,12 @@ function createReliefTerrain(runtime, settings, seed, config) {
   }
   ensureMinimumTerrainTiles(types, baseTypes, heights, waterDistance, settings, rng);
   ensureMinimumRuinSpawnTiles(types, heights, config, rng);
+  // The sea as salt water (FISHING.md 5.1, `relief.variety.sea.terrain`): the coast's sea becomes `sea`, its deep
+  // water is not walked and the rivers' tidal reach is brackish.
+  const sea = relief.seaMask ? seaSettings(settings.relief) : null;
+  const salt = sea && sea.terrain ? applySeaTerrain(types, baseTypes, relief.seaMask, sea) : null;
   const walkable = buildWalkableMap(types, settings.walkable);
+  if (salt) markDeepSea(walkable, types, sea);
   applyRuntimeInsetMask(walkable, runtime);
   const spawnable = buildSpawnableMap(walkable);
   applyUnbuildableMask(spawnable, types, settings.unbuildable);
@@ -74,6 +80,7 @@ function createReliefTerrain(runtime, settings, seed, config) {
     elevation: relief.elevation,
     generator: "relief",
     relief: { archetype: relief.archetype, wind: relief.wind, rivers: relief.rivers },
+    ...(salt ? { brackish: salt.brackish } : {}),
   };
 }
 
@@ -3384,6 +3391,10 @@ function getTerrainResourcePredicate(terrain, terrainAllowed, resourceId) {
   const walkableTypes = terrain.walkableTypes || {};
   return (x, y) => {
     if (spawnable && (!spawnable[y] || !spawnable[y][x])) {
+      return false;
+    }
+    // Brackish water (the rivers' tidal reach by the sea) is never drunk.
+    if (resourceId === "water" && isBrackishCell(terrain, x, y)) {
       return false;
     }
     if (!allowedSet) {

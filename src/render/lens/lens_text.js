@@ -12,6 +12,7 @@ const { getOutcomeRewardSettings } = require('../../ai/outcome_reward');
 const { levyActive } = require('../../simulation/people/castes');
 const { ruinFeatureAt } = require('../map/ruins');
 const { beltAt } = require('../map/altitude_belts');
+const { salinityAt, seaDepthAt } = require('../../state/sea');
 const { fieldDisplayStage } = require('../map/living_map');
 const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
@@ -573,7 +574,12 @@ function tileInfo(state, config, x, y, depth, tr) {
   const water = layerAt(state, 'waterDistance', x, y);
   const first = [seg(name, VALUE)];
   if (season) first.push(seg(` · ${season}`, MUTED));
-  if (water !== null && water > 0) first.push(seg(` · ${tr('lens.tile.water_steps', { count: Math.round(water) })}`, MUTED));
+  // The sea as salt water (FISHING.md 5.1): its depth, and the rivers' brackish tidal reach, instead of the water's steps.
+  const salinity = salinityAt(terrain, x, y);
+  const seaDepth = salinity === 'sea' ? seaDepthAt(terrain, config, x, y) : null;
+  if (seaDepth !== null) first.push(seg(` · ${tr('lens.tile.sea', { depth: seaDepth })}`, MUTED));
+  else if (salinity === 'brackish') first.push(seg(` · ${tr('lens.tile.brackish')}`, MUTED));
+  else if (water !== null && water > 0) first.push(seg(` · ${tr('lens.tile.water_steps', { count: Math.round(water) })}`, MUTED));
   else if (water === 0) first.push(seg(` · ${tr('lens.tile.water_here')}`, MUTED));
   rows.push(row(first, 0));
   const land = [];
@@ -612,6 +618,11 @@ function tileInfo(state, config, x, y, depth, tr) {
   if (elevation !== null) details.push([tr('lens.detail.elevation'), `${bar(elevation)} ${pct(elevation)}%`]);
   if (beltName) details.push([tr('lens.detail.belt'), beltName]);
   if (water !== null) details.push([tr('lens.detail.water'), water === 0 ? tr('lens.tile.water_here') : tr('lens.detail.steps', { count: Math.round(water) })]);
+  // On a world with a salt sea every water cell says what water it holds.
+  if (salinity && (salinity !== 'fresh' || Array.isArray(terrain.brackish))) {
+    details.push([tr('lens.detail.water_kind'), tr(`lens.detail.water_kinds.${salinity}`)]);
+  }
+  if (seaDepth !== null) details.push([tr('lens.detail.sea_depth'), tr('lens.detail.sea_depth_value', { count: seaDepth })]);
   if (route !== null && route > 0) details.push([tr('lens.detail.herd_route'), tr('lens.detail.yes')]);
   if (ruinName) details.push([tr('lens.detail.ruins'), tr('lens.detail.ruins_value', { name: ruinName })]);
   if (village) details.push([tr('lens.detail.village'), village]);
