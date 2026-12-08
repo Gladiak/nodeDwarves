@@ -389,6 +389,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - [DEVELOPMENT.md](DEVELOPMENT.md): game specification, where the game stands, measurement protocol and open steps.
 - [TRAINING.md](TRAINING.md): how to train the AI: routine, commands, reading the console, theory.
 - [PROPOSALS.md](PROPOSALS.md): ideas to make the game more stimulating 💡, each with how it would be measured.
+- [FISHING.md](FISHING.md): how fishing, salt pans and fresh water on the coast could enter the game 🎣, built on
+  real-world numbers.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
 
