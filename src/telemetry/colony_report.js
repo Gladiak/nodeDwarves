@@ -357,6 +357,8 @@ function collectColonyFacts(state, config, context = {}) {
     provisions: Number((safeState.stockpile || {}).provisions || 0),
     climate: safeState.climate && safeState.climate.current ? safeState.climate : null,
     wildHerds: describeWildHerds(safeState, config),
+    fishery: describeFishery(safeState, config),
+    coastalWater: describeCoastalWater(safeState, config),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
     beds,
@@ -984,6 +986,59 @@ function assessWildHerds(herds, tr) {
   return { label: tr('report.rows.wild_herds'), status: STATUS_GOOD, value, note: tr('report.economy.wild_herds_good') };
 }
 
+// The fishery's facts (FISHING.md 6.5): its share of last year's food and the fished waters' stocks against their
+// carrying capacity; null with fishing off or nothing fished yet.
+function describeFishery(state, config) {
+  const fishing = config && config.fishing;
+  const record = state && state.fishery;
+  if (!fishing || fishing.enabled !== true || !record || !record.books || !state.terrain) return null;
+  const { fishBodies } = require('../simulation/land/fish_stocks');
+  const { bodies } = fishBodies(state.terrain, config);
+  const fished = new Set((state.structures || []).filter((s) => s && s.bodyId).map((s) => s.bodyId));
+  let stock = 0;
+  let capacity = 0;
+  for (const body of bodies) {
+    const book = record.books[body.id];
+    if (!book || !(fished.has(body.id) || (body.kind === 'offshore' && fished.has(body.of)))) continue;
+    stock += Number(book.N) || 0;
+    capacity += body.K;
+  }
+  if (!(capacity > 0)) return null;
+  const history = Array.isArray(record.history) ? record.history : [];
+  const lastYear = history.length ? Number(history[history.length - 1]) || 0 : 0;
+  const need = Number(state.production && state.production.needPerTick && state.production.needPerTick.food) || 0;
+  const yearNeed = need * resolveYearTicks(config);
+  return { stock, capacity, share: yearNeed > 0 ? lastYear / yearNeed : 0, drowned: Number(state.deathsByCause && state.deathsByCause.drowning) || 0 };
+}
+
+// The Economy page's fishery row: the stocks against what the waters hold, and fish's share of the food.
+function assessFishery(fishery, tr) {
+  const ratio = fishery.stock / fishery.capacity;
+  const value = tr('report.economy.fishery', { share: pct(fishery.share), stock: pct(ratio) });
+  if (ratio < 0.15) return { label: tr('report.rows.fishery'), status: STATUS_BAD, value, note: tr('report.economy.fishery_gone') };
+  if (ratio < 0.4) return { label: tr('report.rows.fishery'), status: STATUS_WATCH, value, note: tr('report.economy.fishery_thin') };
+  return { label: tr('report.rows.fishery'), status: STATUS_GOOD, value, note: tr('report.economy.fishery_good') };
+}
+
+// Coastal water's facts: cisterns built and coastal wells turned brackish; null with it off or nothing to show.
+function describeCoastalWater(state, config) {
+  const coastal = config && config.coastalWater;
+  if (!coastal || coastal.enabled !== true || !state || !state.coastalWater) return null;
+  const nodes = state.nodes || [];
+  const cisterns = nodes.filter((node) => node && node.source === 'cistern').length;
+  const coastalWells = nodes.filter((node) => node && node.source === 'well' && Number.isFinite(Number(node.salinity))).length;
+  const brackish = nodes.filter((node) => node && node.brackish).length;
+  const stills = (state.structures || []).filter((s) => s && s.type === 'still').length;
+  if (!cisterns && !coastalWells && !stills) return null;
+  return { cisterns, coastalWells, brackish, stills };
+}
+
+function assessCoastalWater(water, tr) {
+  const value = tr('report.economy.coastal_water', { cisterns: water.cisterns, wells: water.coastalWells, brackish: water.brackish });
+  if (water.brackish > 0) return { label: tr('report.rows.coastal_water'), status: STATUS_WATCH, value, note: tr('report.economy.coastal_water_brackish') };
+  return { label: tr('report.rows.coastal_water'), status: STATUS_GOOD, value, note: tr('report.economy.coastal_water_good') };
+}
+
 // Build the Economy page blocks.
 function buildEconomyPage(facts, config) {
   const tr = translator(config);
@@ -1025,6 +1080,8 @@ function buildEconomyPage(facts, config) {
     });
   }
   if (facts.wildHerds) productionRows.push(assessWildHerds(facts.wildHerds, tr));
+  if (facts.fishery) productionRows.push(assessFishery(facts.fishery, tr));
+  if (facts.coastalWater) productionRows.push(assessCoastalWater(facts.coastalWater, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });
   }

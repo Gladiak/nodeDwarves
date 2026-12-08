@@ -12,7 +12,9 @@
       "hunting.risk.deathChance": 0.05,
       "raids.shelterBelow": false,
       "underrealm.shrines.ward.consume_on_raid_start": 2,
-      "underrealm.terrain.generator": "caves"
+      "underrealm.terrain.generator": "caves",
+      "fishing.enabled": false,
+      "coastalWater.enabled": false
     },
     "controller": "policy",
     "atlas": {
@@ -1222,7 +1224,12 @@
         "farm": { "radius": 4, "strength": 0.45 },
         "well": { "radius": 2.5, "strength": 0.3 },
         "latrine": { "radius": 2.5, "strength": 0.3 },
-        "hospital": { "radius": 3, "strength": 0.45 }
+        "hospital": { "radius": 3, "strength": 0.45 },
+        "lighthouse": { "radius": 14, "strength": 1 },
+        "jetty": { "radius": 2.5, "strength": 0.4 },
+        "fishing_hut": { "radius": 2.5, "strength": 0.4 },
+        "saltern": { "radius": 2, "strength": 0.25 },
+        "still": { "radius": 2.5, "strength": 0.4 }
       }
     },
     "autoSize": true,
@@ -2093,6 +2100,13 @@
             "farm": "\u001b[38;2;214;136;93m",
             "livestock": "\u001b[38;2;238;235;255m",
             "lodge": "\u001b[38;2;178;91;26m",
+        "fishing_hut": "\u001b[38;2;214;160;96m",
+        "jetty": "\u001b[38;2;196;142;88m",
+        "boat": "\u001b[38;2;240;238;226m",
+        "lighthouse": "\u001b[38;2;250;226;160m",
+        "saltern": "\u001b[38;2;228;236;242m",
+        "cistern": "\u001b[38;2;214;194;150m",
+        "still": "\u001b[38;2;212;122;72m",
             "granary": "\u001b[38;2;230;191;116m",
             "latrine": "\u001b[38;2;198;129;184m",
             "hospital": "\u001b[38;2;237;135;150m",
@@ -2366,6 +2380,13 @@
         "farm": "\u001b[38;5;173m",
         "livestock": "\u001b[38;5;255m",
         "lodge": "\u001b[38;5;130m",
+        "fishing_hut": "\u001b[38;5;180m",
+        "jetty": "\u001b[38;5;137m",
+        "boat": "\u001b[38;5;255m",
+        "lighthouse": "\u001b[38;5;223m",
+        "saltern": "\u001b[38;5;195m",
+        "cistern": "\u001b[38;5;187m",
+        "still": "\u001b[38;5;173m",
         "granary": "\u001b[38;5;214m",
         "latrine": "\u001b[38;2;206;120;206m",
         "hospital": "\u001b[38;2;236;96;108m",
@@ -5292,6 +5313,132 @@
       "huntersPerRange": 2
     }
   },
+  "fishing": {
+    "enabled": false,
+    "intensity": 0.15,
+    "share": 0.15,
+    "maxShare": 0.35,
+    "replaceFields": true,
+    "planIntervalTicks": 100,
+    "historyYears": 3,
+    "kgPerFood": { "fresh": 400, "sea": 300 },
+    "stocks": {
+      "lake": { "kPerHa": 300, "r": 0.5, "haPerCell": 2, "winterkill": 0.2 },
+      "river": { "kPerHa": 200, "r": 0.5, "haPerCell": 0.3 },
+      "sea": { "kPerHa": 200, "r": 0.4, "haPerCell": 2, "shelfDepth": 20, "deepFactor": 0.5 },
+      "offshore": { "reach": 30, "kPerHa": 200, "r": 0.4, "haPerCell": 2, "deepFactor": 0.5 }
+    },
+    "season": {
+      "lake": { "spring": 1, "summer": 1, "autumn": 1, "winter": 0.6 },
+      "river": { "spring": 1, "summer": 0.9, "autumn": 1, "winter": 0.6 },
+      "sea": { "spring": 0.9, "summer": 1, "autumn": 1.6, "winter": 1.3 }
+    },
+    "weather": { "clear": 1, "rain": 1.05, "storm": 0.5, "cold": 0.9, "drought": 0.9 },
+    "runs": { "K": 24, "r": 0.5, "share": 0.25, "minCells": 15, "seasons": ["spring", "autumn"] },
+    "hut": {
+      "cost": { "wood": 4 },
+      "buildTicks": 30,
+      "fishers": 2,
+      "fishTicks": 10,
+      "catchPerTick": 0.04,
+      "runPerTick": 0.07,
+      "reach": 28,
+      "yearCatch": 6,
+      "lakeCells": 60,
+      "riverCells": 12,
+      "minDwarves": 30,
+      "minQuota": 1
+    },
+    "fresh": {
+      "spoil": { "spring": 0.15, "summer": 0.3, "autumn": 0.15, "winter": 0.06 },
+      "eatShare": 0.35
+    },
+    "cure": {
+      "batch": 5,
+      "bufferTicks": 1,
+      "smokeWood": 0.2,
+      "saltPerFood": 1,
+      "loss": { "dry": 0.05, "smoke": 0.1, "salt": 0.05 },
+      "spoilFactor": { "dry": 0.2, "salt": 0.5 },
+      "drySeasons": ["winter", "spring"],
+      "dryWeather": ["clear", "cold"]
+    },
+    "hamlet": { "minDwarves": 120, "seaReach": 12, "minShore": 2, "maxShore": 5, "minDistance": 15 },
+    "boats": {
+      "enabled": false,
+      "crew": 3,
+      "cost": { "wood": 6 },
+      "buildTicks": 40,
+      "perJetty": 3,
+      "fishTicks": 4,
+      "travelTicks": 2,
+      "offshore": true,
+      "offshoreTravelTicks": 4,
+      "catchPerTick": 0.08,
+      "yearCatch": 80,
+      "wearPerTrip": 0.0015,
+      "risk": { "clear": 0.00002, "rain": 0.00006, "cold": 0.00006, "drought": 0.00002, "storm": 0.01 },
+      "noDeparture": ["storm"],
+      "experienceRelief": 0.5
+    },
+    "jetty": { "cost": { "wood": 8 }, "buildTicks": 60, "reach": 10, "perVillage": 2 },
+    "lighthouse": {
+      "enabled": false,
+      "cost": { "stone": 16, "wood": 8 },
+      "buildTicks": 150,
+      "reach": 15,
+      "sight": 8,
+      "fuelPerTick": 0.006,
+      "factor": 0.6,
+      "minBoats": 2
+    }
+  },
+  "salt": {
+    "enabled": false,
+    "pan": { "cost": { "stone": 4, "wood": 2 }, "buildTicks": 80, "workTicks": 8, "yieldPerTask": 1, "droughtFactor": 1.3 },
+    "seasons": ["spring", "summer", "autumn"],
+    "weather": ["clear", "drought"],
+    "terrain": ["plain", "steppe", "marsh", "pasture", "grass", "forest"],
+    "maxPans": 2,
+    "target": 40
+  },
+  "coastalWater": {
+    "enabled": false,
+    "planIntervalTicks": 100,
+    "lens": {
+      "reach": 10,
+      "rise": 0.012,
+      "edgeFactor": 0.3,
+      "recover": { "clear": 0.001, "rain": 0.006, "storm": 0.006, "cold": 0.001, "drought": 0 },
+      "brackishAt": 0.5,
+      "freshAt": 0.25
+    },
+    "cistern": {
+      "enabled": false,
+      "cost": { "stone": 6, "wood": 2 },
+      "buildTicks": 60,
+      "capacity": 15,
+      "fillPerTick": 0.16,
+      "weather": ["rain", "storm"],
+      "wetShare": 0.26,
+      "max": 12,
+      "belowMonths": 3,
+      "siteRadius": 10
+    },
+    "still": {
+      "enabled": false,
+      "cost": { "stone": 4, "iron": 2 },
+      "buildTicks": 60,
+      "woodPerWater": 0.15,
+      "batch": 2,
+      "workTicks": 4,
+      "belowMonths": 1,
+      "planBelowMonths": 2,
+      "shore": 3,
+      "reach": 20,
+      "workers": 2
+    }
+  },
   "trade": {
     "rareFood": {
       "enabled": true,
@@ -5436,7 +5583,8 @@
       "hunt",
       "preserve",
       "canal",
-      "outpost"
+      "outpost",
+      "coastal"
     ],
     "brewing": {
       "minGrain": 30,
@@ -10118,6 +10266,13 @@
     "latrine": "○",
     "hospital": "♥",
     "outpost": "⌂",
+    "fishing_hut": "¿",
+    "jetty": "╥",
+    "boat": "ü",
+    "lighthouse": "♀",
+    "saltern": "▒",
+    "cistern": "◙",
+    "still": "σ",
     "field_idle": "∙",
     "field_sown": "÷",
     "field_growing": "√",

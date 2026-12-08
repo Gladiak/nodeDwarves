@@ -137,6 +137,13 @@
     "dark_pit": "Pozzo oscuro",
     "mountain_forest": "Bosco montano",
     "alpine_meadow": "Prato alpino",
-    "snowfield": "Nevaio"
+    "snowfield": "Nevaio",
+    "fishing_hut": "Capanno da pesca",
+    "jetty": "Pontile",
+    "boat": "Barca",
+    "lighthouse": "Faro",
+    "salt_pans": "Saline",
+    "cistern": "Cisterna",
+    "still": "Distillatore"
   }
 }

@@ -203,7 +203,9 @@
     "expedition": "Expedition",
     "league": "League",
     "champion": "Champion",
-    "now": "Now"
+    "now": "Now",
+    "fishery": "Fishery",
+    "coastal_water": "Coastal water"
   },
   "common": {
     "no_dwarves": "No dwarves left.",
@@ -455,7 +457,14 @@
     "camps_raiders": "Raider camps raise the risk of attacks.",
     "camps_calm": "No hostile camp nearby.",
     "no_buildings": "No structures yet.",
-    "no_priority": "none"
+    "no_priority": "none",
+    "fishery": "{share} of the food, stocks at {stock}",
+    "fishery_good": "The waters hold their fish; the fishers take what grows back.",
+    "fishery_thin": "The waters are being fished out: fish less until the stocks grow back.",
+    "fishery_gone": "The fished waters are nearly empty.",
+    "coastal_water": "{cisterns} cisterns, {wells} coastal wells ({brackish} brackish)",
+    "coastal_water_good": "The coastal wells stay fresh and the cisterns catch the rain.",
+    "coastal_water_brackish": "Salt water has risen under some wells: they rest until rain refills the lens."
   },
   "buildings": {
     "house_one": "{count} house",

@@ -13,6 +13,7 @@ const { renderEpicConflicts } = require('./map/epic_conflicts');
 const { renderLandmarks } = require('./map/landmarks');
 const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
+const { boatsView, atSea } = require('./map/fishery_view');
 const { getColorConfig, applyColor } = require('./colors');
 const { resolveDayNight, applyDayNight, nightPanelColors } = require('./map/day_night');
 const { resolveUnderrealmView, applyUnderrealmView, isRevealedOpenCell } = require('./map/underrealm_view');
@@ -763,10 +764,18 @@ function renderFrame(state, config, runtime, options = {}) {
     renderExternalCamps(grid, state, config, colors, symbols);
     renderEpicConflicts(grid, state, config, colors);
 
+    // Boats (fishing): in port by their jetty or out on the sea with their crews (who are on board, not drawn).
+    for (const boat of boatsView(state, config)) {
+      if (!grid[boat.y] || grid[boat.y][boat.x] === undefined) continue;
+      grid[boat.y][boat.x] = applyColor(symbols.boat || 'b', 'boat', colors);
+      structurePositions.add(`${boat.x},${boat.y}`);
+      nightKeep.add(`${boat.x},${boat.y}`);
+    }
+
     const visibleDwarves = selectPriorityVisibleDwarves(state, config);
     for (const dwarf of visibleDwarves) {
-      // Explorers' Guild parties are off the map.
-      if (dwarf.guildPartyId) continue;
+      // Explorers' Guild parties are off the map, and crews at sea are on their boat.
+      if (dwarf.guildPartyId || atSea(dwarf)) continue;
       const draw = resolveDwarfRenderPosition(
         dwarf,
         state.structures,

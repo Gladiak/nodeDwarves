@@ -126,7 +126,12 @@
     "trades_of": "trades {done}/{max}",
     "tools": "tools level {level}/{max}",
     "brewing_now": "an elixir is brewing",
-    "lab_idle": "no elixir brewing"
+    "lab_idle": "no elixir brewing",
+    "fish": "{level} fish ({pct}% of what the water holds)",
+    "boats": "{count} boats, {out} at sea",
+    "lit": "lit",
+    "unlit": "dark: no wood to burn",
+    "cistern": "{amount}/{capacity} water"
   },
   "crop": {
     "idle": "bare field",
@@ -161,7 +166,13 @@
     "outpost_hall": "Outpost hall",
     "mithril_forge": "Mithril forge",
     "alchemy_lab": "Alchemy lab",
-    "temple_of_ancestors": "Temple of Ancestors"
+    "temple_of_ancestors": "Temple of Ancestors",
+    "fishing_hut": "Fishing hut",
+    "jetty": "Jetty",
+    "lighthouse": "Lighthouse",
+    "saltern": "Salt pans",
+    "cistern": "Cistern",
+    "still": "Still"
   },
   "resources": {
     "food": "food",
@@ -262,7 +273,10 @@
     "thirsty": "Thirsty: below the line the report counts",
     "sick": "Sick: off work until well",
     "idle": "Idle: no open work fits this dwarf",
-    "idle_levy": "Idle while the food levy calls every hand"
+    "idle_levy": "Idle while the food levy calls every hand",
+    "well_brackish": "Salt water has risen under the well: it gives nothing until rain refills the lens",
+    "fish_scarce": "Fished out: the catch is poor until the stock grows back",
+    "lighthouse_dark": "The lighthouse is dark: no wood in store"
   },
   "themes": {
     "fertility": {
@@ -374,7 +388,14 @@
     "founded_year": "year {year}",
     "ruins": "Ruins",
     "ruins_value": "{name}, from a lost age (scenery only)",
-    "belt": "Altitude belt"
+    "belt": "Altitude belt",
+    "lens_salinity": "Lens salinity",
+    "year_catch": "This year's catch",
+    "year_catch_value": "{taken} of {quota}",
+    "offshore": "Grounds offshore",
+    "boats_lost": "Boats lost",
+    "salt": "Salt in store",
+    "distilled": "Water distilled"
   },
   "lines": {
     "farming": "farming",
@@ -406,12 +427,23 @@
     "outpost_hall": "Hall of a new village founded where the land had room to grow.",
     "mithril_forge": "Works mithril from the deep into the best gear.",
     "alchemy_lab": "Brews rare elixirs from deep crystals, with a risk of backlash.",
-    "temple_of_ancestors": "Raised in stages; each one brings prestige and a lasting blessing."
+    "temple_of_ancestors": "Raised in stages; each one brings prestige and a lasting blessing.",
+    "fishing_hut": "Fishers net and line the lake or river beside it; the catch falls as the water is fished out.",
+    "jetty": "Boats moor here and put out to sea with their crews; the catch is landed and cured on the quay.",
+    "lighthouse": "Its light guides the boats home in storms and at night, so fewer are lost; it burns wood.",
+    "saltern": "Sea water dries in shallow pans in the warm dry months, leaving salt to cure fish.",
+    "cistern": "A stone tank that fills from the roofs when it rains: water that no well or river gives.",
+    "still": "Boils sea water and condenses fresh water: costly in wood, kept for when drink runs short."
   },
   "belts": {
     "lowland": "lowland belt",
     "montane": "mountain forest belt",
     "alpine": "above the tree line",
     "snow": "under snow"
+  },
+  "fish": {
+    "plenty": "Plenty of",
+    "fair": "Fair",
+    "scarce": "Scarce"
   }
 }

@@ -396,6 +396,38 @@ function structureInfo(structure, state, config, tr) {
     const water = Number(state.stockpile && state.stockpile.water);
     if (Number.isFinite(water)) details.push([tr('lens.detail.colony_store'), `${tr('lens.resources.water')} ${num(Math.round(water))}`]);
   }
+  // Fishing and the coast (FISHING.md 6.5).
+  if (type === 'well') {
+    const wellNode = nodeAt(state, structure.x, structure.y);
+    if (wellNode && Number.isFinite(Number(wellNode.salinity))) {
+      details.push([tr('lens.detail.lens_salinity'), `${pct(Number(wellNode.salinity))}%`, wellNode.brackish ? BAD : VALUE]);
+      if (wellNode.brackish) reasons.push({ status: 'bad', text: tr('lens.why.well_brackish') });
+    }
+  }
+  if ((type === 'fishing_hut' || type === 'jetty') && state.fishery && structure.bodyId) {
+    fishFacts(state, config, structure.bodyId, facts, details, reasons, tr);
+  }
+  if (type === 'jetty') {
+    const boats = Array.isArray(structure.boats) ? structure.boats.length : 0;
+    const out = new Set((state.dwarves || []).filter((dwarf) => dwarf.job && dwarf.job.task === 'sail' && dwarf.job.data && dwarf.job.data.jettyId === structure.id
+      && dwarf.x === structure.x && dwarf.y === structure.y).map((dwarf) => dwarf.job.data.boatId)).size;
+    facts.push(tr('lens.here.boats', { count: boats, out }));
+    const lost = Number(state.seaWorks && state.seaWorks.stats && state.seaWorks.stats.lost) || 0;
+    details.push([tr('lens.detail.boats_lost'), String(lost), lost ? BAD : VALUE]);
+  }
+  if (type === 'lighthouse') facts.push(structure.lit ? tr('lens.here.lit') : tr('lens.here.unlit'));
+  if (type === 'lighthouse' && !structure.lit) reasons.push({ status: 'watch', text: tr('lens.why.lighthouse_dark') });
+  if (type === 'saltern' || type === 'jetty' || type === 'fishing_hut') {
+    const salt = Number(state.seaWorks && state.seaWorks.salt);
+    if (Number.isFinite(salt) && (type === 'saltern' || salt > 0)) details.push([tr('lens.detail.salt'), num(Math.round(salt))]);
+  }
+  if (type === 'cistern') {
+    const cisternNode = (state.nodes || []).find((node) => node.source === 'cistern' && node.x === structure.x && node.y === structure.y);
+    if (cisternNode) facts.push(tr('lens.here.cistern', { amount: num(Math.round(Number(cisternNode.remaining) * 10) / 10), capacity: num(cisternNode.capacity) }));
+  }
+  if (type === 'still' && state.coastalWater && state.coastalWater.stats) {
+    details.push([tr('lens.detail.distilled'), num(Math.round(Number(state.coastalWater.stats.distilled) || 0))]);
+  }
   if (type === 'canal' && state.canals && state.canals.stats) {
     details.push([tr('lens.detail.canal_works'), tr('lens.detail.canal_works_value', { dug: Number(state.canals.stats.dug || 0), repaired: Number(state.canals.stats.repaired || 0) })]);
   }
@@ -411,6 +443,25 @@ function structureInfo(structure, state, config, tr) {
   if (near) details.push([tr('lens.detail.village'), near.name ? tr('lens.tile.village_name', { name: near.name, id: near.short }) : near.short]);
   if (near && (type === 'outpost' || type === 'outpost_hall')) details.push([tr('lens.detail.founded'), villageFounding(near.village, config, tr)]);
   return { facts, details, reasons };
+}
+
+// A fished body's stock and this year's catch against its quota.
+function fishFacts(state, config, bodyId, facts, details, reasons, tr) {
+  const { fishBodies } = require('../../simulation/land/fish_stocks');
+  const body = fishBodies(state.terrain, config).bodies.find((entry) => entry.id === bodyId);
+  const book = state.fishery.books && state.fishery.books[bodyId];
+  if (!body || !book || !(body.K > 0)) return;
+  const share = Math.max(0, Math.min(1, Number(book.N) / body.K));
+  const level = share >= 0.4 ? 'plenty' : share >= 0.15 ? 'fair' : 'scarce';
+  facts.push(tr('lens.here.fish', { level: tr(`lens.fish.${level}`), pct: pct(share) }));
+  const intensity = Number(config.fishing && config.fishing.intensity) || 0.15;
+  details.push([tr('lens.detail.year_catch'), tr('lens.detail.year_catch_value', { taken: num(Math.round(Number(book.yearTaken) * 10) / 10), quota: num(Math.round(Number(book.yearStart) * intensity * 10) / 10) })]);
+  if (body.kind === 'sea') {
+    const offshore = state.fishery.books.offshore;
+    const off = fishBodies(state.terrain, config).bodies.find((entry) => entry.id === 'offshore');
+    if (offshore && off && off.K > 0) details.push([tr('lens.detail.offshore'), `${pct(Math.max(0, Math.min(1, Number(offshore.N) / off.K)))}%`]);
+  }
+  if (level === 'scarce') reasons.push({ status: 'watch', text: tr('lens.why.fish_scarce') });
 }
 
 // The problems of a resource node.

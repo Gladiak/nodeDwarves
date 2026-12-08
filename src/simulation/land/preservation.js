@@ -15,6 +15,7 @@ const { createStructure, getVillageCenter, isBuildableCell } = require('../econo
 const { hasInputs, consumeInputs } = require('../economy/resources');
 const { getLeverSetting } = require('../council/levers');
 const { getTechniqueFactor } = require('../people/knowledge');
+const { fishingEnabled, slowProvisionFactor, settleSlowProvisions } = require('./fishery');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -100,9 +101,13 @@ function updatePreservation(state, config, runtime) {
   const record = ensurePreservationState(state);
   const stock = state.stockpile;
   const freshLoss = num(stock.food) * settings.freshSpoil;
-  const provisionLoss = num(stock.provisions) * settings.provisionSpoil * getTechniqueFactor(state, config, 'smoking');
+  // Dried and salted fish among the provisions keeps longer (fishing, FISHING.md 5.6).
+  const fish = fishingEnabled(config) && state.fishery;
+  const provisionRate = settings.provisionSpoil * getTechniqueFactor(state, config, 'smoking');
+  const provisionLoss = fish ? num(stock.provisions) * provisionRate * slowProvisionFactor(state, config) : num(stock.provisions) * settings.provisionSpoil * getTechniqueFactor(state, config, 'smoking');
   stock.food = Math.max(0, num(stock.food) - freshLoss);
   if (stock.provisions !== undefined) stock.provisions = Math.max(0, num(stock.provisions) - provisionLoss);
+  if (fish) settleSlowProvisions(state, config, provisionRate);
   record.stats.spoiledFresh += freshLoss;
   record.stats.spoiledProvisions += provisionLoss;
   if (Number(state.tick || 0) % settings.planInterval === 0) {

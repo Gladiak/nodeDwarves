@@ -69,6 +69,9 @@ const { updateOutposts } = require('./economy/outposts');
 const { updateEcology } = require('./land/ecology');
 const { withCouncilLevers } = require('./council/council_levers');
 const { updateWaterWorks } = require('./economy/water_works');
+const { updateFishery } = require('./land/fishery');
+const { updateSeafaring } = require('./economy/seafaring');
+const { updateCoastalWater } = require('./economy/coastal_water');
 const { updateGuild } = require('./guild/explorers_guild');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
@@ -117,6 +120,8 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   measureFlow(state, 'canals', () => inStream('updateCanals', () => updateCanals(state, config, runtime)));
   measureFlow(state, 'herding', () => inStream('updateHerding', () => updateHerding(state, config, runtime)));
   measureFlow(state, 'hunting', () => inStream('updateHunting', () => updateHunting(state, config, runtime)));
+  measureFlow(state, 'fishery', () => inStream('updateFishery', () => updateFishery(state, config, runtime)));
+  measureFlow(state, 'fishery', () => inStream('updateSeafaring', () => updateSeafaring(state, config, runtime)));
   measureFlow(state, 'spoilage', () => inStream('updatePreservation', () => updatePreservation(state, config, runtime)));
   const housingPenalty = getWinterHousingPenalty(state, config);
   const weatherNeedMultiplier = getWeatherModifier(state, config, 'needDecay', 1);
@@ -215,6 +220,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('tickTerrainCooldowns', () => tickTerrainCooldowns(state));
   measureFlow(state, 'storage', () => inStream('updateHouseStorage', () => updateHouseStorage(state, config)));
   inStream('regenerateNodes', () => regenerateNodes(state, config));
+  inStream('updateCoastalWater', () => updateCoastalWater(state, config, runtime));
   measureFlow(state, 'raids', () => inStream('updateRaidTick', () => updateRaidTick(state, config, runtime)));
   measureFlow(state, 'wildlife', () => inStream('updateWildlifeTick', () => updateWildlifeTick(state, config, runtime)));
   inStream('updatePastureBirths', () => updatePastureBirths(state, config));

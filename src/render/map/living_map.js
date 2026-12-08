@@ -88,6 +88,17 @@ function livingLegendEntries(config) {
     [s.lodge, 'hunting lodge', 'lodge'], [s.granary, 'granary', 'granary'], [s.latrine, 'latrine', 'latrine'],
     [s.hospital, 'hospital', 'hospital'], [s.outpost, 'outpost hall', 'outpost'], [s.forest_cleared, 'cleared forest', 'forest_cleared'],
   ];
+  // Fishing and the coast (FISHING.md 6.5), each with its own switch.
+  const fishing = config.fishing || {};
+  if (fishing.enabled === true) {
+    entries.push([s.fishing_hut, 'fishing hut', 'fishing_hut']);
+    if (fishing.boats && fishing.boats.enabled === true) entries.push([s.jetty, 'jetty', 'jetty'], [s.boat, 'boat', 'boat']);
+    if (fishing.boats && fishing.boats.enabled === true && fishing.lighthouse && fishing.lighthouse.enabled === true) entries.push([s.lighthouse, 'lighthouse', 'lighthouse']);
+    if (config.salt && config.salt.enabled === true) entries.push([s.saltern, 'salt pans', 'saltern']);
+  }
+  const coastal = config.coastalWater || {};
+  if (coastal.enabled === true && coastal.cistern && coastal.cistern.enabled === true) entries.push([s.cistern, 'cistern', 'cistern']);
+  if (coastal.enabled === true && coastal.still && coastal.still.enabled === true) entries.push([s.still, 'still', 'still']);
   return entries.filter(([symbol]) => symbol);
 }
 

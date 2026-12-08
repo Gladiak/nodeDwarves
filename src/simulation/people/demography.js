@@ -60,7 +60,7 @@ function getDemographySettings(config) {
   };
 }
 
-const SUBSISTENCE_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve']);
+const SUBSISTENCE_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve', 'fish', 'sail']);
 
 // Share of the able adults fetching food and water this tick (gathering both, field, herd, hunt and preserving tasks).
 function subsistenceShare(state, config) {
@@ -207,6 +207,9 @@ function potentialFoodPerTick(state, config) {
       total += (ranges && route.carrying !== undefined ? Math.min(take, growth * num(route.carrying) / 4) : take) / yearTicks;
     }
   }
+  // Fishing (FISHING.md 5.9): each fished body at most its sustainable yield.
+  const fish = config.fishing && config.fishing.enabled === true ? require('../land/fishery').fishCapacityPerTick(state, config, yearTicks) : 0;
+  if (fish > 0) total += fish;
   total += freeLandPotential(state, config);
   // Foraging and trade feed the colony too, counted from the ledger up to `forageCap` of the need (with no
   // cap capacity tracked population; without them the throttle bit below what the colony could feed, E68).
@@ -254,7 +257,8 @@ function potentialWaterPerTick(state, config) {
   const cooldown = Math.max(1, num(resources.terrainCooldownTicks && (resources.terrainCooldownTicks.water ?? resources.terrainCooldownTicks.default), 55));
   const yieldPerTrip = num(config.jobs && config.jobs.gatherYield && config.jobs.gatherYield.water, 1);
   const regen = resources.nodeRegen || {};
-  const wells = (state.nodes || []).filter((node) => node.id === 'water').length;
+  // A coastal well turned brackish gives nothing; cisterns count at their yearly mean (coastal water, FISHING.md 5.8).
+  const wells = (state.nodes || []).filter((node) => node.id === 'water' && !node.brackish && node.source !== 'cistern').length;
   // Winter yields and regen fall (season modifiers): count the lean season, not the average.
   const modifiers = Object.values((config.seasons && config.seasons.modifiers) || { s: { gatherYield: 1, nodeRegen: 1 } });
   const lean = Math.max(0.1, Math.min(...modifiers.map((m) => num(m.gatherYield, 1))));
@@ -270,8 +274,10 @@ function potentialWaterPerTick(state, config) {
   const value = honest.enabled
     ? honestWaterPerTick(state, config, honest, { centers, sources, cooldown, yieldPerTrip, perNode, lean })
     : tiles * yieldPerTrip / cooldown * lean + wells * perNode;
-  state.demographyWater = { tick, key: layers.terrainKey, value };
-  return value;
+  const cisterns = config.coastalWater && config.coastalWater.enabled === true ? require('../economy/coastal_water').cisternWaterPerTick(state, config) : 0;
+  const total = cisterns > 0 ? value + cisterns : value;
+  state.demographyWater = { tick, key: layers.terrainKey, value: total };
+  return total;
 }
 
 // Honest water capacity settings (STRATEGY.md P1b, `waterWorks.honestCapacity`).
@@ -300,7 +306,7 @@ function honestWaterPerTick(state, config, honest, base) {
   const cost = (distance) => (2 * distance * honest.ticksPerStep + gatherTicks) / perTrip;
   const list = [];
   for (const node of state.nodes || []) {
-    if (node.id === 'water') list.push({ rate: base.perNode, cost: cost(distanceTo(node.x, node.y)) });
+    if (node.id === 'water' && !node.brackish && node.source !== 'cistern') list.push({ rate: base.perNode, cost: cost(distanceTo(node.x, node.y)) });
   }
   const layers = state.mapLayers;
   const seen = new Set();

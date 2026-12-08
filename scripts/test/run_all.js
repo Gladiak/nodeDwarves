@@ -37,6 +37,7 @@ const SUITES = [
   'scripts/test/test_ruins_contracts.js',
   'scripts/test/test_wild_herds.js',
   'scripts/test/test_terrain_variety.js',
+  'scripts/test/test_fishery_contracts.js',
   'scripts/test/test_telemetry_report_contracts.js',
   'scripts/test/test_chronicle_retention_contracts.js',
   'scripts/test/test_governor_contracts.js',

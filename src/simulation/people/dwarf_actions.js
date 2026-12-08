@@ -794,6 +794,8 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const removeDepleted = resourceConfig.removeDepletedNodes === true;
 
     targetNode.remaining = Math.max(0, Number(targetNode.remaining || 0) - amount);
+    // A coastal well keeps what is drawn from it for its lens (coastal_water.js).
+    if (targetNode.salinity !== undefined) targetNode.drawn = Number(targetNode.drawn || 0) + amount;
     if (targetNode.remaining <= 0 && (removeDepleted || !regenEnabled)) {
       removeNode(state, targetNode.nodeId);
     }

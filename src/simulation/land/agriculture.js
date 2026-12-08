@@ -367,7 +367,15 @@ function planFields(state, config, runtime, settings) {
   const existing = fields(state);
   record.planned = record.planned.filter((site) => isBuildableCell(state, runtime, site.x, site.y, 'field'));
   const need = state.production && state.production.needPerTick ? num(state.production.needPerTick.food) : 0;
-  const yearNeed = need * yearTicksOf(config) * settings.coverage;
+  let yearNeed = need * yearTicksOf(config) * settings.coverage;
+  // Fish replaces fields (FISHING.md 4.2): the fish landed in the last years comes off the need, never more than
+  // `fishing.maxShare` of it.
+  const fishing = config.fishing;
+  if (fishing && fishing.enabled === true && fishing.replaceFields !== false) {
+    const fish = require('./fishery').fishSupplyPerYear(state, config) * settings.coverage;
+    const maxShare = Math.min(1, Math.max(0, Number.isFinite(Number(fishing.maxShare)) ? Number(fishing.maxShare) : 0.35));
+    if (fish > 0) yearNeed = Math.max(yearNeed * (1 - maxShare), yearNeed - fish);
+  }
   // Q1: fields resting in fallow yield nothing this year, so only the producing ones cover the need.
   const producing = existing.filter((field) => !(field.crop && field.crop.resting));
   let mean = 0;

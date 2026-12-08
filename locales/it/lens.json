@@ -126,7 +126,12 @@
     "trades_of": "scambi {done}/{max}",
     "tools": "attrezzi livello {level}/{max}",
     "brewing_now": "un elisir in preparazione",
-    "lab_idle": "nessun elisir in preparazione"
+    "lab_idle": "nessun elisir in preparazione",
+    "fish": "Pesce {level} ({pct}% di quanto l'acqua ne regge)",
+    "boats": "{count} barche, {out} in mare",
+    "lit": "acceso",
+    "unlit": "spento: niente legna da bruciare",
+    "cistern": "{amount}/{capacity} acqua"
   },
   "crop": {
     "idle": "campo spoglio",
@@ -161,7 +166,13 @@
     "outpost_hall": "Sala dell'avamposto",
     "mithril_forge": "Forgia del mithril",
     "alchemy_lab": "Laboratorio alchemico",
-    "temple_of_ancestors": "Tempio degli Antenati"
+    "temple_of_ancestors": "Tempio degli Antenati",
+    "fishing_hut": "Capanno da pesca",
+    "jetty": "Pontile",
+    "lighthouse": "Faro",
+    "saltern": "Saline",
+    "cistern": "Cisterna",
+    "still": "Distillatore"
   },
   "resources": {
     "food": "cibo",
@@ -262,7 +273,10 @@
     "thirsty": "Assetato: oltre la soglia del Rapporto",
     "sick": "Malato: fermo finché non guarisce",
     "idle": "Senza lavoro: nessun compito aperto fa per lui",
-    "idle_levy": "Senza lavoro mentre il prelievo chiama tutti"
+    "idle_levy": "Senza lavoro mentre il prelievo chiama tutti",
+    "well_brackish": "L'acqua salata è risalita sotto il pozzo: non dà nulla finché la pioggia non ricarica la falda",
+    "fish_scarce": "Pesca eccessiva: il pescato resta scarso finché il pesce non si riproduce",
+    "lighthouse_dark": "Il faro è spento: niente legna in magazzino"
   },
   "themes": {
     "fertility": {
@@ -374,7 +388,14 @@
     "founded_year": "anno {year}",
     "ruins": "Rovine",
     "ruins_value": "{name}, di un'epoca perduta (solo paesaggio)",
-    "belt": "Fascia altitudinale"
+    "belt": "Fascia altitudinale",
+    "lens_salinity": "Salinità della falda",
+    "year_catch": "Pescato dell'anno",
+    "year_catch_value": "{taken} su {quota}",
+    "offshore": "Banchi al largo",
+    "boats_lost": "Barche perse",
+    "salt": "Sale in magazzino",
+    "distilled": "Acqua distillata"
   },
   "lines": {
     "farming": "agricoltura",
@@ -406,12 +427,23 @@
     "outpost_hall": "Sala di un nuovo villaggio fondato dove la terra aveva spazio per crescere.",
     "mithril_forge": "Lavora il mithril delle profondità nell'equipaggiamento migliore.",
     "alchemy_lab": "Distilla elisir rari dai cristalli profondi, con il rischio di un contraccolpo.",
-    "temple_of_ancestors": "Si innalza per fasi; ognuna porta prestigio e una benedizione duratura."
+    "temple_of_ancestors": "Si innalza per fasi; ognuna porta prestigio e una benedizione duratura.",
+    "fishing_hut": "I pescatori calano reti e lenze nel lago o nel fiume accanto; il pescato cala se l'acqua viene sfruttata troppo.",
+    "jetty": "Qui attraccano le barche e prendono il mare con i loro equipaggi; il pescato si sbarca e si conserva sulla banchina.",
+    "lighthouse": "La sua luce guida le barche a casa nelle tempeste e di notte, così se ne perdono meno; brucia legna.",
+    "saltern": "L'acqua di mare evapora in vasche basse nei mesi caldi e asciutti e lascia il sale per conservare il pesce.",
+    "cistern": "Una vasca di pietra che si riempie dai tetti quando piove: acqua che nessun pozzo o fiume dà.",
+    "still": "Fa bollire l'acqua di mare e ne condensa acqua dolce: costa molta legna, si usa quando manca da bere."
   },
   "belts": {
     "lowland": "fascia basale",
     "montane": "fascia del bosco montano",
     "alpine": "sopra il limite degli alberi",
     "snow": "sotto la neve"
+  },
+  "fish": {
+    "plenty": "abbondante",
+    "fair": "discreto",
+    "scarce": "scarso"
   }
 }

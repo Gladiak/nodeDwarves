@@ -16,9 +16,12 @@ const { getLeverSetting } = require('../council/levers');
 const { composeModifiers } = require('../modifier_ledger');
 
 const CASTES = ['providers', 'builders', 'guards', 'delvers'];
-const PROVIDER_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve']);
+const PROVIDER_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve', 'fish', 'sail', 'saltworks']);
 const BUILD_ACTIONS = new Set(['build']);
-const TASK_LINES = { farm: 'farming', herd: 'herding', hunt: 'hunting', preserve: 'preserving', canal: 'building', sanitation: 'building' };
+const TASK_LINES = {
+  farm: 'farming', herd: 'herding', hunt: 'hunting', preserve: 'preserving', canal: 'building', sanitation: 'building',
+  fish: 'fishing', sail: 'seafaring', saltworks: 'preserving', coastal: 'building',
+};
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 

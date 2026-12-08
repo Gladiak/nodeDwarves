@@ -203,7 +203,9 @@
     "expedition": "Spedizione",
     "league": "Lega",
     "champion": "Campione",
-    "now": "Ora"
+    "now": "Ora",
+    "fishery": "Pesca",
+    "coastal_water": "Acqua costiera"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -455,7 +457,14 @@
     "camps_raiders": "Gli accampamenti di predoni aumentano il rischio di attacchi.",
     "camps_calm": "Nessun accampamento ostile nei dintorni.",
     "no_buildings": "Ancora nessuna struttura.",
-    "no_priority": "nessuna"
+    "no_priority": "nessuna",
+    "fishery": "{share} del cibo, pesce al {stock}",
+    "fishery_good": "Le acque reggono il loro pesce; i pescatori prendono quanto si riproduce.",
+    "fishery_thin": "Le acque si stanno impoverendo: pescate meno finché il pesce non si riproduce.",
+    "fishery_gone": "Le acque pescate sono quasi vuote.",
+    "coastal_water": "{cisterns} cisterne, {wells} pozzi costieri ({brackish} salmastri)",
+    "coastal_water_good": "I pozzi costieri restano dolci e le cisterne raccolgono la pioggia.",
+    "coastal_water_brackish": "L'acqua salata è risalita sotto alcuni pozzi: riposano finché la pioggia non ricarica la falda."
   },
   "buildings": {
     "house_one": "{count} casa",

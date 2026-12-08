@@ -57,6 +57,10 @@ function regenerateNodes(state, config) {
   const fractional = Array.isArray(regenConfig.fractional) && regenConfig.fractional.length ? new Set(regenConfig.fractional) : null;
 
   for (const node of state.nodes) {
+    // Cisterns fill only from the rain (coastal_water.js).
+    if (node.source === 'cistern') {
+      continue;
+    }
     const capacity = Math.max(0, Number(node.capacity || 0));
     const remaining = Math.max(0, Number(node.remaining || 0));
     if (remaining >= capacity) {
