@@ -24,7 +24,8 @@ Contents:
 10. Measurement plan
 11. Stages and order
 12. Decisions of the user
-13. Sources
+13. What was built (2026-12-08)
+14. Sources
 
 ---
 
@@ -705,7 +706,71 @@ option). They fix the design above; its numbers stay proposals until measured.
 | 6 | How does the colony reach the sea? | With a fishing hamlet: the first village stays where it is, an outpost is founded on the shore (by a river mouth when there is one) from about 120 dwarves; no founding rule for the coast is planned |
 | 7 | May a coast colony be thirstier than an inland one? | Yes, within the safety rules: drink at least the need (median from tick 4,000), no game below 0.8 for a year, no thirst death, the avoidable rate not up beyond one SE (the stage 0 rules of section 10) |
 
-## 13. Sources
+## 13. What was built (2026-12-08)
+
+The stages 0-4 were built in one change on the branch `salt-sea`, every part behind a switch that is off until
+measured (with all of them off the simulation fingerprint is IDENTICAL). The numbers are the config's
+(`fishing`, `salt`, `coastalWater`); the measurements are in `DEVELOPMENT.md` (open step 13 and the evidence
+rows from E206). Where the build differs from the design above, the build is said here.
+
+**Stocks** (`src/simulation/land/fish_stocks.js`): the fish bodies are found once per terrain (cached): lakes,
+rivers (8-connected, so a river drawn on the diagonal stays one body), the sea and, beyond the map's edge, the
+offshore grounds (the sea's cells on the map's border times a reach of 30 cells). Carrying capacity K is the area
+(2 ha a lake or sea cell, 0.3 ha a river cell) times 300 kg/ha in lakes and 200 in rivers and the sea, divided by
+the kilograms in a food unit (400 fresh-water, 300 sea); sea water beyond the shelf (20 m) counts half. Growth is
+logistic (r 0.5 fresh-water, 0.4 sea) once a year in spring; a harsh winter kills 20% of a lake's fish. A river
+of at least 15 cells that meets the sea or the map's edge has a run (K 24, r 0.5) passing in spring and autumn,
+a quarter of which can be taken. The yearly quota is the intensity (0.15) times the stock after spring growth, so
+a fished body settles well above half its K; catches per hour fall with N/K.
+
+**Fishing** (`src/simulation/land/fishery.js`): fishing huts (4 wood, 30 ticks) on a lake of 60 cells or a river
+of 12 within 28 steps of a village, from 30 dwarves and only on a body whose quota is at least 1 food a year; two
+fishers per hut, 10-tick trips. Weirs, ice fishing and the curing house were not built. Fresh fish is eaten first
+at up to 0.35 of the food need's pace; whatever the colony will not eat within a tick is cured at landing, by salt
+when there is salt in store (1 salt a food, 5% loss, spoils at half the provisions' rate), by drying in clear or
+cold weather in winter and spring (5% loss, a fifth of the rate) and otherwise by smoking (0.2 wood a food, 10%
+loss); cured fish joins the provisions. Fresh fish left over spoils at 6-30% a tick by season. The fields are
+planned on the need minus the fish landed (the three-year mean), never below 65% of the need (`maxShare` 0.35).
+Fish counts for its calories only (decision 5); there is no new resource.
+
+**The fishing hamlet, jetties and boats** (`src/simulation/economy/seafaring.js`): a colony of 120 dwarves with no
+village within 12 cells of the sea asks the outpost planner for a hamlet on the shore (2-5 cells from the water, 15
+or more from the other settlements, off fertile land and marsh, nearest fresh water); each village by the sea builds
+up to two jetties (8 wood, 60 ticks, on a land cell touching the sea within 10 of the village, deeper water
+preferred; `╥` drawn towards the sea), the second once the first has its three boats (6 wood, 40 ticks each). A boat sails with a crew of three: two ticks
+out, four fishing, two back on the coastal grounds, or four out to the grounds beyond the map's edge; no boat
+leaves in a storm. Each trip risks the boat by the weather (7 in a million in clear weather, 20 in rain or cold, a
+third of a percent in a storm that catches it at sea), halved by the crew's seafaring experience; a lost boat
+drowns its crew (`drowning`, an avoidable cause). Boats wear out (0.15% a trip) and are rebuilt. The swimming of
+stage 5 was not built: the dwarves wade the shallow band only.
+
+**The lighthouse**: one stone tower (16 stone, 8 wood, 150 ticks) by a jetty with two boats or more, burning
+0.006 wood a tick; a lit lighthouse cuts the loss risk of the boats within 15 cells to 0.6. The harbour and the
+keeper were not built.
+
+**Salt** (`src/simulation/economy/seafaring.js`): up to two salt pans (`▒`, 4 stone and 2 wood, 80 ticks) on flat
+land touching the sea (plain, steppe, marsh, pasture, grass or forest: the generator's shores are mostly forest),
+raked in spring, summer and autumn in clear or dry weather (8 ticks for 1 salt, 1.3 in a drought) up to 40 salt in
+store. No brine boiling.
+
+**Fresh water on the coast** (`src/simulation/economy/coastal_water.js`): a well within 10 cells of the sea draws
+on the fresh-water lens: its salinity rises with every unit drawn (0.012, less near the lens's inner edge) and
+falls back with rain (0.006 a tick) or slowly in clear weather; at 0.5 it is brackish and nobody draws from it
+until it is back under 0.25. Cisterns (`◙`, 6 stone and 2 wood, 60 ticks, up to 12, built when water is under 3
+months in store) hold 15 water and fill only in rain and storms (0.16 a tick). The still (`σ`, 4 stone and 2 iron)
+turns wood into water (0.15 wood a unit, two hands, batches of 2) when water in store is under one month.
+
+**Map, lens and report**: boats are drawn on their lanes (out and back, leaving the map for the offshore grounds;
+crews at sea are on their boat); the lighthouse `♀` keeps its light at night; the lens shows a fished body's stock
+(plenty, fair, scarce), the year's catch against the quota, a jetty's boats and losses, a well's salinity, a
+cistern's fill and the still's output; the Colony Report's Economy page has a fishing row and a coastal water
+row. The Seven Kingdoms' holds keep fishing and coastal water off (`kingdoms.colonyOverrides`).
+
+**Not built**: weirs, ice fishing, the curing house as a building, the herring glut as an event, the harbour,
+swimming and rescue (stage 5), fish ponds and the salt trade (stage 6), the `seamanship` technique (the boats
+fish offshore from the start), and council levers for fishing (the defaults are used).
+
+## 14. Sources
 
 Fetched for this analysis (2026-12-08):
 

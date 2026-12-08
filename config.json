@@ -5420,7 +5420,7 @@
       "capacity": 15,
       "fillPerTick": 0.16,
       "weather": ["rain", "storm"],
-      "wetShare": 0.26,
+      "wetShare": 0.26, "inCapacity": true,
       "max": 12,
       "belowMonths": 3,
       "siteRadius": 10

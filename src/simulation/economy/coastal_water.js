@@ -44,6 +44,7 @@ function getCoastalWaterSettings(config) {
       fillPerTick: Math.max(0, num(cistern.fillPerTick, 0.16)),
       weather: Array.isArray(cistern.weather) ? cistern.weather : ['rain', 'storm'],
       wetShare: clamp01(num(cistern.wetShare, 0.26)),
+      inCapacity: cistern.inCapacity !== false,
       max: Math.max(0, Math.floor(num(cistern.max, 12))),
       belowMonths: Math.max(0, num(cistern.belowMonths, 3)),
       siteRadius: Math.max(2, Math.floor(num(cistern.siteRadius, 10))),
@@ -174,10 +175,11 @@ function updateCoastalWater(state, config, runtime) {
   if (Number(state.tick || 0) % settings.planInterval === 0) plan(state, config, runtime, settings, record);
 }
 
-// Water per tick the cisterns give at their yearly mean (0 without them); for demography's water capacity.
+// Water per tick the cisterns give at their yearly mean (0 without them); for demography's water capacity. With
+// `cistern.inCapacity` false the cisterns are a reserve against droughts only and the births do not count them.
 function cisternWaterPerTick(state, config) {
   const settings = getCoastalWaterSettings(config);
-  if (!settings.cistern.enabled) return 0;
+  if (!settings.cistern.enabled || !settings.cistern.inCapacity) return 0;
   const count = (state.nodes || []).filter((node) => node.source === 'cistern').length;
   return count * settings.cistern.fillPerTick * settings.cistern.wetShare;
 }
