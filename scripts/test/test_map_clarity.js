@@ -678,6 +678,8 @@ if (Object.keys(ruinGlyphs).length) {
   const world = loadConfig(configPath);
   world.display.terrain.seed = 34;
   if (world.display.weather_effects) world.display.weather_effects.enabled = false;
+  // Ruins are drawn in the terrain layer too (an elven ruin may stand in a conifer forest): off here.
+  if (world.display.ruins) world.display.ruins.enabled = false;
   const runtime = { gridWidth: 118, gridHeight: 38 };
   const state = createInitialState(world, runtime);
   const palette = getColorConfig(world);

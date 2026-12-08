@@ -12,18 +12,28 @@ const crypto = require('crypto');
 const { loadConfig } = require('../../src/config');
 const { buildRuntime } = require('../../src/runtime');
 const { createTerrain } = require('../../src/state/terrain');
-const { ARCHETYPES } = require('../../src/state/relief');
+const { ARCHETYPES, VARIED_ARCHETYPES } = require('../../src/state/relief');
 
 const SEEDS = 80;
 const base = loadConfig(path.join(__dirname, '..', '..', 'config.json'));
 assert.equal(base.display.terrain.generator, 'relief', 'the game uses the relief generator');
 const MOUNT = new Set(['mountain', 'stone']);
 
-// Terrain of one seed on a 120 x 40 terminal (118 x 38 map), optionally with another generator.
-function terrainFor(seed, generator = null) {
+// Varied worlds (E205): the switch on, with the configured weights once every varied archetype has one, else
+// every archetype equally likely.
+function variedRelief() {
+  const relief = JSON.parse(JSON.stringify(base.display.terrain.relief));
+  relief.variety = { ...relief.variety, enabled: true };
+  if (!VARIED_ARCHETYPES.every((kind) => Number(relief.archetypeWeights[kind]) > 0)) relief.archetypeWeights = Object.fromEntries(VARIED_ARCHETYPES.map((kind) => [kind, 1]));
+  return relief;
+}
+
+// Terrain of one seed on a 120 x 40 terminal (118 x 38 map), optionally with another generator or relief settings.
+function terrainFor(seed, generator = null, relief = null) {
   const config = JSON.parse(JSON.stringify(base));
   config.display = { ...config.display, autoSize: false, width: 120, height: 40, terrain: { ...config.display.terrain, seed } };
   if (generator) config.display.terrain.generator = generator;
+  if (relief) config.display.terrain.relief = relief;
   const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
   return createTerrain(config, runtime, null);
 }
@@ -66,43 +76,59 @@ for (let s = 1; s <= 3; s += 1) terrainFor(s);
 assert.equal(digest(terrainFor(4242)), digest(first), 'the same seed must give the same world');
 assert.notEqual(digest(terrainFor(4243)), digest(first), 'two seeds gave the same world');
 
-const kinds = {}; const masks = []; let ringCount = 0; let peakSum = 0;
-for (let i = 1; i <= SEEDS; i += 1) {
-  const terrain = terrainFor(i * 101);
-  const { types, width: W, height: H } = terrain;
-  kinds[terrain.relief.archetype] = (kinds[terrain.relief.archetype] || 0) + 1;
-  const counts = {}; for (const row of types) for (const t of row) counts[t] = (counts[t] || 0) + 1;
-  const total = W * H; const minimums = base.display.terrain.minimumTiles;
-  // The food floor is best effort near water (the valley generator also lands a few tiles short): 95%.
-  assert.ok((counts.food || 0) >= 0.95 * minimums.food, `seed ${i * 101}: ${counts.food || 0} food tiles < 95% of ${minimums.food}`);
-  assert.ok((counts.pasture || 0) >= minimums.pasture, `seed ${i * 101}: too few pasture tiles`);
-  assert.ok((counts.stone || 0) >= minimums.stone, `seed ${i * 101}: too few stone tiles`);
-  assert.ok((counts.mountain || 0) + (counts.stone || 0) >= minimums.mountain, `seed ${i * 101}: too few mountain tiles`);
-  const water = ((counts.river || 0) + (counts.lake || 0) + (counts.marsh || 0)) / total;
-  assert.ok(water >= 0.02 && water <= 0.2, `seed ${i * 101}: water share ${water.toFixed(3)} outside 2-20%`);
-  const walkable = terrain.walkable.flat().filter(Boolean).length / total;
-  assert.ok(walkable >= 0.8, `seed ${i * 101}: only ${(100 * walkable).toFixed(0)}% walkable`);
-  assert.ok((counts.river || 0) > 0, `seed ${i * 101}: no river`);
-  masks.push(types.map((row) => row.map((t) => MOUNT.has(t))));
-  ringCount += holes(types);
-  peakSum += peaksPer100(terrain);
+// Floors, rivers, archetype coverage and layout variety of SEEDS worlds of one relief setting. A coast world's sea
+// may take up to 30% of the map (and as much of its walkable land).
+function checkWorlds(label, relief, archetypes) {
+  const kinds = {}; const masks = []; let ringCount = 0; let peakSum = 0;
+  for (let i = 1; i <= SEEDS; i += 1) {
+    const terrain = terrainFor(i * 101, null, relief);
+    const { types, width: W, height: H } = terrain; const kind = terrain.relief.archetype; const at = `${label} seed ${i * 101} (${kind})`;
+    kinds[kind] = (kinds[kind] || 0) + 1;
+    const counts = {}; for (const row of types) for (const t of row) counts[t] = (counts[t] || 0) + 1;
+    const total = W * H; const minimums = base.display.terrain.minimumTiles; const sea = kind === 'coast';
+    // The food floor is best effort near water (the valley generator also lands a few tiles short): 95%.
+    assert.ok((counts.food || 0) >= 0.95 * minimums.food, `${at}: ${counts.food || 0} food tiles < 95% of ${minimums.food}`);
+    assert.ok((counts.pasture || 0) >= minimums.pasture, `${at}: too few pasture tiles`);
+    assert.ok((counts.stone || 0) >= minimums.stone, `${at}: too few stone tiles`);
+    assert.ok((counts.mountain || 0) + (counts.stone || 0) >= minimums.mountain, `${at}: too few mountain tiles`);
+    const water = ((counts.river || 0) + (counts.lake || 0) + (counts.marsh || 0)) / total;
+    assert.ok(water >= 0.02 && water <= (sea ? 0.3 : 0.2), `${at}: water share ${water.toFixed(3)} outside 2-${sea ? 30 : 20}%`);
+    const walkable = terrain.walkable.flat().filter(Boolean).length / total;
+    assert.ok(walkable >= (sea ? 0.7 : 0.8), `${at}: only ${(100 * walkable).toFixed(0)}% walkable`);
+    assert.ok((counts.river || 0) > 0, `${at}: no river`);
+    if (sea) {
+      // The sea lies along the border: a good part of the border cells is water.
+      let border = 0; let wet = 0;
+      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (!x || !y || x === W - 1 || y === H - 1) { border += 1; if (types[y][x] === 'lake') wet += 1; }
+      assert.ok(wet / border >= 0.06, `${at}: the sea does not reach the border (${(100 * wet / border).toFixed(0)}% of it)`);
+    }
+    masks.push(types.map((row) => row.map((t) => MOUNT.has(t))));
+    ringCount += holes(types);
+    peakSum += peaksPer100(terrain);
+  }
+  for (const kind of archetypes) assert.ok(kinds[kind] > 0, `${label}: archetype ${kind} never drawn in ${SEEDS} worlds`);
+  let iou = 0; let pairs = 0;
+  for (let a = 0; a < masks.length; a += 1) for (let b = a + 1; b < masks.length; b += 1) {
+    let inter = 0; let union = 0;
+    for (let y = 0; y < masks[a].length; y += 1) for (let x = 0; x < masks[a][0].length; x += 1) { if (masks[a][y][x] && masks[b][y][x]) inter += 1; if (masks[a][y][x] || masks[b][y][x]) union += 1; }
+    if (union) { iou += inter / union; pairs += 1; }
+  }
+  const similarity = iou / pairs; const rings = ringCount / SEEDS; const peaks = peakSum / SEEDS;
+  assert.ok(similarity <= 0.08, `${label}: mountain layouts overlap too much between worlds (${similarity.toFixed(3)} > 0.08)`);
+  assert.ok(rings <= 0.4, `${label}: ranges form closed rings (${rings.toFixed(2)} per map > 0.4)`);
+  assert.ok(peaks >= 3, `${label}: mountains lack summits (${peaks.toFixed(2)} peaks per 100 mountain tiles < 3)`);
+  return `${label} ${Object.keys(kinds).length} archetypes, overlap ${similarity.toFixed(3)}, rings ${rings.toFixed(2)}/map, peaks ${peaks.toFixed(1)}/100`;
 }
-for (const kind of ARCHETYPES) assert.ok(kinds[kind] > 0, `archetype ${kind} never drawn in ${SEEDS} worlds`);
-let iou = 0; let pairs = 0;
-for (let a = 0; a < masks.length; a += 1) for (let b = a + 1; b < masks.length; b += 1) {
-  let inter = 0; let union = 0;
-  for (let y = 0; y < masks[a].length; y += 1) for (let x = 0; x < masks[a][0].length; x += 1) { if (masks[a][y][x] && masks[b][y][x]) inter += 1; if (masks[a][y][x] || masks[b][y][x]) union += 1; }
-  if (union) { iou += inter / union; pairs += 1; }
-}
-const similarity = iou / pairs; const rings = ringCount / SEEDS; const peaks = peakSum / SEEDS;
-assert.ok(similarity <= 0.08, `mountain layouts overlap too much between worlds (${similarity.toFixed(3)} > 0.08)`);
-assert.ok(rings <= 0.4, `ranges form closed rings (${rings.toFixed(2)} per map > 0.4)`);
-assert.ok(peaks >= 3, `mountains lack summits (${peaks.toFixed(2)} peaks per 100 mountain tiles < 3)`);
+const active = base.display.terrain.relief.variety && base.display.terrain.relief.variety.enabled === true;
+const results = [checkWorlds('game', null, active ? VARIED_ARCHETYPES : ARCHETYPES)];
+if (!active) results.push(checkWorlds('varied', variedRelief(), VARIED_ARCHETYPES));
+// Varied worlds: the same seed gives the same world, and the switch changes the world.
+const varied = terrainFor(4242, null, variedRelief());
+assert.equal(digest(terrainFor(4242, null, variedRelief())), digest(varied), 'varied worlds: the same seed must give the same world');
 
 // The old valley generator stays selectable (old-game profile, c08 reference) and deterministic.
 const valley = terrainFor(4242, 'valley');
 assert.ok(!valley.generator && !valley.relief, 'the valley generator returned a relief terrain');
 assert.equal(JSON.stringify(terrainFor(4242, 'valley').types), JSON.stringify(valley.types), 'the valley generator is not deterministic');
 
-console.log(`Terrain variety: PASS ${SEEDS} worlds, ${Object.keys(kinds).length} archetypes, layout overlap ${similarity.toFixed(3)}, `
-  + `rings ${rings.toFixed(2)}/map, peaks ${peaks.toFixed(1)}/100, floors, determinism, valley generator`);
+console.log(`Terrain variety: PASS ${SEEDS} worlds each: ${results.join('; ')}; floors, determinism, valley generator`);

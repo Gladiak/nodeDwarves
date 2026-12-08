@@ -11,14 +11,23 @@
 // hollows, berries at forest edges, rock faces on the steepest table edges. Pure on (width, height, seed,
 // settings): its own seeded PRNG, never Math.random. Returns the terrain classes; terrain.js adds stone,
 // minimum tile guarantees, walkability and the shared terrain fields.
+//
+// Varied worlds (`variety.enabled`, E205): the big shapes stand anywhere on the map and may run off its edge,
+// no shape is drawn whole (a massif has two to four uneven arms, a basin and a highland rim wander and are cut by
+// passes, cliffs come in separate faces, a canyon changes width and may branch, twin ranges differ in length and
+// bearing), and four low-relief worlds join the draw: coast (a sea along one side), river valley (a broad valley
+// with a great meandering river), foothills (a high range along one edge) and rolling plains. Off, the
+// generator is the one of E80, byte for byte.
 
 const ARCHETYPES = ['great_range', 'twin_ranges_pass', 'lone_massif', 'highland_rim', 'broken_hills', 'basin', 'canyon_plateau', 'lakeland'];
+// The archetypes of varied worlds: the eight above and four low-relief worlds.
+const VARIED_ARCHETYPES = [...ARCHETYPES, 'rolling_plains', 'river_valley', 'coast', 'foothills'];
 
 const DEFAULTS = {
   aspect: 2,
-  archetypeWeights: { great_range: 0.18, twin_ranges_pass: 0.16, lone_massif: 0.13, highland_rim: 0.13, broken_hills: 0.13, basin: 0.09, canyon_plateau: 0.09, lakeland: 0.09 },
+  archetypeWeights: { great_range: 0.18, twin_ranges_pass: 0.16, lone_massif: 0.13, highland_rim: 0.13, broken_hills: 0.13, basin: 0.09, canyon_plateau: 0.09, lakeland: 0.09, rolling_plains: 0, river_valley: 0, coast: 0, foothills: 0 },
   // [mountain share, hill share] per archetype.
-  shares: { great_range: [0.085, 0.15], twin_ranges_pass: [0.09, 0.15], lone_massif: [0.065, 0.15], highland_rim: [0.07, 0.2], broken_hills: [0.045, 0.2], basin: [0.09, 0.14], canyon_plateau: [0.06, 0.18], lakeland: [0.03, 0.14] },
+  shares: { great_range: [0.085, 0.15], twin_ranges_pass: [0.09, 0.15], lone_massif: [0.065, 0.15], highland_rim: [0.07, 0.2], broken_hills: [0.045, 0.2], basin: [0.09, 0.14], canyon_plateau: [0.06, 0.18], lakeland: [0.03, 0.14], rolling_plains: [0.012, 0.13], river_valley: [0.05, 0.14], coast: [0.045, 0.14], foothills: [0.06, 0.22] },
   secondaryRangeChance: 0.35,
   crest: { frequency: 0.12, octaves: 4, weight: 2 },
   lakeShare: 0.04,
@@ -34,6 +43,10 @@ const DEFAULTS = {
   // line), wet hills below the tree line grow forest, and above it no forest or steppe grows: open ground there
   // is pasture (alpine meadow) and hills stay open.
   zonation: { enabled: false, coolFrom: 0.16, treeline: 0.55, coolGain: 0.2, shadowMargin: 0.03, hillForest: true },
+  // Varied worlds (E205, off until measured): the coast's sea as a share of the map's breadth across the shore
+  // ([min, max]), the inland lake share of a coast world, and the noise level below which a cliff cell is left out
+  // (so the steepest band breaks into separate faces).
+  variety: { enabled: false, seaShare: [0.1, 0.2], coastLakeShare: 0.02, cliffGap: -0.05 },
 };
 
 // Merge `display.terrain.relief` over the defaults.
@@ -168,6 +181,142 @@ function layout(kind, r, W, H, settings) {
   return { ranges, extra };
 }
 
+// Ranges and extra relief features of an archetype on a varied world (`variety.enabled`), in display space: the
+// shapes stand anywhere (partly off the map), none is drawn whole, and the four low-relief worlds have their own.
+function layoutVaried(kind, r, W, H, settings) {
+  const D = H * settings.aspect; const ranges = [];
+  const extra = { plateau: null, basin: null, canyons: null, pits: null, table: null, pass: null, sea: null, valley: null };
+  const angle = r() * Math.PI; const cx = W * (0.12 + 0.76 * r()); const cy = D * (0.12 + 0.76 * r());
+  const across = (a, len, ox = cx, oy = cy) => [ox - (Math.cos(a) * len) / 2, oy - (Math.sin(a) * len) / 2];
+  const addSpurs = (main, count, width, lift, side0 = 0) => {
+    for (let i = 0; i < count; i += 1) {
+      const p = main.pts[2 + Math.floor(r() * (main.pts.length - 4))]; const side = side0 || (r() < 0.5 ? -1 : 1);
+      ranges.push({ pts: spine(r, p[0], p[1], main.angle + side * (0.9 + r() * 0.7), 14 + r() * 30, 0.7, 8), width: width * (0.7 + 0.6 * r()), lift: lift * (0.7 + 0.6 * r()) });
+    }
+  };
+  // An arc whose radius wanders, so it is never a drawn circle.
+  const arcPts = (ox, oy, rx, ry, a0, span, steps, wob) => {
+    const pts = []; let k = 1;
+    for (let i = 0; i <= steps; i += 1) { k = Math.max(0.78, Math.min(1.22, k + (r() - 0.5) * wob)); const a = a0 + (span * i) / steps; pts.push([ox + Math.cos(a) * rx * k, oy + Math.sin(a) * ry * k]); }
+    return pts;
+  };
+  // A range cut by gaps (passes) into pieces.
+  const broken = (pts, width, lift, gaps, angleOf) => {
+    const cut = new Set();
+    for (let g = 0; g < gaps; g += 1) { const at = 3 + Math.floor(r() * (pts.length - 7)); const len = 1 + Math.floor(r() * 3); for (let j = 0; j < len; j += 1) cut.add(at + j); }
+    let cur = []; const pieces = [];
+    for (let i = 0; i < pts.length; i += 1) { if (cut.has(i)) { if (cur.length >= 2) pieces.push(cur); cur = []; } else cur.push(pts[i]); }
+    if (cur.length >= 2) pieces.push(cur);
+    for (const p of pieces) ranges.push({ pts: p, width: width * (0.75 + 0.5 * r()), lift: lift * (0.8 + 0.4 * r()), angle: angleOf });
+    return pieces;
+  };
+  if (kind === 'great_range') {
+    const len = Math.hypot(W, D) * (0.8 + 0.3 * r()); const [sx, sy] = across(angle, len);
+    const main = { pts: spine(r, sx, sy, angle, len, 0.35), width: 9 + 4 * r(), lift: 0.62, angle };
+    ranges.push(main); addSpurs(main, 3 + Math.floor(r() * 3), 4.5, 0.32);
+  } else if (kind === 'twin_ranges_pass') {
+    // Two ranges of their own length and bearing: they close in, draw apart or overlap only in part.
+    for (const s of [-1, 1]) {
+      const len = Math.hypot(W, D) * (0.45 + 0.4 * r()); const a = angle + (r() - 0.5) * 0.5; const off = 12 + 18 * r();
+      const ox = cx - Math.sin(angle) * off * s + (r() - 0.5) * 40; const oy = cy + Math.cos(angle) * off * s;
+      const [sx, sy] = across(a, len, ox, oy);
+      const main = { pts: spine(r, sx, sy, a, len, 0.4), width: 6 + 4 * r(), lift: 0.45 + 0.15 * r(), angle: a };
+      ranges.push(main); addSpurs(main, 1 + Math.floor(r() * 3), 4, 0.28);
+    }
+    extra.pass = { t: 0.25 + 0.5 * r() };
+  } else if (kind === 'lone_massif') {
+    // An elongated core with two to four uneven arms: one long ridge, the others short spurs.
+    const core = spine(r, cx, cy, angle, 8 + 8 * r(), 0.4, 4);
+    ranges.push({ pts: core, width: 5 + 2 * r(), lift: 0.72 });
+    const arms = 2 + Math.floor(r() * 3);
+    for (let i = 0; i < arms; i += 1) {
+      const a = angle + (i / arms) * Math.PI * 2 + (r() - 0.5) * 1.4; const from = core[Math.floor(r() * core.length)];
+      const len = i === 0 ? 40 + 30 * r() : 12 + 22 * r();
+      ranges.push({ pts: spine(r, from[0], from[1], a, len, 0.9, 10), width: 3.5 + 3.5 * r(), lift: 0.4 + 0.18 * r() });
+    }
+  } else if (kind === 'highland_rim') {
+    // A plateau on a corner or along an edge, its rim wandering and cut by passes.
+    const anchors = [[0, 0], [W, 0], [0, D], [W, D], [W / 2, -D * 0.25], [W / 2, D * 1.25], [-W * 0.2, D / 2], [W * 1.2, D / 2]];
+    const corner = anchors[Math.floor(r() * anchors.length)];
+    extra.plateau = { x: corner[0], y: corner[1], radius: Math.hypot(W, D) * (0.3 + 0.18 * r()) };
+    const a0 = Math.atan2(D / 2 - corner[1], W / 2 - corner[0]); const rad = extra.plateau.radius; const span = 1.6 + 1.2 * r();
+    broken(arcPts(corner[0], corner[1], rad, rad, a0 - span / 2, span, 22, 0.14), 4 + 3 * r(), 0.38, 1 + Math.floor(r() * 2), a0);
+  } else if (kind === 'broken_hills') {
+    for (let i = 0; i < 9; i += 1) ranges.push({ pts: spine(r, W * r(), D * r(), r() * Math.PI * 2, 14 + 22 * r(), 0.8, 8), width: 4 + 3 * r(), lift: 0.3 + 0.25 * r() });
+  } else if (kind === 'canyon_plateau') {
+    // A winding gorge of changing width, sometimes with a side gorge, on a tilted table.
+    const len = Math.hypot(W, D) * 1.1; const [sx, sy] = across(angle, len);
+    const main = spine(r, sx, sy, angle, len, 0.9, 30);
+    extra.canyons = [{ pts: main, width: 2 + 1.4 * r(), depth: 0.34 }];
+    if (r() < 0.6) {
+      const p = main[8 + Math.floor(r() * 14)]; const side = r() < 0.5 ? -1 : 1;
+      extra.canyons.push({ pts: spine(r, p[0], p[1], angle + side * (0.6 + 0.6 * r()), 25 + 30 * r(), 0.8, 12), width: 1.4 + r(), depth: 0.24 });
+    }
+    extra.table = { nx: Math.cos(angle + Math.PI / 2), ny: Math.sin(angle + Math.PI / 2), off: (r() - 0.5) * 30 };
+    for (let i = 0; i < 3; i += 1) ranges.push({ pts: spine(r, W * r(), D * r(), r() * Math.PI, 8 + 8 * r(), 0.3, 4), width: 4, lift: 0.3 });
+  } else if (kind === 'lakeland') {
+    extra.pits = [];
+    for (let i = 0; i < 14; i += 1) extra.pits.push([W * r(), D * r(), 4 + 7 * r()]);
+    for (let i = 0; i < 4; i += 1) ranges.push({ pts: spine(r, W * r(), D * r(), r() * Math.PI * 2, 18 + 20 * r(), 0.7, 8), width: 4 + 2 * r(), lift: 0.28 + 0.15 * r() });
+  } else if (kind === 'basin') {
+    // A wide hollow anywhere on the map, its rim uneven, open on a broad side and cut by passes.
+    const rad = Math.min(W, D) * (0.45 + 0.2 * r()); const open = r() * Math.PI * 2; const ratio = 1.1 + 0.5 * r(); const span = Math.PI * 2 - (1.6 + 1.2 * r());
+    const pieces = broken(arcPts(cx, cy, rad * ratio, rad, open + (Math.PI * 2 - span) / 2, span, 26, 0.16), 7 + 3 * r(), 0.55, 1 + Math.floor(r() * 2), open);
+    if (pieces[0]) addSpurs({ pts: pieces[0].length >= 6 ? pieces[0] : pieces[pieces.length - 1], angle: open }, 2, 4, 0.3);
+    extra.basin = { x: cx, y: cy, radius: rad * 0.55 };
+  } else if (kind === 'rolling_plains') {
+    // Open rolling country: low swells and a few rock knolls, no range.
+    for (let i = 0; i < 6; i += 1) ranges.push({ pts: spine(r, W * r(), D * r(), r() * Math.PI * 2, 16 + 26 * r(), 0.9, 8), width: 6 + 4 * r(), lift: 0.12 + 0.1 * r() });
+  } else if (kind === 'river_valley') {
+    // A broad valley across the map with a great meandering river; its sides rise to ranges near the edges.
+    const len = Math.hypot(W, D) * 1.3; const [sx, sy] = across(angle, len);
+    const axis = spine(r, sx, sy, angle, len, 0.25, 20);
+    const nx = -Math.sin(angle); const ny = Math.cos(angle); const amp = 3 + 4 * r(); const wave = 22 + 14 * r(); const phase = r() * 6.28;
+    const course = []; let run = 0;
+    for (let k = 0; k < axis.length - 1; k += 1) {
+      const [ax, ay] = axis[k]; const [bx, by] = axis[k + 1]; const seg = Math.hypot(bx - ax, by - ay);
+      for (let s = 0; s < 6; s += 1) { const t = s / 6; const along = run + seg * t; const o = amp * Math.sin(along / wave * 6.28 + phase) * (0.6 + 0.4 * Math.sin(along / 57)); course.push([ax + (bx - ax) * t + nx * o, ay + (by - ay) * t + ny * o]); }
+      run += seg;
+    }
+    extra.valley = { pts: axis, width: 20 + 12 * r(), course };
+    for (const s of [-1, 1]) {
+      const off = 34 + 14 * r(); const a = angle + (r() - 0.5) * 0.3;
+      const [qx, qy] = across(a, len * 0.8, cx + nx * off * s, cy + ny * off * s);
+      const main = { pts: spine(r, qx, qy, a, len * (0.5 + 0.3 * r()), 0.35), width: 8 + 5 * r(), lift: 0.4 + 0.15 * r(), angle: a };
+      ranges.push(main); addSpurs(main, 2, 4, 0.25);
+    }
+  } else if (kind === 'coast') {
+    // A sea or great lake along one side, with bays and islands; the land rises inland.
+    const a = r() * Math.PI * 2; const sx = Math.cos(a); const sy = Math.sin(a);
+    const proj = [[0, 0], [W, 0], [0, D], [W, D]].map(([x, y]) => x * sx + y * sy);
+    const pmin = Math.min(...proj); const pmax = Math.max(...proj);
+    const [seaMin, seaMax] = settings.variety.seaShare;
+    extra.sea = { nx: sx, ny: sy, coast: pmax - (seaMin + (seaMax - seaMin) * r()) * (pmax - pmin) };
+    const inland = pmin + (0.15 + 0.2 * r()) * (pmax - pmin); const ra = a + Math.PI / 2;
+    const ox = W / 2 + sx * (inland - (W / 2) * sx - (D / 2) * sy); const oy = D / 2 + sy * (inland - (W / 2) * sx - (D / 2) * sy);
+    const len = Math.hypot(W, D) * (0.5 + 0.4 * r()); const [qx, qy] = across(ra, len, ox, oy);
+    const main = { pts: spine(r, qx, qy, ra, len, 0.4), width: 7 + 4 * r(), lift: 0.45 + 0.15 * r(), angle: ra };
+    ranges.push(main); addSpurs(main, 2 + Math.floor(r() * 2), 4, 0.28);
+  } else {
+    // foothills: a high range along one edge, mostly beyond the map, its spurs and foothills reaching in.
+    const edge = Math.floor(r() * 4); const horizontal = edge < 2; const t = (r() - 0.5) * 12;
+    const along = horizontal ? W : D; const fixed = [-4 + t, D + 4 + t, -4 + t, W + 4 + t][edge];
+    const a = horizontal ? 0 : Math.PI / 2; const inward = [Math.PI / 2, -Math.PI / 2, 0, Math.PI][edge];
+    const start = horizontal ? [-along * 0.15, fixed] : [fixed, -along * 0.15];
+    const main = { pts: spine(r, start[0], start[1], a, along * 1.3, 0.25), width: 13 + 5 * r(), lift: 0.7, angle: a };
+    ranges.push(main);
+    const spurs = 4 + Math.floor(r() * 3);
+    for (let i = 0; i < spurs; i += 1) {
+      const p = main.pts[3 + Math.floor(r() * (main.pts.length - 6))];
+      ranges.push({ pts: spine(r, p[0], p[1], inward + (r() - 0.5) * 0.9, 18 + 30 * r(), 0.7, 8), width: 4 + 3 * r(), lift: 0.28 + 0.15 * r() });
+    }
+  }
+  if (kind !== 'broken_hills' && kind !== 'rolling_plains' && r() < settings.secondaryRangeChance) {
+    ranges.push({ pts: spine(r, W * r(), D * r(), r() * Math.PI * 2, 26 + 24 * r(), 0.5, 10), width: 5 + 2 * r(), lift: 0.32 + 0.12 * r() });
+  }
+  return { ranges, extra };
+}
+
 // Priority-flood depression filling and D8 flow directions and accumulation.
 function flow(elev, W, H) {
   const filled = elev.slice(); const done = new Uint8Array(W * H); const heap = [];
@@ -209,15 +358,17 @@ function generateRelief(width, height, seed, rawSettings) {
   const settings = normalizeReliefSettings(rawSettings);
   const W = width; const H = height; const A = settings.aspect;
   const r = rng(seed * 7919 + 13);
-  const weights = ARCHETYPES.map((k) => Math.max(0, Number(settings.archetypeWeights[k] || 0)));
+  const varied = settings.variety && settings.variety.enabled === true;
+  const kinds = varied ? VARIED_ARCHETYPES : ARCHETYPES;
+  const weights = kinds.map((k) => Math.max(0, Number(settings.archetypeWeights[k] || 0)));
   const total = weights.reduce((s, v) => s + v, 0) || 1;
   let u = r() * total; let pick = 0;
   while (pick < weights.length - 1 && u > weights[pick]) { u -= weights[pick]; pick += 1; }
-  const kind = ARCHETYPES[pick];
+  const kind = kinds[pick];
   const n1 = gradNoise(seed + 1); const n2 = gradNoise(seed + 2); const n3 = gradNoise(seed + 3); const n4 = gradNoise(seed + 4);
-  const { ranges, extra } = layout(kind, r, W, H, settings);
+  const { ranges, extra } = (varied ? layoutVaried : layout)(kind, r, W, H, settings);
   const crest = settings.crest;
-  const elev = new Float32Array(W * H);
+  const elev = new Float32Array(W * H); const sea = varied ? new Uint8Array(W * H) : null;
   for (let y = 0; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const px = x; const py = y * A;
@@ -231,8 +382,32 @@ function generateRelief(width, height, seed, rawSettings) {
         const crestline = 0.5 + 0.5 * fbm(n3, along * crest.frequency + g.lift * 17, 3.1, crest.octaves);
         h += m * g.lift * (0.35 + 0.95 * crestline) + m * m * 0.06 * fbm(n2, wx * 0.15, wy * 0.15, 2);
       }
-      if (extra.plateau) { const d = Math.hypot(px - extra.plateau.x, py - extra.plateau.y); h += 0.22 / (1 + Math.exp((d - extra.plateau.radius) / 2.5)); }
-      if (extra.basin) { const d = Math.hypot(px - extra.basin.x, py - extra.basin.y); h -= 0.18 * Math.exp(-((d / extra.basin.radius) ** 2)); }
+      if (extra.plateau) {
+        // On a varied world the plateau's edge wanders instead of following a circle.
+        const d = Math.hypot(px - extra.plateau.x, py - extra.plateau.y) + (varied ? 14 * fbm(n1, px * 0.03 + 50, py * 0.03 + 50, 3) : 0);
+        h += 0.22 / (1 + Math.exp((d - extra.plateau.radius) / 2.5));
+      }
+      if (extra.basin) {
+        const d = Math.hypot(px - extra.basin.x, py - extra.basin.y) + (varied ? 8 * fbm(n1, px * 0.04 + 30, py * 0.04, 2) : 0);
+        h -= 0.18 * Math.exp(-((d / extra.basin.radius) ** 2));
+      }
+      if (extra.canyons) {
+        // Varied canyons: a tilted table cut by gorges whose width changes along their course.
+        const side = (px - W / 2) * extra.table.nx + (py - (H * A) / 2) * extra.table.ny - extra.table.off;
+        h += 0.2 / (1 + Math.exp(-side / 6));
+        for (const c of extra.canyons) {
+          const [d, along] = nearestOnPolyline(wx, wy, c.pts);
+          const gorge = c.width * (0.55 + 0.9 * (0.5 + 0.5 * n3(along * 0.06 + 11, 3.3)));
+          h -= c.depth * Math.exp(-((d / gorge) ** 2));
+        }
+      }
+      if (extra.valley) { const [d] = nearestOnPolyline(wx, wy, extra.valley.pts); h -= 0.17 * Math.exp(-((d / extra.valley.width) ** 2)); }
+      if (extra.sea) {
+        // The coast: land sloping down to a shore made ragged by noise (bays, capes, islands).
+        const p = px * extra.sea.nx + py * extra.sea.ny + 18 * fbm(n2, px * 0.022 + 70, py * 0.022, 3);
+        h -= 0.3 / (1 + Math.exp(-(p - extra.sea.coast) / 6));
+        if (p > extra.sea.coast) sea[y * W + x] = 1;
+      }
       if (extra.canyon) {
         const [d] = nearestOnPolyline(wx, wy, extra.canyon);
         const side = (px - W / 2) * extra.table.nx + (py - (H * A) / 2) * extra.table.ny - extra.table.off;
@@ -273,11 +448,13 @@ function generateRelief(width, height, seed, rawSettings) {
     if (score[i] >= mS) types[y][x] = 'mountain';
     else if (elev[i] >= hT && fbm(hillNoise, x * 0.12, y * A * 0.12, 2) > -0.25) types[y][x] = 'hill';
   }
+  // The sea of a coast world.
+  if (sea) for (let i = 0; i < W * H; i += 1) if (sea[i]) types[(i / W) | 0][i % W] = 'lake';
   // Lakes: the deepest filled hollows, within the water budget.
   const pools = [];
   for (let i = 0; i < W * H; i += 1) if (filled[i] - elev[i] > 0.02 && types[(i / W) | 0][i % W] !== 'mountain') pools.push([filled[i] - elev[i], i]);
   pools.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  for (const [, i] of pools.slice(0, Math.floor(W * H * (kind === 'lakeland' ? settings.lakelandLakeShare : settings.lakeShare)))) types[(i / W) | 0][i % W] = 'lake';
+  for (const [, i] of pools.slice(0, Math.floor(W * H * (kind === 'lakeland' ? settings.lakelandLakeShare : (kind === 'coast' ? settings.variety.coastLakeShare : settings.lakeShare))))) types[(i / W) | 0][i % W] = 'lake';
   // Rivers from heads on real slopes down to the border or a lake, 4-connected, joining existing rivers.
   const river = new Uint8Array(W * H);
   const heads = [];
@@ -320,16 +497,19 @@ function generateRelief(width, height, seed, rawSettings) {
     }
     rivers += 1;
   }
-  if (extra.canyon) {
-    // The canyon floor carries a river of its own along the gorge axis.
-    const pts = extra.canyon; let px = null; let py = null;
+  // The canyon floor carries a river of its own along the gorge axis; on a varied world every gorge does, and the
+  // great valley's river follows its meandering course two cells wide.
+  const courses = extra.canyon ? [[extra.canyon, false]] : [...(extra.canyons || []).map((c) => [c.pts, false]), ...(extra.valley ? [[extra.valley.course, true]] : [])];
+  for (const [pts, wide] of courses) {
+    let px = null; let py = null;
     for (let k = 0; k < pts.length - 1; k += 1) {
       const [ax, ay] = pts[k]; const [bx, by] = pts[k + 1]; const steps = Math.ceil(Math.hypot(bx - ax, (by - ay) / A)) * 2 + 1;
       for (let s = 0; s <= steps; s += 1) {
         const x = Math.round(ax + ((bx - ax) * s) / steps); const y = Math.round((ay + ((by - ay) * s) / steps) / A);
         if (x < 0 || y < 0 || x >= W || y >= H) { px = null; continue; }
         if (px !== null && x !== px && y !== py) river[y * W + px] = 1;
-        river[y * W + x] = 1; px = x; py = y;
+        river[y * W + x] = 1; if (wide && x + 1 < W) river[y * W + x + 1] = 1;
+        px = x; py = y;
       }
     }
   }
@@ -410,7 +590,11 @@ function generateRelief(width, height, seed, rawSettings) {
       steep.push([Math.hypot(gx, gy), x, y]);
     }
     steep.sort((a, b) => b[0] - a[0] || a[2] - b[2] || a[1] - b[1]);
-    for (const [g, x, y] of steep.slice(0, Math.floor(W * H * scarpShare))) if (g > 0.02) types[y][x] = 'scarp';
+    // On a varied world a noise mask breaks the steepest band into separate faces.
+    const cliff = varied ? gradNoise(seed + 12) : null;
+    for (const [g, x, y] of steep.slice(0, Math.floor(W * H * scarpShare))) {
+      if (g > 0.02 && (!cliff || fbm(cliff, x * 0.09, y * A * 0.09, 2) > settings.variety.cliffGap)) types[y][x] = 'scarp';
+    }
   }
   // Berries along forest edges.
   for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
@@ -424,4 +608,4 @@ function generateRelief(width, height, seed, rawSettings) {
   return { types, baseTypes, elevation: elev, heights, waterDistance: distance, archetype: kind, wind, rivers };
 }
 
-module.exports = { generateRelief, normalizeReliefSettings, ARCHETYPES };
+module.exports = { generateRelief, normalizeReliefSettings, ARCHETYPES, VARIED_ARCHETYPES };

@@ -42,7 +42,7 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   no drought in winter. ❄️
 - 🍺 Beer is a luxury: it takes water and cultivated grain, and is brewed only when both are to spare.
 - ❄️ Every season stays readable: in winter the snow keeps forests green, water ice-blue and buildings warm, so the hold never fades into the landscape.
-- 🏔️ Every world has its own shape: a great mountain range, twin ranges with a pass, a lone massif, a highland rim, broken hills, a lake basin, a plateau cut by a canyon or a land of lakes. Rivers run down from the heights, the wind leaves dry steppe behind the mountains, reed marshes fill the wet hollows (slow and unhealthy ground), and rock faces block the way. Mountains are drawn with light and shade, all in the classic CP437 character set, and the land changes with height: conifers on the mountain slopes, alpine meadows above the tree line and snowfields whose line comes down in winter and climbs back in summer.
+- 🏔️ Every world has its own shape: a sea coast with bays and islands (the most common), a broad river valley, foothills under a high range, rolling plains, a great mountain range, twin ranges with a pass, a lone massif, a highland rim, broken hills, a lake basin, a plateau cut by canyons or a land of lakes. Mountains, rims and cliffs stand anywhere on the map, uneven and cut by passes, so no two valleys look alike. Rivers run down from the heights, the wind leaves dry steppe behind the mountains, reed marshes fill the wet hollows (slow and unhealthy ground), and rock faces block the way. Mountains are drawn with light and shade, all in the classic CP437 character set, and the land changes with height: conifers on the mountain slopes, alpine meadows above the tree line and snowfields whose line comes down in winter and climbs back in summer.
 - 🏚️ Every world also keeps the ruins of a lost civilization: a castle on a rise above the river, an old legion camp, a broken wall across a mountain pass, the crop marks and fallen columns of a buried town, lone watchtowers, old paved roads with broken bridges and roadside tombs, a wayside shrine, an abandoned hamlet, an elven ruin deep in the forest, a dark pit under the cliffs. They stand on open land, hills and forest (never on rock or water), drawn in thin stone-grey lines; they are scenery only, and a ruin the colony builds over gives way to the village.
 - 🗺️ Every map has its own character: richer or poorer fields and springs, milder or harsher winters, quieter or busier raiders. The same seed always gives the same world.
 - 🏛️ Without an AI, the Colony Council steers with simple, fixed rules: more providers when the harvests run thin,
@@ -51,7 +51,7 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - 🤝 External camps, diplomacy pressure, contracts, and faction trade opportunities.
 - 🎭 Social drama + schism systems for long-horizon political and morale instability. Friendships,
   mentorships, rivalries, and grudges leave slow, bounded memories that shape mood and colony climate.
-- 🕳️ Underrealm exploration with depth progression, combat pressure, and endgame cadence: dark caves lit by the delvers' torches, glowing crystals and pulsing magma, a rock of its own colour every few floors (limestone, sandstone, granite, basalt), each floor carved the way its rock makes caves (karst passages, a sandstone maze, granite fissures, lava tubes) with water where the rock holds it (an underground river under the surface one, deep pools, dripping walls, hot springs by the magma), and each floor's map uncovered as the crews explore it.
+- 🕳️ Underrealm exploration with depth progression, combat pressure, and endgame cadence: dark caves carved into solid stone, lit by the delvers' torches, glowing crystals and pulsing magma, a rock of its own colour every few floors (limestone, sandstone, granite, basalt), each floor carved the way its rock makes caves (karst passages, a sandstone maze, granite fissures, lava tubes) with water where the rock holds it (an underground river under the surface one, deep pools, dripping walls, hot springs by the magma), and each floor's map uncovered as the crews explore it.
 - 🏅 Warrior League with hero progression, tournaments, injuries, and lineage memory.
 - 🧭 Explorers' Guild (`guild.enabled`, on since v3.2.0): a mission board of scouting trips, surveys and
   Underrealm missions; once the colony has grown (150 able adults), parties of idle adults leave the map, earn
@@ -127,8 +127,10 @@ npm start
 ```
 
 🏔️ The opening menu greets you with torch-lit gold letters over the living world map. Pick
-**New colony** (`n`), **Continue** (`c`, the latest save), **Load colony** (`l`), **Options** (`o`) or
-**Quit** (`q`) with the arrows and Enter; Esc goes back. In the archive, `d` asks to delete the selected
+**Continue** (`c`, your latest game, a colony or a Seven Kingdoms world), **One colony** (`u`),
+**The Seven Kingdoms** (`k`), **Options** (`o`) or **Quit** (`q`) with the arrows and Enter; Esc goes back.
+**One colony** opens the colony's own door: **Continue colony**, **New colony** (`n`, also straight from the
+home screen) and the **Colony archive** (`l`, likewise). In the archive, `d` asks to delete the selected
 colony and `d` again deletes it (its checkpoint and backup) for good.
 Try the free colony or choose among 23 themed presets, from the Sheltered Basin's quiet valley to
 The Last Hold's six survivors: lakes, canyons and great ranges, droughts and iron winters, fevers,
@@ -157,7 +159,7 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 `--load saves/COLONY_ID.json` or `--config /path/to/config.json`. `--seed` and `--scenario` start a
 new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
-**The Seven Kingdoms.** 🏰🏰🏰🏰🏰🏰🏰 Press `K`, directly below **New colony**, to open the mode
+**The Seven Kingdoms.** 🏰🏰🏰🏰🏰🏰🏰 Press `K`, directly below **One colony**, to open the mode
 (`kingdoms.enabled`, on by default). The screen looks like the colony menu: **Continue world** and
 **New world** to play, then the next world's settings, changed in place with ←→: the **seed** (→ or `R` rolls a
 new one, ← goes back, Enter types one), the **scenario** (**Balanced** keeps every route open, **Regional

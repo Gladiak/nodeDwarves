@@ -385,7 +385,11 @@
             "broken_hills": 0,
             "basin": 0,
             "canyon_plateau": 0,
-            "lakeland": 1
+            "lakeland": 1,
+            "rolling_plains": 0,
+            "river_valley": 0,
+            "coast": 0,
+            "foothills": 0
           },
           "variety.ranges.foodYield": [
             1.25,
@@ -426,7 +430,11 @@
             "broken_hills": 0,
             "basin": 1,
             "canyon_plateau": 0,
-            "lakeland": 0
+            "lakeland": 0,
+            "rolling_plains": 0,
+            "river_valley": 0,
+            "coast": 0,
+            "foothills": 0
           },
           "raids.enabled": false,
           "underrealm.hostiles.casualty_rate": 0.025,
@@ -450,7 +458,11 @@
             "broken_hills": 0,
             "basin": 0,
             "canyon_plateau": 0,
-            "lakeland": 1
+            "lakeland": 1,
+            "rolling_plains": 0,
+            "river_valley": 0,
+            "coast": 0,
+            "foothills": 0
           }
         }
       },
@@ -527,7 +539,11 @@
             "broken_hills": 0,
             "basin": 0,
             "canyon_plateau": 0,
-            "lakeland": 0
+            "lakeland": 0,
+            "rolling_plains": 0,
+            "river_valley": 0,
+            "coast": 0,
+            "foothills": 0
           }
         }
       },
@@ -547,7 +563,11 @@
             "broken_hills": 0,
             "basin": 0,
             "canyon_plateau": 1,
-            "lakeland": 0
+            "lakeland": 0,
+            "rolling_plains": 0,
+            "river_valley": 0,
+            "coast": 0,
+            "foothills": 0
           }
         }
       },
@@ -687,7 +707,11 @@
             "broken_hills": 0,
             "basin": 0,
             "canyon_plateau": 0,
-            "lakeland": 1
+            "lakeland": 1,
+            "rolling_plains": 0,
+            "river_valley": 0,
+            "coast": 0,
+            "foothills": 0
           },
           "display.terrain.relief.lakelandMarshShare": 0.14,
           "health.outbreak.baseChance": 0.18,
@@ -1784,14 +1808,18 @@
       "relief": {
         "aspect": 2,
         "archetypeWeights": {
-          "great_range": 0.18,
-          "twin_ranges_pass": 0.16,
-          "lone_massif": 0.13,
-          "highland_rim": 0.13,
-          "broken_hills": 0.13,
-          "basin": 0.09,
-          "canyon_plateau": 0.09,
-          "lakeland": 0.09
+          "great_range": 0.11,
+          "twin_ranges_pass": 0.07,
+          "lone_massif": 0.07,
+          "highland_rim": 0.07,
+          "broken_hills": 0.09,
+          "basin": 0.06,
+          "canyon_plateau": 0.06,
+          "lakeland": 0.07,
+          "rolling_plains": 0.08,
+          "river_valley": 0.08,
+          "coast": 0.14,
+          "foothills": 0.1
         },
         "shares": {
           "great_range": [0.085, 0.15],
@@ -1801,7 +1829,11 @@
           "broken_hills": [0.045, 0.2],
           "basin": [0.09, 0.14],
           "canyon_plateau": [0.06, 0.18],
-          "lakeland": [0.03, 0.14]
+          "lakeland": [0.03, 0.14],
+          "rolling_plains": [0.012, 0.13],
+          "river_valley": [0.05, 0.14],
+          "coast": [0.045, 0.14],
+          "foothills": [0.06, 0.22]
         },
         "secondaryRangeChance": 0.35,
         "crest": {
@@ -1843,7 +1875,8 @@
         },
         "marshShare": 0.04,
         "lakelandMarshShare": 0.07,
-        "zonation": { "enabled": false, "coolFrom": 0.16, "treeline": 0.55, "coolGain": 0.2, "shadowMargin": 0.03, "hillForest": true }
+        "zonation": { "enabled": false, "coolFrom": 0.16, "treeline": 0.55, "coolGain": 0.2, "shadowMargin": 0.03, "hillForest": true },
+        "variety": { "enabled": true, "seaShare": [0.1, 0.2], "coastLakeShare": 0.02, "cliffGap": -0.05 }
       },
       "reliefShading": {
         "enabled": true,
