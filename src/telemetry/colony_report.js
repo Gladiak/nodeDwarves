@@ -986,8 +986,8 @@ function assessWildHerds(herds, tr) {
   return { label: tr('report.rows.wild_herds'), status: STATUS_GOOD, value, note: tr('report.economy.wild_herds_good') };
 }
 
-// The fishery's facts (FISHING.md 6.5): its share of last year's food and the fished waters' stocks against their
-// carrying capacity; null with fishing off or nothing fished yet.
+// The fishery's facts (FISHING.md 6.5): its share of last year's food, the fished waters' stocks against their
+// carrying capacity and the treasures fished up; null with fishing off or nothing fished yet.
 function describeFishery(state, config) {
   const fishing = config && config.fishing;
   const record = state && state.fishery;
@@ -1008,13 +1008,17 @@ function describeFishery(state, config) {
   const lastYear = history.length ? Number(history[history.length - 1]) || 0 : 0;
   const need = Number(state.production && state.production.needPerTick && state.production.needPerTick.food) || 0;
   const yearNeed = need * resolveYearTicks(config);
-  return { stock, capacity, share: yearNeed > 0 ? lastYear / yearNeed : 0, drowned: Number(state.deathsByCause && state.deathsByCause.drowning) || 0 };
+  const treasures = Object.values((record.stats && record.stats.treasures) || {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
+  return { stock, capacity, share: yearNeed > 0 ? lastYear / yearNeed : 0, drowned: Number(state.deathsByCause && state.deathsByCause.drowning) || 0, treasures };
 }
 
 // The Economy page's fishery row: the stocks against what the waters hold, and fish's share of the food.
 function assessFishery(fishery, tr) {
   const ratio = fishery.stock / fishery.capacity;
-  const value = tr('report.economy.fishery', { share: pct(fishery.share), stock: pct(ratio) });
+  // Fished treasures (`fishing.treasure`) join the value once the first comes up.
+  const value = fishery.treasures > 0
+    ? tr('report.economy.fishery_treasures', { share: pct(fishery.share), stock: pct(ratio), count: fishery.treasures })
+    : tr('report.economy.fishery', { share: pct(fishery.share), stock: pct(ratio) });
   if (ratio < 0.15) return { label: tr('report.rows.fishery'), status: STATUS_BAD, value, note: tr('report.economy.fishery_gone') };
   if (ratio < 0.4) return { label: tr('report.rows.fishery'), status: STATUS_WATCH, value, note: tr('report.economy.fishery_thin') };
   return { label: tr('report.rows.fishery'), status: STATUS_GOOD, value, note: tr('report.economy.fishery_good') };

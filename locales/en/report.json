@@ -459,6 +459,8 @@
     "no_buildings": "No structures yet.",
     "no_priority": "none",
     "fishery": "{share} of the food, stocks at {stock}",
+    "fishery_treasures_one": "{share} of the food, stocks at {stock}, {count} treasure",
+    "fishery_treasures_other": "{share} of the food, stocks at {stock}, {count} treasures",
     "fishery_good": "The waters hold their fish; the fishers take what grows back.",
     "fishery_thin": "The waters are being fished out: fish less until the stocks grow back.",
     "fishery_gone": "The fished waters are nearly empty.",

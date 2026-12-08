@@ -459,6 +459,8 @@
     "no_buildings": "Ancora nessuna struttura.",
     "no_priority": "nessuna",
     "fishery": "{share} del cibo, pesce al {stock}",
+    "fishery_treasures_one": "{share} del cibo, pesce al {stock}, {count} tesoro",
+    "fishery_treasures_other": "{share} del cibo, pesce al {stock}, {count} tesori",
     "fishery_good": "Le acque reggono il loro pesce; i pescatori prendono quanto si riproduce.",
     "fishery_thin": "Le acque si stanno impoverendo: pescate meno finché il pesce non si riproduce.",
     "fishery_gone": "Le acque pescate sono quasi vuote.",
