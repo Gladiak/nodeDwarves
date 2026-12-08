@@ -714,7 +714,9 @@ measured (with all of them off the simulation fingerprint is IDENTICAL). The num
 rows from E206). Where the build differs from the design above, the build is said here.
 
 **Stocks** (`src/simulation/land/fish_stocks.js`): the fish bodies are found once per terrain (cached): lakes,
-rivers (8-connected, so a river drawn on the diagonal stays one body), the sea and, beyond the map's edge, the
+rivers (8-connected, so a river drawn on the diagonal stays one body, and joined across the marshes it crosses,
+`stocks.river.throughMarsh`, E210: the generator's rivers run through marshes that would otherwise cut one river into
+many short bodies; the marsh adds no K), the sea and, beyond the map's edge, the
 offshore grounds (the sea's cells on the map's border times a reach of 30 cells). Carrying capacity K is the area
 (2 ha a lake or sea cell, 0.3 ha a river cell) times 300 kg/ha in lakes and 200 in rivers and the sea, divided by
 the kilograms in a food unit (400 fresh-water, 300 sea); sea water beyond the shelf (20 m) counts half. Growth is
@@ -723,9 +725,10 @@ of at least 15 cells that meets the sea or the map's edge has a run (K 24, r 0.5
 a quarter of which can be taken. The yearly quota is the intensity (0.15) times the stock after spring growth, so
 a fished body settles well above half its K; catches per hour fall with N/K.
 
-**Fishing** (`src/simulation/land/fishery.js`): fishing huts (4 wood, 30 ticks) on a lake of 60 cells or a river
-of 12 within 28 steps of a village, from 30 dwarves and only on a body whose quota is at least 1 food a year; two
-fishers per hut, 10-tick trips. Weirs, ice fishing and the curing house were not built. Fresh fish is eaten first
+**Fishing** (`src/simulation/land/fishery.js`): fishing huts (4 wood, 30 ticks) by a lake or river within 28 steps
+of a village, from 30 dwarves and only on a body whose quota is at least 1 food a year, one more on a lake for every
+60 cells and on a river for every 12; two fishers per hut, 10-tick trips while the body's quota or a passing run is
+open (the huts' task provider was missing until E210: E207-E208 ran without inland fishing). Weirs, ice fishing and the curing house were not built. Fresh fish is eaten first
 at up to 0.35 of the food need's pace; whatever the colony will not eat within a tick is cured at landing, by salt
 when there is salt in store (1 salt a food, 5% loss, spoils at half the provisions' rate), by drying in clear or
 cold weather in winter and spring (5% loss, a fifth of the rate) and otherwise by smoking (0.2 wood a food, 10%
@@ -768,11 +771,14 @@ crews at sea are on their boat); the lighthouse `♀` keeps its light at night; 
 cistern's fill and the still's output; the Colony Report's Economy page has a fishing row and a coastal water
 row. The Seven Kingdoms' holds keep fishing and coastal water off (`kingdoms.colonyOverrides`).
 
-**Measured** (`DEVELOPMENT.md` E206-E208, council, to the first Age end): safe on coast worlds once the hamlet comes
-after the first farming outpost (avoidable rate 0.138 -> 0.110 on 24 coast worlds; on the complete set the fresh
-set is green and set D up by 0.003 against an SE of 0.002, carried by five coast games), a drowning every 10-25
-games, every fished stock above half its capacity; worlds without sea play the same game. The fish feeds 3-5% of a
-coast colony (up to 8.6%) and nothing inland, under the planned share. The switches stay off until the user decides.
+**Measured** (`DEVELOPMENT.md` E206-E211, council, to the first Age end): safe on coast worlds once the hamlet comes
+after the first farming outpost (avoidable rate 0.138 -> 0.110 on 24 coast worlds), a drowning every 10-25 games.
+With the inland huts built and the marsh-joined rivers (E210-E211), every world with water fishes: about 430 huts in
+48 games, fish 1% of the food (median; up to 8-11% on the coast, more in small and crisis colonies), every fished
+stock at 0.37 of its capacity or more; on the complete set the avoidable rate is flat on set D (-0.001, SE 0.008) and
+down on the fresh set (-0.007, SE 0.009), one slow late-gauntlet Age past 40,000 ticks. Inland fish is the
+realistic supplement of section 3.3, not a staple: the colony's food is already twice its need. The switches stay
+off until the user decides.
 
 **Not built**: weirs, ice fishing, the curing house as a building, the herring glut as an event, the harbour,
 swimming and rescue (stage 5), fish ponds and the salt trade (stage 6), the `seamanship` technique (the boats
