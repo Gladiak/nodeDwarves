@@ -50,6 +50,9 @@ function coastConfig(on) {
   const config = loadConfig();
   config.display.terrain = { ...(config.display.terrain || {}), seed: SEED };
   config.display.terrain.relief.variety.sea.terrain = true;
+  const switches = [config.fishing, config.fishing.boats, config.fishing.lighthouse, config.salt, config.coastalWater,
+    config.coastalWater.cistern, config.coastalWater.still];
+  for (const section of switches) section.enabled = on;
   if (on) {
     config.fishing.enabled = true;
     config.fishing.boats.enabled = true;

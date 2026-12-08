@@ -97,7 +97,7 @@ function checkWorlds(label, relief, archetypes) {
     assert.ok((counts.pasture || 0) >= minimums.pasture, `${at}: too few pasture tiles`);
     assert.ok((counts.stone || 0) >= minimums.stone, `${at}: too few stone tiles`);
     assert.ok((counts.mountain || 0) + (counts.stone || 0) >= minimums.mountain, `${at}: too few mountain tiles`);
-    const water = ((counts.river || 0) + (counts.lake || 0) + (counts.marsh || 0)) / total;
+    const water = ((counts.river || 0) + (counts.lake || 0) + (counts.sea || 0) + (counts.marsh || 0)) / total;
     assert.ok(water >= 0.02 && water <= (sea ? 0.3 : 0.2), `${at}: water share ${water.toFixed(3)} outside 2-${sea ? 30 : 20}%`);
     const walkable = terrain.walkable.flat().filter(Boolean).length / total;
     assert.ok(walkable >= (sea ? 0.7 : 0.8), `${at}: only ${(100 * walkable).toFixed(0)}% walkable`);
@@ -105,7 +105,7 @@ function checkWorlds(label, relief, archetypes) {
     if (sea) {
       // The sea lies along the border: a good part of the border cells is water.
       let border = 0; let wet = 0;
-      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (!x || !y || x === W - 1 || y === H - 1) { border += 1; if (types[y][x] === 'lake') wet += 1; }
+      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (!x || !y || x === W - 1 || y === H - 1) { border += 1; if (types[y][x] === 'lake' || types[y][x] === 'sea') wet += 1; }
       assert.ok(wet / border >= 0.06, `${at}: the sea does not reach the border (${(100 * wet / border).toFixed(0)}% of it)`);
     }
     masks.push(types.map((row) => row.map((t) => MOUNT.has(t))));
@@ -212,7 +212,9 @@ function checkSea() {
   assert.ok(isBrackishCell({ width: 9, brackish: [5, 6] }, 6, 0) && !isBrackishCell({ width: 9, brackish: [5, 6] }, 4, 0), 'sea: brackish lookup');
   // The legend shows the sea only with the switch on.
   const label = (cfg) => buildLegendSections(cfg, { detailed: true }).terrainParts.map((entry) => entry.text).join(' ');
-  assert.ok(/Sea/.test(label(config)) && !/Sea/.test(label(base)), 'sea: legend entry');
+  const dry = JSON.parse(JSON.stringify(base));
+  dry.display.terrain.relief = seaRelief(false);
+  assert.ok(/Sea/.test(label(config)) && !/Sea/.test(label(dry)), 'sea: legend entry');
   return `sea ${coasts} coasts (${shallow} shallow, ${deep} deep cells), ${inland} inland unchanged`;
 }
 results.push(checkSea());

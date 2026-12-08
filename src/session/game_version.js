@@ -28,6 +28,12 @@ const MIGRATIONS = [
   // wild herds' ranges, the raids' `shelterBelow`, the Underrealm's geology and water); Underrealm floors already
   // carved stay as saved, and floors drawn by the new view keep their cave terrain.
   { to: '3.5.0', migrate: () => {} },
+  // 3.6.0: the sea and fishing (E212). New saved state appears once a colony plays with the new switches: `fishery`
+  // (stock books, fresh fish, cured fish), `seaWorks` (boats, salt) and `coastalWater` (well salinity, cisterns); each
+  // is created on the first tick that needs it, so nothing in a 3.5.0 colony needs lifting. A 3.5.0 colony gains the
+  // `fishing`, `salt` and `coastalWater` sections from the defaults on load (switched on) and fishes its lakes and
+  // rivers; its map was drawn before the sea existed, so its coast stays a lake and no boat sails there.
+  { to: '3.6.0', migrate: () => {} },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -35,7 +41,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.5.0', digest: '9ddc216d33d26691' };
+const SESSION_SHAPE = { version: '3.6.0', digest: 'ffa77bc21f212ea1' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

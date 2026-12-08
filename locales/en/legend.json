@@ -29,5 +29,8 @@
     "overlays": "Map overlays",
     "depth": "Change depth below ground",
     "escape": "Close panel (twice: menu)"
+  },
+  "entries": {
+    "temple_of_ancestors": "Temple"
   }
 }

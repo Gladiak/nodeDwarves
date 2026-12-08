@@ -17,6 +17,10 @@ function createWorldAtlas(config, seed) {
   // measured there (DEVELOPMENT.md open step 10, real biomes): `kingdoms.atlas.zonation` true turns it on.
   const relief = { ...(config.display.terrain.relief || {}) };
   relief.zonation = { ...(relief.zonation || {}), enabled: config.kingdoms.atlas?.zonation === true };
+  // Nor does it draw the sea as salt water (FISHING.md, E212) until it is measured there: `kingdoms.atlas.sea` true
+  // turns it on; the holds keep fishing, salt and coastal water off (`kingdoms.colonyOverrides`).
+  const variety = relief.variety || {};
+  relief.variety = { ...variety, sea: { ...(variety.sea || {}), terrain: config.kingdoms.atlas?.sea === true } };
   const display = { ...config.display, terrain: { ...config.display.terrain, enabled: true, generator: 'relief', seed, relief } };
   const runtime = { gridWidth: width, gridHeight: height, mapInset: null };
   const terrain = withSessionRandom(createSessionRandom(seed), () => createTerrain({ ...config, display }, runtime));

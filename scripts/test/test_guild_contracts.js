@@ -232,6 +232,15 @@ function boardState(recruits) {
     if (left > 0) left -= 1;
     else dwarf.job = { type: 'test_hold' };
   }
+  // Too few idle at that tick (the fishers took some): free working adults from their jobs until there are enough.
+  for (const dwarf of state.dwarves) {
+    if (left <= 0) break;
+    if (!dwarf.job || dwarf.job.type === 'test_hold' || dwarf.expedition || dwarf.lifeStage === 'elder' || excluded.has(String(dwarf.caste || ''))) continue;
+    const job = dwarf.job;
+    dwarf.job = null;
+    if (workforceState(dwarf, config) === 'idle') left -= 1;
+    else dwarf.job = job;
+  }
   assert.equal(left, 0, 'not enough idle adults for the board test');
   return target;
 }

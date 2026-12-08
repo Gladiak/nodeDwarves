@@ -14,7 +14,9 @@
       "underrealm.shrines.ward.consume_on_raid_start": 2,
       "underrealm.terrain.generator": "caves",
       "fishing.enabled": false,
-      "coastalWater.enabled": false
+      "coastalWater.enabled": false,
+      "salt.enabled": false,
+      "display.terrain.relief.variety.sea.terrain": false
     },
     "controller": "policy",
     "atlas": {
@@ -1888,7 +1890,7 @@
           "seaShare": [0.1, 0.2],
           "coastLakeShare": 0.02,
           "cliffGap": -0.05,
-          "sea": { "terrain": false, "estuaryReach": 3, "depthPerStep": 0.5, "maxDepth": 30, "wadeDepth": 1, "wadeDelay": 2, "midDepth": 6 }
+          "sea": { "terrain": true, "estuaryReach": 3, "depthPerStep": 0.5, "maxDepth": 30, "wadeDepth": 1, "wadeDelay": 2, "midDepth": 6 }
         }
       },
       "reliefShading": {
@@ -5314,7 +5316,7 @@
     }
   },
   "fishing": {
-    "enabled": false,
+    "enabled": true,
     "intensity": 0.15,
     "share": 0.15,
     "maxShare": 0.35,
@@ -5365,7 +5367,7 @@
     },
     "hamlet": { "minDwarves": 120, "afterOutposts": 1, "seaReach": 12, "minShore": 2, "maxShore": 5, "minDistance": 15 },
     "boats": {
-      "enabled": false,
+      "enabled": true,
       "crew": 3,
       "cost": { "wood": 6 },
       "buildTicks": 40,
@@ -5383,7 +5385,7 @@
     },
     "jetty": { "cost": { "wood": 8 }, "buildTicks": 60, "reach": 10, "perVillage": 2 },
     "lighthouse": {
-      "enabled": false,
+      "enabled": true,
       "cost": { "stone": 16, "wood": 8 },
       "buildTicks": 150,
       "reach": 15,
@@ -5394,7 +5396,7 @@
     }
   },
   "salt": {
-    "enabled": false,
+    "enabled": true,
     "pan": { "cost": { "stone": 4, "wood": 2 }, "buildTicks": 80, "workTicks": 8, "yieldPerTask": 1, "droughtFactor": 1.3 },
     "seasons": ["spring", "summer", "autumn"],
     "weather": ["clear", "drought"],
@@ -5403,7 +5405,7 @@
     "target": 40
   },
   "coastalWater": {
-    "enabled": false,
+    "enabled": true,
     "planIntervalTicks": 100,
     "lens": {
       "reach": 10,
@@ -5414,7 +5416,7 @@
       "freshAt": 0.25
     },
     "cistern": {
-      "enabled": false,
+      "enabled": true,
       "cost": { "stone": 6, "wood": 2 },
       "buildTicks": 60,
       "capacity": 15,
@@ -5426,7 +5428,7 @@
       "siteRadius": 10
     },
     "still": {
-      "enabled": false,
+      "enabled": true,
       "cost": { "stone": 4, "iron": 2 },
       "buildTicks": 60,
       "woodPerWater": 0.15,

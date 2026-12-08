@@ -146,9 +146,9 @@ function buildLegendPanel(state, config, runtime, options = {}) {
     underrealmActive: getActiveUnderrealmDepth(state) > 0,
   });
   const content = [];
-  pushSection(content, 'LEGEND', contentWidth, buildColumns(legendParts, contentWidth, 3, 2), config);
+  pushSection(content, 'LEGEND', contentWidth, buildColumns(legendParts, contentWidth, 4, 2), config);
   // The weather particles (display.weather_effects) close the MAP section in a row of four.
-  const mapRows = buildColumns(terrainParts, contentWidth, 3, 2);
+  const mapRows = buildColumns(terrainParts, contentWidth, 4, 2);
   if (weatherParts.length) mapRows.push(...buildColumns(weatherParts, contentWidth, 4, 2));
   pushSection(content, 'MAP', contentWidth, mapRows, config);
   // The ruins (display.ruins) are scenery: their section follows the map's, on the next page when it is full.
