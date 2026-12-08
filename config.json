@@ -2754,6 +2754,9 @@
         "underrealm.lift_completed": "major",
         "underrealm.rare_resource_found": "notable",
         "wildlife.hunt_death": "major",
+        "fishery.treasure_crate": "ambient",
+        "fishery.treasure_chest": "notable",
+        "fishery.treasure_coffer": "major",
         "warrior.company_doctrine_active": "notable",
         "nemesis.promoted": "critical",
         "nemesis.reappeared": "major",
@@ -5364,6 +5367,17 @@
       "spoilFactor": { "dry": 0.2, "salt": 0.5 },
       "drySeasons": ["winter", "spring"],
       "dryWeather": ["clear", "cold"]
+    },
+    "treasure": {
+      "enabled": false,
+      "chance": { "hut": 0.001, "boat": 0.0006, "offshore": 0.001 },
+      "stormTicks": 60,
+      "stormFactor": 2,
+      "grades": { "crate": 0.75, "chest": 0.22, "coffer": 0.03 },
+      "crate": { "wood": [4, 10], "stone": [2, 6], "iron": [1, 3] },
+      "chest": { "iron": [3, 6], "rare": [1, 1] },
+      "coffer": { "rare": [2, 3], "prestige": 40 },
+      "rare": ["mithril", "adamantio", "mana_crystal", "embersteel", "ironshade"]
     },
     "hamlet": { "minDwarves": 120, "afterOutposts": 1, "seaReach": 12, "minShore": 2, "maxShore": 5, "minDistance": 15 },
     "boats": {

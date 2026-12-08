@@ -11,7 +11,8 @@
 // drowned crew is counted as avoidable, the frame draws the boats and the crews at sea are not drawn at the jetty,
 // the lens describes every new building in English and Italian without a raw key, the Colony Report shows the
 // fishery row, the legend lists the new buildings only with their switches on, and the same seed plays the same
-// books. A coastal well drawn hard near the shore turns brackish and gives nothing, and rain brings it back.
+// books. A coastal well drawn hard near the shore turns brackish and gives nothing, and rain brings it back. Fished
+// treasures: nothing drawn with the switch off; every grade within its contents, booked and told.
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
@@ -20,7 +21,7 @@ const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const { renderFrame } = require('../../src/render');
 const { fishBodies, logisticGrowth } = require('../../src/simulation/land/fish_stocks');
-const { getFishingSettings } = require('../../src/simulation/land/fishery');
+const { getFishingSettings, haulTreasure, treasureSettings } = require('../../src/simulation/land/fishery');
 const { updateLens, ensureCoastalState, getCoastalWaterSettings, updateCoastalWater, cisternWaterPerTick } = require('../../src/simulation/economy/coastal_water');
 const { seaDistance } = require('../../src/simulation/economy/seafaring');
 const { boatsView, atSea } = require('../../src/render/map/fishery_view');
@@ -257,7 +258,50 @@ function checkCisterns() {
 }
 
 checkBodies();
+// Fished treasures: nothing drawn with the switch off; with it on and the chance at 1, every grade comes up with its
+// contents within their ranges, booked in the stockpile, the coffer's prestige awarded, and an Event Log entry.
+function checkTreasure() {
+  const config = coastConfig(true);
+  const runtime = buildRuntime({ ...config.display, autoSize: false, width: 190, height: 60 }, { columns: 190, rows: 60 });
+  const original = Math.random;
+  Math.random = mulberry32(SEED);
+  const state = createInitialState(config, runtime);
+  try {
+    let draws = 0;
+    const counting = Math.random;
+    Math.random = () => { draws += 1; return counting(); };
+    config.fishing.treasure.enabled = false;
+    assert.equal(haulTreasure(state, config, 'hut', state.dwarves[0], state.dwarves[0]), null, 'no treasure with the switch off');
+    assert.equal(draws, 0, 'and no random draw');
+    config.fishing.treasure.enabled = true;
+    config.fishing.treasure.chance = { hut: 1, boat: 1, offshore: 1 };
+    const settings = treasureSettings(config);
+    const seen = new Set();
+    for (let i = 0; i < 400; i += 1) {
+      const before = { ...state.stockpile };
+      const prestigeBefore = Number(state.prestige && state.prestige.total || 0);
+      const found = haulTreasure(state, config, ['hut', 'boat', 'offshore'][i % 3], state.dwarves[0], state.dwarves[0]);
+      assert.ok(found, 'a treasure comes up at chance 1');
+      seen.add(found.grade);
+      for (const [resource, amount] of Object.entries(found.goods)) {
+        assert.equal(state.stockpile[resource], Number(before[resource] || 0) + amount, `${resource} booked`);
+        const key = settings.rare.includes(resource) ? 'rare' : resource;
+        const [low, high] = settings[found.grade][key];
+        assert.ok(amount >= low && amount <= high, `${found.grade} ${resource} within its range`);
+      }
+      assert.equal(Number(state.prestige && state.prestige.total || 0) - prestigeBefore, found.grade === 'coffer' ? settings.prestige : 0, 'only a coffer brings prestige');
+    }
+    assert.deepEqual([...seen].sort(), ['chest', 'coffer', 'crate'], 'every grade comes up');
+    const total = Object.values(state.fishery.stats.treasures).reduce((sum, value) => sum + value, 0);
+    assert.equal(total, 400, 'every treasure counted');
+    assert.ok((state.eventLog || []).some((entry) => /^Treasure: /.test(entry.message || '') && /^fishery\.treasure_/.test(entry.type || '')), 'a treasure is told in the Event Log');
+  } finally {
+    Math.random = original;
+  }
+}
+
 checkOff();
+checkTreasure();
 checkLens();
 checkCisterns();
 const first = checkOn();

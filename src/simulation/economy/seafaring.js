@@ -18,7 +18,7 @@ const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
 const { getFishingSettings, ensureFisheryState, ensureBooks, takeFromBody, quotaLeft, catchFactor, landFish, villageCenters,
-  seasonName, weatherType, fishSupplyPerYear } = require('../land/fishery');
+  seasonName, weatherType, fishSupplyPerYear, haulTreasure } = require('../land/fishery');
 const { fishBodies } = require('../land/fish_stocks');
 const { SEA, seaSettingsOf, seaDepths } = require('../../state/sea');
 
@@ -464,6 +464,7 @@ registerTaskProvider({
       const ratio = clamp01(num(book.N) / body.K);
       const amount = takeFromBody(state, settings.fishing, book, settings.boats.catchPerTick * settings.boats.fishTicks * ratio * catchFactor(state, config, settings.fishing, body.kind));
       landFish(state, config, amount, body.kind === 'offshore' ? 'offshore' : 'boat');
+      haulTreasure(state, config, body.kind === 'offshore' ? 'offshore' : 'boat', dwarf, jetty);
     }
     boat.wear = num(boat.wear) + settings.boats.wearPerTrip;
     if (boat.wear >= 1) {

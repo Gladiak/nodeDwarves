@@ -12,7 +12,9 @@
 // and the crews cure on the quay what will not be eaten within a few ticks (salted with salt in store, dried in the
 // cold dry months, smoked otherwise) into provisions, the salted and dried ones spoiling more slowly. The field planner counts the fish
 // the colony landed in the last years (`fishSupplyPerYear`), so fish replaces fields instead of adding to them.
-// The sea's boats, jetties and lighthouse are `src/simulation/economy/seafaring.js`. Draws only in its own stream.
+// A haul may bring up a treasure (`fishing.treasure`, off until measured): a crate, a chest or, rarely, an ancestors'
+// coffer, more likely at sea and after a storm. The sea's boats, jetties and lighthouse are
+// `src/simulation/economy/seafaring.js`. Draws only in its own stream.
 
 const { registerTaskProvider } = require('../economy/v2_tasks');
 const { recordWorkFlow } = require('../economy/production_ledger');
@@ -317,6 +319,7 @@ function updateFishery(state, config, runtime) {
   const settings = getFishingSettings(config);
   if (!settings.enabled || !state.terrain || !state.season) return;
   const record = ensureBooks(state, config, settings);
+  if (weatherType(state) === 'storm' && treasureSettings(config).enabled) record.stormTick = Number(state.tick || 0);
   if (Number(state.season.tickInSeason || 0) === 1) onSeasonStart(state, config, settings, record);
   eatAndSpoil(state, config, settings, record);
   if (Number(state.tick || 0) % settings.planInterval === 0) planHuts(state, config, runtime, settings, record);
@@ -392,6 +395,87 @@ function cureMethod(state, settings, amount) {
   return null;
 }
 
+const TREASURE_GRADES = ['crate', 'chest', 'coffer'];
+
+// Fished treasures (`fishing.treasure`): the chance a haul brings one up by where it was fished (raised for a while
+// after a storm at sea, which drives wrecks ashore), the grades' weights and what each grade holds.
+function treasureSettings(config) {
+  const raw = (config && config.fishing && config.fishing.treasure) || {};
+  const chance = raw.chance || {};
+  const grades = raw.grades || {};
+  const range = (value, lo, hi) => {
+    const pair = Array.isArray(value) ? value : [lo, hi];
+    const low = Math.max(0, Math.floor(num(pair[0], lo)));
+    return [low, Math.max(low, Math.floor(num(pair[1], hi)))];
+  };
+  // What a grade holds: resource ids (or `rare`, one of the rare minerals) to [low, high] amounts; prestige apart.
+  const contents = (table, defaults) => Object.fromEntries(Object.entries(table || defaults)
+    .filter(([key]) => key !== 'prestige').map(([key, value]) => [key, range(value, 0, 0)]));
+  return {
+    enabled: raw.enabled === true,
+    chance: { hut: clamp01(num(chance.hut, 0.001)), boat: clamp01(num(chance.boat, 0.0006)), offshore: clamp01(num(chance.offshore, 0.001)) },
+    stormTicks: Math.max(0, num(raw.stormTicks, 60)),
+    stormFactor: Math.max(1, num(raw.stormFactor, 2)),
+    weights: TREASURE_GRADES.map((grade) => Math.max(0, num(grades[grade], { crate: 0.75, chest: 0.22, coffer: 0.03 }[grade]))),
+    crate: contents(raw.crate, { wood: [4, 10], stone: [2, 6], iron: [1, 3] }),
+    chest: contents(raw.chest, { iron: [3, 6], rare: [1, 1] }),
+    coffer: contents(raw.coffer, { rare: [2, 3] }),
+    prestige: Math.max(0, num(raw.coffer && raw.coffer.prestige, 40)),
+    rare: Array.isArray(raw.rare) && raw.rare.length ? raw.rare.map(String) : ['mithril', 'adamantio', 'mana_crystal', 'embersteel', 'ironshade'],
+  };
+}
+
+// A haul may bring up a treasure: one draw for the chance, and only when one comes up, one for its grade, one for
+// each amount and one for its rare mineral. Crates hold wood, stone and iron; chests iron and a rare mineral; the
+// ancestors' coffer rare minerals and prestige. Booked in the stockpile at once, told in the Event Log. Nothing is
+// drawn with the switch off. Returns the treasure or null.
+function haulTreasure(state, config, source, dwarf, site) {
+  const settings = treasureSettings(config);
+  if (!settings.enabled) return null;
+  const record = ensureFisheryState(state);
+  const tick = Number(state.tick || 0);
+  const afterStorm = source !== 'hut' && record.stormTick !== undefined && tick - record.stormTick <= settings.stormTicks;
+  const chance = num(settings.chance[source], 0) * (afterStorm ? settings.stormFactor : 1);
+  if (!(chance > 0) || Math.random() >= chance) return null;
+  const total = settings.weights.reduce((sum, weight) => sum + weight, 0);
+  let roll = Math.random() * total;
+  let grade = TREASURE_GRADES[TREASURE_GRADES.length - 1];
+  for (let i = 0; i < TREASURE_GRADES.length; i += 1) {
+    roll -= settings.weights[i];
+    if (roll < 0) { grade = TREASURE_GRADES[i]; break; }
+  }
+  const goods = {};
+  for (const [key, [low, high]] of Object.entries(settings[grade])) {
+    const amount = low + Math.floor(Math.random() * (high - low + 1));
+    if (!(amount > 0)) continue;
+    const resource = key === 'rare' ? settings.rare[Math.floor(Math.random() * settings.rare.length)] : key;
+    goods[resource] = (goods[resource] || 0) + amount;
+  }
+  for (const [resource, amount] of Object.entries(goods)) state.stockpile[resource] = num(state.stockpile[resource]) + amount;
+  const prestige = grade === 'coffer' ? require('../culture/temple').awardPrestige(state, config, settings.prestige, 'treasure') : 0;
+  const stats = record.stats;
+  stats.treasures = stats.treasures || { crate: 0, chest: 0, coffer: 0 };
+  stats.treasures[grade] += 1;
+  const list = Object.entries(goods).map(([resource, amount]) => `${amount} ${resource}`).join(', ');
+  const who = dwarf && dwarf.id ? dwarf.id : 'a fisher';
+  const message = grade === 'coffer'
+    ? `Treasure: ${who} hauled up an ancestors' coffer: +${prestige} prestige (${list})`
+    : `Treasure: ${who} hauled up a ${grade} (${list})`;
+  const { emitSecondaryEvent, buildSecondaryActor, buildSecondaryLocation, buildSettlementActor, buildResourceConsequences } = require('../narrative/secondary_events');
+  emitSecondaryEvent(state, config, {
+    type: `fishery.treasure_${grade}`,
+    category: 'economy',
+    message,
+    actors: [buildSecondaryActor('dwarf', who, 'primary'), buildSettlementActor('beneficiary')],
+    location: buildSecondaryLocation(site || dwarf),
+    causes: [{ kind: 'action', ref: 'fishery.haul', metric: 'source', value: source }],
+    consequences: buildResourceConsequences(goods),
+    source: 'fishery',
+    tags: ['fishery', `treasure_${grade}`],
+  });
+  return { grade, goods, prestige };
+}
+
 // The year's run fish a hut may still take from a passing run (`runs.share` of what passes this season).
 function runLeft(settings, book) {
   return Math.max(0, num(book.runPassing) * settings.runs.share - num(book.runTaken));
@@ -428,7 +512,7 @@ registerTaskProvider({
     const hut = fishingHuts(state).find((entry) => entry.id === job.data.hutId);
     return hut ? { x: hut.x, y: hut.y } : null;
   },
-  complete(state, config, job) {
+  complete(state, config, job, dwarf) {
     const settings = getFishingSettings(config);
     const record = ensureFisheryState(state);
     if (job.data.action === 'build') {
@@ -459,11 +543,12 @@ registerTaskProvider({
       amount += run;
     }
     landFish(state, config, amount, 'hut');
+    haulTreasure(state, config, 'hut', dwarf, hut);
   },
 });
 
 module.exports = {
   getFishingSettings, fishingEnabled, ensureFisheryState, ensureBooks, updateFishery, fishSupplyPerYear, fishCapacityPerTick,
   slowProvisionFactor, settleSlowProvisions, takeFromBody, quotaLeft, catchFactor, landFish, fishingHuts, villageCenters,
-  intensityOf, seasonName, weatherType,
+  intensityOf, seasonName, weatherType, haulTreasure, treasureSettings,
 };

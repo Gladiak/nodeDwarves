@@ -442,6 +442,7 @@ function fisherySummary(state, config) {
       hut: Math.round(Number(stats.landed_hut || 0)), boat: Math.round(Number(stats.landed_boat || 0)), offshore: Math.round(Number(stats.landed_offshore || 0)),
       share: food + cured > 0 ? +((eaten + cured) / (food + cured)).toFixed(4) : 0, stocks,
       huts: (state.structures || []).filter((s) => s.type === 'fishing_hut').length,
+      treasures: { crate: 0, chest: 0, coffer: 0, ...(stats.treasures || {}) },
     });
   }
   if (sea) Object.assign(out, { sea: sea.stats, salt: Math.round(Number(sea.salt || 0)) });
