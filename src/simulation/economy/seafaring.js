@@ -142,11 +142,13 @@ function coastalCenters(state, settings) {
 }
 
 // Hand the outpost planner a fishing hamlet: a shore cell `minShore`-`maxShore` steps from the sea, away from the other
-// settlements, nearest fresh water and then the colony.
+// settlements, nearest fresh water and then the colony; only once the colony has founded `afterOutposts` farming
+// outposts, so the hamlet comes on top of the expansion and never in its place.
 function planHamlet(state, config, runtime, settings) {
   const hamlet = settings.fishing.hamlet;
   const outposts = config.outposts || {};
   if (outposts.enabled !== true || state.dwarves.length < hamlet.minDwarves || coastalCenters(state, settings).length) return;
+  if (require('./outposts').farmSettlementCount(state) < 1 + hamlet.afterOutposts) return;
   if (!state.outposts || typeof state.outposts !== 'object') state.outposts = { planned: null, stats: { founded: 0 } };
   if (state.outposts.planned) return;
   const { distance, width, height } = seaDistance(state.terrain.types);

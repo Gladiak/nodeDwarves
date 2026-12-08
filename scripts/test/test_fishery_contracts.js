@@ -21,9 +21,10 @@ const { stepState } = require('../../src/simulation');
 const { renderFrame } = require('../../src/render');
 const { fishBodies, logisticGrowth } = require('../../src/simulation/land/fish_stocks');
 const { getFishingSettings } = require('../../src/simulation/land/fishery');
-const { updateLens, ensureCoastalState, getCoastalWaterSettings } = require('../../src/simulation/economy/coastal_water');
+const { updateLens, ensureCoastalState, getCoastalWaterSettings, updateCoastalWater, cisternWaterPerTick } = require('../../src/simulation/economy/coastal_water');
 const { seaDistance } = require('../../src/simulation/economy/seafaring');
 const { boatsView, atSea } = require('../../src/render/map/fishery_view');
+const { farmSettlementCount } = require('../../src/simulation/economy/outposts');
 const { structureInfo, lensTranslator } = require('../../src/render/lens/lens_text');
 const { buildLegendSections } = require('../../src/render/panels/legend');
 const { buildColonyReport } = require('../../src/telemetry/colony_report');
@@ -31,7 +32,7 @@ const { AVOIDABLE_CAUSES } = require('../../src/ai/outcome_reward');
 const { SEA } = require('../../src/state/sea');
 
 const SEED = 101;
-const TICKS = 7200;
+const TICKS = 9600;
 const NEW_TYPES = ['fishing_hut', 'jetty', 'lighthouse', 'saltern', 'cistern', 'still'];
 
 function mulberry32(seed) {
@@ -163,6 +164,13 @@ function checkOn() {
   assert.ok(state.seaWorks.stats.trips > 0 && state.seaWorks.stats.salt > 0, 'boats sail and the pans give salt');
   assert.ok(sawBoatOut && sawCrewAtSea, 'boats go out with their crews');
   assert.ok(AVOIDABLE_CAUSES.includes('drowning'), 'drowning is an avoidable death');
+  // The fishing hamlet comes on top of the expansion: a farming outpost first, and the hamlet not counted for the next.
+  const hamlets = state.structures.filter((s) => s.type === 'outpost' && s.fishing === true);
+  if (hamlets.length) {
+    const farming = farmSettlementCount(state);
+    assert.ok(farming >= 2, 'a fishing hamlet only after a farming outpost');
+    assert.equal(farming, (state.villages || []).length - hamlets.length, 'and not counted for the expansion');
+  }
   // The frame: boats drawn, no crew member at sea drawn at the jetty.
   const frame = renderFrame(state, config, runtime);
   assert.ok(String(frame).includes(config.symbols.boat), 'the frame draws the boats');
@@ -213,9 +221,31 @@ function checkLens() {
   assert.equal(node.brackish, false, 'rain refills the lens');
 }
 
+// Cisterns fill from the roofs only in rain and storms, up to their capacity, and count at their wet-weather mean.
+function checkCisterns() {
+  const config = coastConfig(true);
+  const types = [['plain', 'plain', 'sea'], ['plain', 'plain', 'sea']];
+  const cistern = { id: 'water', source: 'cistern', x: 0, y: 1, capacity: 15, remaining: 0 };
+  const state = { terrain: { types, width: 3, height: 2 }, nodes: [cistern], weather: { type: 'clear' }, tick: 1, structures: [] };
+  for (const weather of ['clear', 'cold', 'drought']) {
+    state.weather.type = weather;
+    updateCoastalWater(state, config, null);
+    assert.equal(cistern.remaining, 0, `a cistern stays dry in ${weather} weather`);
+  }
+  state.weather.type = 'rain';
+  updateCoastalWater(state, config, null);
+  assert.ok(Math.abs(cistern.remaining - config.coastalWater.cistern.fillPerTick) < 1e-9, 'rain fills a cistern');
+  for (let t = 0; t < 400; t += 1) updateCoastalWater(state, config, null);
+  assert.equal(cistern.remaining, cistern.capacity, 'up to its capacity');
+  const expected = config.coastalWater.cistern.fillPerTick * config.coastalWater.cistern.wetShare;
+  assert.ok(Math.abs(cisternWaterPerTick(state, config) - expected) < 1e-12, 'the water capacity counts a cistern at its wet-weather mean');
+  assert.equal(cisternWaterPerTick(state, coastConfig(false)), 0, 'and nothing with the switch off');
+}
+
 checkBodies();
 checkOff();
 checkLens();
+checkCisterns();
 const first = checkOn();
 checkReplay(first);
 console.log('[fishery] contracts passed');

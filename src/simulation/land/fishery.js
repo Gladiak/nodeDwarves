@@ -93,6 +93,7 @@ function getFishingSettings(config) {
       minShore: Math.max(1, num(hamlet.minShore, 2)),
       maxShore: Math.max(1, num(hamlet.maxShore, 5)),
       minDistance: Math.max(1, num(hamlet.minDistance, 15)),
+      afterOutposts: Math.max(0, Math.floor(num(hamlet.afterOutposts, 1))),
     },
   };
 }

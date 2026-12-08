@@ -48,6 +48,15 @@ function settlementCenters(state) {
   return (Array.isArray(state.villages) ? state.villages : []).map((village) => village.center).filter(Boolean);
 }
 
+// The settlements that count for expansion: a fishing hamlet (FISHING.md 13, an outpost founded with
+// `reason: 'fishing'`) farms no valley, so it neither takes an outpost's place nor raises the population the next one
+// waits for.
+function farmSettlementCount(state) {
+  const hamlets = new Set((state.structures || []).filter((s) => s && s.type === 'outpost' && s.fishing === true).map((s) => `${s.x},${s.y}`));
+  const centers = settlementCenters(state);
+  return hamlets.size ? centers.filter((c) => !hamlets.has(`${c.x},${c.y}`)).length : centers.length;
+}
+
 // Value of a candidate site: free farmable land (fertility x water) and pasture within farming reach.
 function siteValue(state, config, x0, y0, occupied) {
   const layers = state.mapLayers;
@@ -93,7 +102,7 @@ function updateOutposts(state, config, runtime) {
   const record = ensureOutpostState(state);
   if (record.planned && !isBuildableCell(state, runtime, record.planned.x, record.planned.y)) record.planned = null;
   if (record.planned || Number(state.tick || 0) % settings.planInterval !== 0) return;
-  const settlements = settlementCenters(state).length;
+  const settlements = farmSettlementCount(state);
   if (settlements >= 1 + settings.maxOutposts) return;
   if (state.dwarves.length < settings.minPopulationPer * settlements) return;
   const expansion = Math.min(1, Math.max(0, getLeverSetting(state, 'outposts.expansion', settings.expansion)));
@@ -131,10 +140,12 @@ registerTaskProvider({
       consumeInputs(state.stockpile, settings.hallCost);
     }
     record.planned = null;
-    state.structures.push(createStructure(state, config, 'outpost', site.x, site.y));
+    const hall = createStructure(state, config, 'outpost', site.x, site.y);
+    if (site.reason === 'fishing') hall.fishing = true;
+    state.structures.push(hall);
     foundVillage(state, config, site, settings.founders);
     record.stats.founded += 1;
   },
 });
 
-module.exports = { getOutpostSettings, updateOutposts };
+module.exports = { getOutpostSettings, updateOutposts, farmSettlementCount };

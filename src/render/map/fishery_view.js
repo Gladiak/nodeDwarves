@@ -20,10 +20,13 @@ function atSea(dwarf) {
 
 // A lane of sea cells from a jetty out to sea: from its deepest neighbouring sea cell, each step to the deeper of the
 // unvisited sea neighbours (the order of the directions turned by `turn`, so boats fan out), up to `length` cells.
-function seaLane(types, depth, width, height, jetty, turn, length) {
+// The lane keeps off the map's border; with `leave` (a boat bound beyond the map) it ends on the border once no
+// inner cell is left.
+function seaLane(types, depth, width, height, jetty, turn, length, leave = false) {
   const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
   const order = dirs.map((_, i) => dirs[(i + turn) % dirs.length]);
   const isSea = (x, y) => x >= 0 && y >= 0 && x < width && y < height && types[y][x] === SEA;
+  const inner = (x, y) => x > 0 && y > 0 && x < width - 1 && y < height - 1;
   let start = null;
   for (const [dx, dy] of order) {
     const x = jetty.x + dx;
@@ -36,13 +39,18 @@ function seaLane(types, depth, width, height, jetty, turn, length) {
   let at = start;
   while (lane.length < length) {
     let next = null;
+    let edge = null;
     for (const [dx, dy] of order) {
       const x = at.x + dx;
       const y = at.y + dy;
       if (!isSea(x, y) || seen.has(y * width + x)) continue;
+      if (!inner(x, y)) { if (!edge) edge = { x, y }; continue; }
       if (!next || depth[y * width + x] > depth[next.y * width + next.x]) next = { x, y };
     }
-    if (!next) break;
+    if (!next) {
+      if (leave && edge) lane.push(edge);
+      break;
+    }
     lane.push(next);
     seen.add(next.y * width + next.x);
     at = next;
@@ -71,7 +79,7 @@ function boatsView(state, config) {
     jetty.boats.forEach((boat, index) => {
       const crew = crews.get(boat.id);
       const offshore = crew && crew.ground === 'offshore';
-      const lane = seaLane(types, depth, width, height, jetty, index, offshore ? 80 : 10 + 3 * index);
+      const lane = seaLane(types, depth, width, height, jetty, index, offshore ? 80 : 10 + 3 * index, offshore);
       if (!lane.length) return;
       if (!crew) {
         const cell = lane[Math.min(index, lane.length - 1)];

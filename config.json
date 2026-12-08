@@ -5363,7 +5363,7 @@
       "drySeasons": ["winter", "spring"],
       "dryWeather": ["clear", "cold"]
     },
-    "hamlet": { "minDwarves": 120, "seaReach": 12, "minShore": 2, "maxShore": 5, "minDistance": 15 },
+    "hamlet": { "minDwarves": 120, "afterOutposts": 1, "seaReach": 12, "minShore": 2, "maxShore": 5, "minDistance": 15 },
     "boats": {
       "enabled": false,
       "crew": 3,
