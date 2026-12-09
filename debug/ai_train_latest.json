@@ -1,10 +1,10 @@
 {
-  "session": "experiments/runs/2026-12-07_train",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-07_train",
-  "pid": 49968,
+  "session": "experiments/runs/2026-12-09_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-09_train",
+  "pid": 4909,
   "status": "finished",
-  "stopReason": "time budget: 8 h 17 min used of 8 h, the next cycle needs about 2 h 38 min",
-  "startedAt": "2026-12-07T23:32:49.551Z",
+  "stopReason": "time budget: 7 h 48 min used of 8 h, the next cycle needs about 2 h 42 min",
+  "startedAt": "2026-12-09T01:21:59.189Z",
   "resumedAt": null,
   "hours": 8,
   "patience": 4,
@@ -19,44 +19,44 @@
     {
       "cycle": 1,
       "kind": "continue",
-      "rep": 136,
-      "dir": "experiments/runs/2026-12-07_train/c01_continue",
-      "startedAt": "2026-12-07T23:37:08.998Z",
-      "trainingSeconds": 5152,
+      "rep": 138,
+      "dir": "experiments/runs/2026-12-09_train/c01_continue",
+      "startedAt": "2026-12-09T01:25:55.851Z",
+      "trainingSeconds": 5886,
       "episodes": 530,
       "verdict": "promoted",
-      "lowerBound": 0.01971,
+      "lowerBound": 0.00305,
       "progress": true,
-      "rppVsAgainst": 0.03127,
+      "rppVsAgainst": 0.01399,
       "reasons": [
-        "better at 20k on the fixed games (reward per tick +0.0313, lower bound +0.0197)",
-        "confirmed on 48 fresh games (reward per tick +0.0256, lower bound +0.0140 at z 1) and not worse at 8k over all 72 games, fixed and fresh"
+        "better at 20k on the fixed games (reward per tick +0.0140, lower bound +0.0031)",
+        "confirmed on 48 fresh games (reward per tick +0.0240, lower bound +0.0115 at z 1) and not worse at 8k over all 72 games, fixed and fresh"
       ],
-      "hours": 3.413
+      "hours": 3.693
     },
     {
       "cycle": 2,
       "kind": "focus",
-      "rep": 137,
-      "dir": "experiments/runs/2026-12-07_train/c02_focus",
-      "startedAt": "2026-12-08T03:01:57.238Z",
-      "trainingSeconds": 7271,
+      "rep": 139,
+      "dir": "experiments/runs/2026-12-09_train/c02_focus",
+      "startedAt": "2026-12-09T05:07:34.779Z",
+      "trainingSeconds": 7086,
       "episodes": 530,
-      "verdict": "promoted",
-      "lowerBound": 0.00271,
+      "verdict": "fail",
+      "lowerBound": -0.02512,
       "progress": true,
-      "rppVsAgainst": 0.01251,
+      "rppVsAgainst": -0.01089,
       "reasons": [
-        "better at 20k on the fixed games (reward per tick +0.0125, lower bound +0.0027)",
-        "confirmed on 48 fresh games (reward per tick +0.0110, lower bound +0.0024 at z 1) and not worse at 8k over all 72 games, fixed and fresh"
+        "no clear gain at 20k (reward per tick -0.0109, needs +0.005)",
+        "8k not played: the 20k test failed first"
       ],
-      "hours": 4.79
+      "hours": 4.039
     }
   ],
   "stale": 0,
   "current": null,
   "models": "models",
-  "logFile": "experiments/runs/2026-12-07_train/train.log",
+  "logFile": "experiments/runs/2026-12-09_train/train.log",
   "resumedWith": 0,
-  "finishedAt": "2026-12-08T07:49:24.830Z"
+  "finishedAt": "2026-12-09T09:09:59.277Z"
 }

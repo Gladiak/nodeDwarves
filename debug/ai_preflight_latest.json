@@ -1,30 +1,30 @@
 {
-  "startedAt": "2026-12-08T03:01:57.265Z",
+  "startedAt": "2026-12-09T05:07:34.806Z",
   "quick": true,
   "checks": [
     {
       "name": "config",
       "pass": true,
-      "seconds": 0.017,
+      "seconds": 0.018,
       "detail": "recipe v2-base, gate on 20k, guards extinctions/avoidableRate"
     },
     {
       "name": "incumbent",
       "pass": true,
-      "seconds": 0.004,
+      "seconds": 0.003,
       "detail": "12 heads, 94 features, 10 ticks per decision"
     },
     {
       "name": "registry",
       "pass": true,
       "seconds": 0.001,
-      "detail": "67 entries (67 lines)"
+      "detail": "69 entries (69 lines)"
     },
     {
       "name": "trainer",
       "pass": true,
-      "seconds": 2.473,
-      "detail": "[test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=6.1e-08) policy_round_trip"
+      "seconds": 2.382,
+      "detail": "[test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=6.3e-08) policy_round_trip"
     }
   ],
   "pass": true
