@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordDeaths } = require('../people/deaths');
 const { getLeverSetting } = require('../council/levers');
 const { clamp } = require('../../utils');
 const {
@@ -3174,11 +3175,7 @@ function applyDwarfDeaths(state, ids, cause) {
     return 0;
   }
   state.jobs = (state.jobs || []).filter((job) => !deadIds.has(job.dwarfId));
-  state.deathsCount = Number(state.deathsCount || 0) + removed;
-  state.lastDeathTick = Number(state.tick || 0);
-  state.deathsByCause = state.deathsByCause || {};
-  const key = cause || 'deepRaid';
-  state.deathsByCause[key] = Number(state.deathsByCause[key] || 0) + removed;
+  recordDeaths(state, cause || 'deepRaid', removed);
   clearDeadSocialLinks(state, deadIds);
   return removed;
 }

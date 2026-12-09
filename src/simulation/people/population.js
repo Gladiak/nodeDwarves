@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordDeaths } = require('./deaths');
 const { computeProsperity } = require('./demography');
 const { isAdult } = require('./life_stages');
 const { getHousingStats, getHousingNeed } = require('./housing');
@@ -386,6 +387,8 @@ function handleDeaths(state, config) {
 
   const deadIds = new Set();
   const deathRecords = [];
+  let starved = 0;
+  let oldAgeDeaths = 0;
 
   for (const dwarf of state.dwarves) {
     const hunger = Number(dwarf.needs.hunger || 0);
@@ -399,7 +402,7 @@ function handleDeaths(state, config) {
 
     if (dwarf.starvationTicks >= starvationTicks) {
       deadIds.add(dwarf.id);
-      state.deathsByCause.starvation = Number(state.deathsByCause.starvation || 0) + 1;
+      starved += 1;
       deathRecords.push({ dwarf, cause: 'starvation' });
       continue;
     }
@@ -410,7 +413,7 @@ function handleDeaths(state, config) {
     const maxAge = baseMaxAge * lifespanScale;
     if (Number.isFinite(maxAge) && ageTicks >= maxAge) {
       deadIds.add(dwarf.id);
-      state.deathsByCause.oldAge = Number(state.deathsByCause.oldAge || 0) + 1;
+      oldAgeDeaths += 1;
       deathRecords.push({ dwarf, cause: 'old_age' });
       continue;
     }
@@ -422,7 +425,7 @@ function handleDeaths(state, config) {
       const chance = clamp(chanceBase * housingPenalty.oldAge, 0, 1);
       if (Math.random() < chance) {
         deadIds.add(dwarf.id);
-        state.deathsByCause.oldAge = Number(state.deathsByCause.oldAge || 0) + 1;
+        oldAgeDeaths += 1;
         deathRecords.push({ dwarf, cause: 'old_age' });
       }
     }
@@ -432,8 +435,8 @@ function handleDeaths(state, config) {
     return;
   }
 
-  state.deathsCount = Number(state.deathsCount || 0) + deadIds.size;
-  state.lastDeathTick = Number(state.tick || 0);
+  recordDeaths(state, 'starvation', starved);
+  recordDeaths(state, 'oldAge', oldAgeDeaths);
   state.dwarves = state.dwarves.filter((dwarf) => !deadIds.has(dwarf.id));
   state.jobs = state.jobs.filter((job) => !deadIds.has(job.dwarfId));
 

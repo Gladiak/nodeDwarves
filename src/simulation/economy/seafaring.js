@@ -14,6 +14,7 @@
 // sea in sight near a jetty and burns wood while lit. Salt pans on low flat shore are raked in the dry months of the
 // warm seasons (`saltworks` tasks); the salt cures fish (`fishery.js`). Draws only in its own stream.
 
+const { recordDeaths } = require('../people/deaths');
 const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
@@ -319,9 +320,7 @@ function drownCrew(state, settings, record, jetty, boatId, dwarf) {
   for (const other of state.dwarves) if (atSea.has(other.id)) other.job = null;
   state.dwarves = state.dwarves.filter((entry) => !atSea.has(entry.id));
   state.jobs = state.jobs.filter((entry) => !atSea.has(entry.dwarfId));
-  state.deathsByCause.drowning = num(state.deathsByCause.drowning) + atSea.size;
-  state.deathsCount = num(state.deathsCount) + atSea.size;
-  state.lastDeathTick = Number(state.tick || 0);
+  recordDeaths(state, 'drowning', atSea.size);
   jetty.boats = (jetty.boats || []).filter((boat) => boat.id !== boatId);
   record.stats.lost += 1;
   record.stats.drowned += atSea.size;

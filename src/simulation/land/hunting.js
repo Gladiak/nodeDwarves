@@ -22,6 +22,7 @@
 // until the next spring; at the default intensity a herd settles near half its carrying capacity, where the
 // sustainable take is largest, and a high intensity can still empty a route.
 
+const { recordDeaths } = require('../people/deaths');
 const { registerTaskProvider } = require('../economy/v2_tasks');
 const { recordWorkFlow } = require('../economy/production_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('../economy/structures');
@@ -452,9 +453,7 @@ function huntOutcome(state, config, settings, record, dwarf, available) {
   const risk = settings.deathChance * (1 - settings.experienceRelief * huntingExperience(dwarf)) * getTechniqueFactor(state, config, 'tracking')
     * guildFactor(state, config, 'hunting_survey', 'hunt');
   if (roll < risk) {
-    state.deathsByCause.hunt = num(state.deathsByCause.hunt) + 1;
-    state.deathsCount = num(state.deathsCount) + 1;
-    state.lastDeathTick = Number(state.tick || 0);
+    recordDeaths(state, 'hunt', 1);
     state.dwarves = state.dwarves.filter((entry) => entry.id !== dwarf.id);
     state.jobs = state.jobs.filter((entry) => entry.dwarfId !== dwarf.id);
     record.stats.deaths += 1;

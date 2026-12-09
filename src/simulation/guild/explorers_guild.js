@@ -11,6 +11,7 @@
 // how many able adults stayed at home, how long the parties took to come back).
 // Off with `guild.enabled` false: nothing is created, read or drawn. Draws use the `updateGuild` stream.
 
+const { recordDeaths } = require('../people/deaths');
 const { canWork, isAdult } = require('../people/life_stages');
 const { levyActive } = require('../people/castes');
 const { clearDeadSocialLinks } = require('../culture/social_drama');
@@ -655,10 +656,7 @@ function applyGuildDeaths(state, ids) {
   const removed = before - state.dwarves.length;
   if (removed <= 0) return 0;
   state.jobs = (state.jobs || []).filter((job) => !dead.has(job.dwarfId));
-  state.deathsCount = num(state.deathsCount) + removed;
-  state.lastDeathTick = num(state.tick);
-  state.deathsByCause = state.deathsByCause || {};
-  state.deathsByCause.guild = num(state.deathsByCause.guild) + removed;
+  recordDeaths(state, 'guild', removed);
   clearDeadSocialLinks(state, dead);
   return removed;
 }

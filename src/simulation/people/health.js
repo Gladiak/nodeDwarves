@@ -16,6 +16,7 @@
 // `treatedRecovery` of the remaining time, dies at `treatedMortality` of the usual rate and infects nobody.
 // Draws come from the health stream.
 
+const { recordDeaths } = require('./deaths');
 const { registerTaskProvider } = require('../economy/v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('../economy/structures');
 const { hasInputs, consumeInputs } = require('../economy/resources');
@@ -167,9 +168,7 @@ function isFrail(dwarf) {
 }
 
 function killByDisease(state, dwarf, record) {
-  state.deathsByCause.disease = num(state.deathsByCause.disease) + 1;
-  state.deathsCount = num(state.deathsCount) + 1;
-  state.lastDeathTick = Number(state.tick || 0);
+  recordDeaths(state, 'disease', 1);
   state.dwarves = state.dwarves.filter((entry) => entry.id !== dwarf.id);
   state.jobs = state.jobs.filter((job) => job.dwarfId !== dwarf.id);
   record.stats.deaths += 1;

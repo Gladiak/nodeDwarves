@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordDeaths } = require('../people/deaths');
 const { clamp } = require('../../utils');
 const { memoizeTickConfig } = require('../tick_config_cache');
 const { getClanEffects } = require('../../identity/clans');
@@ -2923,15 +2924,7 @@ function applyWarriorLeagueDeaths(state, deadIds) {
   if (removed <= 0) {
     return 0;
   }
-  state.deathsCount = Math.max(0, Number(state.deathsCount || 0)) + removed;
-  state.lastDeathTick = Math.max(0, Math.floor(Number(state.tick || 0)));
-  state.deathsByCause = state.deathsByCause && typeof state.deathsByCause === 'object'
-    ? state.deathsByCause
-    : {};
-  state.deathsByCause.warriorLeague = Math.max(
-    0,
-    Number(state.deathsByCause.warriorLeague || 0),
-  ) + removed;
+  recordDeaths(state, 'warriorLeague', removed);
   state.dwarves = (Array.isArray(state.dwarves) ? state.dwarves : [])
     .filter((dwarf) => !ids.has(String(dwarf && dwarf.id || '')));
   state.jobs = (Array.isArray(state.jobs) ? state.jobs : [])

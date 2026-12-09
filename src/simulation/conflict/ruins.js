@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordDeaths } = require('../people/deaths');
 const { clamp } = require('../../utils');
 const { getClanEffects, getClanList, getClanShareByIds } = require('../../identity/clans');
 const { getStockpileRatio, hasInputs, consumeInputs } = require('../economy/resources');
@@ -2138,10 +2139,7 @@ function applyExpeditionDeaths(state, deadIds) {
   if (!deadIds || deadIds.size === 0) {
     return;
   }
-  state.deathsCount = Number(state.deathsCount || 0) + deadIds.size;
-  state.lastDeathTick = Number(state.tick || 0);
-  state.deathsByCause = state.deathsByCause || {};
-  state.deathsByCause.ruins = Number(state.deathsByCause.ruins || 0) + deadIds.size;
+  recordDeaths(state, 'ruins', deadIds.size);
   state.dwarves = state.dwarves.filter((dwarf) => !deadIds.has(dwarf.id));
   state.jobs = state.jobs.filter((job) => !deadIds.has(job.dwarfId));
   clearDeadSocialLinks(state, deadIds);

@@ -1,5 +1,6 @@
 'use strict';
 
+const { recordDeaths } = require('../people/deaths');
 const { composeModifiers } = require('../modifier_ledger');
 const { getWorldFactor } = require('../land/world_profile');
 const { clamp } = require('../../utils');
@@ -287,9 +288,7 @@ function applyRaidDeaths(state, deadIds) {
   if (!deadIds || deadIds.size === 0) {
     return 0;
   }
-  state.deathsByCause.raid = Number(state.deathsByCause.raid || 0) + deadIds.size;
-  state.deathsCount = Number(state.deathsCount || 0) + deadIds.size;
-  state.lastDeathTick = Number(state.tick || 0);
+  recordDeaths(state, 'raid', deadIds.size);
   state.dwarves = state.dwarves.filter((dwarf) => !deadIds.has(dwarf.id));
   state.jobs = state.jobs.filter((job) => !deadIds.has(job.dwarfId));
   return deadIds.size;
