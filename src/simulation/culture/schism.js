@@ -347,7 +347,7 @@ function resolveSchismFestivalRitualPlan(state, config, source, baseFestivalCost
     }
     const doctrineWeight = Math.max(
       0,
-      Number(definition.doctrineWeight[schism.doctrine] ?? definition.doctrineWeight.default ?? 1),
+      Number(definition.doctrineWeight[schism.doctrine] ?? 1),
     );
     const contextWeight = Math.max(0, resolveRitualContextWeight(definition, schism, metrics));
     const repeatWeight = Math.max(
@@ -376,7 +376,7 @@ function resolveSchismFestivalRitualPlan(state, config, source, baseFestivalCost
   if (!picked) {
     return null;
   }
-  const durationTicks = resolveRitualDurationTicks(state, config, ritualConfig, picked.definition);
+  const durationTicks = resolveRitualDurationTicks(config, ritualConfig);
   return {
     id: picked.definition.id,
     label: picked.definition.label,
@@ -779,7 +779,6 @@ function normalizeFestivalRitualDefinition(id, rawDefinition) {
     doctrineWeight: {
       austerity: Math.max(0, Number(doctrineWeight.austerity ?? 1)),
       revelry: Math.max(0, Number(doctrineWeight.revelry ?? 1)),
-      default: Math.max(0, Number(doctrineWeight.default ?? 1)),
     },
     costs: normalizePositiveAmountMap(def.costs),
     minStockpileRatios: normalizeRatioMap(def.min_stockpile_ratios),
@@ -795,16 +794,9 @@ function normalizeFestivalRitualDefinition(id, rawDefinition) {
     },
     gates: {
       raid_required: context.raid_required === true,
-      no_raid_required: context.no_raid_required === true,
-      deep_raid_required: context.deep_raid_required === true,
       pressure_min: clamp(Number(context.pressure_min ?? 0), 0, 1),
-      pressure_max: clamp(Number(context.pressure_max ?? 1), 0, 1),
-      legitimacy_min: clamp(Number(context.legitimacy_min ?? 0), 0, 1),
       legitimacy_max: clamp(Number(context.legitimacy_max ?? 1), 0, 1),
       stock_floor_min: clamp(Number(context.stock_floor_min ?? 0), 0, 1),
-      stock_floor_max: clamp(Number(context.stock_floor_max ?? 1), 0, 1),
-      shortage_min: Math.max(0, Number(context.shortage_min ?? 0)),
-      shortage_max: Math.max(0, Number(context.shortage_max ?? Number.POSITIVE_INFINITY)),
     },
     contextWeight: {
       pressure_scale: Math.max(0, Number(context.pressure_scale ?? 0)),
@@ -814,7 +806,6 @@ function normalizeFestivalRitualDefinition(id, rawDefinition) {
       deep_raid_bonus: Math.max(0, Number(context.deep_raid_bonus ?? 0)),
       stock_floor_bonus: Math.max(0, Number(context.stock_floor_bonus ?? 0)),
     },
-    durationTicks: Math.max(0, Math.floor(Number(def.duration_ticks || 0))),
   };
 }
 
@@ -833,7 +824,6 @@ function normalizeCouncilDecreeDefinition(id, rawDefinition) {
     doctrineWeight: {
       austerity: Math.max(0, Number(doctrineWeight.austerity ?? 1)),
       revelry: Math.max(0, Number(doctrineWeight.revelry ?? 1)),
-      default: Math.max(0, Number(doctrineWeight.default ?? 1)),
     },
     costs: normalizePositiveAmountMap(def.costs),
     minStockpileRatios: normalizeRatioMap(def.min_stockpile_ratios),
@@ -848,16 +838,9 @@ function normalizeCouncilDecreeDefinition(id, rawDefinition) {
     },
     gates: {
       raid_required: context.raid_required === true,
-      no_raid_required: context.no_raid_required === true,
-      deep_raid_required: context.deep_raid_required === true,
       pressure_min: clamp(Number(context.pressure_min ?? 0), 0, 1),
-      pressure_max: clamp(Number(context.pressure_max ?? 1), 0, 1),
-      legitimacy_min: clamp(Number(context.legitimacy_min ?? 0), 0, 1),
       legitimacy_max: clamp(Number(context.legitimacy_max ?? 1), 0, 1),
       stock_floor_min: clamp(Number(context.stock_floor_min ?? 0), 0, 1),
-      stock_floor_max: clamp(Number(context.stock_floor_max ?? 1), 0, 1),
-      shortage_min: Math.max(0, Number(context.shortage_min ?? 0)),
-      shortage_max: Math.max(0, Number(context.shortage_max ?? Number.POSITIVE_INFINITY)),
     },
     contextWeight: {
       pressure_scale: Math.max(0, Number(context.pressure_scale ?? 0)),
@@ -867,7 +850,6 @@ function normalizeCouncilDecreeDefinition(id, rawDefinition) {
       deep_raid_bonus: Math.max(0, Number(context.deep_raid_bonus ?? 0)),
       stock_floor_bonus: Math.max(0, Number(context.stock_floor_bonus ?? 0)),
     },
-    durationTicks: Math.max(0, Math.floor(Number(def.duration_ticks || 0))),
   };
 }
 
@@ -942,22 +924,13 @@ function passesRitualDefinitionGates(definition, state, config, schism, metrics)
   if (gates.raid_required && !metrics.raidActive) {
     return false;
   }
-  if (gates.no_raid_required && metrics.raidActive) {
+  if (schism.pressure < gates.pressure_min) {
     return false;
   }
-  if (gates.deep_raid_required && !metrics.deepRaidActive) {
+  if (schism.legitimacy > gates.legitimacy_max) {
     return false;
   }
-  if (schism.pressure < gates.pressure_min || schism.pressure > gates.pressure_max) {
-    return false;
-  }
-  if (schism.legitimacy < gates.legitimacy_min || schism.legitimacy > gates.legitimacy_max) {
-    return false;
-  }
-  if (metrics.coreStockFloor < gates.stock_floor_min || metrics.coreStockFloor > gates.stock_floor_max) {
-    return false;
-  }
-  if (metrics.shortageScore < gates.shortage_min || metrics.shortageScore > gates.shortage_max) {
+  if (metrics.coreStockFloor < gates.stock_floor_min) {
     return false;
   }
   return passesStockpileRatioMap(state, config, definition.minStockpileRatios);
@@ -975,12 +948,8 @@ function resolveRitualContextWeight(definition, schism, metrics) {
   return pressureWeight * legitimacyWeight * shortageWeight * raidWeight * deepRaidWeight * stockWeight;
 }
 
-// Resolve ritual duration from definition/config/season.
-function resolveRitualDurationTicks(state, config, ritualConfig, definition) {
-  const explicit = Math.max(0, Number(definition.durationTicks || 0));
-  if (explicit > 0) {
-    return Math.max(1, Math.floor(explicit));
-  }
+// Resolve ritual duration from config/season.
+function resolveRitualDurationTicks(config, ritualConfig) {
   const mode = String(ritualConfig.duration_mode || 'season').toLowerCase();
   if (mode === 'season') {
     const seasons = config && config.seasons ? config.seasons : {};
@@ -1197,7 +1166,7 @@ function maybeIssueCouncilDecree(
     return;
   }
   consumeCostInputs(state.stockpile, costs);
-  const durationTicks = resolveCouncilDecreeDurationTicks(state, config, decreeConfig, decreeDef);
+  const durationTicks = resolveCouncilDecreeDurationTicks(config, decreeConfig);
   activateCouncilDecree(
     state,
     config,
@@ -1225,7 +1194,7 @@ function resolveCouncilDecreeCandidates(state, config, schism, decreeConfig, met
     }
     const doctrineWeight = Math.max(
       0,
-      Number(definition.doctrineWeight[schism.doctrine] ?? definition.doctrineWeight.default ?? 1),
+      Number(definition.doctrineWeight[schism.doctrine] ?? 1),
     );
     const contextWeight = Math.max(0, resolveRitualContextWeight(definition, schism, metrics));
     const repeatWeight = Math.max(
@@ -1259,22 +1228,13 @@ function passesCouncilDecreeGates(definition, state, config, schism, metrics) {
   if (gates.raid_required && !metrics.raidActive) {
     return false;
   }
-  if (gates.no_raid_required && metrics.raidActive) {
+  if (schism.pressure < gates.pressure_min) {
     return false;
   }
-  if (gates.deep_raid_required && !metrics.deepRaidActive) {
+  if (schism.legitimacy > gates.legitimacy_max) {
     return false;
   }
-  if (schism.pressure < gates.pressure_min || schism.pressure > gates.pressure_max) {
-    return false;
-  }
-  if (schism.legitimacy < gates.legitimacy_min || schism.legitimacy > gates.legitimacy_max) {
-    return false;
-  }
-  if (metrics.coreStockFloor < gates.stock_floor_min || metrics.coreStockFloor > gates.stock_floor_max) {
-    return false;
-  }
-  if (metrics.shortageScore < gates.shortage_min || metrics.shortageScore > gates.shortage_max) {
+  if (metrics.coreStockFloor < gates.stock_floor_min) {
     return false;
   }
   return passesStockpileRatioMap(state, config, definition.minStockpileRatios);
@@ -1345,12 +1305,8 @@ function resolveCouncilDecreeRepeatWeight(decreeId, schism, repeatProtection, ti
   return Math.pow(repeatMultiplier, repeatCount);
 }
 
-// Resolve council-decree duration from definition/config/season.
-function resolveCouncilDecreeDurationTicks(state, config, decreeConfig, definition) {
-  const explicit = Math.max(0, Number(definition.durationTicks || 0));
-  if (explicit > 0) {
-    return Math.max(1, Math.floor(explicit));
-  }
+// Resolve council-decree duration from config/season.
+function resolveCouncilDecreeDurationTicks(config, decreeConfig) {
   const mode = String(decreeConfig.duration_mode || 'season').toLowerCase();
   if (mode === 'season') {
     const seasons = config && config.seasons ? config.seasons : {};
