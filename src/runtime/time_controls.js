@@ -32,7 +32,7 @@ function resolveTimeControlsConfig(config, baseTickMsRaw) {
   const display = config && config.display && typeof config.display === 'object'
     ? config.display
     : {};
-  const rawCandidate = display.time_controls || display.timeControls;
+  const rawCandidate = display.time_controls;
   const raw = rawCandidate && typeof rawCandidate === 'object' ? rawCandidate : {};
   const baseTickMs = clampNumber(
     baseTickMsRaw === undefined ? display.tickMs : baseTickMsRaw,
@@ -40,16 +40,16 @@ function resolveTimeControlsConfig(config, baseTickMsRaw) {
     1,
     60000,
   );
-  const minDelayMs = clampNumber(raw.min_delay_ms ?? raw.minDelayMs, 4, 1, baseTickMs);
+  const minDelayMs = clampNumber(raw.min_delay_ms, 4, 1, baseTickMs);
   const levels = normalizeLevels(raw.levels, baseTickMs, minDelayMs);
-  const rawDefaultLevel = raw.default_level ?? raw.defaultLevel;
+  const rawDefaultLevel = raw.default_level;
   const defaultLevel = levels.some((entry) => entry.id === rawDefaultLevel)
     ? String(rawDefaultLevel)
     : (levels.some((entry) => entry.id === 'normal') ? 'normal' : levels[0].id);
-  const autoCandidate = raw.auto_protect || raw.autoProtect;
+  const autoCandidate = raw.auto_protect;
   const autoRaw = autoCandidate && typeof autoCandidate === 'object' ? autoCandidate : {};
   const minimumImportance = normalizeImportance(
-    autoRaw.minimum_importance ?? autoRaw.minimumImportance,
+    autoRaw.minimum_importance,
     DEFAULT_AUTO_PROTECT.minimumImportance,
   );
 
@@ -327,7 +327,7 @@ function normalizeProtectionRule(rawRule, fallback, levels) {
     mode,
     level,
     durationMs: clampNumber(
-      raw.duration_ms ?? raw.durationMs,
+      raw.duration_ms,
       fallback.durationMs,
       0,
       HARD_MAX_DURATION_MS,

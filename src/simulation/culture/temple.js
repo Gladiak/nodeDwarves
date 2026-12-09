@@ -149,13 +149,9 @@ function normalizeCostMap(cost) {
 // Normalize stage effects into explicit numeric fields.
 function normalizeStageEffects(effects) {
   const source = effects && typeof effects === 'object' ? effects : {};
-  const outputBonus = Number(source.outputBonus ?? source.output_bonus ?? 0);
-  const needDecayReduction = Number(
-    source.needDecayReduction ?? source.need_decay_reduction ?? 0,
-  );
-  const raidDefenseBonus = Number(
-    source.raidDefenseBonus ?? source.raid_defense_bonus ?? 0,
-  );
+  const outputBonus = Number(source.outputBonus ?? 0);
+  const needDecayReduction = Number(source.needDecayReduction ?? 0);
+  const raidDefenseBonus = Number(source.raidDefenseBonus ?? 0);
 
   return {
     outputBonus: Number.isFinite(outputBonus) ? outputBonus : 0,
