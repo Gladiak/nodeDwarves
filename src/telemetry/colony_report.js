@@ -28,7 +28,7 @@ const STATUS_RANK = { [STATUS_INFO]: 0, [STATUS_GOOD]: 1, [STATUS_WATCH]: 2, [ST
 const ESSENTIAL_RESOURCES = ['food', 'water', 'beer'];
 const MATERIAL_RESOURCES = ['wood', 'stone', 'iron'];
 const TRACKED_HISTORY_RESOURCES = [...ESSENTIAL_RESOURCES, ...MATERIAL_RESOURCES];
-const RARE_RESOURCES = ['mithril', 'adamantium', 'mana_crystal', 'embersteel', 'ironshade', 'void_shard', 'ember_resin', 'expedition_kit'];
+const RARE_RESOURCES = ['mithril', 'adamantio', 'mana_crystal', 'embersteel', 'ironshade', 'void_shard', 'ember_resin', 'expedition_kit'];
 const THRESHOLD_KEYS = [
   'stock_watch_ratio', 'stock_bad_ratio', 'morale_watch', 'morale_bad', 'shortage_watch_score', 'shortage_bad_score',
   'runway_watch_ticks', 'housing_watch_ratio', 'housing_bad_ratio', 'population_decline_watch',

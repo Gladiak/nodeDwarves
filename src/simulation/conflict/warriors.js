@@ -373,10 +373,8 @@ function normalizeScarRules(raw, fallback = []) {
       id,
       outcomes: normalizeRuleOutcomes(entry.outcomes, ['failure']),
       expeditionsMin: Math.max(0, Math.floor(Number(entry.expeditions_min || 0))),
-      winsMin: Math.max(0, Math.floor(Number(entry.wins_min || 0))),
       lossesMin: Math.max(0, Math.floor(Number(entry.losses_min || 0))),
       retreatsMin: Math.max(0, Math.floor(Number(entry.retreats_min || 0))),
-      riskWinsMin: Math.max(0, Math.floor(Number(entry.risk_wins_min || 0))),
     });
   }
   return rules;
@@ -399,7 +397,6 @@ function normalizeVowRules(raw, fallback = []) {
     rules.push({
       id,
       priority: Math.floor(Number(entry.priority || 0)),
-      clanId: entry.clan_id ? String(entry.clan_id).trim() : '',
       expeditionsMin: Math.max(0, Math.floor(Number(entry.expeditions_min || 0))),
       winsMin: Math.max(0, Math.floor(Number(entry.wins_min || 0))),
       riskWinsMin: Math.max(0, Math.floor(Number(entry.risk_wins_min || 0))),
@@ -1659,10 +1656,8 @@ function matchesScarRule(warrior, rule, outcomeKey) {
   }
   return (
     Number(warrior.expeditions || 0) >= Number(rule.expeditionsMin || 0)
-    && Number(warrior.wins || 0) >= Number(rule.winsMin || 0)
     && Number(warrior.losses || 0) >= Number(rule.lossesMin || 0)
     && Number(warrior.retreats || 0) >= Number(rule.retreatsMin || 0)
-    && Number(warrior.riskWins || 0) >= Number(rule.riskWinsMin || 0)
   );
 }
 
@@ -1684,10 +1679,6 @@ function matchesTitleRule(warrior, rule) {
 // Check whether one vow assignment rule is currently satisfied.
 function matchesVowRule(dwarf, warrior, rule) {
   if (!rule || typeof rule !== 'object') {
-    return false;
-  }
-  const clanId = dwarf && dwarf.clanId ? String(dwarf.clanId) : '';
-  if (rule.clanId && rule.clanId !== clanId) {
     return false;
   }
   const condition = warrior && warrior.condition ? warrior.condition : {};
