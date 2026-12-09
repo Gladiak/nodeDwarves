@@ -68,7 +68,7 @@ function computeOutcomeSignals(state, config) {
   if (settings.reservePerCapita > 0 && population > 0) {
     const need = settings.reservePerCapita * population;
     // Game v2 preservation (E70): provisions are food in store.
-    const food = num(stockpile.food) + (config && config.preservation && config.preservation.enabled === true ? num(stockpile.provisions) : 0);
+    const food = num(stockpile.food) + num(stockpile.provisions);
     reserve = Math.min(clamp(food / need, 0, 1), clamp(num(stockpile.water) / need, 0, 1));
   }
   return {

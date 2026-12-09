@@ -5,8 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-// The old (pre-v2) game: these contracts cover the governor envelopes of its engine paths.
-const { oldGameConfig: loadConfig } = require('../profiles/old_game_profile');
+const { loadConfig } = require('../../src/config');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { buildObservation: buildAiObservation, buildFeatures: buildAiFeatures } = require('../../src/ai/observation');

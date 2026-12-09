@@ -1,6 +1,6 @@
 'use strict';
 
-// Expansion and outposts (STRATEGY.md G1 V11). With `outposts.enabled` (needs agriculture), new settlements
+// Expansion and outposts (STRATEGY.md G1 V11). New settlements
 // are founded by decision instead of at population thresholds (villages.js): when the land capacity of
 // the existing settlements runs short (demography capacity below `expandBelow`, moved by the expansion
 // lever `outposts.expansion`) and every settlement holds at least `minPopulationPer` dwarves, the best
@@ -21,7 +21,6 @@ const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(va
 function getOutpostSettings(config) {
   const raw = (config && config.outposts) || {};
   return {
-    enabled: raw.enabled === true && Boolean(config.agriculture && config.agriculture.enabled === true),
     minDistance: Math.max(4, num(raw.minDistance, 15)),
     // X2 (S5): null means no cap; outposts then stop where no site keeps `minDistance` from every settlement.
     maxOutposts: raw.maxOutposts === null ? Infinity : Math.max(0, Math.floor(num(raw.maxOutposts, 4))),
@@ -98,7 +97,7 @@ function pickOutpostSite(state, config, runtime, settings) {
 
 function updateOutposts(state, config, runtime) {
   const settings = getOutpostSettings(config);
-  if (!settings.enabled || !state.mapLayers) return;
+  if (!state.mapLayers) return;
   const record = ensureOutpostState(state);
   if (record.planned && !isBuildableCell(state, runtime, record.planned.x, record.planned.y)) record.planned = null;
   if (record.planned || Number(state.tick || 0) % settings.planInterval !== 0) return;
@@ -116,7 +115,6 @@ registerTaskProvider({
   name: 'outpost',
   demand(state, config) {
     const settings = getOutpostSettings(config);
-    if (!settings.enabled) return [];
     const site = ensureOutpostState(state).planned;
     if (!site) return [];
     if (Object.keys(settings.hallCost).length && !hasInputs(state.stockpile, settings.hallCost)) return [];

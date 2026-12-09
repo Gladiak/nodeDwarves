@@ -1,6 +1,6 @@
 'use strict';
 
-// Climate years (STRATEGY.md G1 V6). With `climate.enabled`, each game draws a yearly climate index from
+// Climate years (STRATEGY.md G1 V6): each game draws a yearly climate index from
 // a seeded AR(1) process around 1 (persistence `persistence`, spread `noise`), with rare droughts and harsh
 // winters; the index of the current year scales harvests (agriculture `harvestYield` factor `climate`),
 // herd growth (herding) and wild-herd regrowth (hunting). The sequence is drawn one year ahead, so at
@@ -12,7 +12,6 @@ const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(va
 function getClimateSettings(config) {
   const raw = (config && config.climate) || {};
   return {
-    enabled: raw.enabled === true,
     persistence: Math.min(0.95, Math.max(0, num(raw.persistence, 0.6))),
     noise: Math.max(0, num(raw.noise, 0.12)),
     droughtChance: Math.min(1, Math.max(0, num(raw.droughtChance, 0.08))),
@@ -50,7 +49,6 @@ function drawYear(settings, previousIndex) {
 // Advance the climate at each new year: the drawn-ahead year becomes current, a new one is drawn ahead.
 function updateClimate(state, config) {
   const settings = getClimateSettings(config);
-  if (!settings.enabled) return;
   const year = yearOf(state, config);
   let record = state.climate;
   if (!record || typeof record !== 'object') {

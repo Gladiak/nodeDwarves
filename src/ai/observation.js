@@ -50,7 +50,7 @@ function buildStrategicObservation(state, config) {
     if (!(perTick > 0)) return 1;
     // Game v2 preservation (E70): provisions are food in store.
     const stored = Number((state.stockpile || {})[resource] || 0)
-      + (resource === 'food' && config.preservation && config.preservation.enabled === true ? Number((state.stockpile || {}).provisions || 0) : 0);
+      + (resource === 'food' ? Number((state.stockpile || {}).provisions || 0) : 0);
     return clamp(stored / (perTick * yearTicks), 0, 1);
   };
   return {
@@ -74,7 +74,6 @@ function buildStrategicObservation(state, config) {
 function getObservedStockRatios(state, config) {
   const targets = (config.resources && (config.resources.targets || config.resources.stockpile)) || {};
   const stockpile = (state && state.stockpile) || {};
-  const provisionsAsFood = Boolean(config.preservation && config.preservation.enabled === true);
   const ratios = {};
   for (const resource of Object.keys(targets)) {
     const target = getStockpileTarget(state, config, resource, targets);
@@ -82,7 +81,7 @@ function getObservedStockRatios(state, config) {
       continue;
     }
     const current = Number(stockpile[resource] || 0)
-      + (resource === 'food' && provisionsAsFood ? Number(stockpile.provisions || 0) : 0);
+      + (resource === 'food' ? Number(stockpile.provisions || 0) : 0);
     ratios[resource] = clamp(current / target, 0, 1);
   }
   return ratios;

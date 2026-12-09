@@ -1,11 +1,10 @@
 'use strict';
 
-// Water works (STRATEGY.md G1, water capacity). With `waterWorks.enabled` (needs map layers and
-// demography), wells are planned from the colony's water capacity instead of its water stock: when the
+// Water works (STRATEGY.md G1, water capacity). Wells are planned from the colony's water capacity instead of its water stock: when the
 // water it can draw (river and lake tiles within reach at their trip cooldown, plus well recharge;
 // demography `potentialWaterPerTick`) falls below `coverage` x the water need, builders dig a well near the
 // village core (off fertile land) as a v2 task; the well taps the aquifer (a water node with the usual
-// recharge). The old stock-triggered well paths stay as they are. RNG-free.
+// recharge). RNG-free.
 
 const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
@@ -17,7 +16,6 @@ const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(va
 function getWaterWorksSettings(config) {
   const raw = (config && config.waterWorks) || {};
   return {
-    enabled: raw.enabled === true,
     coverage: Math.max(0, num(raw.coverage, 1.3)),
     planInterval: Math.max(1, Math.floor(num(raw.planIntervalTicks, 100))),
     siteRadius: Math.max(2, Math.floor(num(raw.siteRadius, 10))),
@@ -44,7 +42,7 @@ function ensureWaterWorksState(state) {
 
 function updateWaterWorks(state, config, runtime) {
   const settings = getWaterWorksSettings(config);
-  if (!settings.enabled || Number(state.tick || 0) % settings.planInterval !== 0) return;
+  if (Number(state.tick || 0) % settings.planInterval !== 0) return;
   const record = ensureWaterWorksState(state);
   if (record.planned && !isBuildableCell(state, runtime, record.planned.x, record.planned.y)) record.planned = null;
   if (record.planned) return;
@@ -103,8 +101,8 @@ registerTaskProvider({
   name: 'water',
   demand(state, config) {
     const settings = getWaterWorksSettings(config);
-    const record = settings.enabled ? ensureWaterWorksState(state) : null;
-    const site = record ? record.planned : null;
+    const record = ensureWaterWorksState(state);
+    const site = record.planned;
     if (!site || (!record.paid && Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost))) return [];
     return [{ key: `well:${site.x},${site.y}`, target: site, workTicks: settings.buildTicks, priority: 2, data: { action: 'build', site } }];
   },

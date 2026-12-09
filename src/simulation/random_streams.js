@@ -1,14 +1,12 @@
 'use strict';
 
-// Per-subsystem random streams (STRATEGY.md G1 V0a). With `simulation.randomStreams.enabled`, every
-// system of a tick draws from its own stream, reseeded each tick from (game seed, system name, tick):
+// Per-subsystem random streams (STRATEGY.md G1 V0a). Every system of a tick draws from its own stream, reseeded each tick from (game seed, system name, tick):
 // a different decision in one system (jobs, levers) no longer reshuffles the raids, weather, births or
 // events of the following ticks, so paired evaluations get common random numbers (D14) and new
 // systems stay isolated from each other. The draw sites keep calling Math.random: `inStream` points it
 // at the named stream for the duration of one synchronous call, and draws outside any named system
 // within a tick come from the `misc` stream. Only the game seed is saved (`state.randomStreams`);
 // streams hold no cursor across ticks, so a resumed game draws exactly what an uninterrupted one does.
-// Disabled (default until the v2 release), Math.random is left untouched: the game is bit-identical.
 
 const STREAMS_VERSION = 1;
 
@@ -52,11 +50,6 @@ function generator(seed) {
   };
 }
 
-function streamsEnabled(config) {
-  const raw = config && config.simulation && config.simulation.randomStreams;
-  return Boolean(raw && raw.enabled === true);
-}
-
 // Create the saved stream seed on first use: one draw from the caller's generator, so a seeded
 // driver (probe, fingerprint, session) still decides the whole game.
 function ensureRandomStreams(state) {
@@ -78,8 +71,8 @@ function streamFor(name) {
 }
 
 // Open the streams of one tick (`tick` = the tick being computed); returns a closer for `finally`.
-function beginRandomTick(state, config, tick) {
-  if (!streamsEnabled(config) || !state || active) {
+function beginRandomTick(state, tick) {
+  if (!state || active) {
     return () => {};
   }
   const { seed } = ensureRandomStreams(state);
@@ -92,7 +85,7 @@ function beginRandomTick(state, config, tick) {
   };
 }
 
-// Run `fn` with Math.random drawing from the named stream (a no-op scope when streams are off).
+// Run `fn` with Math.random drawing from the named stream (a no-op scope outside a tick).
 function inStream(name, fn) {
   if (!active) {
     return fn();
@@ -106,4 +99,4 @@ function inStream(name, fn) {
   }
 }
 
-module.exports = { beginRandomTick, inStream, streamsEnabled };
+module.exports = { beginRandomTick, inStream };

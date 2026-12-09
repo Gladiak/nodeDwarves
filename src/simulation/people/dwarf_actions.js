@@ -36,7 +36,6 @@ const {
   gatherClaims,
 } = require('../economy/resources');
 const { getAlchemyMultiplier } = require('../economy/alchemy');
-const { findHerdById } = require('../land/wildlife');
 const { completeTempleStageBuild } = require('../culture/temple');
 const { buildPlaceLocation, resolvePlace } = require('../../identity/place_identity');
 const { recordGatherCompletion, recordConstructionCompletion } = require('../../telemetry/refinement');
@@ -299,17 +298,6 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
       return;
     }
   }
-  if (job.type === 'hunt') {
-    const herd = findHerdById(state, job.herdId);
-    if (!herd || Number(herd.remaining || 0) <= 0) {
-      removeJob(state, job.id);
-      dwarf.job = null;
-      return;
-    }
-    targetX = clamp(herd.x, 0, runtime.gridWidth - 1);
-    targetY = clamp(herd.y, 0, runtime.gridHeight - 1);
-    job.target = { x: targetX, y: targetY };
-  }
   if (job.type === 'craft') {
     targetWorkshop = findStructureById(state, job.workshopId);
     if (!targetWorkshop) {
@@ -447,7 +435,7 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const penalty = Math.max(0, Number(clanEffects.sawmill_output_penalty || 0));
     let adjusted = applyOutputMultiplier(output, 1 - penalty);
     // Game v2 ecology (V12): the wood comes from the forest around the sawmill.
-    if (adjusted && config.ecology && config.ecology.enabled === true && adjusted.wood) {
+    if (adjusted && adjusted.wood) {
       adjusted = applyOutputMultiplier(adjusted, logAroundSawmill(state, config, targetStructure.x, targetStructure.y, adjusted.wood, targetStructure));
     }
     if (adjusted) {
@@ -464,7 +452,6 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     // Game v2 (V12): beer needs water and cultivated grain (the harvest credit), never other food.
     const breweryConfig = (config.structures && config.structures.brewery) || {};
     const waterCost = Math.max(0, Number(breweryConfig.waterCostPerTick || 0));
-    const grainOnly = breweryConfig.grainOnly === true;
     if (cost > 0 || waterCost > 0) {
       const inputs = {};
       if (cost > 0) inputs.food = cost;
@@ -473,13 +460,13 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
         return;
       }
       const agri = state.agriculture;
-      if (grainOnly && cost > 0 && !(agri && Math.min(Number(agri.grain || 0), Number(state.stockpile.food || 0)) >= cost)) {
+      if (cost > 0 && !(agri && Math.min(Number(agri.grain || 0), Number(state.stockpile.food || 0)) >= cost)) {
         return;
       }
       consumeInputs(state.stockpile, inputs);
       if (cost > 0) recordWorkFlow(state, 'food', 'brewing', -cost);
       if (waterCost > 0) recordWorkFlow(state, 'water', 'brewing', -waterCost);
-      if (grainOnly && cost > 0) agri.grain = Math.max(0, Number(agri.grain) - cost);
+      if (cost > 0) agri.grain = Math.max(0, Number(agri.grain) - cost);
     }
     const beerBefore = Number(state.stockpile.beer || 0);
     applyOutputs(state.stockpile, output, state, config);
@@ -694,66 +681,6 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     return;
   }
 
-  if (job.type === 'hunt') {
-    const wildlifeConfig = (config && config.wildlife) || {};
-    const huntConfig = wildlifeConfig.hunt || {};
-    const herd = findHerdById(state, job.herdId);
-    if (!herd || Number(herd.remaining || 0) <= 0) {
-      removeJob(state, job.id);
-      dwarf.job = null;
-      return;
-    }
-
-    const yieldMinRaw = Number(huntConfig.yield_min ?? 1);
-    const yieldMin = Math.max(1, Math.floor(yieldMinRaw || 1));
-    const yieldMaxRaw = Number(huntConfig.yield_max ?? yieldMin);
-    const yieldMax = Math.max(yieldMin, Math.floor(yieldMaxRaw || yieldMin));
-    let amount = randomBetween(yieldMin, yieldMax);
-
-    const riskConfig = huntConfig.risk || {};
-    const deathChance = clamp(Number(riskConfig.death_chance ?? 0), 0, 1);
-    const penaltyChance = clamp(Number(riskConfig.penalty_chance ?? 0), 0, 1);
-    const roll = Math.random();
-    if (roll < deathChance) {
-      const fallenDwarf = { ...dwarf };
-      applyHuntDeath(state, dwarf);
-      emitDevelopmentEvent(state, config, fallenDwarf, {
-        type: 'wildlife.hunt_death',
-        category: 'combat',
-        message: `Hunt failed: ${dwarf.id} fell`,
-        subjectKind: 'wildlife',
-        subjectId: String(herd.id),
-        subjectLabel: 'Roaming Herd',
-        subject: herd,
-        metric: 'outcome',
-        value: 'hunter_death',
-        consequenceKind: 'death',
-        consequenceTargetKind: 'dwarf',
-        consequenceTargetId: String(fallenDwarf.id),
-      });
-      return;
-    }
-    if (roll < deathChance + penaltyChance) {
-      const penalty = riskConfig.penalty || {};
-      const yieldMultiplier = Math.max(0, Number(penalty.yield_multiplier ?? 1));
-      const cooldown = Math.max(0, Math.floor(Number(penalty.move_cooldown ?? 0)));
-      amount = Math.max(0, Math.round(amount * yieldMultiplier));
-      if (cooldown > 0) {
-        dwarf.moveCooldown = Math.max(0, Number(dwarf.moveCooldown || 0)) + cooldown;
-      }
-    }
-
-    const actual = Math.min(Math.max(0, amount), Math.max(0, Number(herd.remaining || 0)));
-    if (actual > 0) {
-      herd.remaining = Math.max(0, Number(herd.remaining || 0) - actual);
-      state.stockpile.food = Number(state.stockpile.food || 0) + actual;
-      recordWorkFlow(state, 'food', 'hunt', actual);
-    }
-    removeJob(state, job.id);
-    dwarf.job = null;
-    return;
-  }
-
   let amount = getGatherYield(config, job.resource, targetNode, state);
   const clanEffects = getClanEffects(config, dwarf.clanId);
   const gatherPenalty = Math.max(0, Number(clanEffects.gather_yield_penalty || 0));
@@ -836,18 +763,6 @@ function consumePastureStock(state, x, y, amount) {
   return actual;
 }
 
-// Apply a hunt death and remove the dwarf from state.
-function applyHuntDeath(state, dwarf) {
-  if (!state || !dwarf) {
-    return;
-  }
-  state.deathsByCause.hunt = Number(state.deathsByCause.hunt || 0) + 1;
-  state.deathsCount = Number(state.deathsCount || 0) + 1;
-  state.lastDeathTick = Number(state.tick || 0);
-  state.dwarves = state.dwarves.filter((entry) => entry.id !== dwarf.id);
-  state.jobs = state.jobs.filter((job) => job.dwarfId !== dwarf.id);
-}
-
 // Resolve a stable path key per job target to improve field-cache reuse.
 function resolveJobPathKey(job, targetX, targetY) {
   if (!job || !job.type) {
@@ -858,9 +773,6 @@ function resolveJobPathKey(job, targetX, targetY) {
       return `job:gather:node:${job.nodeId}`;
     }
     return `job:gather:tile:${targetX},${targetY}`;
-  }
-  if (job.type === 'hunt' && job.herdId) {
-    return `job:hunt:herd:${job.herdId}`;
   }
   if ((job.type === 'craft' || job.type === 'upgrade_tools') && job.workshopId) {
     return `job:${job.type}:workshop:${job.workshopId}`;

@@ -165,11 +165,9 @@ function finishRaid(state, config, raidState) {
   const population = Math.max(1, present.length);
   // Game v2 castes (E70): guards defend in full, other adults in part (`raids.castes.otherShare`), against
   // `raids.castes.defenseAdults` guard-equivalents.
-  const casteDefense = config.castes && config.castes.enabled === true ? (raidConfig.castes || {}) : null;
-  const adults = casteDefense
-    ? present.filter((dwarf) => isAdult(dwarf, config)).reduce((sum, dwarf) => sum + (dwarf.caste === 'guards' ? 1 : Number(casteDefense.otherShare ?? 0.25)), 0)
-    : present.filter((dwarf) => isAdult(dwarf, config)).length;
-  const defenseAdults = Math.max(1, Number((casteDefense && casteDefense.defenseAdults) || raidConfig.defenseAdults || population));
+  const casteDefense = raidConfig.castes || {};
+  const adults = present.filter((dwarf) => isAdult(dwarf, config)).reduce((sum, dwarf) => sum + (dwarf.caste === 'guards' ? 1 : Number(casteDefense.otherShare ?? 0.25)), 0);
+  const defenseAdults = Math.max(1, Number(casteDefense.defenseAdults || raidConfig.defenseAdults || population));
   const defenseMax = clamp(Number(raidConfig.defenseMax ?? 0), 0, 1);
   const defense = clamp(adults / defenseAdults, 0, defenseMax);
   const towerConfig = (config.structures && config.structures.watchtower) || {};

@@ -4,19 +4,10 @@ const { planLoggingCamp } = require('../land/ecology');
 const { isDistrictReserved } = require('../land/field_districts');
 const { findShapedHouseSpot } = require('./village_shape');
 const { clamp } = require('../../utils');
-const {
-  getTerrainTypeAt,
-  hasTerrainResourceWithin,
-  isSpawnableTile,
-} = require('../land/terrain');
+const { getTerrainTypeAt, isSpawnableTile } = require('../land/terrain');
 const { randomBetween } = require('../random');
 const { isTempleFootprintCell } = require('../culture/temple');
-const {
-  getResourceNodeRatio,
-  getStockpileRatio,
-  hasInputs,
-  consumeInputs,
-} = require('./resources');
+const { getStockpileRatio, hasInputs, consumeInputs } = require('./resources');
 const { getHousingNeed } = require('../people/population');
 const { isBrackishCell } = require('../../state/sea');
 
@@ -111,19 +102,6 @@ function createHouseBuildJob(state, config, runtime, reservedPositions) {
   }
 
   // Game v2 work plan (E69): hunger is judged by the caste levy, not by fresh-food stock ratios.
-  const minResources = config.workPlan && config.workPlan.enabled === true ? null : housingConfig.buildMinResources;
-  if (minResources && typeof minResources === 'object') {
-    for (const [resource, minRatioRaw] of Object.entries(minResources)) {
-      const minRatio = Number(minRatioRaw);
-      if (!Number.isFinite(minRatio) || minRatio <= 0) {
-        continue;
-      }
-      const ratio = getStockpileRatio(state, config, resource);
-      if (ratio < minRatio) {
-        return null;
-      }
-    }
-  }
 
   const buildCost = houseConfig.buildCost || {};
   if (Object.keys(buildCost).length > 0 && !hasInputs(state.stockpile, buildCost)) {
@@ -189,19 +167,6 @@ function createHouseUpgradeJob(state, config, runtime, preferUpgrade = false, re
   }
 
   // Game v2 work plan (E69): hunger is judged by the caste levy, not by fresh-food stock ratios.
-  const minResources = config.workPlan && config.workPlan.enabled === true ? null : housingConfig.buildMinResources;
-  if (minResources && typeof minResources === 'object') {
-    for (const [resource, minRatioRaw] of Object.entries(minResources)) {
-      const minRatio = Number(minRatioRaw);
-      if (!Number.isFinite(minRatio) || minRatio <= 0) {
-        continue;
-      }
-      const ratio = getStockpileRatio(state, config, resource);
-      if (ratio < minRatio) {
-        return null;
-      }
-    }
-  }
 
   const maxLevel = getHouseMaxLevel(houseConfig);
   if (maxLevel <= 1) {
@@ -359,143 +324,6 @@ function countAdjacentHouses(house, houseSet) {
     }
   }
   return count;
-}
-
-// Create a well build job if water supply is critical.
-function createWellBuildJob(state, config, runtime, reservedPositions) {
-  const wellConfig = (config.structures && config.structures.well) || {};
-  const placement = getPlacementConfig(wellConfig);
-  const maxCount = Number(wellConfig.maxCount ?? 0);
-  const existingWells = (state.structures || []).filter((structure) => structure.type === 'well').length;
-  const queuedWells = countQueuedBuildJobs(state, 'well');
-  if (maxCount > 0 && existingWells + queuedWells >= maxCount) {
-    return null;
-  }
-
-  const center = pickVillageCenterForStructure(state, config, runtime, 'well');
-  const stockRatio = getStockpileRatio(state, config, 'water');
-  const criticalThreshold = clamp(Number(wellConfig.criticalStockpileRatio ?? 0), 0, 1);
-  const isCritical = stockRatio <= criticalThreshold;
-  const terrainWaterDistance = Math.max(0, Number(wellConfig.skipWhenTerrainWaterWithin ?? 0));
-  if (terrainWaterDistance > 0 && !isCritical) {
-    if (hasTerrainResourceWithin(state, config, 'water', center, terrainWaterDistance)) {
-      return null;
-    }
-  }
-
-  const nodeThreshold = Number(wellConfig.buildWhenNodeRatioBelow ?? 0.4);
-  const stockThreshold = Number(wellConfig.buildWhenStockpileRatioBelow ?? 0.6);
-  const nodeRatio = getResourceNodeRatio(state, 'water');
-  if (nodeRatio >= nodeThreshold && stockRatio >= stockThreshold) {
-    return null;
-  }
-
-  const buildCost = wellConfig.buildCost || {};
-  if (Object.keys(buildCost).length > 0 && !hasInputs(state.stockpile, buildCost)) {
-    return null;
-  }
-
-  const target = placement.mode === 'poisson'
-    ? findPoissonBuildSpot(state, runtime, wellConfig, reservedPositions, {
-      structureType: 'well',
-      allowForest: shouldAllowForestBuild(state, config),
-      center,
-    })
-    : findPeripheralBuildSpot(state, runtime, wellConfig, reservedPositions, center);
-  if (!target) {
-    return null;
-  }
-
-  if (Object.keys(buildCost).length > 0) {
-    consumeInputs(state.stockpile, buildCost);
-  }
-
-  const buildTicks = Math.max(1, Number(wellConfig.buildTicks || 35));
-  return {
-    id: `job_${state.jobCounter++}`,
-    type: 'build',
-    structureType: 'well',
-    target,
-    workRemaining: buildTicks,
-    dwarfId: null,
-    cost: cloneCost(buildCost),
-  };
-}
-
-// Create a field build job when food nodes are scarce.
-function createFieldBuildJob(state, config, runtime, reservedPositions) {
-  // Game v2 agriculture (V1) plans its own fields.
-  if (config && config.agriculture && config.agriculture.enabled === true && config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true) {
-    return null;
-  }
-  const fieldConfig = (config.structures && config.structures.field) || {};
-  const placement = getPlacementConfig(fieldConfig);
-  const maxCount = Number(fieldConfig.maxCount ?? 0);
-  const existingFields = (state.structures || []).filter((structure) => structure.type === 'field').length;
-  const queuedFields = countQueuedBuildJobs(state, 'field');
-  if (maxCount > 0 && existingFields + queuedFields >= maxCount) {
-    return null;
-  }
-
-  const center = pickVillageCenterForStructure(state, config, runtime, 'field');
-  const nodeThreshold = Number(fieldConfig.buildWhenNodeRatioBelow ?? 0.4);
-  const stockThreshold = Number(fieldConfig.buildWhenStockpileRatioBelow ?? 0.6);
-  const nodeRatio = getResourceNodeRatio(state, 'food');
-  const stockRatio = getStockpileRatio(state, config, 'food');
-  if (nodeRatio >= nodeThreshold && stockRatio >= stockThreshold) {
-    return null;
-  }
-
-  const minResources = fieldConfig.buildMinResources;
-  if (minResources && typeof minResources === 'object') {
-    for (const [resource, minRatioRaw] of Object.entries(minResources)) {
-      const minRatio = Number(minRatioRaw);
-      if (!Number.isFinite(minRatio) || minRatio <= 0) {
-        continue;
-      }
-      const ratio = getStockpileRatio(state, config, resource);
-      if (ratio < minRatio) {
-        return null;
-      }
-    }
-  }
-
-  const buildCost = fieldConfig.buildCost || {};
-  if (Object.keys(buildCost).length > 0 && !hasInputs(state.stockpile, buildCost)) {
-    return null;
-  }
-
-  const allowForest = shouldAllowForestBuild(state, config);
-  const allowTerrain = allowForest
-    ? (innerState, x, y) => isFieldBuildTerrain(innerState, x, y, true)
-    : isFieldOpenTerrain;
-
-  const target = placement.mode === 'poisson'
-    ? findPoissonBuildSpot(state, runtime, fieldConfig, reservedPositions, {
-      structureType: 'field',
-      allowTerrain,
-      allowForest,
-      center,
-    })
-    : findFertileBuildSpot(state, runtime, fieldConfig, reservedPositions, center);
-  if (!target) {
-    return null;
-  }
-
-  if (Object.keys(buildCost).length > 0) {
-    consumeInputs(state.stockpile, buildCost);
-  }
-
-  const buildTicks = Math.max(1, Number(fieldConfig.buildTicks || 35));
-  return {
-    id: `job_${state.jobCounter++}`,
-    type: 'build',
-    structureType: 'field',
-    target,
-    workRemaining: buildTicks,
-    dwarfId: null,
-    cost: cloneCost(buildCost),
-  };
 }
 
 // Create a workshop build job when no workshop exists.
@@ -789,7 +617,7 @@ function createBreweryBuildJob(state, config, runtime, reservedPositions) {
 function createSawmillBuildJob(state, config, runtime, reservedPositions) {
   const sawmillConfig = (config.structures && config.structures.sawmill) || {};
   // Game v2 ecology (V12): sawmills are logging camps at the forest edge, rebuilt where forest remains.
-  if (config.ecology && config.ecology.enabled === true && state.mapLayers && state.mapLayers.ecologyReady) {
+  if (state.mapLayers && state.mapLayers.ecologyReady) {
     const reserved = new Set([...(reservedPositions || [])].map((p) => (typeof p === 'string' ? p : `${p.x},${p.y}`)));
     const site = planLoggingCamp(state, config, getVillageCenter(state, runtime), (x, y) => isBuildableCell(state, runtime, x, y), reserved);
     const campCost = sawmillConfig.buildCost || {};
@@ -1307,12 +1135,6 @@ function scoreRoadAffinityCandidate(candidate, roadPositions, roadAffinity) {
   return clamp(score, 0, 1) * clamp(Number(roadAffinity.weight || 0), 0, 2);
 }
 
-// Check whether a terrain tile is open farmland (fertile or plain) for a field.
-function isFieldOpenTerrain(state, x, y) {
-  const type = getTerrainTypeAt(state, x, y);
-  return type === 'fertile' || type === 'plain';
-}
-
 function getTerrainCoverageRatio(state, allowedTypes) {
   const terrain = state && state.terrain;
   const types = terrain && terrain.types;
@@ -1355,14 +1177,6 @@ function shouldAllowForestBuild(state, config) {
   return ratio < threshold;
 }
 
-function isFieldBuildTerrain(state, x, y, allowForest) {
-  const type = getTerrainTypeAt(state, x, y);
-  if (type === 'fertile' || type === 'plain') {
-    return true;
-  }
-  return Boolean(allowForest && type === 'forest');
-}
-
 // Check whether a terrain tile is allowed for Poisson placement.
 function isPlacementTerrainAllowed(state, x, y, placement, allowTerrain, allowForest) {
   const type = getTerrainTypeAt(state, x, y);
@@ -1376,152 +1190,6 @@ function isPlacementTerrainAllowed(state, x, y, placement, allowTerrain, allowFo
     return false;
   }
   return true;
-}
-
-// Resolve hysteresis for manager-driven stockpile thresholds.
-function shouldManagerBuild(state, key, ratio, low, high) {
-  if (!state.managerBuildFlags) {
-    state.managerBuildFlags = {};
-  }
-  const flags = state.managerBuildFlags;
-  const lowClamp = clamp(Number.isFinite(low) ? low : 0, 0, 1);
-  const highClamp = clamp(Number.isFinite(high) ? high : lowClamp, 0, 1);
-  const min = Math.min(lowClamp, highClamp);
-  const max = Math.max(lowClamp, highClamp);
-  const current = Boolean(flags[key]);
-  if (!current && ratio <= min) {
-    flags[key] = true;
-  } else if (current && ratio >= max) {
-    flags[key] = false;
-  }
-  return Boolean(flags[key]);
-}
-
-// Create a well build job for manager-controlled placement.
-function createManagedWellBuildJob(state, config, runtime, reservedPositions) {
-  const wellConfig = (config.structures && config.structures.well) || {};
-  const placement = getPlacementConfig(wellConfig);
-  const manager = (wellConfig && wellConfig.manager) || {};
-  if (manager.enabled === false) {
-    return null;
-  }
-  const maxCount = Number(wellConfig.maxCount ?? 0);
-  const existingWells = (state.structures || []).filter((structure) => structure.type === 'well').length;
-  const queuedWells = countQueuedBuildJobs(state, 'well');
-  if (maxCount > 0 && existingWells + queuedWells >= maxCount) {
-    return null;
-  }
-
-  const stockRatio = getStockpileRatio(state, config, 'water');
-  const buildBelow = clamp(Number(manager.buildBelowRatio ?? 0.6), 0, 1);
-  const stopAbove = clamp(Number(manager.stopAboveRatio ?? 0.8), 0, 1);
-  if (!shouldManagerBuild(state, 'well', stockRatio, buildBelow, stopAbove)) {
-    return null;
-  }
-
-  const center = pickVillageCenterForStructure(state, config, runtime, 'well');
-  const criticalThreshold = clamp(Number(wellConfig.criticalStockpileRatio ?? 0), 0, 1);
-  const isCritical = stockRatio <= criticalThreshold;
-  const terrainWaterDistance = Math.max(0, Number(wellConfig.skipWhenTerrainWaterWithin ?? 0));
-  if (terrainWaterDistance > 0 && !isCritical) {
-    if (hasTerrainResourceWithin(state, config, 'water', center, terrainWaterDistance)) {
-      return null;
-    }
-  }
-
-  const buildCost = wellConfig.buildCost || {};
-  if (Object.keys(buildCost).length > 0 && !hasInputs(state.stockpile, buildCost)) {
-    return null;
-  }
-
-  // Poisson placement only: any other mode places no well (the old cluster placement was removed).
-  const target = findPoissonBuildSpot(state, runtime, wellConfig, reservedPositions, {
-    structureType: 'well',
-    allowForest: shouldAllowForestBuild(state, config),
-    center,
-  });
-  if (!target) {
-    return null;
-  }
-
-  if (Object.keys(buildCost).length > 0) {
-    consumeInputs(state.stockpile, buildCost);
-  }
-
-  const buildTicks = Math.max(1, Number(wellConfig.buildTicks || 35));
-  return {
-    id: `job_${state.jobCounter++}`,
-    type: 'build',
-    structureType: 'well',
-    target,
-    workRemaining: buildTicks,
-    dwarfId: null,
-    cost: cloneCost(buildCost),
-  };
-}
-
-// Create a field build job for manager-controlled placement.
-function createManagedFieldBuildJob(state, config, runtime, reservedPositions) {
-  // Game v2 agriculture (V1) plans its own fields.
-  if (config && config.agriculture && config.agriculture.enabled === true && config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true) {
-    return null;
-  }
-  const fieldConfig = (config.structures && config.structures.field) || {};
-  const placement = getPlacementConfig(fieldConfig);
-  const manager = (fieldConfig && fieldConfig.manager) || {};
-  if (manager.enabled === false) {
-    return null;
-  }
-  const maxCount = Number(fieldConfig.maxCount ?? 0);
-  const existingFields = (state.structures || []).filter((structure) => structure.type === 'field').length;
-  const queuedFields = countQueuedBuildJobs(state, 'field');
-  if (maxCount > 0 && existingFields + queuedFields >= maxCount) {
-    return null;
-  }
-
-  const stockRatio = getStockpileRatio(state, config, 'food');
-  const buildBelow = clamp(Number(manager.buildBelowRatio ?? 0.45), 0, 1);
-  const stopAbove = clamp(Number(manager.stopAboveRatio ?? 0.65), 0, 1);
-  if (!shouldManagerBuild(state, 'field', stockRatio, buildBelow, stopAbove)) {
-    return null;
-  }
-
-  const center = pickVillageCenterForStructure(state, config, runtime, 'field');
-  const buildCost = fieldConfig.buildCost || {};
-  if (Object.keys(buildCost).length > 0 && !hasInputs(state.stockpile, buildCost)) {
-    return null;
-  }
-
-  const allowForest = shouldAllowForestBuild(state, config);
-  const allowTerrain = allowForest
-    ? (innerState, x, y) => isFieldBuildTerrain(innerState, x, y, true)
-    : isFieldOpenTerrain;
-
-  // Poisson placement only: any other mode places no field (the old cluster placement was removed).
-  const target = findPoissonBuildSpot(state, runtime, fieldConfig, reservedPositions, {
-    structureType: 'field',
-    allowTerrain,
-    allowForest,
-    center,
-  });
-  if (!target) {
-    return null;
-  }
-
-  if (Object.keys(buildCost).length > 0) {
-    consumeInputs(state.stockpile, buildCost);
-  }
-
-  const buildTicks = Math.max(1, Number(fieldConfig.buildTicks || 35));
-  return {
-    id: `job_${state.jobCounter++}`,
-    type: 'build',
-    structureType: 'field',
-    target,
-    workRemaining: buildTicks,
-    dwarfId: null,
-    cost: cloneCost(buildCost),
-  };
 }
 
 // Check whether a watchtower can be placed on the given terrain type.
@@ -1943,14 +1611,6 @@ function findPeripheralBuildSpot(
     return spot;
   }
   return findVillageBuildSpot(state, runtime, reservedPositions, centerOverride);
-}
-
-// Find a fertile build spot for fields.
-function findFertileBuildSpot(state, runtime, structureConfig, reservedPositions, centerOverride) {
-  const minRadius = getPeripheralBuildRadius(state, runtime, structureConfig, centerOverride);
-  return findVillageBuildSpotFromRadius(state, runtime, minRadius, (x, y) => {
-    return getTerrainTypeAt(state, x, y) === 'fertile';
-  }, reservedPositions, centerOverride);
 }
 
 // Find a build spot on mining terrain.
@@ -2587,8 +2247,6 @@ module.exports = {
   getHouseUpgradeTicks,
   buildHousePositionSet,
   countAdjacentHouses,
-  createWellBuildJob,
-  createFieldBuildJob,
   createSawmillBuildJob,
   createWorkshopBuildJob,
   createArmoryBuildJob,
@@ -2596,8 +2254,6 @@ module.exports = {
   createMithrilForgeBuildJob,
   createBreweryBuildJob,
   createMineBuildJob,
-  createManagedWellBuildJob,
-  createManagedFieldBuildJob,
   createManagedWatchtowerBuildJob,
   findVillageBuildSpot,
   findVillageBuildSpotFromRadius,
@@ -2605,7 +2261,6 @@ module.exports = {
   getVillageOuterRadius,
   getPeripheralBuildRadius,
   findPeripheralBuildSpot,
-  findFertileBuildSpot,
   findMineBuildSpot,
   getVillageCenter,
   selectVillageCenter,

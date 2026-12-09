@@ -1,6 +1,6 @@
 'use strict';
 
-// Council v2 levers (STRATEGY.md G1 council v2). With `ai.steward.levers.enabled`, the colony council sets
+// Council v2 levers (STRATEGY.md G1 council v2). The colony council sets
 // the game v2 lever heads that no policy provides, every `ai.steward.decisionTicks`, with hand-written
 // rules on the same signals the policy observes (observation v3): more providers when the slow real food supply
 // falls short, a larger winter reserve before a poor year foretold, lighter hunting as wild routes thin,
@@ -12,11 +12,6 @@
 const { buildV2Features } = require('../../ai/observation_v2');
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
-
-function councilLeversEnabled(config) {
-  const raw = config && config.ai && config.ai.steward && config.ai.steward.levers;
-  return Boolean(raw && raw.enabled === true);
-}
 
 // Lever values (u in [0, 1]) from the v3 signals; 0.5 keeps the config default of a lever. Castes are for life and
 // births follow the real supply, so the lifelong choices read slow signals (E71): the three-year real food supply
@@ -48,7 +43,6 @@ function decideCouncilLevers(state, config) {
 
 // The action whose lever values reach `applyLevers`: policy values first, council values for the rest.
 function withCouncilLevers(state, config, action) {
-  if (!councilLeversEnabled(config)) return action;
   const decisionTicks = Math.max(1, Math.floor(Number(config.ai.steward.decisionTicks ?? 20)));
   const record = state.councilLevers;
   if (!record || !Number.isFinite(record.decidedTick) || Number(state.tick || 0) - record.decidedTick >= decisionTicks) {
@@ -58,4 +52,4 @@ function withCouncilLevers(state, config, action) {
   return { ...(action || {}), levers: { ...state.councilLevers.values, ...policy } };
 }
 
-module.exports = { councilLeversEnabled, decideCouncilLevers, withCouncilLevers };
+module.exports = { decideCouncilLevers, withCouncilLevers };

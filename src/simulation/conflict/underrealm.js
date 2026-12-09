@@ -438,7 +438,6 @@ function getUnderrealmEconomyConfig(config) {
     nodeRegenInterval: Math.max(1, Math.floor(Number(economy.node_regen_interval ?? 30))),
     nodeRegenRatio: clamp(Number(economy.node_regen_ratio ?? 0.02), 0, 1),
     veins: {
-      enabled: (economy.veins || {}).enabled === true,
       reserveFactor: Math.max(0, Number((economy.veins || {}).reserve_factor ?? 6)),
       newVeinTicks: Math.max(1, Math.floor(Number((economy.veins || {}).new_vein_ticks ?? 400))),
       newVeinRichness: clamp(Number((economy.veins || {}).new_vein_richness ?? 0.8), 0, 1),
@@ -1534,7 +1533,7 @@ function updateCrewAssignments(state, config, action = null) {
   const reserveCount = Math.floor(adults.length * surfaceReserveRatio);
   const deepLimit = Math.floor(adults.length * maxUnderrealmRatio);
   // Game v2 castes (V9): only delvers go below ground.
-  const pool = config && config.castes && config.castes.enabled === true ? adults.filter((dwarf) => dwarf.caste === 'delvers') : adults.slice();
+  const pool = adults.filter((dwarf) => dwarf.caste === 'delvers');
   // Q2: the depths share the dwarves who can actually go down. Sized on every adult, the first depth took the whole
   // delver caste and an opened frontier never got a miner, so its survey and every later depth stood still.
   const assignable = Math.max(0, Math.min(adults.length - reserveCount, deepLimit, pool.length));
@@ -2750,7 +2749,7 @@ function updateLayerGathering(state, config, layer, economyConfig) {
       continue;
     }
     node.remaining = Math.max(0, Number(node.remaining || 0) - extracted);
-    if (economyConfig.veins.enabled) layer.economy.lastWorkedTick = Number(state.tick || 0);
+    layer.economy.lastWorkedTick = Number(state.tick || 0);
     addStockpileResource(state.stockpile, node.resource, extracted);
     addNestedValue(layer.economy.totalGathered, node.resource, extracted);
     addNestedValue(state.underrealm.economy.totalGathered, node.resource, extracted);
@@ -2875,7 +2874,7 @@ function applyLayerProspectionDrops(state, config, layer, miners, guards) {
   runDropRoll(shrineConfig.prospection.magmaDrop, 'magma', 'ember resin tapped');
 }
 
-// Regenerate depleted node capacity over time. With `economy.veins.enabled` (game v2, E70) the working face
+// Regenerate depleted node capacity over time. The working face (game v2, E70)
 // refills only from the vein behind it: each vein holds `reserve_factor` x its face capacity (times its
 // richness), the refill draws that reserve down, and a spent vein stays empty until the crews of a worked
 // layer find the next one (`new_vein_ticks` of work), each poorer by `new_vein_richness`. No ore from nothing.
@@ -2883,19 +2882,7 @@ function regenLayerNodes(state, layer, economyConfig) {
   if (state.tick % economyConfig.nodeRegenInterval !== 0) {
     return;
   }
-  if (economyConfig.veins.enabled) {
-    regenLayerVeins(state, layer, economyConfig);
-    return;
-  }
-  for (const node of layer.economy.nodes || []) {
-    const capacity = Math.max(0, Number(node.capacity || 0));
-    const remaining = Math.max(0, Number(node.remaining || 0));
-    if (remaining >= capacity) {
-      continue;
-    }
-    const regen = Math.max(1, Math.floor(capacity * economyConfig.nodeRegenRatio));
-    node.remaining = Math.min(capacity, remaining + regen);
-  }
+  regenLayerVeins(state, layer, economyConfig);
 }
 
 function regenLayerVeins(state, layer, economyConfig) {

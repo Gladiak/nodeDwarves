@@ -184,7 +184,7 @@ function averageDwarfValue(state, selector) {
 function resolveStock(state, config, resourceId) {
   let current = Math.max(0, Number(state && state.stockpile ? state.stockpile[resourceId] || 0 : 0));
   // Game v2 preservation (E70): provisions in the granaries are food in store.
-  if (resourceId === 'food' && config && config.preservation && config.preservation.enabled === true && state && state.stockpile) {
+  if (resourceId === 'food' && state && state.stockpile) {
     current += Math.max(0, Number(state.stockpile.provisions || 0));
   }
   const target = Math.max(0, Number(getStockpileTarget(state, config, resourceId) || 0));
@@ -1038,7 +1038,7 @@ function buildEconomyPage(facts, config) {
     }],
   });
   // Game v2 provisions (V5): preserved food in store, in months of the colony's food need.
-  if (config && config.preservation && config.preservation.enabled === true && facts.production) {
+  if (facts.production) {
     const stock = Math.max(0, Number(facts.provisions || 0));
     const monthly = Number(facts.production.needPerTick.food || 0) * resolveYearTicks(config) / 12;
     const months = monthly > 0 ? stock / monthly : 0;

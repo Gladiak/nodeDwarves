@@ -1,6 +1,6 @@
 'use strict';
 
-// Herding (STRATEGY.md G1 V3). With `herding.enabled` (needs `simulation.mapLayers`): farms are
+// Herding (STRATEGY.md G1 V3): farms are
 // permanent structures on pasture or grassy plain whose herd grazes within `grazeRadius`; the herd
 // grows towards the grazing capacity of that ground (pastureCapacity layer) and yields food into the
 // farm's store, which herders bring in with `tend` tasks. A herd above capacity overgrazes: the ground
@@ -24,7 +24,6 @@ function getHerdingSettings(config) {
   const plan = raw.plan || {};
   const trans = raw.transhumance || {};
   return {
-    enabled: raw.enabled === true && Boolean(config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true),
     capacity: raw.capacity || { pasture: 1, plain: 0.4, fertile: 0.4, food: 0.6, hill: 0.8 },
     farmTerrain: new Set(Array.isArray(raw.farmTerrain) ? raw.farmTerrain : ['pasture', 'plain']),
     grazeRadius: Math.max(1, Math.floor(num(raw.grazeRadius, 3))),
@@ -224,7 +223,7 @@ function planFarms(state, config, runtime, settings) {
 
 function updateHerding(state, config, runtime) {
   const settings = getHerdingSettings(config);
-  if (!settings.enabled || !state.mapLayers) return;
+  if (!state.mapLayers) return;
   initPastureLayer(state, settings);
   const record = ensureHerdingState(state);
   const season = state.season && state.season.name;
@@ -249,7 +248,6 @@ registerTaskProvider({
   name: 'herd',
   demand(state, config) {
     const settings = getHerdingSettings(config);
-    if (!settings.enabled) return [];
     const out = [];
     const record = ensureHerdingState(state);
     for (const site of record.planned) {

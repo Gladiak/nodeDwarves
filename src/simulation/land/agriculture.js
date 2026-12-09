@@ -1,14 +1,12 @@
 'use strict';
 
-// Agriculture on the map (STRATEGY.md G1 V1). With `agriculture.enabled` (needs `simulation.mapLayers`):
-// fields are single-tile structures on fertile or plain ground near water (no count cap: land, labor
+// Agriculture on the map (STRATEGY.md G1 V1): fields are single-tile structures on fertile or plain ground near water (no count cap: land, labor
 // and fertility limit them); they are sown in spring, grow through summer with the weather, and are
 // harvested in autumn into the stockpile; nothing grows in winter. Each harvest lowers the tile's
 // fertility, a year of rest restores it, and fields below `fallowBelow` rest the next year. Irrigation
 // comes from the distance to rivers and lakes (canals, V2, add to it); a dry field still yields its
 // rain-fed share (`irrigation.rainfedYield`), irrigation lifts it to the full harvest. A planner keeps enough fields
-// for the colony's yearly need. Sowing, summer tending (W2, `tend`) and harvesting are v2 tasks (visible dwarf work). The old field
-// nodes and the 14-field cap are not used while agriculture is on. RNG-free.
+// for the colony's yearly need. Sowing, summer tending (W2, `tend`) and harvesting are v2 tasks (visible dwarf work). RNG-free.
 
 const { registerTaskProvider } = require('../economy/v2_tasks');
 const { getSeasonModifier } = require('../season');
@@ -34,14 +32,12 @@ function getAgricultureSettings(config) {
   const clearing = raw.clearing || {};
   const levels = raw.levels || {};
   return {
-    enabled: raw.enabled === true && Boolean(config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true),
     allowedTerrain: new Set(Array.isArray(raw.allowedTerrain) ? raw.allowedTerrain : ['fertile', 'plain']),
     farmRadius: Math.max(2, num(raw.farmRadius, 22)),
     naturalDistance: Math.max(0, num(irrigation.naturalDistance, 3)),
     maxDistance: Math.max(1, num(irrigation.maxDistance, 6)),
     rainfed: Math.min(1, Math.max(0, num(irrigation.rainfedYield, 0.45))),
     // E71: rivers, lakes and canals do not dry up, so weather and climate hit only the rain-fed share of a field.
-    buffersWeather: irrigation.buffersWeather === true,
     harvestPerField: Math.max(0, num(raw.harvestPerField, 14)),
     sowTicks: Math.max(1, num(raw.sowTicks, 24)),
     harvestTicks: Math.max(1, num(raw.harvestTicks, 32)),
@@ -75,10 +71,6 @@ function getAgricultureSettings(config) {
       cost: levels.cost || {},
     },
   };
-}
-
-function agricultureEnabled(config) {
-  return getAgricultureSettings(config).enabled;
 }
 
 function yearTicksOf(config) {
@@ -243,7 +235,7 @@ function pickFieldSite(state, config, runtime, settings, reserved) {
 function pickClearingSite(state, config, runtime, settings, reserved) {
   const layers = state.mapLayers;
   const ecology = getEcologySettings(config);
-  if (!ecology.enabled || !layers.ecologyReady) return null;
+  if (!layers.ecologyReady) return null;
   const centers = Array.isArray(state.villages) && state.villages.length
     ? state.villages.map((village) => village.center).filter(Boolean)
     : [getVillageCenter(state, runtime)].filter(Boolean);
@@ -285,7 +277,7 @@ function pickDistrictSite(state, config, runtime, settings, reserved, allowOpen 
   const layers = state.mapLayers;
   const record = ensureAgricultureState(state);
   const ecology = getEcologySettings(config);
-  const clearing = settings.clearing.enabled && ecology.enabled && layers.ecologyReady;
+  const clearing = settings.clearing.enabled && layers.ecologyReady;
   const valueCache = new Map();
   // A cell's farming value for a field: allowed or cleared ground, or standing forest with clearing on.
   const value = (x, y) => {
@@ -421,7 +413,7 @@ function planFields(state, config, runtime, settings) {
 // Per-tick agriculture update: layers, season transitions, crop growth, planning.
 function updateAgriculture(state, config, runtime) {
   const settings = getAgricultureSettings(config);
-  if (!settings.enabled || !state.mapLayers) return;
+  if (!state.mapLayers) return;
   initAgricultureLayers(state, settings);
   const record = ensureAgricultureState(state);
   const season = state.season && state.season.name;
@@ -453,7 +445,6 @@ registerTaskProvider({
   name: 'farm',
   demand(state, config) {
     const settings = getAgricultureSettings(config);
-    if (!settings.enabled) return [];
     const season = state.season && state.season.name;
     const out = [];
     const record = ensureAgricultureState(state);
@@ -552,9 +543,7 @@ registerTaskProvider({
     const index = layerIndex(layers, field.x, field.y);
     const quality = crop.growthTicks > 0 ? crop.growth / crop.growthTicks : 0;
     const irrigated = Math.min(1, Math.max(0, layers.irrigation[index]));
-    const sky = settings.buffersWeather
-      ? [['weather', irrigated + (1 - irrigated) * quality * getClimateIndex(state)]]
-      : [['weather', quality], ['climate', getClimateIndex(state)]];
+    const sky = [['weather', irrigated + (1 - irrigated) * quality * getClimateIndex(state)]];
     const amount = composeModifiers(state, config, 'harvestYield', 'food', settings.harvestPerField, [
       ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ...sky,
       ['colony', getFoodWorkMultiplier(state, config)],
@@ -575,4 +564,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getAgricultureSettings, agricultureEnabled, updateAgriculture, initFieldCrop, refreshIrrigation, waterFactor, fields };
+module.exports = { getAgricultureSettings, updateAgriculture, initFieldCrop, refreshIrrigation, waterFactor, fields };

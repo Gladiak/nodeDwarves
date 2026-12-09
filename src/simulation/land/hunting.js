@@ -1,7 +1,6 @@
 'use strict';
 
-// Hunting lodges and herd routes (STRATEGY.md G1 V4). With `hunting.enabled` (needs map layers and
-// wildlife): at map creation `routes.count` migration corridors are found as least-cost paths across the
+// Hunting lodges and herd routes (STRATEGY.md G1 V4), with wildlife on: at map creation `routes.count` migration corridors are found as least-cost paths across the
 // map (plains and valleys are cheap, mountains and lakes costly, settlements avoided), each route keeping
 // a wild stock. In spring and autumn the whole stock migrates along its route as one herd (spring one
 // way, autumn back); what reaches the other end returns to the stock, and each spring the stock regrows
@@ -42,8 +41,7 @@ function getHuntingSettings(config) {
   const risk = raw.risk || {};
   const plan = raw.plan || {};
   return {
-    enabled: raw.enabled === true && Boolean(config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true)
-      && Boolean(config.wildlife && config.wildlife.enabled === true),
+    enabled: Boolean(config.wildlife && config.wildlife.enabled === true),
     routeCount: Math.max(1, Math.floor(num(routes.count, 3))),
     terrainCost: routes.terrainCost || { plain: 1, fertile: 1, pasture: 1, food: 1, forest: 1.6, hill: 2.5, mountain: 9, stone: 9, river: 5 },
     settlementAvoid: Math.max(0, num(routes.settlementAvoid, 6)),

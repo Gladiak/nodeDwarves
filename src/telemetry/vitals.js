@@ -17,10 +17,10 @@ function resolveYearTicks(config) {
   return Math.max(1, Number(seasons.durationTicks || 200)) * order;
 }
 
-// Food in store: the stockpile plus provisions when preservation is on (E70).
+// Food in store: the stockpile plus provisions (E70).
 function foodInStore(state, config) {
   const stockpile = (state && state.stockpile) || {};
-  const preserved = config && config.preservation && config.preservation.enabled === true ? Number(stockpile.provisions || 0) : 0;
+  const preserved = Number(stockpile.provisions || 0);
   return Math.max(0, Number(stockpile.food || 0)) + Math.max(0, preserved);
 }
 

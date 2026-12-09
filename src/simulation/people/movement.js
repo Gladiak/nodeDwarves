@@ -208,13 +208,13 @@ function moveWithField(entity, targetX, targetY, runtime, state, config, pathKey
   const baseFieldConfig = getFieldConfig(pathing);
   // Travel-time fields (X2 D-d): a step costs 1 plus the entered cell's terrain delay, so walkers take the easy way
   // round slow ground whenever it is quicker.
-  const fieldConfig = baseFieldConfig.weighted ? { ...baseFieldConfig, delays: getTerrainDelays(config) } : baseFieldConfig;
+  const fieldConfig = { ...baseFieldConfig, delays: getTerrainDelays(config) };
   let field = fieldConfig.radius > 0
     ? getPathField(state, runtime, targetX, targetY, key, fieldConfig)
     : null;
   // A walker outside the target's window, or cut off from the target inside it, walks on a field over the whole
   // map instead of stepping straight at the target.
-  if (field && fieldConfig.wideFallback && getFieldDistance(field, entity.x, entity.y) === null) {
+  if (field && getFieldDistance(field, entity.x, entity.y) === null) {
     const wideRadius = Math.max(runtime.gridWidth, runtime.gridHeight);
     const wide = getPathField(state, runtime, targetX, targetY, `${key}|wide`, { ...fieldConfig, radius: wideRadius });
     if (wide && getFieldDistance(wide, entity.x, entity.y) !== null) field = wide;
@@ -332,15 +332,11 @@ function moveWithFieldStep(entity, targetX, targetY, runtime, state, config, fie
     if (inWindow && getFieldDistance(field, pos.x, pos.y) === null) continue;
     const dist = getTargetDistance(field, targetX, targetY, pos.x, pos.y);
     let cost = dist;
-    const delay = fieldConfig.terrainWeight > 0 || fieldConfig.weighted || guardedRouting
-      ? getTerrainMoveDelay(state, config, pos.x, pos.y) : 0;
+    const delay = getTerrainMoveDelay(state, config, pos.x, pos.y);
     const crowd = occupancy ? getOccupancyCount(occupancy, pos.x, pos.y, entity) : 0;
 
     // On a travel-time field a step costs the full delay of the cell it enters (the field counts the rest).
-    const delayWeight = fieldConfig.weighted ? 1 : fieldConfig.terrainWeight;
-    if (delayWeight > 0) {
-      cost += delayWeight * delay;
-    }
+    cost += delay;
 
     if (occupancy && fieldConfig.crowdWeight > 0) {
       if (crowd > 0 && !(targetCrowdExemption && pos.x === targetX && pos.y === targetY)) {
@@ -506,7 +502,6 @@ function getFieldConfig(pathing) {
   const radius = Math.max(0, Math.floor(Number(field.radius ?? 0)));
   const ttlTicks = Math.max(0, Math.floor(Number(field.ttlTicks ?? 6)));
   const temperature = clamp(Number(field.temperature ?? 0.25), 0, 1);
-  const terrainWeight = clamp(Number(field.terrainWeight ?? 0.25), 0, 1);
   const crowdWeight = clamp(Number(field.crowdWeight ?? 0.2), 0, 1);
   const inertiaWeight = clamp(Number(field.inertiaWeight ?? 0.2), 0, 1);
   const stayPenalty = clamp(Number(field.stayPenalty ?? 0.3), 0, 1);
@@ -567,15 +562,12 @@ function getFieldConfig(pathing) {
   );
   return {
     radius,
-    weighted: field.weighted === true,
-    wideFallback: field.wideFallback === true,
     // A walker with a distance on the target's window field steps only to cells inside it: a cell outside has no
     // field distance and was scored by its straight distance, which a travel-time field always exceeds, so walkers
     // on the window's edge stepped out and were sent back by the wide field for ever (hard Ages study).
     stayInWindow: field.stayInWindow === true,
     ttlTicks,
     temperature,
-    terrainWeight,
     crowdWeight,
     inertiaWeight,
     stayPenalty,

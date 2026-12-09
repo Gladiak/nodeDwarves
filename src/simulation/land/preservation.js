@@ -1,6 +1,6 @@
 'use strict';
 
-// Food preservation (STRATEGY.md G1 V5). With `preservation.enabled`: fresh food spoils fast
+// Food preservation (STRATEGY.md G1 V5): fresh food spoils fast
 // (`spoilage.freshPerTick`, about half within a season) and provisions (smoked meat, grain, cheese)
 // slowly; granaries hold provisions (`granaryCapacity` each); workers at a granary turn fresh food into
 // provisions (`preserve` tasks, a `loss` share is lost) while provisions are below the winter reserve
@@ -24,7 +24,6 @@ function getPreservationSettings(config) {
   const spoilage = raw.spoilage || {};
   const plan = raw.plan || {};
   return {
-    enabled: raw.enabled === true,
     freshSpoil: Math.min(1, Math.max(0, num(spoilage.freshPerTick, 0.004))),
     provisionSpoil: Math.min(1, Math.max(0, num(spoilage.provisionsPerTick, 0.0002))),
     granaryCapacity: Math.max(1, num(raw.granaryCapacity, 150)),
@@ -97,7 +96,6 @@ function pickGranarySiteWithin(state, runtime, settings, reserved, radius) {
 // Per-tick: spoilage of fresh food and provisions, and granary planning.
 function updatePreservation(state, config, runtime) {
   const settings = getPreservationSettings(config);
-  if (!settings.enabled) return;
   const record = ensurePreservationState(state);
   const stock = state.stockpile;
   const freshLoss = num(stock.food) * settings.freshSpoil;
@@ -125,7 +123,6 @@ registerTaskProvider({
   name: 'preserve',
   demand(state, config) {
     const settings = getPreservationSettings(config);
-    if (!settings.enabled) return [];
     const record = ensurePreservationState(state);
     const out = [];
     for (const site of record.planned) {

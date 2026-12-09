@@ -1,6 +1,6 @@
 'use strict';
 
-// Demography (STRATEGY.md G1 V8). With `demography.enabled`:
+// Demography (STRATEGY.md G1 V8):
 // - Age stages: children (below `aging.adultAge`, set to the end of childhood in the v2 profile) eat a
 //   `childNeed` share, apprentices (up to `apprenticeEnd`) eat `apprenticeNeed` and work at
 //   `apprenticeWork` pace, elders work at `elderWork` pace (`getWorkEfficiency`, used by v2 tasks and
@@ -28,7 +28,6 @@ function getDemographySettings(config) {
   const stages = raw.stages || {};
   const prosperity = raw.prosperity || {};
   return {
-    enabled: raw.enabled === true,
     apprenticeEnd: Math.max(0, num(stages.apprenticeEnd, 1000)),
     childNeed: Math.max(0, num(stages.childNeed, 0.4)),
     apprenticeNeed: Math.max(0, num(stages.apprenticeNeed, 0.7)),
@@ -43,16 +42,10 @@ function getDemographySettings(config) {
     // colony is over its capacity (zero at `floorFadeBelow`).
     realizedTicks: Math.max(1, num(prosperity.realizedTicks, 1)),
     floorFadeBelow: Math.min(1, Math.max(0, num(prosperity.floorFadeBelow, 0))),
-    // E71: births are planned on the future need, every child counted as the adult it becomes.
-    futureNeed: prosperity.futureNeed === true,
     freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
     landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
     forageCap: Math.max(0, num(prosperity.forageCap, 0.5)),
   };
-}
-
-function demographyEnabled(config) {
-  return getDemographySettings(config).enabled;
 }
 
 function ageOf(dwarf) {
@@ -64,17 +57,15 @@ function isChild(dwarf, config) {
   return ageOf(dwarf) < adultAge;
 }
 
-// Need-decay share of one dwarf by age stage (1 when demography is off).
+// Need-decay share of one dwarf by age stage.
 function getStageNeedFactor(dwarf, config, settings = getDemographySettings(config)) {
-  if (!settings.enabled) return 1;
   if (isChild(dwarf, config)) return settings.childNeed;
   if (ageOf(dwarf) < settings.apprenticeEnd) return settings.apprenticeNeed;
   return 1;
 }
 
-// Work pace of one dwarf by age stage (apprentices and elders slower; 1 when demography is off).
+// Work pace of one dwarf by age stage (apprentices and elders slower).
 function getWorkEfficiency(dwarf, config, settings = getDemographySettings(config)) {
-  if (!settings.enabled) return 1;
   if (dwarf && dwarf.lifeStage === 'elder') return settings.elderWork;
   if (ageOf(dwarf) < settings.apprenticeEnd) return settings.apprenticeWork;
   return 1;
@@ -84,7 +75,6 @@ function getWorkEfficiency(dwarf, config, settings = getDemographySettings(confi
 function getNeedPopulation(state, config) {
   const settings = getDemographySettings(config);
   const dwarves = (state && state.dwarves) || [];
-  if (!settings.enabled) return dwarves.length;
   let total = 0;
   for (const dwarf of dwarves) total += getStageNeedFactor(dwarf, config, settings);
   return total;
@@ -100,7 +90,7 @@ function freeLandPotential(state, config) {
   const settings = getDemographySettings(config);
   const agri = config.agriculture || {};
   const layers = state.mapLayers;
-  if (agri.enabled !== true || !layers) return 0;
+  if (!layers) return 0;
   const tick = Number(state.tick || 0);
   const cache = state.demographyLand;
   if (cache && tick - cache.tick < settings.landRefresh && cache.key === layers.terrainKey) return cache.value;
@@ -138,7 +128,7 @@ function potentialFoodPerTick(state, config) {
   let total = 0;
   const agri = config.agriculture || {};
   const layers = state.mapLayers;
-  if (agri.enabled === true && layers) {
+  if (layers) {
     const rainfed = Math.min(1, Math.max(0, num(agri.irrigation && agri.irrigation.rainfedYield, 0.45)));
     for (const field of state.structures || []) {
       if (field.type !== 'field' || !field.crop || field.crop.resting) continue;
@@ -148,13 +138,11 @@ function potentialFoodPerTick(state, config) {
     }
   }
   const herding = config.herding || {};
-  if (herding.enabled === true) {
-    for (const farm of state.structures || []) {
-      if (farm.type === 'farm' && farm.herd) total += num(farm.herd.animals) * num(herding.yieldPerAnimalTick, 0.004) * climate;
-    }
+  for (const farm of state.structures || []) {
+    if (farm.type === 'farm' && farm.herd) total += num(farm.herd.animals) * num(herding.yieldPerAnimalTick, 0.004) * climate;
   }
   const hunting = config.hunting || {};
-  if (hunting.enabled === true && state.hunting && Array.isArray(state.hunting.routes)) {
+  if (state.hunting && Array.isArray(state.hunting.routes)) {
     const intensity = Math.min(1, Math.max(0, getLeverSetting(state, 'hunting.intensity', num(hunting.intensity, 0.15))));
     // With the herds on their ranges (E195) the take is held to the herd's sustainable yield, growth x K / 4.
     const ranges = hunting.ranges && hunting.ranges.enabled === true;
@@ -267,7 +255,7 @@ function computeProsperity(state, config) {
   }
   const slowSupply = realizedSupply;
   // Children eat a share today and a whole portion tomorrow: production terms are judged against the head count.
-  const future = settings.futureNeed && state.dwarves && state.dwarves.length > 0
+  const future = state.dwarves && state.dwarves.length > 0
     ? Math.max(1, state.dwarves.length / Math.max(1e-9, getNeedPopulation(state, config))) : 1;
   realizedSupply /= future;
   const realizedFood = realizedSupply < 1 ? realizedSupply : realizedSupply + settings.reserveWeight * Math.min(1, storeYears);
@@ -295,12 +283,11 @@ function computeProsperity(state, config) {
 // Refresh the demography record every tick (slow real supply, capacity, prosperity), so the council and the
 // observation never read a stale value while no couple can breed (E71 review). RNG-free.
 function updateDemography(state, config) {
-  if (!demographyEnabled(config)) return;
   computeProsperity(state, config);
 }
 
 module.exports = {
   updateDemography,
-  getDemographySettings, demographyEnabled, getStageNeedFactor, getWorkEfficiency, getNeedPopulation, computeProsperity,
+  getDemographySettings, getStageNeedFactor, getWorkEfficiency, getNeedPopulation, computeProsperity,
   potentialWaterPerTick,
 };

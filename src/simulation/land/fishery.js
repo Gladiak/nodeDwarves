@@ -42,7 +42,7 @@ function getFishingSettings(config) {
   const hamlet = raw.hamlet || {};
   const season = raw.season || {};
   return {
-    enabled: raw.enabled === true && Boolean(config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true),
+    enabled: raw.enabled === true,
     intensity: clamp01(num(raw.intensity, 0.15)),
     share: clamp01(num(raw.share, 0.15)),
     maxShare: clamp01(num(raw.maxShare, 0.35)),

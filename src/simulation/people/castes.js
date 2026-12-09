@@ -1,6 +1,6 @@
 'use strict';
 
-// Castes and experience (STRATEGY.md G1 V9). With `castes.enabled`, a dwarf takes a caste when it comes
+// Castes and experience (STRATEGY.md G1 V9). A dwarf takes a caste when it comes
 // of age (it can work) and keeps it for life: providers (farming, herding, hunting, preserving, food and
 // water gathering), builders (construction, canals, sanitation, wood and stone, mines, crafts, brewing),
 // guards (defense, ruins expeditions) and delvers (Underrealm crews, mines). The caste fills the quota
@@ -31,7 +31,6 @@ function getCasteSettings(config) {
   const levy = raw.levy || {};
   const experience = raw.experience || {};
   return {
-    enabled: raw.enabled === true,
     quotas: {
       providers: Math.max(0, num(quotas.providers, 0.45)),
       guards: Math.max(0, num(quotas.guards, 0.1)),
@@ -46,10 +45,6 @@ function getCasteSettings(config) {
     mentorBoost: Math.max(1, num(experience.mentorBoost, 1.5)),
     apprenticeEnd: Math.max(0, num(config && config.demography && config.demography.stages && config.demography.stages.apprenticeEnd, 1000)),
   };
-}
-
-function castesEnabled(config) {
-  return getCasteSettings(config).enabled;
 }
 
 // Target share of each caste (builders take what the other three leave).
@@ -70,7 +65,6 @@ function isAdultAge(dwarf, config) {
 // Assign castes to dwarves coming of age; keep per-caste counts and mentors for the tick.
 function updateCastes(state, config) {
   const settings = getCasteSettings(config);
-  if (!settings.enabled) return;
   const counts = { providers: 0, builders: 0, guards: 0, delvers: 0 };
   const elders = { providers: 0, builders: 0, guards: 0, delvers: 0 };
   let adults = 0;
@@ -104,7 +98,6 @@ function updateCastes(state, config) {
 
 // Levy: food short enough that every caste may help with provider work.
 function levyActive(state, config, settings = getCasteSettings(config)) {
-  if (!settings.enabled) return false;
   const ledger = state.production;
   // Water is fetched on demand, so its measured supply follows consumption: water is judged by months in store (E71).
   const sufficiency = ledger && ledger.sufficiency ? num(ledger.sufficiency.food, 1) : 1;
@@ -120,10 +113,9 @@ function taskIsProviderWork(task) {
   return PROVIDER_TASKS.has(task.provider) && !(task.data && BUILD_ACTIONS.has(task.data.action));
 }
 
-// Which dwarves may take a v2 task (null = anyone, castes off).
+// Which dwarves may take a v2 task.
 function taskEligibility(state, config) {
   const settings = getCasteSettings(config);
-  if (!settings.enabled) return null;
   const levy = levyActive(state, config, settings);
   return (dwarf, task) => {
     if (!dwarf.caste) return false;
@@ -142,14 +134,13 @@ function lineOfTask(task) {
 
 // Work pace from experience (and the levy penalty for non-providers doing provider work).
 function getExperiencePace(dwarf, config, line, settings = getCasteSettings(config)) {
-  if (!settings.enabled || !line) return 1;
+  if (!line) return 1;
   const share = Math.min(1, Math.max(0, num(dwarf.experience && dwarf.experience[line])));
   return composeModifiers(null, config, 'workPace', null, 1, [['experience', 1 + settings.maxBonus * share]]);
 }
 
 function taskPace(dwarf, config, job) {
   const settings = getCasteSettings(config);
-  if (!settings.enabled) return 1;
   const line = lineOfTask(job);
   let pace = getExperiencePace(dwarf, config, line, settings);
   if (PROVIDER_TASKS.has(job.task) && !(job.data && BUILD_ACTIONS.has(job.data.action)) && dwarf.caste !== 'providers') pace *= settings.levyEfficiency;
@@ -159,7 +150,7 @@ function taskPace(dwarf, config, job) {
 // Experience gained by `work` ticks of work in a line (mentored apprentices learn faster).
 function gainExperience(state, config, dwarf, line, work) {
   const settings = getCasteSettings(config);
-  if (!settings.enabled || !line || !(work > 0) || !dwarf) return;
+  if (!line || !(work > 0) || !dwarf) return;
   dwarf.experience = dwarf.experience || {};
   const mentored = num(dwarf.ageTicks) < settings.apprenticeEnd && state.castes && num(state.castes.elders && state.castes.elders[dwarf.caste]) > 0;
   const rate = settings.gainPerWorkTick * work * (mentored ? settings.mentorBoost : 1);
@@ -179,6 +170,6 @@ function syncCasteRoles(state) {
 module.exports = {
   syncCasteRoles,
   taskIsProviderWork,
-  CASTES, getCasteSettings, castesEnabled, updateCastes, levyActive, taskEligibility, lineOfTask, taskPace,
+  CASTES, getCasteSettings, updateCastes, levyActive, taskEligibility, lineOfTask, taskPace,
   getExperiencePace, gainExperience, casteTargets,
 };

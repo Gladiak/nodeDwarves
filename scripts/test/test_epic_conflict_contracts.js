@@ -2,8 +2,7 @@
 
 const assert = require('assert');
 
-// The old (pre-v2) game: these contracts cover its engine paths; v2 cases apply the v2 profile on top.
-const baseConfig = require('../profiles/old_game_profile').oldGameConfig();
+const baseConfig = require('../../src/config').loadConfig();
 const { createInitialState } = require('../../src/state');
 const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 const {

@@ -69,7 +69,6 @@ function buildLegendSections(config, options = {}) {
 
   const legendParts = [];
   // Game v2 living map (V14): the glyphs of the v2 economy.
-  const livingMapLegend = Boolean(config.display && config.display.livingMap && config.display.livingMap.enabled === true);
   if (underrealmActive) {
     const delverColorKey =
       colors.map && colors.map.underrealm_delver
@@ -144,7 +143,7 @@ function buildLegendSections(config, options = {}) {
     const symbol = symbols[type] || symbols.structure || "#";
     legendParts.push(formatEntry(symbol, type, type));
   }
-  if (livingMapLegend && !underrealmActive) {
+  if (!underrealmActive) {
     const { livingLegendEntries } = require('../map/living_map');
     for (const [symbol, label, key] of livingLegendEntries(config)) legendParts.push(formatEntry(symbol, label, key));
   }
@@ -345,24 +344,22 @@ function buildLegendSections(config, options = {}) {
     pushTerrain(terrainSymbols.fertile, "fertile", "terrain_fertile");
     pushTerrain(terrainSymbols.food, "food", "terrain_food");
     pushTerrain(terrainSymbols.pasture, "pasture", "terrain_pasture");
-    if (terrainConfig.generator === "relief") {
-      // Relief generator terrain (E80): wet hollows, dry lee lands, rock faces and snowy peaks.
-      pushTerrain(terrainSymbols.marsh || "τ", "marsh", "terrain_marsh");
-      pushTerrain(terrainSymbols.steppe || "'", "steppe", "terrain_steppe");
-      pushTerrain(terrainSymbols.scarp || "⌠", "rock face", "terrain_scarp");
-      if (colors.map.terrain_mountain_peak) {
-        pushTerrain(pickSymbol(mountainSymbols.high, mountainMedium), "peak", "terrain_mountain_peak");
+    // Relief generator terrain (E80): wet hollows, dry lee lands, rock faces and snowy peaks.
+    pushTerrain(terrainSymbols.marsh || "τ", "marsh", "terrain_marsh");
+    pushTerrain(terrainSymbols.steppe || "'", "steppe", "terrain_steppe");
+    pushTerrain(terrainSymbols.scarp || "⌠", "rock face", "terrain_scarp");
+    if (colors.map.terrain_mountain_peak) {
+      pushTerrain(pickSymbol(mountainSymbols.high, mountainMedium), "peak", "terrain_mountain_peak");
+    }
+    // Altitude belts (display.terrain.belts): conifers on the mountain slopes, alpine meadow above the tree
+    // line and the snowfield above the snow line.
+    const belts = terrainConfig.belts;
+    if (belts && belts.enabled !== false) {
+      if (colors.map.terrain_conifer) {
+        pushTerrain(pickSymbol(forestSymbols.dense, terrainSymbols.forest), "mountain forest", "terrain_conifer");
       }
-      // Altitude belts (display.terrain.belts): conifers on the mountain slopes, alpine meadow above the tree
-      // line and the snowfield above the snow line.
-      const belts = terrainConfig.belts;
-      if (belts && belts.enabled !== false) {
-        if (colors.map.terrain_conifer) {
-          pushTerrain(pickSymbol(forestSymbols.dense, terrainSymbols.forest), "mountain forest", "terrain_conifer");
-        }
-        if (colors.map.terrain_alpine) pushTerrain(hillGentle, "alpine meadow", "terrain_alpine");
-        if (colors.map.terrain_snow) pushTerrain(mountainMedium, "snowfield", "terrain_snow");
-      }
+      if (colors.map.terrain_alpine) pushTerrain(hillGentle, "alpine meadow", "terrain_alpine");
+      if (colors.map.terrain_snow) pushTerrain(mountainMedium, "snowfield", "terrain_snow");
     }
 
     const forestNormal = pickSymbol(

@@ -173,7 +173,7 @@ function getStockpileRatio(state, config, resourceId) {
   }
   let current = Number(state.stockpile[resourceId] || 0);
   // Game v2 preservation (E69): provisions are food in store for every stock-ratio rule.
-  if (resourceId === 'food' && config && config.preservation && config.preservation.enabled === true) {
+  if (resourceId === 'food') {
     current += Number(state.stockpile.provisions || 0);
   }
   return clamp(current / target, 0, 1);
@@ -304,7 +304,7 @@ function createGatherJob(resourceId, state, config, dwarf) {
     target = { x: node.x, y: node.y };
     nodeId = node.nodeId;
     // Game v2 water (E70): a well is used only when no ready natural source (a river tile) is as close.
-    if (resources.nearestSource === true && useTerrainTiles && anchor) {
+    if (useTerrainTiles && anchor) {
       const natural = pickTerrainResourceTarget(state, config, resourceId, anchor, { ignoreCooldown: shouldIgnoreTerrainCooldown(state, config, resourceId), claimed: claims.tiles });
       const nodeDistance = Math.abs(node.x - anchor.x) + Math.abs(node.y - anchor.y);
       if (natural && Math.abs(natural.x - anchor.x) + Math.abs(natural.y - anchor.y) <= nodeDistance) {

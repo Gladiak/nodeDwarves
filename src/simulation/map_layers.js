@@ -5,18 +5,12 @@
 // is replaced (new size, new cycle map). V0 fills the static layers (elevation kept from terrain
 // generation, distance to the nearest river or lake); the dynamic ones (fertility, irrigation, forest
 // density, herd-route weight, pasture capacity) are allocated here and owned by their systems (V1-V12),
-// which update them on intervals, never with a full scan every tick. Disabled by default
-// (`simulation.mapLayers.enabled`): no state is added and the game is bit-identical.
+// which update them on intervals, never with a full scan every tick.
 
 const LAYERS_VERSION = 1;
 const DYNAMIC_FLOAT_LAYERS = ['fertility', 'irrigation', 'forest', 'routeWeight', 'pastureCapacity'];
 const WATER_TYPES = new Set(['river', 'lake', 'marsh']);
 const FAR = 65535;
-
-function mapLayersEnabled(config) {
-  const raw = config && config.simulation && config.simulation.mapLayers;
-  return Boolean(raw && raw.enabled === true);
-}
 
 function terrainKey(terrain) {
   return terrain ? `${terrain.seed}:${terrain.width}x${terrain.height}` : null;
@@ -78,9 +72,9 @@ function buildMapLayers(terrain) {
   return layers;
 }
 
-// Make sure `state.mapLayers` matches the current terrain; returns the layers or null when disabled.
+// Make sure `state.mapLayers` matches the current terrain; returns the layers (null without terrain).
 function ensureMapLayers(state, config) {
-  if (!mapLayersEnabled(config) || !state || !state.terrain) {
+  if (!state || !state.terrain) {
     return null;
   }
   const current = state.mapLayers;
@@ -109,4 +103,4 @@ function getYear(tick, config) {
   return Math.floor(Math.max(0, Number(tick || 0) - 1) / yearTicks) + 1;
 }
 
-module.exports = { mapLayersEnabled, ensureMapLayers, getLayerValue, getYear, buildWaterDistance };
+module.exports = { ensureMapLayers, getLayerValue, getYear, buildWaterDistance };

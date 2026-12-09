@@ -1,7 +1,6 @@
 'use strict';
 
-const { getLeverSetting } = require('../council/levers');
-const { demographyEnabled, computeProsperity } = require('./demography');
+const { computeProsperity } = require('./demography');
 const { composeModifiers } = require('../modifier_ledger');
 const { clamp } = require('../../utils');
 const { getSeasonModifier } = require('../season');
@@ -716,9 +715,6 @@ function attemptConceptions(state, config, reproduction) {
     return;
   }
 
-  // Game v2 demography (V8): births follow the food capacity; no growth budget.
-  const demography = demographyEnabled(config);
-  const growthBudget = demography ? null : accrueGrowthBudget(state, config, reproduction);
   const couples = collectCouples(state);
   stats.ticks = Number(stats.ticks || 0) + 1;
   stats.couples = Number(stats.couples || 0) + couples.length;
@@ -744,26 +740,22 @@ function attemptConceptions(state, config, reproduction) {
     }
   }
 
-  const resourceFactor = demography ? 1 : getResourceFactor(state, reproduction);
-  const crowdingFactor = demography ? 1 : getCrowdingFactor(state, reproduction);
   const moraleFactor = getMoraleFactor(state, reproduction);
   const seasonFactor = getSeasonModifier(state, 'reproductionChance', 1);
   const mythFactor = getMythMultiplier(state, config, 'reproductionChance', 1);
   const chance = clamp(
-    demography
-      ? composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
-        ['prosperity', computeProsperity(state, config)], ['morale', moraleFactor],
-        ['season', seasonFactor], ['myths', mythFactor],
-      ])
-      : composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
-        ['reserves', resourceFactor], ['crowding', crowdingFactor], ['morale', moraleFactor],
-        ['season', seasonFactor], ['myths', mythFactor],
-      ]),
+    // Game v2 demography (V8): births follow the food capacity.
+    composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
+      ['prosperity', computeProsperity(state, config)], ['morale', moraleFactor],
+      ['season', seasonFactor], ['myths', mythFactor],
+    ]),
     0,
     1,
   );
-  stats.resourceFactorSum = Number(stats.resourceFactorSum || 0) + resourceFactor;
-  stats.crowdingFactorSum = Number(stats.crowdingFactorSum || 0) + crowdingFactor;
+  // The stock and crowding factors of the old birth rule are gone (both 1 since game v2); their sums stay in the
+  // saved statistics.
+  stats.resourceFactorSum = Number(stats.resourceFactorSum || 0) + 1;
+  stats.crowdingFactorSum = Number(stats.crowdingFactorSum || 0) + 1;
   stats.moraleFactorSum = Number(stats.moraleFactorSum || 0) + moraleFactor;
   stats.seasonFactorSum = Number(stats.seasonFactorSum || 0) + seasonFactor;
   stats.chanceSum = Number(stats.chanceSum || 0) + chance;
@@ -794,17 +786,12 @@ function attemptConceptions(state, config, reproduction) {
 
     const birthCost = reproduction.birthCost || {};
     // Game v2 preservation (E69): a birth may be paid from provisions when fresh food runs short.
-    const provisionsPay = Boolean(config.preservation && config.preservation.enabled === true && Number(birthCost.food || 0) > 0);
+    const provisionsPay = Number(birthCost.food || 0) > 0;
     const affordable = provisionsPay
       ? hasInputs({ ...state.stockpile, food: Number(state.stockpile.food || 0) + Number(state.stockpile.provisions || 0) }, birthCost)
       : hasInputs(state.stockpile, birthCost);
     if (!affordable) {
       stats.blockedNoResources = Number(stats.blockedNoResources || 0) + 1;
-      continue;
-    }
-
-    if (growthBudget && growthBudget.budget < 1) {
-      stats.blockedGrowthCap = Number(stats.blockedGrowthCap || 0) + 1;
       continue;
     }
 
@@ -815,9 +802,6 @@ function attemptConceptions(state, config, reproduction) {
     }
 
     stats.successes = Number(stats.successes || 0) + 1;
-    if (growthBudget) {
-      growthBudget.budget -= 1;
-    }
     if (provisionsPay && Number(state.stockpile.food || 0) < Number(birthCost.food)) {
       const fromProvisions = Number(birthCost.food) - Number(state.stockpile.food || 0);
       state.stockpile.provisions = Math.max(0, Number(state.stockpile.provisions || 0) - fromProvisions);
@@ -829,27 +813,6 @@ function attemptConceptions(state, config, reproduction) {
     const dueTick = state.tick + Math.max(1, Number(reproduction.gestationTicks ?? 80));
     carrier.pregnancy = { dueTick, partnerId: carrier === a ? b.id : a.id };
   }
-}
-
-// Growth cap (STRATEGY.md S3-0): conceptions spend a birth budget that accrues with the population
-// at `maxAnnualGrowth` per year (at least `minBirthsPerYear`, so young colonies still grow), so a colony cannot grow in one synchronized cohort that later ages
-// out together. Returns the budget record, or null when the cap is disabled. RNG-free.
-function accrueGrowthBudget(state, config, reproduction) {
-  const cap = reproduction.growthCap;
-  if (!cap || cap.enabled !== true) {
-    return null;
-  }
-  const seasons = config.seasons || {};
-  const yearTicks = Math.max(1, Number(seasons.durationTicks || 200)
-    * Math.max(1, Array.isArray(seasons.order) ? seasons.order.length : 4));
-  const rate = Math.max(0, getLeverSetting(state, 'population.reproduction.growthCap.maxAnnualGrowth', Number(cap.maxAnnualGrowth ?? 0.5)));
-  const floor = Math.max(0, Number(cap.minBirthsPerYear ?? 0));
-  const burst = Math.max(1, Number(cap.burst ?? 2));
-  const record = state.growthCap && typeof state.growthCap === 'object' ? state.growthCap : { budget: burst };
-  state.growthCap = record;
-  const perYear = Math.max(state.dwarves.length * rate, floor);
-  record.budget = Math.min(burst, Number(record.budget || 0) + perYear / yearTicks);
-  return record;
 }
 
 // Count fertile adults for reproduction stats.
@@ -916,60 +879,6 @@ function collectCouples(state) {
   }
 
   return couples;
-}
-
-// Compute reproduction factor based on resources per capita.
-function getResourceFactor(state, reproduction) {
-  const perCapita = reproduction.resourcePerCapita || {};
-  const population = Math.max(1, state.dwarves.length);
-  let ratio = 1;
-
-  for (const [resource, amount] of Object.entries(perCapita)) {
-    const need = Number(amount || 0);
-    if (need <= 0) {
-      continue;
-    }
-    const available = Number(state.stockpile[resource] || 0);
-    ratio = Math.min(ratio, available / (need * population));
-  }
-
-  return clamp(ratio, 0, 1);
-}
-
-// Compute reproduction crowding factor based on soft population cap.
-function getCrowdingFactor(state, reproduction) {
-  const softCap = getDynamicPopulationSoftCap(state, reproduction);
-  if (softCap <= 0) {
-    return 1;
-  }
-  const minFactor = clamp(Number(reproduction.crowdingMinFactor ?? 0.2), 0, 1);
-  const ratio = 1 - state.dwarves.length / softCap;
-  return clamp(ratio, minFactor, 1);
-}
-
-// Compute soft population cap with optional Underrealm expansion bonuses.
-function getDynamicPopulationSoftCap(state, reproduction) {
-  const baseSoftCap = Number(reproduction.softCap ?? 0);
-  if (baseSoftCap <= 0) {
-    return 0;
-  }
-  const underrealm = state && state.underrealm;
-  if (!underrealm || underrealm.enabled === false) {
-    return baseSoftCap;
-  }
-  const crew = underrealm.crew || {};
-  if (crew.enabled === false) {
-    return baseSoftCap;
-  }
-  const unlockedDepth = Math.max(0, Math.floor(Number(underrealm.maxUnlockedDepth || 0)));
-  const perDepthBonus = Math.max(0, Number(crew.unlockPopulationBonusPerDepth || 0));
-  const perAssignedBonus = Math.max(0, Number(crew.populationBonusPerAssigned || 0));
-  const assignedByDepth = crew.assignedByDepth || {};
-  let assignedTotal = 0;
-  for (const count of Object.values(assignedByDepth)) {
-    assignedTotal += Math.max(0, Number(count || 0));
-  }
-  return baseSoftCap + unlockedDepth * perDepthBonus + assignedTotal * perAssignedBonus;
 }
 
 // Compute reproduction morale factor.
@@ -1066,9 +975,7 @@ function spawnNewborn(state, config, parentA, parentB) {
 
   newborn.lifeStage = newborn.ageTicks < Number(aging.adultAge || 0) ? 'child' : 'adult';
   // Game v2 castes (V9): a child may later take a parent's caste.
-  if (config && config.castes && config.castes.enabled === true) {
-    newborn.parentCastes = [parentA && parentA.caste, parentB && parentB.caste].filter(Boolean);
-  }
+  newborn.parentCastes = [parentA && parentA.caste, parentB && parentB.caste].filter(Boolean);
   state.dwarves.push(newborn);
   state.birthsCount = Number(state.birthsCount || 0) + 1;
   emitBirthEvent(state, config, newborn, parentA, parentB);
@@ -1119,11 +1026,9 @@ function consumeResources(dwarf, state, config, parts = BOTH_PARTS) {
   const beerReserveBase = Math.max(0, Number(consumption.beerReserveBase ?? 0));
   const beerReservePerCapita = Math.max(0, Number(consumption.beerReservePerCapita ?? 0));
   const beerMinReserveRatio = clamp(Number(consumption.beerMinReserveRatio ?? 0), 0, 1);
-  // Eating without waste (STRATEGY.md G1 V0b): with `consumption.fractionalPortions` a dwarf takes the
-  // fraction of a unit that brings the need back to its target instead of a whole unit whose relief
-  // below zero is lost (E64: 21% of food and 58% of drink).
-  const fractional = consumption.fractionalPortions === true;
-  const want = (need, target, relief) => (fractional ? Math.max(0, (need - target) / Math.max(1e-6, relief)) : 1);
+  // Eating without waste (STRATEGY.md G1 V0b): a dwarf takes the fraction of a unit that brings the need back to
+  // its target instead of a whole unit whose relief below zero is lost (E64: 21% of food and 58% of drink).
+  const want = (need, target, relief) => Math.max(0, (need - target) / Math.max(1e-6, relief));
   const population = Array.isArray(state && state.dwarves) ? state.dwarves.length : 0;
   const beerReserveTarget = beerReserveBase + beerReservePerCapita * population;
   let moraleBoost = Number(dwarf.state.moraleBoostBeer);

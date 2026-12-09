@@ -30,41 +30,6 @@ function getTerrainTypeAt(state, x, y) {
   return terrain.types[y][x] || null;
 }
 
-// Check if any allowed terrain resource is within a distance of the anchor.
-function hasTerrainResourceWithin(state, config, resourceId, anchor, maxDistance) {
-  if (!state || !config || !anchor) {
-    return false;
-  }
-  const resources = config.resources || {};
-  if (resources.useTerrainTiles !== true) {
-    return false;
-  }
-  const allowed = Array.isArray(resources.terrainAllowed && resources.terrainAllowed[resourceId])
-    ? resources.terrainAllowed[resourceId]
-    : [];
-  if (allowed.length === 0) {
-    return false;
-  }
-  const index = ensureTerrainIndex(state);
-  if (!index) {
-    return false;
-  }
-  const radius = Math.max(0, Math.floor(Number(maxDistance || 0)));
-  for (const type of allowed) {
-    const list = index.typePositions[type];
-    if (!list || list.length === 0) {
-      continue;
-    }
-    for (const pos of list) {
-      const dist = Math.abs(pos.x - anchor.x) + Math.abs(pos.y - anchor.y);
-      if (dist <= radius) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 // Resolve the movement delay for a specific terrain type.
 function getTerrainMoveDelay(state, config, x, y) {
   const type = getTerrainTypeAt(state, x, y);
@@ -254,9 +219,8 @@ function addTerrainResourcesToSet(nodeResources, state, resources) {
 // Game v2 ecology (V12): a forest tile thinned below the logging floor yields no wood.
 function isForestBelowFloor(state, config, resourceId, type, x, y) {
   if (resourceId !== 'wood' || type !== 'forest') return false;
-  const eco = config && config.ecology;
   const layers = state && state.mapLayers;
-  if (!eco || eco.enabled !== true || !layers || !layers.ecologyReady || !state.ecology) return false;
+  if (!layers || !layers.ecologyReady || !state.ecology) return false;
   return layers.forest[y * layers.width + x] < Number(state.ecology.minLog || 0);
 }
 
@@ -324,9 +288,9 @@ function pickTerrainResourceTarget(state, config, resourceId, anchor, options) {
   if (!anchor) {
     return samples[Math.floor(Math.random() * samples.length)];
   }
-  // With `resources.nearestByTravel` the nearest tile is the quickest to reach from the anchor on foot (terrain delays
-  // counted), and tiles that cannot be reached are left out (X2 D-d).
-  const travel = resources.nearestByTravel === true ? travelFieldFrom(state, config, anchor) : null;
+  // The nearest tile is the quickest to reach from the anchor on foot (terrain delays counted), and tiles that cannot
+  // be reached are left out (X2 D-d).
+  const travel = travelFieldFrom(state, config, anchor);
   const distanceOf = travel
     ? (pos) => {
       const value = require('../people/movement').getTravelTime(travel, pos.x, pos.y);
@@ -418,7 +382,6 @@ module.exports = {
   getTerrainTypeAt,
   isWalkableTile,
   isSpawnableTile,
-  hasTerrainResourceWithin,
   getTerrainMoveDelay,
   addTerrainResourcesToSet,
   pickTerrainResourceTarget,

@@ -1,6 +1,6 @@
 'use strict';
 
-// Irrigation canals (STRATEGY.md G1 V2). With `canals.enabled` (needs agriculture): when the colony's
+// Irrigation canals (STRATEGY.md G1 V2): when the colony's
 // fields are dry on average, a canal project is planned from a river, lake or existing canal towards
 // the driest fertile ground within farming reach (shortest diggable path, at most `maxLength` tiles).
 // Tiles are dug one after the other outwards from the water as v2 tasks (`dig`), so each seed shows where
@@ -20,7 +20,6 @@ const WATER = new Set(['river', 'lake', 'marsh']);
 function getCanalSettings(config) {
   const raw = (config && config.canals) || {};
   return {
-    enabled: raw.enabled === true && getAgricultureSettings(config).enabled,
     planInterval: Math.max(1, num(raw.planIntervalTicks, 200)),
     minFields: Math.max(0, num(raw.minFields, 12)),
     dryBelow: Math.max(0, num(raw.dryBelow, 0.75)),
@@ -46,11 +45,6 @@ function ensureCanalState(state) {
     state.canals = { project: null, lastYearDecay: null, stats: { projects: 0, dug: 0, repaired: 0 } };
   }
   return state.canals;
-}
-
-function isWaterOrCanal(state, canalSet, x, y) {
-  const type = state.terrain.types[y] && state.terrain.types[y][x];
-  return isFreshWater(state, x, y, type) || canalSet.has(`${x},${y}`);
 }
 
 // Fresh water a canal may draw from: brackish water (the rivers' tidal reach by the sea) would salt the fields.
@@ -176,7 +170,7 @@ function decayCanals(state, config, settings) {
 
 function updateCanals(state, config, runtime) {
   const settings = getCanalSettings(config);
-  if (!settings.enabled || !state.mapLayers) return;
+  if (!state.mapLayers) return;
   const record = ensureCanalState(state);
   if (state.season && state.season.name === 'spring' && decayCanals(state, config, settings)) refreshIrrigation(state, config);
   if (record.project && record.project.next >= record.project.tiles.length) record.project = null;
@@ -187,7 +181,6 @@ registerTaskProvider({
   name: 'canal',
   demand(state, config) {
     const settings = getCanalSettings(config);
-    if (!settings.enabled) return [];
     const out = [];
     const record = ensureCanalState(state);
     const project = record.project;

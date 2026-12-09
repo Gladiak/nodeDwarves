@@ -10,7 +10,7 @@ const { applyMapInsetPanel } = require('./panels/map_inset_panel');
 const { buildStoryRibbon, applyStoryRibbon } = require('./panels/story_ribbon');
 const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./map/story_focus_overlay');
 const { renderEpicConflicts } = require('./map/epic_conflicts');
-const { isLivingMap, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
+const { livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { boatsView, atSea } = require('./map/fishery_view');
 const { getColorConfig, applyColor } = require('./colors');
@@ -696,14 +696,13 @@ function renderFrame(state, config, runtime, options = {}) {
   let surfaceLight = null;
   const activeUnderrealmDepth = getActiveUnderrealmDepth(state);
   const underrealmViewActive = activeUnderrealmDepth > 0;
-  // Game v2 living map (V14): what the economy does.
-  const livingMap = isLivingMap(config);
   // The surface night (null by day and underground): the panels darken with it.
   let surfaceNight = null;
   // Cells kept in their day colours at night besides the buildings (the Underrealm gate).
   const nightKeep = new Set();
   if (!underrealmViewActive) {
-    if (livingMap) applyLivingTerrain(grid, state, config, colors);
+    // Game v2 living map (V14): what the economy does.
+    applyLivingTerrain(grid, state, config, colors);
     // Day and night (display.day_night): the terrain layer as drawn before any gameplay glyph tells land from
     // what stands on it when the map is darkened below.
     const night = colors.enabled === false ? null : resolveDayNight(config, state, options);
@@ -727,7 +726,7 @@ function renderFrame(state, config, runtime, options = {}) {
           // follow the current symbol table (map clarity E79, CP437 table E80).
           symbol = symbols[structure.type];
         }
-        const living = livingMap ? livingStructureGlyph(structure, config, state.season && state.season.name) : null;
+        const living = livingStructureGlyph(structure, config, state.season && state.season.name);
         if (living) {
           symbol = living.symbol;
           colorKey = living.colorKey;
@@ -746,7 +745,7 @@ function renderFrame(state, config, runtime, options = {}) {
       structurePositions.add(`${tile.x},${tile.y}`);
     }
 
-    if (livingMap) renderFarmAnimals(grid, state, config, colors, structurePositions);
+    renderFarmAnimals(grid, state, config, colors, structurePositions);
 
     const underrealmGate = getUnderrealmGateRenderData(state, config);
     if (underrealmGate && grid[underrealmGate.y] && grid[underrealmGate.y][underrealmGate.x] !== undefined) {

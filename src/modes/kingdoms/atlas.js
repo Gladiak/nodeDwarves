@@ -21,7 +21,7 @@ function createWorldAtlas(config, seed) {
   // turns it on; the holds keep fishing, salt and coastal water off (`kingdoms.colonyOverrides`).
   const variety = relief.variety || {};
   relief.variety = { ...variety, sea: { ...(variety.sea || {}), terrain: config.kingdoms.atlas?.sea === true } };
-  const display = { ...config.display, terrain: { ...config.display.terrain, enabled: true, generator: 'relief', seed, relief } };
+  const display = { ...config.display, terrain: { ...config.display.terrain, enabled: true, seed, relief } };
   const runtime = { gridWidth: width, gridHeight: height, mapInset: null };
   const terrain = withSessionRandom(createSessionRandom(seed), () => createTerrain({ ...config, display }, runtime));
   return { seed, width, height, gridWidth, gridHeight, terrain };

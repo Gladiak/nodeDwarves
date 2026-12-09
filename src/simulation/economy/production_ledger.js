@@ -45,7 +45,6 @@ function getProductionLedgerSettings(config) {
     externalKinds: new Set(Array.isArray(raw.externalKinds) ? raw.externalKinds.map(String) : []),
     // Game v2 (E71): dwarves drink their water and beer on top, so beer is not water supply, and the water a
     // brewery takes is not there to drink.
-    honestDrink: raw.honestDrink === true,
   };
 }
 
@@ -166,7 +165,7 @@ function endProductionTick(state, config) {
     if (resource === 'food') supply[resource] -= num(used.brewing) + num(used.preserving);
     // Rot is not subtracted (Q1, measured): it grows with the stock, so it is surplus a larger colony would eat;
     // booking it as lost supply held a fed colony's sufficiency at 1 and stopped its births.
-    if (resource === 'water' && settings.honestDrink) supply[resource] -= num(used.brewing);
+    if (resource === 'water') supply[resource] -= num(used.brewing);
   });
   // Bias-corrected exponential average of the supply per tick over the window.
   const alpha = 1 / Math.max(1, settings.windowTicks);
@@ -179,15 +178,12 @@ function endProductionTick(state, config) {
   const average = (resource) => (ledger.ema.weight > 0 ? num(ledger.ema.supply[resource]) / ledger.ema.weight : 0);
   const consumption = (config && config.consumption) || {};
   const relief = (key, fallback) => Math.max(1e-6, num(consumption[key] ?? fallback) || fallback);
-  // Whole units relieve at most the threshold; fractional portions (V0b) relieve their full value.
-  const fractional = consumption.fractionalPortions === true;
-  const hungerAt = fractional ? Infinity : relief('hungerThreshold', 0.6);
-  const thirstAt = fractional ? Infinity : relief('thirstThreshold', 0.6);
-  const foodRelief = Math.min(relief('rawFoodRelief', 0.35), hungerAt);
-  const waterRelief = Math.min(relief('waterRelief', 0.35), thirstAt);
+  // Fractional portions (V0b) relieve their full value; brewing water is booked as used, not as drink.
+  const foodRelief = relief('rawFoodRelief', 0.35);
+  const waterRelief = relief('waterRelief', 0.35);
   ledger.supplyPerTick = {
-    food: average('food') + average('provisions') + average('meal') * Math.min(relief('mealRelief', 0.5), hungerAt) / foodRelief,
-    water: average('water') + (settings.honestDrink ? 0 : average('beer') * Math.min(relief('beerRelief', 0.5), thirstAt) / waterRelief),
+    food: average('food') + average('provisions') + average('meal') * relief('mealRelief', 0.5) / foodRelief,
+    water: average('water'),
   };
   // Stage-weighted population (V8: children and apprentices eat a share; the head count otherwise).
   const population = getNeedPopulation(state, config);

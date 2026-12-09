@@ -1,6 +1,6 @@
 'use strict';
 
-// Knowledge and techniques (STRATEGY.md G1 V10). With `knowledge.enabled`, practice in each line of work
+// Knowledge and techniques (STRATEGY.md G1 V10). Practice in each line of work
 // (work done on v2 tasks and construction) and research by scholars accumulate points towards a fixed
 // list of techniques; a technique unlocks when the points of its line reach its cost. Scholars are a
 // share of adults (lever path `knowledge.research`), chosen elders first then by id, who leave other work
@@ -25,7 +25,6 @@ const DEFAULT_TECHNIQUES = {
 function getKnowledgeSettings(config) {
   const raw = (config && config.knowledge) || {};
   return {
-    enabled: raw.enabled === true,
     research: Math.min(1, Math.max(0, num(raw.research, 0.03))),
     pointsPerScholarTick: Math.max(0, num(raw.pointsPerScholarTick, 0.05)),
     practicePerWorkTick: Math.max(0, num(raw.practicePerWorkTick, 0.01)),
@@ -40,10 +39,9 @@ function ensureKnowledgeState(state) {
   return state.knowledge;
 }
 
-// Effect of a technique: its factor once unlocked, 1 otherwise (or when the system is off).
+// Effect of a technique: its factor once unlocked, 1 otherwise.
 function getTechniqueFactor(state, config, name) {
   const settings = getKnowledgeSettings(config);
-  if (!settings.enabled) return 1;
   const record = state && state.knowledge;
   if (!record || !record.unlocked || !record.unlocked[name]) return 1;
   return num(settings.techniques[name] && settings.techniques[name].factor, 1);
@@ -60,7 +58,7 @@ function unlockReady(state, settings) {
 // Practice from `work` ticks of work in a line.
 function addPractice(state, config, line, work) {
   const settings = getKnowledgeSettings(config);
-  if (!settings.enabled || !line || !(work > 0)) return;
+  if (!line || !(work > 0)) return;
   const record = ensureKnowledgeState(state);
   record.points[line] = num(record.points[line]) + work * settings.practicePerWorkTick;
 }
@@ -68,7 +66,6 @@ function addPractice(state, config, line, work) {
 // Per tick: pick the scholars, add their research to the cheapest locked technique, unlock.
 function updateKnowledge(state, config) {
   const settings = getKnowledgeSettings(config);
-  if (!settings.enabled) return;
   const record = ensureKnowledgeState(state);
   const adultAge = num(config.population && config.population.aging && config.population.aging.adultAge, 150);
   // Q1: dwarves away (expeditions, Underrealm duty) cannot study at home; with every technique known, or

@@ -8,7 +8,7 @@ const { updateSeason, getSeasonModifier } = require('./season');
 const { updateWeather, getWeatherModifier, getWeatherNeedMultipliers } = require('./land/weather');
 const { updateRaidStart, updateRaidTick } = require('./conflict/raids');
 const { updateFestivals, getFestivalModifier } = require('./culture/festivals');
-const { updateWildlifeStart, updateWildlifeTick, updatePastureBirths } = require('./land/wildlife');
+const { updatePastureBirths } = require('./land/wildlife');
 const { getClanEffects } = require('../identity/clans');
 const { updateContracts } = require('./economy/contracts');
 const {
@@ -25,7 +25,6 @@ const {
   getWinterHousingPenalty,
   trackPopulationPeak,
 } = require('./people/population');
-const { updateBrewmasters, updateRoles } = require('./people/roles');
 const { assignJobs } = require('./economy/jobs');
 const { processDwarfAction } = require('./people/dwarf_actions');
 const { updateMerchant } = require('./economy/merchant');
@@ -58,11 +57,10 @@ const { updateCanals } = require('./land/canals');
 const { updateHerding } = require('./land/herding');
 const { updateHunting } = require('./land/hunting');
 const { updatePreservation } = require('./land/preservation');
-const { updateClimate, getClimateNeedFactor, getClimateSettings } = require('./land/climate');
+const { updateClimate, getClimateNeedFactor } = require('./land/climate');
 const { updateHealth } = require('./people/health');
 const { getStageNeedFactor, getDemographySettings, updateDemography } = require('./people/demography');
 const { updateCastes, syncCasteRoles } = require('./people/castes');
-const { workPlanEnabled } = require('./economy/work_plan');
 const { updateKnowledge } = require('./people/knowledge');
 const { updateOutposts } = require('./economy/outposts');
 const { updateEcology } = require('./land/ecology');
@@ -76,9 +74,9 @@ const { updateGuild } = require('./guild/explorers_guild');
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
 // Advance the simulation by one tick inside a per-tick config-normalizer cache scope.
-// With `simulation.randomStreams` each system of the tick draws from its own stream (G1 V0a).
+// Each system of the tick draws from its own random stream (G1 V0a).
 function stepState(state, config, runtime, action, options = {}) {
-  const closeRandomTick = beginRandomTick(state, config, Number((state && state.tick) || 0) + 1);
+  const closeRandomTick = beginRandomTick(state, Number((state && state.tick) || 0) + 1);
   try {
     return withTickConfigScope(() => stepStateInner(state, config, runtime, action, options));
   } finally {
@@ -113,7 +111,6 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   measureFlow(state, 'contracts', () => inStream('updateContracts', () => updateContracts(state, config, resolvedAction)));
   measureFlow(state, 'alchemy', () => inStream('updateAlchemy', () => updateAlchemy(state, config)));
   measureFlow(state, 'temple', () => inStream('updateTemple', () => updateTemple(state, config, runtime)));
-  inStream('updateWildlifeStart', () => updateWildlifeStart(state, config, runtime));
   measureFlow(state, 'farming', () => inStream('updateAgriculture', () => updateAgriculture(state, config, runtime)));
   inStream('updateEcology', () => updateEcology(state, config));
   measureFlow(state, 'canals', () => inStream('updateCanals', () => updateCanals(state, config, runtime)));
@@ -138,15 +135,14 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   const seasonNeedMultiplier = getSeasonModifier(state, 'needDecay', 1);
   // Need-decay factors in their historical multiplication order (bit-identical when unbounded).
   const profileNeedMultiplier = getWorldFactor(state, 'needDecay');
-  const climateOn = getClimateSettings(config).enabled;
   const demographySettings = getDemographySettings(config);
   const needFactors = (clanNeedMultiplier) => [
     ['housing', housingPenalty.needDecay], ['weather', weatherNeedMultiplier], ['endgame', endgameDifficulty],
     ['clan', clanNeedMultiplier], ['myths', mythNeedMultiplier], ['alchemy', alchemyNeedMultiplier],
     ['worldEvents', worldNeedMultiplier], ['festival', festivalNeedMultiplier], ['temple', templeNeedMultiplier],
     ['schism', schismNeedMultiplier], ['world', profileNeedMultiplier],
-    // Game v2 climate (V6): harsh winters raise the need pace; listed only when the system is on.
-    ...(climateOn ? [['climate', getClimateNeedFactor(state, config)]] : []),
+    // Game v2 climate (V6): harsh winters raise the need pace.
+    ['climate', getClimateNeedFactor(state, config)],
   ];
   composeModifiers(state, config, 'needDecay', 'colony', seasonNeedMultiplier, needFactors(1),
     [['season', seasonNeedMultiplier], ...needFactors(1).filter(([name]) => name !== 'clan')]);
@@ -177,13 +173,8 @@ function stepStateInner(state, config, runtime, action, options = {}) {
 
   inStream('handleDeaths', () => handleDeaths(state, config));
   inStream('updateHealth', () => updateHealth(state, config, runtime));
-  if (workPlanEnabled(config)) {
-    // Game v2 work plan (E70): castes replace the old roles.
-    syncCasteRoles(state);
-  } else {
-    inStream('updateBrewmasters', () => updateBrewmasters(state, config));
-    inStream('updateRoles', () => updateRoles(state, config));
-  }
+  // Game v2 work plan (E70): castes replace the old roles.
+  syncCasteRoles(state);
   measureFlow(state, 'underrealm', () => inStream('updateUnderrealm', () => updateUnderrealm(state, config, resolvedAction)));
   measureFlow(state, 'ruins', () => inStream('updateRuins', () => updateRuins(state, config, runtime, resolvedAction)));
   // Explorers' Guild (EVIDENCE.md 6.1): recalls, parties on the road, the board and dispatch; off by default.
@@ -219,7 +210,6 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('regenerateNodes', () => regenerateNodes(state, config));
   inStream('updateCoastalWater', () => updateCoastalWater(state, config, runtime));
   measureFlow(state, 'raids', () => inStream('updateRaidTick', () => updateRaidTick(state, config, runtime)));
-  measureFlow(state, 'wildlife', () => inStream('updateWildlifeTick', () => updateWildlifeTick(state, config, runtime)));
   inStream('updatePastureBirths', () => updatePastureBirths(state, config));
   inStream('updateMyths', () => updateMyths(state, config));
   if (!options.suppressEndgameReset) {

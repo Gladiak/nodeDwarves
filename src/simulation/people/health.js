@@ -1,6 +1,6 @@
 'use strict';
 
-// Health and disease (STRATEGY.md G1 V7). With `health.enabled`: every `intervalTicks` each dwarf's
+// Health and disease (STRATEGY.md G1 V7). Every `intervalTicks` each dwarf's
 // health (the formerly unused `dwarf.state.health`) falls with hunger, thirst and winter cold without a
 // home, and recovers otherwise. At each season start an outbreak may begin, with a chance that grows with
 // crowding (dwarves per bed), the sanitation deficit (too few latrines) and the share of hungry dwarves;
@@ -31,7 +31,6 @@ function getHealthSettings(config) {
   const sanitation = raw.sanitation || {};
   const hospital = raw.hospital || {};
   return {
-    enabled: raw.enabled === true,
     interval: Math.max(1, Math.floor(num(raw.intervalTicks, 10))),
     recovery: Math.max(0, num(raw.recovery, 0.02)),
     stressLoss: Math.max(0, num(raw.stressLoss, 0.05)),
@@ -190,7 +189,6 @@ function infect(state, dwarf, settings, record) {
 
 function updateHealth(state, config, runtime) {
   const settings = getHealthSettings(config);
-  if (!settings.enabled) return;
   const record = ensureHealthState(state);
   const tick = Number(state.tick || 0);
   const season = state.season && state.season.name;
@@ -335,7 +333,6 @@ registerTaskProvider({
   name: 'sanitation',
   demand(state, config) {
     const settings = getHealthSettings(config);
-    if (!settings.enabled) return [];
     const out = [];
     for (const site of ensureHealthState(state).planned) {
       if (Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost)) break;
@@ -366,7 +363,7 @@ registerTaskProvider({
   name: 'hospital',
   demand(state, config) {
     const settings = getHealthSettings(config);
-    if (!settings.enabled || !settings.hospital.enabled) return [];
+    if (!settings.hospital.enabled) return [];
     const cost = settings.hospital.buildCost;
     if (Object.keys(cost).length && !hasInputs(state.stockpile, cost)) return [];
     return (ensureHealthState(state).hospitalPlanned || []).map((site) => ({ key: `hospital:${site.x},${site.y}`, target: site,

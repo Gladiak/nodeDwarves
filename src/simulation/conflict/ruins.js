@@ -229,9 +229,9 @@ function buildExpeditionStartContext(state, config, ruinsConfig, rooms, action) 
   if (minPopulation > 0 && state.dwarves.length < minPopulation) {
     return null;
   }
-  // X2 D-c: with `guardPool` the free-dwarf and party-size checks count the dwarves the party is picked from (the
-  // guards when castes are on), so a party is never smaller than `partySizeMin`; without it every caste is counted.
-  const idleAdults = expeditionConfig.guardPool === true ? getPartyPool(state, config, getIdleAdults(state, config)) : getIdleAdults(state, config);
+  // X2 D-c: the free-dwarf and party-size checks count the dwarves the party is picked from (the guards), so a
+  // party is never smaller than `partySizeMin`.
+  const idleAdults = getPartyPool(state, config, getIdleAdults(state, config));
   const minIdle = Math.max(0, Number(expeditionConfig.minIdleAdults || 0));
   if (minIdle > 0 && idleAdults.length < minIdle) {
     return null;
@@ -541,18 +541,15 @@ function evaluateExpeditionReadinessGate(
     0,
     (baseScore + dwarfChampionReadinessBonus) * schismReadinessFactor * schismDepthRiskFactor,
   );
-  // X3 (rule set with the user, 2026-12-03): with `cap_at_reachable` no threshold asks for more than the colony
+  // X3 (rule set with the user, 2026-12-03): no threshold asks for more than the colony
   // scores with all the gear it can make (every tier up to its armory stock limit, full kits, the top armory level),
   // its current champion and its current schism. A fully equipped colony is never blocked for ever.
-  const capConfig = config && config.underrealm && config.underrealm.combat && config.underrealm.combat.readiness;
-  const reachable = capConfig && capConfig.cap_at_reachable === true
-    ? Math.max(0, (weighScore(
-      reachableTierAvg(config, 'weapon', maxTier, safePartySize) * Math.max(0, Number(formula.weaponAvgTierScale ?? 6)),
-      reachableTierAvg(config, 'armor', maxTier, safePartySize) * Math.max(0, Number(formula.armorAvgTierScale ?? 6)),
-      Math.max(0, Number(formula.supportKitFullScale ?? 8))
-        + Math.max(armoryLevel, reachableArmoryLevel(config)) * Math.max(0, Number(formula.supportArmoryLevelScale ?? 1)),
-    ) + dwarfChampionReadinessBonus) * schismReadinessFactor * schismDepthRiskFactor)
-    : Infinity;
+  const reachable = Math.max(0, (weighScore(
+    reachableTierAvg(config, 'weapon', maxTier, safePartySize) * Math.max(0, Number(formula.weaponAvgTierScale ?? 6)),
+    reachableTierAvg(config, 'armor', maxTier, safePartySize) * Math.max(0, Number(formula.armorAvgTierScale ?? 6)),
+    Math.max(0, Number(formula.supportKitFullScale ?? 8))
+      + Math.max(armoryLevel, reachableArmoryLevel(config)) * Math.max(0, Number(formula.supportArmoryLevelScale ?? 1)),
+  ) + dwarfChampionReadinessBonus) * schismReadinessFactor * schismDepthRiskFactor);
   minScore = Math.min(minScore, reachable);
   recommendedScore = Math.min(recommendedScore, reachable);
 
@@ -1092,7 +1089,7 @@ function resolveMaxEquipmentTier(config, combat) {
 
 // Sum the strongest available tier power for a fixed number of equipment slots.
 // Average tier of the best party gear the armory can hold: each tier up to its recipe's stock limit (`max_stock`, 0 =
-// no limit), best tiers first (X3 `cap_at_reachable`).
+// no limit), best tiers first (X3).
 function reachableTierAvg(config, type, maxTier, slots) {
   const recipes = (config && config.structures && config.structures.armory && config.structures.armory.equipment
     && config.structures.armory.equipment.recipes) || {};
@@ -1106,7 +1103,7 @@ function reachableTierAvg(config, type, maxTier, slots) {
   return slots > 0 ? collectTopTierPower(stock, `${type}_tier_`, maxTier, slots) / slots : 0;
 }
 
-// The top armory level (X3 `cap_at_reachable`).
+// The top armory level (X3).
 function reachableArmoryLevel(config) {
   const armory = (config && config.structures && config.structures.armory) || {};
   return Math.max(1, Math.floor(Number(armory.levelMax || 1)));
@@ -2359,19 +2356,19 @@ function selectExpeditionParty(state, config, idleAdults, partySize, readinessGa
 const DRAFTABLE_JOBS = new Set(['gather', 'mine', 'sawmill', 'brewery']);
 const DRAFTABLE_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve']);
 
-// The dwarves a party is picked from: the guards among the free adults when castes are on (V9), else all of them.
+// The dwarves a party is picked from: the guards among the free adults (castes, V9).
 function getPartyPool(state, config, idleAdults) {
-  return config && config.castes && config.castes.enabled === true ? idleAdults.filter((dwarf) => dwarf.caste === 'guards') : idleAdults;
+  return idleAdults.filter((dwarf) => dwarf.caste === 'guards');
 }
 
-// Ordinary work a dwarf may leave for an expedition (W2 `draftWorkers`).
+// Ordinary work a dwarf may leave for an expedition (W2).
 function isDraftableJob(job) {
   if (!job) return true;
   if (DRAFTABLE_JOBS.has(job.type)) return true;
   return job.type === 'task' && DRAFTABLE_TASKS.has(job.task) && !(job.data && job.data.action === 'build');
 }
 
-// Adults free for an expedition: no job (or, with `draftWorkers`, ordinary work), not away, not elders when excluded.
+// Adults free for an expedition: no job or ordinary work (W2), not away, not elders when excluded.
 function getIdleAdults(state, config) {
   const requiredChampionId = resolveRequiredPartyChampionId(state);
   const championRuntime = getUnderrealmDwarfChampionRuntime(state);
@@ -2379,11 +2376,10 @@ function getIdleAdults(state, config) {
   // way (seven-hundred-tick Sanctum runs came back with four of seven alive and lost to its guardian).
   const expeditionConfig = (config.ruins && config.ruins.expedition) || {};
   const excludeElders = expeditionConfig.excludeElders === true;
-  // W2: with `draftWorkers` a dwarf at ordinary work (gathering, field, herd, hunt and preserving tasks, mine, logging
-  // and brewery shifts) leaves it to join; construction is never interrupted. Without it, only dwarves without a job.
-  const draft = expeditionConfig.draftWorkers === true;
+  // W2: a dwarf at ordinary work (gathering, field, herd, hunt and preserving tasks, mine, logging and brewery
+  // shifts) leaves it to join; construction is never interrupted.
   const adults = state.dwarves.filter((dwarf) => (
-    (!dwarf.job || (draft && isDraftableJob(dwarf.job)))
+    (!dwarf.job || isDraftableJob(dwarf.job))
     && !dwarf.expedition
     && !(dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false)
     && isAdult(dwarf, config)

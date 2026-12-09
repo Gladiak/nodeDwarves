@@ -146,8 +146,7 @@ function coastalCenters(state, settings) {
 // outposts, so the hamlet comes on top of the expansion and never in its place.
 function planHamlet(state, config, runtime, settings) {
   const hamlet = settings.fishing.hamlet;
-  const outposts = config.outposts || {};
-  if (outposts.enabled !== true || state.dwarves.length < hamlet.minDwarves || coastalCenters(state, settings).length) return;
+  if (state.dwarves.length < hamlet.minDwarves || coastalCenters(state, settings).length) return;
   if (require('./outposts').farmSettlementCount(state) < 1 + hamlet.afterOutposts) return;
   if (!state.outposts || typeof state.outposts !== 'object') state.outposts = { planned: null, stats: { founded: 0 } };
   if (state.outposts.planned) return;

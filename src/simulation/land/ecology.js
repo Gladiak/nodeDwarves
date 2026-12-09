@@ -1,6 +1,6 @@
 'use strict';
 
-// Forest ecology (STRATEGY.md G1 V12). With `ecology.enabled` (needs map layers): every forest tile has a
+// Forest ecology (STRATEGY.md G1 V12): every forest tile has a
 // density in the forest layer (1 at start); each wood trip from a forest tile lowers it by `logPerTrip`,
 // and a tile below the logging floor yields no wood (terrain.js). The floor follows the logging-intensity
 // lever (`ecology.logging`: 0 = only thin dense forest, 1 = clear-cut). Forest regrows by `regrowth` each
@@ -15,7 +15,6 @@ const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(va
 function getEcologySettings(config) {
   const raw = (config && config.ecology) || {};
   return {
-    enabled: raw.enabled === true && Boolean(config.simulation && config.simulation.mapLayers && config.simulation.mapLayers.enabled === true),
     logPerTrip: Math.max(0, num(raw.logPerTrip, 0.08)),
     regrowth: Math.max(0, num(raw.regrowthPerSeason, 0.04)),
     clearedBelow: Math.max(0, num(raw.clearedBelow, 0.1)),
@@ -52,7 +51,7 @@ function initForest(state) {
 
 function isClearedForest(state, config, x, y, settings = getEcologySettings(config)) {
   const layers = state && state.mapLayers;
-  if (!settings.enabled || !layers || !layers.ecologyReady) return false;
+  if (!layers || !layers.ecologyReady) return false;
   if (state.terrain.types[y] && state.terrain.types[y][x] !== 'forest') return false;
   return layers.forest[y * layers.width + x] < settings.clearedBelow;
 }
@@ -61,7 +60,7 @@ function isClearedForest(state, config, x, y, settings = getEcologySettings(conf
 function recordLogging(state, config, x, y) {
   const settings = getEcologySettings(config);
   const layers = state.mapLayers;
-  if (!settings.enabled || !layers || !layers.ecologyReady) return;
+  if (!layers || !layers.ecologyReady) return;
   if (state.terrain.types[y] && state.terrain.types[y][x] !== 'forest') return;
   const record = ensureEcologyState(state);
   const index = y * layers.width + x;
@@ -79,7 +78,7 @@ function recordLogging(state, config, x, y) {
 function clearForestTile(state, config, x, y) {
   const settings = getEcologySettings(config);
   const layers = state && state.mapLayers;
-  if (!settings.enabled || !layers || !layers.ecologyReady) return false;
+  if (!layers || !layers.ecologyReady) return false;
   if (!state.terrain.types[y] || state.terrain.types[y][x] !== 'forest') return false;
   const record = ensureEcologyState(state);
   const index = y * layers.width + x;
@@ -96,7 +95,7 @@ function clearForestTile(state, config, x, y) {
 function logAroundSawmill(state, config, x0, y0, units, camp = null) {
   const settings = getEcologySettings(config);
   const layers = state && state.mapLayers;
-  if (!settings.enabled || !layers || !layers.ecologyReady || !(units > 0)) return 1;
+  if (!layers || !layers.ecologyReady || !(units > 0)) return 1;
   const record = ensureEcologyState(state);
   const reach = settings.sawmillReach;
   const pickTile = () => {
@@ -144,7 +143,7 @@ function loggableAround(state, config, x0, y0) {
 function planLoggingCamp(state, config, center, isBuildable, reserved) {
   const settings = getEcologySettings(config);
   const layers = state.mapLayers;
-  if (!settings.enabled || !layers || !layers.ecologyReady || !center) return null;
+  if (!layers || !layers.ecologyReady || !center) return null;
   const camps = (state.structures || []).filter((s) => s.type === 'sawmill');
   const alive = camps.filter((camp) => loggableAround(state, config, camp.x, camp.y) >= settings.campMinForest).length;
   if (alive >= settings.campsMin) return null;
@@ -180,7 +179,7 @@ function planLoggingCamp(state, config, center, isBuildable, reserved) {
 // Per tick: the logging floor from the lever; each season, regrowth of unfarmed forest tiles.
 function updateEcology(state, config) {
   const settings = getEcologySettings(config);
-  if (!settings.enabled || !state.mapLayers) return;
+  if (!state.mapLayers) return;
   initForest(state);
   const record = ensureEcologyState(state);
   const logging = Math.min(1, Math.max(0, getLeverSetting(state, 'ecology.logging', settings.logging)));
@@ -204,7 +203,7 @@ function updateEcology(state, config) {
 function getRouteHabitatFactor(state, config, route) {
   const settings = getEcologySettings(config);
   const layers = state && state.mapLayers;
-  if (!settings.enabled || !layers || !layers.ecologyReady || !route || !Array.isArray(route.path)) return 1;
+  if (!layers || !layers.ecologyReady || !route || !Array.isArray(route.path)) return 1;
   let forest = 0;
   let tiles = 0;
   for (const tile of route.path) {

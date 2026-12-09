@@ -1,6 +1,6 @@
 'use strict';
 
-// Work plan of game v2 (STRATEGY.md G1, E69). With `workPlan.enabled` (needs castes), this replaces the old
+// Work plan of game v2 (STRATEGY.md G1, E69). It replaced the old
 // job assignment (roles, emergency gather, stock-ratio build gates, the building governor, endless
 // stations): the caste decides the line of work and one signal decides how safe the colony is.
 // - Hunger: the caste levy (ledger sufficiency or months of food, provisions included, and water). Under
@@ -19,7 +19,7 @@
 // Old wells, managed structures and the stock-triggered paths are not used. RNG-free.
 
 const { assignV2Tasks } = require('./v2_tasks');
-const { castesEnabled, levyActive, taskEligibility, taskIsProviderWork } = require('../people/castes');
+const { levyActive, taskEligibility, taskIsProviderWork } = require('../people/castes');
 const { getHousingNeed } = require('../people/population');
 const { getStockpileRatio } = require('./resources');
 const { addTerrainResourcesToSet } = require('../land/terrain');
@@ -38,7 +38,6 @@ function getWorkPlanSettings(config) {
   const safe = raw.safe || {};
   const brewing = raw.brewing || {};
   return {
-    enabled: raw.enabled === true,
     shiftTicks: Math.max(1, Math.floor(num(raw.shiftTicks, 200))),
     safeSufficiency: Math.max(0, num(safe.sufficiency, 1.05)),
     stationBelowRatio: Math.max(0, num(raw.stationBelowRatio, 1)),
@@ -75,10 +74,6 @@ function advanceNeedsRareMinerals(state, config) {
   const ruins = state.ruins || {};
   const found = ruins.artifactsFound || {};
   return num(ruins.roomsCleared) < rooms || pool.some((id) => !found[id]);
-}
-
-function workPlanEnabled(config) {
-  return getWorkPlanSettings(config).enabled && castesEnabled(config);
 }
 
 // Months of need the stores cover (food counts provisions).
@@ -154,7 +149,7 @@ function updateShifts(state, config, settings) {
     let over = tick >= job.shiftEnd;
     // A brewery shift ends when the grain is gone or water runs low in store (E71).
     if (!over && job.type === 'brewery') over = grain <= 0 || storeMonths(state, 'water') < settings.safeMonths;
-    if (!over && job.type === 'sawmill' && config.ecology && config.ecology.enabled === true) {
+    if (!over && job.type === 'sawmill') {
       ecology = ecology || require('../land/ecology');
       const camp = (state.structures || []).find((s) => s.id === job.structureId);
       const minForest = num(config.ecology.camps && config.ecology.camps.minForest, 3);
@@ -342,11 +337,11 @@ function planWork(state, config, runtime, action) {
 function plannedWellInputs(state, config) {
   const { getWaterWorksSettings } = require('./water_works');
   const settings = getWaterWorksSettings(config);
-  if (!settings.enabled || !settings.gatherCost || !state.waterWorks || !state.waterWorks.planned || state.waterWorks.paid) return null;
+  if (!settings.gatherCost || !state.waterWorks || !state.waterWorks.planned || state.waterWorks.paid) return null;
   const cost = settings.buildCost;
   const short = Object.keys(cost).some((resource) => num(state.stockpile[resource]) < num(cost[resource]));
   return short ? cost : null;
 }
 
-module.exports = { getWorkPlanSettings, workPlanEnabled, planWork, colonySafe, updateShifts, rareDropMinLevel, advanceNeedsRareMinerals,
+module.exports = { getWorkPlanSettings, planWork, colonySafe, updateShifts, rareDropMinLevel, advanceNeedsRareMinerals,
   plannedWellInputs };
