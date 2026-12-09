@@ -34,15 +34,12 @@ function regenerateNodes(state, config) {
   const schismNodeRegen = getSchismModifier(state, 'nodeRegen', 1);
   const schismFieldRegen = getSchismModifier(state, 'fieldRegen', 1);
   const fieldIrrigation = getFieldIrrigationMultiplier(state, config);
-  const perTick = Number(regenConfig.perTick ?? 0);
   const intervalTicks = Math.max(1, Number(regenConfig.intervalTicks ?? 0));
   const amount = Math.max(0, Number(regenConfig.amount ?? 0));
   const onlyDepleted = regenConfig.onlyDepleted === true;
   let baseRegen = 0;
 
-  if (Number.isFinite(perTick) && perTick > 0) {
-    baseRegen = perTick;
-  } else if (Number.isFinite(amount) && amount > 0 && Number.isFinite(intervalTicks) && intervalTicks > 0) {
+  if (Number.isFinite(amount) && amount > 0 && Number.isFinite(intervalTicks) && intervalTicks > 0) {
     const tick = Math.max(0, Number(state.tick || 0));
     if (tick % intervalTicks !== 0) {
       return;

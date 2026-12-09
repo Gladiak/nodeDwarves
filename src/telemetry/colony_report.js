@@ -29,29 +29,13 @@ const ESSENTIAL_RESOURCES = ['food', 'water', 'beer'];
 const MATERIAL_RESOURCES = ['wood', 'stone', 'iron'];
 const TRACKED_HISTORY_RESOURCES = [...ESSENTIAL_RESOURCES, ...MATERIAL_RESOURCES];
 const RARE_RESOURCES = ['mithril', 'adamantium', 'mana_crystal', 'embersteel', 'ironshade', 'void_shard', 'ember_resin', 'expedition_kit'];
-const DEFAULT_THRESHOLDS = {
-  stock_watch_ratio: 0.5,
-  stock_bad_ratio: 0.25,
-  morale_watch: 0.45,
-  morale_bad: 0.3,
-  shortage_watch_score: 1.5,
-  shortage_bad_score: 2.5,
-  runway_watch_ticks: 800,
-  housing_watch_ratio: 1.0,
-  housing_bad_ratio: 0.8,
-  population_decline_watch: 0.03,
-  population_decline_bad: 0.1,
-  conflict_watch: 0.3,
-  conflict_bad: 0.5,
-  sufficiency_watch: 1.05,
-  sufficiency_bad: 0.95,
-  store_watch_months: 3,
-  store_bad_months: 1,
-  hungry_watch_share: 0.1,
-  hungry_bad_share: 0.25,
-  sick_watch_share: 0.1,
-  sick_bad_share: 0.25,
-};
+const THRESHOLD_KEYS = [
+  'stock_watch_ratio', 'stock_bad_ratio', 'morale_watch', 'morale_bad', 'shortage_watch_score', 'shortage_bad_score',
+  'runway_watch_ticks', 'housing_watch_ratio', 'housing_bad_ratio', 'population_decline_watch',
+  'population_decline_bad', 'conflict_watch', 'conflict_bad', 'sufficiency_watch', 'sufficiency_bad',
+  'store_watch_months', 'store_bad_months', 'hungry_watch_share', 'hungry_bad_share', 'sick_watch_share',
+  'sick_bad_share',
+];
 const MAX_ATTENTION_ITEMS = 5;
 const CRITICAL_STOCK_EFFECTS = ['food', 'water', 'beer'];
 
@@ -66,33 +50,12 @@ function prestigeRankName(name, config) {
   return translator(config)(`report.prestige.${slugKey(name)}`, null, name);
 }
 
-// Resolve report thresholds from config (display.telemetry_panel.status_thresholds) and color alerts.
-function resolveReportThresholds(config, alertConfig) {
-  const panel = config && config.display && config.display.telemetry_panel;
-  const source = panel && panel.status_thresholds && typeof panel.status_thresholds === 'object'
-    ? panel.status_thresholds
-    : {};
-  const alerts = alertConfig && typeof alertConfig === 'object' ? alertConfig : {};
-  const pick = (key, alertKey) => {
-    const own = Number(source[key]);
-    if (Number.isFinite(own)) {
-      return own;
-    }
-    const fromAlerts = Number(alerts[alertKey]);
-    return Number.isFinite(fromAlerts) ? fromAlerts : DEFAULT_THRESHOLDS[key];
-  };
-  const resolved = {
-    stock_watch_ratio: pick('stock_watch_ratio', 'stockpile_warning_ratio'),
-    stock_bad_ratio: pick('stock_bad_ratio', 'stockpile_critical_ratio'),
-    morale_watch: pick('morale_watch', 'morale_warning'),
-    morale_bad: pick('morale_bad', 'morale_critical'),
-    shortage_watch_score: pick('shortage_watch_score', 'shortage_warning_score'),
-    shortage_bad_score: pick('shortage_bad_score', 'shortage_critical_score'),
-  };
-  for (const key of Object.keys(DEFAULT_THRESHOLDS)) {
-    if (resolved[key] === undefined) {
-      resolved[key] = pick(key, null);
-    }
+// Resolve report thresholds from config (display.telemetry_panel.status_thresholds).
+function resolveReportThresholds(config) {
+  const source = config?.display?.telemetry_panel?.status_thresholds || {};
+  const resolved = {};
+  for (const key of THRESHOLD_KEYS) {
+    resolved[key] = Number(source[key]);
   }
   resolved.stock_watch_ratio = Math.max(resolved.stock_bad_ratio, resolved.stock_watch_ratio);
   resolved.morale_watch = Math.max(resolved.morale_bad, resolved.morale_watch);
@@ -291,7 +254,7 @@ function collectColonyFacts(state, config, context = {}) {
   const dwarves = Array.isArray(safeState.dwarves) ? safeState.dwarves : [];
   const jobs = Array.isArray(safeState.jobs) ? safeState.jobs : [];
   const structures = Array.isArray(safeState.structures) ? safeState.structures : [];
-  const thresholds = resolveReportThresholds(safeConfig, context.alertConfig);
+  const thresholds = resolveReportThresholds(safeConfig);
   const history = Array.isArray(context.history) ? context.history : [];
   const yearTicks = resolveYearTicks(safeConfig);
   const housingEnabled = !(safeConfig.population && safeConfig.population.housing

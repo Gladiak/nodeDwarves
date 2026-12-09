@@ -32,7 +32,7 @@ function updateWeather(state, config) {
 
   const previousType = String(state.weather.type || 'clear');
   const nextType = pickWeatherType(state, config);
-  const duration = getWeatherDuration(weatherConfig, nextType);
+  const duration = getWeatherDuration(weatherConfig);
   state.weather = {
     type: String(nextType || weatherConfig.default || 'clear'),
     ticksRemaining: duration,
@@ -168,11 +168,9 @@ function pickWeatherType(state, config) {
   return entries[entries.length - 1].type;
 }
 
-// Resolve a weather duration using the configured range for the type.
-function getWeatherDuration(weatherConfig, weatherType) {
-  const states = (weatherConfig && weatherConfig.states) || {};
-  const def = states[weatherType] || {};
-  const range = def.durationTicks !== undefined ? def.durationTicks : weatherConfig.durationTicks;
+// Resolve a weather duration from the configured range.
+function getWeatherDuration(weatherConfig) {
+  const range = weatherConfig.durationTicks;
   const min = Number(range && range.min !== undefined ? range.min : range);
   const max = Number(range && range.max !== undefined ? range.max : min);
   if (!Number.isFinite(min) || !Number.isFinite(max)) {

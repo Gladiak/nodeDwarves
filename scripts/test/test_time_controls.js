@@ -358,7 +358,7 @@ function validateWeatherClock() {
     world.display.weather_effects.style = style;
     world.display.map_animations.enabled = false;
     if (world.display.day_night) world.display.day_night.enabled = false;
-    const runtime = buildRuntime(world);
+    const runtime = buildRuntime({ width: 80, height: 24 });
     const state = createInitialState(world, runtime);
     state.weather = { ...(state.weather || {}), type: 'rain' };
     const frames = createTimeControls(world, 20);

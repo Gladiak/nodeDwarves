@@ -18,7 +18,7 @@ function clampNumber(value, min, max, fallback) {
 
 // Normalized particles of one weather type, or null when it draws nothing.
 function normalizeWeatherLook(raw) {
-  if (!raw || typeof raw !== 'object' || raw.enabled === false) return null;
+  if (!raw || typeof raw !== 'object') return null;
   const glyph = typeof raw.glyph === 'string' && raw.glyph.length > 0 ? [...raw.glyph][0] : '';
   const density = clampNumber(raw.density, 0, 0.2, 0);
   if (!glyph || density <= 0) return null;

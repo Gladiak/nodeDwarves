@@ -876,12 +876,8 @@ function getGatherTriggerRatio(config, resourceId, state = null) {
     return 1;
   }
   const specific = trigger[resourceId];
-  const fallback = trigger.default ?? trigger.all;
   if (Number.isFinite(specific)) {
     return Math.max(0, Number(specific));
-  }
-  if (Number.isFinite(fallback)) {
-    return Math.max(0, Number(fallback));
   }
   return 1;
 }

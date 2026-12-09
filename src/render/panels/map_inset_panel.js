@@ -238,7 +238,7 @@ function collectInsetFacts(state, config, themeState, options) {
     population: dwarves.length,
     ages,
     vitals: collectVitals(state, config),
-    reportThresholds: resolveReportThresholds(config, themeState && themeState.alerts),
+    reportThresholds: resolveReportThresholds(config),
     weatherToken: resolveInsetWeatherToken(weatherType),
     weatherColorKey: resolveInsetWeatherColorKey(weatherType),
     view: activeDepth > 0 ? tr('hud.inset.depth', { depth: activeDepth }) : tr('hud.inset.surface'),

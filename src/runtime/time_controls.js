@@ -290,14 +290,14 @@ function normalizeLevels(rawLevels, baseTickMs, minDelayMs) {
     if (seen.has(id)) continue;
     seen.add(id);
     const delayMultiplier = clampNumber(
-      raw.delay_multiplier ?? raw.delayMultiplier,
+      raw.delay_multiplier,
       DEFAULT_LEVELS[index] ? DEFAULT_LEVELS[index].delayMultiplier : 1,
       0.05,
       HARD_MAX_DELAY_MULTIPLIER,
     );
     const delayMs = Math.max(minDelayMs, Math.round(baseTickMs * delayMultiplier));
     const ticksPerFrame = Math.floor(clampNumber(
-      raw.ticks_per_frame ?? raw.ticksPerFrame,
+      raw.ticks_per_frame,
       DEFAULT_LEVELS[index] ? DEFAULT_LEVELS[index].ticksPerFrame : 1,
       1,
       HARD_MAX_TICKS_PER_FRAME,

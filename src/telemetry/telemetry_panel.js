@@ -11,7 +11,6 @@
 const { buildFramedBox, applyFramedPanel } = require('../render/panels/panel_frame');
 const { padRight, clamp } = require('../utils');
 const { fitLine, wrapLine } = require('../render/format');
-const { getColorConfig } = require('../render/colors');
 const { buildTelemetrySections } = require('./telemetry');
 const {
   STATUS_GOOD,
@@ -144,7 +143,6 @@ function buildTelemetryPanel(state, config, runtime) {
     page,
     history,
     scroll: telemetryState.scroll,
-    alertConfig: getColorConfig(config).alerts,
   });
   return {
     lines: buildPanelBox(content.lines, innerWidth, contentWidth),
@@ -222,7 +220,6 @@ function buildTelemetryPanelLines(state, config, width, height, context) {
   const reportPageId = page.id === 'technical' || page.drawn ? 'status' : page.id;
   const report = buildColonyReport(reportPageId, state, config, {
     history: context.history,
-    alertConfig: context.alertConfig,
     getSections,
   });
   const badge = STATUS_BADGES[report.overall] || STATUS_BADGES[STATUS_INFO];

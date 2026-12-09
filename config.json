@@ -25,6 +25,8 @@
       "gridWidth": 120,
       "gridHeight": 40,
       "holds": 7,
+      "zonation": false,
+      "sea": false,
       "scenarios": {
         "balanced": {
           "blockades": []
@@ -1442,7 +1444,13 @@
         "hungry_watch_share": 0.1,
         "hungry_bad_share": 0.25,
         "sick_watch_share": 0.1,
-        "sick_bad_share": 0.25
+        "sick_bad_share": 0.25,
+        "stock_watch_ratio": 0.5,
+        "stock_bad_ratio": 0.25,
+        "morale_watch": 0.45,
+        "morale_bad": 0.3,
+        "shortage_watch_score": 1.5,
+        "shortage_bad_score": 2.5
       }
     },
     "warrior_panel": {
@@ -7935,6 +7943,7 @@
       },
       "baseTradeAmount": 14,
       "protectedGiveResources": ["food", "water"],
+      "allowReceiveResources": [],
       "eventEveryTrades": 2
     },
     "militia": {
