@@ -88,7 +88,7 @@ function drinkTotal(state, beerWeight) {
 
 // The read-only per-game tracker: hooks for runEpisode plus the season rows it closes.
 function createTracker(config, profile, stopAtCycle) {
-  const sim = { jobs: require(path.join(ROOT, 'src', 'simulation', 'economy', 'jobs')),
+  const sim = { lifeStages: require(path.join(ROOT, 'src', 'simulation', 'people', 'life_stages')),
     castes: require(path.join(ROOT, 'src', 'simulation', 'people', 'castes')),
     tasks: require(path.join(ROOT, 'src', 'simulation', 'economy', 'v2_tasks')) };
   const { resolveYearTicks } = require(path.join(ROOT, 'src', 'telemetry', 'vitals'));
@@ -195,7 +195,7 @@ function createTracker(config, profile, stopAtCycle) {
         else if (dwarf.lifeStage === 'elder') cur.elders += 1;
         else cur.adults += 1;
         // Explorers' Guild members away count as able adults at work (EVIDENCE.md 6.1 rule).
-        const work = sim.jobs.workforceState(dwarf, cfg);
+        const work = sim.lifeStages.workforceState(dwarf, cfg);
         if (work) {
           able += 1;
           if (work === 'busy') busy += 1;

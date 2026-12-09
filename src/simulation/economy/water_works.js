@@ -9,6 +9,7 @@
 const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs, createResourceNode } = require('./resources');
+const { potentialWaterPerTick } = require('../people/demography');
 const { isBrackishCell } = require('../../state/sea');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -46,7 +47,6 @@ function updateWaterWorks(state, config, runtime) {
   const record = ensureWaterWorksState(state);
   if (record.planned && !isBuildableCell(state, runtime, record.planned.x, record.planned.y)) record.planned = null;
   if (record.planned) return;
-  const { potentialWaterPerTick } = require('../people/demography');
   const need = num(state.production && state.production.needPerTick && state.production.needPerTick.water);
   if (!(need > 0)) return;
   const wells = (state.structures || []).filter((s) => s.type === 'well').length;

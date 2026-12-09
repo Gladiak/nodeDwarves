@@ -20,8 +20,12 @@
 
 const { assignV2Tasks } = require('./v2_tasks');
 const { levyActive, taskEligibility, taskIsProviderWork } = require('../people/castes');
-const { getHousingNeed } = require('../people/population');
-const { getStockpileRatio } = require('./resources');
+const { getHousingNeed } = require('../people/housing');
+const { canWork } = require('../people/life_stages');
+const { potentialWaterPerTick } = require('../people/demography');
+const { getStockpileRatio, shouldPauseBrewing } = require('./resources');
+const { getWaterWorksSettings } = require('./water_works');
+const J = require('./jobs');
 const { addTerrainResourcesToSet } = require('../land/terrain');
 const {
   createHouseBuildJob, createHouseUpgradeJob, createSawmillBuildJob, createMineBuildJob, createBreweryBuildJob,
@@ -164,12 +168,11 @@ function stampShifts(state, settings) {
   for (const job of state.jobs) if (SHIFT_TYPES.has(job.type) && !Number.isFinite(job.shiftEnd)) job.shiftEnd = end;
 }
 
-// Plan the work of every idle dwarf for this tick (called by `assignJobs` when the work plan is on).
+// Plan the work of every idle dwarf for this tick (the tick's job assignment, called by the orchestrator).
 function planWork(state, config, runtime, action) {
-  const J = require('./jobs');
   const settings = getWorkPlanSettings(config);
   updateShifts(state, config, settings);
-  const idleOf = () => state.dwarves.filter((dwarf) => !dwarf.job && J.canWork(dwarf, config));
+  const idleOf = () => state.dwarves.filter((dwarf) => !dwarf.job && canWork(dwarf, config));
   if (idleOf().length === 0) return;
 
   const levy = levyActive(state, config);
@@ -251,10 +254,10 @@ function planWork(state, config, runtime, action) {
     const grain = num(state.agriculture && state.agriculture.grain);
     // Beer takes water: brew only while the land's water capacity is well above the colony's need (E71).
     const needWater = num(state.production && state.production.needPerTick && state.production.needPerTick.water);
-    const waterSpare = !(needWater > 0) || require('../people/demography').potentialWaterPerTick(state, config) >= needWater * settings.minWaterCapacity;
+    const waterSpare = !(needWater > 0) || potentialWaterPerTick(state, config) >= needWater * settings.minWaterCapacity;
     // Q1: no brewery or brewers while brewing is paused (low food or a full beer store): dwarf_actions drops such a
     // job the same tick, so the builder was re-hired every tick and never reached the later steps.
-    const paused = require('./resources').shouldPauseBrewing(state, config);
+    const paused = shouldPauseBrewing(state, config);
     if (grain >= settings.minGrain && waterSpare && !paused) {
       const breweries = (state.structures || []).filter((s) => s.type === 'brewery').length;
       const brewQueued = state.jobs.some((job) => job.type === 'build' && job.structureType === 'brewery');
@@ -335,7 +338,6 @@ function planWork(state, config, runtime, action) {
 // the well's cost even where the colony's stock target is lower (a small colony's wood and stone targets lie
 // below a well's cost, so the well never came). Null when off, when no well waits or when its inputs are in store.
 function plannedWellInputs(state, config) {
-  const { getWaterWorksSettings } = require('./water_works');
   const settings = getWaterWorksSettings(config);
   if (!settings.gatherCost || !state.waterWorks || !state.waterWorks.planned || state.waterWorks.paid) return null;
   const cost = settings.buildCost;

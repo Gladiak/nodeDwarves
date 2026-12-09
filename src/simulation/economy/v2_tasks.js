@@ -15,11 +15,18 @@
 // again. Providers are RNG-free unless they draw inside their own stream (random_streams).
 
 const { moveWithDetour } = require('../people/movement');
-const { getWorkEfficiency } = require('../people/demography');
+const { getWorkEfficiency } = require('../people/life_stages');
 const { taskPace, gainExperience, lineOfTask } = require('../people/castes');
 const { getTechniqueFactor, addPractice } = require('../people/knowledge');
 
 const providers = new Map();
+
+// Fixed order in which the providers offer their work each tick (their modules' load order before the import
+// cycles were broken), so the order never depends on which module happens to be required first. A provider not
+// listed comes after these, in registration order.
+const PROVIDER_ORDER = ['farm', 'canal', 'herd', 'hunt', 'fish', 'preserve', 'sanitation', 'hospital', 'outpost', 'water',
+  'sail', 'saltworks', 'coastal'];
+let orderedCache = null;
 
 // Register (or replace) a task provider.
 function registerTaskProvider(provider) {
@@ -27,6 +34,25 @@ function registerTaskProvider(provider) {
     throw new Error('task provider needs name, demand and complete');
   }
   providers.set(provider.name, provider);
+  orderedCache = null;
+}
+
+// The registered providers in PROVIDER_ORDER, then the unlisted ones in registration order (cached).
+function orderedProviders() {
+  if (orderedCache) return orderedCache;
+  const rank = (name) => {
+    const index = PROVIDER_ORDER.indexOf(name);
+    return index < 0 ? PROVIDER_ORDER.length : index;
+  };
+  orderedCache = [...providers.values()].map((provider, index) => ({ provider, index }))
+    .sort((a, b) => rank(a.provider.name) - rank(b.provider.name) || a.index - b.index)
+    .map(({ provider }) => provider);
+  return orderedCache;
+}
+
+// Names of the registered providers in the order they offer their work (read-only, for contracts).
+function taskProviderNames() {
+  return orderedProviders().map((provider) => provider.name);
 }
 
 function heldKeys(state) {
@@ -45,7 +71,7 @@ function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null, fil
   }
   const held = heldKeys(state);
   const tasks = [];
-  for (const provider of providers.values()) {
+  for (const provider of orderedProviders()) {
     for (const task of provider.demand(state, config, runtime) || []) {
       if (!task || !task.key || held.has(task.key) || !task.target) continue;
       if (filter && !filter({ ...task, provider: provider.name })) continue;
@@ -133,7 +159,7 @@ function processTaskJob(dwarf, state, config, runtime) {
 function openTaskCount(state, config, runtime) {
   const held = heldKeys(state);
   let open = 0;
-  for (const provider of providers.values()) {
+  for (const provider of orderedProviders()) {
     for (const task of provider.demand(state, config, runtime) || []) {
       if (task && task.key && task.target && !held.has(task.key)) open += 1;
     }
@@ -141,4 +167,4 @@ function openTaskCount(state, config, runtime) {
   return open;
 }
 
-module.exports = { registerTaskProvider, assignV2Tasks, processTaskJob, openTaskCount };
+module.exports = { PROVIDER_ORDER, registerTaskProvider, taskProviderNames, assignV2Tasks, processTaskJob, openTaskCount };

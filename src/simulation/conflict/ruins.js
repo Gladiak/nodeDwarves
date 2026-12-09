@@ -20,7 +20,7 @@ const { getMythMultiplier } = require('../culture/myths');
 const { getAlchemyMultiplier } = require('../economy/alchemy');
 const { getContractRuinsCombatBonus } = require('../economy/contracts');
 const { getSchismModifier } = require('../culture/schism');
-const { isAdult } = require('../people/population');
+const { isAdult } = require('../people/life_stages');
 const { clearDeadSocialLinks } = require('../culture/social_drama');
 const {
   getWarriorsConfig,

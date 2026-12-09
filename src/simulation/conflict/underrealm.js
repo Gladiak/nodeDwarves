@@ -12,7 +12,7 @@ const {
   emitDwarfChampionChanged,
   emitDeepRaidEvent,
 } = require('../narrative/combat_events');
-const { isAdult } = require('../people/population');
+const { isAdult } = require('../people/life_stages');
 const { getAlchemyMultiplier } = require('../economy/alchemy');
 const { getSchismModifier } = require('../culture/schism');
 const { clearDeadSocialLinks } = require('../culture/social_drama');

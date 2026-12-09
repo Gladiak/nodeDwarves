@@ -10,7 +10,8 @@ const { pushEvent } = require('../../src/simulation/narrative/events');
 const resources = require('../../src/simulation/economy/resources');
 const population = require('../../src/simulation/people/population');
 const structures = require('../../src/simulation/economy/structures');
-const { computeShortages, assignJobs } = require('../../src/simulation/economy/jobs');
+const { computeShortages } = require('../../src/simulation/economy/jobs');
+const { planWork: assignJobs } = require('../../src/simulation/economy/work_plan');
 const { moveWithDetour } = require('../../src/simulation/people/movement');
 const { updateRaidStart, updateRaidTick } = require('../../src/simulation/conflict/raids');
 const { buildObservation } = require('../../src/ai/observation');
@@ -1025,7 +1026,7 @@ test('production ledger balances its books (G0)', (config) => {
   assert.equal(ledger.totals.produced.food.other, undefined, 'every food inflow has a named source');
   assert(ledger.totals.used.food.eating > 0 && ledger.totals.used.water.eating > 0);
   // Children and apprentices eat a share (demography, V8).
-  const needPop = require('../../src/simulation/people/demography').getNeedPopulation(on.state, config);
+  const needPop = require('../../src/simulation/people/life_stages').getNeedPopulation(on.state, config);
   // Q1: the need pace is the window average of season x colony factors x per-need weather.
   const pace = ledger.ema.pace.food / ledger.ema.weight;
   const record = on.state.modifierLedger.needDecay.colony;
@@ -1423,7 +1424,7 @@ test('demography: stage-weighted need, slower apprentices and elders, births fro
   const local = clone(config);
   local.population.aging.adultAge = 600;
   local.population.aging.fertileStart = 1000;
-  const { getStageNeedFactor, getWorkEfficiency, getNeedPopulation, getDemographySettings } = require('../../src/simulation/people/demography');
+  const { getStageNeedFactor, getWorkEfficiency, getNeedPopulation, getDemographySettings } = require('../../src/simulation/people/life_stages');
   const d = getDemographySettings(local);
   assert.equal(getStageNeedFactor({ ageTicks: 100 }, local), d.childNeed);
   assert.equal(getStageNeedFactor({ ageTicks: 800 }, local), d.apprenticeNeed);

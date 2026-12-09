@@ -17,7 +17,7 @@
 //   food (hunger):  food in + meals in x eff(meal) / eff(food) - food converted (brewing)
 //   water (thirst): water in + beer in x eff(beer) / eff(water)
 
-const { getNeedPopulation } = require('../people/demography');
+const { getNeedPopulation } = require('../people/life_stages');
 const { getWeatherNeedMultipliers } = require('../land/weather');
 
 const DEFAULT_RESOURCES = ['food', 'water', 'beer', 'meal'];

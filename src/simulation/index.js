@@ -25,7 +25,7 @@ const {
   getWinterHousingPenalty,
   trackPopulationPeak,
 } = require('./people/population');
-const { assignJobs } = require('./economy/jobs');
+const { planWork } = require('./economy/work_plan');
 const { processDwarfAction } = require('./people/dwarf_actions');
 const { updateMerchant } = require('./economy/merchant');
 const { regenerateNodes, applyStockpileDecay } = require('./economy/resources');
@@ -59,7 +59,8 @@ const { updateHunting } = require('./land/hunting');
 const { updatePreservation } = require('./land/preservation');
 const { updateClimate, getClimateNeedFactor } = require('./land/climate');
 const { updateHealth } = require('./people/health');
-const { getStageNeedFactor, getDemographySettings, updateDemography } = require('./people/demography');
+const { updateDemography } = require('./people/demography');
+const { getStageNeedFactor, getDemographySettings } = require('./people/life_stages');
 const { updateCastes, syncCasteRoles } = require('./people/castes');
 const { updateKnowledge } = require('./people/knowledge');
 const { updateOutposts } = require('./economy/outposts');
@@ -194,7 +195,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('updateWaterWorks', () => updateWaterWorks(state, config, runtime));
   inStream('updateCastes', () => updateCastes(state, config));
   state.lastPriorities = [];
-  inStream('assignJobs', () => assignJobs(state, config, runtime, resolvedAction));
+  inStream('assignJobs', () => planWork(state, config, runtime, resolvedAction));
   state.lastDecisionTrace = buildDecisionTrace(state, config);
 
   const legacyEffects = resolveLegacyEffects(state, config);

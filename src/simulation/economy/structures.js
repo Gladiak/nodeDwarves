@@ -8,7 +8,7 @@ const { getTerrainTypeAt, isSpawnableTile } = require('../land/terrain');
 const { randomBetween } = require('../random');
 const { isTempleFootprintCell } = require('../culture/temple');
 const { getStockpileRatio, hasInputs, consumeInputs } = require('./resources');
-const { getHousingNeed } = require('../people/population');
+const { getHousingNeed } = require('../people/housing');
 const { isBrackishCell } = require('../../state/sea');
 
 // The map corner the removed landmark system kept unbuildable (E215): its repair turned every unset landmark

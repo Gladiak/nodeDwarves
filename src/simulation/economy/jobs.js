@@ -1,21 +1,14 @@
 "use strict";
 
 const { getLeverSetting } = require('../council/levers');
-const { planWork } = require('./work_plan');
 const { clamp } = require("../../utils");
 const { getClanEffects } = require("../../identity/clans");
 const { getSeasonModifier } = require("../season");
-const { isAdult } = require("../people/population");
 const { getAlchemyMultiplier } = require("./alchemy");
 const { createGatherJob, getStockpileTarget, hasInputs, consumeInputs } = require("./resources");
 const { createBreweryBuildJob } = require("./structures");
 
 const BUILD_CLASS_ORDER = ["housing", "economy", "defense", "special"];
-
-// Assign jobs to idle dwarves: the game v2 work plan (E69) decides by caste, one hunger signal and shifts.
-function assignJobs(state, config, runtime, action) {
-  planWork(state, config, runtime, action);
-}
 
 // Count active jobs per produced resource (gather, hunt and craft jobs all carry `resource`).
 function countWorkersByResource(jobs) {
@@ -59,28 +52,6 @@ function assignProportionalShortageJobs(state, shortages, orderedDwarves, create
     }
     commitJob(job, dwarf);
   }
-}
-
-// Check whether a dwarf can be assigned work.
-function canWork(dwarf, config) {
-  const underrealmDutyActive = Boolean(
-    dwarf
-    && dwarf.underrealmDuty
-    && dwarf.underrealmDuty.active !== false
-    && Number(dwarf.underrealmDuty.depth || 0) > 0,
-  );
-  // Game v2 health (V7): the sick do not work.
-  // Game v2 knowledge (V10): scholars study instead.
-  return isAdult(dwarf, config) && !dwarf.expedition && !underrealmDutyActive && !dwarf.sick && !dwarf.scholar;
-}
-
-// Workforce state of a dwarf as the measurements count it: 'busy', 'idle' or null (not able to work).
-// Explorers' Guild members away count as able adults at work even off the map (EVIDENCE.md 6.1 rule); the
-// job assignment itself still uses `canWork`, which leaves everyone away out.
-function workforceState(dwarf, config) {
-  if (dwarf && dwarf.guildPartyId && isAdult(dwarf, config)) return 'busy';
-  if (!canWork(dwarf, config)) return null;
-  return dwarf.job ? 'busy' : 'idle';
 }
 
 // Take an idle dwarf with the requested role if available.
@@ -1205,7 +1176,6 @@ function getRecipeTicks(recipe, state) {
 }
 
 module.exports = {
-  assignJobs,
   createBuildQueueState,
   reserveBuildQueue,
   applyClanBuildTicks,
@@ -1217,8 +1187,6 @@ module.exports = {
   assignToolUpgradeJob,
   assignStructureUpgradeJob,
   assignArmoryJobs,
-  canWork,
-  workforceState,
   takeIdleDwarf,
   getActionWeights,
   computeShortages,

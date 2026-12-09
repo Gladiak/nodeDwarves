@@ -1,7 +1,7 @@
 'use strict';
 
 const { clamp } = require('../../utils');
-const { isAdult } = require('../people/population');
+const { isAdult } = require('../people/life_stages');
 const { ensureDwarfWarriorState, setWarriorInjuryState } = require('./warriors');
 const { emitNemesisEvent } = require('../narrative/nemesis_events');
 const { resolveDwarfIdentity } = require('../../identity/dwarf_identity');

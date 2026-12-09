@@ -4,7 +4,7 @@
 // (work done on v2 tasks and construction) and research by scholars accumulate points towards a fixed
 // list of techniques; a technique unlocks when the points of its line reach its cost. Scholars are a
 // share of adults (lever path `knowledge.research`), chosen elders first then by id, who leave other work
-// (jobs `canWork`); their research goes to the cheapest technique still locked. Each technique is one
+// (life_stages `canWork`); their research goes to the cheapest technique still locked. Each technique is one
 // named, capped effect read by its system through `getTechniqueFactor`. RNG-free.
 
 const { getLeverSetting } = require('../council/levers');

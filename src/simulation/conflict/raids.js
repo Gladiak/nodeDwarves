@@ -15,7 +15,7 @@ const { getExternalCampModifier } = require('./external_camps');
 const { getTempleRaidDefenseBonus } = require('../culture/temple');
 const { getSchismModifier } = require('../culture/schism');
 const { shuffleInPlace } = require('../random');
-const { isAdult } = require('../people/population');
+const { isAdult } = require('../people/life_stages');
 const { guildFactor } = require('../guild/guild_effects');
 const { moveDwarf, findEdgeWalkablePosition, findAnyWalkablePosition } = require('../people/movement');
 

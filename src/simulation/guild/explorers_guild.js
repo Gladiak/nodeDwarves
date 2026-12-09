@@ -11,8 +11,7 @@
 // how many able adults stayed at home, how long the parties took to come back).
 // Off with `guild.enabled` false: nothing is created, read or drawn. Draws use the `updateGuild` stream.
 
-const { canWork } = require('../economy/jobs');
-const { isAdult } = require('../people/population');
+const { canWork, isAdult } = require('../people/life_stages');
 const { levyActive } = require('../people/castes');
 const { clearDeadSocialLinks } = require('../culture/social_drama');
 const { grantBoon } = require('./guild_effects');

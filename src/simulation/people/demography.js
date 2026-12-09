@@ -20,65 +20,11 @@
 
 const { getLeverSetting } = require('../council/levers');
 const { isBrackishCell } = require('../../state/sea');
+const { getDemographySettings, getNeedPopulation } = require('./life_stages');
+const { fishCapacityPerTick } = require('../land/fishery');
+const { cisternWaterPerTick } = require('../economy/coastal_water');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
-
-function getDemographySettings(config) {
-  const raw = (config && config.demography) || {};
-  const stages = raw.stages || {};
-  const prosperity = raw.prosperity || {};
-  return {
-    apprenticeEnd: Math.max(0, num(stages.apprenticeEnd, 1000)),
-    childNeed: Math.max(0, num(stages.childNeed, 0.4)),
-    apprenticeNeed: Math.max(0, num(stages.apprenticeNeed, 0.7)),
-    apprenticeWork: Math.max(0, num(stages.apprenticeWork, 0.5)),
-    elderWork: Math.max(0, num(stages.elderWork, 0.6)),
-    floor: Math.min(1, Math.max(0, num(prosperity.floor, 0.05))),
-    sLow: num(prosperity.sLow, 0.95),
-    sHigh: num(prosperity.sHigh, 1.25),
-    reserveWeight: Math.max(0, num(prosperity.reserveWeight, 0.5)),
-    realized: prosperity.realized === true,
-    // E71: births read a slow (`realizedTicks`) average of the real supply, and the floor fades out once the
-    // colony is over its capacity (zero at `floorFadeBelow`).
-    realizedTicks: Math.max(1, num(prosperity.realizedTicks, 1)),
-    floorFadeBelow: Math.min(1, Math.max(0, num(prosperity.floorFadeBelow, 0))),
-    freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
-    landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
-    forageCap: Math.max(0, num(prosperity.forageCap, 0.5)),
-  };
-}
-
-function ageOf(dwarf) {
-  return num(dwarf && dwarf.ageTicks);
-}
-
-function isChild(dwarf, config) {
-  const adultAge = num(config && config.population && config.population.aging && config.population.aging.adultAge, 150);
-  return ageOf(dwarf) < adultAge;
-}
-
-// Need-decay share of one dwarf by age stage.
-function getStageNeedFactor(dwarf, config, settings = getDemographySettings(config)) {
-  if (isChild(dwarf, config)) return settings.childNeed;
-  if (ageOf(dwarf) < settings.apprenticeEnd) return settings.apprenticeNeed;
-  return 1;
-}
-
-// Work pace of one dwarf by age stage (apprentices and elders slower).
-function getWorkEfficiency(dwarf, config, settings = getDemographySettings(config)) {
-  if (dwarf && dwarf.lifeStage === 'elder') return settings.elderWork;
-  if (ageOf(dwarf) < settings.apprenticeEnd) return settings.apprenticeWork;
-  return 1;
-}
-
-// Population weighted by stage need (the ledger's need base).
-function getNeedPopulation(state, config) {
-  const settings = getDemographySettings(config);
-  const dwarves = (state && state.dwarves) || [];
-  let total = 0;
-  for (const dwarf of dwarves) total += getStageNeedFactor(dwarf, config, settings);
-  return total;
-}
 
 function yearTicksOf(config) {
   const seasons = (config && config.seasons) || {};
@@ -153,7 +99,7 @@ function potentialFoodPerTick(state, config) {
     }
   }
   // Fishing (FISHING.md 5.9): each fished body at most its sustainable yield.
-  const fish = config.fishing && config.fishing.enabled === true ? require('../land/fishery').fishCapacityPerTick(state, config, yearTicks) : 0;
+  const fish = config.fishing && config.fishing.enabled === true ? fishCapacityPerTick(state, config, yearTicks) : 0;
   if (fish > 0) total += fish;
   total += freeLandPotential(state, config);
   // Foraging and trade feed the colony too, counted from the ledger up to `forageCap` of the need (with no
@@ -216,7 +162,7 @@ function potentialWaterPerTick(state, config) {
     return fractional ? delta : Math.floor(delta);
   })) / Math.max(1, num(regen.intervalTicks, 35));
   const value = tiles * yieldPerTrip / cooldown * lean + wells * perNode;
-  const cisterns = config.coastalWater && config.coastalWater.enabled === true ? require('../economy/coastal_water').cisternWaterPerTick(state, config) : 0;
+  const cisterns = config.coastalWater && config.coastalWater.enabled === true ? cisternWaterPerTick(state, config) : 0;
   const total = cisterns > 0 ? value + cisterns : value;
   state.demographyWater = { tick, key: layers.terrainKey, value: total };
   return total;
@@ -286,8 +232,4 @@ function updateDemography(state, config) {
   computeProsperity(state, config);
 }
 
-module.exports = {
-  updateDemography,
-  getDemographySettings, getStageNeedFactor, getWorkEfficiency, getNeedPopulation, computeProsperity,
-  potentialWaterPerTick,
-};
+module.exports = { updateDemography, computeProsperity, potentialWaterPerTick };

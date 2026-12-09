@@ -17,6 +17,7 @@
 const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
+const { farmSettlementCount } = require('./outposts');
 const { getFishingSettings, ensureFisheryState, ensureBooks, takeFromBody, quotaLeft, catchFactor, landFish, villageCenters,
   seasonName, weatherType, fishSupplyPerYear, haulTreasure } = require('../land/fishery');
 const { fishBodies } = require('../land/fish_stocks');
@@ -147,7 +148,7 @@ function coastalCenters(state, settings) {
 function planHamlet(state, config, runtime, settings) {
   const hamlet = settings.fishing.hamlet;
   if (state.dwarves.length < hamlet.minDwarves || coastalCenters(state, settings).length) return;
-  if (require('./outposts').farmSettlementCount(state) < 1 + hamlet.afterOutposts) return;
+  if (farmSettlementCount(state) < 1 + hamlet.afterOutposts) return;
   if (!state.outposts || typeof state.outposts !== 'object') state.outposts = { planned: null, stats: { founded: 0 } };
   if (state.outposts.planned) return;
   const { distance, width, height } = seaDistance(state.terrain.types);

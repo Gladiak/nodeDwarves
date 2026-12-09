@@ -29,7 +29,7 @@ const {
 } = require('../../src/simulation/guild/explorers_guild');
 const { updateRaidTick } = require('../../src/simulation/conflict/raids');
 const { guildFactor, floorFactor, describeBoons } = require('../../src/simulation/guild/guild_effects');
-const { workforceState } = require('../../src/simulation/economy/jobs');
+const { workforceState } = require('../../src/simulation/people/life_stages');
 const { avoidableDeathCount, AVOIDABLE_CAUSES } = require('../../src/ai/outcome_reward');
 const { buildGuildPanel, listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('../../src/render/guild/guild_panel');
 const { tracePath, awayShare } = require('../../src/render/guild/guild_route_map');
