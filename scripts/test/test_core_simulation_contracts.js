@@ -1777,7 +1777,7 @@ test('X2 D-d, D-a and D-c: no surface tile blocks walkers, rock faces are slow a
   const weightedWalk = walkRoute();
   assert(weightedWalk.arrived && weightedWalk.onRock === 0, `travel-time field goes round the rock (${JSON.stringify(weightedWalk)})`);
   // Gather targets: a river tile behind the rock is near in steps, one down the open valley is quicker on foot.
-  const { pickTerrainResourceTarget } = require('../../src/simulation/land/terrain');
+  const { pickTerrainResourceTarget } = require('../../src/simulation/land/terrain_targets');
   for (let y = 10; y <= 20; y += 1) for (let x = 8; x <= 14; x += 1) state.terrain.types[y][x] = 'scarp';
   state.terrain.types[15][16] = 'river';
   state.terrain.types[28][5] = 'river';

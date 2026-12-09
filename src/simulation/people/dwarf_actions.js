@@ -19,10 +19,10 @@ const {
   isWalkableTile,
   getTerrainTypeAt,
   isTerrainResourceTile,
-  pickTerrainResourceTarget,
   getTerrainCooldownTicks,
   applyTerrainCooldown,
 } = require('../land/terrain');
+const { pickTerrainResourceTarget } = require('../land/terrain_targets');
 const { createStructure, getHouseMaxLevel, getHouseCapacity, isBuildableCell } = require('../economy/structures');
 const {
   createResourceNode,

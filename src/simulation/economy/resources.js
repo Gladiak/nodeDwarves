@@ -13,7 +13,8 @@ const { getContractTargetBoost, getContractProductionBonus } = require('./contra
 const { getTempleOutputMultiplier } = require('../culture/temple');
 const { getSchismModifier } = require('../culture/schism');
 const { getWorldEventModifier, getWorldEventTargetBoost } = require('../conflict/world_events');
-const { getTerrainResourceRatio, pickTerrainResourceTarget } = require('../land/terrain');
+const { getTerrainResourceRatio } = require('../land/terrain');
+const { pickTerrainResourceTarget } = require('../land/terrain_targets');
 
 // Regenerate resource nodes based on config, season, and weather multipliers.
 function regenerateNodes(state, config) {
