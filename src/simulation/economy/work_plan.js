@@ -14,7 +14,6 @@
 //   upgrades. Nothing here takes wood or stone before houses and v2 construction.
 // - Shifts: mine, logging-camp and brewery work lasts `shiftTicks`, then the dwarf is free again; a shift
 //   ends at once when its inputs are gone (grain, forest).
-// - Help (W2, `helpProviders`): provider tasks the providers left open go to the spare hands of every caste.
 // - Gathering: providers food and water; builders, delvers and (in peacetime) guards wood and stone, then
 //   spare builders and guards food and water.
 // Old wells, managed structures and the stock-triggered paths are not used. RNG-free.
@@ -30,8 +29,6 @@ const {
   createManagedWatchtowerBuildJob, pickVillageCenterForStructure,
 } = require('./structures');
 const { createTempleBuildJob } = require('../culture/temple');
-
-const reserve = require('./beer_reserve');
 
 const SHIFT_TYPES = new Set(['mine', 'sawmill', 'brewery']);
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -51,12 +48,6 @@ function getWorkPlanSettings(config) {
     minWaterCapacity: Math.max(0, num(brewing.minWaterCapacity, 1.2)),
     brewerShare: Math.min(1, Math.max(0, num(brewing.builderShare, 0.2))),
     guardsGather: raw.guardsGather !== false,
-    // W2: outside the levy, spare hands of every caste take the provider tasks the providers left open.
-    helpProviders: raw.helpProviders === true,
-    parallelUpgrades: raw.parallelUpgrades === true,
-    // X3 idle study: spare builders forge the armory's gear and mine the rare minerals of the advance before they
-    // start upgrades (with parallel upgrades the later steps found no builder left).
-    advanceFirst: raw.advanceFirst === true,
     // Q2: spare builders work mines that are deep enough for rare drops while the advance still needs them.
     rareMinerals: !(raw.rareMinerals && raw.rareMinerals.enabled === false),
     upgradeOrder: String(raw.upgradeOrder || 'listed'),
@@ -161,13 +152,8 @@ function updateShifts(state, config, settings) {
     if (levy) { releaseJob(state, dwarf); continue; }
     if (!Number.isFinite(job.shiftEnd)) { job.shiftEnd = tick + settings.shiftTicks; continue; }
     let over = tick >= job.shiftEnd;
-    // A brewery shift ends when the grain is gone or water runs low in store (E71); with the beer reserve (P1c)
-    // also out of the brewing seasons, under the levy, or once the reserve and its comfort share are full.
-    if (!over && job.type === 'brewery') {
-      over = reserve.beerReserveEnabled(config)
-        ? grain <= 0 || !reserve.reserveWantsBrewing(state, config)
-        : grain <= 0 || storeMonths(state, 'water') < settings.safeMonths;
-    }
+    // A brewery shift ends when the grain is gone or water runs low in store (E71).
+    if (!over && job.type === 'brewery') over = grain <= 0 || storeMonths(state, 'water') < settings.safeMonths;
     if (!over && job.type === 'sawmill' && config.ecology && config.ecology.enabled === true) {
       ecology = ecology || require('../land/ecology');
       const camp = (state.structures || []).find((s) => s.id === job.structureId);
@@ -253,8 +239,6 @@ function planWork(state, config, runtime, action) {
     // Stations work only while the colony needs their output.
     if (builders.length && getStockpileRatio(state, config, 'wood') < settings.stationBelowRatio) J.assignSawmillJobs(state, config, builders, { enabled: false }, false);
     builders = builders.filter((dwarf) => !dwarf.job);
-    // Beer as the drink reserve (P1c): brewing is core work in the brewing seasons while the reserve is short.
-    if (builders.length && reserve.beerReserveEnabled(config)) builders = brewForReserve(state, config, runtime, settings, builders, commitBuild, queueOpen, reserved);
   }
 
   // 3. Delvers: their first mine, then mine shifts.
@@ -267,9 +251,9 @@ function planWork(state, config, runtime, action) {
     delvers = delvers.filter((dwarf) => !dwarf.job);
   }
 
-  // 4. Surplus: brewing on harvest grain (unless the beer reserve makes it core work), then comforts and upgrades.
+  // 4. Surplus: brewing on harvest grain, then comforts and upgrades.
   if (safe && builders.length) {
-    const grain = reserve.beerReserveEnabled(config) ? 0 : num(state.agriculture && state.agriculture.grain);
+    const grain = num(state.agriculture && state.agriculture.grain);
     // Beer takes water: brew only while the land's water capacity is well above the colony's need (E71).
     const needWater = num(state.production && state.production.needPerTick && state.production.needPerTick.water);
     const waterSpare = !(needWater > 0) || require('../people/demography').potentialWaterPerTick(state, config) >= needWater * settings.minWaterCapacity;
@@ -299,15 +283,6 @@ function planWork(state, config, runtime, action) {
         commitBuild(create(state, config, runtime, reserved), builders);
       }
       const noRoles = { enabled: false };
-      const advanceWork = () => {
-        if (builders.length) J.assignArmoryJobs(state, config, builders, noRoles, false);
-        builders = builders.filter((dwarf) => !dwarf.job);
-        if (builders.length && settings.rareMinerals && advanceNeedsRareMinerals(state, config)) {
-          J.assignMineJobs(state, config, builders, noRoles, false, { minLevel: rareDropMinLevel(config) });
-        }
-        builders = builders.filter((dwarf) => !dwarf.job);
-      };
-      if (settings.advanceFirst) advanceWork();
       if (builders.length) J.assignToolUpgradeJob(state, config, builders, noRoles, false);
       builders = builders.filter((dwarf) => !dwarf.job);
       // Q3 `upgradeOrder` "advance": while the ruins or artifacts are unfinished, `advanceStructures` first (one mine
@@ -316,26 +291,16 @@ function planWork(state, config, runtime, action) {
       const upgradeOptions = settings.upgradeOrder === 'advance' && advanceNeedsRareMinerals(state, config)
         ? { priority: settings.advanceStructures, climb: settings.climbStructures }
         : {};
-      // X2 (S5) `parallelUpgrades`: spare builders keep starting upgrades while materials last.
-      if (settings.parallelUpgrades) {
-        // X3 (`advanceFirst`): each further upgrade only while wood and stone stay at `materialRatio` of target, so the
-        // upgrades never take what houses, fields and wells will need.
-        const more = () => !settings.advanceFirst || materialsSpare(state, config, settings);
-        while (builders.length && more() && J.assignStructureUpgradeJob(state, config, builders, noRoles, false, { ...upgradeOptions, parallel: true })) {
-          builders = builders.filter((dwarf) => !dwarf.job);
-        }
-      } else if (builders.length) J.assignStructureUpgradeJob(state, config, builders, noRoles, false, upgradeOptions);
+      if (builders.length) J.assignStructureUpgradeJob(state, config, builders, noRoles, false, upgradeOptions);
       builders = builders.filter((dwarf) => !dwarf.job);
-      if (!settings.advanceFirst) advanceWork();
+      // The armory's gear, then the rare minerals of the advance (Q2).
+      if (builders.length) J.assignArmoryJobs(state, config, builders, noRoles, false);
+      builders = builders.filter((dwarf) => !dwarf.job);
+      if (builders.length && settings.rareMinerals && advanceNeedsRareMinerals(state, config)) {
+        J.assignMineJobs(state, config, builders, noRoles, false, { minLevel: rareDropMinLevel(config) });
+      }
+      builders = builders.filter((dwarf) => !dwarf.job);
     }
-  }
-  // W2: harvests, sowing and the other provider tasks are everyone's work once the providers are all busy (outside
-  // the levy, which already calls every caste): builders after their own work, delvers above ground, guards in
-  // peacetime, each at the helper pace (`castes.levy.efficiency`).
-  if (!levy && settings.helpProviders) {
-    const peaceful = !(state.raid && state.raid.active);
-    const helpers = idleOf().filter((dwarf) => dwarf.caste && dwarf.caste !== 'providers' && (dwarf.caste !== 'guards' || peaceful));
-    if (helpers.length) assignV2Tasks(state, config, runtime, helpers, () => true, (task) => taskIsProviderWork(task));
   }
   stampShifts(state, settings);
 
@@ -381,31 +346,6 @@ function plannedWellInputs(state, config) {
   const cost = settings.buildCost;
   const short = Object.keys(cost).some((resource) => num(state.stockpile[resource]) < num(cost[resource]));
   return short ? cost : null;
-}
-
-// Beer reserve brewing (P1c): brewers up to the builder share, and a new brewery only while the beer is below
-// half the reserve and the brewers wanted no longer fit the breweries standing (none built to stand idle); only
-// when the reserve wants brewing (season, water in store, not full), grain is in store and brewing is not paused.
-function brewForReserve(state, config, runtime, settings, builders, commitBuild, queueOpen, reserved) {
-  const J = require('./jobs');
-  const { shouldPauseBrewing } = require('./resources');
-  const grain = num(state.agriculture && state.agriculture.grain);
-  if (grain < settings.minGrain || !reserve.reserveWantsBrewing(state, config) || shouldPauseBrewing(state, config)) return builders;
-  const breweryConfig = (config.structures && config.structures.brewery) || {};
-  const workersPer = Math.max(1, num(breweryConfig.workersPerBrewery, num(breweryConfig.capacity, 1)));
-  const breweries = (state.structures || []).filter((s) => s.type === 'brewery').length;
-  const brewQueued = state.jobs.some((job) => job.type === 'build' && job.structureType === 'brewery');
-  const casteBuilders = num(state.castes && state.castes.counts && state.castes.counts.builders);
-  const wanted = Math.ceil(casteBuilders * settings.brewerShare);
-  const short = num(state.stockpile.beer) < 0.5 * reserve.beerReserveTarget(state, config);
-  if (!brewQueued && queueOpen() && (breweries === 0 || (short && wanted > breweries * workersPer))) {
-    const job = createBreweryBuildJob(state, config, runtime, reserved);
-    if (job) commitBuild(job, builders);
-  }
-  const brewing = state.jobs.filter((job) => job.type === 'brewery').length;
-  const room = Math.max(0, wanted - brewing);
-  if (room > 0 && breweries > 0) J.assignBreweryJobs(state, config, runtime, builders.slice(0, room), null);
-  return builders.filter((dwarf) => !dwarf.job);
 }
 
 module.exports = { getWorkPlanSettings, workPlanEnabled, planWork, colonySafe, updateShifts, rareDropMinLevel, advanceNeedsRareMinerals,

@@ -16,8 +16,7 @@
 //   cost stay. The family-policy lever moves the ramp (`demography.prosperity.shift`,
 //   negative = bolder). With `prosperity.realized` (E70) the capacity is also capped by what the colony really
 //   produces (ledger sufficiency plus the same store term), so births follow harvests, not land that could be farmed.
-//   Foraging and trade enter the potential only up to `forageCap` x the need (E69). With `prosperity.labor` (W2) births
-//   also slow once fetching food and water takes most of the able hands. RNG-free.
+//   Foraging and trade enter the potential only up to `forageCap` x the need (E69). RNG-free.
 
 const { getLeverSetting } = require('../council/levers');
 const { isBrackishCell } = require('../../state/sea');
@@ -49,49 +48,7 @@ function getDemographySettings(config) {
     freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
     landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
     forageCap: Math.max(0, num(prosperity.forageCap, 0.5)),
-    // W2: births also follow the hands. Once fetching food and water takes more than `fullBelow` of the able adults
-    // (a `smoothTicks` average) prosperity shrinks, and it reaches the floor at `zeroAbove`.
-    labor: {
-      enabled: Boolean(prosperity.labor && prosperity.labor.enabled === true),
-      smoothTicks: Math.max(1, num(prosperity.labor && prosperity.labor.smoothTicks, 400)),
-      fullBelow: Math.min(1, Math.max(0, num(prosperity.labor && prosperity.labor.fullBelow, 0.65))),
-      zeroAbove: Math.min(1, Math.max(0, num(prosperity.labor && prosperity.labor.zeroAbove, 0.85))),
-    },
   };
-}
-
-const SUBSISTENCE_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve', 'fish', 'sail']);
-
-// Share of the able adults fetching food and water this tick (gathering both, field, herd, hunt and preserving tasks).
-function subsistenceShare(state, config) {
-  const { canWork } = require('../economy/jobs');
-  let able = 0;
-  let subsistence = 0;
-  for (const dwarf of state.dwarves || []) {
-    if (!canWork(dwarf, config)) continue;
-    able += 1;
-    const job = dwarf.job;
-    if (!job) continue;
-    if ((job.type === 'gather' && (job.resource === 'food' || job.resource === 'water'))
-      || (job.type === 'task' && SUBSISTENCE_TASKS.has(job.task) && !(job.data && job.data.action === 'build'))) subsistence += 1;
-  }
-  return able > 0 ? subsistence / able : 0;
-}
-
-// Labor factor of prosperity in [0, 1] from the slow subsistence share (W2), with that share; factor 1 while off.
-function laborFactor(state, config, settings) {
-  const labor = settings.labor;
-  if (!labor.enabled) return { factor: 1, share: null, tick: null };
-  const tick = Number(state.tick || 0);
-  const now = subsistenceShare(state, config);
-  const prev = state.demography && Number.isFinite(state.demography.laborShare) ? state.demography : null;
-  let share = now;
-  if (prev) {
-    const keep = Math.pow(1 - 1 / labor.smoothTicks, Math.max(0, tick - num(prev.laborTick)));
-    share = prev.laborShare * keep + now * (1 - keep);
-  }
-  const span = Math.max(1e-6, labor.zeroAbove - labor.fullBelow);
-  return { factor: Math.min(1, Math.max(0, (labor.zeroAbove - share) / span)), share, tick };
 }
 
 function demographyEnabled(config) {
@@ -270,68 +227,10 @@ function potentialWaterPerTick(state, config) {
     const delta = amount * num(m.nodeRegen, 1);
     return fractional ? delta : Math.floor(delta);
   })) / Math.max(1, num(regen.intervalTicks, 35));
-  const honest = getHonestWaterSettings(config);
-  const value = honest.enabled
-    ? honestWaterPerTick(state, config, honest, { centers, sources, cooldown, yieldPerTrip, perNode, lean })
-    : tiles * yieldPerTrip / cooldown * lean + wells * perNode;
+  const value = tiles * yieldPerTrip / cooldown * lean + wells * perNode;
   const cisterns = config.coastalWater && config.coastalWater.enabled === true ? require('../economy/coastal_water').cisternWaterPerTick(state, config) : 0;
   const total = cisterns > 0 ? value + cisterns : value;
   state.demographyWater = { tick, key: layers.terrainKey, value: total };
-  return total;
-}
-
-// Honest water capacity settings (STRATEGY.md P1b, `waterWorks.honestCapacity`).
-function getHonestWaterSettings(config) {
-  const raw = (config && config.waterWorks && config.waterWorks.honestCapacity) || {};
-  return {
-    enabled: raw.enabled === true,
-    laborShare: Math.min(1, Math.max(0, num(raw.laborShare, 0.25))),
-    maxRadius: Math.max(1, Math.floor(num(raw.maxRadius, 40))),
-    ticksPerStep: Math.max(0, num(raw.ticksPerStep, 1.3)),
-  };
-}
-
-// Honest water capacity (P1b): the water `laborShare` of the adults able to work can bring in a lean season.
-// Sources (well nodes, river and lake tiles within `maxRadius` steps of a village centre) are taken cheapest
-// first; each gives at most its recharge (a well's node regen, a tile one trip per cooldown) and costs
-// (2 x distance x ticksPerStep + gatherTicks) / yield gatherer-ticks per unit, until the labor budget is spent.
-function honestWaterPerTick(state, config, honest, base) {
-  const { canWork } = require('../economy/jobs');
-  const able = (state.dwarves || []).filter((dwarf) => canWork(dwarf, config)).length;
-  let labor = honest.laborShare * able;
-  if (!(labor > 0) || !base.centers.length) return 0;
-  const gatherTicks = Math.max(1, num(config.jobs && config.jobs.gatherTicks && config.jobs.gatherTicks.water, 2));
-  const perTrip = Math.max(1e-6, base.yieldPerTrip * base.lean);
-  const distanceTo = (x, y) => Math.min(...base.centers.map((c) => Math.abs(x - c.x) + Math.abs(y - c.y)));
-  const cost = (distance) => (2 * distance * honest.ticksPerStep + gatherTicks) / perTrip;
-  const list = [];
-  for (const node of state.nodes || []) {
-    if (node.id === 'water' && !node.brackish && node.source !== 'cistern') list.push({ rate: base.perNode, cost: cost(distanceTo(node.x, node.y)) });
-  }
-  const layers = state.mapLayers;
-  const seen = new Set();
-  for (const c of base.centers) {
-    for (let y = Math.max(0, c.y - honest.maxRadius); y <= Math.min(layers.height - 1, c.y + honest.maxRadius); y += 1) {
-      for (let x = Math.max(0, c.x - honest.maxRadius); x <= Math.min(layers.width - 1, c.x + honest.maxRadius); x += 1) {
-        const index = y * layers.width + x;
-        if (seen.has(index) || Math.abs(x - c.x) + Math.abs(y - c.y) > honest.maxRadius) continue;
-        seen.add(index);
-        if (base.sources.has(state.terrain.types[y][x]) && !isBrackishCell(state.terrain, x, y)) list.push({ rate: perTrip / base.cooldown, cost: cost(distanceTo(x, y)) });
-      }
-    }
-  }
-  list.sort((a, b) => a.cost - b.cost);
-  let total = 0;
-  for (const source of list) {
-    const need = source.rate * source.cost;
-    if (need <= labor) {
-      total += source.rate;
-      labor -= need;
-    } else {
-      total += labor / source.cost;
-      break;
-    }
-  }
   return total;
 }
 
@@ -386,12 +285,10 @@ function computeProsperity(state, config) {
   const ramp = Math.min(1, Math.max(0, (capacity - low) / (high - low)));
   const floorShare = settings.floorFadeBelow > 0 && capacity < settings.sLow
     ? Math.min(1, Math.max(0, (capacity - settings.floorFadeBelow) / Math.max(1e-6, settings.sLow - settings.floorFadeBelow))) : 1;
-  const labor = laborFactor(state, config, settings);
-  const prosperity = settings.floor * floorShare + (1 - settings.floor) * ramp * labor.factor;
+  const prosperity = settings.floor * floorShare + (1 - settings.floor) * ramp;
   state.demography = { capacity, potential, need, storeYears, prosperity, foodCapacity, waterCapacity,
     slowSupply: Number.isFinite(slowSupply) ? slowSupply : null, slowTick: Number(state.tick || 0), future,
     realizedFood: Number.isFinite(realizedFood) ? realizedFood : null };
-  if (settings.labor.enabled) Object.assign(state.demography, { laborShare: labor.share, laborTick: labor.tick, labor: labor.factor });
   return prosperity;
 }
 
@@ -405,5 +302,5 @@ function updateDemography(state, config) {
 module.exports = {
   updateDemography,
   getDemographySettings, demographyEnabled, getStageNeedFactor, getWorkEfficiency, getNeedPopulation, computeProsperity,
-  potentialWaterPerTick, subsistenceShare,
+  potentialWaterPerTick,
 };

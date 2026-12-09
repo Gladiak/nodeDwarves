@@ -3,7 +3,7 @@
 // `path=value` entries (JSON values) like challenge_probe `--set`.
 const V2_SETS = [
   'simulation.randomStreams.enabled=true', 'simulation.mapLayers.enabled=true', 'consumption.fractionalPortions=true',
-  'structures.house.storage.prestoreBelowTarget=false', 'agriculture.enabled=true', 'canals.enabled=true', 'herding.enabled=true',
+  'agriculture.enabled=true', 'canals.enabled=true', 'herding.enabled=true',
   'hunting.enabled=true', 'preservation.enabled=true', 'climate.enabled=true', 'health.enabled=true', 'trade.rareFood.enabled=true',
   'resources.terrainAllowed.food=["food"]', 'demography.enabled=true', 'castes.enabled=true', 'workPlan.enabled=true', 'knowledge.enabled=true', 'outposts.enabled=true', 'ecology.enabled=true', 'structures.brewery.waterCostPerTick=0.3', 'structures.brewery.grainOnly=true',
   'structures.temple_of_ancestors.stages.2.radius=1',
@@ -25,9 +25,10 @@ const V2_SETS = [
   'jobs.gatherYield.food=0.8', 'demography.prosperity.floor=0.12', 'demography.prosperity.forageCap=0.3', 'agriculture.plan.coverage=1.5', 'herding.plan.share=0.4', 'agriculture.farmRadius=11',
   'herding.plan.farmRadius=13', 'health.outbreak.baseChance=0.06', 'health.outbreak.colonySpread=0.02',
   'outposts.maxOutposts=2', 'outposts.minPopulationPer=120',
-  // Calibration 2 part 2 (E70): one store signal. No hidden house stores (granaries hold the reserve), no gathering
-  // past the land's regrowth, one food spoilage model (preservation), outside food is not the colony's own supply.
-  'structures.house.storage.enabled=false', 'resources.terrainCooldownCriticalRatio=null', 'resources.decayPerTick.food=0',
+  // Calibration 2 part 2 (E70): one store signal. No hidden house stores (granaries hold the reserve; the house stores
+  // were later removed from the code), no gathering past the land's regrowth, one food spoilage model (preservation),
+  // outside food is not the colony's own supply.
+  'resources.terrainCooldownCriticalRatio=null', 'resources.decayPerTick.food=0',
   'resources.productionLedger.externalKinds=["merchant","camps","events","contracts"]',
   // Council restraint keeps signed biases at their default instead of their low end (E70).
   'ai.steward.neutralBiases=true',

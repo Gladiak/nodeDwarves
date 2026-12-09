@@ -356,70 +356,6 @@ test('consumption bounds, preference, fractional reserves and empty stocks', (co
     - 0.8 * config.consumption.rawFoodRelief)) < 1e-12);
 });
 
-test('honest water capacity: labor-bounded, off keeps the old formula (P1b)', () => {
-  const { potentialWaterPerTick } = require('../../src/simulation/people/demography');
-  const released = require('../../src/config').loadConfig();
-  released.display.terrain.seed = 101;
-  const state = seeded(707, () => {
-    const fresh = createInitialState(released, runtime);
-    for (let tick = 0; tick < 200; tick += 1) stepState(fresh, released, runtime, null, { suppressEndgameReset: true });
-    return fresh;
-  });
-  const read = (patch) => {
-    const local = clone(released);
-    local.waterWorks.honestCapacity = { ...local.waterWorks.honestCapacity, ...patch };
-    state.demographyWater = null;
-    return potentialWaterPerTick(state, local);
-  };
-  const old = read({ enabled: false });
-  assert(Number.isFinite(old) && old > 0, 'old formula');
-  const quarter = read({ enabled: true, laborShare: 0.25 });
-  const half = read({ enabled: true, laborShare: 0.5 });
-  assert(quarter > 0 && half >= quarter, 'more labor never brings less water');
-  assert.equal(read({ enabled: true, laborShare: 0 }), 0, 'no labor, no water');
-  assert(read({ enabled: true, ticksPerStep: 3 }) <= quarter, 'longer trips never bring more water');
-  assert.equal(read({ enabled: false }), old, 'off: the old formula');
-});
-
-test('beer reserve: reserve beer only without water, comfort beer first, no brewing in winter (P1c)', (config, state) => {
-  const reserve = require('../../src/simulation/economy/beer_reserve');
-  config.workPlan = { ...(config.workPlan || {}), brewing: { reserve: { enabled: true, months: 2, comfortShare: 0.25, minWaterStoreRatio: 0.5, leanSeasons: ['winter'] } } };
-  config.consumption.fractionalPortions = true;
-  state.production = { ...(state.production || {}), needPerTick: { food: 1, water: 1 } };
-  const target = reserve.beerReserveTarget(state, config);
-  assert(Math.abs(target - 2 * (config.seasons.durationTicks * config.seasons.order.length / 12)
-    * config.consumption.waterRelief / config.consumption.beerRelief) < 1e-9, 'reserve in beer units');
-  const dwarf = state.dwarves[0];
-  const drink = (water, beer) => {
-    state.stockpile = { ...state.stockpile, water, beer };
-    dwarf.needs.thirst = 0.9;
-    population.consumeResources(dwarf, state, config);
-    return { water: state.stockpile.water, beer: state.stockpile.beer };
-  };
-  let after = drink(5, target * 0.5);
-  assert(after.water < 5 && after.beer === target * 0.5, 'within the reserve: water first');
-  after = drink(0, target * 0.5);
-  assert(after.beer < target * 0.5, 'no water: the reserve is drunk');
-  after = drink(5, target * 1.2);
-  assert(after.beer < target * 1.2 && after.water === 5, 'comfort beer first');
-  state.season = { ...(state.season || {}), name: 'winter' };
-  assert.equal(reserve.reserveWantsBrewing(state, config), false, 'no brewing in winter');
-  state.season = { ...state.season, name: 'summer' };
-  state.stockpile.beer = 0;
-  state.stockpile.water = 1e6;
-  assert.equal(reserve.reserveWantsBrewing(state, config), true, 'brewing in summer while the reserve is short');
-  state.stockpile.beer = target * 1.3;
-  assert.equal(reserve.reserveWantsBrewing(state, config), false, 'no brewing past the comfort share');
-  const res = require('../../src/simulation/economy/resources');
-  state.stockpile.food = 1e6;
-  state.stockpile.beer = target * 1.2;
-  assert.equal(res.shouldPauseBrewing(state, config), false, 'breweries run below the reserve plus comfort');
-  state.stockpile.beer = target * 1.25;
-  assert.equal(res.shouldPauseBrewing(state, config), true, 'breweries stop at the reserve plus comfort');
-  config.workPlan.brewing.reserve.enabled = false;
-  assert.equal(reserve.beerReserveEnabled(config), false, 'off: the old brewing rules');
-});
-
 test('well regen: the whole-unit floor, fractions kept for listed resources, per-resource scale (P1e)', (config, state) => {
   const res = require('../../src/simulation/economy/resources');
   const regen = (season, weather) => {
@@ -440,7 +376,7 @@ test('well regen: the whole-unit floor, fractions kept for listed resources, per
   assert.equal(regen('summer', 'clear')[1], 5, 'other resources unscaled');
 });
 
-test('triage: among dwarves at the capped need, the one closest to death drinks first (P1a)', (config, state) => {
+test('fair order: ties at the capped need keep the line order, the neediest drinks first (P0)', (config, state) => {
   const [first, second] = state.dwarves;
   const setup = () => {
     state.stockpile = { meal: 0, food: 0, provisions: 0, beer: 0, water: 0.2 };
@@ -451,15 +387,11 @@ test('triage: among dwarves at the capped need, the one closest to death drinks 
   config.consumption.fractionalPortions = true;
   setup();
   population.consumeByNeed(state, config);
-  assert(first.needs.thirst < 1 && second.needs.thirst === 1, 'triage off: ties at the cap keep the line order');
-  config.consumption.triage = true;
-  setup();
-  population.consumeByNeed(state, config);
-  assert(second.needs.thirst < 1 && first.needs.thirst === 1, 'triage: the dwarf longest in danger drinks first');
+  assert(first.needs.thirst < 1 && second.needs.thirst === 1, 'ties at the cap keep the line order');
   setup();
   first.needs.thirst = 0.95; first.starvationTicks = 0; second.needs.thirst = 0.5; second.starvationTicks = 0;
   population.consumeByNeed(state, config);
-  assert(first.needs.thirst < 0.95, 'triage: a dwarf just in danger still comes before a merely thirsty one');
+  assert(first.needs.thirst < 0.95, 'a dwarf in danger comes before a merely thirsty one');
 });
 
 test('solid base: homes stay put, couples share a house, dead partners let go, food in store counts provisions (Q1)', (config, state) => {
@@ -1856,7 +1788,7 @@ test('work plan: under the levy builders still dig a planned well and raise a pl
   });
 });
 
-test('W2: spare hands help providers, summer tending, births follow the hands, guards drafted from ordinary work', (config) => {
+test('W2: summer tending, provider tasks for providers only, guards drafted from ordinary work', (config) => {
   const { V2_SETS, applySets } = require('../profiles/v2_profile');
   const base = applySets(clone(config), V2_SETS);
   const { planWork } = require('../../src/simulation/economy/work_plan');
@@ -1879,10 +1811,9 @@ test('W2: spare hands help providers, summer tending, births follow the hands, g
   const off = play(base);
   assert.equal(off.seasons.size, 0, 'tending off: no tend tasks');
   assert.equal(off.s.agriculture.stats.tended, undefined, 'tending off: no tended count');
-  // Help: with every provider sick, a summer field left untended goes to a builder only with `helpProviders`.
-  const helpCase = (help) => {
+  // With every provider sick, a summer field left untended goes to no other caste outside the levy.
+  const helpCase = () => {
     const cfg = clone(tendConfig);
-    cfg.workPlan.helpProviders = help;
     const s = structuredClone(on.s);
     s.stockpile.food = 1e5; s.stockpile.water = 1e5; s.stockpile.provisions = 0;
     s.season = { ...s.season, name: 'summer' };
@@ -1893,20 +1824,7 @@ test('W2: spare hands help providers, summer tending, births follow the hands, g
     planWork(s, cfg, runtime, null);
     return s.dwarves.filter((d) => d.caste !== 'providers' && d.job && d.job.type === 'task' && d.job.task === 'farm').length;
   };
-  assert(helpCase(true) > 0, 'helpProviders: spare hands tend the fields');
-  assert.equal(helpCase(false), 0, 'without helpProviders only providers take provider tasks');
-  // Labor: a colony whose every able hand fetches food or water has the floor prosperity, never more than without it.
-  const { computeProsperity, subsistenceShare } = require('../../src/simulation/people/demography');
-  const J = require('../../src/simulation/economy/jobs');
-  const laborConfig = clone(base);
-  laborConfig.demography.prosperity.labor = { enabled: true, smoothTicks: 400, fullBelow: 0.65, zeroAbove: 0.85 };
-  const busy = structuredClone(on.s);
-  for (const d of busy.dwarves) d.job = J.canWork(d, base) ? { type: 'gather', resource: 'water' } : null;
-  assert.equal(subsistenceShare(busy, base), 1, 'every able hand fetching water: share 1');
-  const plain = computeProsperity(structuredClone(busy), base);
-  busy.demography = { ...(busy.demography || {}), laborShare: 1, laborTick: busy.tick };
-  const limited = computeProsperity(busy, laborConfig);
-  assert(limited <= plain + 1e-12 && busy.demography.labor === 0, `labor share 1: factor 0 (${limited} vs ${plain})`);
+  assert.equal(helpCase(), 0, 'outside the levy only providers take provider tasks');
   // Draft: a gatherer may join an expedition with `draftWorkers`, a builder at a site never.
   const ruins = require('../../src/simulation/conflict/ruins');
   const partyConfig = clone(base);
@@ -1988,7 +1906,7 @@ test('X2 D-d, D-a and D-c: no surface tile blocks walkers, rock faces are slow a
   const { getWaterWorksSettings } = require('../../src/simulation/economy/water_works');
   assert.equal(getWaterWorksSettings({ waterWorks: { maxWells: null } }).maxWells, Infinity, 'null: no well cap');
   assert.equal(getWaterWorksSettings({ waterWorks: { maxWells: 40 } }).maxWells, 40, 'a number caps the wells');
-  // S5: null outpost and build-queue caps are no caps; parallel upgrades start one per structure while materials last.
+  // S5: null outpost and build-queue caps are no caps; one structure upgrade in the colony at a time.
   const { getOutpostSettings } = require('../../src/simulation/economy/outposts');
   assert.equal(getOutpostSettings({ outposts: { maxOutposts: null } }).maxOutposts, Infinity, 'null: no outpost cap');
   const J = require('../../src/simulation/economy/jobs');
@@ -2002,12 +1920,7 @@ test('X2 D-d, D-a and D-c: no surface tile blocks walkers, rock faces are slow a
   const crew = workers();
   J.assignStructureUpgradeJob(one, upgradeCfg, crew, { enabled: false }, false, {});
   J.assignStructureUpgradeJob(one, upgradeCfg, crew, { enabled: false }, false, {});
-  assert.equal(one.jobs.length, 1, 'without parallel: one upgrade in the colony');
-  const many = structuredClone(upgradeState);
-  const crew2 = workers();
-  while (J.assignStructureUpgradeJob(many, upgradeCfg, crew2, { enabled: false }, false, { parallel: true }));
-  assert.equal(many.jobs.length, 3, 'parallel: one upgrade per structure');
-  assert.equal(new Set(many.jobs.map((job) => job.structureId)).size, 3, 'parallel: never two upgrades of one structure');
+  assert.equal(one.jobs.length, 1, 'one upgrade in the colony');
   // D-a: with castes on and no guard free, an expedition spends neither its room cost nor its kit.
   const ruins = require('../../src/simulation/conflict/ruins');
   const cfg = clone(config);
@@ -2063,50 +1976,6 @@ test('X3 readiness cap: no expedition threshold asks for more than the gear the 
   assert(shut.warningDeepGuardThreshold > shut.score, 'the old threshold is above the reachable score');
   assert.equal(open.status, 'ready', 'with the cap a fully equipped colony may go');
   assert(Math.abs(open.recommendedScore - open.score) < 1e-9, 'the threshold is the reachable score');
-});
-
-test('I1 escorts: guard-caste guards join the frontier crew on top of the delvers, never below the surface reserve', () => {
-  const { updateCrewAssignments } = require('../../src/simulation/conflict/underrealm');
-  const build = (enabled, setup = () => {}) => {
-    const cfg = require('../../src/config').loadConfig();
-    cfg.underrealm.crew.escort = { ...cfg.underrealm.crew.escort, enabled };
-    const state = seeded(101, () => createInitialState(cfg, runtime));
-    const template = state.dwarves[0];
-    state.dwarves = [];
-    for (let index = 0; index < 64; index += 1) {
-      const caste = index < 24 ? 'delvers' : index < 54 ? 'guards' : 'providers';
-      state.dwarves.push({ ...clone(template), id: `d${index}`, caste, job: null, sick: false, expedition: null,
-        ageTicks: Number(cfg.population.aging.adultAge || 0) + 100, lifeStage: 'adult' });
-    }
-    state.underrealm.discovery = { ...(state.underrealm.discovery || {}), found: true };
-    state.underrealm.maxUnlockedDepth = 9;
-    state.production = { sufficiency: { food: 2 }, needPerTick: { food: 0, water: 0 } };
-    setup(state, cfg);
-    updateCrewAssignments(state, cfg, null);
-    const crew = state.underrealm.crew;
-    const escorts = state.dwarves.filter((d) => d.caste === 'guards' && d.underrealmDuty && d.underrealmDuty.active);
-    return { cfg, crew, escorts, state };
-  };
-  const off = build(false);
-  const on = build(true);
-  const depth = String(on.state.underrealm.maxUnlockedDepth);
-  assert.equal(off.escorts.length, 0, 'no guard-caste dwarf goes down without escorts');
-  assert(on.escorts.length > 0, 'escorts go down with the crew');
-  assert.equal(on.crew.rolesByDepth[depth].miner, off.crew.rolesByDepth[depth].miner, 'no miner is replaced');
-  assert.equal(on.crew.rolesByDepth[depth].guard, off.crew.rolesByDepth[depth].guard + on.escorts.length, 'escorts count as guards');
-  const hostiles = on.cfg.underrealm.hostiles;
-  const layer = (on.state.underrealm.layers || []).find((entry) => Number(entry.depth) === Number(depth));
-  const strength = (hostiles.strength_base + hostiles.strength_per_depth * (Number(depth) - 1)) * Math.max(1, Number(layer && layer.difficultyMultiplier || 1));
-  const wanted = Math.ceil((1 - on.cfg.underrealm.crew.escort.residual_strength / strength) / hostiles.guard_mitigation_per_guard - 1e-9);
-  assert.equal(on.crew.rolesByDepth[depth].guard, Math.max(Math.min(wanted, Math.ceil(0.9 / hostiles.guard_mitigation_per_guard - 1e-9)), off.crew.rolesByDepth[depth].guard), 'mitigation brought to the level the floor asks for');
-  const surface = 30 - on.escorts.length;
-  assert(surface >= on.cfg.raids.castes.defenseAdults + on.cfg.ruins.expedition.partySizeMax, 'surface defense and one ruins party stay up');
-  // Few guards: the surface reserve wins.
-  const few = build(true, (state) => { state.dwarves.filter((d) => d.caste === 'guards').slice(12).forEach((d) => { d.caste = 'providers'; }); });
-  assert.equal(few.escorts.length, 0, 'with 12 guards none leaves the surface reserve');
-  // A surface raid or the food levy keeps every guard up.
-  assert.equal(build(true, (state) => { state.raid = { active: true }; }).escorts.length, 0, 'no escort during a surface raid');
-  assert.equal(build(true, (state) => { state.production = { sufficiency: { food: 0.1 }, needPerTick: { food: 1, water: 1 } }; }).escorts.length, 0, 'no escort under the food levy');
 });
 
 test('v2 alignment: real rivers, provisions in store, births capped by real supply, finite deep veins (G1 E70)', (config) => {

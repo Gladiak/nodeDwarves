@@ -382,7 +382,7 @@ wrong and how the design answers.
 | Area | What changes | Risk | Answer |
 |---|---|---|---|
 | Food | imports in shortage; cured food sold above the reserve | selling food lowers the winter reserve; buying food lets the fields shrink | food never sold below the reserve floors (as the camps' 0.78 today); the fields' plan ignores imports; food sufficiency measured (section 11) |
-| Water and beer | none sold; beer exported only above the drink reserve | thirst on coasts and in droughts | water never traded (a tonne a unit), beer only above `workPlan.brewing.reserve` |
+| Water and beer | none sold; beer exported only above the drink reserve | thirst on coasts and in droughts | water never traded (a tonne a unit), beer only above the drink reserve (`consumption.beerReserveBase`, `beerReservePerCapita`) |
 | Materials (wood, stone, iron) | the surplus sold; shortages bought | the camps' churn and the merchant's 1:1 rate change today's early game | stage 1 measured on its own; early-game trades kept at least as useful as today (a price, not a swap) |
 | Rare minerals and the Age | could be sold (thin market) or bought | buying them would shorten the Age and skip the Underrealm and ruins play; selling thousands would make the colony absurdly rich | thin markets; buying off by default (decision 2); the Age end reported with its cause |
 | Work and idle | export work, carriers, traders | builders, providers or guards taken from vital work | export work last in the work plan, carriers only from idle able adults, recalled by the levy; idle reported (it should fall) |

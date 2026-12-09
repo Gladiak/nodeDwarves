@@ -7,7 +7,6 @@ const { clamp } = require('../../utils');
 const { getSeasonModifier } = require('../season');
 const { hasInputs, consumeInputs, getStockpileRatio } = require('../economy/resources');
 const { getMythMultiplier } = require('../culture/myths');
-const beerReserve = require('../economy/beer_reserve');
 const { getClanConfig, pickClanId } = require('../../identity/clans');
 const { createDwarfWarriorState } = require('../conflict/warriors');
 const { createDwarfSocialState } = require('../culture/social_drama');
@@ -1126,9 +1125,7 @@ function consumeResources(dwarf, state, config, parts = BOTH_PARTS) {
   const fractional = consumption.fractionalPortions === true;
   const want = (need, target, relief) => (fractional ? Math.max(0, (need - target) / Math.max(1e-6, relief)) : 1);
   const population = Array.isArray(state && state.dwarves) ? state.dwarves.length : 0;
-  // Beer as the drink reserve (P1c): only the comfort beer above the reserve is drunk before water.
-  const reserveOn = beerReserve.beerReserveEnabled(config);
-  const beerReserveTarget = reserveOn ? beerReserve.beerReserveTarget(state, config) : beerReserveBase + beerReservePerCapita * population;
+  const beerReserveTarget = beerReserveBase + beerReservePerCapita * population;
   let moraleBoost = Number(dwarf.state.moraleBoostBeer);
   if (!Number.isFinite(moraleBoost)) {
     moraleBoost = 0;
@@ -1170,9 +1167,7 @@ function consumeResources(dwarf, state, config, parts = BOTH_PARTS) {
       const beerRatio = beerReserveTarget > 0
         ? Number(stockpile.beer || 0) / beerReserveTarget
         : 1;
-      const preferBeer = reserveOn
-        ? Number(stockpile.beer || 0) > beerReserveTarget
-        : beerMinReserveRatio <= 0 || beerRatio >= beerMinReserveRatio;
+      const preferBeer = beerMinReserveRatio <= 0 || beerRatio >= beerMinReserveRatio;
       if (preferBeer && Number(stockpile.beer || 0) > 0) {
         portion = consumePortion(stockpile, 'beer', maxUnitsPerTick - units, want(thirst, thirstTarget, beerRelief));
         thirst = clamp(thirst - beerRelief * portion, 0, 1);
@@ -1206,18 +1201,9 @@ function consumeResources(dwarf, state, config, parts = BOTH_PARTS) {
 // thirstiest drink first, so a short store is shared instead of always failing the end of the line. Ties keep
 // the dwarves' order; no RNG.
 function consumeByNeed(state, config) {
-  // Triage (`consumption.triage`, P1a): needs are capped at 1, so the dwarves longest in danger all tie at the
-  // cap; among dwarves at or above the death threshold, the one closest to death (most ticks in danger) goes first.
-  const triage = config.consumption && config.consumption.triage === true;
-  const death = (config.population && config.population.death) || {};
-  const threshold = Number(death.starvationThreshold ?? 0.9);
-  const danger = (value, dwarf) => (triage && value >= threshold ? Number(dwarf.starvationTicks || 0) + 1 : 0);
   const byNeed = (need) => state.dwarves
-    .map((dwarf, index) => {
-      const value = Number(dwarf.needs[need] || 0);
-      return { dwarf, index, value, danger: danger(value, dwarf) };
-    })
-    .sort((a, b) => b.danger - a.danger || b.value - a.value || a.index - b.index)
+    .map((dwarf, index) => ({ dwarf, index, value: Number(dwarf.needs[need] || 0) }))
+    .sort((a, b) => b.value - a.value || a.index - b.index)
     .map((entry) => entry.dwarf);
   for (const dwarf of byNeed('hunger')) consumeResources(dwarf, state, config, FOOD_ONLY);
   for (const dwarf of byNeed('thirst')) consumeResources(dwarf, state, config, DRINK_ONLY);

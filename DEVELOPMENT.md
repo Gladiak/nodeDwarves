@@ -284,9 +284,9 @@ are in the evidence rows (section 7) and the archives.
    250 roughly 400 reward, against 24 for the Age end itself, `prestige.cycleResetBonus` 120 x weight 0.2). Give
    the Age end its own credit before the wait is removed again (E160); not measured yet.
 9. Seven Kingdoms: gate metric v3 (3 months of food, 2 of water, E177) and the wells switches on the World map (E179)
-   are adopted; the learned foreign councils were removed (E180); temperaments (E178) wait for a gentler generosity
-   rule; the village layout stays off on the World map until measured there (`kingdoms_eval`, costly: prefer the
-   8,000-tick confirmation). M8 (blueprint 10): migrations, new Ages and coevolution, each its own release.
+   are adopted; the learned foreign councils were removed (E180); the hold temperaments (E178) were not adopted
+   and their code was removed; the village layout stays off on the World map until measured there (`kingdoms_eval`,
+   costly: prefer the 8,000-tick confirmation). M8 (blueprint 10): migrations, new Ages and coevolution, each its own release.
 10. Real biomes on the Classic map (E183): a temperature field beside the moisture one, vegetation from both with
     soft transitions, then a world climate per game (presets can pick one), erosion for the closed hollows, and only
     last gameplay effects through the modifier ledger; each stage judged by `experiments/map_realism_probe.js`
@@ -372,10 +372,10 @@ are in the evidence rows (section 7) and the archives.
 
 | Area | Keys | Current |
 |---|---|---|
-| Work plan | `workPlan.*` | on; `parallelUpgrades` false, `advanceFirst` false (E119), `helpProviders` false, `upgradeOrder` advance, `rareMinerals` on, `levyWorks` water, sanitation, farm, herd, hunt, preserve, canal, outpost |
+| Work plan | `workPlan.*` | on; `upgradeOrder` advance, `rareMinerals` on, `levyWorks` water, sanitation, farm, herd, hunt, preserve, canal, outpost |
 | Castes | `castes.quotas`, `castes.levy` | providers 0.45, guards 0.1, delvers 0.1 (lever paths); levy below food sufficiency 0.8 or 1 month in store, helper pace 0.5 |
 | Gather trigger | `jobs.gatherTriggerRatio` | lever `reserves`: food and water, low 1, high 2 |
-| Underrealm crews | `underrealm.crew` | roles miner 0.12, hauler 0.08, guard 0.1; `held` placement (E148, `held_residual_strength` 0.3); `escort` off (E120) |
+| Underrealm crews | `underrealm.crew` | roles miner 0.12, hauler 0.08, guard 0.1; `held` placement (E148, `held_residual_strength` 0.3) |
 | Surface raids | `raids` | `shelterBelow` true (E199: delvers on Underrealm duty neither victims nor defenders; false on the World map's holds); at least one death whenever a beast is alive at the end (E198) |
 | Deep raids | `underrealm.deepFaction` hostiles | guard mitigation 0.07 per guard, cap 0.9; spawn chance x (1 + crew / 24) x layer difficulty |
 | Wards | `underrealm.shrines.ward` | charge every 16 ticks, 1.2 per shrine + 0.3 per guard, store 8 per floor, 4 spent per raid (`consume_on_raid_start`, E199; 2 on the World map's holds), strength -0.08 and losses -0.12 per charge, 3 stone + 1 mana crystal per charge |
@@ -393,7 +393,7 @@ are in the evidence rows (section 7) and the archives.
 | Seven Kingdoms government | `kingdoms.controller`, `kingdoms.colonyOverrides` | the menu starts a new world with the Classic champion running every hold, "policy" (E178); colony overrides `waterWorks.gatherCost` and `payAtStart` on (E179) |
 | Seven Kingdoms executor | `kingdoms.executor` | `workers` (E170), `auto` threads (one per hold, cores minus one), checkpoint every 1,000 ticks, 60 s timeout, 2 recoveries |
 | Seven Kingdoms market | `kingdoms.atlas.trade` | offer rounds every 100 ticks, offers live 300; a good's desired stock is its stockpile target (`demandRatio` 1; `vitalDesiredTicks` 0, at least that many ticks of need for food and water when set: 240 measured, E175), reserve 0.65 of the target (1.05 for a vital good in winter) or 100 ticks of need, acceptance up to 1.35 of the target, 12 lots a leg, 24 lots on a route |
-| Seven Kingdoms diplomacy | `kingdoms.atlas.diplomacy`, `kingdoms.atlas.scenarios` | on (E171); trust start 5,000 of 10,000, pact from 5,500 after 2 deliveries for 2,000 ticks, aid under 150 ticks of a vital good (12 lots, 48 a window), contests 600 ticks then a 1,000-tick truce, a quarter of turned-back cargo lost; hold temperaments (generosity and sociability 0.25-1, belligerence 0-1, spans 8,000 / 3,000 / 2) off (E178) |
+| Seven Kingdoms diplomacy | `kingdoms.atlas.diplomacy`, `kingdoms.atlas.scenarios` | on (E171); trust start 5,000 of 10,000, pact from 5,500 after 2 deliveries for 2,000 ticks, aid under 150 ticks of a vital good (12 lots, 48 a window), contests 600 ticks then a 1,000-tick truce, a quarter of turned-back cargo lost |
 | Start-menu presets | `startup.scenarios`, `startup.menu.difficulty` | 24 presets by measured tier (E182, rechecked and five strengthened after the village layout in E188); recalibrate a changed preset with `experiments/preset_probe.js` (rules in the script) |
 | Village layout | `agriculture.clearing`, `agriculture.districts`, `agriculture.levels`, `villages.shape` | all on in Classic (E186), off for the World map's holds (`kingdoms.colonyOverrides`): clearing 100 ticks for 23 wood; blocks 4 x 3 (+1 column where it fits), lane 1, at least 4 from the centre, next block reserved under 4 free cells; levels +40% harvest to level 3 for 40 ticks, 6 wood and 4 stone; shapes elongation 1-1.8, lobes 2/3/5 up to 0.22, jitter 0.6 |
 | Wild herds | `hunting.ranges`, `hunting.risk.deathChance` | ranges on (E196; off on the World map's holds): resident share 0.3, growth 0.25, harsh-winter loss 0.25, quiet 5-12 steps, range radius 20, spacing 8, ambush reach 24, 2 hunters a range; death chance 0.01 a hunt (0.05 on the World map's holds and before E196) |

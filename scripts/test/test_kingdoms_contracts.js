@@ -379,9 +379,9 @@ function colonyConfigContracts(config) {
   assert.equal(plain.waterWorks, config.waterWorks, 'no override: the sections are shared as before');
   const before = structuredClone(config);
   const local = colonyConfig({ ...config, kingdoms: { ...config.kingdoms,
-    colonyOverrides: { 'waterWorks.gatherCost': true, 'waterWorks.honestCapacity.laborShare': 0.5 } } });
+    colonyOverrides: { 'waterWorks.gatherCost': true, 'waterWorks.buildCost.wood': 20 } } });
   assert.equal(local.waterWorks.gatherCost, true);
-  assert.equal(local.waterWorks.honestCapacity.laborShare, 0.5);
+  assert.equal(local.waterWorks.buildCost.wood, 20);
   assert.equal(local.waterWorks.payAtStart, config.waterWorks.payAtStart);
   assert.deepEqual(config, before, 'the shared config is not written');
   assert.throws(() => colonyConfig({ ...config, kingdoms: { ...config.kingdoms, colonyOverrides: { 'waterWorks.nope': 1 } } }),

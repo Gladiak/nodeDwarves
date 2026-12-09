@@ -1586,8 +1586,6 @@ function updateCrewAssignments(state, config, action = null) {
       assignedIds.add(dwarf.id);
     }
   }
-  // Plan I1 (STRATEGY.md): guards of the guard caste escort the staffed floors on top of the delver crew.
-  addCrewEscorts(state, config, adults, membersByDepth, rolesByDepth, assignedByDepth, assignedIds);
   for (const dwarf of state.dwarves) {
     if (!assignedIds.has(dwarf.id)) {
       delete dwarf.underrealmDuty;
@@ -2207,68 +2205,6 @@ function splitCrewAcrossDepths(total, maxDepth, depthWeightGrowth) {
     }
   }
   return result;
-}
-
-// Plan I1 escort settings (`underrealm.crew.escort`): off unless enabled, and only with castes.
-function getCrewEscortSettings(config) {
-  const crewConfig = (config && config.underrealm && config.underrealm.crew) || {};
-  const raw = crewConfig.escort || {};
-  const castesOn = Boolean(config && config.castes && config.castes.enabled === true);
-  const raidCastes = (config && config.raids && config.raids.castes) || {};
-  const expedition = (config && config.ruins && config.ruins.expedition) || {};
-  return {
-    enabled: raw.enabled === true && castesOn,
-    // Raid strength a floor may still carry after the guards' mitigation: guards = (1 - residual / strength) / per guard.
-    residualStrength: Math.max(0, Number(raw.residual_strength ?? 0.1)),
-    maxGuardShare: clamp(Number(raw.max_guard_share ?? 0.6), 0, 1),
-    // Guards always left on the surface: full surface defense (`raids.castes.defenseAdults`) plus one full ruins party
-    // (`ruins.expedition.partySizeMax`; parties are drawn from the guards).
-    surfaceGuards: Math.max(0, Math.floor(Number(raw.surface_guards
-      ?? (Number(raidCastes.defenseAdults ?? 8) + Number(expedition.partySizeMax ?? 7))))),
-  };
-}
-
-// Plan I1: guards of the guard caste go down with the staffed floors (deepest first) as extra guards, enough to bring
-// each floor's raid mitigation to the level its raid strength asks for, within a share of the caste and never below the
-// surface guards. No escort during a surface raid or under the food levy (the levy calls every caste). Escorts carry
-// the ordinary `underrealmDuty` with role `guard`, so every guard effect counts them and saves keep their shape.
-function addCrewEscorts(state, config, adults, membersByDepth, rolesByDepth, assignedByDepth, assignedIds) {
-  const settings = getCrewEscortSettings(config);
-  if (!settings.enabled) return;
-  if (state.raid && state.raid.active) return;
-  if (require('../people/castes').levyActive(state, config)) return;
-  const guards = adults.filter((dwarf) => dwarf.caste === 'guards' && !dwarf.sick && !assignedIds.has(dwarf.id));
-  const budget = Math.max(0, Math.min(Math.floor(guards.length * settings.maxGuardShare), guards.length - settings.surfaceGuards));
-  if (budget <= 0) return;
-  // Idle guards first, then the others in their usual order (stable: an escort below ground holds no surface job).
-  const pool = guards.filter((dwarf) => !dwarf.job).concat(guards.filter((dwarf) => dwarf.job));
-  const hostiles = getUnderrealmHostileConfig(config);
-  const perGuard = hostiles.guardMitigationPerGuard;
-  if (!(perGuard > 0)) return;
-  const underrealm = state.underrealm;
-  let left = budget;
-  const depths = Object.keys(membersByDepth).map(Number).sort((a, b) => b - a);
-  for (const depth of depths) {
-    if (left <= 0) break;
-    const layer = findUnderrealmLayer(underrealm, depth);
-    const difficulty = Math.max(1, Number(layer && layer.difficultyMultiplier || 1));
-    const strength = (hostiles.strengthBase + hostiles.strengthPerDepth * Math.max(0, depth - 1)) * difficulty;
-    if (!(strength > 0)) continue;
-    const target = clamp(1 - settings.residualStrength / strength, 0, 0.9);
-    const key = String(depth);
-    const roles = rolesByDepth[key];
-    const wanted = Math.max(0, Math.ceil(target / perGuard - 1e-9) - Number(roles.guard || 0));
-    const count = Math.min(wanted, left, pool.length);
-    for (let index = 0; index < count; index += 1) {
-      const dwarf = pool.shift();
-      dwarf.underrealmDuty = { active: true, depth, role: 'guard' };
-      assignedIds.add(dwarf.id);
-      membersByDepth[key].push(dwarf.id);
-    }
-    roles.guard = Number(roles.guard || 0) + count;
-    assignedByDepth[key] = Number(assignedByDepth[key] || 0) + count;
-    left -= count;
-  }
 }
 
 // Split a depth crew count into miner/hauler/guard duties.

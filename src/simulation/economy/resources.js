@@ -151,12 +151,6 @@ function shouldPauseBrewing(state, config) {
 
 // Check whether beer stocks exceed the configured multiple of the drinking reserve target.
 function isBeerReserveFull(state, config, breweryConfig) {
-  // Beer as the drink reserve (P1c): brewing stops at the reserve plus its comfort share.
-  const reserve = require('./beer_reserve');
-  if (reserve.beerReserveEnabled(config)) {
-    const target = reserve.beerReserveTarget(state, config) * (1 + reserve.getBeerReserveSettings(config).comfortShare);
-    return target > 0 && Number(state.stockpile.beer || 0) >= target;
-  }
   const stopRatio = Math.max(0, Number(breweryConfig.stopWhenBeerReserveRatioAbove ?? 0));
   if (stopRatio <= 0) {
     return false;
@@ -224,123 +218,6 @@ function getFieldIrrigationMultiplier(state, config) {
   const weatherMultiplier = getWeatherModifier(state, config, 'irrigation', 1);
   const mythMultiplier = getMythMultiplier(state, config, 'irrigation', 1);
   return base * weatherMultiplier * mythMultiplier;
-}
-
-// Update house storage buffers and handle overflow/decay.
-function updateHouseStorage(state, config) {
-  const storageConfig = config.structures && config.structures.house
-    ? config.structures.house.storage
-    : null;
-  if (!storageConfig || storageConfig.enabled === false) {
-    return;
-  }
-  const resources = Array.isArray(storageConfig.resources) ? storageConfig.resources : [];
-  if (resources.length === 0) {
-    return;
-  }
-  const houses = (state.structures || []).filter((structure) => structure.type === 'house');
-  if (!state.houseStorage) {
-    state.houseStorage = { stored: {}, capacity: {} };
-  }
-
-  const stored = state.houseStorage.stored || {};
-  const capacity = state.houseStorage.capacity || {};
-  for (const resource of resources) {
-    stored[resource] = Math.max(0, Number(stored[resource] || 0));
-    capacity[resource] = 0;
-  }
-
-  for (const house of houses) {
-    const capPerHouse = getHouseStorageCapacity(storageConfig, house.level);
-    for (const resource of resources) {
-      capacity[resource] += capPerHouse;
-    }
-  }
-
-  const targets = (config.resources && config.resources.targets) || {};
-  const prestore = storageConfig.prestoreBelowTarget !== false;
-  for (const resource of resources) {
-    const target = getStockpileTarget(state, config, resource, targets);
-    const maxCap = Math.max(0, Number(capacity[resource] || 0));
-    let storedAmount = Math.max(0, Number(stored[resource] || 0));
-    const stock = Math.max(0, Number(state.stockpile[resource] || 0));
-
-    if (storedAmount > maxCap) {
-      storedAmount = maxCap;
-    }
-
-    if (target <= 0) {
-      state.stockpile[resource] = stock + storedAmount;
-      stored[resource] = 0;
-      continue;
-    }
-
-    if (stock > target) {
-      const overflow = Math.min(maxCap - storedAmount, stock - target);
-      state.stockpile[resource] = stock - overflow;
-      storedAmount += overflow;
-    } else if (stock < target && storedAmount > 0) {
-      const releaseAmount = Math.min(storedAmount, target - stock);
-      storedAmount -= releaseAmount;
-      state.stockpile[resource] = stock + releaseAmount;
-    } else if (prestore && stock < target && storedAmount < maxCap && stock > 0) {
-      // Pre-storing below target alternates with the release above on every tick (E64 ping-pong);
-      // `structures.house.storage.prestoreBelowTarget` false turns it off (measured in G0b).
-      const storeAmount = Math.min(maxCap - storedAmount, target - stock, stock);
-      storedAmount += storeAmount;
-      state.stockpile[resource] = stock - storeAmount;
-    }
-
-    const decayRates = storageConfig.decayPerTick || storageConfig.decayRate || {};
-    const decayRate = Number(decayRates[resource] || 0);
-    if (decayRate > 0 && storedAmount > 0) {
-      storedAmount = Math.max(0, storedAmount - Math.max(0, Math.floor(storedAmount * decayRate)));
-    }
-
-    stored[resource] = storedAmount;
-  }
-
-  state.houseStorage = { stored, capacity };
-}
-
-// Compute per-house storage capacity for the given level.
-function getHouseStorageCapacity(storageConfig, level) {
-  if (!storageConfig) {
-    return 0;
-  }
-  const levelMap = storageConfig.capacityPerLevel;
-  if (levelMap && typeof levelMap === 'object' && !Array.isArray(levelMap)) {
-    const requested = Number.isFinite(level) ? String(level) : '1';
-    if (levelMap[requested] !== undefined) {
-      return Math.max(0, Number(levelMap[requested] || 0));
-    }
-    const numericKeys = Object.keys(levelMap)
-      .map((key) => Number(key))
-      .filter((value) => Number.isFinite(value))
-      .sort((a, b) => a - b);
-    if (numericKeys.length > 0) {
-      let chosen = null;
-      if (Number.isFinite(level)) {
-        for (const key of numericKeys) {
-          if (key <= level) {
-            chosen = key;
-          } else {
-            break;
-          }
-        }
-      }
-      if (chosen === null) {
-        chosen = numericKeys[0];
-      }
-      return Math.max(0, Number(levelMap[String(chosen)] || 0));
-    }
-  }
-  const base = Number(storageConfig.capacityPerHouse || 0);
-  if (!Number.isFinite(level) || level <= 1) {
-    return Math.max(0, base);
-  }
-  const bonus = Number(storageConfig.capacityPerLevel || 0);
-  return Math.max(0, base + bonus * (level - 1));
 }
 
 // Create a resource node instance based on config defaults.
@@ -758,8 +635,6 @@ module.exports = {
   getStockpileRatio,
   shouldIgnoreTerrainCooldown,
   getFieldIrrigationMultiplier,
-  updateHouseStorage,
-  getHouseStorageCapacity,
   createResourceNode,
   createGatherJob,
   getGatherTicks,

@@ -31,43 +31,7 @@ function diplomacySettings(config) {
       || !Number.isFinite(settings.contestLossShare) || settings.contestLossShare < 0 || settings.contestLossShare > 1) {
     throw new Error('Invalid Seven Kingdoms diplomacy settings.');
   }
-  checkTemperaments(settings.temperaments);
   return settings;
-}
-
-const TRAITS = ['generosity', 'sociability', 'belligerence'];
-
-// `temperaments`: off, or each trait's [low, high] range in [0, 1] and the spans that turn a low trait into a
-// higher bar for the rules council (aid answered from trust `(1 - generosity) x aidTrustSpan`, pacts from
-// `pactTrust + (1 - sociability) x pactTrustSpan`, contests from `tensionThreshold x (1 + (1 - belligerence) x
-// contestTensionSpan)`). A trait of 1 is the plain rules.
-function checkTemperaments(temperaments) {
-  if (!temperaments || temperaments.enabled !== true) return;
-  const range = (value) => Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)
-    && value[0] >= 0 && value[0] <= value[1] && value[1] <= 1;
-  const spans = ['aidTrustSpan', 'pactTrustSpan', 'contestTensionSpan'];
-  if (!TRAITS.every((trait) => range(temperaments[trait]))
-      || !spans.every((key) => Number.isFinite(temperaments[key]) && temperaments[key] >= 0)) {
-    throw new Error('Invalid Seven Kingdoms temperaments.');
-  }
-}
-
-// A hold's temperament, drawn once from the world's seed and the hold's id (32-bit integer hash, no shared
-// random stream): each trait in basis points inside its configured range.
-function drawTemperament(seed, id, temperaments) {
-  let state = (seed >>> 0) ^ 0x9e3779b9;
-  for (const char of String(id)) state = Math.imul(state ^ char.charCodeAt(0), 0x01000193) >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 2 ** 32;
-  };
-  return Object.fromEntries(TRAITS.map((trait) => {
-    const [low, high] = temperaments[trait];
-    return [trait, Math.round((low + (high - low) * next()) * 10000)];
-  }));
 }
 
 function pairKey(a, b) {
@@ -120,9 +84,6 @@ function createDiplomacy(settings, plan, routes, scenario = {}, barrier = 10) {
     routes: Object.fromEntries(routes.map(({ id }) => [id, { stage: 'calm', tension: 0, until: 0, cooldownUntil: 0,
       carried: 0, contesterId: null }])),
     plots: schedulePlots(scenario, plan, barrier),
-    // Each hold's temperament, fixed at founding (absent when temperaments are off, so the rules stay plain).
-    ...(settings.temperaments?.enabled === true ? { temperaments: Object.fromEntries(ids.map((id) =>
-      [id, drawTemperament(plan.seed, id, settings.temperaments)])) } : {}),
     totals: { pacts: 0, kept: 0, broken: 0, aidRequested: 0, aidSent: 0, aidDelivered: 0,
       aidLots: emptyBalances(), contests: 0, truces: 0, contestCost: emptyBalances(), blighted: emptyBalances(),
       rejected: {} },
@@ -197,6 +158,6 @@ function aidAllowance(diplomacy, donorId, requesterId, tick) {
 }
 
 module.exports = {
-  TRAITS, VITAL, activePact, aidAllowance, alliances, changeTrust, createDiplomacy, diplomacySettings, drawTemperament, emptyBalances,
+  VITAL, activePact, aidAllowance, alliances, changeTrust, createDiplomacy, diplomacySettings, emptyBalances,
   pactPartners, pairKey, quantize, relation, storeTicks,
 };

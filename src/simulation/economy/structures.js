@@ -464,7 +464,7 @@ function createFieldBuildJob(state, config, runtime, reservedPositions) {
   const allowForest = shouldAllowForestBuild(state, config);
   const allowTerrain = allowForest
     ? (innerState, x, y) => isFieldBuildTerrain(innerState, x, y, true)
-    : isFieldClusterTerrain;
+    : isFieldOpenTerrain;
 
   const target = placement.mode === 'poisson'
     ? findPoissonBuildSpot(state, runtime, fieldConfig, reservedPositions, {
@@ -890,36 +890,6 @@ function createMineBuildJob(state, config, runtime, reservedPositions) {
   };
 }
 
-// Resolve cluster configuration for managed structures.
-function getClusterConfig(structureConfig) {
-  const cluster = (structureConfig && structureConfig.cluster) || {};
-  const radius = Math.max(1, Math.floor(Number(cluster.radius ?? 5)));
-  const minWallDistance = Math.max(0, Math.floor(Number(cluster.minWallDistance ?? 4)));
-  const minSeparation = Math.max(
-    0,
-    Math.floor(Number(cluster.minSeparation ?? (radius * 2 + 2))),
-  );
-  const minStructureDistance = Math.max(
-    0,
-    Math.floor(Number(cluster.minStructureDistance ?? 6)),
-  );
-  const shape = String(cluster.shape || 'diamond').toLowerCase();
-  const width = Math.max(1, Math.floor(Number(cluster.width ?? (radius * 2 + 1))));
-  const height = Math.max(1, Math.floor(Number(cluster.height ?? (radius * 2 + 1))));
-  const side = String(cluster.side || '').toLowerCase();
-  return {
-    enabled: cluster.enabled !== false,
-    radius,
-    minWallDistance,
-    minSeparation,
-    minStructureDistance,
-    shape,
-    width,
-    height,
-    side,
-  };
-}
-
 // Resolve placement configuration for Poisson sampling.
 function getPlacementConfig(structureConfig) {
   const placement = (structureConfig && structureConfig.placement) || {};
@@ -1112,15 +1082,6 @@ function findNearbyPlacementCandidate(options, maxRadius) {
     }
   }
   return null;
-}
-
-// Build a map of structure positions keyed by "x,y".
-function buildStructurePositionMap(structures) {
-  const map = new Map();
-  for (const structure of structures || []) {
-    map.set(`${structure.x},${structure.y}`, structure.type);
-  }
-  return map;
 }
 
 // Build a list of structure positions for distance checks.
@@ -1342,8 +1303,8 @@ function scoreRoadAffinityCandidate(candidate, roadPositions, roadAffinity) {
   return clamp(score, 0, 1) * clamp(Number(roadAffinity.weight || 0), 0, 2);
 }
 
-// Check whether a terrain tile is allowed for a field cluster.
-function isFieldClusterTerrain(state, x, y) {
+// Check whether a terrain tile is open farmland (fertile or plain) for a field.
+function isFieldOpenTerrain(state, x, y) {
   const type = getTerrainTypeAt(state, x, y);
   return type === 'fertile' || type === 'plain';
 }
@@ -1413,430 +1374,6 @@ function isPlacementTerrainAllowed(state, x, y, placement, allowTerrain, allowFo
   return true;
 }
 
-// Resolve rectangle bounds from a center.
-function getRectBounds(center, width, height, runtime) {
-  const halfW = Math.floor(width / 2);
-  const halfH = Math.floor(height / 2);
-  const minX = clamp(center.x - halfW, 0, runtime.gridWidth - 1);
-  const maxX = clamp(center.x + halfW, 0, runtime.gridWidth - 1);
-  const minY = clamp(center.y - halfH, 0, runtime.gridHeight - 1);
-  const maxY = clamp(center.y + halfH, 0, runtime.gridHeight - 1);
-  return { minX, maxX, minY, maxY };
-}
-
-// Count available build slots inside a cluster radius.
-function countClusterSlots(state, runtime, center, radius, type, allowTerrain, structureMap, nodeSet, shape, width, height) {
-  if (shape === 'rect') {
-    const bounds = getRectBounds(center, width, height, runtime);
-    let count = 0;
-    for (let y = bounds.minY; y <= bounds.maxY; y += 1) {
-      for (let x = bounds.minX; x <= bounds.maxX; x += 1) {
-        if (allowTerrain && !allowTerrain(state, x, y)) {
-          continue;
-        }
-        const key = `${x},${y}`;
-        const existingType = structureMap.get(key);
-        if (existingType) {
-          if (existingType === type) {
-            count += 1;
-          }
-          continue;
-        }
-        if (nodeSet.has(key)) {
-          continue;
-        }
-        if (!isSpawnableTile(state, x, y)) {
-          continue;
-        }
-        count += 1;
-      }
-    }
-    return count;
-  }
-  let count = 0;
-  for (let dy = -radius; dy <= radius; dy += 1) {
-    for (let dx = -radius; dx <= radius; dx += 1) {
-      if (Math.abs(dx) + Math.abs(dy) > radius) {
-        continue;
-      }
-      const x = center.x + dx;
-      const y = center.y + dy;
-      if (x < 0 || y < 0 || x >= runtime.gridWidth || y >= runtime.gridHeight) {
-        continue;
-      }
-      if (allowTerrain && !allowTerrain(state, x, y)) {
-        continue;
-      }
-      const key = `${x},${y}`;
-      const existingType = structureMap.get(key);
-      if (existingType) {
-        if (existingType === type) {
-          count += 1;
-        }
-        continue;
-      }
-      if (nodeSet.has(key)) {
-        continue;
-      }
-      if (!isSpawnableTile(state, x, y)) {
-        continue;
-      }
-      count += 1;
-    }
-  }
-  return count;
-}
-
-// Find a buildable spot within a cluster radius.
-function findClusterBuildSpot(state, runtime, center, radius, allowTerrain, reservedPositions, shape, width, height) {
-  if (shape === 'rect') {
-    const bounds = getRectBounds(center, width, height, runtime);
-    for (let y = bounds.minY; y <= bounds.maxY; y += 1) {
-      for (let x = bounds.minX; x <= bounds.maxX; x += 1) {
-        if (
-          isBuildableCell(state, runtime, x, y)
-          && (!allowTerrain || allowTerrain(state, x, y))
-          && !isReservedPosition(reservedPositions, x, y)
-        ) {
-          return { x, y };
-        }
-      }
-    }
-    return null;
-  }
-  for (let ring = 0; ring <= radius; ring += 1) {
-    for (let dx = -ring; dx <= ring; dx += 1) {
-      const dy = ring - Math.abs(dx);
-      const x1 = center.x + dx;
-      const y1 = center.y + dy;
-      if (
-        isBuildableCell(state, runtime, x1, y1)
-        && (!allowTerrain || allowTerrain(state, x1, y1))
-        && !isReservedPosition(reservedPositions, x1, y1)
-      ) {
-        return { x: x1, y: y1 };
-      }
-      if (dy !== 0) {
-        const x2 = center.x + dx;
-        const y2 = center.y - dy;
-        if (
-          isBuildableCell(state, runtime, x2, y2)
-          && (!allowTerrain || allowTerrain(state, x2, y2))
-          && !isReservedPosition(reservedPositions, x2, y2)
-        ) {
-          return { x: x2, y: y2 };
-        }
-      }
-    }
-  }
-  return null;
-}
-
-// Distance from a point to a rectangle (Manhattan).
-function distanceToRect(position, bounds) {
-  const dx = position.x < bounds.minX
-    ? bounds.minX - position.x
-    : position.x > bounds.maxX
-      ? position.x - bounds.maxX
-      : 0;
-  const dy = position.y < bounds.minY
-    ? bounds.minY - position.y
-    : position.y > bounds.maxY
-      ? position.y - bounds.maxY
-      : 0;
-  return dx + dy;
-}
-
-// Pick a fixed cluster center for wells or fields.
-function pickClusterCenter(state, runtime, center, type, wallRadius, clusterConfig, otherCenter, allowTerrainOverride) {
-  const radius = clusterConfig.radius;
-  const minDistance = wallRadius + clusterConfig.minWallDistance + radius;
-  const structureList = buildStructurePositions(state.structures || []);
-  const structureMap = buildStructurePositionMap(state.structures || []);
-  const nodeSet = buildNodePositionSet(state.nodes || []);
-  const allowTerrain = allowTerrainOverride || (type === 'field' ? isFieldClusterTerrain : null);
-  const ignoreTypes = new Set([type]);
-  let best = null;
-  let bestScore = -1;
-  let bestDistance = -1;
-  let bestCenterDist = -1;
-
-  if (clusterConfig.shape === 'rect') {
-    const width = clusterConfig.width;
-    const height = clusterConfig.height;
-    const halfW = Math.floor(width / 2);
-    const halfH = Math.floor(height / 2);
-    const side = clusterConfig.side || (type === 'well' ? 'right' : 'left');
-    const offset = wallRadius + clusterConfig.minWallDistance + halfW + 1;
-    let baseX = center.x + (side === 'right' ? offset : -offset);
-    baseX = clamp(baseX, halfW, runtime.gridWidth - 1 - halfW);
-    const maxOffset = Math.max(runtime.gridHeight, runtime.gridWidth);
-    for (let dy = 0; dy <= maxOffset; dy += 1) {
-      for (const sign of [0, 1, -1]) {
-        if (sign === 0 && dy > 0) {
-          continue;
-        }
-        const candidateY = clamp(center.y + dy * sign, halfH, runtime.gridHeight - 1 - halfH);
-        const pos = { x: baseX, y: candidateY };
-        if (!isSpawnableTile(state, pos.x, pos.y)) {
-          continue;
-        }
-        if (allowTerrain && !allowTerrain(state, pos.x, pos.y)) {
-          continue;
-        }
-        if (otherCenter) {
-          const dist = Math.abs(pos.x - otherCenter.x) + Math.abs(pos.y - otherCenter.y);
-          if (dist < clusterConfig.minSeparation) {
-            continue;
-          }
-        }
-        const bounds = getRectBounds(pos, width, height, runtime);
-        const distToStructures = minDistanceToStructures(pos, structureList, ignoreTypes);
-        if (distToStructures < clusterConfig.minStructureDistance + Math.max(halfW, halfH)) {
-          continue;
-        }
-        const slots = countClusterSlots(
-          state,
-          runtime,
-          pos,
-          radius,
-          type,
-          allowTerrain,
-          structureMap,
-          nodeSet,
-          'rect',
-          width,
-          height,
-        );
-        if (slots <= 0) {
-          continue;
-        }
-        const rectDist = Math.min(
-          distanceToRect(center, bounds),
-          Math.abs(pos.x - center.x) + Math.abs(pos.y - center.y),
-        );
-        const score = slots * 10000 + distToStructures * 10 + rectDist;
-        if (
-          score > bestScore
-          || (score == bestScore && distToStructures > bestDistance)
-        ) {
-          bestScore = score;
-          bestDistance = distToStructures;
-          bestCenterDist = rectDist;
-          best = pos;
-        }
-      }
-      if (best) {
-        break;
-      }
-    }
-    return best;
-  }
-
-  for (let y = radius; y < runtime.gridHeight - radius; y += 1) {
-    for (let x = radius; x < runtime.gridWidth - radius; x += 1) {
-      const pos = { x, y };
-      if (!isSpawnableTile(state, x, y)) {
-        continue;
-      }
-      if (allowTerrain && !allowTerrain(state, x, y)) {
-        continue;
-      }
-      const centerDist = Math.abs(x - center.x) + Math.abs(y - center.y);
-      if (centerDist < minDistance) {
-        continue;
-      }
-      if (otherCenter) {
-        const dist = Math.abs(x - otherCenter.x) + Math.abs(y - otherCenter.y);
-        if (dist < clusterConfig.minSeparation) {
-          continue;
-        }
-      }
-      const distToStructures = minDistanceToStructures(pos, structureList, ignoreTypes);
-      if (distToStructures < radius + clusterConfig.minStructureDistance) {
-        continue;
-      }
-      const slots = countClusterSlots(
-        state,
-        runtime,
-        pos,
-        radius,
-        type,
-        allowTerrain,
-        structureMap,
-        nodeSet,
-        'diamond',
-        clusterConfig.width,
-        clusterConfig.height,
-      );
-      if (slots <= 0) {
-        continue;
-      }
-      const score = slots * 10000 + Math.floor(distToStructures) * 10 + centerDist;
-      if (
-        score > bestScore
-        || (score === bestScore && distToStructures > bestDistance)
-        || (score === bestScore && distToStructures === bestDistance && centerDist > bestCenterDist)
-      ) {
-        bestScore = score;
-        bestDistance = distToStructures;
-        bestCenterDist = centerDist;
-        best = pos;
-      }
-    }
-  }
-
-  return best;
-}
-
-// Validate whether an existing cluster center is still acceptable.
-function isClusterCenterValid(
-  state,
-  runtime,
-  center,
-  type,
-  wallRadius,
-  clusterConfig,
-  otherCenter,
-  allowTerrainOverride,
-  villageCenterOverride,
-) {
-  if (!center) {
-    return false;
-  }
-  if (center.x < 0 || center.y < 0 || center.x >= runtime.gridWidth || center.y >= runtime.gridHeight) {
-    return false;
-  }
-  if (!isSpawnableTile(state, center.x, center.y)) {
-    return false;
-  }
-  if (type === 'field') {
-    const allowTerrain = allowTerrainOverride || isFieldClusterTerrain;
-    if (!allowTerrain(state, center.x, center.y)) {
-      return false;
-    }
-  }
-  const villageCenter = villageCenterOverride || getVillageCenter(state, runtime);
-  const halfW = Math.floor(clusterConfig.width / 2);
-  const halfH = Math.floor(clusterConfig.height / 2);
-  const minDistance = wallRadius + clusterConfig.minWallDistance + clusterConfig.radius;
-  const centerDist = Math.abs(center.x - villageCenter.x)
-    + Math.abs(center.y - villageCenter.y);
-  if (centerDist < minDistance) {
-    return false;
-  }
-  if (otherCenter) {
-    const sep = Math.abs(center.x - otherCenter.x) + Math.abs(center.y - otherCenter.y);
-    if (sep < clusterConfig.minSeparation) {
-      return false;
-    }
-  }
-  const structureList = buildStructurePositions(state.structures || []);
-  const ignoreTypes = new Set([type]);
-  if (clusterConfig.shape === 'rect') {
-    const bounds = getRectBounds(center, clusterConfig.width, clusterConfig.height, runtime);
-    for (const structure of structureList) {
-      if (ignoreTypes.has(structure.type)) {
-        continue;
-      }
-      const dist = distanceToRect(structure, bounds);
-      if (dist < clusterConfig.minStructureDistance) {
-        return false;
-      }
-    }
-    const side = clusterConfig.side || (type === 'well' ? 'right' : 'left');
-    const offset = wallRadius + clusterConfig.minWallDistance + halfW + 1;
-    const expectedX = clamp(
-      villageCenter.x + (side === 'right' ? offset : -offset),
-      halfW,
-      runtime.gridWidth - 1 - halfW,
-    );
-    if (Math.abs(center.x - expectedX) > 1) {
-      return false;
-    }
-  } else {
-    const distToStructures = minDistanceToStructures(center, structureList, ignoreTypes);
-    if (distToStructures < clusterConfig.radius + clusterConfig.minStructureDistance) {
-      return false;
-    }
-  }
-  return true;
-}
-
-// Resolve fixed cluster centers for wells and fields.
-function ensureStructureClusters(state, runtime, config, centerOverride) {
-  if (!state.structureClusters) {
-    state.structureClusters = {};
-  }
-  const clusters = state.structureClusters;
-  const wellConfig = (config.structures && config.structures.well) || {};
-  const fieldConfig = (config.structures && config.structures.field) || {};
-  const allowForest = shouldAllowForestBuild(state, config);
-  const fieldAllowTerrain = allowForest
-    ? (innerState, x, y) => isFieldBuildTerrain(innerState, x, y, true)
-    : isFieldClusterTerrain;
-  const center = centerOverride || getVillageCenter(state, runtime);
-  const wallRadius = 0;
-
-  const wellClusterConfig = getClusterConfig(wellConfig);
-  const fieldClusterConfig = getClusterConfig(fieldConfig);
-  if (clusters.well && !isClusterCenterValid(
-    state,
-    runtime,
-    clusters.well,
-    'well',
-    wallRadius,
-    wellClusterConfig,
-    clusters.field,
-    null,
-    center,
-  )) {
-    clusters.well = null;
-  }
-  if (clusters.field && !isClusterCenterValid(
-    state,
-    runtime,
-    clusters.field,
-    'field',
-    wallRadius,
-    fieldClusterConfig,
-    clusters.well,
-    fieldAllowTerrain,
-    center,
-  )) {
-    clusters.field = null;
-  }
-
-  if (!clusters.well) {
-    if (wellClusterConfig.enabled) {
-      clusters.well = pickClusterCenter(
-        state,
-        runtime,
-        center,
-        'well',
-        wallRadius,
-        wellClusterConfig,
-        clusters.field,
-      );
-    }
-  }
-  if (!clusters.field) {
-    if (fieldClusterConfig.enabled) {
-      clusters.field = pickClusterCenter(
-        state,
-        runtime,
-        center,
-        'field',
-        wallRadius,
-        fieldClusterConfig,
-        clusters.well,
-        fieldAllowTerrain,
-      );
-    }
-  }
-  return clusters;
-}
-
 // Resolve hysteresis for manager-driven stockpile thresholds.
 function shouldManagerBuild(state, key, ratio, low, high) {
   if (!state.managerBuildFlags) {
@@ -1893,52 +1430,12 @@ function createManagedWellBuildJob(state, config, runtime, reservedPositions) {
     return null;
   }
 
-  let target = null;
-  if (placement.mode === 'poisson') {
-    target = findPoissonBuildSpot(state, runtime, wellConfig, reservedPositions, {
-      structureType: 'well',
-      allowForest: shouldAllowForestBuild(state, config),
-      center,
-    });
-  } else {
-    const clusters = ensureStructureClusters(state, runtime, config, center);
-    const clusterCenter = clusters && clusters.well;
-    if (!clusterCenter) {
-      return null;
-    }
-    const clusterConfig = getClusterConfig(wellConfig);
-    const structureMap = buildStructurePositionMap(state.structures || []);
-    const nodeSet = buildNodePositionSet(state.nodes || []);
-    const clusterSlots = countClusterSlots(
-      state,
-      runtime,
-      clusterCenter,
-      clusterConfig.radius,
-      'well',
-      null,
-      structureMap,
-      nodeSet,
-      clusterConfig.shape,
-      clusterConfig.width,
-      clusterConfig.height,
-    );
-    const maxAllowed = maxCount > 0 ? Math.min(maxCount, clusterSlots) : clusterSlots;
-    const planned = existingWells + queuedWells;
-    if (maxAllowed <= 0 || planned >= maxAllowed) {
-      return null;
-    }
-    target = findClusterBuildSpot(
-      state,
-      runtime,
-      clusterCenter,
-      clusterConfig.radius,
-      null,
-      reservedPositions,
-      clusterConfig.shape,
-      clusterConfig.width,
-      clusterConfig.height,
-    );
-  }
+  // Poisson placement only: any other mode places no well (the old cluster placement was removed).
+  const target = findPoissonBuildSpot(state, runtime, wellConfig, reservedPositions, {
+    structureType: 'well',
+    allowForest: shouldAllowForestBuild(state, config),
+    center,
+  });
   if (!target) {
     return null;
   }
@@ -1994,55 +1491,15 @@ function createManagedFieldBuildJob(state, config, runtime, reservedPositions) {
   const allowForest = shouldAllowForestBuild(state, config);
   const allowTerrain = allowForest
     ? (innerState, x, y) => isFieldBuildTerrain(innerState, x, y, true)
-    : isFieldClusterTerrain;
+    : isFieldOpenTerrain;
 
-  let target = null;
-  if (placement.mode === 'poisson') {
-    target = findPoissonBuildSpot(state, runtime, fieldConfig, reservedPositions, {
-      structureType: 'field',
-      allowTerrain,
-      allowForest,
-      center,
-    });
-  } else {
-    const clusters = ensureStructureClusters(state, runtime, config, center);
-    const clusterCenter = clusters && clusters.field;
-    if (!clusterCenter) {
-      return null;
-    }
-    const clusterConfig = getClusterConfig(fieldConfig);
-    const structureMap = buildStructurePositionMap(state.structures || []);
-    const nodeSet = buildNodePositionSet(state.nodes || []);
-    const clusterSlots = countClusterSlots(
-      state,
-      runtime,
-      clusterCenter,
-      clusterConfig.radius,
-      'field',
-      isFieldClusterTerrain,
-      structureMap,
-      nodeSet,
-      clusterConfig.shape,
-      clusterConfig.width,
-      clusterConfig.height,
-    );
-    const maxAllowed = maxCount > 0 ? Math.min(maxCount, clusterSlots) : clusterSlots;
-    const planned = existingFields + queuedFields;
-    if (maxAllowed <= 0 || planned >= maxAllowed) {
-      return null;
-    }
-    target = findClusterBuildSpot(
-      state,
-      runtime,
-      clusterCenter,
-      clusterConfig.radius,
-      isFieldClusterTerrain,
-      reservedPositions,
-      clusterConfig.shape,
-      clusterConfig.width,
-      clusterConfig.height,
-    );
-  }
+  // Poisson placement only: any other mode places no field (the old cluster placement was removed).
+  const target = findPoissonBuildSpot(state, runtime, fieldConfig, reservedPositions, {
+    structureType: 'field',
+    allowTerrain,
+    allowForest,
+    center,
+  });
   if (!target) {
     return null;
   }

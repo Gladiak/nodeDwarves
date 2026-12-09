@@ -1814,7 +1814,6 @@ function createInitialState(config, runtime, terrain = createTerrain(config, run
   const merchantStats = createMerchantStats();
   const contracts = createContractsState(config);
   const weather = createWeatherState(config);
-  const houseStorage = createHouseStorageState(config);
   const raid = createRaidState(config);
   const raidStats = createRaidStats();
   const tools = createToolsState(config);
@@ -1849,7 +1848,8 @@ function createInitialState(config, runtime, terrain = createTerrain(config, run
     merchantStats,
     contracts,
     weather,
-    houseStorage,
+    // House storage was removed (never adopted); the field stays null so saved states keep their shape.
+    houseStorage: null,
     raid,
     raidStats,
     tools,
@@ -2213,24 +2213,6 @@ function createWeatherState(config) {
     ticksRemaining: 0,
     duration: 0,
   };
-}
-
-// Create the initial house storage state.
-function createHouseStorageState(config) {
-  const storageConfig = config.structures && config.structures.house
-    ? config.structures.house.storage
-    : null;
-  if (!storageConfig || storageConfig.enabled === false) {
-    return null;
-  }
-  const resources = Array.isArray(storageConfig.resources) ? storageConfig.resources : [];
-  const stored = {};
-  const capacity = {};
-  for (const resource of resources) {
-    stored[resource] = 0;
-    capacity[resource] = 0;
-  }
-  return { stored, capacity };
 }
 
 // Create the initial raid state.

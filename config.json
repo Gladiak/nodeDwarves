@@ -87,16 +87,7 @@
         "contestCostLots": 6,
         "contestLossShare": 0.25,
         "contestTrust": -800,
-        "maxContests": 1,
-        "temperaments": {
-          "enabled": false,
-          "generosity": [0.25, 1],
-          "sociability": [0.25, 1],
-          "belligerence": [0, 1],
-          "aidTrustSpan": 8000,
-          "pactTrustSpan": 3000,
-          "contestTensionSpan": 2
-        }
+        "maxContests": 1
       },
       "trade": {
         "enabled": true,
@@ -5570,13 +5561,7 @@
       "realized": true,
       "realizedTicks": 2400,
       "floorFadeBelow": 0.8,
-      "futureNeed": true,
-      "labor": {
-        "enabled": false,
-        "smoothTicks": 400,
-        "fullBelow": 0.65,
-        "zeroAbove": 0.85
-      }
+      "futureNeed": true
     }
   },
   "workPlan": {
@@ -5605,22 +5590,12 @@
     "brewing": {
       "minGrain": 30,
       "minWaterCapacity": 1.2,
-      "builderShare": 0.2,
-      "reserve": {
-        "enabled": false,
-        "months": 2,
-        "comfortShare": 0.25,
-        "minWaterStoreRatio": 0.5,
-        "leanSeasons": ["winter"]
-      }
+      "builderShare": 0.2
     },
     "upgradeOrder": "advance",
     "advanceStructures": ["armory", "mithril_forge", "mine"],
     "climbStructures": ["mine"],
-    "guardsGather": true,
-    "helpProviders": false,
-    "parallelUpgrades": false,
-    "advanceFirst": false
+    "guardsGather": true
   },
   "castes": {
     "enabled": true,
@@ -5704,12 +5679,6 @@
     },
     "buildTicks": 45,
     "maxWells": null,
-    "honestCapacity": {
-      "enabled": false,
-      "laborShare": 0.45,
-      "maxRadius": 40,
-      "ticksPerStep": 1.3
-    },
     "minSourceDistance": 8,
     "gatherCost": false,
     "payAtStart": false
@@ -6250,12 +6219,6 @@
         "miner_ratio": 0.12,
         "hauler_ratio": 0.08,
         "guard_ratio": 0.1
-      },
-      "escort": {
-        "enabled": false,
-        "residual_strength": 0.1,
-        "max_guard_share": 0.6,
-        "surface_guards": null
       }
     }
   },
@@ -6421,26 +6384,6 @@
         "wood": 4,
         "stone": 2
       },
-      "storage": {
-        "enabled": false,
-        "resources": ["food", "water"],
-        "prestoreBelowTarget": false,
-        "capacityPerLevel": {
-          "1": 2,
-          "2": 3,
-          "3": 5,
-          "4": 6,
-          "5": 8,
-          "6": 9,
-          "7": 11,
-          "8": 12,
-          "9": 14
-        },
-        "decayPerTick": {
-          "food": 0.0008,
-          "water": 0.0004
-        }
-      },
       "levels": {
         "1": {
           "capacity": 6
@@ -6544,17 +6487,6 @@
         "minStructureDistance": 6,
         "maxAttempts": 800,
         "avoidTerrain": ["river", "lake", "marsh", "scarp", "sea"]
-      },
-      "cluster": {
-        "enabled": false,
-        "radius": 5,
-        "minWallDistance": 6,
-        "minSeparation": 12,
-        "minStructureDistance": 8,
-        "shape": "rect",
-        "width": 5,
-        "height": 2,
-        "side": "right"
       }
     },
     "field": {
@@ -6591,17 +6523,6 @@
         "minStructureDistance": 6,
         "maxAttempts": 800,
         "avoidTerrain": ["river", "lake", "marsh", "scarp", "sea"]
-      },
-      "cluster": {
-        "enabled": false,
-        "radius": 5,
-        "minWallDistance": 6,
-        "minSeparation": 12,
-        "minStructureDistance": 8,
-        "shape": "rect",
-        "width": 5,
-        "height": 2,
-        "side": "left"
       }
     },
     "sawmill": {
@@ -10184,7 +10105,6 @@
     "maxUnitsPerTick": 1,
     "fractionalPortions": true,
     "fairOrder": true,
-    "triage": false,
     "mealRelief": 0.5,
     "rawFoodRelief": 0.37,
     "waterRelief": 0.4,

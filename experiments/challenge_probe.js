@@ -424,10 +424,9 @@ function runEpisode(task, options, hooks = {}) {
         const children = (state.dwarves || []).filter((d) => Number(d.ageTicks || 0) < adultAge).length;
         const production = state.production || null;
         const sufficiency = production ? { food: production.sufficiency.food, water: production.sufficiency.water } : null;
-        // Cumulative ledger books (food, water, beer) and the stock held in houses, for flow analyses.
+        // Cumulative ledger books (food, water, beer), for flow analyses.
         const bookSide = (side) => Object.fromEntries(['food', 'water', 'beer'].map((r) => [r, { ...((production && production.totals[side][r]) || {}) }]));
-        const books = production ? { produced: bookSide('produced'), used: bookSide('used'),
-          houses: { ...((state.houseStorage && state.houseStorage.stored) || {}) } } : null;
+        const books = production ? { produced: bookSide('produced'), used: bookSide('used') } : null;
         samples.push({ tick, pop, children, nodeRatio, sufficiency, books, modifiers, resources: window, labor: laborMix(state, config),
           deaths: { ...deaths }, births });
       }

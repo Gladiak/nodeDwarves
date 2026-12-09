@@ -12,7 +12,6 @@ const assert = require('node:assert/strict');
 const { GOODS, advanceMarket, auditMarket, createMarket, findRoutePath, routeStatus } = require('../../src/modes/kingdoms/market');
 const { candidatesFor, roundFrame, SLOTS } = require('../../src/modes/kingdoms/foreign_council');
 const { canonicalDigest } = require('../../src/modes/kingdoms/digest');
-const { drawTemperament } = require('../../src/modes/kingdoms/diplomacy');
 
 const counts = (amount) => Object.fromEntries(GOODS.map((good) => [good, amount]));
 
@@ -155,47 +154,8 @@ function candidateContracts() {
   assert.deepEqual(candidatesFor(legacy, roundFrame(legacy), 'a').slice(4).map(({ valid }) => valid), [false, false, false, false]);
 }
 
-// Temperaments: off leaves no trace; drawn from the world's seed and the hold's id inside their ranges; traits
-// of 1 give the plain rules; a stingy hold answers aid only from the trust its generosity asks for.
-function temperamentContracts() {
-  const temper = (overrides = {}) => ({ enabled: true, generosity: [1, 1], sociability: [1, 1], belligerence: [1, 1],
-    aidTrustSpan: 8000, pactTrustSpan: 3000, contestTensionSpan: 2, ...overrides });
-  const aidWorld = (temperaments) => fixture({ diplomacy: temperaments ? { temperaments } : {},
-    stores: { a: { water: 40 }, b: { water: 50 } }, needs: { b: { water: 1 } } });
-  assert.equal(aidWorld().market.diplomacy.temperaments, undefined);
-
-  const wide = temper({ generosity: [0.25, 1], sociability: [0.25, 1], belligerence: [0, 1] });
-  const drawn = aidWorld(wide).market.diplomacy.temperaments;
-  assert.deepEqual(Object.keys(drawn), ['a', 'b', 'c']);
-  assert.deepEqual(aidWorld(wide).market.diplomacy.temperaments, drawn);
-  for (const traits of Object.values(drawn)) {
-    assert(traits.generosity >= 2500 && traits.generosity <= 10000 && traits.sociability >= 2500
-      && traits.belligerence >= 0 && traits.belligerence <= 10000 && Object.values(traits).every(Number.isInteger));
-  }
-  assert.notDeepEqual(drawTemperament(102, 'a', wide), drawTemperament(101, 'a', wide));
-
-  const plain = aidWorld();
-  run(plain, 800);
-  const same = aidWorld(temper());
-  run(same, 800);
-  assert.deepEqual(same.market.chronicle, plain.market.chronicle);
-
-  const stingy = aidWorld(temper({ generosity: [0, 0] }));
-  run(stingy, 800);
-  assert.deepEqual(events(stingy, ['aid_sent']), []);
-  assert(events(stingy, ['aid_requested']).length >= 1);
-  assert.equal(store(stingy, 'a').water, 40);
-  const fair = aidWorld(temper({ generosity: [0, 0], aidTrustSpan: 5000 }));
-  run(fair, 800);
-  assert.deepEqual(events(fair, ['aid_sent']), events(plain, ['aid_sent']));
-
-  assert.throws(() => aidWorld(temper({ generosity: [0.8, 0.2] })), /temperaments/);
-  assert.throws(() => aidWorld(temper({ pactTrustSpan: -1 })), /temperaments/);
-}
-
 pactFixture();
 aidFixture();
 contestFixture();
 candidateContracts();
-temperamentContracts();
-console.log('Seven Kingdoms diplomacy: PASS pact kept/expired/broken, aid requested/delivered, contest/truce/reopening, candidates and mask, temperaments');
+console.log('Seven Kingdoms diplomacy: PASS pact kept/expired/broken, aid requested/delivered, contest/truce/reopening, candidates and mask');

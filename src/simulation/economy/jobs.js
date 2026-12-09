@@ -1680,20 +1680,16 @@ function assignStructureUpgradeJob(
   if (roleConfig.enabled && emergency) {
     return;
   }
-  // X2 (S5): with `options.parallel` several structures may be upgraded at once (each one once); otherwise one
-  // upgrade in the whole colony at a time.
-  const upgrading = new Set(state.jobs.filter((job) => job.type === "upgrade_structure").map((job) => job.structureId));
-  if (!options.parallel && upgrading.size > 0) {
+  // One upgrade in the whole colony at a time.
+  if (state.jobs.some((job) => job.type === "upgrade_structure")) {
     return;
   }
   const candidates = (state.structures || []).filter(
-    (structure) => !upgrading.has(structure.id) && (
-      structure.type === "mine"
+    (structure) => structure.type === "mine"
       || structure.type === "sawmill"
       || structure.type === "brewery"
       || structure.type === "armory"
-      || structure.type === "mithril_forge"
-    ),
+      || structure.type === "mithril_forge",
   );
   if (candidates.length === 0) {
     return;

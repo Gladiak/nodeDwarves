@@ -29,7 +29,7 @@ const { updateBrewmasters, updateRoles } = require('./people/roles');
 const { assignJobs } = require('./economy/jobs');
 const { processDwarfAction } = require('./people/dwarf_actions');
 const { updateMerchant } = require('./economy/merchant');
-const { updateHouseStorage, regenerateNodes, applyStockpileDecay } = require('./economy/resources');
+const { regenerateNodes, applyStockpileDecay } = require('./economy/resources');
 const { tickTerrainCooldowns } = require('./land/terrain');
 const { updateRuins } = require('./conflict/ruins');
 const { updateEndgameDifficulty, maybeHandleEndgameReset } = require('./conflict/endgame');
@@ -218,7 +218,6 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   measureFlow(state, 'merchant', () => inStream('updateMerchant', () => updateMerchant(state, config, runtime, resolvedAction)));
   measureFlow(state, 'decay', () => inStream('applyStockpileDecay', () => applyStockpileDecay(state, config)));
   inStream('tickTerrainCooldowns', () => tickTerrainCooldowns(state));
-  measureFlow(state, 'storage', () => inStream('updateHouseStorage', () => updateHouseStorage(state, config)));
   inStream('regenerateNodes', () => regenerateNodes(state, config));
   inStream('updateCoastalWater', () => updateCoastalWater(state, config, runtime));
   measureFlow(state, 'raids', () => inStream('updateRaidTick', () => updateRaidTick(state, config, runtime)));
