@@ -449,7 +449,7 @@
       {
         "id": "lake_country",
         "name": "Lake Country",
-        "difficulty": "Standard",
+        "difficulty": "Challenging",
         "focus": "Lakes and marshes",
         "description": "A land of lakes and reed marshes: water everywhere, farmland between the shores.",
         "seed": null,
@@ -473,7 +473,7 @@
       {
         "id": "divided_halls",
         "name": "Divided Halls",
-        "difficulty": "Gentle",
+        "difficulty": "Standard",
         "focus": "Social bonds",
         "description": "More frequent rivalries and grudges test the cohesion of a larger founding colony.",
         "seed": null,
@@ -507,7 +507,7 @@
       {
         "id": "crowded_hearth",
         "name": "Crowded Hearth",
-        "difficulty": "Gentle",
+        "difficulty": "Standard",
         "focus": "Housing and growth",
         "description": "Twenty settlers arrive together. Costlier, slower houses test the building economy.",
         "seed": null,
@@ -530,7 +530,7 @@
       {
         "id": "great_range",
         "name": "The Great Range",
-        "difficulty": "Standard",
+        "difficulty": "Gentle",
         "focus": "Under the peaks",
         "description": "One long mountain range splits the land; the hold rises in its shadow.",
         "seed": null,
@@ -554,7 +554,7 @@
       {
         "id": "canyon_plateau",
         "name": "Canyon Plateau",
-        "difficulty": "Gentle",
+        "difficulty": "Standard",
         "focus": "Cliffs and mesas",
         "description": "High tablelands cut by canyons and scarps, with farmland on the rims.",
         "seed": null,
@@ -606,7 +606,7 @@
       {
         "id": "arena_of_stone",
         "name": "Arena of Stone",
-        "difficulty": "Gentle",
+        "difficulty": "Standard",
         "focus": "Champions and injuries",
         "description": "Larger tournaments, harder injuries and faster training test fighter rotation and recovery.",
         "seed": null,
@@ -630,7 +630,7 @@
       {
         "id": "perilous_hunt",
         "name": "Perilous Hunt",
-        "difficulty": "Standard",
+        "difficulty": "Challenging",
         "focus": "Beasts and hunters",
         "description": "Dangerous game and roaming beasts: hunters and raiders alike pay in blood.",
         "seed": null,
@@ -738,7 +738,7 @@
       {
         "id": "raider_frontier",
         "name": "Raider Frontier",
-        "difficulty": "Hard",
+        "difficulty": "Expert",
         "focus": "Defense and recovery",
         "description": "Earlier, more frequent and deadlier raids in three seasons a year. Recover between attacks and protect the hold.",
         "seed": null,
@@ -826,7 +826,7 @@
       {
         "id": "barren_steppe",
         "name": "Barren Steppe",
-        "difficulty": "Hard",
+        "difficulty": "Challenging",
         "focus": "Dry and poor land",
         "description": "Wind-swept steppe with poor soil and little water: the land gives grudgingly.",
         "seed": null,
@@ -5369,8 +5369,8 @@
       "dryWeather": ["clear", "cold"]
     },
     "treasure": {
-      "enabled": false,
-      "chance": { "hut": 0.001, "boat": 0.0006, "offshore": 0.001 },
+      "enabled": true,
+      "chance": { "hut": 0.001, "boat": 0.0004, "offshore": 0.0006 },
       "stormTicks": 60,
       "stormFactor": 2,
       "grades": { "crate": 0.75, "chest": 0.22, "coffer": 0.03 },
