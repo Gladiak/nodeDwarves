@@ -21,6 +21,7 @@ const TIMES_FILE = path.join(ROOT, '.cache', 'test_times.json');
 // Every suite of `npm test`, in the order the old serial chain ran them.
 const SUITES = [
   'scripts/tools/audit_narrative_producers.js',
+  'scripts/test/test_architecture_contracts.js',
   'scripts/test/test_narrative_contracts.js',
   'scripts/test/test_time_controls.js',
   'scripts/test/test_chronicle_contracts.js',
