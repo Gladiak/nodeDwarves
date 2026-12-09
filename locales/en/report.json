@@ -249,7 +249,6 @@
     "died_out": "The colony has died out.",
     "shrinking_fast": "Shrinking fast: check deaths on the People page.",
     "shrinking": "Slowly shrinking: more deaths than births.",
-    "paced": "Growing at a paced rate, so generations do not age out all at once.",
     "growing": "Growing.",
     "stable": "Stable.",
     "no_trend": "Trend appears after a while."

@@ -1,6 +1,6 @@
 'use strict';
 
-// Relief terrain generator (STRATEGY.md E80, `display.terrain.generator: "relief"`): every world draws an
+// Relief terrain generator (STRATEGY.md E80, the only surface generator since E215): every world draws an
 // archetype from its seed (great range, twin ranges with a pass, lone massif, highland rim, broken hills,
 // basin, canyon plateau, lakeland) plus, for a third of the worlds, a secondary range. Ranges are curved
 // spines with one crest along their axis (summits and saddles along the way, so no closed rings), measured

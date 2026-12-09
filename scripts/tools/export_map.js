@@ -1905,8 +1905,7 @@ function buildMetadata(options) {
     },
     terrain: {
       seed: Number.isFinite(terrain.seed) ? terrain.seed : null,
-      mode:
-        options.config.display && options.config.display.terrain ? "valley" : null,
+      mode: terrain.generator ? String(terrain.generator) : null,
       width: Number.isFinite(terrain.width) ? terrain.width : null,
       height: Number.isFinite(terrain.height) ? terrain.height : null,
     },

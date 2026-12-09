@@ -36,10 +36,8 @@ function buildStrategicObservation(state, config) {
     if (Number(dwarf.ageTicks || 0) < yearTicks) recent += 1;
   }
   const share = (count) => (population > 0 ? clamp(count / population, 0, 1) : 0);
-  const cap = config && config.population && config.population.reproduction
-    && config.population.reproduction.growthCap;
-  const burst = Math.max(1, Number(cap && cap.burst || 2));
-  const budget = state && state.growthCap ? clamp(Number(state.growthCap.budget || 0) / burst, 0, 1) : 1;
+  // The old birth budget is gone (game v2 births follow the land, demography V8): the feature stays full.
+  const budget = 1;
   const ledger = state && state.modifierLedger && state.modifierLedger.needDecay
     && state.modifierLedger.needDecay.colony;
   const pace = ledger && Number.isFinite(Number(ledger.bounded)) ? Number(ledger.bounded) : 1;

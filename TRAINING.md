@@ -316,7 +316,7 @@ The policy is paid every step by a compact outcome reward (`src/ai/outcome_rewar
 | avoidable deaths | -10 each | every life counts: a death costs more than a new life can ever earn, so growth never offsets deaths |
 | distress | -1 x share of dwarves hungry or thirsty | suffering before it kills |
 | reserves | +0.3 x food/water stock against 2 per dwarf (capped) | a buffer for bad years |
-| progress | +20 per Underrealm depth, +5 per landmark stage, +0.2 x prestige | the colony also builds a legacy |
+| progress | +20 per Underrealm depth, +0.2 x prestige | the colony also builds a legacy |
 | drawdown | -1 x (cycle population peak - population) / 100 | a bust after a boom costs |
 | extinction | -2,000 once | losing the colony outweighs any boom before it |
 

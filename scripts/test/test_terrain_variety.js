@@ -4,7 +4,7 @@
 // Terrain variety contracts (STRATEGY.md E80) for the relief generator: the same seed gives the same world,
 // every world archetype appears, maps differ from each other (mountain layouts barely overlap), ranges do
 // not form closed rings, mountains have real summits, the gameplay floors hold (food, pasture, stone,
-// mountain tiles, walkable ground, a bounded water share), the old valley generator stays selectable, and the
+// mountain tiles, walkable ground, a bounded water share), and the
 // sea as salt water (FISHING.md 5.1) changes only the sea of coast worlds.
 
 const assert = require('assert');
@@ -22,7 +22,6 @@ const { tileInfo, lensTranslator } = require('../../src/render/lens/lens_text');
 
 const SEEDS = 80;
 const base = loadConfig(path.join(__dirname, '..', '..', 'config.json'));
-assert.equal(base.display.terrain.generator, 'relief', 'the game uses the relief generator');
 const MOUNT = new Set(['mountain', 'stone']);
 
 // Varied worlds (E205): the switch on, with the configured weights once every varied archetype has one, else
@@ -34,11 +33,10 @@ function variedRelief() {
   return relief;
 }
 
-// Terrain of one seed on a 120 x 40 terminal (118 x 38 map), optionally with another generator or relief settings.
-function terrainFor(seed, generator = null, relief = null) {
+// Terrain of one seed on a 120 x 40 terminal (118 x 38 map), optionally with other relief settings.
+function terrainFor(seed, relief = null) {
   const config = JSON.parse(JSON.stringify(base));
   config.display = { ...config.display, autoSize: false, width: 120, height: 40, terrain: { ...config.display.terrain, seed } };
-  if (generator) config.display.terrain.generator = generator;
   if (relief) config.display.terrain.relief = relief;
   const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
   return createTerrain(config, runtime, null);
@@ -87,12 +85,12 @@ assert.notEqual(digest(terrainFor(4243)), digest(first), 'two seeds gave the sam
 function checkWorlds(label, relief, archetypes) {
   const kinds = {}; const masks = []; let ringCount = 0; let peakSum = 0;
   for (let i = 1; i <= SEEDS; i += 1) {
-    const terrain = terrainFor(i * 101, null, relief);
+    const terrain = terrainFor(i * 101, relief);
     const { types, width: W, height: H } = terrain; const kind = terrain.relief.archetype; const at = `${label} seed ${i * 101} (${kind})`;
     kinds[kind] = (kinds[kind] || 0) + 1;
     const counts = {}; for (const row of types) for (const t of row) counts[t] = (counts[t] || 0) + 1;
     const total = W * H; const minimums = base.display.terrain.minimumTiles; const sea = kind === 'coast';
-    // The food floor is best effort near water (the valley generator also lands a few tiles short): 95%.
+    // The food floor is best effort near water: 95%.
     assert.ok((counts.food || 0) >= 0.95 * minimums.food, `${at}: ${counts.food || 0} food tiles < 95% of ${minimums.food}`);
     assert.ok((counts.pasture || 0) >= minimums.pasture, `${at}: too few pasture tiles`);
     assert.ok((counts.stone || 0) >= minimums.stone, `${at}: too few stone tiles`);
@@ -129,13 +127,9 @@ const active = base.display.terrain.relief.variety && base.display.terrain.relie
 const results = [checkWorlds('game', null, active ? VARIED_ARCHETYPES : ARCHETYPES)];
 if (!active) results.push(checkWorlds('varied', variedRelief(), VARIED_ARCHETYPES));
 // Varied worlds: the same seed gives the same world, and the switch changes the world.
-const varied = terrainFor(4242, null, variedRelief());
-assert.equal(digest(terrainFor(4242, null, variedRelief())), digest(varied), 'varied worlds: the same seed must give the same world');
+const varied = terrainFor(4242, variedRelief());
+assert.equal(digest(terrainFor(4242, variedRelief())), digest(varied), 'varied worlds: the same seed must give the same world');
 
-// The old valley generator stays selectable (old-game profile, c08 reference) and deterministic.
-const valley = terrainFor(4242, 'valley');
-assert.ok(!valley.generator && !valley.relief, 'the valley generator returned a relief terrain');
-assert.equal(JSON.stringify(terrainFor(4242, 'valley').types), JSON.stringify(valley.types), 'the valley generator is not deterministic');
 
 // The sea as salt water (FISHING.md 5.1, `variety.sea.terrain`): on a coast world the sea and the lakes touching it
 // become `sea` and nothing else changes; deep water is not walked and the shallow band is waded, no sea cell is built
@@ -153,8 +147,8 @@ function checkSea() {
   let coasts = 0; let inland = 0; let shallow = 0; let deep = 0;
   for (let i = 1; i <= SEEDS && (coasts < 4 || inland < 2); i += 1) {
     const seed = i * 101;
-    const off = terrainFor(seed, null, seaRelief(false));
-    const on = terrainFor(seed, null, seaRelief(true));
+    const off = terrainFor(seed, seaRelief(false));
+    const on = terrainFor(seed, seaRelief(true));
     const { width: W, height: H } = on;
     const at = `sea seed ${seed} (${on.relief.archetype})`;
     assert.ok(!('brackish' in off), `${at}: the switch off added brackish cells`);
@@ -167,7 +161,7 @@ function checkSea() {
     }
     if (coasts >= 4) continue;
     coasts += 1;
-    assert.equal(digest(terrainFor(seed, null, seaRelief(true))), digest(on), `${at}: the sea is not deterministic`);
+    assert.equal(digest(terrainFor(seed, seaRelief(true))), digest(on), `${at}: the sea is not deterministic`);
     const depth = seaDepths(on.types, settings);
     const water = getTerrainResourcePredicate(on, config.resources.terrainAllowed, 'water');
     let sea = 0;
@@ -219,4 +213,4 @@ function checkSea() {
 }
 results.push(checkSea());
 
-console.log(`Terrain variety: PASS ${SEEDS} worlds each: ${results.join('; ')}; floors, determinism, valley generator`);
+console.log(`Terrain variety: PASS ${SEEDS} worlds each: ${results.join('; ')}; floors, determinism`);

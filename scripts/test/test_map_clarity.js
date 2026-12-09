@@ -699,7 +699,7 @@ if (Object.keys(ruinGlyphs).length) {
 
 // Altitude belts (display.terrain.belts) on a highland world: conifers, alpine meadow and snow drawn from the
 // relief, the snow line lower in winter than in summer, the terrain types untouched, the levels pure and cached,
-// nothing with the belts off or on the valley generator, and no Math.random.
+// nothing with the belts off, and no Math.random.
 {
   const world = loadConfig(configPath);
   world.display.terrain.seed = 34;
@@ -770,10 +770,6 @@ if (Object.keys(ruinGlyphs).length) {
   const cold = buildGridBase(state, world, runtime, palette, '.', { snowDrop: 0.22 });
   check(snowCells(cold) > snowCells(summer), `cold weather brought no snow down (${snowCells(cold)} <= ${snowCells(summer)})`);
   check(cold.every((row, y) => row.every((cell, x) => strip(cell) === strip(summer[y][x]))), 'cold weather changed a glyph');
-  const valley = loadConfig(configPath);
-  valley.display.terrain.generator = 'valley';
-  valley.display.terrain.seed = 34;
-  check(altitudeBelts(createInitialState(valley, runtime).terrain, valley) === null, 'altitude belts on the valley generator');
 }
 
 // The Underrealm view (`display.underrealm_view`): the rock drawn as a mass of stone without a glyph, lighter than the

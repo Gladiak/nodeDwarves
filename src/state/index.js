@@ -1970,6 +1970,7 @@ function createInitialState(config, runtime, terrain = createTerrain(config, run
       fertileAdults: 0,
       pregnancies: 0,
       cooldowns: 0,
+      // inert since the maintenance pass (E215); dropped at the next game version
       resourceFactorSum: 0,
       crowdingFactorSum: 0,
       moraleFactorSum: 0,

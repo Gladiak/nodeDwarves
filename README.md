@@ -57,7 +57,7 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - 🗺️ Every map has its own character: richer or poorer fields and springs, milder or harsher winters, quieter or busier raiders. The same seed always gives the same world.
 - 🏛️ Without an AI, the Colony Council steers with simple, fixed rules: more providers when the harvests run thin,
   bigger winter reserves before a poor year, prudence in outbreaks, ventures only while food is safe.
-- 🎯 The AI is trained on what actually matters: a big, alive colony, few avoidable deaths, full larders and real progress (deeper Underrealm, landmarks, prestige). Promotion is judged over 8,000-tick games, where bad choices have time to bite.
+- 🎯 The AI is trained on what actually matters: a big, alive colony, few avoidable deaths, full larders and real progress (deeper Underrealm, prestige). Promotion is judged over 8,000-tick games, where bad choices have time to bite.
 - 🤝 External camps, diplomacy pressure, contracts, and faction trade opportunities.
 - 🎭 Social drama + schism systems for long-horizon political and morale instability. Friendships,
   mentorships, rivalries, and grudges leave slow, bounded memories that shape mood and colony climate.
@@ -428,8 +428,7 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
   panel (`guild/`); `src/runtime/` the menus and controls, `src/telemetry/` the Colony Report and diagnostics.
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: `test/` (the `npm test` suites), `validate/`, `ai/` (training recipe, scorecard, champion),
-  `kingdoms/`, `bench/` (benchmarks, simulation fingerprint), `tools/` (audits, map export, cleanup) and
-  `profiles/`.
+  `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, map export, cleanup).
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
 - `experiments/`: measurement tools for DEVELOPMENT.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate

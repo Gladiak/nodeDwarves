@@ -36,7 +36,7 @@ function resolveWaterMotion(config, animationMs) {
 // Downstream distance of every river tile: steps along the river from its sources, the high ends of each
 // connected stretch (tiles with a single river neighbour at or above the stretch's median elevation), so
 // ripples run with the current and tributaries flow into their main river. Without an elevation layer
-// (valley generator) a stretch flows from its first end in map order. Cached per terrain object (pure: the
+// a stretch flows from its first end in map order. Cached per terrain object (pure: the
 // terrain types and elevation never change after generation; a new map is a new object).
 const flowCache = new WeakMap();
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];

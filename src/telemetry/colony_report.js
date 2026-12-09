@@ -343,7 +343,6 @@ function collectColonyFacts(state, config, context = {}) {
     populationTrend: readHistoryTrend(history, 'population', yearTicks),
     stages: countLifeStages(dwarves),
     births: Math.max(0, Number(safeState.birthsCount || 0)),
-    birthsPaced: Boolean(safeState.growthCap && Number(safeState.growthCap.budget) < 1),
     deaths: Math.max(0, Number(safeState.deathsCount || 0)),
     deathsByCause: safeState.deathsByCause || {},
     council: safeState.steward && typeof safeState.steward === 'object' ? safeState.steward : null,
@@ -672,7 +671,7 @@ function assessPopulation(facts) {
     return row(STATUS_WATCH, value, tr('report.population.shrinking'));
   }
   if (change > 0) {
-    return row(STATUS_GOOD, value, tr(facts.birthsPaced ? 'report.population.paced' : 'report.population.growing'));
+    return row(STATUS_GOOD, value, tr('report.population.growing'));
   }
   return row(STATUS_GOOD, value, tr(trend.known ? 'report.population.stable' : 'report.population.no_trend'));
 }

@@ -8260,21 +8260,10 @@
     },
     "reproduction": {
       "enabled": true,
-      "growthCap": {
-        "enabled": true,
-        "maxAnnualGrowth": 0.25,
-        "minBirthsPerYear": 20,
-        "burst": 2
-      },
       "gestationTicks": 50,
       "baseChance": 0.005,
       "cooldownTicks": 300,
-      "resourcePerCapita": {
-        "food": 2,
-        "water": 2
-      },
       "softCap": 620,
-      "crowdingMinFactor": 0.04,
       "moraleInfluence": 0.35,
       "birthCost": {
         "food": 0.54,

@@ -455,6 +455,15 @@ function createRuinsSmokeConfig() {
   return config;
 }
 
+// The founders' ages are drawn and most start as children: make the first `count` prime adults.
+function ensureAdults(state, config, count) {
+  for (const dwarf of state.dwarves.slice(0, count)) {
+    if (dwarf.lifeStage === 'adult') continue;
+    dwarf.ageTicks = Number(config.population.aging.fertileStart) + 1;
+    dwarf.lifeStage = 'adult';
+  }
+}
+
 // Build a deterministic runtime+state pair for ruins-governor scenarios.
 function createRuinsSmokeState(config, options = {}) {
   const runtime = buildRuntime(config.display, {
@@ -464,6 +473,12 @@ function createRuinsSmokeState(config, options = {}) {
   const state = createInitialState(config, runtime);
   state.stockpile.expedition_kit = 20;
   state.stockpile.mithril = 20;
+  // Parties come from the guards (castes, X2 D-c); the founders' ages are drawn, so three are made adult guards.
+  for (const dwarf of state.dwarves.slice(0, 3)) {
+    dwarf.ageTicks = Number(config.population.aging.fertileStart) + 1;
+    dwarf.lifeStage = 'adult';
+    dwarf.caste = 'guards';
+  }
 
   const structures = Array.isArray(state.structures) ? state.structures : [];
   if (!structures.some((entry) => entry && entry.type === 'ruins')) {
@@ -586,7 +601,9 @@ function createEndgameRuinsBalanceState(config, repeatable) {
     dwarf.expedition = false;
     dwarf.underrealmDuty = null;
     dwarf.age = 100;
+    dwarf.ageTicks = Number(config.population.aging.fertileStart) + 1;
     dwarf.lifeStage = 'adult';
+    dwarf.caste = 'guards';
   }
   state.stockpile = {
     ...state.stockpile,
@@ -645,8 +662,9 @@ function validateEndgameRuinsBalanceContract() {
   const apexExpedition = apex.state.ruins.expeditions[0];
   assert(apexExpedition, 'Endgame balance contract: maximum D10 loadout remained blocked.');
   assert(
-    apexExpedition.readiness.depth === 10 && apexExpedition.readiness.status === 'warning',
-    'Endgame balance contract: D10 should remain a dispatchable warning-zone challenge.',
+    // The recommended score is capped at what the colony's best gear can reach (X3), so the maximum loadout is ready.
+    apexExpedition.readiness.depth === 10 && ['ready', 'warning'].includes(apexExpedition.readiness.status),
+    'Endgame balance contract: D10 should remain dispatchable.',
   );
   assert(
     apex.state.ruins.readinessGate.score
@@ -759,7 +777,7 @@ function createUnderrealmCrewSmokeState(config) {
     lifeStage: 'adult',
     ageTicks: 1200 + index,
     spawnIndex: index + 1,
-    role: index % 3 === 0 ? 'gatherer' : (index % 3 === 1 ? 'builder' : 'manager'),
+    caste: index % 3 === 0 ? 'providers' : (index % 3 === 1 ? 'builders' : 'delvers'),
     job: null,
     expedition: false,
     underrealmChampionSurvivals: 0,
@@ -1281,6 +1299,7 @@ function validateWarriorsGovernorThresholdApplicationContract() {
     rows: Number(config.display.height || 45),
   });
   const state = createInitialState(config, runtime);
+  ensureAdults(state, config, 2);
   const adults = (Array.isArray(state.dwarves) ? state.dwarves : [])
     .filter((dwarf) => dwarf && String(dwarf.lifeStage || '') === 'adult');
   assert(adults.length >= 2, 'Warriors threshold contract: insufficient adults for threshold checks.');
@@ -1499,6 +1518,7 @@ function validateWarriorsExpeditionPhase2Contract() {
   };
 
   const { state, runtime } = createRuinsSmokeState(config, { warningMode: false });
+  ensureAdults(state, config, 3);
   const adults = (Array.isArray(state.dwarves) ? state.dwarves : [])
     .filter((dwarf) => dwarf && dwarf.lifeStage === 'adult');
   assert(adults.length >= 3, 'Warriors phase2 contract: insufficient adult dwarves for dispatch test.');
@@ -1647,6 +1667,7 @@ function validateWarriorsTournamentPhase3Contract() {
   };
   combatChampion.activeDwarfId = null;
 
+  ensureAdults(state, config, 3);
   const adults = (Array.isArray(state.dwarves) ? state.dwarves : [])
     .filter((dwarf) => dwarf && dwarf.lifeStage === 'adult');
   assert(adults.length >= 3, 'Warriors phase3 contract: insufficient adult dwarves for tournament scenario.');
@@ -1885,6 +1906,7 @@ function validateWarriorsProgressionPhase4Contract() {
     rows: Number(config.display.height || 45),
   });
   const state = createInitialState(config, runtime);
+  ensureAdults(state, config, 2);
   const adults = (Array.isArray(state.dwarves) ? state.dwarves : [])
     .filter((dwarf) => dwarf && dwarf.lifeStage === 'adult');
   assert(adults.length >= 2, 'Warriors phase4 contract: insufficient adult dwarves for progression scenario.');
@@ -2018,6 +2040,7 @@ function validateWarriorsTelemetryPhase5Contract() {
     rows: Number(config.display.height || 45),
   });
   const state = createInitialState(config, runtime);
+  ensureAdults(state, config, 5);
   const adults = (Array.isArray(state.dwarves) ? state.dwarves : [])
     .filter((dwarf) => dwarf && dwarf.lifeStage === 'adult');
   assert(adults.length >= 5, 'Warriors phase5 contract: insufficient adults for top-5 telemetry test.');

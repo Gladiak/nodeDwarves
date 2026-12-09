@@ -105,8 +105,7 @@ function checkLegend(config, languages) {
   for (const lang of languages.filter((entry) => entry !== SOURCE_LANGUAGE)) {
     full.display.language = lang;
     for (const underrealmActive of [false, true]) {
-      for (const generator of ['relief', 'valley']) {
-        full.display.terrain.generator = generator;
+      {
         const { legendParts, terrainParts } = buildLegendSections(full, { detailed: true, underrealmActive });
         const english = buildLegendSections({ ...full, display: { ...full.display, language: 'en' } }, { detailed: true, underrealmActive });
         const shown = [...legendParts, ...terrainParts].map((entry) => entry.text);

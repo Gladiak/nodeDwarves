@@ -101,6 +101,8 @@ try {
     types: Array.from({ length: 30 }, () => Array(60).fill('plain')) };
   state.nodes = []; state.structures = [];
   worker.x = 2; worker.y = 2;
+  // A prime adult with no building experience works at pace 1 (demography V8, castes V9).
+  worker.ageTicks = config.population.aging.fertileStart + 1; worker.lifeStage = 'adult'; worker.experience = {};
   worker.job = { id: 'guild_build', type: 'build', structureType: 'house',
     target: { x: 2, y: 2 }, workRemaining: 1000 };
   state.jobs = [worker.job];
@@ -123,6 +125,7 @@ try {
   organic.terrain = state.terrain; organic.structures = []; organic.nodes = [];
   organic.raid.active = false;
   const builder = organic.dwarves[0];
+  builder.ageTicks = config.population.aging.fertileStart + 1; builder.lifeStage = 'adult';
   for (let index = 0; index < 3; index += 1) {
     builder.x = 3 + index * 3; builder.y = 3;
     builder.job = { id: `real_build_${index}`, type: 'build', structureType: 'house',

@@ -32,7 +32,7 @@ function fixture() {
   const state = seeded(101, () => createInitialState(config, runtime));
   const field = config.population.pathing.field;
   delete field.road_affinity;
-  Object.assign(field, { temperature: 0, terrainWeight: 0, crowdWeight: 0, inertiaWeight: 0 });
+  Object.assign(field, { temperature: 0, crowdWeight: 0, inertiaWeight: 0 });
   field.roadAffinity = { enabled: true, profile: 'pragmatic', routing_mode: 'cost_guarded',
     minTargetDistance: 10 };
   state.terrain = { width: 60, height: 30,
