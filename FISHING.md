@@ -787,8 +787,8 @@ iron and a rare mineral), three in a hundred the ancestors' coffer (2-3 rare min
 the stores, the Event Log and the Colony Report's fishery row: about 3 a game (none in one game of five, up to 15-18).
 On the complete set the goods change nothing measurable (against an empty placebo); on by the user's decision.
 
-**Not built**: weirs, ice fishing, the curing house as a building, the herring glut as an event, the harbour,
-swimming and rescue (stage 5), fish ponds and the salt trade (stage 6), the `seamanship` technique (the boats
+**Not built**: the curing house as a building, the herring glut as an event, the harbour, rescue (stage 5;
+weirs, ice fishing and swimming were built behind switches in section 14), fish ponds and the salt trade (stage 6), the `seamanship` technique (the boats
 fish offshore from the start), and council levers for fishing (the defaults are used).
 
 ## 14. Salt for the land, ice, swimming and weirs (2026-12-09)
@@ -867,11 +867,26 @@ Today a dwarf walks over lakes and rivers as over grass (both are walkable witho
 
 ### 14.5 Measurement
 
-Each part on its own against the game as it is (council, the reduced set first: 8 games of set D to the first Age
-end with `solidity_probe.js --seeds`), then the three together on the complete set (set D plus fresh games) if the
-reduced test is promising. Judged on: avoidable deaths per 100 dwarf-years (the drownings named), the Age's end,
-food and drink against need, salt made and used by source, herd yield, the share of trips that ford, swim or walk
-the ice, the weirs' catch against the huts'. Cost: fingerprint seconds before and after.
+Each part on its own against the game as it is (council, the reduced set first: 24 games of set D to the first Age
+end with `solidity_probe.js --seeds`), then the three together on the complete set (set D plus 48 fresh games).
+Judged on: avoidable deaths per 100 dwarf-years (the drownings named), the Age's end, food and drink against need,
+salt made and used by source, herd yield, the cells forded, swum and walked on the ice, the weirs' catch against the
+huts'. Cost: CPU seconds of the fingerprint games with the switches off and on.
+
+**Reduced test (`DEVELOPMENT.md` E216).** The first versions failed: rock salt at 0.03 left the inland herds without
+salt by the Age's end, and the crossing risk rolled every tick a dwarf stood in water drowned about twelve dwarves a
+game. Fixed (rock salt 0.08, the risk rolled on entering a water cell), each part passed on its own: the avoidable
+rate -0.006 (salt), +0.001 (weirs), -0.001 (crossing), about 0.17 drownings a game from the crossings.
+
+**Complete set (`DEVELOPMENT.md` E217).** Together, no extinction, famine or new 20% drop and every Age ended; the
+avoidable rate +0.010 on set D (SE 0.010) and -0.002 on the fresh set; 0.23-0.25 more drownings a game. Set D's hard
+tier fails the surface-raid rule: +2.25 deaths a game (SE 0.94; the fresh set's hard tier +0.08). On those 24 games
+the crossing alone gives +1.63 (SE 0.77) and salt with the weirs +1.17 (SE 0.94). A dwarf is safe from a raid only at
+home when it ends, and fords and swims slow the run home: the crossing has a real path to these deaths, salt and the
+weirs none. The switches with the three on cost about 16% more CPU time (the travel fields rebuilt with the roads,
+for the bridges). All three stay off; next, if the user wants them: salt and the weirs alone on the fresh set, and
+the crossing with a safe way home (a bridge where the paths ford most, or shelter in any house) before it is measured
+again.
 
 ## 15. Sources
 
