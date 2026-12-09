@@ -248,7 +248,7 @@ function laborMix(state, config) {
 // Per-decision signal row for experiments/reward_screen.js (read-only, no RNG): the outcome-reward
 // signals plus the age structure, so alternative rewards can be replayed offline, and the growth and
 // reserves lever values (u in [0, 1]) of the action in force, -1 when the player sets no lever.
-const SIGNAL_FIELDS = ['tick', 'pop', 'avoidableDeaths', 'distressShare', 'reserve', 'depth', 'landmarkStages',
+const SIGNAL_FIELDS = ['tick', 'pop', 'avoidableDeaths', 'distressShare', 'reserve', 'depth',
   'prestige', 'lifeAhead', 'fertile', 'elders', 'cycle', 'peak', 'growthLever', 'reservesLever'];
 function signalRow(tick, signals, state, config, action = null) {
   const levers = (action && action.levers) || {};
@@ -268,7 +268,7 @@ function signalRow(tick, signals, state, config, action = null) {
     if (age >= Number(aging.oldAgeStart || Infinity) * scale) elders += 1;
   }
   return [tick, signals.population, signals.avoidableDeaths, signals.distressShare, signals.reserve,
-    signals.depth, signals.landmarkStages, signals.prestige, +lifeAhead.toFixed(3), fertile, elders,
+    signals.depth, signals.prestige, +lifeAhead.toFixed(3), fertile, elders,
     Number((state.cycleStats && state.cycleStats.count) || 0), signals.peak, lever('growth'), lever('reserves')];
 }
 
@@ -343,7 +343,7 @@ function runEpisode(task, options, hooks = {}) {
     const reward = { total: 0, terms: {} };
     const signalRows = options.recordSignals ? [signalRow(0, signals, state, config)] : null;
     // Progress milestones (cycle-safe: counters that reset count from zero).
-    const progress = { maxDepth: signals.depth, landmarkStages: 0, prestige: 0 };
+    const progress = { maxDepth: signals.depth, prestige: 0 };
     const gain = (current, previous) => (current >= previous ? current - previous : current);
     // Narrative output: new Event Log entries per category and how many are notable or above.
     const narrative = { total: 0, notable: 0, byCategory: {} };
@@ -402,7 +402,6 @@ function runEpisode(task, options, hooks = {}) {
         for (const [key, value] of Object.entries(step.terms)) reward.terms[key] = (reward.terms[key] || 0) + value;
         if (signalRows) signalRows.push(signalRow(tick, next, state, config, action));
         progress.maxDepth = Math.max(progress.maxDepth, next.depth);
-        progress.landmarkStages += gain(next.landmarkStages, signals.landmarkStages);
         progress.prestige += gain(next.prestige, signals.prestige);
         signals = next;
       }

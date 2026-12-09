@@ -156,7 +156,7 @@ test('proportional allocation follows weights and an explicit zero ignores a res
 
 test('outcome reward counts avoidable deaths, progress and extinction once', (config, state) => {
   config.ai.reward = { population: 1, populationScale: 10, deaths: 2, distress: 1,
-    distressThreshold: 0.6, reserves: 0.5, reservePerCapita: 1, depth: 3, landmarkStage: 1,
+    distressThreshold: 0.6, reserves: 0.5, reservePerCapita: 1, depth: 3,
     prestige: 0.5, drawdown: 0.5, extinction: 7 };
   state.dwarves = state.dwarves.slice(0, 4);
   delete state.populationPeak;
@@ -166,14 +166,12 @@ test('outcome reward counts avoidable deaths, progress and extinction once', (co
   state.stockpile.water = 8;
   state.deathsByCause = { oldAge: 5, raid: 1 };
   state.underrealm = { ...(state.underrealm || {}), maxUnlockedDepth: 1 };
-  state.landmarks = { ...(state.landmarks || {}), stats: { stagesBuilt: 2 } };
   state.prestige = { ...(state.prestige || {}), total: 4 };
   const before = computeOutcomeSignals(state, config);
   assert.equal(before.distressShare, 0.25);
   assert.equal(before.reserve, 0.5);
   state.deathsByCause = { oldAge: 9, raid: 2, starvation: 1 };
   state.underrealm.maxUnlockedDepth = 2;
-  state.landmarks.stats.stagesBuilt = 3;
   state.prestige.total = 6;
   const after = computeOutcomeSignals(state, config);
   const step = computeOutcomeReward(before, after, config);
@@ -181,7 +179,7 @@ test('outcome reward counts avoidable deaths, progress and extinction once', (co
   assert.equal(step.terms.deaths, -4, 'old age is not an avoidable death');
   assert.equal(step.terms.distress, -0.25);
   assert.equal(step.terms.reserves, 0.25);
-  assert.equal(step.terms.progress, 3 + 1 + 1);
+  assert.equal(step.terms.progress, 3 + 1);
   assert.equal(step.terms.extinction, 0);
   state.dwarves = [];
   const empty = computeOutcomeSignals(state, config);

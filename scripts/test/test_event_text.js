@@ -56,7 +56,7 @@ function checkTemplates(event) {
   assert(ids.length >= 150, `Only ${ids.length} event patterns.`);
   for (const id of ids) {
     const sample = english[`${prefix}${id}`].replace(PLACEHOLDER, (match, name) => SAMPLES[kindOf(name)]);
-    const entry = { type: id === 'landmark_condition' ? 'landmark.damaged' : 'test.sample' };
+    const entry = { type: 'test.sample' };
     assert.equal(event.eventPatternId(sample, entry), id, `"${sample}" does not reach pattern ${id}`);
     const translated = event.translateEventText(sample, IT, entry);
     assert.notEqual(translated, sample, `${id}: not translated`);

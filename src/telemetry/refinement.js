@@ -144,7 +144,7 @@ function recordGatherCompletion(state, resource, amount) {
   tracker.gatherJobs[resource] = number(tracker.gatherJobs[resource]) + 1;
 }
 
-// Count normal structures and successful temple/landmark stage completions.
+// Count normal structures and successful temple stage completions.
 function recordConstructionCompletion(state) {
   const tracker = getMovementObserver(state);
   if (tracker) tracker.constructionJobs += 1;

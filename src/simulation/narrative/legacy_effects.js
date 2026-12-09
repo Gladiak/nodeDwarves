@@ -3,8 +3,7 @@
 const { verifyChronicleRecord } = require('./chronicle');
 
 const EFFECT_SCHEMA_VERSION = 1;
-const BUILD_TYPES = new Set(['construction.structure_completed', 'landmark.stage_completed',
-  'temple.stage_completed']);
+const BUILD_TYPES = new Set(['construction.structure_completed', 'temple.stage_completed']);
 
 // Resolve the first typed effect with strict finite, ratio and magnitude ceilings.
 function getLegacyEffectSettings(config) {

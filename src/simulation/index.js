@@ -45,7 +45,6 @@ const { updateWarriors } = require('./conflict/warriors');
 const { updateWorldEvents, getWorldEventModifier } = require('./conflict/world_events');
 const { updateExternalCamps } = require('./conflict/external_camps');
 const { updateEpicConflicts } = require('./conflict/epic_conflicts');
-const { updateLandmarks } = require('./culture/landmarks');
 const { ensureSettlementFoundingEvent } = require('./narrative/lifecycle_events');
 const { advanceStoryDirector } = require('./narrative/story_director');
 const { resolveLegacyEffects } = require('./narrative/legacy_effects');
@@ -190,7 +189,6 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   // Explorers' Guild (EVIDENCE.md 6.1): recalls, parties on the road, the board and dispatch; off by default.
   inStream('updateGuild', () => updateGuild(state, config));
   measureFlow(state, 'sieges', () => inStream('updateEpicConflicts', () => updateEpicConflicts(state, config)));
-  inStream('updateLandmarks', () => updateLandmarks(state, config, runtime));
   inStream('assignHousing', () => assignHousing(state, config));
   inStream('updateRelationships', () => updateRelationships(state, config));
   inStream('updateSocialDrama', () => updateSocialDrama(state, config, resolvedAction));

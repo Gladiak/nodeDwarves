@@ -194,7 +194,7 @@ const CP437 = new Set([...' ☺☻♥♦♣♠•◘○◙♂♀♪♫☼►◄�
   + 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■']);
 // The other characters share the hollow face (the dwarves keep the full one) and are told apart by colour.
 const FIGURES = ['merchant', 'external_camp_caravan', 'underrealm_hostile'];
-const SHARED_OK = [['armory', 'temple_of_ancestors', 'landmark_warrior_arena'], ['underrealm_lift_down', 'underrealm_lift_locked'], FIGURES];
+const SHARED_OK = [['armory', 'temple_of_ancestors'], ['underrealm_lift_down', 'underrealm_lift_locked'], FIGURES];
 const terrainConfig = config.display.terrain;
 const glyphSources = { ...Object.fromEntries(Object.entries(config.symbols).map(([k, v]) => [`symbols.${k}`, v])),
   ...Object.fromEntries(['symbols', 'plainSymbols', 'mountainSymbols', 'hillSymbols', 'forestSymbols', 'roadSymbols', 'roadSpecialSymbols']
@@ -263,7 +263,7 @@ for (const [type, look] of weatherTypes) {
 }
 
 // Ruins of a lost civilization (`display.ruins`): CP437 glyphs no map symbol, terrain glyph or weather particle
-// uses (the Underrealm and the landmarks' outlines may share one: another layer, or the colony's own colours),
+// uses (the Underrealm may share one: another layer),
 // and, mixed into every open-land, hill and forest colour of every season, walls and towers readable on the dark
 // terminal and the fainter rubble, paths and crop marks still visible (RUIN_CONTRAST_MIN).
 const RUIN_CONTRAST_MIN = 2;

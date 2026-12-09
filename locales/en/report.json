@@ -175,7 +175,6 @@
     "council": "Council",
     "underrealm": "Underrealm",
     "temple": "Temple",
-    "landmarks": "Landmarks",
     "ruins": "Ruins",
     "tools": "Tools",
     "food_output": "Food output",
@@ -317,8 +316,7 @@
   "attention": {
     "row": "{label}: {note}",
     "world_event": "World event \"{label}\" is open for {ticks} ticks{request}.",
-    "calm": "Nothing urgent. Spare effort goes into upgrades and the Underrealm.",
-    "calm_landmarks": "Nothing urgent. Spare effort goes into upgrades, landmarks and the Underrealm."
+    "calm": "Nothing urgent. Spare effort goes into upgrades and the Underrealm."
   },
   "progress": {
     "gate_hidden": "gate not found",
@@ -330,9 +328,6 @@
     "no_crew": "No crew assigned yet.",
     "temple": "stage {stage} of {max}",
     "temple_note": "Each stage adds prestige and colony bonuses.",
-    "landmarks": "{done} of {total} complete",
-    "landmarks_damaged": "{count} damaged or abandoned.",
-    "landmarks_note": "Great works that grow in stages.",
     "ruins": "{cleared} of {rooms} rooms explored",
     "artifacts_one": "{count} artifact recovered.",
     "artifacts_other": "{count} artifacts recovered.",

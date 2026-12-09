@@ -38,7 +38,6 @@ const {
 const { getAlchemyMultiplier } = require('../economy/alchemy');
 const { findHerdById } = require('../land/wildlife');
 const { completeTempleStageBuild } = require('../culture/temple');
-const { completeLandmarkStageBuild } = require('../culture/landmarks');
 const { buildPlaceLocation, resolvePlace } = require('../../identity/place_identity');
 const { recordGatherCompletion, recordConstructionCompletion } = require('../../telemetry/refinement');
 const { resolveLegacyEffects } = require('../narrative/legacy_effects');
@@ -254,8 +253,7 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
 
   if (job.type === 'build') {
     const isTempleBuild = job.structureType === 'temple_of_ancestors';
-    const isLandmarkBuild = Boolean(job.landmarkId);
-    if (!isTempleBuild && !isLandmarkBuild && !isBuildableCell(state, runtime, targetX, targetY)) {
+    if (!isTempleBuild && !isBuildableCell(state, runtime, targetX, targetY)) {
       removeJob(state, job.id);
       dwarf.job = null;
       return;
@@ -517,14 +515,6 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
   }
   if (job.type === 'build') {
     const type = job.structureType || 'house';
-    if (job.landmarkId) {
-      const result = completeLandmarkStageBuild(state, config, job, dwarf);
-      if (result && result.completed) recordConstructionCompletion(state);
-      applyClanBuildCostPenalty(dwarf, state, config, job);
-      removeJob(state, job.id);
-      dwarf.job = null;
-      return;
-    }
     if (type === 'temple_of_ancestors') {
       const result = completeTempleStageBuild(state, config, job);
       if (result && result.completed) {

@@ -1026,7 +1026,7 @@ function configTarget(state, resource) {
 }
 
 function structureDamageRank(type) {
-  const order = ['landmark_gate_fortress', 'watchtower', 'armory', 'workshop', 'mine', 'well', 'field'];
+  const order = ['watchtower', 'armory', 'workshop', 'mine', 'well', 'field'];
   return order.indexOf(type) >= 0 ? order.indexOf(type) : 99;
 }
 

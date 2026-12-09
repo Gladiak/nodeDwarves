@@ -7,8 +7,7 @@
 //                                                               missions; not old age)
 //   distress    - weight x share of dwarves with hunger or thirst >= distressThreshold
 //   reserves    + weight x min over food/water of stock / (reservePerCapita x population), capped at 1
-//   progress    + depthWeight per Underrealm depth unlocked, landmarkWeight per landmark stage built,
-//                 prestigeWeight x prestige gained
+//   progress    + depthWeight per Underrealm depth unlocked, prestigeWeight x prestige gained
 //   drawdown    - weight x (population peak of the cycle - population) / populationScale, every step:
 //                 a bust after a boom costs (STRATEGY.md E46)
 //   extinction  - weight once, when the last dwarf dies (large: losing the colony must outweigh the
@@ -30,7 +29,6 @@ const DEFAULTS = {
   reserves: 0.3,
   reservePerCapita: 2,
   depth: 20,
-  landmarkStage: 5,
   prestige: 0.2,
   drawdown: 1,
   extinction: 2000,
@@ -80,8 +78,6 @@ function computeOutcomeSignals(state, config) {
     avoidableDeaths,
     reserve,
     depth: Math.max(0, Math.floor(num(state && state.underrealm && state.underrealm.maxUnlockedDepth))),
-    landmarkStages: Math.max(0, num(state && state.landmarks && state.landmarks.stats
-      && state.landmarks.stats.stagesBuilt)),
     prestige: Math.max(0, num(state && state.prestige && state.prestige.total)),
   };
 }
@@ -116,7 +112,6 @@ function computeOutcomeReward(previous, current, config) {
     distress: -settings.distress * current.distressShare,
     reserves: current.population > 0 ? settings.reserves * current.reserve : 0,
     progress: settings.depth * counterDelta(current.depth, prev.depth)
-      + settings.landmarkStage * counterDelta(current.landmarkStages, prev.landmarkStages)
       + settings.prestige * counterDelta(current.prestige, prev.prestige),
     drawdown: current.peak > current.population
       ? -settings.drawdown * (num(current.peak) - current.population) / settings.populationScale : 0,

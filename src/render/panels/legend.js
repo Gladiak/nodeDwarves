@@ -47,7 +47,6 @@ function buildLegendSections(config, options = {}) {
   const resourceConfig = config.resources || {};
   const nodeConfig = resourceConfig.nodes || {};
   const structureConfig = config.structures || {};
-  const landmarksConfig = config.landmarks || {};
   const terrainConfig = (config.display && config.display.terrain) || {};
   const terrainSymbols = terrainConfig.symbols || {};
   const underrealmTerrainConfig =
@@ -148,21 +147,6 @@ function buildLegendSections(config, options = {}) {
   if (livingMapLegend && !underrealmActive) {
     const { livingLegendEntries } = require('../map/living_map');
     for (const [symbol, label, key] of livingLegendEntries(config)) legendParts.push(formatEntry(symbol, label, key));
-  }
-  if (!underrealmActive && landmarksConfig.enabled !== false) {
-    const maxActive = Math.max(0, Number(landmarksConfig.max_active || 0));
-    const definitions = Object.entries(landmarksConfig.definitions || {}).slice(0, maxActive);
-    for (const [id, definition] of definitions) {
-      if (!definition || definition.enabled === false) continue;
-      legendParts.push(formatEntry(
-        String(definition.symbol || 'L'),
-        definition.label || id,
-        definition.color_key || `landmark_${id}`,
-      ));
-    }
-    const conditions = landmarksConfig.condition_symbols || {};
-    legendParts.push(formatEntry(String(conditions.damaged || 'x'), 'damaged landmark', 'landmark_damaged'));
-    legendParts.push(formatEntry(String(conditions.restoration || '~'), 'restoring landmark', 'landmark_restoration'));
   }
   const underrealmConfig = config.underrealm || {};
   const discoveryConfig = underrealmConfig.discovery || {};

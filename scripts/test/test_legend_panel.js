@@ -86,8 +86,9 @@ function validateOverflowAndNavigation() {
   state.ui.legend.page = NaN;
   assert.equal(buildLegendPanel(state, config, small).page, 0);
   const custom = clone(config);
-  custom.landmarks.enabled = true; // v2 keeps landmarks off; the overflow check needs their legend entries
-  custom.landmarks.definitions.great_hall.label = 'X'.repeat(90);
+  // A resource node with a 90-character label: the overflow check needs one legend entry longer than a line.
+  custom.resources.nodes.legend_test = {};
+  custom.resources.labels.legend_test = 'X'.repeat(90);
   const expected = buildLegendSections(custom, { detailed: true }).legendParts.find((entry) => entry.text.includes('XXXXX')).text;
   state.ui.legend.page = 0;
   const first = buildLegendPanel(state, custom, small); const pieces = [];

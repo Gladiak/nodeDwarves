@@ -2,7 +2,7 @@
 
 // Living map of game v2 (STRATEGY.md G1 V14), read-only. With `display.livingMap.enabled` the map shows
 // what the economy does: field states, farm animals at home or on their summer pasture, thinned and
-// cleared forest; landmark district rings are drawn only in overlay mode (key `o`, `state.ui.overlays`).
+// cleared forest.
 // Legacy echoes of past cycles are no longer drawn at all (decoration without gameplay, removed 2026-11-29). Every glyph comes from `config.symbols` and is listed in the legend.
 
 const { applyColor } = require('../colors');
@@ -23,10 +23,6 @@ function fieldDisplayStage(crop, seasonName) {
 
 function isLivingMap(config) {
   return Boolean(config && config.display && config.display.livingMap && config.display.livingMap.enabled === true);
-}
-
-function overlaysOn(state) {
-  return Boolean(state && state.ui && state.ui.overlays);
 }
 
 // Glyph and colour of a structure under the living map (fields by crop stage and, in fallow, by season), or null.
@@ -103,6 +99,6 @@ function livingLegendEntries(config) {
 }
 
 module.exports = {
-  isLivingMap, overlaysOn, livingStructureGlyph, fieldDisplayStage, applyLivingTerrain, renderFarmAnimals, livingLegendEntries,
+  isLivingMap, livingStructureGlyph, fieldDisplayStage, applyLivingTerrain, renderFarmAnimals, livingLegendEntries,
   FIELD_STAGES, FALLOW_BY_SEASON,
 };

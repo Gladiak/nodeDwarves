@@ -343,7 +343,7 @@ function testCycleTransition() {
   const { stepState } = require('../../src/simulation');
   const { computeOutcomeReward, rebaseForEndedCycles } = require('../../src/ai/outcome_reward');
   // Reward arithmetic: 10 deaths seen at the previous step, the cycle ended at 13, the new one has 2: 5 deaths.
-  const signals = { population: 30, avoidableDeaths: 10, distressShare: 0, reserve: 1, depth: 0, landmarkStages: 0, prestige: 0, peak: 30 };
+  const signals = { population: 30, avoidableDeaths: 10, distressShare: 0, reserve: 1, depth: 0, prestige: 0, peak: 30 };
   const deathsTerm = (previous) => computeOutcomeReward(previous, { ...signals, avoidableDeaths: 2 }, baseConfig).terms.deaths;
   assert.equal(deathsTerm(rebaseForEndedCycles(signals, 13)), -baseConfig.ai.reward.deaths * 5, 'deaths lost at a cycle transition');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-cycle-'));

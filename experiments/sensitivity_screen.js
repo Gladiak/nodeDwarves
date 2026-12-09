@@ -5,8 +5,7 @@ One-at-a-time sensitivity screen of the core tuning keys (STRATEGY.md R6).
 
 For every key in scripts/tools/audit_config.js CORE_KEYS (with --keys all, also FROZEN_KEYS), plays the same games with the key at
 (1 - delta) and (1 + delta) of its current value via challenge_probe.js --set, and reports the paired
-effect of the change on final population, avoidable deaths and progress (Underrealm depth x20 +
-landmark stages x5). A key is "sensitive" when any effect has |z| >= 2. Resumable: finished keys are
+effect of the change on final population, avoidable deaths and progress (Underrealm depth x20). A key is "sensitive" when any effect has |z| >= 2. Resumable: finished keys are
 skipped, so the screen can be stopped and restarted.
 
 Usage:
@@ -71,7 +70,7 @@ function main() {
   const metrics = {
     pop: (s) => s.final_pop,
     avoidable: (s) => s.avoidable_deaths,
-    progress: (s) => (s.progress ? s.progress.maxDepth * 20 + s.progress.landmarkStages * 5 : 0),
+    progress: (s) => (s.progress ? s.progress.maxDepth * 20 : 0),
   };
   const rows = [];
   const keys = options.keys === 'all' ? [...CORE_KEYS, ...FROZEN_KEYS] : CORE_KEYS;

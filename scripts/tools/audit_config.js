@@ -24,7 +24,7 @@ const SECTION_CLASS = {
   climate: 'core', health: 'core', demography: 'core', workPlan: 'core', castes: 'core', knowledge: 'core',
   outposts: 'core', ecology: 'core', waterWorks: 'core',
   schism: 'narrative', warriors: 'narrative', myths: 'narrative', alchemy: 'narrative',
-  landmarks: 'narrative', epic_conflicts: 'narrative', world_legacy: 'narrative',
+  epic_conflicts: 'narrative', world_legacy: 'narrative',
   experience_ledger: 'narrative', chronicle: 'narrative', story_director: 'narrative', clans: 'narrative',
   festivals: 'narrative', worldEvents: 'narrative', externalCamps: 'narrative', contracts: 'narrative',
   ruins: 'narrative', villages: 'narrative', roads: 'narrative', prestige: 'narrative', endgame: 'narrative',

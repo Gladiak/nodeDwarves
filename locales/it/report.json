@@ -175,7 +175,6 @@
     "council": "Consiglio",
     "underrealm": "Sottoregno",
     "temple": "Tempio",
-    "landmarks": "Monumenti",
     "ruins": "Rovine",
     "tools": "Attrezzi",
     "food_output": "Prod. cibo",
@@ -317,8 +316,7 @@
   "attention": {
     "row": "{label}: {note}",
     "world_event": "Evento del mondo \"{label}\" aperto per {ticks} tick{request}.",
-    "calm": "Niente di urgente. Le energie libere vanno in migliorie e nel Sottoregno.",
-    "calm_landmarks": "Niente di urgente. Le energie libere vanno in migliorie, monumenti e Sottoregno."
+    "calm": "Niente di urgente. Le energie libere vanno in migliorie e nel Sottoregno."
   },
   "progress": {
     "gate_hidden": "porta non trovata",
@@ -330,9 +328,6 @@
     "no_crew": "Nessuna squadra assegnata.",
     "temple": "fase {stage} di {max}",
     "temple_note": "Ogni fase aggiunge prestigio e bonus alla colonia.",
-    "landmarks": "{done} di {total} completati",
-    "landmarks_damaged": "{count} danneggiati o abbandonati.",
-    "landmarks_note": "Grandi opere che crescono per fasi.",
     "ruins": "{cleared} di {rooms} stanze esplorate",
     "artifacts_one": "{count} reperto recuperato.",
     "artifacts_other": "{count} reperti recuperati.",

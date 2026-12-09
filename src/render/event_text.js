@@ -23,8 +23,8 @@ const CAPTURES = {
   list: '.+?',
   text: '.+?',
 };
-// Patterns too generic to try without the event type that produces them.
-const TYPE_GUARDS = { landmark_condition: /^landmark\./ };
+// Patterns too generic to try without the event type that produces them (none today).
+const TYPE_GUARDS = {};
 const PLACEHOLDER = /\{([A-Za-z0-9_]+)\}/g;
 const SAGA_JOIN = ' Then: ';
 // Deed summaries and Chronicle claims keep the first 180 or 220 characters of a message.

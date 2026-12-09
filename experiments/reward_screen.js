@@ -107,7 +107,7 @@ function baseTerms(prev, cur, w) {
     deaths: -w.deaths * gain(cur.avoidableDeaths, prev.avoidableDeaths),
     distress: -w.distress * cur.distressShare,
     reserves: cur.pop > 0 ? w.reserves * cur.reserve : 0,
-    progress: w.depth * gain(cur.depth, prev.depth) + w.landmarkStage * gain(cur.landmarkStages, prev.landmarkStages)
+    progress: w.depth * gain(cur.depth, prev.depth)
       + w.prestige * gain(cur.prestige, prev.prestige),
     extinction: cur.pop === 0 && prev.pop > 0 ? -w.extinction : 0,
   };

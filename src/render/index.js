@@ -10,8 +10,7 @@ const { applyMapInsetPanel } = require('./panels/map_inset_panel');
 const { buildStoryRibbon, applyStoryRibbon } = require('./panels/story_ribbon');
 const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./map/story_focus_overlay');
 const { renderEpicConflicts } = require('./map/epic_conflicts');
-const { renderLandmarks } = require('./map/landmarks');
-const { isLivingMap, overlaysOn, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
+const { isLivingMap, livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { boatsView, atSea } = require('./map/fishery_view');
 const { getColorConfig, applyColor } = require('./colors');
@@ -697,9 +696,8 @@ function renderFrame(state, config, runtime, options = {}) {
   let surfaceLight = null;
   const activeUnderrealmDepth = getActiveUnderrealmDepth(state);
   const underrealmViewActive = activeUnderrealmDepth > 0;
-  // Game v2 living map (V14): what the economy does, overlays only on request.
+  // Game v2 living map (V14): what the economy does.
   const livingMap = isLivingMap(config);
-  const overlays = !livingMap || overlaysOn(state);
   // The surface night (null by day and underground): the panels darken with it.
   let surfaceNight = null;
   // Cells kept in their day colours at night besides the buildings (the Underrealm gate).
@@ -748,7 +746,6 @@ function renderFrame(state, config, runtime, options = {}) {
       structurePositions.add(`${tile.x},${tile.y}`);
     }
 
-    renderLandmarks(grid, state, config, runtime, colors, structurePositions, { districts: overlays });
     if (livingMap) renderFarmAnimals(grid, state, config, colors, structurePositions);
 
     const underrealmGate = getUnderrealmGateRenderData(state, config);

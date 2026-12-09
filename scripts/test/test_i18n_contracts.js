@@ -102,7 +102,6 @@ function checkLegend(config, languages) {
   full.raids.enabled = true;
   full.wildlife.enabled = true;
   full.externalCamps.enabled = true;
-  full.landmarks.enabled = true;
   for (const lang of languages.filter((entry) => entry !== SOURCE_LANGUAGE)) {
     full.display.language = lang;
     for (const underrealmActive of [false, true]) {

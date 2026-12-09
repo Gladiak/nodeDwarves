@@ -10,7 +10,6 @@ const { getSchismStatus } = require("../simulation/culture/schism");
 const { getSocialDramaStatus } = require("../simulation/culture/social_drama");
 const { resolveLegacyEffects } = require("../simulation/narrative/legacy_effects");
 const { getEpicConflictStatus } = require('../simulation/conflict/epic_conflicts');
-const { getLandmarkStatus } = require('../simulation/culture/landmarks');
 const {
   formatWarriorDisplayNameById,
   resolveWarriorLeagueEpicName,
@@ -202,7 +201,6 @@ function collectTelemetrySnapshot(state, config, columnWidth, options = {}) {
   const schismStatus = getSchismStatus(safeState, safeConfig);
   const socialSnapshot = buildSocialTelemetrySnapshot(safeState, safeConfig);
   const epicConflictStatus = getEpicConflictStatus(safeState);
-  const landmarkStatus = getLandmarkStatus(safeState, safeConfig);
   const shortages = Array.isArray(safeState.lastPriorities)
     ? safeState.lastPriorities
     : [];
@@ -293,7 +291,6 @@ function collectTelemetrySnapshot(state, config, columnWidth, options = {}) {
     schismStatus,
     socialSnapshot,
     epicConflictStatus,
-    landmarkStatus,
     shortages,
     governorSignals,
     stockRatioLine,
@@ -428,7 +425,6 @@ function buildTelemetrySectionModels(snapshot) {
           snapshot.templeMaxStage,
         ),
         templeProgress,
-        ...buildLandmarkSectionRows(snapshot.landmarkStatus),
         snapshot.toolLine,
         snapshot.structureLevelSummary
           ? `Structure levels: ${snapshot.structureLevelSummary}`
@@ -1256,24 +1252,6 @@ function buildEpicConflictSectionRows(status, tr = englishTr()) {
       nemesis: Math.max(0, Number(stats.nemesisVictories || 0)),
       reconciled: Math.max(0, Number(stats.reconciliations || 0)),
     }),
-  ];
-}
-
-// Present unique landmark progression and the currently exceptional district states.
-function buildLandmarkSectionRows(status) {
-  const snapshot = status && typeof status === 'object' ? status : {};
-  const entries = Array.isArray(snapshot.entries) ? snapshot.entries : [];
-  const progress = entries.filter((entry) => entry.stage > 0)
-    .map((entry) => `${entry.label} ${entry.stage}/${entry.maxStage}`)
-    .join(', ');
-  const exceptional = entries
-    .filter((entry) => ['construction', 'damaged', 'abandoned', 'restoration'].includes(entry.condition))
-    .map((entry) => `${entry.label}:${entry.condition}`)
-    .join(', ');
-  return [
-    `Landmarks: ${Math.max(0, Number(snapshot.count || 0))}/${entries.length} founded | ${Math.max(0, Number(snapshot.completed || 0))} complete`,
-    `Landmark stages: ${progress || '-'}`,
-    `District states: ${exceptional || 'stable'}`,
   ];
 }
 

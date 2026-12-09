@@ -31,7 +31,6 @@ const GAME_KEYS = [
   ['g', 'guild'],
   ['c', 'chronicle'],
   ['m M', 'map_export'],
-  ['o', 'overlays'],
   ['\u2191 \u2193', 'depth'],
   ['Esc', 'escape'],
 ];

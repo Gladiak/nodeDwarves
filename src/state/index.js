@@ -11,7 +11,6 @@ const { createExperienceLedger } = require('../simulation/narrative/experience_l
 const { createChronicleState } = require('../simulation/narrative/chronicle');
 const { createWorldLegacyState } = require('../simulation/narrative/world_legacy');
 const { createEpicConflictState } = require('../simulation/conflict/epic_conflicts');
-const { createLandmarkState } = require('../simulation/culture/landmarks');
 const { createWorldProfile } = require('../simulation/land/world_profile');
 const { bootstrapPlaceRegistry, createPlaceRegistry } = require('../identity/place_identity');
 const { ensureMapLayers } = require('../simulation/map_layers');
@@ -1836,7 +1835,7 @@ function createInitialState(config, runtime, terrain = createTerrain(config, run
   const chronicle = createChronicleState(0);
   const worldLegacy = createWorldLegacyState();
   const epicConflict = createEpicConflictState();
-  const landmarks = createLandmarkState(config);
+  const landmarks = createInertLandmarkState();
 
   const state = {
     tick: 0,
@@ -2755,7 +2754,6 @@ function syncTerrainToGrid(state, runtime, config) {
         state.temple.site = null;
         state.temple.blockedReason = null;
       }
-      resetLandmarkSites(state);
     }
     return;
   }
@@ -2777,7 +2775,6 @@ function syncTerrainToGrid(state, runtime, config) {
         state.temple.site = null;
         state.temple.blockedReason = null;
       }
-      resetLandmarkSites(state);
     }
   }
   if (applyRuntimeInsetMaskToTerrain(state.terrain, runtime)) {
@@ -2787,15 +2784,25 @@ function syncTerrainToGrid(state, runtime, config) {
   syncUnderrealmToGrid(state, runtime, config);
 }
 
-// Release reserved landmark sites when the terrain dimensions change.
-function resetLandmarkSites(state) {
-  const owner = state && state.landmarks;
-  if (!owner || !owner.byId) return;
-  for (const landmark of Object.values(owner.byId)) {
-    if (!landmark || typeof landmark !== 'object') continue;
-    landmark.site = null;
-    landmark.placeId = null;
-  }
+// The landmarks' saved record as the removed landmark system (off since game v2) left it after its first
+// tick: its repair turned every unset site into (0, 0) (see RESERVED_CORNER in economy/structures.js).
+// inert since the maintenance pass (E215); dropped at the next game version
+function createInertLandmarkState() {
+  const record = (id, label) => ({
+    id, kind: id, label, stage: 0, condition: 'planned', site: { x: 0, y: 0 }, placeId: null, structureId: null,
+    completedAtTick: 0, lastBuildTick: 0, lastConditionTick: 0, lastDamageSeverity: 0, restoredUntilTick: 0,
+  });
+  return {
+    schemaVersion: 1,
+    order: ['great_hall', 'warrior_arena', 'legendary_forge'],
+    byId: {
+      great_hall: record('great_hall', 'Great Hall'),
+      warrior_arena: record('warrior_arena', 'Warrior Arena'),
+      legendary_forge: record('legendary_forge', 'Legendary Forge'),
+    },
+    maxActive: 3,
+    stats: { stagesBuilt: 0, completed: 0, damaged: 0, abandoned: 0, restored: 0 },
+  };
 }
 
 // Sync underrealm layer data to the current runtime grid size.

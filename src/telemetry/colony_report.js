@@ -14,7 +14,6 @@ const { getExternalCampStatus } = require('../simulation/conflict/external_camps
 const { getSchismStatus } = require('../simulation/culture/schism');
 const { getSocialDramaStatus } = require('../simulation/culture/social_drama');
 const { getEpicConflictStatus } = require('../simulation/conflict/epic_conflicts');
-const { getLandmarkStatus } = require('../simulation/culture/landmarks');
 const { getProductionSummary } = require('../simulation/economy/production_ledger');
 const { collectVitals, resolveYearTicks } = require('./vitals');
 const { getSectionValue } = require('./telemetry');
@@ -389,7 +388,6 @@ function collectColonyFacts(state, config, context = {}) {
       ? Number(worldEvents.nextSpawnTick) - tick
       : 0,
     camps: getExternalCampStatus(safeState, safeConfig),
-    landmarks: getLandmarkStatus(safeState, safeConfig),
     underrealm: {
       enabled: Boolean(underrealm && underrealm.enabled !== false),
       gateFound: discovery.enabled === false || discovery.found === true,
@@ -874,12 +872,7 @@ function assessColony(facts, config) {
     summary = tr('report.summary.good');
   }
   if (attention.length === 0) {
-    attention.push({
-      status: STATUS_GOOD,
-      text: config && config.landmarks && config.landmarks.enabled === false
-        ? tr('report.attention.calm')
-        : tr('report.attention.calm_landmarks'),
-    });
+    attention.push({ status: STATUS_GOOD, text: tr('report.attention.calm') });
   }
   return { overall, summary, vitals, extras, morale, attention: attention.slice(0, MAX_ATTENTION_ITEMS) };
 }
@@ -908,18 +901,6 @@ function buildProgressRows(facts) {
       status: STATUS_INFO,
       value: tr('report.progress.temple', { stage: facts.temple.stage, max: facts.temple.maxStage }),
       note: tr('report.progress.temple_note'),
-    });
-  }
-  const landmarks = facts.landmarks;
-  if (landmarks && landmarks.enabled !== false) {
-    const entries = Array.isArray(landmarks.entries) ? landmarks.entries : [];
-    const damaged = entries.filter((entry) => ['damaged', 'abandoned'].includes(entry.condition)).length;
-    rows.push({
-      id: 'landmarks',
-      label: tr('report.rows.landmarks'),
-      status: damaged > 0 ? STATUS_WATCH : STATUS_INFO,
-      value: tr('report.progress.landmarks', { done: Math.max(0, Number(landmarks.completed || 0)), total: entries.length }),
-      note: damaged > 0 ? tr('report.progress.landmarks_damaged', { count: damaged }) : tr('report.progress.landmarks_note'),
     });
   }
   if (facts.ruins) {
