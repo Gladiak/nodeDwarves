@@ -468,8 +468,7 @@ function applyWatchtowerAttacks(state, config, raidState) {
 // Resolve raid difficulty value from config.
 function getRaidDifficulty(config, state) {
   const aiConfig = (config && config.ai) || {};
-  const value = Number(aiConfig.difficulty);
-  const base = Number.isFinite(value) ? clamp(value, 0, 1) : 0.5;
+  const base = clamp(Number(aiConfig.difficulty), 0, 1);
   const multiplier = Number(state && state.endgameDifficulty || 1);
   if (!Number.isFinite(multiplier) || multiplier <= 0) {
     return base;

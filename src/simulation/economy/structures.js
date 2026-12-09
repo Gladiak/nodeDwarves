@@ -746,15 +746,12 @@ function getPlacementConfig(structureConfig) {
   const hasNearbySearchRadius = Object.prototype.hasOwnProperty.call(
     placement,
     'nearbySearchRadius',
-  ) || Object.prototype.hasOwnProperty.call(
-    placement,
-    'nearby_search_radius',
   );
   const nearbySearchRadius = hasNearbySearchRadius
     ? Math.max(
       0,
       Math.floor(
-        Number(placement.nearbySearchRadius ?? placement.nearby_search_radius ?? 0),
+        Number(placement.nearbySearchRadius ?? 0),
       ),
     )
     : null;
@@ -764,26 +761,16 @@ function getPlacementConfig(structureConfig) {
   const districtRaw = placement.district && typeof placement.district === 'object'
     ? placement.district
     : {};
-  const districtAngleRaw = Number(
-    districtRaw.angleDegrees ?? districtRaw.angle_degrees ?? districtRaw.angle ?? NaN,
-  );
-  const districtArcRaw = Number(districtRaw.arcDegrees ?? districtRaw.arc_degrees ?? 130);
+  const districtArcRaw = Number(districtRaw.arcDegrees ?? 130);
   const districtWeightRaw = Number(districtRaw.weight ?? 0.35);
-  const districtOffsetRaw = Number(
-    districtRaw.angleOffsetDegrees ?? districtRaw.angle_offset_degrees ?? 0,
-  );
-  const districtRadiusBiasRaw = Number(districtRaw.radiusBias ?? districtRaw.radius_bias ?? 0);
+  const districtOffsetRaw = Number(districtRaw.angleOffsetDegrees ?? 0);
+  const districtRadiusBiasRaw = Number(districtRaw.radiusBias ?? 0);
 
-  const roadAffinityRaw =
-    (placement.roadAffinity && typeof placement.roadAffinity === 'object')
-      ? placement.roadAffinity
-      : ((placement.road_affinity && typeof placement.road_affinity === 'object')
-        ? placement.road_affinity
-        : {});
-  const roadPreferredRaw = Number(
-    roadAffinityRaw.preferredDistance ?? roadAffinityRaw.preferred_distance ?? 2,
-  );
-  const roadMaxRaw = Number(roadAffinityRaw.maxDistance ?? roadAffinityRaw.max_distance ?? 8);
+  const roadAffinityRaw = placement.roadAffinity && typeof placement.roadAffinity === 'object'
+    ? placement.roadAffinity
+    : {};
+  const roadPreferredRaw = Number(roadAffinityRaw.preferredDistance ?? 2);
+  const roadMaxRaw = Number(roadAffinityRaw.maxDistance ?? 8);
   let roadPreferred = Math.max(0, Math.floor(roadPreferredRaw || 0));
   let roadMax = Math.max(0, Math.floor(roadMaxRaw || 0));
   if (roadMax > 0 && roadPreferred > roadMax) {
@@ -803,10 +790,7 @@ function getPlacementConfig(structureConfig) {
     avoidTerrain,
     district: {
       enabled: districtRaw.enabled === true,
-      autoAngle: districtRaw.autoAngle !== false && districtRaw.auto_angle !== false,
-      angleDegrees: Number.isFinite(districtAngleRaw)
-        ? normalizeAngleDegrees(districtAngleRaw)
-        : null,
+      autoAngle: districtRaw.autoAngle !== false,
       angleOffsetDegrees: Number.isFinite(districtOffsetRaw)
         ? clamp(districtOffsetRaw, -180, 180)
         : 0,
@@ -829,8 +813,7 @@ function getPlacementConfig(structureConfig) {
         0,
         2,
       ),
-      avoidRoadTiles:
-        roadAffinityRaw.avoidRoadTiles !== false && roadAffinityRaw.avoid_road_tiles !== false,
+      avoidRoadTiles: roadAffinityRaw.avoidRoadTiles !== false,
     },
   };
 }
@@ -1050,8 +1033,8 @@ function resolveDistrictPlacementProfile(state, placement, structureType) {
   if (!district || district.enabled !== true) {
     return null;
   }
-  let targetAngle = Number.isFinite(district.angleDegrees) ? district.angleDegrees : null;
-  if (targetAngle === null && district.autoAngle && structureType) {
+  let targetAngle = null;
+  if (district.autoAngle && structureType) {
     const terrainSeed = state && state.terrain && Number.isFinite(state.terrain.seed)
       ? Math.floor(Number(state.terrain.seed))
       : 0;

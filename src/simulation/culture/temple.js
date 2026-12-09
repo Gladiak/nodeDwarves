@@ -189,12 +189,6 @@ function normalizeTempleStage(stage, index) {
     buildCost: normalizeCostMap(source.buildCost),
     prestige,
     prestigePerTick,
-    symbol: typeof source.symbol === 'string' && source.symbol.length > 0
-      ? source.symbol[0]
-      : null,
-    outlineSymbol: typeof source.outlineSymbol === 'string' && source.outlineSymbol.length > 0
-      ? source.outlineSymbol[0]
-      : null,
     effects: normalizeStageEffects(source.effects),
   };
 }
@@ -1156,8 +1150,8 @@ function getTempleRenderTiles(state, config, runtime) {
   }
 
   const symbols = (config && config.symbols) || {};
-  const coreSymbol = stage.symbol || symbols.temple_of_ancestors || 'A';
-  const outlineSymbol = stage.outlineSymbol || symbols.temple_of_ancestors_outline || '+';
+  const coreSymbol = symbols.temple_of_ancestors || 'A';
+  const outlineSymbol = symbols.temple_of_ancestors_outline || '+';
   const shape = getTempleConfig(config).footprintShape || 'square';
   const tiles = [];
 

@@ -3159,6 +3159,7 @@
   "ai": {
     "stepTicks": 5,
     "maxTicks": 8000,
+    "difficulty": 0.5,
     "minWeight": 0,
     "maxWeight": 2,
     "criticalNeedThreshold": 0.3,

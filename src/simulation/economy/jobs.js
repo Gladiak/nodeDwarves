@@ -272,7 +272,7 @@ function normalizeArmoryRecipe(outputId, recipeConfig) {
     ? raw.minerals.map((id) => String(id))
     : [];
   return {
-    id: String(raw.id || outputId),
+    id: String(outputId),
     outputId: String(outputId),
     type: String(raw.type || "equipment"),
     tier: Math.max(0, Math.floor(Number(raw.tier || 0))),
