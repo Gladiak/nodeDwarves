@@ -68,6 +68,8 @@ const { updateEcology } = require('./land/ecology');
 const { withCouncilLevers } = require('./council/council_levers');
 const { updateWaterWorks } = require('./economy/water_works');
 const { updateFishery } = require('./land/fishery');
+const { updateWeirs } = require('./land/weirs');
+const { updateWaterCrossing } = require('./people/water_crossing');
 const { updateSeafaring } = require('./economy/seafaring');
 const { updateCoastalWater } = require('./economy/coastal_water');
 const { updateGuild } = require('./guild/explorers_guild');
@@ -118,6 +120,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   measureFlow(state, 'herding', () => inStream('updateHerding', () => updateHerding(state, config, runtime)));
   measureFlow(state, 'hunting', () => inStream('updateHunting', () => updateHunting(state, config, runtime)));
   measureFlow(state, 'fishery', () => inStream('updateFishery', () => updateFishery(state, config, runtime)));
+  inStream('updateWeirs', () => updateWeirs(state, config));
   measureFlow(state, 'fishery', () => inStream('updateSeafaring', () => updateSeafaring(state, config, runtime)));
   measureFlow(state, 'spoilage', () => inStream('updatePreservation', () => updatePreservation(state, config, runtime)));
   const housingPenalty = getWinterHousingPenalty(state, config);
@@ -172,6 +175,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   if (fairOrder) consumeByNeed(state, config);
   }));
 
+  inStream('updateWaterCrossing', () => updateWaterCrossing(state, config));
   inStream('handleDeaths', () => handleDeaths(state, config));
   inStream('updateHealth', () => updateHealth(state, config, runtime));
   // Game v2 work plan (E70): castes replace the old roles.

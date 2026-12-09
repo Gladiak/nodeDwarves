@@ -53,7 +53,16 @@
     "village_name": "{name} ({id})",
     "village_here": "centre of {village}",
     "village_one": "{village}, {count} step away",
-    "village_other": "{village}, {count} steps away"
+    "village_other": "{village}, {count} steps away",
+    "crossing": {
+      "bridge": "crossed on a bridge",
+      "ice": "frozen, walked on the ice",
+      "thin_ice": "thin ice, risky",
+      "ford": "forded",
+      "swim": "swum, slowly"
+    },
+    "weir": "weir, {n} fish in its trap",
+    "weir_broken": "weir, broken by a flood"
   },
   "roads": {
     "road": "road",
@@ -395,7 +404,9 @@
     "offshore": "Grounds offshore",
     "boats_lost": "Boats lost",
     "salt": "Salt in store",
-    "distilled": "Water distilled"
+    "distilled": "Water distilled",
+    "crossing": "Crossing",
+    "weir": "Weir"
   },
   "lines": {
     "farming": "farming",

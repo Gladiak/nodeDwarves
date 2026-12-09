@@ -424,7 +424,7 @@ function fisherySummary(state, config) {
   const record = state.fishery;
   const sea = state.seaWorks;
   const coast = state.coastalWater;
-  if (!record && !coast) return null;
+  if (!record && !coast && !state.waterCrossing) return null;
   const out = { drowned: Number(state.deathsByCause && state.deathsByCause.drowning || 0) };
   if (record) {
     const stats = record.stats || {};
@@ -443,8 +443,15 @@ function fisherySummary(state, config) {
       share: food + cured > 0 ? +((eaten + cured) / (food + cured)).toFixed(4) : 0, stocks,
       huts: (state.structures || []).filter((s) => s.type === 'fishing_hut').length,
       treasures: { crate: 0, chest: 0, coffer: 0, ...(stats.treasures || {}) },
+      // Salted provisions (FISHING.md 14.2) and the river weirs (14.4), when on.
+      salted: Math.round(Number(record.slow && record.slow.salted || 0)),
+      ...(record.weirStats ? { weirs: (record.weirs || []).length, weirStats: record.weirStats } : {}),
     });
   }
+  // The herds' salt factor at the last count and the water crossings (FISHING.md 14.2-14.3), when on.
+  const herdLedger = state.modifierLedger && state.modifierLedger.herdYield && state.modifierLedger.herdYield.food;
+  if (herdLedger && herdLedger.factors && herdLedger.factors.salt !== undefined) out.herdSalt = +Number(herdLedger.factors.salt).toFixed(3);
+  if (state.waterCrossing) out.crossing = state.waterCrossing.stats;
   if (sea) Object.assign(out, { sea: sea.stats, salt: Math.round(Number(sea.salt || 0)) });
   if (coast) Object.assign(out, { coast: coast.stats });
   return out;

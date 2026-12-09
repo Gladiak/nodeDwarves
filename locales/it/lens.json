@@ -53,7 +53,16 @@
     "village_name": "{name} ({id})",
     "village_here": "centro di {village}",
     "village_one": "{village}, a {count} passo",
-    "village_other": "{village}, a {count} passi"
+    "village_other": "{village}, a {count} passi",
+    "crossing": {
+      "bridge": "si attraversa sul ponte",
+      "ice": "gelato, si cammina sul ghiaccio",
+      "thin_ice": "ghiaccio sottile, pericoloso",
+      "ford": "si guada",
+      "swim": "si nuota, lentamente"
+    },
+    "weir": "nassa, {n} di pesce nella trappola",
+    "weir_broken": "nassa, rotta da una piena"
   },
   "roads": {
     "road": "strada",
@@ -395,7 +404,9 @@
     "offshore": "Banchi al largo",
     "boats_lost": "Barche perse",
     "salt": "Sale in magazzino",
-    "distilled": "Acqua distillata"
+    "distilled": "Acqua distillata",
+    "crossing": "Attraversamento",
+    "weir": "Nassa"
   },
   "lines": {
     "farming": "agricoltura",

@@ -204,7 +204,8 @@
     "champion": "Champion",
     "now": "Now",
     "fishery": "Fishery",
-    "coastal_water": "Coastal water"
+    "coastal_water": "Coastal water",
+    "salt": "Salt"
   },
   "common": {
     "no_dwarves": "No dwarves left.",
@@ -460,7 +461,10 @@
     "fishery_gone": "The fished waters are nearly empty.",
     "coastal_water": "{cisterns} cisterns, {wells} coastal wells ({brackish} brackish)",
     "coastal_water_good": "The coastal wells stay fresh and the cisterns catch the rain.",
-    "coastal_water_brackish": "Salt water has risen under some wells: they rest until rain refills the lens."
+    "coastal_water_brackish": "Salt water has risen under some wells: they rest until rain refills the lens.",
+    "salt": "{count} in store (target {target})",
+    "salt_good": "Enough salt for the herds' licks and to cure meat and fish.",
+    "salt_short": "The herds go short of salt and give less: mine or rake more."
   },
   "buildings": {
     "house_one": "{count} house",

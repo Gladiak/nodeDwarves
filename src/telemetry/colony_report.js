@@ -7,6 +7,7 @@
 // rows carry a stable `id` so lookups never depend on the translated label.
 
 const { describeModifiers } = require('../simulation/modifier_ledger');
+const { getSaltSettings, saltStock } = require('../simulation/economy/salt');
 const { getStockpileTarget } = require('../simulation/economy/resources');
 const { getFestivalStatus } = require('../simulation/culture/festivals');
 const { getWorldEventStatus } = require('../simulation/conflict/world_events');
@@ -319,6 +320,7 @@ function collectColonyFacts(state, config, context = {}) {
     climate: safeState.climate && safeState.climate.current ? safeState.climate : null,
     wildHerds: describeWildHerds(safeState, config),
     fishery: describeFishery(safeState, config),
+    salt: describeSalt(safeState, config),
     coastalWater: describeCoastalWater(safeState, config),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
@@ -955,6 +957,23 @@ function describeFishery(state, config) {
   return { stock, capacity, share: yearNeed > 0 ? lastYear / yearNeed : 0, drowned: Number(state.deathsByCause && state.deathsByCause.drowning) || 0, treasures };
 }
 
+// The salt store's facts with a land use of salt on (FISHING.md 14.2): salt in store against its target and whether
+// the herds found their lick at the last count (the ledger's `herdYield` salt factor); null otherwise.
+function describeSalt(state, config) {
+  const settings = getSaltSettings(config);
+  if (!(settings.rock.enabled || settings.preserve.enabled || settings.herds.enabled) || !state || !state.seaWorks) return null;
+  const ledger = state.modifierLedger && state.modifierLedger.herdYield && state.modifierLedger.herdYield.food;
+  const herdFactor = settings.herds.enabled && ledger && ledger.factors ? Number(ledger.factors.salt) : 1;
+  return { stock: saltStock(state), target: settings.target, herdsShort: Number.isFinite(herdFactor) && herdFactor < 1 };
+}
+
+// The Economy page's salt row: the store and the herds' licks.
+function assessSalt(salt, tr) {
+  const value = tr('report.economy.salt', { count: Math.round(salt.stock), target: Math.round(salt.target) });
+  if (salt.herdsShort) return { label: tr('report.rows.salt'), status: STATUS_WATCH, value, note: tr('report.economy.salt_short') };
+  return { label: tr('report.rows.salt'), status: STATUS_GOOD, value, note: tr('report.economy.salt_good') };
+}
+
 // The Economy page's fishery row: the stocks against what the waters hold, and fish's share of the food.
 function assessFishery(fishery, tr) {
   const ratio = fishery.stock / fishery.capacity;
@@ -1028,6 +1047,7 @@ function buildEconomyPage(facts, config) {
   }
   if (facts.wildHerds) productionRows.push(assessWildHerds(facts.wildHerds, tr));
   if (facts.fishery) productionRows.push(assessFishery(facts.fishery, tr));
+  if (facts.salt) productionRows.push(assessSalt(facts.salt, tr));
   if (facts.coastalWater) productionRows.push(assessCoastalWater(facts.coastalWater, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });

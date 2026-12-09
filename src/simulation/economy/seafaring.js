@@ -19,6 +19,7 @@ const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs } = require('./resources');
 const { farmSettlementCount } = require('./outposts');
+const { ensureSaltStore, addSalt } = require('./salt');
 const { getFishingSettings, ensureFisheryState, ensureBooks, takeFromBody, quotaLeft, catchFactor, landFish, villageCenters,
   seasonName, weatherType, fishSupplyPerYear, haulTreasure } = require('../land/fishery');
 const { fishBodies } = require('../land/fish_stocks');
@@ -85,11 +86,9 @@ function getSeafaringSettings(config) {
   };
 }
 
+// The sea works' record (jetties, boats, the lighthouse and the salt store of `salt.js`).
 function ensureSeaState(state) {
-  if (!state.seaWorks || typeof state.seaWorks !== 'object') {
-    state.seaWorks = { planned: [], salt: 0, stats: { jetties: 0, boats: 0, trips: 0, lost: 0, drowned: 0, worn: 0, lighthouses: 0, pans: 0, salt: 0, fuel: 0, hamlets: 0 } };
-  }
-  return state.seaWorks;
+  return ensureSaltStore(state);
 }
 
 function structuresOf(state, type) {
@@ -492,8 +491,7 @@ registerTaskProvider({
     // Rain spoils the pans' brine: only dry weather finishes a harvest.
     if (!settings.salt.weather.includes(weatherType(state))) return;
     const amount = settings.salt.yieldPerTask * (weatherType(state) === 'drought' ? settings.salt.droughtFactor : 1);
-    record.salt = num(record.salt) + amount;
-    record.stats.salt += amount;
+    addSalt(state, amount, 'pan');
   },
 });
 

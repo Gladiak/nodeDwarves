@@ -172,7 +172,10 @@
     "transition_completed": "Transizione completata: appare la rocca {n}",
     "treasure_crate": "Tesoro: {name} ripesca una cassa ({goods})",
     "treasure_chest": "Tesoro: {name} ripesca un forziere ({goods})",
-    "treasure_coffer": "Tesoro: {name} ripesca uno scrigno degli avi: +{n} prestigio ({goods})"
+    "treasure_coffer": "Tesoro: {name} ripesca uno scrigno degli avi: +{n} prestigio ({goods})",
+    "drowned_thin_ice": "Annegamento: il ghiaccio sottile cede sotto {name}",
+    "drowned_ford": "Annegamento: un fiume in piena travolge {name} al guado",
+    "drowned_swim": "Annegamento: {name} annega nuotando nell'acqua fredda"
   },
   "phrases": {
     "first_hold": "Prima Rocca",

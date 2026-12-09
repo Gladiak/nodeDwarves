@@ -204,7 +204,8 @@
     "champion": "Campione",
     "now": "Ora",
     "fishery": "Pesca",
-    "coastal_water": "Acqua costiera"
+    "coastal_water": "Acqua costiera",
+    "salt": "Sale"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -460,7 +461,10 @@
     "fishery_gone": "Le acque pescate sono quasi vuote.",
     "coastal_water": "{cisterns} cisterne, {wells} pozzi costieri ({brackish} salmastri)",
     "coastal_water_good": "I pozzi costieri restano dolci e le cisterne raccolgono la pioggia.",
-    "coastal_water_brackish": "L'acqua salata è risalita sotto alcuni pozzi: riposano finché la pioggia non ricarica la falda."
+    "coastal_water_brackish": "L'acqua salata è risalita sotto alcuni pozzi: riposano finché la pioggia non ricarica la falda.",
+    "salt": "{count} in magazzino (obiettivo {target})",
+    "salt_good": "Sale a sufficienza per le mandrie e per conservare carne e pesce.",
+    "salt_short": "Alle mandrie manca il sale e rendono meno: estraetene o raccoglietene di più."
   },
   "buildings": {
     "house_one": "{count} casa",

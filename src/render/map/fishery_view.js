@@ -8,6 +8,8 @@
 // no random draw.
 
 const { SEA, seaSettingsOf, seaDepths } = require('../../state/sea');
+const { fishBodies } = require('../../simulation/land/fish_stocks');
+const { getWaterCrossingSettings, isOpenWaterType, isFrozen } = require('../../simulation/land/ice');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -99,4 +101,46 @@ function boatsView(state, config) {
   return out;
 }
 
-module.exports = { boatsView, atSea, seaLane };
+// The weirs to draw (FISHING.md 14.4): [{ x, y, glyph key, colour key }], the glyph pointing downstream, a broken weir
+// in its own colour.
+function weirsView(state) {
+  const weirs = state.fishery && Array.isArray(state.fishery.weirs) ? state.fishery.weirs : [];
+  return weirs.map((weir) => ({
+    x: weir.x, y: weir.y, symbolKey: weir.dir < 0 ? 'weir_west' : 'weir_east', colorKey: weir.broken ? 'weir_broken' : 'weir',
+  }));
+}
+
+// The ice fishing holes to draw while the water is frozen (`waterCrossing.ice.holes`, FISHING.md 14.3): one by each
+// fishing hut, on the cell of its own lake or river nearest the hut (ties in reading order). Presentation only.
+function iceHolesView(state, config) {
+  const settings = getWaterCrossingSettings(config);
+  if (!settings.ice.holes || !state.terrain || !isFrozen(state, config)) return [];
+  const { bodies, index, width, height } = fishBodies(state.terrain, config);
+  const out = [];
+  for (const hut of state.structures || []) {
+    if (!hut || hut.type !== 'fishing_hut' || !hut.bodyId) continue;
+    const bodyIndex = bodies.findIndex((body) => body.id === hut.bodyId);
+    if (bodyIndex < 0) continue;
+    let best = null;
+    for (let y = Math.max(0, hut.y - 2); y <= Math.min(height - 1, hut.y + 2); y += 1) {
+      for (let x = Math.max(0, hut.x - 2); x <= Math.min(width - 1, hut.x + 2); x += 1) {
+        if (index[y * width + x] !== bodyIndex) continue;
+        const d = Math.abs(x - hut.x) + Math.abs(y - hut.y);
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+    if (best) out.push({ x: best.x, y: best.y });
+  }
+  return out;
+}
+
+// Whether a dwarf stands in open water (a lake or river not frozen, or the sea's shallow band) with `waterCrossing`
+// on: the map draws it on a water-blue background (FISHING.md 14.3).
+function inOpenWater(state, config, x, y) {
+  if (!getWaterCrossingSettings(config).enabled || !state.terrain || !state.terrain.types[y]) return false;
+  const type = state.terrain.types[y][x];
+  if (type === SEA) return true;
+  return isOpenWaterType(type) && !isFrozen(state, config);
+}
+
+module.exports = { boatsView, atSea, seaLane, weirsView, iceHolesView, inOpenWater };

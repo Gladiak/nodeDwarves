@@ -24,7 +24,7 @@ const providers = new Map();
 // Fixed order in which the providers offer their work each tick (their modules' load order before the import
 // cycles were broken), so the order never depends on which module happens to be required first. A provider not
 // listed comes after these, in registration order.
-const PROVIDER_ORDER = ['farm', 'canal', 'herd', 'hunt', 'fish', 'preserve', 'sanitation', 'hospital', 'outpost', 'water',
+const PROVIDER_ORDER = ['farm', 'canal', 'herd', 'hunt', 'fish', 'weir', 'preserve', 'sanitation', 'hospital', 'outpost', 'water',
   'sail', 'saltworks', 'coastal'];
 let orderedCache = null;
 

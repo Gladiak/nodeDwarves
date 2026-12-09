@@ -12,7 +12,7 @@ const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./map/story_
 const { renderEpicConflicts } = require('./map/epic_conflicts');
 const { livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
-const { boatsView, atSea } = require('./map/fishery_view');
+const { boatsView, atSea, weirsView, iceHolesView, inOpenWater } = require('./map/fishery_view');
 const { getColorConfig, applyColor } = require('./colors');
 const { resolveDayNight, applyDayNight, nightPanelColors } = require('./map/day_night');
 const { resolveUnderrealmView, applyUnderrealmView, isRevealedOpenCell } = require('./map/underrealm_view');
@@ -768,6 +768,17 @@ function renderFrame(state, config, runtime, options = {}) {
       nightKeep.add(`${boat.x},${boat.y}`);
     }
 
+    // Weirs across the rivers and, while the water is frozen, the ice fishing holes (FISHING.md 14.3-14.4); the
+    // dwarves who work them are drawn on top.
+    for (const weir of weirsView(state)) {
+      if (!grid[weir.y] || grid[weir.y][weir.x] === undefined) continue;
+      grid[weir.y][weir.x] = applyColor(symbols[weir.symbolKey] || '>', weir.colorKey, colors);
+    }
+    for (const hole of iceHolesView(state, config)) {
+      if (!grid[hole.y] || grid[hole.y][hole.x] === undefined || structurePositions.has(`${hole.x},${hole.y}`)) continue;
+      grid[hole.y][hole.x] = applyColor(symbols.ice_hole || 'o', 'ice_hole', colors);
+    }
+
     const visibleDwarves = selectPriorityVisibleDwarves(state, config);
     for (const dwarf of visibleDwarves) {
       // Explorers' Guild parties are off the map, and crews at sea are on their boat.
@@ -780,7 +791,8 @@ function renderFrame(state, config, runtime, options = {}) {
         dwarfPositions,
       );
       if (draw && grid[draw.y] && grid[draw.y][draw.x] !== undefined) {
-        grid[draw.y][draw.x] = applyColor(symbols.dwarf || '@', 'dwarf', colors);
+        const swimmer = inOpenWater(state, config, draw.x, draw.y) && colors.enabled !== false && colors.map && colors.map.dwarf_in_water;
+        grid[draw.y][draw.x] = `${swimmer ? colors.map.dwarf_in_water : ''}${applyColor(symbols.dwarf || '@', 'dwarf', colors)}`;
         dwarfPositions.add(`${draw.x},${draw.y}`);
         storyActorPositions.set(String(dwarf.id), { x: draw.x, y: draw.y });
       }

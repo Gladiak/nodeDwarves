@@ -87,6 +87,9 @@ function livingLegendEntries(config) {
     if (fishing.boats && fishing.boats.enabled === true) entries.push([s.jetty, 'jetty', 'jetty'], [s.boat, 'boat', 'boat']);
     if (fishing.boats && fishing.boats.enabled === true && fishing.lighthouse && fishing.lighthouse.enabled === true) entries.push([s.lighthouse, 'lighthouse', 'lighthouse']);
     if (config.salt && config.salt.enabled === true) entries.push([s.saltern, 'salt pans', 'saltern']);
+    if (fishing.weirs && fishing.weirs.enabled === true) entries.push([`${s.weir_east || ''}${s.weir_west || ''}`, 'weir', 'weir']);
+    const crossing = config.waterCrossing || {};
+    if (crossing.enabled === true && crossing.ice && crossing.ice.holes === true) entries.push([s.ice_hole, 'ice fishing hole', 'ice_hole']);
   }
   const coastal = config.coastalWater || {};
   if (coastal.enabled === true && coastal.cistern && coastal.cistern.enabled === true) entries.push([s.cistern, 'cistern', 'cistern']);

@@ -2,6 +2,7 @@
 
 const { clamp } = require('../../utils');
 const { getResolvedDisplayColors } = require('../colors');
+const { getWaterCrossingSettings, isFrozenSeason } = require('../../simulation/land/ice');
 
 // Build the seasonal color context for the current render.
 function buildSeasonalColorContext(state, config, terrain, colors) {
@@ -49,6 +50,11 @@ function buildSeasonalColorContext(state, config, terrain, colors) {
       : {};
   const fromPalette = { ...fromPaletteBase, ...fromPalettePreset };
   const toPalette = { ...toPaletteBase, ...toPalettePreset };
+  // Frozen lakes and rivers (`waterCrossing`, FISHING.md 14.3) take the ice colours, which the water motion and the
+  // rain rings leave alone; the thaw breaks the ice up patch by patch as the next season comes in.
+  const crossing = getWaterCrossingSettings(config);
+  if (isFrozenSeason(crossing, prevName)) Object.assign(fromPalette, crossing.ice.colors);
+  if (isFrozenSeason(crossing, currentName)) Object.assign(toPalette, crossing.ice.colors);
   const typesList = Array.isArray(seasonal.types) && seasonal.types.length > 0
     ? seasonal.types
     : Object.keys({ ...fromPalette, ...toPalette });

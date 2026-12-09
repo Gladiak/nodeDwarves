@@ -2,6 +2,7 @@
 
 const { clamp } = require('../../utils');
 const { SEA, isBrackishCell, seaSettings } = require('../../state/sea');
+const { getWaterCrossingSettings, isOpenWaterType, isFrozenSeason, crossingDelay, onBridge } = require('./ice');
 
 // Check whether a tile is walkable based on terrain data.
 function isWalkableTile(state, x, y) {
@@ -39,6 +40,13 @@ function getTerrainMoveDelay(state, config, x, y) {
   const terrainConfig = config && config.display && config.display.terrain;
   // The shallow sea is waded (FISHING.md 5.1); `sea` cells exist only with the sea as salt water on.
   if (type === SEA) return seaSettings(terrainConfig && terrainConfig.relief).wadeDelay;
+  // Rivers forded, lakes swum, both walked when frozen (FISHING.md 14.3, `waterCrossing`).
+  if (isOpenWaterType(type)) {
+    const crossing = getWaterCrossingSettings(config);
+    if (crossing.enabled) {
+      return onBridge(state, x, y) ? 0 : crossingDelay(crossing, type, isFrozenSeason(crossing, state && state.season && state.season.name));
+    }
+  }
   const movementDelay = terrainConfig && terrainConfig.movementDelay;
   if (!movementDelay || typeof movementDelay !== 'object') {
     return 0;

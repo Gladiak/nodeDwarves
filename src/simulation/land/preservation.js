@@ -15,7 +15,8 @@ const { createStructure, getVillageCenter, isBuildableCell } = require('../econo
 const { hasInputs, consumeInputs } = require('../economy/resources');
 const { getLeverSetting } = require('../council/levers');
 const { getTechniqueFactor } = require('../people/knowledge');
-const { fishingEnabled, slowProvisionFactor, settleSlowProvisions } = require('./fishery');
+const { fishingEnabled, slowProvisionFactor, settleSlowProvisions, ensureFisheryState } = require('./fishery');
+const { getSaltSettings, saltStock, takeSalt, herdSaltReserve } = require('../economy/salt');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -168,7 +169,17 @@ registerTaskProvider({
     const room = Math.max(0, target - num(state.stockpile.provisions));
     const amount = Math.min(settings.batch, Math.max(0, num(state.stockpile.food) - working), room / Math.max(1e-9, 1 - settings.loss));
     if (amount <= 0) return;
-    const made = amount * (1 - settings.loss * getTechniqueFactor(state, config, 'smoking'));
+    // With salt in store beyond the herds' reserve the batch's meat and cheese are salted (FISHING.md 14.2,
+    // `salt.preserve`): a smaller loss, and the batch keeps at the salted fish's rate among the provisions.
+    const salt = getSaltSettings(config).preserve;
+    const saltWanted = salt.enabled ? amount * salt.perFood : 0;
+    const salted = saltWanted > 0 && saltStock(state) - saltWanted >= herdSaltReserve(state, config, salt.herdReserveYears);
+    const made = amount * (1 - (salted ? salt.loss : settings.loss * getTechniqueFactor(state, config, 'smoking')));
+    if (salted) {
+      takeSalt(state, saltWanted, 'preserve');
+      const fishery = ensureFisheryState(state);
+      fishery.slow.salted = num(fishery.slow.salted) + made;
+    }
     state.stockpile.food = num(state.stockpile.food) - amount;
     state.stockpile.provisions = num(state.stockpile.provisions) + made;
     recordWorkFlow(state, 'food', 'preserving', -amount);

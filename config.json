@@ -1892,6 +1892,10 @@
         "boat": "\u001b[38;2;240;238;226m",
         "lighthouse": "\u001b[38;2;250;226;160m",
         "saltern": "\u001b[38;2;228;236;242m",
+        "weir": "\u001b[38;2;222;170;112m",
+        "weir_broken": "\u001b[38;2;134;118;104m",
+        "ice_hole": "\u001b[38;2;222;240;248m",
+        "dwarf_in_water": "\u001b[48;2;36;70;128m",
         "cistern": "\u001b[38;2;214;194;150m",
         "still": "\u001b[38;2;212;122;72m",
             "granary": "\u001b[38;2;230;191;116m",
@@ -2163,6 +2167,10 @@
         "boat": "\u001b[38;5;255m",
         "lighthouse": "\u001b[38;5;223m",
         "saltern": "\u001b[38;5;195m",
+        "weir": "\u001b[38;2;196;140;84m",
+        "weir_broken": "\u001b[38;2;122;108;96m",
+        "ice_hole": "\u001b[38;2;216;238;245m",
+        "dwarf_in_water": "\u001b[48;2;29;63;122m",
         "cistern": "\u001b[38;5;187m",
         "still": "\u001b[38;5;173m",
         "granary": "\u001b[38;5;214m",
@@ -4906,6 +4914,23 @@
       "experienceRelief": 0.5
     },
     "jetty": { "cost": { "wood": 8 }, "buildTicks": 60, "reach": 10, "perVillage": 2 },
+    "weirs": {
+      "enabled": false,
+      "cost": { "wood": 3 },
+      "buildTicks": 20,
+      "riverCells": 15,
+      "spacing": 6,
+      "seasons": ["spring", "summer", "autumn"],
+      "runPerTick": 0.02,
+      "catchPerTick": 0.002,
+      "trapCap": 3,
+      "emptyAt": 1,
+      "emptyTicks": 4,
+      "breakChance": 0.01,
+      "breakSeasons": ["spring", "autumn"],
+      "repairCost": { "wood": 1 },
+      "repairTicks": 10
+    },
     "lighthouse": {
       "enabled": true,
       "cost": { "stone": 16, "wood": 8 },
@@ -4924,7 +4949,25 @@
     "weather": ["clear", "drought"],
     "terrain": ["plain", "steppe", "marsh", "pasture", "grass", "forest"],
     "maxPans": 2,
-    "target": 40
+    "target": 40,
+    "rock": { "enabled": false, "perTick": 0.03 },
+    "preserve": { "enabled": false, "perFood": 0.3, "loss": 0.05, "herdReserveYears": 0.5 },
+    "herds": { "enabled": false, "perAnimalYear": 0.2, "withoutSalt": 0.8 }
+  },
+  "waterCrossing": {
+    "enabled": false,
+    "fordDelay": 1,
+    "swimDelay": 4,
+    "ice": {
+      "seasons": ["winter"],
+      "delay": 0,
+      "thinTicks": 30,
+      "thinRisk": 0.0002,
+      "colors": { "river": "terrain_river_winter_ice", "lake": "terrain_lake_winter_ice" },
+      "holes": true
+    },
+    "swim": { "risk": { "spring": 0.0003, "summer": 0.00003, "autumn": 0.0003, "winter": 0.001 } },
+    "ford": { "stormRisk": 0.0002 }
   },
   "coastalWater": {
     "enabled": true,
@@ -9691,6 +9734,9 @@
     "boat": "ü",
     "lighthouse": "♀",
     "saltern": "▒",
+    "weir_east": "»",
+    "weir_west": "«",
+    "ice_hole": "º",
     "cistern": "◙",
     "still": "σ",
     "field_idle": "∙",

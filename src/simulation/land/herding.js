@@ -12,6 +12,8 @@
 
 const { registerTaskProvider } = require('../economy/v2_tasks');
 const { recordWorkFlow } = require('../economy/production_ledger');
+const { getSaltSettings, takeSalt } = require('../economy/salt');
+const { composeModifiers } = require('../modifier_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('../economy/structures');
 const { hasInputs, consumeInputs, getFoodWorkMultiplier } = require('../economy/resources');
 const { getClimateIndex } = require('./climate');
@@ -231,11 +233,20 @@ function updateHerding(state, config, runtime) {
     onSeasonChange(state, settings, season);
     record.season = season;
   }
+  const salt = getSaltSettings(config).herds;
+  const yearTicks = yearTicksOf(config);
   for (const farm of farms(state)) {
     const herd = farm.herd;
-    herd.store = Math.min(settings.storeCap, num(herd.store) + herd.animals * settings.yieldPerAnimalTick * getClimateIndex(state)
+    let produce = herd.animals * settings.yieldPerAnimalTick * getClimateIndex(state)
       * getTechniqueFactor(state, config, 'selective_breeding')
-      * (herd.location === 'summer' ? 1 : (season === 'winter' ? 0.6 : 1)));
+      * (herd.location === 'summer' ? 1 : (season === 'winter' ? 0.6 : 1));
+    // Livestock need salt (FISHING.md 14.2, `salt.herds`): a herd short of its lick gives less.
+    if (salt.enabled) {
+      const wanted = herd.animals * salt.perAnimalYear / yearTicks;
+      const share = wanted > 0 ? takeSalt(state, wanted, 'herds') / wanted : 1;
+      produce = composeModifiers(state, config, 'herdYield', 'food', produce, [['salt', salt.withoutSalt + (1 - salt.withoutSalt) * share]]);
+    }
+    herd.store = Math.min(settings.storeCap, num(herd.store) + produce);
   }
   if (Number(state.tick || 0) % settings.planInterval === 0) planFarms(state, config, runtime, settings);
 }

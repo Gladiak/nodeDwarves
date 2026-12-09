@@ -13,6 +13,7 @@ const { levyActive } = require('../../simulation/people/castes');
 const { ruinFeatureAt } = require('../map/ruins');
 const { beltAt } = require('../map/altitude_belts');
 const { salinityAt, seaDepthAt } = require('../../state/sea');
+const { getWaterCrossingSettings, isOpenWaterType, isFrozenSeason, isThinIce, onBridge } = require('../../simulation/land/ice');
 const { fieldDisplayStage } = require('../map/living_map');
 const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
@@ -648,6 +649,11 @@ function tileInfo(state, config, x, y, depth, tr) {
   const extra = [];
   const route = layerAt(state, 'routeWeight', x, y);
   if (route !== null && route > 0) extra.push(tr('lens.tile.herd_route'));
+  // How the water is crossed now (`waterCrossing`, FISHING.md 14.3) and a weir across it (14.4).
+  const crossing = crossingKind(state, config, type, x, y);
+  if (crossing) extra.push(tr(`lens.tile.crossing.${crossing}`));
+  const weir = ((state.fishery && state.fishery.weirs) || []).find((entry) => entry.x === x && entry.y === y) || null;
+  if (weir) extra.push(weir.broken ? tr('lens.tile.weir_broken') : tr('lens.tile.weir', { n: Math.round(Number(weir.trap || 0) * 10) / 10 }));
   const road = state.roads && state.roads.types && state.roads.types[y] && state.roads.types[y][x];
   if (road) extra.push(tr(`lens.roads.${road}`, null, road));
   // Ruins of a lost civilization (display.ruins): scenery drawn on the land, under roads and buildings.
@@ -675,6 +681,8 @@ function tileInfo(state, config, x, y, depth, tr) {
   }
   if (seaDepth !== null) details.push([tr('lens.detail.sea_depth'), tr('lens.detail.sea_depth_value', { count: seaDepth })]);
   if (route !== null && route > 0) details.push([tr('lens.detail.herd_route'), tr('lens.detail.yes')]);
+  if (crossing) details.push([tr('lens.detail.crossing'), tr(`lens.tile.crossing.${crossing}`)]);
+  if (weir) details.push([tr('lens.detail.weir'), weir.broken ? tr('lens.tile.weir_broken') : tr('lens.tile.weir', { n: Math.round(Number(weir.trap || 0) * 10) / 10 })]);
   if (ruinName) details.push([tr('lens.detail.ruins'), tr('lens.detail.ruins_value', { name: ruinName })]);
   if (village) details.push([tr('lens.detail.village'), village]);
   const near = nearestVillage(state, x, y);
@@ -685,6 +693,16 @@ function tileInfo(state, config, x, y, depth, tr) {
     details.push([tr('lens.detail.houses'), String(houses)]);
   }
   return { name, rows, details };
+}
+
+// How a lake or river cell is crossed now with `waterCrossing` on: a bridge, sound or thin ice, a ford or a swim
+// (null on land or with the switch off).
+function crossingKind(state, config, type, x, y) {
+  const settings = getWaterCrossingSettings(config);
+  if (!settings.enabled || !isOpenWaterType(type)) return null;
+  if (onBridge(state, x, y)) return 'bridge';
+  if (isFrozenSeason(settings, state.season && state.season.name)) return isThinIce(state, settings) ? 'thin_ice' : 'ice';
+  return type === 'river' ? 'ford' : 'swim';
 }
 
 // The dwarves on an Underrealm floor (on duty there).

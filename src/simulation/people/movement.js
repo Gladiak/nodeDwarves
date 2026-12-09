@@ -4,6 +4,7 @@ const { clamp } = require('../../utils');
 const { randomBetween } = require('../random');
 const { getTerrainMoveDelay, isWalkableTile, isSpawnableTile } = require('../land/terrain');
 const { SEA, seaSettings } = require('../../state/sea');
+const { getWaterCrossingSettings, isFrozenSeason, crossingDelay } = require('../land/ice');
 const { performance } = require('perf_hooks');
 const { getMovementObserver, recordMovement, recordPathRebuild } = require('../../telemetry/refinement');
 const { chooseCostGuardedRoadStep, isRoadTravelCell, hasProgressingRoadContinuation,
@@ -177,7 +178,7 @@ function moveWithField(entity, targetX, targetY, runtime, state, config, pathKey
   const baseFieldConfig = getFieldConfig(pathing);
   // Travel-time fields (X2 D-d): a step costs 1 plus the entered cell's terrain delay, so walkers take the easy way
   // round slow ground whenever it is quicker.
-  const fieldConfig = { ...baseFieldConfig, delays: getTerrainDelays(config) };
+  const fieldConfig = { ...baseFieldConfig, delays: getTerrainDelays(config, state) };
   let field = fieldConfig.radius > 0
     ? getPathField(state, runtime, targetX, targetY, key, fieldConfig)
     : null;
@@ -702,8 +703,9 @@ function buildPathField(state, runtime, targetX, targetY, radius, delays = null)
   };
 }
 
-// Terrain move delays of `display.terrain.movementDelay` (whole ticks, as getTerrainMoveDelay reads them), with a key.
-function getTerrainDelays(config) {
+// Terrain move delays of `display.terrain.movementDelay` (whole ticks, as getTerrainMoveDelay reads them), with a key;
+// with `waterCrossing` on, the rivers' fords and the lakes' swims of the season (none on the ice).
+function getTerrainDelays(config, state = null) {
   const terrainConfig = (config && config.display && config.display.terrain) || {};
   const raw = terrainConfig.movementDelay || {};
   const byType = {};
@@ -711,12 +713,24 @@ function getTerrainDelays(config) {
   const sea = seaSettings(terrainConfig.relief);
   const entries = Object.entries(raw);
   if (sea.terrain && sea.wadeDelay > 0) entries.push([SEA, sea.wadeDelay]);
+  const crossing = getWaterCrossingSettings(config);
+  if (crossing.enabled) {
+    const frozen = isFrozenSeason(crossing, state && state.season && state.season.name);
+    for (const type of ['river', 'lake']) {
+      const index = entries.findIndex(([name]) => name === type);
+      if (index >= 0) entries.splice(index, 1);
+      entries.push([type, crossingDelay(crossing, type, frozen)]);
+    }
+  }
+  // Bridges are walked dry: the travel times read the roads, so the key carries the roads' version.
+  const bridges = crossing.enabled && state && state.roads && Array.isArray(state.roads.types) ? state.roads.types : null;
   for (const [type, value] of entries) {
     const delay = Math.max(0, Math.floor(Number(value || 0)));
     if (delay > 0) byType[type] = delay;
   }
-  const key = Object.keys(byType).sort().map((type) => `${type}:${byType[type]}`).join(',') || 'flat';
-  return { byType, key };
+  const base = Object.keys(byType).sort().map((type) => `${type}:${byType[type]}`).join(',') || 'flat';
+  const key = bridges ? `${base}|bridges:${Number(state.roads.version || 0)}` : base;
+  return bridges ? { byType, key, bridges } : { byType, key };
 }
 
 // Travel time to the anchor from every cell of a window (Dijkstra; a step costs 1 plus the delay of the cell it
@@ -735,7 +749,8 @@ function buildTravelTimes(state, anchorX, anchorY, minX, minY, localWidth, local
       const x = lx + minX;
       const index = ly * localWidth + lx;
       open[index] = (walkable ? (!row || Boolean(row[x])) : isWalkableTile(state, x, y)) ? 1 : 0;
-      cost[index] = 1 + (typeRow ? (delays.byType[typeRow[x]] || 0) : 0);
+      cost[index] = delays.bridges && delays.bridges[y] && delays.bridges[y][x] === 'bridge'
+        ? 1 : 1 + (typeRow ? (delays.byType[typeRow[x]] || 0) : 0);
     }
   }
   const distances = new Array(total).fill(-1);
@@ -810,7 +825,7 @@ function getTravelField(state, config, x, y) {
   if (!types || !types.length) return null;
   const width = types[0].length;
   const height = types.length;
-  return buildPathField(state, { gridWidth: width, gridHeight: height }, x, y, Math.max(width, height), getTerrainDelays(config));
+  return buildPathField(state, { gridWidth: width, gridHeight: height }, x, y, Math.max(width, height), getTerrainDelays(config, state));
 }
 
 // Travel time to a cell on a field from getTravelField (null when it cannot be reached).

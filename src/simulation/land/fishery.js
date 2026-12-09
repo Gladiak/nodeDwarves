@@ -23,6 +23,7 @@ const { hasInputs, consumeInputs, getFoodWorkMultiplier } = require('../economy/
 const { getLeverSetting } = require('../council/levers');
 const { getClimateIndex } = require('./climate');
 const { fishBodies, logisticGrowth } = require('./fish_stocks');
+const { getSaltSettings, saltStock, herdSaltReserve } = require('../economy/salt');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
@@ -187,7 +188,7 @@ function landFish(state, config, amount, source) {
 // Cure `amount` fresh fish into provisions by the method the season, the weather and the stores allow.
 function cureFish(state, config, settings, record, amount) {
   if (!(amount > 0)) return;
-  const method = cureMethod(state, settings, amount);
+  const method = cureMethod(state, config, settings, amount);
   if (!method) return;
   if (method === 'salt') state.seaWorks.salt = saltStock(state) - amount * settings.cure.saltPerFood;
   if (method === 'smoke') state.stockpile.wood = num(state.stockpile.wood) - settings.cure.smokeWood * amount / settings.cure.batch;
@@ -375,11 +376,6 @@ function settleSlowProvisions(state, config, rate) {
   record.slow.salted = salted * scale;
 }
 
-// The salt in store (salt pans, `seafaring.js`).
-function saltStock(state) {
-  return num(state.seaWorks && state.seaWorks.salt);
-}
-
 // Room left for provisions in the granaries (none without a granary).
 function granaryRoom(state, config) {
   const capacity = Math.max(1, num(config.preservation && config.preservation.granaryCapacity, 150));
@@ -388,8 +384,10 @@ function granaryRoom(state, config) {
 }
 
 // How a batch is cured now: salted with salt in store, dried in the cold dry months, smoked otherwise (with wood).
-function cureMethod(state, settings, amount) {
-  if (settings.cure.saltPerFood > 0 && saltStock(state) >= amount * settings.cure.saltPerFood) return 'salt';
+function cureMethod(state, config, settings, amount) {
+  // The herds' half-year lick stays in store (`salt.herds`, FISHING.md 14.2; 0 with it off).
+  const reserve = herdSaltReserve(state, config, getSaltSettings(config).preserve.herdReserveYears);
+  if (settings.cure.saltPerFood > 0 && saltStock(state) >= amount * settings.cure.saltPerFood + reserve) return 'salt';
   if (settings.cure.drySeasons.includes(seasonName(state)) && settings.cure.dryWeather.includes(weatherType(state))) return 'dry';
   if (num(state.stockpile.wood) >= settings.cure.smokeWood * amount / settings.cure.batch) return 'smoke';
   return null;

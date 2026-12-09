@@ -172,7 +172,10 @@
     "transition_completed": "Endgame transition complete: hold {n} stands revealed",
     "treasure_crate": "Treasure: {name} hauled up a crate ({goods})",
     "treasure_chest": "Treasure: {name} hauled up a chest ({goods})",
-    "treasure_coffer": "Treasure: {name} hauled up an ancestors' coffer: +{n} prestige ({goods})"
+    "treasure_coffer": "Treasure: {name} hauled up an ancestors' coffer: +{n} prestige ({goods})",
+    "drowned_thin_ice": "Drowning: {name} fell through thin ice",
+    "drowned_ford": "Drowning: {name} was swept away fording a flooded river",
+    "drowned_swim": "Drowning: {name} drowned swimming in cold water"
   },
   "phrases": {
     "first_hold": "First Hold",

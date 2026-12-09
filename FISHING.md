@@ -791,7 +791,83 @@ On the complete set the goods change nothing measurable (against an empty placeb
 swimming and rescue (stage 5), fish ponds and the salt trade (stage 6), the `seamanship` technique (the boats
 fish offshore from the start), and council levers for fishing (the defaults are used).
 
-## 14. Sources
+## 14. Salt for the land, ice, swimming and weirs (2026-12-09)
+
+Before trade and money, the user asked for three more steps of realism (2026-12-09): salt for everything that kept
+with it, ice and swimming (stage 5, section 5.10) and river weirs (section 5.3). Each part has its own switch, off
+until measured; with all of them off the simulation fingerprint is IDENTICAL.
+
+### 14.1 The user's decisions
+
+| # | Question | Decision |
+|---|---|---|
+| 8 | Livestock need salt, but salt came only from the sea (decision 3): would inland worlds pay for it? | Rock salt in the mines, as at Hallstatt and Wieliczka: every world has some salt, the sea gives more with its pans. Decision 3 changes: salt comes from the sea and from the mines |
+| 9 | The weir's glyph | `»` or `«`, pointing downstream as real weirs did |
+| 10 | The ice fishing hole's glyph | `º`, a small light ring on the ice, drawn by a hut's lake or river in winter |
+| 11 | How a dwarf in the water looks | `☻` as on land, on a water-blue background |
+
+### 14.2 Salt (`salt.rock`, `salt.preserve`, `salt.herds`)
+
+- **One store.** Salt stays one store (`state.seaWorks.salt`, kept for the saves of 3.6.0), now behind
+  `src/simulation/economy/salt.js` (`saltStock`, `addSalt`, `takeSalt`), which every producer and consumer uses;
+  an inland colony opens the store when it mines its first salt.
+- **Rock salt.** A mine at work turns out `salt.rock.perTick` salt (0.01 a working tick, times the mine's level
+  bonus) while salt in store is under `salt.target`: one mine worked by its crew all year gives about 8-16 salt.
+  Salt was mined like any ore (Hallstatt from the Bronze Age, Wieliczka from the 13th century); in the game the
+  mountain holds it everywhere, a simplification that keeps inland worlds level with the coast.
+- **Salted provisions.** The granaries' `preserve` work salts the meat and cheese of a batch when there is salt in
+  store: `salt.preserve.perFood` salt a food (0.3: dry-cured meat takes about a tenth of its weight in salt and only
+  part of the provisions is meat), the batch losing `salt.preserve.loss` (0.05 instead of 0.1) and keeping at the
+  salted fish's rate (half the provisions' spoilage). Salted provisions join the fishery's slow-keeping books, so
+  this needs `fishing.enabled`.
+- **Livestock.** Cattle need about 25-30 g of salt a day, sheep about 10 g (a lick or salt in the fodder); without it
+  they eat less and give less milk. A farm's herd takes `salt.herds.perAnimalYear` (0.2, about 10 kg an animal) from
+  the store as it grazes; a herd that found none this tick yields `salt.herds.withoutSalt` (0.8) of its produce,
+  the named factor `salt` of the new ledger quantity `herdYield`. Herds take their salt before the curers (the
+  herds' tick comes first).
+
+### 14.3 Ice, fords and swimming (`waterCrossing`)
+
+Today a dwarf walks over lakes and rivers as over grass (both are walkable without delay). With the switch on:
+
+- **Fords.** Entering a river cell costs `fordDelay` extra ticks (1): rivers are waded where the path crosses them.
+- **Swimming.** Entering a lake cell costs `swimDelay` (4): lakes are swum slowly, so the paths go round a lake
+  unless the detour is long (the travel fields and the terrain targets count the same delays). The sea keeps its
+  shallow band waded (`wadeDelay`) and its deep water out of reach.
+- **Ice.** In `ice.seasons` (winter) lakes and rivers are frozen and walked like land (`ice.delay` 0). The first and
+  last `ice.thinTicks` (30) of the frost the ice is thin: each tick a dwarf stands on it carries `ice.thinRisk`.
+- **Cold water.** A tick in a lake or river (not frozen) carries `swim.risk[season]` (spring and autumn cold water,
+  summer much less), a river in a storm (flood) `ford.stormRisk`. A dwarf who drowns dies of `drowning` (an
+  avoidable cause, as at sea). Draws only in its own stream (`updateWaterCrossing`, after movement).
+- **The look.** A dwarf in open water is drawn on a water-blue background (decision 11); frozen water keeps the
+  winter ice colours the map already has; by a fishing hut on a frozen lake or river a hole `º` shows the ice
+  fishing (presentation only, decision 10).
+- **Target.** Fewer drownings from crossings and the sea together than the hunt deaths before E196 (1-4 a game),
+  and no rise of the avoidable rate beyond one SE.
+
+### 14.4 Weirs (`fishing.weirs`)
+
+- **The weir.** A V-shaped wattle fence across a river cell with a trap at its apex (3 wood, 20 ticks), kept in
+  `state.fishery.weirs` (not a building: it stands in the water). Only on rivers with a salmon and eel run, within
+  `hut.reach` of a village, at most one for every `weirs.riverCells` (15) cells of the river and `weirs.spacing`
+  cells apart. Its glyph points downstream (`»` or `«`, from the river's fall on the elevation layer).
+- **Catch.** While a run passes (spring and autumn) a weir's trap fills with `weirs.runPerTick` of the run, and a
+  little between runs (`weirs.catchPerTick` from the river's quota); the weirs and the huts share the run's
+  `runs.share`, so a river is never emptied by its weirs (real weirs were regulated for that reason). A `weir` task
+  empties a trap holding `weirs.emptyAt` food (4 ticks of one dwarf) and lands the catch: about a tenth of a hut's
+  work for the same fish.
+- **Floods.** A storm in spring or autumn breaks a weir with `weirs.breakChance` a tick; a broken weir catches
+  nothing until a `weir` task mends it (1 wood, 10 ticks).
+
+### 14.5 Measurement
+
+Each part on its own against the game as it is (council, the reduced set first: 8 games of set D to the first Age
+end with `solidity_probe.js --seeds`), then the three together on the complete set (set D plus fresh games) if the
+reduced test is promising. Judged on: avoidable deaths per 100 dwarf-years (the drownings named), the Age's end,
+food and drink against need, salt made and used by source, herd yield, the share of trips that ford, swim or walk
+the ice, the weirs' catch against the huts'. Cost: fingerprint seconds before and after.
+
+## 15. Sources
 
 Fetched for this analysis (2026-12-08):
 

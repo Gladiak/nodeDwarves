@@ -136,6 +136,8 @@
     "lighthouse": "Faro",
     "salt_pans": "Saline",
     "cistern": "Cisterna",
-    "still": "Distillatore"
+    "still": "Distillatore",
+    "weir": "Nassa",
+    "ice_fishing_hole": "Buco per la pesca nel ghiaccio"
   }
 }

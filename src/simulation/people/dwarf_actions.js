@@ -1,6 +1,7 @@
 'use strict';
 
 const { clamp } = require('../../utils');
+const { mineRockSalt } = require('../economy/salt');
 const {
   buildSecondaryActor,
   buildSecondaryLocation,
@@ -427,6 +428,8 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     if (output) {
       applyOutputs(state.stockpile, output, state, config);
     }
+    // Rock salt (FISHING.md 14.2, `salt.rock`): the mine's level bonus applies to it as to the ore.
+    mineRockSalt(state, config, getStructureLevelMultiplier(targetStructure, config.structures && config.structures.mine));
     return;
   }
   if (job.type === 'sawmill') {
