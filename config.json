@@ -4950,7 +4950,7 @@
     "terrain": ["plain", "steppe", "marsh", "pasture", "grass", "forest"],
     "maxPans": 2,
     "target": 40,
-    "rock": { "enabled": false, "perTick": 0.03 },
+    "rock": { "enabled": false, "perTick": 0.08 },
     "preserve": { "enabled": false, "perFood": 0.3, "loss": 0.05, "herdReserveYears": 0.5 },
     "herds": { "enabled": false, "perAnimalYear": 0.2, "withoutSalt": 0.8 }
   },
@@ -4962,12 +4962,12 @@
       "seasons": ["winter"],
       "delay": 0,
       "thinTicks": 30,
-      "thinRisk": 0.0002,
+      "thinRisk": 0.000015,
       "colors": { "river": "terrain_river_winter_ice", "lake": "terrain_lake_winter_ice" },
       "holes": true
     },
-    "swim": { "risk": { "spring": 0.0003, "summer": 0.00003, "autumn": 0.0003, "winter": 0.001 } },
-    "ford": { "stormRisk": 0.0002 }
+    "swim": { "risk": { "spring": 0.000015, "summer": 0.000003, "autumn": 0.000015, "winter": 0.00003 } },
+    "ford": { "stormRisk": 0.00004 }
   },
   "coastalWater": {
     "enabled": true,

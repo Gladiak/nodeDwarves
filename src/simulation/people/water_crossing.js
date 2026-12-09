@@ -1,11 +1,13 @@
 'use strict';
 
 // The water's danger (FISHING.md 14.3; `waterCrossing.enabled`, off until measured): after the dwarves moved, each
-// dwarf on the surface standing in a lake or river runs that water's risk for the tick: thin ice at the start and end
-// of the frost (`ice.thinRisk`), cold water while swimming a lake (`swim.risk` by season) or a river in flood while
-// fording it (`ford.stormRisk`, a storm). Sound ice and a ford in calm weather carry none. A dwarf who drowns dies of
-// `drowning` (avoidable, as at sea) and the Event Log says how. The ticks spent fording, swimming and on the ice are
-// counted for the measurements. Draws only in its own stream, and only for a dwarf in risky water.
+// dwarf on the surface who has just stepped into a lake or river cell runs that water's risk once for the cell: thin
+// ice at the start and end of the frost (`ice.thinRisk`), cold water while swimming a lake (`swim.risk` by season) or
+// a river in flood while fording it (`ford.stormRisk`, a storm). Standing still in the shallows (drawing water,
+// waiting out a slow swim) adds no risk; sound ice and a ford in calm weather carry none. A dwarf who drowns dies of
+// `drowning` (avoidable, as at sea) and the Event Log says how. The cells forded, swum and walked on the ice are
+// counted for the measurements; each dwarf's last cell is kept in `state.waterCrossing.last`. Draws only in its own
+// stream, and only for a dwarf entering risky water.
 
 const { recordDeaths } = require('./deaths');
 const { getWaterCrossingSettings, isOpenWaterType, isFrozenSeason, isThinIce, onBridge } = require('../land/ice');
@@ -24,7 +26,7 @@ function onSurface(dwarf) {
 
 function ensureCrossingState(state) {
   if (!state.waterCrossing || typeof state.waterCrossing !== 'object') {
-    state.waterCrossing = { stats: { ford: 0, swim: 0, ice: 0, thinIce: 0, drowned: { ford: 0, swim: 0, thinIce: 0 } } };
+    state.waterCrossing = { stats: { ford: 0, swim: 0, ice: 0, thinIce: 0, drowned: { ford: 0, swim: 0, thinIce: 0 } }, last: {} };
   }
   return state.waterCrossing;
 }
@@ -53,7 +55,7 @@ function tellDrowning(state, config, dwarf, kind) {
   });
 }
 
-// Per tick, after the dwarves moved: count the water underfoot and roll the risk of those in risky water.
+// Per tick, after the dwarves moved: count the water cells stepped into and roll the risk of those entering risky water.
 function updateWaterCrossing(state, config) {
   const settings = getWaterCrossingSettings(config);
   if (!settings.enabled || !state.terrain || !Array.isArray(state.terrain.types) || !state.season) return;
@@ -61,14 +63,19 @@ function updateWaterCrossing(state, config) {
   const thin = frozen && isThinIce(state, settings);
   const storm = Boolean(state.weather && state.weather.type === 'storm');
   const drowned = [];
+  const crossing = ensureCrossingState(state);
+  const previous = crossing.last || {};
+  const last = {};
   for (const dwarf of state.dwarves) {
-    if (!onSurface(dwarf)) continue;
+    const cell = `${dwarf.x},${dwarf.y}`;
+    last[dwarf.id] = cell;
+    if (!onSurface(dwarf) || previous[dwarf.id] === cell) continue;
     const water = waterAt(state, settings, dwarf, frozen, thin, storm);
     if (!water) continue;
-    const record = ensureCrossingState(state);
-    record.stats[water.kind] += 1;
+    crossing.stats[water.kind] += 1;
     if (water.risk > 0 && Math.random() < water.risk) drowned.push({ dwarf, kind: water.kind });
   }
+  crossing.last = last;
   if (!drowned.length) return;
   const ids = new Set(drowned.map((entry) => entry.dwarf.id));
   for (const { dwarf } of drowned) dwarf.job = null;

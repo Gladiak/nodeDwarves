@@ -811,8 +811,11 @@ until measured; with all of them off the simulation fingerprint is IDENTICAL.
 - **One store.** Salt stays one store (`state.seaWorks.salt`, kept for the saves of 3.6.0), now behind
   `src/simulation/economy/salt.js` (`saltStock`, `addSalt`, `takeSalt`), which every producer and consumer uses;
   an inland colony opens the store when it mines its first salt.
-- **Rock salt.** A mine at work turns out `salt.rock.perTick` salt (0.01 a working tick, times the mine's level
-  bonus) while salt in store is under `salt.target`: one mine worked by its crew all year gives about 8-16 salt.
+- **Rock salt.** A mine at work turns out `salt.rock.perTick` salt (0.08 a working tick, times the mine's level
+  bonus) while salt in store is under `salt.target`. The first value, 0.03, left inland herds without salt by the
+  Age's end (the reduced test, 14.5: the store empty and the herds' factor at its floor in 19 of 24 games, the herds
+  growing faster than the mines' output); at 0.08 a 16,000-tick game keeps the store near its target and the herds
+  salted in all but 2 of 312 samples.
   Salt was mined like any ore (Hallstatt from the Bronze Age, Wieliczka from the 13th century); in the game the
   mountain holds it everywhere, a simplification that keeps inland worlds level with the coast.
 - **Salted provisions.** The granaries' `preserve` work salts the meat and cheese of a batch when there is salt in
@@ -835,10 +838,13 @@ Today a dwarf walks over lakes and rivers as over grass (both are walkable witho
   unless the detour is long (the travel fields and the terrain targets count the same delays). The sea keeps its
   shallow band waded (`wadeDelay`) and its deep water out of reach.
 - **Ice.** In `ice.seasons` (winter) lakes and rivers are frozen and walked like land (`ice.delay` 0). The first and
-  last `ice.thinTicks` (30) of the frost the ice is thin: each tick a dwarf stands on it carries `ice.thinRisk`.
-- **Cold water.** A tick in a lake or river (not frozen) carries `swim.risk[season]` (spring and autumn cold water,
-  summer much less), a river in a storm (flood) `ford.stormRisk`. A dwarf who drowns dies of `drowning` (an
-  avoidable cause, as at sea). Draws only in its own stream (`updateWaterCrossing`, after movement).
+  last `ice.thinTicks` (30) of the frost the ice is thin: each cell of it a dwarf steps onto carries `ice.thinRisk`.
+- **Cold water.** Each lake or river cell (not frozen) a dwarf steps into carries `swim.risk[season]` (spring and
+  autumn cold water, summer much less), a river cell in a storm (flood) `ford.stormRisk`. The risk is rolled once
+  for the cell entered: a dwarf standing still in the shallows (drawing water, waiting out a slow swim) runs none.
+  The first version rolled it every tick a dwarf stood in the water and drowned about twelve dwarves a game (the
+  reduced test, 14.5): idle dwarves and water carriers stand in lakes for long spells. A dwarf who drowns dies of
+  `drowning` (an avoidable cause, as at sea). Draws only in its own stream (`updateWaterCrossing`, after movement).
 - **The look.** A dwarf in open water is drawn on a water-blue background (decision 11); frozen water keeps the
   winter ice colours the map already has; by a fishing hut on a frozen lake or river a hole `º` shows the ice
   fishing (presentation only, decision 10).
