@@ -1407,6 +1407,8 @@ function buildNextRoadTile(state, roads, roadsConfig, config) {
 
     roads.types[y][x] = entry.type;
     roads.version = Math.max(0, Number(roads.version || 0)) + 1;
+    // The travel times over water change only with a bridge (`movement.getTerrainDelays`), not with every road.
+    if (entry.type === 'bridge') roads.bridgeVersion = Math.max(0, Number(roads.bridgeVersion || 0)) + 1;
     roads.queueIndex += 1;
     attempts += 1;
     const key = `${x},${y}`;
@@ -1543,4 +1545,16 @@ function updateRetryLinks(roads, roadsConfig) {
   }
 }
 
-module.exports = { updateRoads, ensureRoadState };
+// Queue a bridge over the water at (x, y) on the road builders' queue (FISHING.md 14.3, `waterCrossing.bridges`): built
+// like a road tile, in queue order, at the bridge's cost. False when the cell already holds or awaits a road tile.
+function queueBridge(state, x, y) {
+  const roads = state && state.roads;
+  if (!roads || !roads.types || !roads.types[y] || roads.types[y][x] || !isSpawnableTile(state, x, y)) return false;
+  const key = `${x},${y}`;
+  if (roads.planned[key]) return false;
+  roads.queue.push({ x, y, type: 'bridge' });
+  roads.planned[key] = true;
+  return true;
+}
+
+module.exports = { updateRoads, ensureRoadState, queueBridge };

@@ -16,7 +16,11 @@
       "fishing.enabled": false,
       "coastalWater.enabled": false,
       "salt.enabled": false,
-      "display.terrain.relief.variety.sea.terrain": false
+      "display.terrain.relief.variety.sea.terrain": false,
+      "raids.spatial.enabled": false,
+      "raids.patrols.enabled": false,
+      "waterCrossing.enabled": false,
+      "fishing.weirs.enabled": false
     },
     "controller": "policy",
     "atlas": {
@@ -2877,6 +2881,20 @@
       "min": 1,
       "max": 4,
       "perPop": 15
+    },
+    "spatial": { "enabled": true, "huntRange": 60, "chaseSteps": 2, "alarmRange": 8, "strikeChance": 1, "strikeCooldown": 10, "shelterAnyHouse": true, "bellRange": 10 },
+    "patrols": {
+      "enabled": true,
+      "share": 0.5,
+      "replanTicks": 50,
+      "areaCell": 8,
+      "minWorkers": 3,
+      "villageRadius": 8,
+      "towerWeight": 0.5,
+      "radius": 4,
+      "alertRange": 14,
+      "shieldRadius": 4, "groupSize": 2,
+      "fight": { "base": 0.3, "ratingWeight": 0.5, "min": 0.1, "max": 0.9, "guardDeath": 0.1, "helpRange": 2, "stunTicks": 10 }
     }
   },
   "myths": {
@@ -4915,7 +4933,7 @@
     },
     "jetty": { "cost": { "wood": 8 }, "buildTicks": 60, "reach": 10, "perVillage": 2 },
     "weirs": {
-      "enabled": false,
+      "enabled": true,
       "cost": { "wood": 3 },
       "buildTicks": 20,
       "riverCells": 15,
@@ -4950,12 +4968,12 @@
     "terrain": ["plain", "steppe", "marsh", "pasture", "grass", "forest"],
     "maxPans": 2,
     "target": 40,
-    "rock": { "enabled": false, "perTick": 0.08 },
-    "preserve": { "enabled": false, "perFood": 0.3, "loss": 0.05, "herdReserveYears": 0.5 },
-    "herds": { "enabled": false, "perAnimalYear": 0.2, "withoutSalt": 0.8 }
+    "rock": { "enabled": true, "perTick": 0.08 },
+    "preserve": { "enabled": true, "perFood": 0.3, "loss": 0.05, "herdReserveYears": 0.5 },
+    "herds": { "enabled": true, "perAnimalYear": 0.2, "withoutSalt": 0.8 }
   },
   "waterCrossing": {
-    "enabled": false,
+    "enabled": true,
     "fordDelay": 1,
     "swimDelay": 4,
     "ice": {
@@ -4967,7 +4985,9 @@
       "holes": true
     },
     "swim": { "risk": { "spring": 0.000015, "summer": 0.000003, "autumn": 0.000015, "winter": 0.00003 } },
-    "ford": { "stormRisk": 0.00004 }
+    "ford": { "stormRisk": 0.00004 },
+    "flightByPath": true,
+    "bridges": { "enabled": true, "planEveryTicks": 50, "halfLifeTicks": 800, "minUses": 12 }
   },
   "coastalWater": {
     "enabled": true,
@@ -5243,6 +5263,10 @@
         "max": 1.4
       },
       "foodWork": {
+        "min": 0.5,
+        "max": 1.5
+      },
+      "herdYield": {
         "min": 0.5,
         "max": 1.5
       }
@@ -6065,6 +6089,7 @@
     "sawmill": {
       "count": 0,
       "capacity": 1,
+      "siteRetryTicks": 50,
       "workersPerSawmill": 1,
       "maxCount": 2,
       "buildMinRadius": 3,
@@ -6823,6 +6848,7 @@
       "count": 0,
       "capacity": 1,
       "maxCount": 1,
+      "siteRetryTicks": 50,
       "buildMinRadius": 2,
       "buildOuterBuffer": 1,
       "placement": {

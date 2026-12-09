@@ -49,6 +49,9 @@ const { addPractice } = require('./knowledge');
 const { recordLogging, logAroundSawmill } = require('../land/ecology');
 const { agricultureEnabled, initFieldCrop } = require('../land/agriculture');
 const { getCostGuardedRoadConfig, isRoadTravelCell, isProtectedRoadGather } = require('../economy/road_routing');
+const { getWaterCrossingSettings } = require('../land/ice');
+const { handlePatrol } = require('../conflict/patrols');
+const { raidAlarm, raidShelter } = require('../conflict/raids');
 
 // Process the dwarf's per-tick action (panic, job, or idle).
 function processDwarfAction(dwarf, state, config, runtime, legacyEffects) {
@@ -61,6 +64,10 @@ function processDwarfAction(dwarf, state, config, runtime, legacyEffects) {
       removeJob(state, dwarf.job.id);
       dwarf.job = null;
     }
+    return;
+  }
+  // A guard on patrol walks its area and meets the raiders (`raids.patrols`).
+  if (dwarf.patrol && handlePatrol(dwarf, state, config, runtime)) {
     return;
   }
   if (handleRaidPanic(dwarf, state, config, runtime)) {
@@ -76,19 +83,23 @@ function processDwarfAction(dwarf, state, config, runtime, legacyEffects) {
 
 // Handle raid panic behavior by running home or fleeing.
 function handleRaidPanic(dwarf, state, config, runtime) {
-  const raid = state.raid;
-  if (!raid || !raid.active) {
+  if (!raidAlarm(state, config, dwarf)) {
     return false;
   }
 
-  if (dwarf.homeId) {
-    const house = findStructureById(state, dwarf.homeId);
-    if (house && house.type === 'house') {
-      if (dwarf.x !== house.x || dwarf.y !== house.y) {
+  // The dwarf's own home, or with raids of place the nearest house (`raids.spatial.shelterAnyHouse`).
+  const house = raidShelter(state, config, dwarf);
+  if (house) {
+    if (dwarf.x !== house.x || dwarf.y !== house.y) {
+      // With the water's crossing rules (FISHING.md 14.3), the run home takes the quickest way, round a lake or over
+      // a bridge, as every other walk does, instead of a straight line through the water.
+      if (getWaterCrossingSettings(config).flightByPath) {
+        moveWithDetour(dwarf, house.x, house.y, runtime, state, config, `home:${house.id}`);
+      } else {
         moveTowards(dwarf, { x: house.x, y: house.y }, runtime, state, config);
       }
-      return true;
     }
+    return true;
   }
 
   moveDwarf(dwarf, runtime, state, config);
@@ -1104,4 +1115,4 @@ function emitDevelopmentEvent(state, config, dwarf, details) {
   });
 }
 
-module.exports = { processDwarfAction };
+module.exports = { processDwarfAction, handleRaidPanic };

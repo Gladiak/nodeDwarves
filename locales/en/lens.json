@@ -222,6 +222,7 @@
   },
   "jobs": {
     "idle": "idle",
+    "patrol": "on patrol",
     "gather": "fetching {resource}",
     "task": "{task}",
     "build": "building a {structure}",

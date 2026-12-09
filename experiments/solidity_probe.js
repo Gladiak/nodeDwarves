@@ -382,11 +382,15 @@ function runWorker() {
   // the state and its counters).
   let hunting = null;
   let fishery = null;
+  // Surface raids of the first Age and, with `raids.patrols`, the guards' patrols (fights, beasts slain, guards fallen).
+  let raids = null;
   const after = tracker.hooks.after;
   const hooks = { ...tracker.hooks, after(state, config, ...rest) {
     if (!Number(state.cycleStats && state.cycleStats.count || 0) && Number(state.tick || 0) % SAMPLE === 0) {
       hunting = huntingSummary(state);
       fishery = fisherySummary(state, config);
+      raids = { count: Number((state.raidStats && state.raidStats.count) || 0), deaths: Number((state.raidStats && state.raidStats.deaths) || 0),
+        ...(state.patrols ? { patrols: { ...state.patrols } } : {}) };
     }
     return after ? after(state, config, ...rest) : undefined;
   } };
@@ -396,7 +400,7 @@ function runWorker() {
     final_pop: summary.final_pop, avoidable_deaths: summary.avoidable_deaths, mean_pop_second_half: summary.mean_pop_second_half,
     extinction_tick: summary.extinction_tick, outcome_score: summary.outcome_score, births: summary.births, deaths: summary.deaths },
   stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons),
-  ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}), ...(fishery ? { fishery } : {}) });
+  ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}), ...(fishery ? { fishery } : {}), ...(raids ? { raids } : {}) });
 }
 
 // Wild herds and hunting so far (E195): food hunted (at the ranges too) against the fields' harvest,

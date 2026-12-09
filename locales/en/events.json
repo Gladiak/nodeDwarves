@@ -175,7 +175,10 @@
     "treasure_coffer": "Treasure: {name} hauled up an ancestors' coffer: +{n} prestige ({goods})",
     "drowned_thin_ice": "Drowning: {name} fell through thin ice",
     "drowned_ford": "Drowning: {name} was swept away fording a flooded river",
-    "drowned_swim": "Drowning: {name} drowned swimming in cold water"
+    "drowned_swim": "Drowning: {name} drowned swimming in cold water",
+    "patrol_slain": "Patrol: {name} slew a raiding beast",
+    "patrol_fallen": "Patrol: {name} fell fighting a raiding beast",
+    "patrol_wounded": "Patrol: {name} was wounded fighting a raiding beast"
   },
   "phrases": {
     "first_hold": "First Hold",

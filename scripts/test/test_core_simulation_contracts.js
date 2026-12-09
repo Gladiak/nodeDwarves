@@ -436,14 +436,15 @@ test('solid base: gather claims spread trips over nodes, raids strike with the b
   assert.equal(resources.gatherClaims(state, 'water').nodes.get('qw1'), 1);
   const jobB = resources.createGatherJob('water', state, config, second);
   assert.equal(jobB.nodeId, 'qw2', 'a claimed node with one trip left sends the next dwarf elsewhere');
-  // Raids: with every beast shot down nobody dies and nothing is stolen.
+  // Raids (the old raids' end-of-raid toll): with every beast shot down nobody dies and nothing is stolen.
+  const oldRaids = { ...config, raids: { ...config.raids, spatial: { ...config.raids.spatial, enabled: false } } };
   const raid = (beasts) => {
     const s = clone(state);
     for (const dwarf of s.dwarves) dwarf.homeId = null;
     s.stockpile.food = 500;
     s.raid = { active: true, ticksRemaining: 1, duration: 1, spawned: 3, beasts };
     const before = s.dwarves.length;
-    seeded(7, () => updateRaidTick(s, config, runtime));
+    seeded(7, () => updateRaidTick(s, oldRaids, runtime));
     return { deaths: before - s.dwarves.length, food: s.stockpile.food };
   };
   const cleared = raid([]);
@@ -458,6 +459,7 @@ test('raids.shelterBelow (E198): off, delvers on Underrealm duty can fall to a s
   const play = (shelter) => {
     const s = clone(state);
     local.raids.shelterBelow = shelter;
+    local.raids.spatial = { ...local.raids.spatial, enabled: false };
     for (const dwarf of s.dwarves) { dwarf.homeId = null; dwarf.underrealmDuty = { active: true, depth: 3, role: 'miner' }; }
     const surface = s.dwarves[0];
     surface.underrealmDuty = null;

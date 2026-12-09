@@ -722,14 +722,15 @@ function getTerrainDelays(config, state = null) {
       entries.push([type, crossingDelay(crossing, type, frozen)]);
     }
   }
-  // Bridges are walked dry: the travel times read the roads, so the key carries the roads' version.
+  // Bridges are walked dry: the travel times read the roads, so the key carries the bridges' version (a road off the
+  // water changes no travel time).
   const bridges = crossing.enabled && state && state.roads && Array.isArray(state.roads.types) ? state.roads.types : null;
   for (const [type, value] of entries) {
     const delay = Math.max(0, Math.floor(Number(value || 0)));
     if (delay > 0) byType[type] = delay;
   }
   const base = Object.keys(byType).sort().map((type) => `${type}:${byType[type]}`).join(',') || 'flat';
-  const key = bridges ? `${base}|bridges:${Number(state.roads.version || 0)}` : base;
+  const key = bridges ? `${base}|bridges:${Number(state.roads.bridgeVersion || 0)}` : base;
   return bridges ? { byType, key, bridges } : { byType, key };
 }
 

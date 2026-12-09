@@ -175,7 +175,10 @@
     "treasure_coffer": "Tesoro: {name} ripesca uno scrigno degli avi: +{n} prestigio ({goods})",
     "drowned_thin_ice": "Annegamento: il ghiaccio sottile cede sotto {name}",
     "drowned_ford": "Annegamento: un fiume in piena travolge {name} al guado",
-    "drowned_swim": "Annegamento: {name} annega nuotando nell'acqua fredda"
+    "drowned_swim": "Annegamento: {name} annega nuotando nell'acqua fredda",
+    "patrol_slain": "Pattuglia: {name} abbatte una belva predona",
+    "patrol_fallen": "Pattuglia: {name} cade combattendo una belva predona",
+    "patrol_wounded": "Pattuglia: {name} resta ferito combattendo una belva predona"
   },
   "phrases": {
     "first_hold": "Prima Rocca",

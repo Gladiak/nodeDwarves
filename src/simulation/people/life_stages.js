@@ -85,14 +85,15 @@ function canWork(dwarf, config) {
   );
   // Game v2 health (V7): the sick do not work.
   // Game v2 knowledge (V10): scholars study instead.
-  return isAdult(dwarf, config) && !dwarf.expedition && !underrealmDutyActive && !dwarf.sick && !dwarf.scholar;
+  // Guards on patrol (`raids.patrols`) walk the work areas instead.
+  return isAdult(dwarf, config) && !dwarf.expedition && !underrealmDutyActive && !dwarf.sick && !dwarf.scholar && !dwarf.patrol;
 }
 
 // Workforce state of a dwarf as the measurements count it: 'busy', 'idle' or null (not able to work).
 // Explorers' Guild members away count as able adults at work even off the map (EVIDENCE.md 6.1 rule); the
 // job assignment itself still uses `canWork`, which leaves everyone away out.
 function workforceState(dwarf, config) {
-  if (dwarf && dwarf.guildPartyId && isAdult(dwarf, config)) return 'busy';
+  if (dwarf && (dwarf.guildPartyId || dwarf.patrol) && isAdult(dwarf, config)) return 'busy';
   if (!canWork(dwarf, config)) return null;
   return dwarf.job ? 'busy' : 'idle';
 }

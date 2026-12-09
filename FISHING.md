@@ -888,6 +888,15 @@ for the bridges). All three stay off; next, if the user wants them: salt and the
 the crossing with a safe way home (a bridge where the paths ford most, or shelter in any house) before it is measured
 again.
 
+**Bridges, raids of place and game 3.7.0 (`DEVELOPMENT.md` E218-E219).** Bridges on the busiest crossings and the
+run home by the quickest way cut the fords and swims by two thirds but not the raid deaths: the old raids killed
+everyone off the exact cell of their own house, so the crossing's extra deaths were the raid model's, not the
+water's. With raids of place (the beasts hunt the dwarves where they are, the village's alarm bell, shelter in the
+nearest house) and guard patrols, everything on keeps set D's Age end unchanged, cuts its raid deaths from 3.4 to 2.0
+a game and leaves 0.17 drownings a game. Judged by the colony's efficiency (the user's rule, E219), salt for the land,
+the weirs and the water's crossings with bridges are on since game 3.7.0 (off on the World map's holds). The machine
+cost is about 17% (the weighted travel times over water, keyed by the bridges' version only).
+
 ## 15. Sources
 
 Fetched for this analysis (2026-12-08):

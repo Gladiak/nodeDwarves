@@ -8,10 +8,14 @@
 // `drowning` (avoidable, as at sea) and the Event Log says how. The cells forded, swum and walked on the ice are
 // counted for the measurements; each dwarf's last cell is kept in `state.waterCrossing.last`. Draws only in its own
 // stream, and only for a dwarf entering risky water.
+// Bridges on the ways in use (`bridges.enabled`): each river or lake cell forded or swum adds one use
+// (`state.waterCrossing.use`, halved every `halfLifeTicks`), and every `planEveryTicks` the busiest cell with
+// `minUses` or more and no road tile gets a bridge on the road builders' queue (`roads.queueBridge`).
 
 const { recordDeaths } = require('./deaths');
 const { getWaterCrossingSettings, isOpenWaterType, isFrozenSeason, isThinIce, onBridge } = require('../land/ice');
 const { emitSecondaryEvent, buildSecondaryActor, buildSecondaryLocation } = require('../narrative/secondary_events');
+const { queueBridge } = require('../economy/roads');
 
 const MESSAGES = {
   thinIce: (name) => `Drowning: ${name} fell through thin ice`,
@@ -55,6 +59,34 @@ function tellDrowning(state, config, dwarf, kind) {
   });
 }
 
+// Halve the uses every `halfLifeTicks` (dropping the faded ones) and, every `planEveryTicks`, queue a bridge on the
+// busiest water cell with `minUses` or more that holds no road tile (ties by cell, so the choice is RNG-free).
+function planBridges(state, bridges, crossing) {
+  const use = crossing.use;
+  if (!use) return;
+  const tick = Number(state.tick || 0);
+  if (tick % bridges.halfLifeTicks === 0) {
+    for (const cell of Object.keys(use)) {
+      use[cell] /= 2;
+      if (use[cell] < 0.5) delete use[cell];
+    }
+  }
+  if (tick % bridges.planEveryTicks !== 0) return;
+  const types = state.roads && state.roads.types;
+  if (!types) return;
+  let best = null;
+  for (const [cell, uses] of Object.entries(use)) {
+    if (uses < bridges.minUses) continue;
+    const [x, y] = cell.split(',').map(Number);
+    if (types[y] && types[y][x]) continue;
+    if (state.roads.planned && state.roads.planned[cell]) continue;
+    if (!best || uses > best.uses || (uses === best.uses && cell < best.cell)) best = { cell, x, y, uses };
+  }
+  if (!best || !queueBridge(state, best.x, best.y)) return;
+  crossing.bridgesQueued = Number(crossing.bridgesQueued || 0) + 1;
+  delete use[best.cell];
+}
+
 // Per tick, after the dwarves moved: count the water cells stepped into and roll the risk of those entering risky water.
 function updateWaterCrossing(state, config) {
   const settings = getWaterCrossingSettings(config);
@@ -73,9 +105,14 @@ function updateWaterCrossing(state, config) {
     const water = waterAt(state, settings, dwarf, frozen, thin, storm);
     if (!water) continue;
     crossing.stats[water.kind] += 1;
+    if (settings.bridges.enabled && (water.kind === 'ford' || water.kind === 'swim')) {
+      const use = crossing.use || (crossing.use = {});
+      use[cell] = (use[cell] || 0) + 1;
+    }
     if (water.risk > 0 && Math.random() < water.risk) drowned.push({ dwarf, kind: water.kind });
   }
   crossing.last = last;
+  if (settings.bridges.enabled) planBridges(state, settings.bridges, crossing);
   if (!drowned.length) return;
   const ids = new Set(drowned.map((entry) => entry.dwarf.id));
   for (const { dwarf } of drowned) dwarf.job = null;
@@ -89,4 +126,4 @@ function updateWaterCrossing(state, config) {
   }
 }
 
-module.exports = { updateWaterCrossing };
+module.exports = { updateWaterCrossing, planBridges };

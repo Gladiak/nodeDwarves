@@ -18,7 +18,8 @@ const { getSchismModifier } = require('../culture/schism');
 const { shuffleInPlace } = require('../random');
 const { isAdult } = require('../people/life_stages');
 const { guildFactor } = require('../guild/guild_effects');
-const { moveDwarf, findEdgeWalkablePosition, findAnyWalkablePosition } = require('../people/movement');
+const { moveDwarf, moveTowardsStep, findEdgeWalkablePosition, findAnyWalkablePosition } = require('../people/movement');
+const { interceptStrike } = require('./patrols');
 
 const RAID_SIDES = ['north', 'south', 'west', 'east'];
 
@@ -133,7 +134,12 @@ function updateRaidTick(state, config, runtime) {
   if (!raidState || !raidState.active) {
     return;
   }
-  moveRaidBeasts(raidState.beasts || [], runtime, state, config);
+  const spatial = spatialSettings((config && config.raids) || {});
+  if (spatial.enabled) {
+    updateSpatialRaid(state, config, runtime, raidState, spatial);
+  } else {
+    moveRaidBeasts(raidState.beasts || [], runtime, state, config);
+  }
   applyWatchtowerAttacks(state, config, raidState);
   raidState.ticksRemaining = Math.max(0, Number(raidState.ticksRemaining || 0) - 1);
   if (raidState.ticksRemaining > 0) {
@@ -163,54 +169,17 @@ function finishRaid(state, config, raidState) {
   }
 
   const exposedCount = exposed.length;
-  const population = Math.max(1, present.length);
-  // Game v2 castes (E70): guards defend in full, other adults in part (`raids.castes.otherShare`), against
-  // `raids.castes.defenseAdults` guard-equivalents.
-  const casteDefense = raidConfig.castes || {};
-  const adults = present.filter((dwarf) => isAdult(dwarf, config)).reduce((sum, dwarf) => sum + (dwarf.caste === 'guards' ? 1 : Number(casteDefense.otherShare ?? 0.25)), 0);
-  const defenseAdults = Math.max(1, Number(casteDefense.defenseAdults || raidConfig.defenseAdults || population));
-  const defenseMax = clamp(Number(raidConfig.defenseMax ?? 0), 0, 1);
-  const defense = clamp(adults / defenseAdults, 0, defenseMax);
-  const towerConfig = (config.structures && config.structures.watchtower) || {};
-  const towerRaid = towerConfig.raid || {};
-  const towerCount = (state.structures || []).filter((structure) => structure.type === 'watchtower').length;
-  const towerDefensePer = Math.max(0, Number(towerRaid.defensePerTower ?? 0));
-  const towerDefenseMax = clamp(Number(towerRaid.defenseMax ?? 0), 0, 1);
-  const towerDefense = clamp(towerCount * towerDefensePer, 0, towerDefenseMax);
-  const clanDefenseBonus = getClanRaidBonus(state, config, 'raid_defense_bonus');
-  const templeDefenseBonus = getTempleRaidDefenseBonus(state, config);
-  const externalDefenseBonus = Math.max(0, Number(getExternalCampModifier(state, 'raidDefenseBonus', 0) || 0));
-  const schismDefenseMultiplier = Math.max(0.1, Number(getSchismModifier(state, 'raidDefense', 1) || 1));
-  const totalDefense = clamp(
-    (defense + towerDefense + clanDefenseBonus + templeDefenseBonus + externalDefenseBonus) * schismDefenseMultiplier,
-    0,
-    1,
-  );
-
+  const totalDefense = computeRaidDefense(state, config, raidConfig, present);
   const difficulty = getRaidDifficulty(config, state);
   // Q1: beasts the watchtowers shot down do no harm; the raid strikes with the share still alive.
   const spawned = Number(raidState.spawned || 0);
   const surviving = spawned > 0 ? clamp((raidState.beasts || []).length / spawned, 0, 1) : 1;
-  const deathConfig = raidConfig.deathRate || {};
-  const deathMin = clamp(Number(deathConfig.min ?? 0), 0, 1);
-  const deathMax = clamp(Number(deathConfig.max ?? deathMin), 0, 1);
-  const mythDeathMultiplier = getMythMultiplier(state, config, 'raidDeathRate', 1);
-  const alchemyDeathMultiplier = getAlchemyMultiplier(state, config, 'raidDeathRate', 1);
-  const externalDeathMultiplier = Math.max(0.1, Number(getExternalCampModifier(state, 'raidDeathRate', 1) || 1));
-  const contractReduction = clamp(getContractRaidDeathRateReduction(state), 0, 0.95);
-  const deathRate = clamp(
-    lerp(deathMin, deathMax, difficulty)
-      * (1 - totalDefense)
-      * mythDeathMultiplier
-      * alchemyDeathMultiplier
-      * getSchismModifier(state, 'raidDeathRate', 1)
-      * externalDeathMultiplier
-      * (1 - contractReduction)
-      * guildFactor(state, config, 'raider_watch', 'surface')
-      * surviving,
-    0,
-    1,
-  );
+  const deathRate = clamp(raidDeathFactor(state, config, raidConfig, totalDefense, difficulty) * surviving, 0, 1);
+  // With `raids.spatial` the beasts struck during the raid, where they met the dwarves (`updateBeastAttacks`).
+  if (spatialSettings(raidConfig).enabled) {
+    concludeRaid(state, config, raidState, raidStats, [], 0, totalDefense, difficulty, surviving);
+    return;
+  }
   let deaths = Math.ceil(exposedCount * deathRate);
   if (exposedCount > 0 && deaths === 0 && surviving > 0) {
     deaths = 1;
@@ -227,12 +196,21 @@ function finishRaid(state, config, raidState) {
     const deadIds = new Set(dead.map((dwarf) => dwarf.id));
     raidDeaths = applyRaidDeaths(state, deadIds);
   }
-  if (raidDeaths > 0) {
+  concludeRaid(state, config, raidState, raidStats, deadDwarves, raidDeaths, totalDefense, difficulty, surviving);
+}
+
+// The raid's end: deaths booked in the raid's statistics, stores looted, the outcome told, the raid closed.
+function concludeRaid(state, config, raidState, raidStats, deadDwarves, raidDeaths, totalDefense, difficulty, surviving) {
+  const raidConfig = (config && config.raids) || {};
+  const spatial = spatialSettings(raidConfig).enabled;
+  if (spatial) {
+    deadDwarves = (raidState.victims || []).slice();
+    raidDeaths = deadDwarves.length;
+  } else if (raidDeaths > 0) {
     raidStats.deaths = Number(raidStats.deaths || 0) + raidDeaths;
   }
   raidStats.lastRaidDeaths = raidDeaths;
   raidStats.lastRaidTick = Number(state.tick || 0);
-
   const lossConfig = raidConfig.resourceLoss || {};
   const lossMin = clamp(Number(lossConfig.min ?? 0), 0, 1);
   const lossMax = clamp(Number(lossConfig.max ?? lossMin), 0, 1);
@@ -276,6 +254,143 @@ function finishRaid(state, config, raidState) {
   raidState.active = false;
   raidState.ticksRemaining = 0;
   raidState.beasts = [];
+  if (spatial) raidState.victims = [];
+}
+
+
+// The raid's defense, from 0 to 1: guards in full and other adults in part (game v2 castes, E70) against
+// `raids.castes.defenseAdults` guard-equivalents, the watchtowers, the clans, the temple, the camps, the schism.
+function computeRaidDefense(state, config, raidConfig, present) {
+  const population = Math.max(1, present.length);
+  const casteDefense = raidConfig.castes || {};
+  const adults = present.filter((dwarf) => isAdult(dwarf, config)).reduce((sum, dwarf) => sum + (dwarf.caste === 'guards' ? 1 : Number(casteDefense.otherShare ?? 0.25)), 0);
+  const defenseAdults = Math.max(1, Number(casteDefense.defenseAdults || raidConfig.defenseAdults || population));
+  const defenseMax = clamp(Number(raidConfig.defenseMax ?? 0), 0, 1);
+  const defense = clamp(adults / defenseAdults, 0, defenseMax);
+  const towerConfig = (config.structures && config.structures.watchtower) || {};
+  const towerRaid = towerConfig.raid || {};
+  const towerCount = (state.structures || []).filter((structure) => structure.type === 'watchtower').length;
+  const towerDefensePer = Math.max(0, Number(towerRaid.defensePerTower ?? 0));
+  const towerDefenseMax = clamp(Number(towerRaid.defenseMax ?? 0), 0, 1);
+  const towerDefense = clamp(towerCount * towerDefensePer, 0, towerDefenseMax);
+  const clanDefenseBonus = getClanRaidBonus(state, config, 'raid_defense_bonus');
+  const templeDefenseBonus = getTempleRaidDefenseBonus(state, config);
+  const externalDefenseBonus = Math.max(0, Number(getExternalCampModifier(state, 'raidDefenseBonus', 0) || 0));
+  const schismDefenseMultiplier = Math.max(0.1, Number(getSchismModifier(state, 'raidDefense', 1) || 1));
+  return clamp(
+    (defense + towerDefense + clanDefenseBonus + templeDefenseBonus + externalDefenseBonus) * schismDefenseMultiplier,
+    0,
+    1,
+  );
+}
+
+// The raid's death factor before the beasts shot down: the difficulty's death rate, cut by the defense, the myths,
+// alchemy, the schism, the camps, the contracts and the guild's raider watch (unclamped).
+function raidDeathFactor(state, config, raidConfig, totalDefense, difficulty) {
+  const deathConfig = raidConfig.deathRate || {};
+  const deathMin = clamp(Number(deathConfig.min ?? 0), 0, 1);
+  const deathMax = clamp(Number(deathConfig.max ?? deathMin), 0, 1);
+  const mythDeathMultiplier = getMythMultiplier(state, config, 'raidDeathRate', 1);
+  const alchemyDeathMultiplier = getAlchemyMultiplier(state, config, 'raidDeathRate', 1);
+  const externalDeathMultiplier = Math.max(0.1, Number(getExternalCampModifier(state, 'raidDeathRate', 1) || 1));
+  const contractReduction = clamp(getContractRaidDeathRateReduction(state), 0, 0.95);
+  return lerp(deathMin, deathMax, difficulty)
+    * (1 - totalDefense)
+    * mythDeathMultiplier
+    * alchemyDeathMultiplier
+    * getSchismModifier(state, 'raidDeathRate', 1)
+    * externalDeathMultiplier
+    * (1 - contractReduction)
+    * guildFactor(state, config, 'raider_watch', 'surface');
+}
+
+// The settings of raids of place (`raids.spatial`, off until measured).
+function spatialSettings(raidConfig) {
+  const raw = (raidConfig && raidConfig.spatial) || {};
+  const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  return {
+    enabled: raw.enabled === true,
+    huntRange: Math.max(0, Math.floor(num(raw.huntRange))),
+    chaseSteps: Math.max(1, Math.floor(num(raw.chaseSteps))),
+    alarmRange: Math.max(0, Math.floor(num(raw.alarmRange))),
+    strikeChance: clamp(num(raw.strikeChance), 0, 1),
+    strikeCooldown: Math.max(0, Math.floor(num(raw.strikeCooldown))),
+    shelterAnyHouse: raw.shelterAnyHouse === true,
+    bellRange: Math.max(0, Math.floor(num(raw.bellRange))),
+  };
+}
+
+// The house a dwarf runs to when a raid's alarm reaches it: its own home, or with raids of place and
+// `spatial.shelterAnyHouse` the nearest house of any village (in danger a dwarf runs through the nearest door).
+function raidShelter(state, config, dwarf) {
+  const settings = spatialSettings(config && config.raids);
+  const houses = (state.structures || []).filter((structure) => structure.type === 'house');
+  if (!(settings.enabled && settings.shelterAnyHouse)) {
+    return dwarf.homeId ? houses.find((house) => house.id === dwarf.homeId) || null : null;
+  }
+  let shelter = null;
+  let best = Infinity;
+  for (const house of houses) {
+    const distance = Math.abs(house.x - dwarf.x) + Math.abs(house.y - dwarf.y);
+    if (distance < best) { best = distance; shelter = house; }
+  }
+  return shelter;
+}
+
+// The dwarves a beast can strike: on the surface, on the map, away from their house's cell (any house's with
+// `spatial.shelterAnyHouse`) and not on patrol (a patrolling guard meets the beasts in a fight, `patrols.js`).
+function exposedDwarves(state, settings) {
+  const houseList = (state.structures || []).filter((structure) => structure.type === 'house');
+  const houses = new Map(houseList.map((house) => [house.id, house]));
+  const cells = settings.shelterAnyHouse ? new Set(houseList.map((house) => `${house.x},${house.y}`)) : null;
+  return state.dwarves.filter((dwarf) => {
+    if (dwarf.guildPartyId || dwarf.expedition || dwarf.patrol || onUnderrealmDuty(dwarf)) return false;
+    if (cells) return !cells.has(`${dwarf.x},${dwarf.y}`);
+    const home = dwarf.homeId ? houses.get(dwarf.homeId) : null;
+    return !(home && dwarf.x === home.x && dwarf.y === home.y);
+  });
+}
+
+// Raids of place (`raids.spatial`): each beast hunts the nearest exposed dwarf within `huntRange` (else it roams),
+// running `chaseSteps` cells a tick, and, beside it, strikes once every `strikeCooldown` ticks (the dwarves flee home
+// only when a beast comes within `alarmRange`, `raidAlarm`): a patrolling guard within reach meets the beast first
+// (`patrols.interceptStrike`), otherwise the dwarf dies with `strikeChance` times the raid's death factor (defense,
+// myths, alchemy, schism, camps, contracts, guild). The dead are booked as surface-raid deaths at once and told
+// when the raid ends.
+function updateSpatialRaid(state, config, runtime, raidState, settings) {
+  const raidConfig = config.raids || {};
+  const beasts = raidState.beasts || [];
+  let exposed = exposedDwarves(state, settings);
+  for (const beast of beasts) {
+    if (beast.dead) continue;
+    let prey = null;
+    let best = Infinity;
+    for (const dwarf of exposed) {
+      const distance = Math.abs(dwarf.x - beast.x) + Math.abs(dwarf.y - beast.y);
+      if (distance <= settings.huntRange && distance < best) { best = distance; prey = dwarf; }
+    }
+    if (beast.cooldown > 0) beast.cooldown -= 1;
+    if (!prey) { moveDwarf(beast, runtime, state, config); continue; }
+    if (best > 1) {
+      for (let step = 0; step < settings.chaseSteps && Math.abs(prey.x - beast.x) + Math.abs(prey.y - beast.y) > 1; step += 1) {
+        moveTowardsStep(beast, prey, runtime, state, config);
+      }
+      continue;
+    }
+    if (beast.cooldown > 0) continue;
+    beast.cooldown = settings.strikeCooldown;
+    if (interceptStrike(state, config, beast, prey)) continue;
+    const present = state.dwarves.filter((dwarf) => !dwarf.guildPartyId && !(raidConfig.shelterBelow === true && onUnderrealmDuty(dwarf)));
+    const totalDefense = computeRaidDefense(state, config, raidConfig, present);
+    const chance = clamp(settings.strikeChance * raidDeathFactor(state, config, raidConfig, totalDefense, getRaidDifficulty(config, state)), 0, 1);
+    if (Math.random() >= chance) continue;
+    applyRaidDeaths(state, new Set([prey.id]));
+    raidState.victims = [...(raidState.victims || []), prey];
+    const stats = ensureRaidStats(state);
+    stats.deaths = Number(stats.deaths || 0) + 1;
+    exposed = exposed.filter((dwarf) => dwarf !== prey);
+  }
+  raidState.beasts = beasts.filter((beast) => !beast.dead);
 }
 
 // A dwarf working an Underrealm floor (the same test `dwarf_actions.js` uses to skip the surface).
@@ -481,7 +596,23 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+// Whether a dwarf runs home before the raid: always in the old raids; with raids of place within `bellRange` of a
+// village centre (the alarm bell) or once a live beast is within `raids.spatial.alarmRange` of it (until then it keeps
+// working).
+function raidAlarm(state, config, dwarf) {
+  const raid = state.raid;
+  if (!raid || !raid.active) return false;
+  const settings = spatialSettings((config && config.raids) || {});
+  if (!settings.enabled) return true;
+  // The village's alarm bell: within `bellRange` of a village centre every dwarf stays inside for the whole raid.
+  if (settings.bellRange > 0 && (state.villages || []).some((village) => village.center
+    && Math.abs(village.center.x - dwarf.x) + Math.abs(village.center.y - dwarf.y) <= settings.bellRange)) return true;
+  return (raid.beasts || []).some((beast) => !beast.dead && Math.abs(beast.x - dwarf.x) + Math.abs(beast.y - dwarf.y) <= settings.alarmRange);
+}
+
 module.exports = {
   updateRaidStart,
   updateRaidTick,
+  raidAlarm,
+  raidShelter,
 };

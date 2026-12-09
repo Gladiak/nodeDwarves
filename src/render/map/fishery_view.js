@@ -9,7 +9,7 @@
 
 const { SEA, seaSettingsOf, seaDepths } = require('../../state/sea');
 const { fishBodies } = require('../../simulation/land/fish_stocks');
-const { getWaterCrossingSettings, isOpenWaterType, isFrozen } = require('../../simulation/land/ice');
+const { getWaterCrossingSettings, isOpenWaterType, isFrozen, onBridge } = require('../../simulation/land/ice');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -140,7 +140,7 @@ function inOpenWater(state, config, x, y) {
   if (!getWaterCrossingSettings(config).enabled || !state.terrain || !state.terrain.types[y]) return false;
   const type = state.terrain.types[y][x];
   if (type === SEA) return true;
-  return isOpenWaterType(type) && !isFrozen(state, config);
+  return isOpenWaterType(type) && !isFrozen(state, config) && !onBridge(state, x, y);
 }
 
 module.exports = { boatsView, atSea, seaLane, weirsView, iceHolesView, inOpenWater };

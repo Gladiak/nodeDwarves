@@ -10,7 +10,9 @@
 // and spacing, its trap within its cap, the run shared by weirs and huts within its share, the fords, the ice and the
 // thin ice walked, the frozen water in its ice colours, a dwarf in open water on its water-blue background, the lens
 // and the Colony Report in English and Italian without a raw key; a dwarf on thin ice may drown (avoidable, told in
-// the Event Log, translated); the same seed plays the same books.
+// the Event Log, translated); the same seed plays the same books. Bridges on the ways in use: the busiest water cell
+// with enough uses and no road tile queued as a bridge, uses halved with time, bridges raised on the river and lake
+// cells the game's dwarves cross; with `flightByPath` the run home before a raid walks the travel field.
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
@@ -20,10 +22,12 @@ const { stepState } = require('../../src/simulation');
 const { renderFrame } = require('../../src/render');
 const { getTerrainMoveDelay } = require('../../src/simulation/land/terrain');
 const { getWaterCrossingSettings, isThinIce } = require('../../src/simulation/land/ice');
-const { updateWaterCrossing } = require('../../src/simulation/people/water_crossing');
+const { updateWaterCrossing, planBridges } = require('../../src/simulation/people/water_crossing');
+const { handleRaidPanic } = require('../../src/simulation/people/dwarf_actions');
 const { addSalt, takeSalt, saltStock, herdSaltReserve } = require('../../src/simulation/economy/salt');
 const { fishBodies } = require('../../src/simulation/land/fish_stocks');
 const { weirsView } = require('../../src/render/map/fishery_view');
+const { selectPriorityVisibleDwarves } = require('../../src/render/map/dwarf_visibility');
 const { buildSeasonalColorContext } = require('../../src/render/map/seasonal_colors');
 const { getResolvedDisplayColors } = require('../../src/render/colors');
 const { lensTranslator, tileInfo } = require('../../src/render/lens/lens_text');
@@ -54,6 +58,8 @@ function gameConfig(on) {
   config.salt.herds.enabled = on;
   config.fishing.weirs.enabled = on;
   config.waterCrossing.enabled = on;
+  config.waterCrossing.bridges.enabled = on;
+  config.waterCrossing.flightByPath = on;
   return config;
 }
 
@@ -112,6 +118,54 @@ function checkCrossingRules() {
   assert.equal(isThinIce({ season: season('autumn', 1) }, twoSeasons), true, 'and thin at its start');
 }
 
+// Bridges on the ways in use, on a small synthetic map: the busiest cell with `minUses` and no road tile is queued as a
+// bridge on the road builders' queue; uses fade by half every `halfLifeTicks`.
+function checkBridgePlan() {
+  const bridges = getWaterCrossingSettings(gameConfig(true)).bridges;
+  const min = bridges.minUses;
+  const state = {
+    tick: bridges.planEveryTicks,
+    terrain: { types: [['river', 'river', 'lake', 'river']], spawnable: [[true, true, true, true]], width: 4, height: 1 },
+    roads: { types: [[null, 'bridge', null, null]], queue: [], planned: {} },
+  };
+  const crossing = { use: { '0,0': min + 1, '1,0': min + 5, '2,0': min + 3, '3,0': min - 1 } };
+  planBridges(state, bridges, crossing);
+  assert.deepEqual(state.roads.queue, [{ x: 2, y: 0, type: 'bridge' }], 'the busiest cell without a road tile is queued as a bridge');
+  assert.equal(crossing.use['2,0'], undefined, 'and its uses are spent');
+  assert.equal(crossing.bridgesQueued, 1, 'counted');
+  state.tick += bridges.planEveryTicks;
+  planBridges(state, bridges, crossing);
+  assert.deepEqual(state.roads.queue.map((entry) => entry.x), [2, 0], 'then the next busiest');
+  state.tick += bridges.planEveryTicks;
+  planBridges(state, bridges, crossing);
+  assert.equal(state.roads.queue.length, 2, 'a cell under its minimum uses gets none');
+  const fading = { use: { '3,0': 4, '0,0': 0.6 } };
+  planBridges({ ...state, tick: bridges.halfLifeTicks }, bridges, fading);
+  assert.deepEqual(fading.use, { '3,0': 2 }, 'uses halve with time and the faded ones go');
+}
+
+// With `flightByPath` a dwarf running home before a raid walks its home's travel field; without it, a straight line.
+function checkFlight({ state, config }) {
+  const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+  const houses = new Map(state.structures.filter((entry) => entry.type === 'house').map((house) => [house.id, house]));
+  const runner = state.dwarves.find((dwarf) => houses.has(dwarf.homeId) && !dwarf.expedition && !dwarf.guildPartyId && !dwarf.underrealmDuty);
+  assert.ok(runner, 'a dwarf with a house');
+  const home = houses.get(runner.homeId);
+  const saved = { raid: state.raid };
+  state.raid = { ...(state.raid || {}), active: true };
+  const run = (flight) => {
+    // The old raids' run home (with raids of place a dwarf runs only at the bell or a beast near, to the nearest house).
+    const settings = { ...config, raids: { ...config.raids, spatial: { ...config.raids.spatial, enabled: false } },
+      waterCrossing: { ...config.waterCrossing, flightByPath: flight } };
+    Object.assign(runner, { x: Math.max(0, home.x - 6), y: home.y, moveCooldown: 0, pathTargetKey: null });
+    handleRaidPanic(runner, state, settings, runtime);
+    return runner.pathTargetKey;
+  };
+  assert.equal(run(true), `home:${runner.homeId}`, 'the run home walks the home\'s travel field');
+  assert.equal(run(false), null, 'and without the setting a straight line');
+  state.raid = saved.raid;
+}
+
 function checkSaltStore() {
   const state = { structures: [] };
   assert.equal(saltStock(state), 0, 'no store, no salt');
@@ -161,6 +215,11 @@ function checkOn() {
   // Crossings walked.
   const crossing = state.waterCrossing.stats;
   assert.ok(crossing.ford > 0 && crossing.ice > 0 && crossing.thinIce > 0, 'dwarves ford, walk the ice and the thin ice');
+  // Bridges raised where the dwarves cross.
+  const bridged = [];
+  state.roads.types.forEach((row, y) => row.forEach((type, x) => { if (type === 'bridge') bridged.push(state.terrain.types[y][x]); }));
+  assert.ok(state.waterCrossing.bridgesQueued > 0, 'bridges are planned on the ways in use');
+  assert.ok(bridged.filter((type) => type === 'river' || type === 'lake').length > 0, 'and raised over the water');
   // The frozen water's colours in winter, the open water's in summer.
   const colors = getResolvedDisplayColors(config);
   const ice = config.waterCrossing.ice.colors;
@@ -170,9 +229,10 @@ function checkOn() {
   assert.equal(buildSeasonalColorContext(winter, config, state.terrain, colors).palettes.to.lake, ice.lake, 'and a frozen lake');
   assert.notEqual(buildSeasonalColorContext(summer, config, state.terrain, colors).palettes.to.river, ice.river, 'open water keeps its colour');
   // A dwarf in open water on its water-blue background (summer).
-  const swimmer = state.dwarves[0];
+  // A dwarf the map draws (it draws a bounded number of them, the story's first).
+  const swimmer = selectPriorityVisibleDwarves(state, config).find((dwarf) => !dwarf.guildPartyId) || state.dwarves[0];
   let water = null;
-  state.terrain.types.forEach((row, y) => row.forEach((type, x) => { if (!water && type === 'river' && x < 60 && y > 15) water = { x, y }; }));
+  state.terrain.types.forEach((row, y) => row.forEach((type, x) => { if (!water && type === 'river' && x < 60 && y > 15 && !state.roads.types[y][x]) water = { x, y }; }));
   assert.ok(water, 'the world has a river to swim');
   const saved = { x: swimmer.x, y: swimmer.y, season: state.season };
   Object.assign(swimmer, water);
@@ -237,7 +297,10 @@ function checkReplay() {
 
 checkOff();
 checkCrossingRules();
+checkBridgePlan();
 checkSaltStore();
-checkDrowning(checkOn());
+const played = checkOn();
+checkFlight(played);
+checkDrowning(played);
 checkReplay();
 console.log('[water and salt] contracts passed');

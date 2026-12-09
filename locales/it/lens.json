@@ -222,6 +222,7 @@
   },
   "jobs": {
     "idle": "senza lavoro",
+    "patrol": "di pattuglia",
     "gather": "prende {resource}",
     "task": "{task}",
     "build": "costruisce: {structure}",

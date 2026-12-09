@@ -216,6 +216,7 @@ function jobStructure(job) {
 // A dwarf's current work in a few words.
 function jobText(dwarf, tr) {
   const job = dwarf && dwarf.job;
+  if (dwarf && dwarf.patrol) return tr('lens.jobs.patrol');
   if (!job) return tr('lens.jobs.idle');
   const structure = jobStructure(job);
   const action = (job.data && job.data.action) || job.task || '';
@@ -605,7 +606,7 @@ function dwarfInfo(dwarf, state, config, tr, cache = createDwarfIdentityCache())
   if (Number(needs.hunger || 0) >= distressAt) reasons.push({ status: 'bad', text: tr('lens.why.hungry') });
   if (Number(needs.thirst || 0) >= distressAt) reasons.push({ status: 'bad', text: tr('lens.why.thirsty') });
   if (dwarf.sick) reasons.push({ status: 'watch', text: tr('lens.why.sick') });
-  if (!dwarf.job && dwarf.lifeStage === 'adult' && !dwarf.sick) {
+  if (!dwarf.job && !dwarf.patrol && dwarf.lifeStage === 'adult' && !dwarf.sick) {
     reasons.push({ status: 'info', text: levyActive(state, config) ? tr('lens.why.idle_levy') : tr('lens.why.idle') });
   }
   return { name: identity.name, head, line, details, reasons };

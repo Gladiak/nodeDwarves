@@ -482,6 +482,7 @@ function createAlchemyLabBuildJob(state, config, runtime, reservedPositions) {
     return null;
   }
 
+  if (!siteSearchDue(state, 'alchemy_lab')) return null;
   const target = findPeripheralBuildSpot(
     state,
     runtime,
@@ -491,6 +492,7 @@ function createAlchemyLabBuildJob(state, config, runtime, reservedPositions) {
     { structureType: 'alchemy_lab' },
   );
   if (!target) {
+    siteSearchFailed(state, 'alchemy_lab', labConfig.siteRetryTicks);
     return null;
   }
 
@@ -613,13 +615,28 @@ function createBreweryBuildJob(state, config, runtime, reservedPositions) {
   };
 }
 
+// A site search that found nothing waits `siteRetryTicks` before it scans the map again (`state.siteSearch`): a
+// structure with no room left otherwise searched the whole map every tick (game 3.7.0).
+function siteSearchDue(state, type) {
+  return !(Number(state.siteSearch && state.siteSearch[type]) > Number(state.tick || 0));
+}
+
+function siteSearchFailed(state, type, retryTicks) {
+  const retry = Math.max(0, Math.floor(Number(retryTicks) || 0));
+  if (retry <= 0) return;
+  if (!state.siteSearch || typeof state.siteSearch !== 'object') state.siteSearch = {};
+  state.siteSearch[type] = Number(state.tick || 0) + retry;
+}
+
 // Create a sawmill build job when wood is scarce.
 function createSawmillBuildJob(state, config, runtime, reservedPositions) {
   const sawmillConfig = (config.structures && config.structures.sawmill) || {};
   // Game v2 ecology (V12): sawmills are logging camps at the forest edge, rebuilt where forest remains.
   if (state.mapLayers && state.mapLayers.ecologyReady) {
+    if (!siteSearchDue(state, 'sawmill')) return null;
     const reserved = new Set([...(reservedPositions || [])].map((p) => (typeof p === 'string' ? p : `${p.x},${p.y}`)));
     const site = planLoggingCamp(state, config, getVillageCenter(state, runtime), (x, y) => isBuildableCell(state, runtime, x, y), reserved);
+    if (!site) siteSearchFailed(state, 'sawmill', sawmillConfig.siteRetryTicks);
     const campCost = sawmillConfig.buildCost || {};
     if (!site || (Object.keys(campCost).length > 0 && !hasInputs(state.stockpile, campCost))) {
       return null;

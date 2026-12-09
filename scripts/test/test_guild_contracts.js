@@ -181,7 +181,8 @@ function endRaidNow(target) {
 check('raids_spare_explorers_away', () => {
   // A raid at full strength on a valley with every home empty: explorers away are not in the valley.
   const deadly = fromFirstOut();
-  deadly.config.raids = { ...deadly.config.raids, deathRate: { min: 1, max: 1 } };
+  // The end-of-raid toll of the old raids (with raids of place the explorers are never among the exposed).
+  deadly.config.raids = { ...deadly.config.raids, deathRate: { min: 1, max: 1 }, spatial: { ...deadly.config.raids.spatial, enabled: false } };
   const away = deadly.state.dwarves.filter((dwarf) => dwarf.guildPartyId).map((dwarf) => dwarf.id);
   for (const dwarf of deadly.state.dwarves) dwarf.homeId = null;
   endRaidNow(deadly);
@@ -193,7 +194,7 @@ check('raids_spare_explorers_away', () => {
   const without = fromFirstOut();
   for (const target of [withParty, without]) {
     target.config.raids = {
-      ...target.config.raids, deathRate: { min: 0.5, max: 0.5 }, defenseMax: 1,
+      ...target.config.raids, deathRate: { min: 0.5, max: 0.5 }, defenseMax: 1, spatial: { ...target.config.raids.spatial, enabled: false },
       castes: { ...(target.config.raids.castes || {}), defenseAdults: 10000 },
     };
     for (const dwarf of target.state.dwarves) dwarf.homeId = null;
@@ -458,7 +459,8 @@ check('raider_watch_lowers_the_raid_toll', () => {
   // The same raid on the same valley, with and without a raider watch in force.
   const tolls = [false, true].map((watched) => {
     const target = withEffects(fromFirstOut());
-    target.config.raids = { ...target.config.raids, deathRate: { min: 0.5, max: 0.5 } };
+    // The old raids' end-of-raid toll; with raids of place the watch lowers each strike's death factor the same way.
+    target.config.raids = { ...target.config.raids, deathRate: { min: 0.5, max: 0.5 }, spatial: { ...target.config.raids.spatial, enabled: false } };
     for (const dwarf of target.state.dwarves) dwarf.homeId = null;
     if (watched) target.state.guild.boons = { raider_watch: { until: Number(target.state.tick) + 100, granted: 1 } };
     endRaidNow(target);

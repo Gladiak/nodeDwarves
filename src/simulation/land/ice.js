@@ -17,6 +17,7 @@ function getWaterCrossingSettings(config) {
   const swim = raw.swim || {};
   const ford = raw.ford || {};
   const risk = swim.risk || {};
+  const bridges = raw.bridges || {};
   return {
     enabled: raw.enabled === true,
     order: Array.isArray(config && config.seasons && config.seasons.order) ? config.seasons.order.map(String) : [],
@@ -32,6 +33,13 @@ function getWaterCrossingSettings(config) {
     },
     swimRisk: Object.fromEntries(Object.entries(risk).map(([season, value]) => [season, clamp01(value)])),
     fordStormRisk: clamp01(ford.stormRisk),
+    flightByPath: raw.enabled === true && raw.flightByPath === true,
+    bridges: {
+      enabled: bridges.enabled === true,
+      planEveryTicks: Math.max(1, Math.floor(num(bridges.planEveryTicks))),
+      halfLifeTicks: Math.max(1, Math.floor(num(bridges.halfLifeTicks))),
+      minUses: Math.max(0, num(bridges.minUses)),
+    },
   };
 }
 

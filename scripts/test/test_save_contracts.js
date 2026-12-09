@@ -247,6 +247,13 @@ function gameVersionContracts() {
     'a same-version load gains new config keys and keeps saved values');
   assert.throws(() => upgradeSession({}, '3.3.0', { gameVersion: '3.2.0', migrations }), /Update the game/);
   assert.deepEqual(fillMissingConfig({ list: [1] }, { list: [1, 2, 3] }), { list: [1] }, 'Saved arrays are values, never merged');
+  // 3.7.0: a 3.6.0 colony saved with the release's switches off plays them on; a key it lacks comes from the defaults.
+  const old = { config: { raids: { spatial: { enabled: false }, patrols: { enabled: false } }, salt: { rock: { enabled: false } } }, state: {} };
+  upgradeSession(old, '3.6.0', { gameVersion: '3.7.0', defaults: baseConfig });
+  assert.equal(old.config.raids.spatial.enabled, true, '3.7.0 turns raids of place on in a 3.6.0 colony');
+  assert.equal(old.config.raids.patrols.enabled, true, 'and the patrols');
+  assert.equal(old.config.salt.rock.enabled, true, 'and rock salt');
+  assert.equal(old.config.waterCrossing.enabled, true, 'and a missing section comes on from the defaults');
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,

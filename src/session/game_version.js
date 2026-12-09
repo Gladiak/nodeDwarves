@@ -9,6 +9,13 @@ const LEGACY_SAVE_VERSION = '3.0.0';
 // Save upgrades, oldest first. Each entry lifts a session saved by any earlier version to `to`;
 // `upgradeSession` runs every step above the save's version up to the running game version.
 // Add one whenever a release changes the saved session graph (new state, renamed or removed fields).
+// The switches the 3.7.0 release turns on in saved colonies.
+const RELEASE_3_7_SWITCHES = [
+  'raids.spatial.enabled', 'raids.patrols.enabled', 'waterCrossing.enabled', 'waterCrossing.flightByPath',
+  'waterCrossing.bridges.enabled', 'salt.rock.enabled', 'salt.preserve.enabled', 'salt.herds.enabled',
+  'fishing.weirs.enabled',
+];
+
 const MIGRATIONS = [
   // 3.2.0: the Explorers' Guild is on (E142). A 3.1.0 colony has no guild state and no `guild` config: it gains
   // the section from the defaults on load (`fillMissingConfig`) and its guild starts empty (rank I, no parties,
@@ -34,6 +41,21 @@ const MIGRATIONS = [
   // `fishing`, `salt` and `coastalWater` sections from the defaults on load (switched on) and fishes its lakes and
   // rivers; its map was drawn before the sea existed, so its coast stays a lake and no boat sails there.
   { to: '3.6.0', migrate: () => {} },
+  // 3.7.0: the credibility release (E218-E219). Raids of place with the alarm bell and guard patrols, the water's
+  // crossings with bridges, salt for the land and the weirs are switched on. A 3.6.0 colony saved its config with
+  // these switches off: they are turned on here so every colony plays the release's rules (keys it lacks come from
+  // the defaults on load, on). New saved state (`patrols`, `waterCrossing`, the weirs, `dwarf.patrol`) is created on
+  // the first tick that needs it, so nothing else in the graph needs lifting.
+  { to: '3.7.0', migrate: (session) => {
+    const config = session && session.config;
+    if (!config) return;
+    for (const path of RELEASE_3_7_SWITCHES) {
+      const keys = path.split('.');
+      let node = config;
+      for (const key of keys.slice(0, -1)) node = node && typeof node[key] === 'object' ? node[key] : null;
+      if (node && keys[keys.length - 1] in node) node[keys[keys.length - 1]] = true;
+    }
+  } },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -41,7 +63,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.6.0', digest: 'ffa77bc21f212ea1' };
+const SESSION_SHAPE = { version: '3.7.0', digest: '0f5d21d4bb3e7d96' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {
