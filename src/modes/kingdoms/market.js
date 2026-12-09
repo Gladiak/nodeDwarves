@@ -1,9 +1,16 @@
 'use strict';
 
 const { buildRouteGraph } = require('./trade_route');
-const { GOODS, holdReserveFacts, holdStocks, isHoldActive, setHoldStock } = require('./hold');
-const { createDiplomacy, diplomacySettings } = require('./diplomacy');
+const { GOODS, holdStocks, isHoldActive } = require('./hold');
+const { createDiplomacy, diplomacySettings, onAidDelivered, onBarterDelivered, onOfferExpired } = require('./diplomacy');
+const {
+  acceptBarter, applyChange, bestBarter, findRoutePath, isRound, kingdomById, pathRoutes, proposeBarter, record,
+  routeStatus, shipmentLegs, stockChange, stockView, tradeRouteStatus, usedCapacity,
+} = require('./market_core');
+const { barrierUpkeep, foreignRound } = require('./foreign_council');
 const defaults = require('../../../config.json').kingdoms.atlas.trade;
+
+const isActive = isHoldActive;
 
 function tradeSettings(config) {
   const overrides = config.kingdoms?.atlas?.trade;
@@ -74,169 +81,6 @@ function createMarket(config, plan) {
       lost: emptyBalances() } };
 }
 
-const isActive = isHoldActive;
-
-function kingdomById(world, id) {
-  return world.kingdoms.find((kingdom) => kingdom.id === id);
-}
-
-// Status of one route: an extinct hold silences every road that ends at it; a scenario blockade closes it
-// for a while; a contest between its two holds closes it until the truce.
-function routeStatus(world, route) {
-  if (!route.path.length) return 'unreachable';
-  if (!route.endpoints.every((id) => isActive(kingdomById(world, id)))) return 'closed';
-  if (world.tick < route.blockedUntilTick) return 'blocked';
-  return world.market.diplomacy?.routes[route.id]?.stage === 'contest' ? 'contested' : 'open';
-}
-
-// The status of a route, by default the first (for two holds, the only one).
-function tradeRouteStatus(world, route = world.market.routes[0]) {
-  return routeStatus(world, route);
-}
-
-// Lots in transit on one route (default the first route) or, with no routes, none.
-function usedCapacity(market, routeId = market.routes[0]?.id) {
-  return market.transit.reduce((used, shipment) => used + (shipment.path.includes(routeId) ? shipment.lots : 0), 0);
-}
-
-// Shortest open path between two holds by travel time, over routes with room for `lots` more lots.
-// Equal times prefer fewer hops, then the lower route-id sequence, so the choice never depends on order.
-function findRoutePath(world, fromId, toId, lots = 0) {
-  const { routes } = world.market;
-  const best = new Map([[fromId, { ticks: 0, path: [], key: '' }]]);
-  const done = new Set();
-  for (;;) {
-    let current = null;
-    for (const [id, entry] of best) {
-      if (done.has(id)) continue;
-      if (!current || entry.ticks < current[1].ticks
-          || (entry.ticks === current[1].ticks && (entry.path.length < current[1].path.length
-            || (entry.path.length === current[1].path.length && entry.key < current[1].key)))) current = [id, entry];
-    }
-    if (!current) return null;
-    const [id, entry] = current;
-    if (id === toId) return entry;
-    done.add(id);
-    for (const route of routes) {
-      if (!route.endpoints.includes(id) || routeStatus(world, route) !== 'open') continue;
-      if (lots > 0 && usedCapacity(world.market, route.id) + lots > route.capacityLots) continue;
-      const next = route.endpoints[0] === id ? route.endpoints[1] : route.endpoints[0];
-      if (done.has(next)) continue;
-      const candidate = { ticks: entry.ticks + route.travelTicks, path: [...entry.path, route.id],
-        key: `${entry.key}|${route.id}` };
-      const known = best.get(next);
-      if (!known || candidate.ticks < known.ticks
-          || (candidate.ticks === known.ticks && (candidate.path.length < known.path.length
-            || (candidate.path.length === known.path.length && candidate.key < known.key)))) best.set(next, candidate);
-    }
-  }
-}
-
-function pathRoutes(world, path) {
-  return path.map((id) => world.market.routes.find((route) => route.id === id));
-}
-
-function record(world, type, data) {
-  const { market, tick } = world;
-  const id = ++market.sequence;
-  market.chronicle.push({ id, tick, type, ...data });
-  if (market.chronicle.length > market.settings.chronicleLimit) market.chronicle.shift();
-  return id;
-}
-
-// One good of one hold as the market sees it: stock, reserve, surplus over the desired stock, shortage below it
-// and room left under the acceptance ceiling. Read-only (also read by the market panel and the world report).
-// A vital good's desired stock is at least `vitalDesiredTicks` of its need (0: the stockpile target alone).
-function stockView(kingdom, settings, good) {
-  const { target, winter, need } = holdReserveFacts(kingdom, good);
-  const vital = good === 'food' || good === 'water';
-  const reserveRatio = vital && winter ? settings.winterReserveRatio : settings.reserveRatio;
-  const reserve = Math.max(target * reserveRatio, vital ? need * settings.vitalReserveTicks : 0);
-  const desired = Math.max(target * settings.demandRatio, vital ? need * (settings.vitalDesiredTicks || 0) : 0);
-  const stock = holdStocks(kingdom)[good];
-  const acceptanceLimit = Math.max(reserve, desired, target * settings.acceptDemandRatio);
-  return { reserve, stock, surplus: Math.floor(stock - Math.max(desired, reserve)), shortage: Math.floor(desired - stock),
-    headroom: Math.floor(acceptanceLimit - stock) };
-}
-
-function isRound(world) {
-  return world.tick > 0 && world.tick % world.market.settings.roundTicks === 0;
-}
-
-// Publish one bilateral barter offer; nothing moves until the receiver accepts. With two holds the
-// receiver defaults to the other one. One open offer per sender and receiver.
-function proposeBarter(world, senderId, give, want, receiverId) {
-  const { market, tick } = world;
-  const { settings } = market;
-  const sender = kingdomById(world, senderId);
-  if (receiverId === undefined && world.kingdoms.length === 2) receiverId = world.kingdoms.find(({ id }) => id !== senderId)?.id;
-  const receiver = kingdomById(world, receiverId);
-  if (!sender || !receiver || sender === receiver || !isRound(world) || !isActive(sender) || !isActive(receiver)
-      || market.offers.some((offer) => offer.senderId === senderId && offer.receiverId === receiverId)) return null;
-  const route = findRoutePath(world, senderId, receiverId);
-  if (!route) return null;
-  const capacity = Math.min(...pathRoutes(world, route.path).map(({ capacityLots }) => capacityLots));
-  if (!GOODS.includes(give.good) || !GOODS.includes(want.good) || give.good === want.good
-      || [give, want].some(({ lots }) => !Number.isSafeInteger(lots) || lots <= 0 || lots > settings.maxLotsPerLeg)
-      || give.lots + want.lots > capacity
-      || Math.max(give.lots, want.lots) > Math.min(give.lots, want.lots) * settings.maxPriceRatio) return null;
-  const id = record(world, 'offered', { senderId, receiverId, give: { ...give }, want: { ...want } });
-  const offer = { id, senderId, receiverId, give: { ...give }, want: { ...want },
-    createdTick: tick, expiresTick: tick + settings.offerLifetimeTicks };
-  market.offers.push(offer);
-  return offer;
-}
-
-function stockChange(kingdom, good, delta, minimum = 0) {
-  const current = holdStocks(kingdom)[good];
-  const next = current + delta;
-  return Number.isFinite(current) && current >= 0 && next >= minimum && next <= Number.MAX_SAFE_INTEGER
-    ? { kingdom, good, next } : null;
-}
-
-function applyChange({ kingdom, good, next }) {
-  setHoldStock(kingdom, good, next);
-}
-
-function acceptBarter(world, receiverId, offerId) {
-  const { market, tick } = world;
-  if (!isRound(world)) return { reason: 'outside_round' };
-  const index = market.offers.findIndex(({ id }) => id === offerId);
-  const offer = market.offers[index];
-  if (!offer) return { reason: 'unknown_offer' };
-  if (offer.receiverId !== receiverId) return { reason: 'wrong_recipient' };
-  if (offer.createdTick >= tick) return { reason: 'too_early' };
-  if (offer.expiresTick <= tick) return { reason: 'expired' };
-  const { give, want, senderId } = offer;
-  const lots = give.lots + want.lots;
-  if (!findRoutePath(world, senderId, receiverId)) return { reason: 'route' };
-  const route = findRoutePath(world, senderId, receiverId, lots);
-  if (!route) return { reason: 'capacity' };
-
-  const sender = kingdomById(world, senderId);
-  const receiver = kingdomById(world, receiverId);
-  const giveDebit = stockChange(sender, give.good, -give.lots, stockView(sender, market.settings, give.good).reserve);
-  const wantDebit = stockChange(receiver, want.good, -want.lots, stockView(receiver, market.settings, want.good).reserve);
-  if (!giveDebit || !wantDebit) return { reason: 'reserve' };
-  applyChange(giveDebit);
-  applyChange(wantDebit);
-  market.totals.departed[give.good] += give.lots;
-  market.totals.departed[want.good] += want.lots;
-  market.offers.splice(index, 1);
-  const arrivalTick = tick + route.ticks;
-  const id = record(world, 'departed', { offerId, senderId, receiverId, give, want, arrivalTick, path: route.path });
-  const shipment = { id, offerId, senderId, receiverId, give, want, lots, path: route.path,
-    departureTick: tick, arrivalTick };
-  market.transit.push(shipment);
-  if (market.diplomacy) council().onDeparture(world, route.path, lots);
-  return { shipment };
-}
-
-// The legs of a shipment: a barter carries both, an aid caravan (`want` null) only the gift.
-function shipmentLegs(shipment) {
-  return shipment.want ? [shipment.give, shipment.want] : [shipment.give];
-}
-
 // An aid caravan reaches its receiver, or turns back like a barter (a contest takes its share first).
 function settleAid(world, shipment, interrupted) {
   const { market } = world;
@@ -246,7 +90,7 @@ function settleAid(world, shipment, interrupted) {
     applyChange(credit);
     market.totals.delivered[give.good] += give.lots;
     record(world, 'aid_delivered', { shipmentId: shipment.id, requestId: shipment.requestId, senderId, receiverId, give });
-    council().onAidDelivered(world, shipment);
+    onAidDelivered(world, shipment);
     return;
   }
   refund(world, shipment, [[kingdomById(world, senderId), give]], interrupted);
@@ -294,7 +138,7 @@ function settle(world, shipment, interrupted) {
     market.totals.delivered[give.good] += give.lots;
     market.totals.delivered[want.good] += want.lots;
     record(world, 'delivered', { shipmentId: shipment.id, senderId, receiverId, give, want });
-    if (market.diplomacy) council().onBarterDelivered(world, shipment);
+    if (market.diplomacy) onBarterDelivered(world, shipment);
     return;
   }
   if (!market.diplomacy) {
@@ -336,30 +180,6 @@ function applyBlockades(world) {
   }
 }
 
-// The best barter the proposer can send one partner, or null; the M2 rule, for one pair.
-function bestBarter(settings, from, to, capPerLeg) {
-  let best = null;
-  for (const give of GOODS) {
-    for (const want of GOODS) {
-      if (give === want) continue;
-      const offeredNeed = Math.max(0, to[give].shortage);
-      const requestedNeed = Math.max(0, from[want].shortage);
-      if (!offeredNeed && !requestedNeed) continue;
-      // One leg can be payment for the other, provided the payment can still fit under its recipient's target ceiling.
-      const available = Math.min(capPerLeg, from[give].surplus, offeredNeed || to[give].headroom);
-      const requested = Math.min(capPerLeg, to[want].surplus, requestedNeed || from[want].headroom);
-      if (available < 1 || requested < 1) continue;
-      const giveLots = Math.min(available, Math.floor(requested * settings.maxPriceRatio));
-      const wantLots = Math.min(requested, Math.floor(available * settings.maxPriceRatio));
-      const covered = Math.min(giveLots, offeredNeed) + Math.min(wantLots, requestedNeed);
-      if (!best || covered > best.covered) {
-        best = { covered, give: { good: give, lots: giveLots }, want: { good: want, lots: wantLots } };
-      }
-    }
-  }
-  return best;
-}
-
 // The rules-based foreign council. Runs after the local tick, using post-arrival balances for every hold
 // before choosing any new action: arrivals and returns at each barrier, then on offer rounds acceptances in
 // offer order and proposals by a rotating share of the holds.
@@ -369,7 +189,7 @@ function advanceMarket(world) {
   if (tick % market.settings.barrierTicks && !allClosed) return;
 
   applyBlockades(world);
-  if (market.diplomacy) council().barrierUpkeep(world);
+  if (market.diplomacy) barrierUpkeep(world);
   market.transit = market.transit.filter((shipment) => {
     if (!shipment.interruption) {
       const closed = pathRoutes(world, shipment.path).map((route) => routeStatus(world, route))
@@ -386,14 +206,14 @@ function advanceMarket(world) {
     record(world, open ? 'expired' : 'withdrawn', {
       offerId: offer.id, senderId: offer.senderId, receiverId: offer.receiverId,
     });
-    if (open && market.diplomacy) council().onOfferExpired(world, offer);
+    if (open && market.diplomacy) onOfferExpired(world, offer);
     return false;
   });
   if (!isRound(world)) return;
   // With diplomacy the foreign council plays the round: candidates from one frame, one intent per hold
   // (`world.foreignChoose`, when set, picks the slots instead of the rules), a fixed-order resolver.
   if (market.diplomacy) {
-    const round = council().foreignRound(world, world.foreignChoose);
+    const round = foreignRound(world, world.foreignChoose);
     world.lastForeignRound = { tick, outcomes: round.outcomes };
     return;
   }
@@ -471,10 +291,6 @@ function auditMarket(world) {
     }
   }
   return problems;
-}
-
-function council() {
-  return require('./foreign_council');
 }
 
 module.exports = {

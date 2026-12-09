@@ -157,7 +157,50 @@ function aidAllowance(diplomacy, donorId, requesterId, tick) {
   return Math.max(0, aidMaxLotsPerWindow - sent);
 }
 
+// --- Hooks from the market (diplomatic bookkeeping only; called by market_core.js and market.js) --------
+
+// A delivered barter: trust and the pair's record of deliveries grow; a pact counts the lots it carried.
+function onBarterDelivered(world, shipment) {
+  const diplomacy = world.market.diplomacy;
+  if (!diplomacy) return;
+  const { senderId, receiverId, lots } = shipment;
+  changeTrust(diplomacy, senderId, receiverId, diplomacy.settings.deliveredTrust);
+  const entry = relation(diplomacy, senderId, receiverId);
+  if (entry) {
+    entry.deliveries += 1;
+    entry.sinceLastPact += 1;
+  }
+  const pact = activePact(diplomacy, senderId, receiverId);
+  if (pact) pact.lots += lots;
+}
+
+// An offer that expired unanswered: a little trust lost and pressure on the routes between the two holds.
+function onOfferExpired(world, offer) {
+  const diplomacy = world.market.diplomacy;
+  if (!diplomacy) return;
+  changeTrust(diplomacy, offer.senderId, offer.receiverId, diplomacy.settings.expiredOfferTrust);
+  const entry = relation(diplomacy, offer.senderId, offer.receiverId);
+  if (entry) entry.expiredOffers += 1;
+}
+
+// A delivered aid caravan: the donor earns trust, and a pact between the two counts the lots it carried.
+function onAidDelivered(world, shipment) {
+  const diplomacy = world.market.diplomacy;
+  if (!diplomacy) return;
+  changeTrust(diplomacy, shipment.senderId, shipment.receiverId, diplomacy.settings.aidTrust);
+  diplomacy.totals.aidDelivered += 1;
+  const pact = activePact(diplomacy, shipment.senderId, shipment.receiverId);
+  if (pact) pact.lots += shipment.lots;
+}
+
+// A caravan leaving: every route on its path counts the lots it carries (the busiest road draws a contest).
+function onDeparture(world, path, lots) {
+  const diplomacy = world.market.diplomacy;
+  if (!diplomacy) return;
+  for (const id of path) diplomacy.routes[id].carried += lots;
+}
+
 module.exports = {
   VITAL, activePact, aidAllowance, alliances, changeTrust, createDiplomacy, diplomacySettings, emptyBalances,
-  pactPartners, pairKey, quantize, relation, storeTicks,
+  onAidDelivered, onBarterDelivered, onDeparture, onOfferExpired, pactPartners, pairKey, quantize, relation, storeTicks,
 };

@@ -9,17 +9,17 @@
 // candidates and mask instead (a seam for tests). Pure on the world and RNG-free.
 
 const {
-  VITAL, activePact, aidAllowance, changeTrust, pactPartners, quantize, relation, storeTicks,
+  VITAL, activePact, aidAllowance, changeTrust, onAidDelivered, onBarterDelivered, onDeparture, onOfferExpired,
+  pactPartners, quantize, relation, storeTicks,
 } = require('./diplomacy');
 const { GOODS, holdReserveFacts, holdStocks, isHoldActive, setHoldStock } = require('./hold');
+const {
+  acceptBarter, bestBarter, findRoutePath, pathRoutes, proposeBarter, record, routeStatus, stockView, usedCapacity,
+} = require('./market_core');
 
 const SLOTS = ['noop', 'proposeTrade', 'proposeTrade', 'acceptTrade', 'proposePact', 'acceptPact', 'aid', 'contestRoute'];
 // Order in which the resolver applies the chosen intents, by action.
 const ORDER = ['acceptAid', 'acceptPact', 'acceptTrade', 'requestAid', 'proposePact', 'contestRoute', 'proposeTrade'];
-
-function market() {
-  return require('./market');
-}
 
 function kingdom(world, id) {
   return world.kingdoms.find((item) => item.id === id);
@@ -48,7 +48,6 @@ function rotation(world) {
 
 // The route that has carried most lots so far among those open now (ties on id), for a scheduled contest.
 function busiestRoute(world) {
-  const { routeStatus } = market();
   const states = world.market.diplomacy.routes;
   return world.market.routes.filter((route) => routeStatus(world, route) === 'open')
     .sort((a, b) => states[b.id].carried - states[a.id].carried || (a.id < b.id ? -1 : 1))[0] || null;
@@ -57,7 +56,6 @@ function busiestRoute(world) {
 // Start a contest on `route`: the route closes for `contestTicks`, both ends pay the contest's cost in stone
 // (wood when stone runs short, never below zero) and their trust falls.
 function startContest(world, route, contesterId, cause) {
-  const { record } = market();
   const { diplomacy, settings: trade } = world.market;
   const { settings } = diplomacy;
   const state = diplomacy.routes[route.id];
@@ -90,7 +88,6 @@ function startContest(world, route, contesterId, cause) {
 
 // Plots, contest stages, pact and request expiry, every barrier before the caravans are checked.
 function barrierUpkeep(world) {
-  const { record } = market();
   const { diplomacy, settings: trade } = world.market;
   const { tick } = world;
   if (!diplomacy) return;
@@ -164,7 +161,6 @@ function barrierUpkeep(world) {
 }
 
 function breakPact(world, pact, breakerId, reason) {
-  const { record } = market();
   const { diplomacy } = world.market;
   pact.status = 'broken';
   pact.breakerId = breakerId;
@@ -179,7 +175,6 @@ function breakPact(world, pact, breakerId, reason) {
 // Round upkeep before the frame: trust drifts back towards its start, and each calm route's tension follows
 // its pressure (a full route, offers between its ends that expired unanswered, low trust between them).
 function roundUpkeep(world) {
-  const { usedCapacity } = market();
   const { diplomacy } = world.market;
   const { settings } = diplomacy;
   for (const entry of Object.values(diplomacy.relations)) {
@@ -205,52 +200,10 @@ function roundUpkeep(world) {
   }
 }
 
-// --- Hooks from the market -----------------------------------------------------------------------------
-
-// A delivered barter: trust and the pair's record of deliveries grow; a pact counts the lots it carried.
-function onBarterDelivered(world, shipment) {
-  const diplomacy = world.market.diplomacy;
-  if (!diplomacy) return;
-  const { senderId, receiverId, lots } = shipment;
-  changeTrust(diplomacy, senderId, receiverId, diplomacy.settings.deliveredTrust);
-  const entry = relation(diplomacy, senderId, receiverId);
-  if (entry) {
-    entry.deliveries += 1;
-    entry.sinceLastPact += 1;
-  }
-  const pact = activePact(diplomacy, senderId, receiverId);
-  if (pact) pact.lots += lots;
-}
-
-// An offer that expired unanswered: a little trust lost and pressure on the routes between the two holds.
-function onOfferExpired(world, offer) {
-  const diplomacy = world.market.diplomacy;
-  if (!diplomacy) return;
-  changeTrust(diplomacy, offer.senderId, offer.receiverId, diplomacy.settings.expiredOfferTrust);
-  const entry = relation(diplomacy, offer.senderId, offer.receiverId);
-  if (entry) entry.expiredOffers += 1;
-}
-
-function onAidDelivered(world, shipment) {
-  const diplomacy = world.market.diplomacy;
-  if (!diplomacy) return;
-  changeTrust(diplomacy, shipment.senderId, shipment.receiverId, diplomacy.settings.aidTrust);
-  diplomacy.totals.aidDelivered += 1;
-  const pact = activePact(diplomacy, shipment.senderId, shipment.receiverId);
-  if (pact) pact.lots += shipment.lots;
-}
-
-function onDeparture(world, path, lots) {
-  const diplomacy = world.market.diplomacy;
-  if (!diplomacy) return;
-  for (const id of path) diplomacy.routes[id].carried += lots;
-}
-
 // --- Frame and candidates ------------------------------------------------------------------------------
 
 // One frame of the round, after the arrivals: every active hold's stock view and this round's proposers.
 function roundFrame(world) {
-  const { stockView } = market();
   const { settings } = world.market;
   const views = new Map();
   for (const hold of world.kingdoms) {
@@ -264,12 +217,11 @@ function suitable(from, to, { good, lots }) {
 }
 
 function reachable(world, a, b, lots = 0) {
-  return market().findRoutePath(world, a, b, lots);
+  return findRoutePath(world, a, b, lots);
 }
 
 // The ranked barters the actor could propose this round, one per partner, best coverage first.
 function tradeProposals(world, frame, actorId) {
-  const { bestBarter, pathRoutes, usedCapacity } = market();
   const { settings, offers } = world.market;
   const diplomacy = world.market.diplomacy;
   const partners = new Set(diplomacy ? pactPartners(diplomacy, actorId) : []);
@@ -363,7 +315,6 @@ function aidLots(world, frame, request) {
 
 // The actor's route under the highest tension it may contest now, or null.
 function contestableRoute(world, actorId) {
-  const { routeStatus } = market();
   const diplomacy = world.market.diplomacy;
   const { settings } = diplomacy;
   const contests = Object.values(diplomacy.routes).filter((state) => state.stage === 'contest').length;
@@ -444,7 +395,6 @@ function sequence(world) {
 
 // Apply one chosen intent; returns an outcome ('done' or the reason it could not be applied).
 function applyIntent(world, frame, intent, involved) {
-  const { acceptBarter, findRoutePath, proposeBarter, record } = market();
   const diplomacy = world.market.diplomacy;
   const { actorId, candidate } = intent;
   switch (candidate.action) {
@@ -506,7 +456,7 @@ function applyIntent(world, frame, intent, involved) {
       if (!route) return 'capacity';
       const donor = kingdom(world, request.donorId);
       // Never below the donor's trade reserve (aidLots already keeps to its surplus).
-      if (holdStocks(donor)[request.good] - lots < market().stockView(donor, world.market.settings, request.good).reserve) {
+      if (holdStocks(donor)[request.good] - lots < stockView(donor, world.market.settings, request.good).reserve) {
         return 'reserve';
       }
       setHoldStock(donor, request.good, holdStocks(donor)[request.good] - lots);
