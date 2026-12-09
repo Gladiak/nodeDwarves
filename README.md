@@ -386,6 +386,8 @@ npm run bench:candidate -- --set path=value
 npm run bench:diff                         # refreshes the cached baseline when the profile changed
 npm run debug:clean
 node scripts/tools/audit_config.js --trace <trace.jsonl>   # config audit (CORE_KEYS / FROZEN_KEYS)
+node scripts/tools/config_missing.js --trace <trace.jsonl> # keys the game reads that config.json lacks
+node scripts/tools/import_cycles.js                         # no import cycle under src/
 ```
 
 Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterrupted vs resumed worlds) and
@@ -428,7 +430,7 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
   panel (`guild/`); `src/runtime/` the menus and controls, `src/telemetry/` the Colony Report and diagnostics.
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: `test/` (the `npm test` suites), `validate/`, `ai/` (training recipe, scorecard, champion),
-  `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, import cycle check, map export, cleanup).
+  `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, config read checks, import cycle check, map export, cleanup).
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
 - `experiments/`: measurement tools for DEVELOPMENT.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate

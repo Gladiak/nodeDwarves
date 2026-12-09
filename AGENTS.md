@@ -69,7 +69,7 @@ This file defines how to implement new features in a consistent, stable way.
 
 ### `src/`: shared modules and the stable wrappers
 
-- `src/config.js`: config loader.
+- `src/config.js`: config loader and its guards: `hasConfigPath`, `unknownOverridePaths` (override paths config.json does not hold) and `applyConfigSets` (strict `path=value` sets, used by the probes' `--set`).
 - `src/i18n.js`: interface translations (presentation only): `t(config, key, params, fallback)` looks keys up in `locales/<language>/<namespace>.json` for `display.language`, with `{placeholders}`, `_one`/`_other` plurals and English as the source and fallback; config-driven labels (options, scenarios, difficulty tiers, guild missions) stay English in `config.json` and are translated by id with that text as fallback; never read by the simulation, saves, training or exports.
 - `src/simulation.js`: thin wrapper for `src/simulation/index.js`.
 - `src/state.js`: thin wrapper for `src/state/index.js`.
@@ -402,6 +402,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test/run_all.js`: `npm test`: every contract suite as its own Node process, several at once (`--workers`, auto from the chip; `npm run test:serial` one after another), the longest first by the durations of the last run (`.cache/test_times.json`), long suites split into shards (`SHARDS`), each suite reported as it ends and a failing suite's output printed in full; `--only <words>` (`npm run kingdoms:test`), `--verbose`.
 - `scripts/test/shard.js`: shards of a long suite (`TEST_SHARD=k/n`, set by the runner): cases dealt round the shards by position, sections by their expected seconds (`runSections`); each case or section stands on its own; `TEST_TIMES=1` prints section durations.
 
+- `scripts/test/test_config_contracts.js`: config contracts: every override block (scenarios, presets and their test templates, the World map's colony rules, the training and evaluation profiles) names only paths config.json holds, `--set` refuses unknown paths, and two traced seeded games read no key config.json lacks beyond `scripts/test/config_missing_allowed.json` (a list that may only shrink; `CONFIG_MISSING_WRITE=1` rewrites it) (included in `npm test`).
 - `scripts/test/test_architecture_contracts.js`: architecture contracts: no import cycle under `src/` (`scripts/tools/import_cycles.js`, the checker itself tested on a small graph) and the game v2 task providers registered exactly in `PROVIDER_ORDER` (included in `npm test`).
 - `scripts/test/test_chronicle_retention_contracts.js`: Chronicle retention study contracts: retained claims, source integrity, bounds, replay and RNG purity (included in `npm test`).
 - `scripts/test/test_legend_panel.js`: complete surface/deep symbol visibility (the weather particles when the map draws them and the ruins' own section included), the closing KEYS section reachable at every size, responsive pagination, color bounds and real arrow-dispatch contracts (included in `npm test`).
@@ -523,7 +524,8 @@ This file defines how to implement new features in a consistent, stable way.
 ### `scripts/tools/`: audits, map export and housekeeping
 
 - `scripts/tools/review_chronicle_retention.js`: read-only snapshot/replay study of Chronicle density, source integrity, saga-status coverage, bounds and deterministic export hashes.
-- `scripts/tools/config_trace.js`: preload (`NODE_OPTIONS=-r`) that records which config paths a run reads, for the config audit.
+- `scripts/tools/config_trace.js`: preload (`NODE_OPTIONS=-r`) that records which config paths a run reads, for the config audit, and the reads of keys config.json lacks (`?path`); `install` and `takeReads` for in-process use.
+- `scripts/tools/config_missing.js`: the keys a traced run read but config.json lacks (the `?path` entries of one or more trace files), each with the number of processes that read it.
 - `scripts/tools/audit_config.js`: config audit (trace-based never-read keys, section classes) the `CORE_KEYS` tuning surface and the screened `FROZEN_KEYS`.
 - `scripts/tools/export_map.js`: CLI map export pipeline (PNG + SVG): the map alone (no frame, key bar, dashboard, ribbon or panels), by day and by night (`--time`, default both: the night version is the same state at the middle of the night, cell backgrounds kept), optionally after `--ticks` of seeded play by the council (structures, fields and roads kept; dwarves, herds, raids and the merchant left out) stopping at the next settled spring or summer unless `--season` is given (the season's end by default, its transition finished), the PNG and SVG at an exact `--resolution` (pixels) or `--paper` size and `--dpi`, about `--rows` (90) map rows at any size (or rows of `--fontPx` pixels, or an explicit `--scale`), behind `npm run map:export` and the presets `map:screen`, `map:4k`, `map:poster:a3`, `map:poster:a2` and `map:poster:seasons` (12,000 played ticks, output in the git-ignored `maps/`).
 - `scripts/tools/import_cycles.js`: import cycle checker: Tarjan's algorithm over the relative `require` graph of `src/` (top-level and lazy requires alike), prints every cycle with its edges and exits 1 when there is one; used by `scripts/test/test_architecture_contracts.js`.
@@ -583,6 +585,27 @@ This file defines how to implement new features in a consistent, stable way.
 - New economic effects from any system enter through `src/simulation/modifier_ledger.js` with a named factor, never as a new inline multiplier.
 - Decision chain: policy, then council (steward), then engine defaults; the engine may only add last-resort guards (today: emergency gathering), never adjust a policy's choices.
 - Before deleting config keys, trace real reads with `scripts/tools/config_trace.js` and `scripts/tools/audit_config.js`; a key absent from the trace may be content that never triggered.
+- Every value the game plays or draws with lives in `config.json`, once. Code may sanitize a value it reads (`Number`,
+  clamp, floor) but never supply a different default of its own; one spelling per key (no snake_case/camelCase aliases).
+  Optional fields of catalog entries (a rule's requirement, a clan's effect) may be absent, meaning "none".
+  `scripts/test/test_config_contracts.js` guards this: override blocks and `--set` paths must name keys config.json
+  holds (`src/config.js` `applyConfigSets`), and the keys seeded games read but config.json lacks are listed in
+  `scripts/test/config_missing_allowed.json`, a list that may only shrink. A full check runs the read trace over
+  `npm test` (`scripts/tools/config_missing.js`).
+
+## Adding a system
+
+- One config section of its own (or one block in an existing section), with an `enabled` switch, off until measured.
+- Its module imports lower layers only (pure helpers such as `people/life_stages.js` and `people/housing.js`, the
+  task framework `v2_tasks.js`, the ledgers); orchestrators (`simulation/index.js`, `work_plan.js`, `demography.js`)
+  import it, never the other way round; `scripts/test/test_architecture_contracts.js` fails on any import cycle.
+  A task provider is added to `PROVIDER_ORDER` in `v2_tasks.js`.
+- Deaths go through `people/deaths.js` `recordDeaths`, economic effects through the modifier ledger, events through
+  the narrative boundaries.
+- Its contracts cover it on and off; its cost in machine time (fingerprint or benchmark seconds) is measured before it
+  is turned on and recorded with its evidence row.
+- A switch measured and not adopted is removed in the next maintenance pass (code, config keys, tests), not left off
+  for good; inert saved-state fields it leaves are dropped at the next game version.
 
 ## Saves and game versions
 
