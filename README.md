@@ -428,7 +428,7 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
   panel (`guild/`); `src/runtime/` the menus and controls, `src/telemetry/` the Colony Report and diagnostics.
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: `test/` (the `npm test` suites), `validate/`, `ai/` (training recipe, scorecard, champion),
-  `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, map export, cleanup).
+  `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, import cycle check, map export, cleanup).
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
 - `experiments/`: measurement tools for DEVELOPMENT.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate
