@@ -106,9 +106,8 @@ function recordMovement(tracker, state, entity, targetX, targetY, beforeX, befor
       if (road) movement.referenceLongRoadSteps += 1;
     }
     const field = tracker.config.population?.pathing?.field || {};
-    const affinity = field.road_affinity || field.roadAffinity || {};
-    const threshold = number(affinity.minTargetDistance ?? affinity.min_target_distance
-      ?? (affinity.profile === 'scenic' ? 6 : 10));
+    const affinity = field.roadAffinity || {};
+    const threshold = number(affinity.minTargetDistance);
     if (distance >= threshold) {
       movement.longSteps += 1;
       if (road) movement.longRoadSteps += 1;

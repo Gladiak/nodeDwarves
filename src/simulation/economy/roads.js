@@ -16,84 +16,6 @@ const NEIGHBOR_STEPS = [
   { dx: 0, dy: 1 },
   { dx: 0, dy: -1 },
 ];
-const ROAD_TERRAIN_PENALTY_DEFAULTS = {
-  plain: 0,
-  fertile: 0.04,
-  food: 0.08,
-  pasture: 0.07,
-  forest: 0.16,
-  hill: 0.45,
-  mountain: 1.2,
-  stone: 0.8,
-  river: 0.9,
-  lake: 1.2,
-  shore: 0.7,
-  water: 1.4,
-};
-const ROAD_PATH_STYLE_PROFILES = {
-  pragmatic: {
-    heuristicWeight: 1.25,
-    turnPenalty: 0.2,
-    straightStepThreshold: 7,
-    straightStepPenalty: 0.02,
-    noiseScale: 0.14,
-    noiseWeight: 0.08,
-    softAvoidPenalty: 4.2,
-    longLinkWaypoint: {
-      enabled: true,
-      minDistance: 42,
-      candidateCount: 6,
-      offsetMin: 3,
-      offsetMax: 9,
-      alongJitterRatio: 0.12,
-      minSegmentDistance: 10,
-      maxDetourRatio: 1.3,
-      maxDirectRatio: 1.12,
-      minTurnGain: 3,
-      minLineDeviationGain: 1.4,
-      turnReward: 0.12,
-    },
-  },
-  scenic: {
-    heuristicWeight: 0.95,
-    turnPenalty: 0.08,
-    straightStepThreshold: 4,
-    straightStepPenalty: 0.08,
-    noiseScale: 0.18,
-    noiseWeight: 0.28,
-    softAvoidPenalty: 2.8,
-    longLinkWaypoint: {
-      enabled: true,
-      minDistance: 26,
-      candidateCount: 12,
-      offsetMin: 5,
-      offsetMax: 16,
-      alongJitterRatio: 0.26,
-      minSegmentDistance: 7,
-      maxDetourRatio: 1.65,
-      maxDirectRatio: 1.4,
-      minTurnGain: 1,
-      minLineDeviationGain: 0.4,
-      turnReward: 0.26,
-    },
-  },
-};
-
-// Resolve the road path style profile name and defaults.
-function resolveRoadPathStyleProfile(rawValue) {
-  const profileRaw = String(rawValue || "pragmatic").toLowerCase();
-  if (profileRaw === "scenic") {
-    return {
-      name: "scenic",
-      values: ROAD_PATH_STYLE_PROFILES.scenic,
-    };
-  }
-  return {
-    name: "pragmatic",
-    values: ROAD_PATH_STYLE_PROFILES.pragmatic,
-  };
-}
-
 // Normalize roads config with safe defaults.
 function getRoadsConfig(config) {
   const raw = (config && config.roads) || {};
@@ -117,16 +39,9 @@ function getRoadsConfig(config) {
   const allowWaterFallback = raw.allowWaterFallback !== false;
   const crossings = raw.crossings || {};
   const cost = raw.cost || {};
-  const pathStyleRaw = raw.path_style || raw.pathStyle || {};
-  const pathStyleProfile = resolveRoadPathStyleProfile(
-    pathStyleRaw.profile ?? pathStyleRaw.path_profile ?? pathStyleRaw.mode,
-  );
-  const pathStyleDefaults = pathStyleProfile.values || {};
-  const longLinkWaypointRaw =
-    pathStyleRaw.long_link_waypoint || pathStyleRaw.longLinkWaypoint || {};
-  const longLinkWaypointDefaults = pathStyleDefaults.longLinkWaypoint || {};
-  const pathTerrainPenaltyRaw =
-    pathStyleRaw.terrain_penalty || pathStyleRaw.terrainPenalty || {};
+  const pathStyleRaw = raw.pathStyle || {};
+  const longLinkWaypointRaw = pathStyleRaw.longLinkWaypoint || {};
+  const pathTerrainPenaltyRaw = pathStyleRaw.terrainPenalty || {};
   const pathTerrainPenalty = {};
   for (const [type, penaltyRaw] of Object.entries(pathTerrainPenaltyRaw)) {
     const penalty = Number(penaltyRaw);
@@ -155,204 +70,29 @@ function getRoadsConfig(config) {
     },
     pathStyle: {
       enabled: pathStyleRaw.enabled !== false,
-      profile: pathStyleProfile.name,
-      heuristicWeight: clamp(
-        Number(
-          pathStyleRaw.heuristicWeight ??
-            pathStyleRaw.heuristic_weight ??
-            pathStyleDefaults.heuristicWeight ??
-            1,
-        ),
-        0,
-        5,
-      ),
-      turnPenalty: clamp(
-        Number(
-          pathStyleRaw.turnPenalty ??
-            pathStyleRaw.turn_penalty ??
-            pathStyleDefaults.turnPenalty ??
-            0.14,
-        ),
-        0,
-        3,
-      ),
-      straightStepThreshold: clamp(
-        Math.floor(
-          Number(
-            pathStyleRaw.straightStepThreshold ??
-              pathStyleRaw.straight_step_threshold ??
-              pathStyleDefaults.straightStepThreshold ??
-              5,
-          ),
-        ),
-        1,
-        32,
-      ),
-      straightStepPenalty: clamp(
-        Number(
-          pathStyleRaw.straightStepPenalty ??
-            pathStyleRaw.straight_step_penalty ??
-            pathStyleDefaults.straightStepPenalty ??
-            0.04,
-        ),
-        0,
-        2,
-      ),
-      noiseScale: Math.max(
-        0.001,
-        Number(
-          pathStyleRaw.noiseScale ??
-            pathStyleRaw.noise_scale ??
-            pathStyleDefaults.noiseScale ??
-            0.16,
-        ),
-      ),
-      noiseWeight: clamp(
-        Number(
-          pathStyleRaw.noiseWeight ??
-            pathStyleRaw.noise_weight ??
-            pathStyleDefaults.noiseWeight ??
-            0.18,
-        ),
-        0,
-        2,
-      ),
-      softAvoidPenalty: clamp(
-        Number(
-          pathStyleRaw.softAvoidPenalty ??
-            pathStyleRaw.soft_avoid_penalty ??
-            pathStyleDefaults.softAvoidPenalty ??
-            3.5,
-        ),
-        0,
-        25,
-      ),
-      seedOffset: Math.floor(
-        Number(pathStyleRaw.seedOffset ?? pathStyleRaw.seed_offset ?? 991),
-      ),
+      heuristicWeight: clamp(Number(pathStyleRaw.heuristicWeight), 0, 5),
+      turnPenalty: clamp(Number(pathStyleRaw.turnPenalty), 0, 3),
+      straightStepThreshold: clamp(Math.floor(Number(pathStyleRaw.straightStepThreshold)), 1, 32),
+      straightStepPenalty: clamp(Number(pathStyleRaw.straightStepPenalty), 0, 2),
+      noiseScale: Math.max(0.001, Number(pathStyleRaw.noiseScale)),
+      noiseWeight: clamp(Number(pathStyleRaw.noiseWeight), 0, 2),
+      softAvoidPenalty: clamp(Number(pathStyleRaw.softAvoidPenalty), 0, 25),
+      seedOffset: Math.floor(Number(pathStyleRaw.seedOffset)),
       longLinkWaypoint: {
-        enabled: longLinkWaypointRaw.enabled !== false
-          && longLinkWaypointDefaults.enabled !== false,
-        minDistance: clamp(
-          Math.floor(
-            Number(
-              longLinkWaypointRaw.minDistance ??
-                longLinkWaypointRaw.min_distance ??
-                longLinkWaypointDefaults.minDistance ??
-                34,
-            ),
-          ),
-          8,
-          400,
-        ),
-        candidateCount: clamp(
-          Math.floor(
-            Number(
-              longLinkWaypointRaw.candidateCount ??
-                longLinkWaypointRaw.candidate_count ??
-                longLinkWaypointDefaults.candidateCount ??
-                8,
-            ),
-          ),
-          2,
-          24,
-        ),
-        offsetMin: clamp(
-          Number(
-            longLinkWaypointRaw.offsetMin ??
-              longLinkWaypointRaw.offset_min ??
-              longLinkWaypointDefaults.offsetMin ??
-              4,
-          ),
-          1,
-          40,
-        ),
-        offsetMax: clamp(
-          Number(
-            longLinkWaypointRaw.offsetMax ??
-              longLinkWaypointRaw.offset_max ??
-              longLinkWaypointDefaults.offsetMax ??
-              12,
-          ),
-          1,
-          60,
-        ),
-        alongJitterRatio: clamp(
-          Number(
-            longLinkWaypointRaw.alongJitterRatio ??
-              longLinkWaypointRaw.along_jitter_ratio ??
-              longLinkWaypointDefaults.alongJitterRatio ??
-              0.18,
-          ),
-          0,
-          0.6,
-        ),
-        minSegmentDistance: clamp(
-          Math.floor(
-            Number(
-              longLinkWaypointRaw.minSegmentDistance ??
-                longLinkWaypointRaw.min_segment_distance ??
-                longLinkWaypointDefaults.minSegmentDistance ??
-                8,
-            ),
-          ),
-          2,
-          100,
-        ),
-        maxDetourRatio: clamp(
-          Number(
-            longLinkWaypointRaw.maxDetourRatio ??
-              longLinkWaypointRaw.max_detour_ratio ??
-              longLinkWaypointDefaults.maxDetourRatio ??
-              1.45,
-          ),
-          1,
-          3,
-        ),
-        maxDirectRatio: clamp(
-          Number(
-            longLinkWaypointRaw.maxDirectRatio ??
-              longLinkWaypointRaw.max_direct_ratio ??
-              longLinkWaypointDefaults.maxDirectRatio ??
-              1.25,
-          ),
-          1,
-          2,
-        ),
-        minTurnGain: clamp(
-          Math.floor(
-            Number(
-              longLinkWaypointRaw.minTurnGain ??
-                longLinkWaypointRaw.min_turn_gain ??
-                longLinkWaypointDefaults.minTurnGain ??
-                2,
-            ),
-          ),
-          0,
-          12,
-        ),
-        minLineDeviationGain: clamp(
-          Number(
-            longLinkWaypointRaw.minLineDeviationGain ??
-              longLinkWaypointRaw.min_line_deviation_gain ??
-              longLinkWaypointDefaults.minLineDeviationGain ??
-              0.9,
-          ),
-          0,
-          20,
-        ),
-        turnReward: clamp(
-          Number(
-            longLinkWaypointRaw.turnReward ??
-              longLinkWaypointRaw.turn_reward ??
-              longLinkWaypointDefaults.turnReward ??
-              0.18,
-          ),
-          0,
-          2,
-        ),
+        enabled: longLinkWaypointRaw.enabled !== false,
+        minDistance: clamp(Math.floor(Number(longLinkWaypointRaw.minDistance)), 8, 400),
+        candidateCount: clamp(Math.floor(Number(longLinkWaypointRaw.candidateCount)), 2, 24),
+        offsetMin: clamp(Number(longLinkWaypointRaw.offsetMin), 1, 40),
+        offsetMax: clamp(Number(longLinkWaypointRaw.offsetMax), 1, 60),
+        alongJitterRatio: clamp(Number(longLinkWaypointRaw.alongJitterRatio), 0, 0.6),
+        minSegmentDistance: clamp(Math.floor(Number(longLinkWaypointRaw.minSegmentDistance)), 2, 100),
+        maxDetourRatio: clamp(Number(longLinkWaypointRaw.maxDetourRatio), 1, 3),
+        maxDirectRatio: clamp(Number(longLinkWaypointRaw.maxDirectRatio), 1, 2),
+        minTurnGain: clamp(Math.floor(Number(longLinkWaypointRaw.minTurnGain)), 0, 12),
+        minLineDeviationGain: clamp(Number(longLinkWaypointRaw.minLineDeviationGain), 0, 20),
+        turnReward: clamp(Number(longLinkWaypointRaw.turnReward), 0, 2),
       },
-      terrainPenalty: { ...ROAD_TERRAIN_PENALTY_DEFAULTS, ...pathTerrainPenalty },
+      terrainPenalty: pathTerrainPenalty,
     },
     cost,
   };

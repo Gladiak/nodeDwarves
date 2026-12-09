@@ -31,10 +31,9 @@ function fixture() {
   const config = clone(baseConfig);
   const state = seeded(101, () => createInitialState(config, runtime));
   const field = config.population.pathing.field;
-  delete field.road_affinity;
   Object.assign(field, { temperature: 0, crowdWeight: 0, inertiaWeight: 0 });
-  field.roadAffinity = { enabled: true, profile: 'pragmatic', routing_mode: 'cost_guarded',
-    minTargetDistance: 10 };
+  field.roadAffinity = { enabled: true, routing_mode: 'cost_guarded', minTargetDistance: 10, onRoadBonus: 0.16,
+    offRoadPenalty: 0.05, offRoadGraceDistance: 2, maxDistancePenalty: 2 };
   state.terrain = { width: 60, height: 30,
     types: Array.from({ length: 30 }, () => Array(60).fill('plain')),
     walkable: Array.from({ length: 30 }, () => Array(60).fill(true)) };

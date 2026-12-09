@@ -10,41 +10,10 @@ const { chooseCostGuardedRoadStep, isRoadTravelCell, hasProgressingRoadContinuat
   chooseProtectedRoadTripStep, getRoadTargetConnections, isTargetConnectedRoadCell,
   isProtectedRoadGather } = require('../economy/road_routing');
 
-const DWARF_ROAD_AFFINITY_PROFILES = {
-  pragmatic: {
-    minTargetDistance: 10,
-    onRoadBonus: 0.16,
-    offRoadPenalty: 0.05,
-    offRoadGraceDistance: 2,
-    maxDistancePenalty: 2,
-  },
-  scenic: {
-    minTargetDistance: 6,
-    onRoadBonus: 0.3,
-    offRoadPenalty: 0.1,
-    offRoadGraceDistance: 1,
-    maxDistancePenalty: 4,
-  },
-};
 const MAX_PATH_FIELD_CACHE_ENTRIES = 256;
 const MAX_FIELD_MEMO_ENTRIES = 2048;
 // walkability grid -> Map(window key -> distances); the grid never changes during a game.
 const fieldMemos = new WeakMap();
-
-// Resolve the road-affinity profile name and default values.
-function resolveRoadAffinityProfile(rawValue) {
-  const profileRaw = String(rawValue || 'pragmatic').toLowerCase();
-  if (profileRaw === 'scenic') {
-    return {
-      name: 'scenic',
-      values: DWARF_ROAD_AFFINITY_PROFILES.scenic,
-    };
-  }
-  return {
-    name: 'pragmatic',
-    values: DWARF_ROAD_AFFINITY_PROFILES.pragmatic,
-  };
-}
 
 // Move an entity toward a target, respecting movement cooldowns.
 function moveTowards(entity, target, runtime, state, config) {
@@ -487,18 +456,9 @@ function pickMoveWithInertia(entity, candidates, targetX, targetY, currentDistan
 // Resolve field pathing parameters with safe defaults.
 function getFieldConfig(pathing) {
   const field = pathing && pathing.field ? pathing.field : {};
-  const roadAffinityRaw =
-    (field.road_affinity && typeof field.road_affinity === 'object')
-      ? field.road_affinity
-      : (field.roadAffinity && typeof field.roadAffinity === 'object')
-        ? field.roadAffinity
-        : {};
-  const roadAffinityProfile = resolveRoadAffinityProfile(
-    roadAffinityRaw.profile
-      ?? roadAffinityRaw.road_profile
-      ?? roadAffinityRaw.mode,
-  );
-  const roadAffinityDefaults = roadAffinityProfile.values || {};
+  const roadAffinityRaw = field.roadAffinity && typeof field.roadAffinity === 'object'
+    ? field.roadAffinity
+    : {};
   const radius = Math.max(0, Math.floor(Number(field.radius ?? 0)));
   const ttlTicks = Math.max(0, Math.floor(Number(field.ttlTicks ?? 6)));
   const temperature = clamp(Number(field.temperature ?? 0.25), 0, 1);
@@ -507,59 +467,11 @@ function getFieldConfig(pathing) {
   const stayPenalty = clamp(Number(field.stayPenalty ?? 0.3), 0, 1);
   const hasRoadAffinityConfig = Object.keys(roadAffinityRaw).length > 0;
   const roadAffinityEnabled = hasRoadAffinityConfig && roadAffinityRaw.enabled !== false;
-  const roadAffinityMinTargetDistance = Math.max(
-    0,
-    Math.floor(
-      Number(
-        roadAffinityRaw.minTargetDistance
-          ?? roadAffinityRaw.min_target_distance
-          ?? roadAffinityDefaults.minTargetDistance
-          ?? 8,
-      ),
-    ),
-  );
-  const roadAffinityOnRoadBonus = clamp(
-    Number(
-      roadAffinityRaw.onRoadBonus
-        ?? roadAffinityRaw.on_road_bonus
-        ?? roadAffinityDefaults.onRoadBonus
-        ?? 0.2,
-    ),
-    0,
-    2,
-  );
-  const roadAffinityOffRoadPenalty = clamp(
-    Number(
-      roadAffinityRaw.offRoadPenalty
-        ?? roadAffinityRaw.off_road_penalty
-        ?? roadAffinityDefaults.offRoadPenalty
-        ?? 0.08,
-    ),
-    0,
-    2,
-  );
-  const roadAffinityOffRoadGraceDistance = Math.max(
-    0,
-    Math.floor(
-      Number(
-        roadAffinityRaw.offRoadGraceDistance
-          ?? roadAffinityRaw.off_road_grace_distance
-          ?? roadAffinityDefaults.offRoadGraceDistance
-          ?? 1,
-      ),
-    ),
-  );
-  const roadAffinityMaxDistancePenalty = Math.max(
-    0,
-    Math.floor(
-      Number(
-        roadAffinityRaw.maxDistancePenalty
-          ?? roadAffinityRaw.max_distance_penalty
-          ?? roadAffinityDefaults.maxDistancePenalty
-          ?? 3,
-      ),
-    ),
-  );
+  const roadAffinityMinTargetDistance = Math.max(0, Math.floor(Number(roadAffinityRaw.minTargetDistance)));
+  const roadAffinityOnRoadBonus = clamp(Number(roadAffinityRaw.onRoadBonus), 0, 2);
+  const roadAffinityOffRoadPenalty = clamp(Number(roadAffinityRaw.offRoadPenalty), 0, 2);
+  const roadAffinityOffRoadGraceDistance = Math.max(0, Math.floor(Number(roadAffinityRaw.offRoadGraceDistance)));
+  const roadAffinityMaxDistancePenalty = Math.max(0, Math.floor(Number(roadAffinityRaw.maxDistancePenalty)));
   return {
     radius,
     // A walker with a distance on the target's window field steps only to cells inside it: a cell outside has no
@@ -573,7 +485,6 @@ function getFieldConfig(pathing) {
     stayPenalty,
     roadAffinity: {
       enabled: roadAffinityEnabled,
-      profile: roadAffinityProfile.name,
       routingMode: roadAffinityRaw.routing_mode === 'cost_guarded' ? 'cost_guarded' : 'attraction',
       targetCrowdExemption: roadAffinityRaw.target_crowd_exemption === true,
       wholeTripProtection: roadAffinityRaw.whole_trip_protection === true,

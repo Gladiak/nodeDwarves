@@ -14,7 +14,7 @@ function isProtectedRoadGather(entity, resources) {
 function getCostGuardedRoadConfig(config) {
   const pathing = config?.population?.pathing || {};
   const field = pathing.field || {};
-  const affinity = field.road_affinity || field.roadAffinity || {};
+  const affinity = field.roadAffinity || {};
   return pathing.mode === 'field' && affinity.enabled !== false
     && affinity.routing_mode === 'cost_guarded' ? affinity : null;
 }

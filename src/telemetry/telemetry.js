@@ -1451,7 +1451,7 @@ function formatSchismStatus(status) {
 function buildTrafficSectionRows(state, config) {
   const pathing = config.population?.pathing || {};
   const field = pathing.field || {};
-  const affinity = field.road_affinity || field.roadAffinity || {};
+  const affinity = field.roadAffinity || {};
   if (pathing.mode !== "field" || affinity.enabled !== true) return [];
   const roadTypes = new Set(["road", "bridge", "ford"]);
   const stallThreshold = Math.max(1, Number(pathing.stallThreshold || 6));

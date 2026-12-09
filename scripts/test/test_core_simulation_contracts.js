@@ -33,6 +33,10 @@ const runtime = { gridWidth: 60, gridHeight: 30, playableArea: 1800,
 const clone = (value) => JSON.parse(JSON.stringify(value));
 let cases = 0;
 let caseIndex = 0;
+// Field road affinity settings of the former pragmatic and scenic profiles (now plain config values).
+const PRAGMATIC_AFFINITY = { minTargetDistance: 10, onRoadBonus: 0.16, offRoadPenalty: 0.05, offRoadGraceDistance: 2, maxDistancePenalty: 2 };
+const SCENIC_AFFINITY = { minTargetDistance: 6, onRoadBonus: 0.3, offRoadPenalty: 0.1, offRoadGraceDistance: 1, maxDistancePenalty: 4 };
+
 // Optional shard (scripts/test/shard.js, `TEST_SHARD=k/n`): each case runs on its own fresh config, state and
 // seeded RNG, so it passes or fails the same way in any shard.
 const { shard, inShard } = require('./shard');
@@ -792,7 +796,7 @@ test('seeded reproduction, stock/housing/cooldown gates and lifecycle', (config,
 test('field walkability, bounded steps, sealed fallback and disabled affinity parity', (config, state) => {
   flatMap(state);
   config.population.pathing.mode = 'field';
-  config.population.pathing.field.road_affinity = { enabled: false, profile: 'scenic' };
+  config.population.pathing.field.roadAffinity = { enabled: false, ...SCENIC_AFFINITY };
   const dwarf = { id: 'probe', x: 2, y: 2 };
   const run = (inputConfig) => seeded(101, () => {
     const localState = clone(state); const entity = { ...dwarf }; const route = [];
@@ -808,7 +812,6 @@ test('field walkability, bounded steps, sealed fallback and disabled affinity pa
     return route;
   });
   const noAffinity = clone(config);
-  delete noAffinity.population.pathing.field.road_affinity;
   delete noAffinity.population.pathing.field.roadAffinity;
   assert.deepEqual(run(config), run(noAffinity));
   state.terrain.walkable = Array.from({ length: 30 }, () => Array(60).fill(false));
@@ -821,8 +824,7 @@ test('competitive roads, bridges/fords, short trips and leaving roads', (config,
   flatMap(state);
   const field = config.population.pathing.field;
   Object.assign(field, { temperature: 0, crowdWeight: 0, inertiaWeight: 0 });
-  delete field.roadAffinity;
-  field.road_affinity = { enabled: true, profile: 'pragmatic' };
+  field.roadAffinity = { enabled: true, ...PRAGMATIC_AFFINITY };
   state.roads = { width: 60, height: 30, version: 0,
     types: Array.from({ length: 30 }, () => Array(60).fill(null)) };
   const actor = state.dwarves[0];
@@ -834,7 +836,7 @@ test('competitive roads, bridges/fords, short trips and leaving roads', (config,
     assert.deepEqual([actor.x, actor.y], [2, 3], `${type} wins an equal-distance route choice`);
   }
   Object.assign(actor, { x: 2, y: 2, moveCooldown: 0 });
-  field.road_affinity.onRoadBonus = 2;
+  field.roadAffinity.onRoadBonus = 2;
   moveWithDetour(actor, 4, 2, runtime, state, config);
   assert.deepEqual([actor.x, actor.y], [3, 2], 'short trip bypasses even a large detour bonus');
   Object.assign(actor, { x: 2, y: 3, moveCooldown: 0 });
@@ -847,8 +849,7 @@ test('empty-road cache reuse, dynamic invalidation and completed-trip telemetry'
   config.population.pathing.field.temperature = 0;
   config.population.pathing.field.crowdWeight = 0;
   config.population.pathing.field.inertiaWeight = 0;
-  delete config.population.pathing.field.roadAffinity;
-  config.population.pathing.field.road_affinity = { enabled: true, profile: 'pragmatic' };
+  config.population.pathing.field.roadAffinity = { enabled: true, ...PRAGMATIC_AFFINITY };
   state.roads = { width: 60, height: 30, version: 1,
     types: Array.from({ length: 30 }, () => Array(60).fill(null)) };
   const actor = state.dwarves[0];
@@ -883,8 +884,7 @@ test('road, terrain, crowd and inertia costs compose within walkable bounds', (c
   flatMap(state);
   Object.assign(config.population.pathing.field, { temperature: 1,
     crowdWeight: 1, inertiaWeight: 1 });
-  delete config.population.pathing.field.roadAffinity;
-  config.population.pathing.field.road_affinity = { enabled: true, profile: 'scenic',
+  config.population.pathing.field.roadAffinity = { enabled: true, ...SCENIC_AFFINITY,
     minTargetDistance: 0, onRoadBonus: 2, offRoadPenalty: 2, maxDistancePenalty: 4 };
   state.roads = { width: 60, height: 30, version: 1,
     types: Array.from({ length: 30 }, () => Array(60).fill(null)) };
@@ -1761,8 +1761,7 @@ test('X2 D-d, D-a and D-c: no surface tile blocks walkers, rock faces are slow a
   for (let y = 10; y <= 20; y += 1) for (let x = 8; x <= 14; x += 1) state.terrain.types[y][x] = 'scarp';
   const walkCfg = clone(current);
   Object.assign(walkCfg.population.pathing.field, { temperature: 0, crowdWeight: 0, inertiaWeight: 0 });
-  delete walkCfg.population.pathing.field.roadAffinity;
-  walkCfg.population.pathing.field.road_affinity = { enabled: false, profile: 'pragmatic' };
+  walkCfg.population.pathing.field.roadAffinity = { enabled: false, ...PRAGMATIC_AFFINITY };
   const walkRoute = () => seeded(303, () => {
     const cfg = clone(walkCfg);
     const local = clone(state);

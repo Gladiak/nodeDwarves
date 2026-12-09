@@ -96,7 +96,7 @@ function probeRoadRuntime(snapshot, frames = 64) {
       const state = JSON.parse(JSON.stringify(snapshot.state));
       const config = JSON.parse(JSON.stringify(snapshot.config));
       const field = config.population.pathing.field;
-      const affinity = field.road_affinity || field.roadAffinity;
+      const affinity = field.roadAffinity;
       affinity.enabled = enabled; affinity.routing_mode = 'cost_guarded';
       delete state.pathing;
       let randomSeed = 202;
