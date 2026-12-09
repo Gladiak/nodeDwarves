@@ -47,6 +47,9 @@ function testConfig() {
   config.display.colors.enabled = false;
   config.display.terrain.seed = 717171;
   config.endgame.transition.randomizeSeed = false;
+  // The founders are adults, as the sieges' heroes and defenders need (today's game founds mostly children, whose
+  // ages are drawn: the fixtures then passed only when a draw gave the colony an adult).
+  config.population.initialAgeRange = { min: config.population.aging.adultAge, max: config.population.aging.fertileEnd };
   config.epic_conflicts.nemeses.promotion.check_interval_ticks = 1;
   config.epic_conflicts.siege.min_tick = 0;
   config.epic_conflicts.siege.cooldown_ticks = 0;
