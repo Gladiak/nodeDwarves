@@ -4,8 +4,8 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v3.5.0 - The Deep and the Wild**: villages that grow in their own shape with fields in tidy blocks, wild herds living on summer and winter ranges, safer raids, an Underrealm carved by its rock with underground rivers, deep pools and hot springs, mountains with conifers, alpine meadows and snow, clouds drifting over the map, and a stronger trained AI steward. 🌲🦌🕳️💧
-Before it, **v3.4.0 - The Seven Kingdoms** founded seven holds on one World map, trading by caravan, signing pacts and quarrelling over roads, **v3.3.0 - A Hold in Two Tongues** brought the whole game in English or Italian and a lens to look at any tile of the map, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
+Current release: **v3.6.0 - Salt and Sea**: a real sea along the coast worlds, fishing huts on lakes and rivers, fishing hamlets with jetties, boats and crews that sail to the grounds beyond the horizon, a lighthouse against the storms, salt pans to cure the catch, treasures in the nets now and then, and fresh water on the coast from wells that turn brackish when overdrawn, rain cisterns and a still. 🌊🎣🧂⛵
+Before it, **v3.5.0 - The Deep and the Wild** grew villages in their own shape with wild herds on their ranges and an Underrealm carved by its rock and watered, **v3.4.0 - The Seven Kingdoms** founded seven holds on one World map, trading by caravan, signing pacts and quarrelling over roads, **v3.3.0 - A Hold in Two Tongues** brought the whole game in English or Italian and a lens to look at any tile of the map, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
 Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
@@ -40,6 +40,16 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   crowded holds, research that unlocks techniques, and outposts founded in far valleys when the land runs short.
   Irrigated fields ride out a drought, rain-fed ones do not. The weather follows the seasons: no snow in summer,
   no drought in winter. ❄️
+- 🎣 Fish from every water: fishing huts on lakes and rivers, and on the coast a fishing hamlet with jetties whose
+  boats sail out with crews of three to the coastal grounds and beyond the map's edge. Every lake, river and sea keeps
+  a stock of fish that grows back slowly and empties if fished too hard; salmon and eel runs pass up the rivers in
+  season. Fresh fish is eaten at once, the rest salted, dried or smoked into provisions, and the fields shrink a
+  little where the nets feed the hold. Storms sink boats (a lit lighthouse and seasoned crews make it rarer), and
+  now and then a net brings up a treasure: a crate of goods, a chest with a rare mineral or, very rarely, the
+  ancestors' coffer. 🌊🪙
+- 🧂 The sea is salt water: nobody drinks it, deep water is not walked and the shallows are waded. Salt pans rake
+  salt in dry weather, wells near the sea turn brackish when overdrawn and sweeten again with rain, rain cisterns
+  fill in wet weather and a still turns wood into fresh water when stores run short.
 - 🍺 Beer is a luxury: it takes water and cultivated grain, and is brewed only when both are to spare.
 - ❄️ Every season stays readable: in winter the snow keeps forests green, water ice-blue and buildings warm, so the hold never fades into the landscape.
 - 🏔️ Every world has its own shape: a sea coast with bays and islands (the most common), a broad river valley, foothills under a high range, rolling plains, a great mountain range, twin ranges with a pass, a lone massif, a highland rim, broken hills, a lake basin, a plateau cut by canyons or a land of lakes. Mountains, rims and cliffs stand anywhere on the map, uneven and cut by passes, so no two valleys look alike. Rivers run down from the heights, the wind leaves dry steppe behind the mountains, reed marshes fill the wet hollows (slow and unhealthy ground), and rock faces block the way. Mountains are drawn with light and shade, all in the classic CP437 character set, and the land changes with height: conifers on the mountain slopes, alpine meadows above the tree line and snowfields whose line comes down in winter and climbs back in summer.
@@ -214,26 +224,26 @@ trained Classic champion (`--domestic policy`) on the same worlds.
 | Scenario | Difficulty | Focus |
 | --- | --- | --- |
 | `sheltered_basin` | Gentle | A basin no raider finds, a calm deep |
-| `divided_halls` | Gentle | Rivalries and grudges in a larger founding colony |
-| `arena_of_stone` | Gentle | Larger tournaments, injuries and training |
-| `crowded_hearth` | Gentle | Twenty settlers and costlier housing |
-| `canyon_plateau` | Gentle | Tablelands, canyons and scarps |
+| `great_range` | Gentle | One long mountain range |
+| `divided_halls` | Standard | Rivalries and grudges in a larger founding colony |
+| `arena_of_stone` | Standard | Larger tournaments, injuries and training |
+| `crowded_hearth` | Standard | Twenty settlers and costlier housing |
+| `canyon_plateau` | Standard | Tablelands, canyons and scarps |
 | `green_valley` | Standard | Fertile lakeland, mild years, lighter needs (the largest colonies) |
-| `lake_country` | Standard | Lakes and marshes |
 | `free` | Standard | Unrestricted colony, random seed (shown in the menu, `r` rolls another) |
-| `great_range` | Standard | One long mountain range |
 | `border_council` | Standard | Camps, diplomacy and political pressure |
-| `perilous_hunt` | Standard | Dangerous game and roaming beasts |
+| `lake_country` | Challenging | Lakes and marshes |
+| `perilous_hunt` | Challenging | Dangerous game and roaming beasts |
 | `lean_provisions` | Challenging | Eight settlers, thin stores, hungrier mouths |
 | `dry_stone` | Challenging | Dry steppe, droughts and thirst |
 | `hungry_hills` | Challenging | Poor soil, lean harvests, hard winters, hungrier mouths |
 | `fever_marsh` | Challenging | Marshes and fevers |
 | `restless_deep` | Challenging | More frequent, harder deep raids |
-| `raider_frontier` | Hard | Earlier, deadlier raids in three seasons |
+| `barren_steppe` | Challenging | Dry, poor land |
 | `below_the_gate` | Hard | Early Deep Gate, fast frontier, restless deep |
 | `iron_winter` | Hard | Long, harsh winters |
-| `barren_steppe` | Hard | Dry, poor land |
 | `lean_years` | Hard | Dwarves eat and drink far more |
+| `raider_frontier` | Expert | Earlier, deadlier raids in three seasons |
 | `compound_crisis` | Expert | The Long Emergency: overlapping crises |
 | `last_hold` | Expert | Six survivors against every hardship |
 | `ashen_waste` | Expert | Parched, poor land under a cruel sky |
@@ -389,8 +399,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - [DEVELOPMENT.md](DEVELOPMENT.md): game specification, where the game stands, measurement protocol and open steps.
 - [TRAINING.md](TRAINING.md): how to train the AI: routine, commands, reading the console, theory.
 - [PROPOSALS.md](PROPOSALS.md): ideas to make the game more stimulating 💡, each with how it would be measured.
-- [FISHING.md](FISHING.md): how fishing, salt pans and fresh water on the coast could enter the game 🎣, built on
-  real-world numbers.
+- [FISHING.md](FISHING.md): fishing, salt pans and fresh water on the coast 🎣: the design, built on real-world
+  numbers, and what was built and measured.
 - [TRADE.md](TRADE.md): how money, caravans and trade with towns beyond the map could make a colony rich 💰, and
   what that would change in today's game.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.

@@ -709,7 +709,7 @@ option). They fix the design above; its numbers stay proposals until measured.
 ## 13. What was built (2026-12-08)
 
 The stages 0-4 were built in one change on the branch `salt-sea`, every part behind a switch that is off until
-measured (with all of them off the simulation fingerprint is IDENTICAL). The numbers are the config's
+measured (with all of them off the simulation fingerprint is IDENTICAL); they were turned on in game 3.6.0 (E212). The numbers are the config's
 (`fishing`, `salt`, `coastalWater`); the measurements are in `DEVELOPMENT.md` (open step 13 and the evidence
 rows from E206). Where the build differs from the design above, the build is said here.
 
@@ -777,8 +777,15 @@ With the inland huts built and the marsh-joined rivers (E210-E211), every world 
 48 games, fish 1% of the food (median; up to 8-11% on the coast, more in small and crisis colonies), every fished
 stock at 0.37 of its capacity or more; on the complete set the avoidable rate is flat on set D (-0.001, SE 0.008) and
 down on the fresh set (-0.007, SE 0.009), one slow late-gauntlet Age past 40,000 ticks. Inland fish is the
-realistic supplement of section 3.3, not a staple: the colony's food is already twice its need. The switches stay
-off until the user decides.
+realistic supplement of section 3.3, not a staple: the colony's food is already twice its need. Turned on by the
+user as measured (E212, game 3.6.0); the World map's holds and atlas keep it off until their own evaluation.
+
+**Fished treasures** (`fishing.treasure`, the user's idea, E213): now and then a haul brings up a treasure: a
+fishing hut's haul with a chance of 0.001, a boat's 0.0004 (0.0006 on the grounds beyond the edge), both doubled
+within 60 ticks of a storm. Three out of four are crates (4-10 wood, 2-6 stone, 1-3 iron), one in five a chest (3-6
+iron and a rare mineral), three in a hundred the ancestors' coffer (2-3 rare minerals and 40 prestige). They go into
+the stores, the Event Log and the Colony Report's fishery row: about 3 a game (none in one game of five, up to 15-18).
+On the complete set the goods change nothing measurable (against an empty placebo); on by the user's decision.
 
 **Not built**: weirs, ice fishing, the curing house as a building, the herring glut as an event, the harbour,
 swimming and rescue (stage 5), fish ponds and the salt trade (stage 6), the `seamanship` technique (the boats
