@@ -15,6 +15,8 @@ const OUT = process.env.CONFIG_TRACE_OUT;
 const ROOT = path.resolve(__dirname, '..', '..');
 const CONFIG_FILE = path.join(ROOT, 'config.json');
 const read = new Set();
+// Keys probed by runtimes and libraries on any object, never config reads.
+const IGNORED_MISSING = new Set(['then', 'toJSON', 'inspect', 'asymmetricMatch', '$$typeof', 'nodeType', 'length']);
 const proxies = new WeakMap();
 const targets = new WeakMap();
 let suspended = 0;
@@ -40,7 +42,12 @@ function wrap(value, base) {
     get(target, key, receiver) {
       const result = Reflect.get(target, key, receiver);
       if (typeof key !== 'string' || suspended > 0) return result;
-      if (!Object.prototype.hasOwnProperty.call(target, key)) return result;
+      if (!Object.prototype.hasOwnProperty.call(target, key)) {
+        // A read of a key config.json does not hold: the value the game uses lives only in the code (a
+        // fallback) or the key is misspelled. Recorded as `?path` for scripts/tools/config_missing.js.
+        if (!isArray && !(key in target) && !IGNORED_MISSING.has(key)) read.add(`?${childPath(base, key, isArray)}`);
+        return result;
+      }
       const p = childPath(base, key, isArray);
       read.add(p);
       const descriptor = Object.getOwnPropertyDescriptor(target, key);
@@ -61,7 +68,11 @@ function unwrap(value) {
   return targets.get(value) || value;
 }
 
-if (OUT) {
+// Install the hooks (once): JSON.parse, structuredClone, v8.serialize, worker messages and the .json loader.
+let installed = false;
+function install() {
+  if (installed) return;
+  installed = true;
   const originalStringify = JSON.stringify;
   JSON.stringify = function stringify(...args) {
     suspended += 1;
@@ -72,19 +83,9 @@ if (OUT) {
     const result = originalParse.apply(this, args);
     return looksLikeConfig(result) ? wrap(result, '') : result;
   };
-  if (typeof globalThis.structuredClone === 'function') {
-    const originalClone = globalThis.structuredClone;
-    globalThis.structuredClone = function clone(value, options) {
-      suspended += 1;
-      let result;
-      try { result = originalClone(unwrap(value), options); } finally { suspended -= 1; }
-      return looksLikeConfig(result) ? wrap(result, '') : result;
-    };
-  }
-  // v8.serialize (saves) rejects proxies: swap them for their targets in place, then restore.
-  const v8 = require('v8');
-  const originalSerialize = v8.serialize;
-  v8.serialize = function serialize(value) {
+  // Native cloners (structuredClone, v8.serialize, worker messages) reject proxies: swap every proxy stored
+  // in the graph for its target in place, run the native call, then put the proxies back.
+  const withRawGraph = (value, call) => {
     const swapped = [];
     const seen = new Set();
     const visit = (node) => {
@@ -93,6 +94,7 @@ if (OUT) {
       seen.add(raw);
       if (raw instanceof Map) { raw.forEach((entry) => visit(entry)); return; }
       if (raw instanceof Set) { raw.forEach((entry) => visit(entry)); return; }
+      if (ArrayBuffer.isView(raw) || raw instanceof ArrayBuffer) return;
       for (const key of Object.keys(raw)) {
         const child = raw[key];
         if (child && typeof child === 'object' && targets.has(child)) {
@@ -108,12 +110,32 @@ if (OUT) {
     suspended += 1;
     try {
       visit(value);
-      return originalSerialize.call(this, unwrap(value));
+      return call(unwrap(value));
     } finally {
       for (const [owner, key, proxy] of swapped) owner[key] = proxy;
       suspended -= 1;
     }
   };
+  if (typeof globalThis.structuredClone === 'function') {
+    const originalClone = globalThis.structuredClone;
+    globalThis.structuredClone = function clone(value, options) {
+      const result = withRawGraph(value, (raw) => originalClone(raw, options));
+      return looksLikeConfig(result) ? wrap(result, '') : result;
+    };
+  }
+  const v8 = require('v8');
+  const originalSerialize = v8.serialize;
+  v8.serialize = function serialize(value) {
+    return withRawGraph(value, (raw) => originalSerialize.call(this, raw));
+  };
+  const workerThreads = require('worker_threads');
+  for (const owner of [workerThreads.MessagePort && workerThreads.MessagePort.prototype, workerThreads.Worker && workerThreads.Worker.prototype]) {
+    if (!owner || typeof owner.postMessage !== 'function') continue;
+    const originalPost = owner.postMessage;
+    owner.postMessage = function postMessage(value, transfer) {
+      return withRawGraph(value, (raw) => originalPost.call(this, raw, transfer));
+    };
+  }
   const originalJsonLoader = Module._extensions['.json'];
   Module._extensions['.json'] = function loadJson(module, filename) {
     originalJsonLoader(module, filename);
@@ -121,15 +143,29 @@ if (OUT) {
       module.exports = wrap(module.exports, '');
     }
   };
-  const flush = () => {
-    if (read.size === 0) return;
-    try {
-      fs.appendFileSync(OUT, `${originalStringify([...read])}\n`);
-    } catch (error) {
-      // Measurement must never break the traced program.
-    }
-    read.clear();
-  };
-  process.on('exit', flush);
-  module.exports = { flush };
 }
+
+// The config paths read since the last call (`?path` for keys config.json lacks), then forgotten.
+function takeReads() {
+  const result = new Set(read);
+  read.clear();
+  return result;
+}
+
+// Preload mode (NODE_OPTIONS=-r): append the read set to CONFIG_TRACE_OUT when the process exits.
+function flush() {
+  if (!OUT || read.size === 0) return;
+  try {
+    fs.appendFileSync(OUT, `${JSON.stringify([...read])}\n`);
+  } catch (error) {
+    // Measurement must never break the traced program.
+  }
+  read.clear();
+}
+
+if (OUT) {
+  install();
+  process.on('exit', flush);
+}
+
+module.exports = { install, takeReads, flush };

@@ -265,8 +265,9 @@ async function menuContracts(settings, directory) {
   input.emit('data', 'n');
   input.emit('data', '\x1b'); input.emit('data', '['); input.emit('data', 'B');
   input.emit('data', '\r\r');
-  // The scenario list opens on the free colony and is ordered by difficulty group.
-  assert.equal((await choice).scenarioId, 'great_range');
+  // The scenario list opens on the free colony and is ordered by difficulty group: one step down is the next
+  // Standard preset in config order (crowded_hearth since the 3.6.0 relabel, E212).
+  assert.equal((await choice).scenarioId, 'crowded_hearth');
   assert.equal(input.listenerCount('data'), 0);
   assert.equal(output.listenerCount('resize'), 0);
   // The free colony shows a world rolled when the menu opens; R rolls another and Enter founds exactly it.

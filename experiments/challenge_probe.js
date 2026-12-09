@@ -106,7 +106,10 @@ function buildEvalConfig(base, scenarioName) {
   return config;
 }
 
-// Apply `--set path=value` overrides (JSON values) to the final effective config of an episode.
+const { applyConfigSets } = require(path.join(ROOT, 'src', 'config'));
+
+// Apply `path=value` sets (JSON values) to a snapshot's saved state (`--set state.<path>=value`); config sets go
+// through applyConfigSets, which refuses a path config.json does not hold.
 function applySets(config, sets) {
   for (const entry of sets || []) {
     const index = entry.indexOf('=');
@@ -302,7 +305,7 @@ function runEpisode(task, options, hooks = {}) {
       // `state.<path>=value` sets change the saved state itself (settings a game copies into its state at
       // creation, such as the Underrealm crew roles); every other set changes the config.
       const sets = Array.isArray(options.set) ? options.set : [];
-      applySets(config, sets.filter((entry) => !String(entry).startsWith('state.')));
+      applyConfigSets(config, sets.filter((entry) => !String(entry).startsWith('state.')));
       runtime = snapshot.runtime;
       snapshotState = snapshot.state;
       applySets(snapshotState, sets.filter((entry) => String(entry).startsWith('state.')).map((entry) => String(entry).slice(6)));
@@ -311,14 +314,14 @@ function runEpisode(task, options, hooks = {}) {
       config = JSON.parse(JSON.stringify(base));
       config.display = config.display || {};
       config.display.terrain = { ...(config.display.terrain || {}), seed: task.seed };
-      applySets(config, options.set);
+      applyConfigSets(config, options.set);
       // The standard game's terminal size (`ai.evaluation.standardSize`, shared with gate banks, E83).
       const size = standardSize(base);
       const display = { ...config.display, autoSize: false, width: size.width, height: size.height };
       runtime = buildRuntime(display, { columns: size.width, rows: size.height });
     } else {
       config = buildEvalConfig(base, task.scenario);
-      applySets(config, options.set);
+      applyConfigSets(config, options.set);
       const display = config.display || {};
       runtime = buildRuntime(display, { columns: Number(display.width || 80), rows: Number(display.height || 24) });
     }

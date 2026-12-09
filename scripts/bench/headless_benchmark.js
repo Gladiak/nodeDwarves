@@ -9,6 +9,7 @@ const { isMainThread, workerData } = require('worker_threads');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
+const { hasConfigPath } = require('../../src/config');
 const { resolveLegacyEffects } = require('../../src/simulation/narrative/legacy_effects');
 const { createRefinementTracker, trackRefinementTick, getRefinementReport,
   summarizeRefinementReports } = require('../../src/telemetry/refinement');
@@ -462,6 +463,8 @@ function computeFileHash(filePath) {
 function buildVariantConfig(baseConfig, variant) {
   const nextConfig = clone(baseConfig);
   for (const assignment of variant.assignments) {
+    // A misspelled --set fails instead of adding a key nothing reads.
+    if (!hasConfigPath(nextConfig, assignment.path)) throw new Error(`--set ${assignment.path}: not in config.json`);
     setByPath(nextConfig, assignment.path, assignment.value);
   }
   return nextConfig;
