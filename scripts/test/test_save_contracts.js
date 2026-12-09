@@ -282,14 +282,14 @@ async function menuContracts(settings, directory) {
   const rolled = showStartMenu(baseConfig, settings, { input, output, previews: false, drawSeed: () => 9 });
   input.emit('data', 'n\x1b[B');
   input.emit('data', 'r\r');
-  assert.deepEqual(await rolled, { scenarioId: 'great_range', seed: 9 });
+  assert.deepEqual(await rolled, { scenarioId: 'crowded_hearth', seed: 9 });
   const seededConfig = structuredClone(baseConfig);
-  seededConfig.startup.scenarios.find((entry) => entry.id === 'great_range').seed = 505;
+  seededConfig.startup.scenarios.find((entry) => entry.id === 'crowded_hearth').seed = 505;
   const fixed = showStartMenu(seededConfig, settings, { input, output, previews: false, drawSeed: () => 7 });
   input.emit('data', 'n\x1b[B');
   input.emit('data', 'r\r');
   const fixedChoice = await fixed;
-  assert.deepEqual(fixedChoice, { scenarioId: 'great_range', seed: 505 }, 'R must not change the world of a scenario with its own seed');
+  assert.deepEqual(fixedChoice, { scenarioId: 'crowded_hearth', seed: 505 }, 'R must not change the world of a scenario with its own seed');
   const load = showStartMenu(baseConfig, settings, { input, output });
   input.emit('data', 'l\r');
   assert.equal((await load).loaded.session.scenario.id, 'free');
