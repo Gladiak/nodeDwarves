@@ -5100,7 +5100,16 @@
         "wood": 2
       },
       "buildTicks": 15,
-      "siteRadius": 12
+      "siteRadius": 12,
+      "levels": {
+        "enabled": false,
+        "levelMax": 4,
+        "raiseCost": {
+          "wood": 2,
+          "stone": 1
+        },
+        "raiseTicks": 20
+      }
     },
     "hospital": {
       "enabled": true,

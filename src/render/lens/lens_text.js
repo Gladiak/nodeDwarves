@@ -17,6 +17,7 @@ const { getWaterCrossingSettings, isOpenWaterType, isFrozenSeason, isThinIce, on
 const { fieldDisplayStage } = require('../map/living_map');
 const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
+const { getHealthSettings, latrineLevel, sanitationCapacity } = require('../../simulation/people/health');
 const { slugKey, maybeT } = require('../../i18n');
 const { resolveYearTicks } = require('../../telemetry/vitals');
 const { seasonName } = require('../../telemetry/calendar');
@@ -366,11 +367,13 @@ function structureInfo(structure, state, config, tr) {
     const waiting = dwarves.filter((dwarf) => dwarf && dwarf.sick && !dwarf.sick.treated).length;
     details.push([tr('lens.detail.sick_waiting'), String(waiting), waiting ? BAD : VALUE]);
   } else if (type === 'latrine') {
-    const serves = Math.max(1, Number(config.health && config.health.sanitation && config.health.sanitation.capacityPerLatrine) || 20);
+    const settings = getHealthSettings(config);
+    const serves = settings.capacityPerLatrine * latrineLevel(structure);
     const latrines = (state.structures || []).filter((entry) => entry && entry.type === 'latrine').length;
+    const capacity = sanitationCapacity(state, settings);
     facts.push(tr('lens.here.serves', { count: serves }));
-    details.push([tr('lens.detail.latrines'), tr('lens.detail.latrines_value', { count: latrines, dwarves: latrines * serves, people: dwarves.length }),
-      latrines * serves < dwarves.length ? STATUS_COLOR.watch : VALUE]);
+    details.push([tr('lens.detail.latrines'), tr('lens.detail.latrines_value', { count: latrines, dwarves: capacity, people: dwarves.length }),
+      capacity < dwarves.length ? STATUS_COLOR.watch : VALUE]);
   } else if (type === 'ruins') {
     const ruins = state.ruins || {};
     const relics = Object.keys((config.ruins && config.ruins.artifacts && config.ruins.artifacts.pool) || {}).length;
