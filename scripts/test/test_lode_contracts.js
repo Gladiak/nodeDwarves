@@ -39,6 +39,13 @@ function gameConfig(on, reserve = 1e9) {
     config.endgame.trigger = 'lode';
     config.endgame.lode.reserve = reserve;
     config.workPlan.lodeMining.enabled = true;
+  } else {
+    // The game of 3.7.0: the artifacts end the Age, no mining rule, B1 off.
+    config.endgame.trigger = 'artifacts';
+    config.workPlan.lodeMining.enabled = false;
+    config.structures.mine.minersPerLevel = 0;
+    config.structures.mine.maxPerVillage = 0;
+    config.underrealm.economy.veins.miner_pace = 0;
   }
   return config;
 }
@@ -61,11 +68,14 @@ function play(config, ticks, onTick) {
 
 function checkDefaults() {
   const config = loadConfig();
-  assert.equal(config.endgame.trigger, 'artifacts', 'the artifacts end the Age by default');
-  assert.equal(lode.lodeActive(config), false, 'the lode is off by default');
-  assert.equal(config.workPlan.lodeMining.enabled, false, 'the mining rule is off by default');
-  assert.equal(config.structures.mine.minersPerLevel, 0, 'mine places do not grow by default');
-  assert.equal(config.structures.mine.maxPerVillage, 0, 'mines per village off by default');
+  // The layered lode with B1 ends the Age by default (E225).
+  assert.equal(config.endgame.trigger, 'lode', 'the lode ends the Age by default');
+  assert.equal(lode.lodeActive(config), true, 'the lode is on by default');
+  assert.ok(config.endgame.lode.reserve > 0 && config.endgame.lode.surfaceShare < 1, 'a calibrated reserve split by layer');
+  assert.equal(config.workPlan.lodeMining.enabled, true, 'the mining rule is on by default');
+  assert.ok(config.structures.mine.minersPerLevel > 0 && config.structures.mine.maxPerVillage > 0, 'B1 on by default');
+  assert.ok(config.underrealm.economy.veins.miner_pace > 0, 'B1 below ground on by default');
+  assert.equal(lode.lodeActive(gameConfig(false)), false, 'the artifacts mode keeps no lode');
   const off = { endgame: { ...config.endgame, enabled: false, trigger: 'lode', lode: { ...config.endgame.lode, reserve: 10 } } };
   assert.equal(lode.lodeActive(off), false, 'no lode while the endgame is off');
 }
@@ -84,7 +94,7 @@ function checkBooks() {
   assert.equal(lode.lodeShare(state), 1);
   assert.equal(lode.lodeWorkedOut(state, config), true);
   const offState = { stockpile: {} };
-  assert.equal(lode.addOre(offState, loadConfig(), 'iron', 10, 'surface'), 0, 'off books nothing');
+  assert.equal(lode.addOre(offState, gameConfig(false), 'iron', 10, 'surface'), 0, 'off books nothing');
   assert.equal(offState.lode, undefined, 'and writes no state');
   const snapshot = lode.oreSnapshot({ stockpile: { iron: 3, stone: 9 } }, config);
   assert.equal(snapshot.stone, undefined, 'the snapshot holds the weighed resources only');
@@ -94,7 +104,7 @@ function checkBooks() {
 // The lode split by layer: the surface veins hold their share, then the surface mines bring up stone only.
 function checkLayers() {
   const config = gameConfig(true, 100);
-  assert.equal(config.endgame.lode.surfaceShare, 1, 'no split by default');
+  assert.equal(config.endgame.lode.surfaceShare, 0.5, 'split in half by default (E225)');
   config.endgame.lode.surfaceShare = 0.3;
   const state = { stockpile: {} };
   assert.equal(lode.surfaceVeinsDry(state, config), false, 'the surface veins start full');
@@ -120,7 +130,7 @@ function checkVeinPace() {
     regenLayerNodes(state, layer, economy);
     return node.remaining;
   };
-  assert.equal(loadConfig().underrealm.economy.veins.miner_pace, 0, 'off by default');
+  assert.equal(loadConfig().underrealm.economy.veins.miner_pace, 0.1, '0.1 a miner by default (E225)');
   assert.equal(refill(0, 20), refill(0, 0), 'off: the miners do not change the refill');
   assert.ok(refill(0.1, 20) > refill(0.1, 0), 'on: more miners, a faster refill');
   assert.equal(refill(0.1, 0), refill(0, 0), 'on with no miner: as off');

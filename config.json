@@ -3,6 +3,12 @@
     "enabled": true,
     "colonyOverrides": {
       "waterWorks.gatherCost": true,
+      "structures.mine.minersPerLevel": 0,
+      "structures.mine.maxPerVillage": 0,
+      "underrealm.economy.veins.miner_pace": 0,
+      "workPlan.lodeMining.enabled": false,
+      "health.sanitation.levels.enabled": false,
+      "display.terrain.buildBlocked": [],
       "waterWorks.payAtStart": true,
       "agriculture.clearing.enabled": false,
       "agriculture.districts.enabled": false,
@@ -5179,7 +5185,7 @@
     "advanceStructures": ["armory", "mithril_forge", "mine"],
     "climbStructures": ["mine"],
     "guardsGather": true,
-    "lodeMining": { "enabled": false }
+    "lodeMining": { "enabled": true }
   },
   "castes": {
     "quotas": {
@@ -5287,11 +5293,11 @@
     "enabled": true,
     "resetPopulation": 30,
     "minTicksAfterArtifacts": 1800,
-    "trigger": "artifacts",
+    "trigger": "lode",
     "lode": {
-      "reserve": 0,
+      "reserve": 103800,
       "endShare": 0.9,
-      "surfaceShare": 1,
+      "surfaceShare": 0.5,
       "weights": { "iron": 1, "mithril": 5, "adamantio": 8, "mana_crystal": 8, "embersteel": 10, "ironshade": 10 }
     },
     "transition": {
@@ -5501,7 +5507,7 @@
         "reserve_factor": 6,
         "new_vein_ticks": 400,
         "new_vein_richness": 0.8,
-        "miner_pace": 0
+        "miner_pace": 0.1
       },
       "gather_efficiency_per_hauler": 0.35,
       "depth_output_bonus": 0.08,
@@ -6991,8 +6997,8 @@
       "capacity": 1,
       "maxCount": 2,
       "minersPerMine": 4,
-      "minersPerLevel": 0,
-      "maxPerVillage": 0,
+      "minersPerLevel": 0.5,
+      "maxPerVillage": 1,
       "buildWhenNoMine": false,
       "preferBeforeVillageCount": 2,
       "preferExtraAlways": true,

@@ -281,3 +281,28 @@ Measured on the same 16 games, reserve 103,800, B1 and the mining rule on, real 
 
 Decision 3 (the Age's length) is answered by this candidate: today's length at today's reserve. Next: capacity past
 the council's size (step 3 above), then the player's view, game 3.8.0 and the complete set.
+
+### 13.2 Turned on, and what is missing (E228)
+
+The layered lode with B1 is the default Age end on `refactor/age-end` (reserve 103,800, surface share 0.5, vein pace
+0.1, the mining rule, 0.5 places a mine level, one mine a village); the World map's holds keep their rules. Missing
+before a release, most important first:
+
+1. **Saves (game 3.8.0)**: a 3.7.0 save gains the new keys on load, so a colony saved mid-Age would switch to the lode
+   with empty books and dig a whole lode more. The version, a migration that keeps `trigger` `artifacts` (and the old
+   mine rules) for colonies saved before it, and the pinned `SESSION_SHAPE`.
+2. **The player's view**: nothing shows the lode. The dashboard and the Colony Report need the share worked out (surface
+   and deep, and when the surface veins ran dry), the legend and the lens a line on the mines and the veins, the
+   transition a cause ("the lode is worked out": today only the artifacts' event announces the end, so the Age now
+   closes without a word), README's Age end, all in English and Italian.
+3. **The complete set** (section 9.3): set D and the fresh set, 96 games, about 1.5 hours for two arms, per tier
+   against the specification; then the preset tiers (`experiments/preset_probe.js`, hours) and specification S1
+   written for the lode.
+4. **The champion**: trained for the artifacts' Age; it must be rescored on the new game against the council (it may
+   fall below the council floor). The lode in the observation (share, surface dry, vein state) needs a fresh training.
+5. **The ruins and the temple** (decisions 4 and 5): the ruins' expeditions still run and still kill (`ruins` deaths),
+   though their artifacts no longer end the Age; the temple still waits for 35% of the artifacts. Proposed: ruins as an
+   optional enterprise for their set bonuses, the temple's gate dropped.
+6. **The mine's level curve** (decision 6) and the rare-mineral rules of the work plan (`workPlan.rareMinerals`, Q2/Q3,
+   written to finish the artifacts): to be judged again under the lode.
+7. **Capacity past the council's size** (13, step 3): more births still do not end the Age sooner beyond it.

@@ -354,6 +354,7 @@ function testCycleTransition() {
     config.endgame.enabled = true;
     config.ai.maxTicks = 50;
     config.endgame.minTicksAfterArtifacts = 5;
+    config.endgame.trigger = 'artifacts';
     let seed = 5;
     Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
     const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
