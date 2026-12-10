@@ -501,8 +501,9 @@ function testTrainingConfigSurface() {
 // the Age end and the common-span population paired; the efficiency rule as the primary test.
 function testAgeGate() {
   const settings = evaluationSettings(baseConfig);
-  assert.equal(settings.gate.mode, 'rpp', 'the age mode is off until measured');
-  assert.equal(screenHorizons(settings, null), settings.horizons, 'the rpp mode plays the configured horizons');
+  assert.equal(settings.gate.mode, 'age', 'the promotion gate judges the Age end (E238)');
+  const rpp = evaluationSettings(baseConfig, ['gate.mode="rpp"']);
+  assert.equal(screenHorizons(rpp, null), rpp.horizons, 'the rpp mode plays the configured horizons');
   for (const bad of ['gate.mode="x"', 'gate.age=null', 'gate.age.capTicks=0', 'gate.age.minImprove=-1', 'gate.age.guards=["deaths"]',
     'gate.age.councilFloor=[]', 'gate.age.baseline=["ageEnd","ageEnd"]']) {
     assert.throws(() => evaluationSettings(baseConfig, [bad]), undefined, `accepted ${bad}`);
@@ -514,8 +515,8 @@ function testAgeGate() {
   assert.deepEqual([gateHorizon.ticks, gateHorizon.stopAtAge], [age.gate.age.capTicks, true], 'the gate horizon runs to the Age end');
   assert.equal(played.find((h) => h.name === age.gate.guardHorizon).stopAtAge, undefined, 'the guard horizon keeps its fixed length');
   assert.equal(horizonOptions(gateHorizon, age, null, 1).stopAtAge, true);
-  assert.equal('stopAtAge' in horizonOptions(settings.horizons[1], settings, null, 1), false);
-  assert.equal(playedHorizon(settings.horizons[1], settings), settings.horizons[1]);
+  assert.equal('stopAtAge' in horizonOptions(rpp.horizons[1], rpp, null, 1), false);
+  assert.equal(playedHorizon(rpp.horizons[1], rpp), rpp.horizons[1]);
   // The probe: a tiny lode ends the Age early; stopped there, the game is the unstopped game up to that tick.
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-agegate-'));
   try {
@@ -570,8 +571,9 @@ function testAgeGate() {
   passed.push('age_gate');
 }
 
+// The rpp mode's rules (the Age mode, the default since E238, has its own test, testAgeGate).
 function testEvaluationSettingsAndGate() {
-  const settings = evaluationSettings(baseConfig);
+  const settings = evaluationSettings(baseConfig, ['gate.mode="rpp"']);
   assert.deepEqual(settings.horizons.map((h) => [h.plan, h.ticks]), [['eval', 8000], ['mixed', 20000]]);
   assert.deepEqual([settings.gate.horizon, settings.gate.guardHorizon, settings.gate.lcbZ], ['20k', '8k', 1],
     'the gate judges the long game and guards the short one (E78)');
@@ -613,15 +615,15 @@ function testEvaluationSettingsAndGate() {
   // Official = every setting that changes the games or the verdict (rotation, council cadence, eval scenarios too).
   const digest = registry.settingsDigest(settings);
   for (const changed of ['rotateScreen=false', 'councilStepTicks=1', 'rewardEveryTicks=5', 'scenarios=["baseline","full_sim"]']) {
-    const other = evaluationSettings(baseConfig, changed.startsWith('scenarios') ? [changed, 'tiers={"hard":["baseline","full_sim"]}',
-      'horizons.1.scenarios=["standard","full_sim"]'] : [changed]);
+    const other = evaluationSettings(baseConfig, changed.startsWith('scenarios') ? ['gate.mode="rpp"', changed, 'tiers={"hard":["baseline","full_sim"]}',
+      'horizons.1.scenarios=["standard","full_sim"]'] : ['gate.mode="rpp"', changed]);
     assert.notEqual(registry.settingsDigest(other), digest, `${changed} still counts as an official evaluation`);
   }
   // A different score grid set on the command line never reads games cached on the official grid (E83).
   const configText = cacheConfigText(fs.readFileSync(path.join(__dirname, '..', '..', 'config.json'), 'utf8'));
   assert.notEqual(cacheKey('default', settings.horizons[0], evaluationSettings(baseConfig, ['rewardEveryTicks=5']), configText),
     cacheKey('default', settings.horizons[0], settings, configText), 'a --set score grid reused the official cache');
-  assert.equal(registry.settingsDigest(evaluationSettings(baseConfig, ['staged=false', 'cacheDir="x"', 'earlyStopZ=-3'])), digest,
+  assert.equal(registry.settingsDigest(evaluationSettings(baseConfig, ['gate.mode="rpp"', 'staged=false', 'cacheDir="x"', 'earlyStopZ=-3'])), digest,
     'verdict-neutral settings changed the official digest');
   const tierNames = Object.values(settings.tiers).flat();
   assert.deepEqual([...tierNames].sort(), [...settings.scenarios].sort(), 'tiers must cover the eval scenarios exactly');
@@ -649,9 +651,14 @@ function testEvaluationSettingsAndGate() {
     assert.equal(screenSeedBase(c1, '8k'), screenSeedBase(c1, '8k'));
     assert.notEqual(screenSeedBase(c1, '8k'), screenSeedBase(c2, '8k'), 'two champions share their fixed games');
     assert.ok([c1, c2].every((f) => screenSeedBase(f, '8k') > 1000000 && screenSeedBase(f, '8k') <= 1800000));
-    assert.equal(screenHorizons(settings, 'council'), settings.horizons, 'the council must keep the configured games');
-    assert.deepEqual(screenHorizons(settings, c1).map((h) => h.seedBase), settings.horizons.map((h) => screenSeedBase(c1, h.name)));
-    assert.equal(screenHorizons({ ...settings, rotateScreen: false }, c1), settings.horizons);
+    // The rpp mode plays the configured horizons as they are; the Age mode's played horizons are checked in testAgeGate.
+    const rppSettings = settings;
+    const ageSettings = evaluationSettings(baseConfig);
+    assert.equal(screenHorizons(rppSettings, 'council'), rppSettings.horizons, 'the council must keep the configured games');
+    assert.deepEqual(screenHorizons(rppSettings, c1).map((h) => h.seedBase), rppSettings.horizons.map((h) => screenSeedBase(c1, h.name)));
+    assert.equal(screenHorizons({ ...rppSettings, rotateScreen: false }, c1), rppSettings.horizons);
+    assert.deepEqual(screenHorizons(ageSettings, c1).map((h) => h.seedBase), ageSettings.horizons.map((h) => screenSeedBase(c1, h.name)),
+      'the Age mode changed the fixed games');
   } finally {
     fs.rmSync(rotDir, { recursive: true, force: true });
   }
@@ -1013,7 +1020,9 @@ async function testScorecard() {
     fs.writeFileSync(legacy, JSON.stringify({ ...source, stepTicks: undefined }));
     const file = path.join(directory, 'policy.json');
     fs.writeFileSync(file, JSON.stringify(source));
-    const sets = ['horizons.0.ticks=60', 'horizons.0.games=2', 'horizons.1.ticks=60', 'horizons.1.games=2', 'staged=false',
+    // The staging, confirmation, long-path and baseline mechanics below run in the rpp mode on short fixed horizons;
+    // the Age mode has its own smoke test at the end.
+    const sets = ['gate.mode="rpp"', 'horizons.0.ticks=60', 'horizons.0.games=2', 'horizons.1.ticks=60', 'horizons.1.games=2', 'staged=false',
       `cacheDir=${JSON.stringify(path.join(directory, 'cache'))}`];
     await assert.rejects(scorecard({ policy: legacy, sets, workers: 2 }), /stepTicks/);
     const first = await scorecard({ policy: file, against: 'council', sets, workers: 2 });
@@ -1082,7 +1091,7 @@ async function testScorecard() {
     // A long-path promotion prints, records and explains (synthetic pass on the real card's games).
     const p = (mean, se) => ({ mean, se });
     const hz = (rpp) => ({ vsAgainst: { rpp, latePop: p(0, 1), extinctions: p(0, 0.01), avoidable: p(0, 1) } });
-    const lgRule = evaluationSettings(baseConfig, legacyGate).gate;
+    const lgRule = evaluationSettings(baseConfig, ['gate.mode="rpp"', ...legacyGate]).gate;
     const passing = longPathDecision(lgRule, { fixed8: { vsAgainst: { rpp: p(0, 0.01) } }, fixed20: hz(p(0.06, 0.02)), fresh20: hz(p(0.03, 0.02)),
       pooled8: hz(p(-0.003, 0.006)), pooled20: hz(p(0.04, 0.012)) });
     assert.equal(passing.pass, true);
@@ -1139,6 +1148,30 @@ async function testScorecard() {
     const text = (mutate) => { const c = JSON.parse(JSON.stringify(baseConfig)); mutate(c.ai.evaluation); return cacheConfigText(JSON.stringify(c)); };
     assert.equal(text((e) => { e.gate.confirm.games = 7; e.gate.lcbZ = 3; e.staged = false; }), text(() => {}), 'a gate change replays cached games');
     assert.notEqual(text((e) => { e.scenarios = e.scenarios.slice(1); }), text(() => {}), 'a scenario change kept cached games');
+    // The Age mode end to end (E238), on a 300-ore lode: the gate horizon's games stop at the first Age end, the card,
+    // the registry entry and the plain-language verdict speak of the Age end, and no number reads undefined.
+    const tiny = structuredClone(baseConfig);
+    tiny.endgame.lode.reserve = 300;
+    const tinyFile = path.join(directory, 'tiny_lode.json');
+    fs.writeFileSync(tinyFile, JSON.stringify(tiny));
+    const ageCard = await scorecard({ policy: candidate, against: 'council', configFile: tinyFile, workers: 2, gate: true,
+      sets: ['horizons.0.ticks=60', 'horizons.0.games=2', 'horizons.1.games=2', 'gate.age.capTicks=8000', 'gate.confirm.games=2', 'staged=false',
+        `cacheDir=${JSON.stringify(path.join(directory, 'cache_age'))}`] });
+    const long = ageCard.horizons[ageCard.settings.gate.horizon];
+    assert.equal(long.ticks, 8000, 'the gate horizon was not played to the Age end');
+    assert.ok(long.vsCouncil.ageEnd && long.vsCouncil.spanPop && Number.isFinite(long.council.ageEnd), 'the card carries no Age end');
+    assert.ok(long.outcomes.council.some((g) => Number.isFinite(g.ageEnd)), 'the council never ended its Age on the tiny lode');
+    const ageEntry = registry.entryFromCard(ageCard, { source: 'test' });
+    assert.equal(ageEntry.rule.mode, 'age');
+    assert.ok(Number.isFinite(ageEntry.horizons[ageCard.settings.gate.horizon].vsAgainst.ageEnd.mean));
+    const reasons = require('../ai/ai_status').explain(ageEntry);
+    assert.ok(reasons.length && reasons.every((r) => !/undefined|NaN/.test(r)), `the Age verdict reads badly: ${reasons.join(' | ')}`);
+    assert.ok(reasons.some((r) => /Age|baseline/.test(r)), `the Age verdict does not speak of the Age: ${reasons.join(' | ')}`);
+    const shown = [];
+    const keep = console.log;
+    console.log = (line) => shown.push(line);
+    try { printScorecard(ageCard); } finally { console.log = keep; }
+    assert.ok(shown.some((line) => /to the first Age end/.test(line)) && shown.every((line) => !/undefined|NaN/.test(line)), 'the Age card prints badly');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

@@ -578,7 +578,9 @@ async function main() {
         state.stale = gained ? 0 : state.stale + 1;
         entry = registry.entryFromCard(card, { source: 'ai_train', verdict: promoted ? 'promoted' : null, againstSha });
         Object.assign(record, { verdict: entry.verdict, lowerBound: entry.gate.lowerBound, progress: gained,
-          rppVsAgainst: entry.horizons[entry.rule.horizon].vsAgainst.rpp.mean, reasons: explain(entry) });
+          rppVsAgainst: entry.horizons[entry.rule.horizon].vsAgainst.rpp.mean,
+          ...(entry.horizons[entry.rule.horizon].vsAgainst.ageEnd ? { ageEndVsAgainst: entry.horizons[entry.rule.horizon].vsAgainst.ageEnd.mean } : {}),
+          reasons: explain(entry) });
       }
       record.hours = +((Date.now() - cycleStart) / 3.6e6).toFixed(3);
       state.cycles.push(record);

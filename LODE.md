@@ -304,8 +304,9 @@ before a release, most important first:
    specification S1 needs no change (it counts any Age end).
 4. **The champion**: rescored (E236). On set D it ends the Age 3,400 ticks before the council with as many dwarves
    in the second half (it works the surface veins with a larger colony and hardly goes below ground), so it stays; the
-   20,000-tick gate, which plays on into the next Age, marks it down. Before the next training the gate and the reward
-   must count the Age end, and the lode must enter the observation (fresh training; `DEVELOPMENT.md` open step 19).
+   20,000-tick gate, which plays on into the next Age, marks it down. The gate now counts the Age end (E237, on since
+   E238: the long game to the first Age end, judged by the efficiency rule); before the next training the reward must
+   count it too and the lode must enter the observation (fresh training; `DEVELOPMENT.md` open step 19).
 5. **The ruins and the temple** (decisions 4 and 5): decided (E230, the user left them to the session). The ruins stay
    an optional enterprise: their expeditions, readiness gates and artifact set bonuses are unchanged, the Age no longer
    waits for them, and they cost about one death a game as before (0.9 against 1.1). The temple's 35% artifacts gate

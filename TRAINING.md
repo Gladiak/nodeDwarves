@@ -189,37 +189,42 @@ A promotion is green:
 
 ```text
 [22:29] PROMOTED cycle 2 focus in 1 h 38 min: fixed_train/c02_focus is the new champion
-    vs the champion at 20k: reward per tick +0.0257, second-half population +18.6, avoidable deaths -15.5 per game
-    better at 20k on the fixed games (reward per tick +0.0257, lower bound +0.0090)
-    confirmed on 48 fresh games (reward per tick +0.0372, lower bound +0.0232 at z 1) and not worse at 8k over all 72 games, fixed and fresh
+    vs the champion to the first Age end: the Age ends 1240 ticks sooner, +12.4 dwarves over the common span, avoidable deaths -1.5 per game
+    better at 20k on the fixed games (the Age ends 1240 ticks sooner, at least 905 at 1 SE, +12.4 dwarves over the common span)
+    confirmed on 24 fresh games (the Age ends 980 ticks sooner, at least 702 at 1 SE, +8.1 dwarves over the common span at z 1) and not worse at 8k over all 40 games, fixed and fresh
 ```
 
 A candidate that does not make it is orange:
 
 ```text
 [20:51] NOT PROMOTED cycle 1 continue in 56 min: the champion stays
-    vs the champion at 20k: reward per tick +0.0189, second-half population +32.1, avoidable deaths +14.5 per game
+    vs the champion to the first Age end: the Age ends 310 ticks sooner, -21.7 dwarves over the common span, avoidable deaths +0.5 per game
+    fewer dwarves over the common span at 20k (-21.7)
     8k not played: the 20k test failed first
-    below the council floor at 20k on the fixed games (rpp, avoidableRate worse than the council)
     3 of 4 cycles in a row without progress (the loop stops at 4)
 ```
 
-How to read the numbers (all per game, candidate minus champion, over 32 fixed games of 20,000 ticks):
+How to read the numbers (all per game, candidate minus champion, over the 16 fixed games of the long game, each
+played to its first Age end; the "20k" label is the horizon's name):
 
 | Number | What it is | Good sign |
 |---|---|---|
-| reward per tick | the training objective averaged over the whole game; an early extinction scores 0 for the ticks it did not live | positive, and its **lower bound** above 0 |
-| second-half population | mean population over ticks 10,000-20,000: did the colony last | positive |
+| ticks sooner | how much earlier the candidate ends the first Age (the lode worked out) | at least 200, and its **lower bound** ("at least") above 0 |
+| dwarves over the common span | mean population over the second half of the span both players lived, before either Age ended | not below zero beyond one standard error |
 | avoidable deaths | starvation, thirst, raids, disease, hunts, expeditions: deaths good play prevents | negative |
 | lower bound | the gain minus one standard error: "even if we were a bit lucky, it is still better" | above 0 |
+
+With `gate.mode` `rpp` (section 6.6) the lines show the reward per tick and the second-half population of 20,000-tick
+games instead, and the gain must reach +0.005.
 
 The reasons are the gate's rules in words. The common ones:
 
 | Reason | Meaning | What to do |
 |---|---|---|
-| `no clear gain at 20k (..., needs +0.005)` | not better enough on the long game | normal; the next cycle tries again |
-| `lower bound ... not above zero` | better on average, but within the noise | normal; a close miss resets the patience counter |
-| `below the council floor` | better than the champion but worse than the hand-written council on some metric (reward, second-half population, extinctions, or avoidable deaths per 100 dwarf-years) | the champion itself is weak there; focus cycles help |
+| `no clear gain at 20k (the Age ends ... ticks sooner, needs 200)` | not quicker enough to the Age end | normal; the next cycle tries again |
+| `gain at 20k not certain yet (... lower bound ...)` | quicker on average, but within the noise | normal; a close miss resets the patience counter |
+| `fewer dwarves over the common span` / `more Ages not ended` | quicker by sacrificing the colony, or stuck before the lode is worked out | a real fault; repeated, it points at the reward |
+| `below the council floor` | better than the champion but worse than the hand-written council on some metric (Age end, dwarves over the common span, extinctions) | the champion itself is weak there; focus cycles help |
 | `not confirmed on fresh games` | it won on the fixed games by luck | normal; protects you from lucky streaks |
 | `more extinctions / avoidable deaths at 8k` | it plays the early game more dangerously | a real fault; repeated, it points at the reward |
 | `8k not played: the 20k test failed first` | the cheaper test order stopped early | informational |
@@ -395,7 +400,7 @@ Training reward is not the goal; the gate judges whole games with `scripts/ai/sc
    second-half population, extinctions and avoidable deaths (1 SE), so champions never drift below the
    hand-written rules.
 
-**The Age mode** (`ai.evaluation.gate.mode` `age`, off; E237): under the lode an earlier Age end is the game's goal,
+**The Age mode** (`ai.evaluation.gate.mode` `age`, the default since E238; `rpp` is the gate described above, E237): under the lode an earlier Age end is the game's goal,
 but the 20k games play on past it and the new Age restarts from the founders, so rpp marks a colony down for ending
 its Age sooner (E236). In the Age mode the long game's 16 games run to the first Age end (at most
 `gate.age.capTicks`, 40,000) and step 1 becomes the efficiency rule of `DEVELOPMENT.md` section 3: the Age must end

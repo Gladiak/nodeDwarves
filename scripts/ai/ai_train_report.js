@@ -132,8 +132,11 @@ function verdictLines({ now, record, entry, explain, championName }, color) {
     const d = h && h.vsAgainst;
     if (d) {
       const who = entry.against === 'council' ? 'the council' : 'the champion';
-      lines.push(`    vs ${who} at ${entry.rule.horizon}: reward per tick ${signed(d.rpp.mean, 4)}, `
-        + `second-half population ${signed(d.latePop.mean, 1)}, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`);
+      lines.push(entry.rule.mode === 'age' && d.ageEnd
+        ? `    vs ${who} to the first Age end: the Age ends ${Math.round(-d.ageEnd.mean)} ticks sooner, `
+          + `${signed(d.spanPop.mean, 1)} dwarves over the common span, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`
+        : `    vs ${who} at ${entry.rule.horizon}: reward per tick ${signed(d.rpp.mean, 4)}, `
+          + `second-half population ${signed(d.latePop.mean, 1)}, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`);
     }
     explain(entry).forEach((reason) => lines.push(`    ${reason}`));
   }

@@ -3780,7 +3780,7 @@
           "z": 1,
           "metrics": ["rpp", "latePop", "extinctions", "avoidable"]
         },
-        "mode": "rpp",
+        "mode": "age",
         "age": {
           "capTicks": 40000,
           "minImprove": 200,
