@@ -16,6 +16,7 @@ const { stepState } = require('../../src/simulation');
 const lode = require('../../src/simulation/economy/lode');
 const { assignMineJobs } = require('../../src/simulation/economy/jobs');
 const { getStockpileRatio } = require('../../src/simulation/economy/resources');
+const { regenLayerNodes, getUnderrealmEconomyConfig } = require('../../src/simulation/conflict/underrealm');
 
 const SEED = 101;
 
@@ -107,6 +108,24 @@ function checkLayers() {
   assert.equal(lode.surfaceVeinsDry(state, gameConfig(true, 100)), false, 'never dry without a split');
 }
 
+// B1 below ground: a vein's face refills faster with every miner on its floor (`veins.miner_pace`, off at 0).
+function checkVeinPace() {
+  const refill = (pace, miners) => {
+    const config = loadConfig();
+    config.underrealm.economy.veins.miner_pace = pace;
+    const economy = getUnderrealmEconomyConfig(config);
+    const node = { resource: 'iron', capacity: 50, remaining: 0, reserve: 300, richness: 1 };
+    const layer = { depth: 2, economy: { nodes: [node], lastWorkedTick: 0 } };
+    const state = { tick: economy.nodeRegenInterval, underrealm: { crew: { rolesByDepth: { 2: { miner: miners } } } } };
+    regenLayerNodes(state, layer, economy);
+    return node.remaining;
+  };
+  assert.equal(loadConfig().underrealm.economy.veins.miner_pace, 0, 'off by default');
+  assert.equal(refill(0, 20), refill(0, 0), 'off: the miners do not change the refill');
+  assert.ok(refill(0.1, 20) > refill(0.1, 0), 'on: more miners, a faster refill');
+  assert.equal(refill(0.1, 0), refill(0, 0), 'on with no miner: as off');
+}
+
 function checkMinePlaces() {
   const config = loadConfig();
   const mine = { id: 'm1', type: 'mine', level: 5, x: 1, y: 1 };
@@ -160,7 +179,7 @@ function checkOn() {
   assert.ok(shareBefore >= small.endgame.lode.endShare - 0.02 && shareBefore < 1, 'and only once the end share is worked out');
 }
 
-const checks = [checkDefaults, checkBooks, checkLayers, checkMinePlaces, checkOff, checkOn];
+const checks = [checkDefaults, checkBooks, checkLayers, checkVeinPace, checkMinePlaces, checkOff, checkOn];
 for (const check of checks) {
   const started = Date.now();
   check();

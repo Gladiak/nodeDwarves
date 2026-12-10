@@ -5491,7 +5491,8 @@
       "veins": {
         "reserve_factor": 6,
         "new_vein_ticks": 400,
-        "new_vein_richness": 0.8
+        "new_vein_richness": 0.8,
+        "miner_pace": 0
       },
       "gather_efficiency_per_hauler": 0.35,
       "depth_output_bonus": 0.08,
