@@ -4,7 +4,7 @@
 // the colony's means (food sufficiency, land capacity, prosperity, stores, provisions), the season and
 // climate (time to winter, this year's index, the elders' omen), the land (field fertility and water,
 // free farmland, canals, forest), herds and wild routes, health, castes and experience, techniques and
-// outposts. Features of systems that are off read 0. They join the strategic features (observation.js),
+// outposts, the lode (E239: the way to the Age's end, the surface veins left, the ore from below). Features of systems that are off read 0. They join the strategic features (observation.js),
 // so the training server and in-game inference compute them with the same code.
 
 const V2_FEATURE_NAMES = [
@@ -14,7 +14,13 @@ const V2_FEATURE_NAMES = [
   'delverShare', 'apprenticeShare', 'meanExperience', 'retiringExperience', 'techniqueProgress', 'outposts',
   // E71: the slow (three-year) real food supply per future eater that births and the council read.
   'slowFoodSupply',
+  // E239: the lode Age end (game 3.8.0): the share of the way to the Age's end worked out, the share of the surface
+  // veins still to mine (0 once dry), and the ore brought up from below as a share of the way. A policy reads them only
+  // when its feature list names them (a fresh training: the observation's shape changes).
+  'lodeProgress', 'lodeSurfaceLeft', 'lodeDeepShare',
 ];
+
+const { lodeView } = require('../simulation/economy/lode');
 
 const clamp01 = (value) => Math.min(1, Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0));
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -118,6 +124,13 @@ function buildV2Features(state, config) {
   const techniques = config.knowledge && config.knowledge.techniques ? Object.keys(config.knowledge.techniques).length : 0;
   if (knowledge && techniques) out.techniqueProgress = clamp01(Object.keys(knowledge.unlocked || {}).length / techniques);
   out.outposts = clamp01((Array.isArray(state.villages) ? state.villages.length - 1 : 0) / 4);
+  const lode = lodeView(state, config);
+  if (lode) {
+    out.lodeProgress = clamp01(lode.progress);
+    if (lode.surfaceCap > 0) out.lodeSurfaceLeft = lode.surfaceDry ? 0 : clamp01(1 - num(lode.surface) / lode.surfaceCap);
+    const goal = num(lode.reserve) * num(config.endgame && config.endgame.lode && config.endgame.lode.endShare);
+    if (goal > 0) out.lodeDeepShare = clamp01(num(lode.deep) / goal);
+  }
   return out;
 }
 

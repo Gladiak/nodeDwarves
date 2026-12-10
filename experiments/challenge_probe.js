@@ -249,7 +249,7 @@ function laborMix(state, config) {
 // signals plus the age structure, so alternative rewards can be replayed offline, and the growth and
 // reserves lever values (u in [0, 1]) of the action in force, -1 when the player sets no lever.
 const SIGNAL_FIELDS = ['tick', 'pop', 'avoidableDeaths', 'distressShare', 'reserve', 'depth',
-  'prestige', 'lifeAhead', 'fertile', 'elders', 'cycle', 'peak', 'growthLever', 'reservesLever'];
+  'prestige', 'lifeAhead', 'fertile', 'elders', 'cycle', 'peak', 'growthLever', 'reservesLever', 'lodeProgress'];
 function signalRow(tick, signals, state, config, action = null) {
   const levers = (action && action.levers) || {};
   const lever = (name) => (Number.isFinite(Number(levers[name])) ? +Number(levers[name]).toFixed(3) : -1);
@@ -269,7 +269,7 @@ function signalRow(tick, signals, state, config, action = null) {
   }
   return [tick, signals.population, signals.avoidableDeaths, signals.distressShare, signals.reserve,
     signals.depth, signals.prestige, +lifeAhead.toFixed(3), fertile, elders,
-    Number((state.cycleStats && state.cycleStats.count) || 0), signals.peak, lever('growth'), lever('reserves')];
+    Number((state.cycleStats && state.cycleStats.count) || 0), signals.peak, lever('growth'), lever('reserves'), +signals.lodeProgress.toFixed(6)];
 }
 
 // Run one episode and return its sampled trajectory. Optional in-process `hooks` (experiments/solidity_probe.js;

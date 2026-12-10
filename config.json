@@ -3310,7 +3310,9 @@
       "depth": 20,
       "prestige": 0.2,
       "drawdown": 1,
-      "extinction": 2000
+      "extinction": 2000,
+      "lode": 5000,
+      "ageEnd": 0
     },
     "levers": {
       "enabled": true,

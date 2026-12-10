@@ -23,6 +23,8 @@ const { resolveYearTicks } = require('../../src/telemetry/vitals');
 const { buildMapInsetLines } = require('../../src/render/panels/map_inset_panel');
 const { lensTranslator, structureInfo } = require('../../src/render/lens/lens_text');
 const { translateEventText } = require('../../src/render/event_text');
+const { buildV2Features } = require('../../src/ai/observation_v2');
+const { computeOutcomeSignals, computeOutcomeReward, lodeGain } = require('../../src/ai/outcome_reward');
 
 const RAW = /(lens|report|hud)\.[a-z_]+\.|\{[a-z_0-9]+\}/;
 
@@ -256,6 +258,49 @@ function checkView() {
   }
 }
 
+// The lode for the AI (E239): the observation's lode features read the books (in [0, 1], 0 without the lode), and the
+// reward's lode term pays the way to the Age's end exactly once: over a game that ends its Age, the steps' gains add up
+// to one whole Age plus the new Age's progress, and the Age-end bonus is paid once, at the end.
+function checkAiSignals() {
+  const config = gameConfig(true, 200);
+  config.ai.reward.lode = 100;
+  config.ai.reward.ageEnd = 50;
+  let previous = null;
+  let gained = 0;
+  let lodePaid = 0;
+  let bonus = 0;
+  let endedAt = null;
+  let last = null;
+  play(config, 12000, (s, t) => {
+    const signals = computeOutcomeSignals(s, config);
+    const features = buildV2Features(s, config);
+    for (const name of ['lodeProgress', 'lodeSurfaceLeft', 'lodeDeepShare']) {
+      assert.ok(features[name] >= 0 && features[name] <= 1, `${name} in [0, 1]`);
+    }
+    assert.equal(features.lodeProgress, signals.lodeProgress, 'the observation and the reward read the same progress');
+    if (previous) {
+      const step = computeOutcomeReward(previous, signals, config);
+      gained += lodeGain(previous, signals);
+      lodePaid += step.terms.lode;
+      bonus += step.terms.ageEnd;
+      if (step.terms.ageEnd) assert.equal(endedAt, null, 'the Age-end bonus is paid once');
+      if (step.terms.ageEnd) endedAt = t;
+    }
+    previous = signals;
+    last = signals;
+    return endedAt === null || t < endedAt + 300;
+  });
+  assert.ok(endedAt !== null, 'the small lode ends the Age');
+  assert.ok(Math.abs(gained - (1 + last.lodeProgress)) < 1e-9, `the lode term paid ${gained} of the way, not one Age plus the new one's ${last.lodeProgress}`);
+  assert.ok(Math.abs(lodePaid - 100 * gained) < 1e-6 && bonus === 50, 'the weights scale the terms');
+  const off = gameConfig(false);
+  const state = play(off, 200);
+  const features = buildV2Features(state, off);
+  assert.deepEqual([features.lodeProgress, features.lodeSurfaceLeft, features.lodeDeepShare], [0, 0, 0], 'no lode features without the lode');
+  const signals = computeOutcomeSignals(state, off);
+  assert.deepEqual([computeOutcomeReward(signals, signals, loadConfig()).terms.lode, loadConfig().ai.reward.lode >= 0], [0, true]);
+}
+
 // What the spare builders raise first under the lode (`workPlan.lodeMining.upgrades`, E233): `mines` puts the mines
 // first, `advance` the armory and the mithril forge (the gear of the floors' champion fights) while the ruins are
 // unfinished; the same seeded game, played both ways.
@@ -273,7 +318,7 @@ function checkUpgradeOrder() {
   assert.ok(played.mines.mine > played.advance.mine, `the mines order raises the mines higher, the advance order leaves them for the gear: ${JSON.stringify(played)}`);
 }
 
-const checks = [checkDefaults, checkBooks, checkLayers, checkVeinPace, checkMinePlaces, checkOff, checkOn, checkView, checkUpgradeOrder];
+const checks = [checkDefaults, checkBooks, checkLayers, checkVeinPace, checkMinePlaces, checkOff, checkOn, checkView, checkAiSignals, checkUpgradeOrder];
 for (const check of checks) {
   const started = Date.now();
   check();

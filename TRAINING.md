@@ -332,6 +332,8 @@ The policy is paid every step by a compact outcome reward (`src/ai/outcome_rewar
 | progress | +20 per Underrealm depth, +0.2 x prestige | the colony also builds a legacy |
 | drawdown | -1 x (cycle population peak - population) / 100 | a bust after a boom costs |
 | extinction | -2,000 once | losing the colony outweighs any boom before it |
+| lode | +5,000 x share of the way to the Age's end worked out (E239) | under the lode an earlier Age end is the goal: the whole way pays about what a large colony earns from its population over an Age |
+| Age end | +0 per Age ended (`ageEnd`, screened in E239, off) | a bonus that only the discounted return would feel |
 
 The reward is a means; the **objective** is judged by the gate on whole games (section 6.6). A reward
 change is checked offline first (`experiments/reward_screen.js`): does it rank players the way the
@@ -406,7 +408,7 @@ its Age sooner (E236). In the Age mode the long game's 16 games run to the first
 `gate.age.capTicks`, 40,000) and step 1 becomes the efficiency rule of `DEVELOPMENT.md` section 3: the Age must end
 at least 200 ticks sooner with the gain minus 1 SE above zero, and the population over the span both players lived,
 extinctions and Ages not ended may not be worse beyond 1 SE; the confirmation, the 8k guards and the council floor
-(Age end, common-span population, extinctions) follow the same rule. The training reward is unchanged.
+(Age end, common-span population, extinctions) follow the same rule. The training reward pays the lode since E239 (section 6.2).
 
 All games are **paired**: candidate and champion play the very same seeds and scenarios, so the noise of the
 world cancels and the standard error is that of the differences. Results are cached by game code, config
