@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Latrine levels (open step 18, `health.sanitation.levels`, off by default): fewer latrines raised in level instead
+// Latrine levels (open step 18, `health.sanitation.levels`, on by default since E227): fewer latrines raised in level instead
 // of many. Off: every latrine stays level 1, the plan only builds and the health record keeps no raises. On: a latrine
 // of level L serves L x `capacityPerLatrine`; the plan raises the lowest latrine while one stands below `levelMax` and
 // builds a new one only when every latrine is at its maximum, so a seeded game ends with fewer latrines serving at
@@ -57,7 +57,7 @@ function play(config, ticks, onTick) {
 
 function checkDefaults() {
   const settings = getHealthSettings(loadConfig());
-  assert.equal(settings.levels.enabled, false, 'latrine levels are off by default');
+  assert.equal(settings.levels.enabled, true, 'latrine levels are on by default (E227)');
   const state = { structures: [{ type: 'latrine', level: 3 }, { type: 'latrine' }, { type: 'house', level: 4 }] };
   assert.equal(latrineLevel(state.structures[1]), 1, 'a latrine without a level is level 1');
   assert.equal(sanitationCapacity(state, settings), 4 * settings.capacityPerLatrine, 'capacity counts the latrines\' levels');

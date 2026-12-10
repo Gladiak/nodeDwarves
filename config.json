@@ -5102,7 +5102,7 @@
       "buildTicks": 15,
       "siteRadius": 12,
       "levels": {
-        "enabled": false,
+        "enabled": true,
         "levelMax": 4,
         "raiseCost": {
           "wood": 2,
