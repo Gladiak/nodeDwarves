@@ -1483,7 +1483,7 @@
     "transition_panel": {
       "enabled": true,
       "width": 72,
-      "height": 14
+      "height": 17
     },
     "terrain": {
       "enabled": true,
@@ -5306,7 +5306,7 @@
     "transition": {
       "enabled": true,
       "fadeOutTicks": 80,
-      "holdTicks": 40,
+      "holdTicks": 60,
       "fadeInTicks": 80,
       "randomizeSeed": true,
       "messages": [

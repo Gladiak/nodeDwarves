@@ -123,6 +123,9 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   ore down into the Underrealm, where every miner on a floor makes its veins refill faster. The dashboard shows how
   much of the lode is worked out, the Colony Report and the lens on a mine show the surface veins left, and the
   Event Log tells when they run dry. Colonies saved before 3.8.0 finish their Age by the ruins' artifacts.
+  🌅 When the Age ends, the map fades out and a panel closes it: how many years it lasted, how much of the lode was
+  worked out, how deep the colony dug, its dwarves at the end and at their peak, births and deaths, and the moments
+  the Chronicle kept; then the new hold's map fades in. `Enter` or `Space` moves the scene on.
 - 🗝️ Late-game relic expeditions remain dangerous but feasible: the maximum D10 loadout can enter the
   warning band, while repeat artifact hunts use a D9 readiness ceiling after the ruins are cleared.
 - 📖 Major lived deeds now follow each dwarf as a bounded, source-backed biography. Inspect separates

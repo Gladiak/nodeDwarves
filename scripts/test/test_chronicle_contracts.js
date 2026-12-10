@@ -23,7 +23,7 @@ const {
 } = require('../../src/simulation/narrative/chronicle');
 const { exportChronicle, resolveSafeOutputDirectory } = require('../../src/chronicle_export');
 const { buildInspectPanel } = require('../../src/render/panels/inspect');
-const { buildTransitionPanel } = require('../../src/render/map/transition');
+const { buildTransitionPanel, buildAgeSummary } = require('../../src/render/map/transition');
 const { buildObservation } = require('../../src/ai/observation');
 const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 
@@ -194,6 +194,29 @@ function run() {
   };
   const transition = panelText(buildTransitionPanel(integration, config, runtime));
   assert(transition.includes('CYCLE LEGACY') && transition.includes('claims'), 'transition renders Chronicle summary');
+
+  // The Age's summary: its facts read from the state, the panel's title, facts and key hint in English and Italian,
+  // and no dwarf id (`<dwarf_11>`) in the story it tells.
+  const age = buildAgeSummary(integration, config);
+  assert.equal(age.population, integration.dwarves.length, 'the Age summary counts the dwarves at its end');
+  assert(age.peak >= age.population && age.years >= 1, 'the Age summary holds the peak and the years');
+  integration.ui.transition.ageSummary = age;
+  integration.ui.transition.chronicleSummary = {
+    ...completed.summary,
+    highlights: [{ chapter: 'growth', text: 'Fornmorn Peakward <dwarf_11> turns back Morgul the Road-Wolf.' }],
+  };
+  for (const [language, title, hint] of [['en', 'END OF THE FIRST AGE', '[Enter]'], ['it', 'FINE DELLA PRIMA ERA', '[Invio]']]) {
+    const languageConfig = JSON.parse(JSON.stringify(config));
+    languageConfig.display.language = language;
+    const panel = buildTransitionPanel(integration, languageConfig, runtime);
+    const text = panelText(panel);
+    assert(text.includes(title), `transition panel titles the Age that ends (${language})`);
+    assert(text.includes(String(age.peak)) && text.includes(String(age.births)), `transition panel tells the Age's facts (${language})`);
+    assert(text.includes('Fornmorn Peakward') && !/<[a-z]+_[0-9]+>/.test(text), `transition panel hides dwarf ids (${language})`);
+    assert(panel.lines.some((line) => line.text.includes(hint)), `transition panel shows its key (${language})`);
+    assert(!/[{}]/.test(text) && !text.includes('panels.transition'), `transition panel has no raw key (${language})`);
+  }
+  delete integration.ui.transition.ageSummary;
 
   const sagaReview = reviewSagaQuality({ story: { stats: { sagasOpened: 10, sagasEvicted: 8 }, sagas: { order: [], byId: {} } } }, config);
   assert.equal(sagaReview.useForRetention, false, 'fragmented sagas do not influence Chronicle retention');

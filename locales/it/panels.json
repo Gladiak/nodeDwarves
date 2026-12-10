@@ -236,7 +236,15 @@
     "title": "NUOVA FRONTIERA",
     "default_message": "Comincia un nuovo viaggio.",
     "cycle_legacy": "EREDITÀ DEL CICLO · {claims} fatti · {chapters} capitoli",
-    "world_legacy": "EREDITÀ DEL MONDO · {records} memorie · {echoes} echi · {memorials} memoriali · {nemeses} nemesi"
+    "world_legacy": "EREDITÀ DEL MONDO · {records} memorie · {echoes} echi · {memorials} memoriali · {nemeses} nemesi",
+    "title_age": "Fine della {age}",
+    "age_years_one": "{count} anno",
+    "age_years_other": "{count} anni",
+    "age_lode": "filone scavato al {pct}%",
+    "age_depth": "piano più profondo {depth}/{max}",
+    "age_people": "Nani: {population} alla fine, {peak} al massimo",
+    "age_lives": "{births} nati, {deaths} morti ({avoidable} evitabili)",
+    "hint": "[Invio] avanti"
   },
   "warrior": {
     "title": "LEGA DEI GUERRIERI DI NODEDWARVES",

@@ -236,7 +236,15 @@
     "title": "NEW FRONTIER",
     "default_message": "A new journey begins.",
     "cycle_legacy": "CYCLE LEGACY · {claims} claims · {chapters} chapters",
-    "world_legacy": "WORLD LEGACY · {records} records · {echoes} echoes · {memorials} memorials · {nemeses} nemeses"
+    "world_legacy": "WORLD LEGACY · {records} records · {echoes} echoes · {memorials} memorials · {nemeses} nemeses",
+    "title_age": "End of the {age}",
+    "age_years_one": "{count} year",
+    "age_years_other": "{count} years",
+    "age_lode": "the lode {pct}% worked out",
+    "age_depth": "deepest floor {depth}/{max}",
+    "age_people": "Dwarves: {population} at the end, {peak} at the peak",
+    "age_lives": "{births} born, {deaths} died ({avoidable} of them avoidable)",
+    "hint": "[Enter] continue"
   },
   "warrior": {
     "title": "NODEDWARVES WARRIOR LEAGUE",

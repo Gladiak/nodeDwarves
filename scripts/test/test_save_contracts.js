@@ -29,6 +29,7 @@ const { createTerrain } = require('../../src/state/terrain');
 const { updateSeason } = require('../../src/simulation/season');
 const { buildGridBase } = require('../../src/render/map/grid');
 const { getColorConfig } = require('../../src/render/colors');
+const { buildAgeSummary } = require('../../src/render/map/transition');
 
 const runtime = { gridWidth: 60, gridHeight: 30, playableArea: 1800,
   totalWidth: 60, totalHeight: 30, frameEnabled: false, mapInset: null };
@@ -39,7 +40,7 @@ function appHelpers(session) {
   const context = {
     session, structuredClone, Date, createTimeControls, resetTimeControlsForTransition,
     timeControls: createTimeControls(session.config), buildCurrentChronicleSnapshot,
-    DEFAULT_ENDGAME_MESSAGES: ['The caravan departs.'], runEndgameReset,
+    DEFAULT_ENDGAME_MESSAGES: ['The caravan departs.'], runEndgameReset, buildAgeSummary,
     ...events,
     ensureInspectState() {}, ensureLegendState() {}, ensureTelemetryPanelState() {},
     ensureWarriorPanelState() {}, ensureEventLogState() {}, ensureSaveMapState() {},
@@ -484,6 +485,26 @@ async function main() {
       for (let i = 0; i < 12; i += 1) { advanceGameSession(original); advanceGameSession(copy); }
       assertSessionEqual(copy, original, `Cycle transition ${phase}`);
       assert.equal(copy.state.cycleStats.count, 1);
+    }
+
+    // Enter (the transition's `skip`) ends one phase at a time: the fade out, the panel's wait, then the fade in;
+    // the Age's summary is kept across the reset for the panel.
+    {
+      const skipped = createGameSession(config, runtime, { seed: 202 });
+      const driver = appHelpers(skipped);
+      const step = () => withSessionRandom(skipped.random, () => driver.advanceEndgameTransition(skipped.state, skipped.config, skipped.runtime));
+      withSessionRandom(skipped.random, () => driver.startEndgameTransition(skipped.state, skipped.config, skipped.runtime));
+      const summary = skipped.state.ui.transition.ageSummary;
+      assert(summary && summary.cycle === 0 && summary.population > 0, 'The transition keeps the ending Age summary');
+      for (const [from, to] of [['fadeOut', 'hold'], ['hold', 'fadeIn'], ['fadeIn', 'done']]) {
+        assert.equal(skipped.state.ui.transition.phase, from);
+        skipped.state.ui.transition.skip = true;
+        step();
+        assert.equal(skipped.state.ui.transition.phase, to, `Enter ends the transition's ${from}`);
+      }
+      assert.equal(skipped.state.cycleStats.count, 1);
+      assert.deepEqual(skipped.state.ui.transition.ageSummary, summary, 'The Age summary survives the reset');
+      assert.equal(skipped.state.ui.transition.active, false);
     }
 
     const helpers = appHelpers(session);

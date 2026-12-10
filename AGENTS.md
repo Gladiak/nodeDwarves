@@ -222,6 +222,7 @@ This file defines how to implement new features in a consistent, stable way.
   and Underrealm dwarf rendering.
 - `src/render/map/story_focus_overlay.js`: deterministic bounded actor/location emphasis and off-layer
   direction cues for the active Story Director focus.
+- `src/render/map/transition.js`: the passage between Ages on screen: the diagonal fade mask and the panel over the empty map (the Age that ends, its summary from `buildAgeSummary`, read before the reset: years, the lode worked out, the deepest floor, dwarves at the end and at the peak, births and deaths; the Chronicle's moments without dwarf ids; the `Enter` hint); the phases and the skip run in `app.js`; read-only.
 - `src/render/map/epic_conflicts.js`: read-only active nemesis-front and siege-damage map overlays.
 - `src/render/map/living_map.js`: game v2 living map (STRATEGY.md G1 V14): field-stage glyphs (a field in fallow by season: weeds in spring, ploughed in summer, at rest in autumn and winter, E192; shared with the lens), farm livestock, thinned and cleared forest, v2 legend entries.
 - `src/render/map/water_motion.js`: map water motion (`display.map_animations`, an Options choice): rivers shimmer downstream (steps from each stretch's high ends) and lakes ripple, colour only, driven by the wall-clock presentation time the game loop passes to the renderer, never the simulation or a random stream; still without a clock (exports, menu atlas).
