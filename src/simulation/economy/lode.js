@@ -113,7 +113,32 @@ function lodeWorkedOut(state, config) {
   return lodeShare(state) >= settings.endShare;
 }
 
+// What the player sees of the lode (read-only): the way to the Age's end (ore worked out against the end share), the
+// surface veins (mined against their share, and the tick they ran dry) and the ore brought up from below. Null when
+// the lode does not end the Age.
+function lodeView(state, config) {
+  if (!lodeActive(config)) return null;
+  const settings = getLodeSettings(config);
+  const lode = (state && state.lode) || {};
+  const extracted = num(lode.extracted);
+  const surface = num(lode.bySource && lode.bySource.surface);
+  const deep = num(lode.bySource && lode.bySource.deep);
+  const goal = settings.reserve * settings.endShare;
+  const split = settings.surfaceShare < 1;
+  return {
+    reserve: settings.reserve,
+    extracted,
+    progress: goal > 0 ? Math.min(1, extracted / goal) : 0,
+    surface,
+    surfaceCap: split ? settings.reserve * settings.surfaceShare : null,
+    surfaceDry: split && surfaceVeinsDry(state, config),
+    surfaceDryTick: Number.isFinite(lode.surfaceDryTick) ? lode.surfaceDryTick : null,
+    deep,
+  };
+}
+
 module.exports = {
+  lodeView,
   getLodeSettings,
   lodeActive,
   addOre,

@@ -159,6 +159,7 @@
     "aftermath": "dopo l'assedio"
   },
   "rows": {
+    "lode": "Filone",
     "wild_herds": "Mandrie selvatiche",
     "food": "Cibo",
     "water": "Acqua",
@@ -319,6 +320,10 @@
     "calm": "Niente di urgente. Le energie libere vanno in migliorie e nel Sottoregno."
   },
   "progress": {
+    "lode": "scavato al {pct}%",
+    "lode_note": "L'era finisce quando il filone della montagna è esaurito.",
+    "lode_surface": "Vene di superficie scavate al {pct}%; il resto del filone è in profondità.",
+    "lode_dry": "Le vene di superficie sono esaurite: finora {deep} unità di minerale dal sottosuolo.",
     "gate_hidden": "porta non trovata",
     "gate_appears": "La porta nascosta appare quando la colonia si avvicina a {count} nani.",
     "gate_unknown": "La porta nascosta non è ancora stata trovata.",

@@ -254,6 +254,17 @@ function gameVersionContracts() {
   assert.equal(old.config.raids.patrols.enabled, true, 'and the patrols');
   assert.equal(old.config.salt.rock.enabled, true, 'and rock salt');
   assert.equal(old.config.waterCrossing.enabled, true, 'and a missing section comes on from the defaults');
+  // 3.8.0: a 3.7.0 colony began its Age under the artifacts: it keeps them and the old mines, and gains the rest.
+  const before = { config: { endgame: { enabled: true, minTicksAfterArtifacts: 1800 }, structures: { mine: { minersPerMine: 4 } } }, state: {} };
+  upgradeSession(before, '3.7.0', { gameVersion: '3.8.0', defaults: baseConfig });
+  assert.equal(before.config.endgame.trigger, 'artifacts', '3.8.0 keeps the artifacts\' Age end in a 3.7.0 colony');
+  assert.equal(before.config.workPlan.lodeMining.enabled, false, 'without the lode\'s mining rule');
+  assert.equal(before.config.structures.mine.minersPerLevel, 0, 'with the old mine places');
+  assert.equal(before.config.structures.mine.maxPerVillage, 0, 'and the old mine count');
+  assert.equal(before.config.underrealm.economy.veins.miner_pace, 0, 'and the old veins');
+  assert.equal(before.config.health.sanitation.levels.enabled, baseConfig.health.sanitation.levels.enabled, 'latrine levels come from the defaults');
+  const current = upgradeSession({ config: structuredClone(baseConfig), state: {} }, '3.8.0', { gameVersion: '3.8.0', defaults: baseConfig });
+  assert.equal(current.session.config.endgame.trigger, baseConfig.endgame.trigger, 'a 3.8.0 colony keeps its own Age end');
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,

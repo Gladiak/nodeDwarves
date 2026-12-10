@@ -17,6 +17,12 @@ const lode = require('../../src/simulation/economy/lode');
 const { assignMineJobs } = require('../../src/simulation/economy/jobs');
 const { getStockpileRatio } = require('../../src/simulation/economy/resources');
 const { regenLayerNodes, getUnderrealmEconomyConfig } = require('../../src/simulation/conflict/underrealm');
+const { buildColonyReport } = require('../../src/telemetry/colony_report');
+const { buildMapInsetLines } = require('../../src/render/panels/map_inset_panel');
+const { lensTranslator, structureInfo } = require('../../src/render/lens/lens_text');
+const { translateEventText } = require('../../src/render/event_text');
+
+const RAW = /(lens|report|hud)\.[a-z_]+\.|\{[a-z_0-9]+\}/;
 
 const SEED = 101;
 
@@ -179,17 +185,51 @@ function checkOn() {
   const small = gameConfig(true, 200);
   let endedAt = null;
   let shareBefore = 0;
+  const notices = new Set();
   play(small, 12000, (s, t) => {
+    for (const event of s.eventLog || []) if (/^endgame\.lode_/.test(event.type)) notices.add(event.type);
     if (Number(s.cycleStats && s.cycleStats.count || 0) > 0) { endedAt = t; return false; }
     shareBefore = lode.lodeShare(s);
     return true;
   });
   assert.ok(endedAt !== null, 'the Age ends with the lode');
+  assert.ok(notices.has('endgame.lode_surface_dry'), 'the Event Log tells when the surface veins run dry');
+  assert.ok(notices.has('endgame.lode_worked_out'), 'and when the lode is worked out');
   // The trigger reads the books after the tick's mining, so the tick before stood within one tick's ore of the share.
   assert.ok(shareBefore >= small.endgame.lode.endShare - 0.02 && shareBefore < 1, 'and only once the end share is worked out');
 }
 
-const checks = [checkDefaults, checkBooks, checkLayers, checkVeinPace, checkMinePlaces, checkOff, checkOn];
+// What the player sees: the dashboard's lode, the Colony Report's row, the lens on a mine and the two notices, in
+// English and Italian, with no raw key; nothing without the lode.
+function checkView() {
+  const config = gameConfig(true, 5000);
+  const state = play(config, 5000);
+  const view = lode.lodeView(state, config);
+  assert.ok(view && view.progress > 0 && view.surfaceCap > 0, 'the view reads the books');
+  assert.equal(lode.lodeView(state, gameConfig(false)), null, 'no view without the lode');
+  const mine = state.structures.find((structure) => structure.type === 'mine');
+  assert.ok(mine, 'a mine stands');
+  for (const language of ['en', 'it']) {
+    const lang = { ...config, display: { ...config.display, language } };
+    const tr = lensTranslator(lang);
+    const inset = JSON.stringify(buildMapInsetLines(state, lang, 38, 6, null).lines);
+    assert.ok(inset.includes(tr('hud.inset.lode', { pct: Math.floor(100 * view.progress) })), `the dashboard in ${language} shows the lode: ${inset}`);
+    const report = JSON.stringify(buildColonyReport('status', state, lang));
+    assert.ok(report.includes(tr('report.rows.lode')), `the report in ${language} has its lode row`);
+    assert.ok(!/report\.(rows|progress)\./.test(report), `the report in ${language} has no raw key`);
+    const lens = JSON.stringify(structureInfo(mine, state, lang, tr));
+    assert.ok(lens.includes(tr('lens.detail.lode')) && !RAW.test(lens), `the lens in ${language} shows the lode on a mine: ${lens}`);
+    for (const message of [
+      'The lode: the surface veins ran dry after 2500 weighed ore; the miners must follow it below',
+      "Endgame: the mountain's lode was worked out (90% of its ore, 4500 weighed); the colony moves on",
+    ]) {
+      const text = translateEventText(message, lang);
+      assert.ok(language === 'en' ? text === message : text !== message && /2500|4500/.test(text), `the notice in ${language}: ${text}`);
+    }
+  }
+}
+
+const checks = [checkDefaults, checkBooks, checkLayers, checkVeinPace, checkMinePlaces, checkOff, checkOn, checkView];
 for (const check of checks) {
   const started = Date.now();
   check();

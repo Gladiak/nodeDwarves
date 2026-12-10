@@ -159,6 +159,7 @@
     "aftermath": "aftermath"
   },
   "rows": {
+    "lode": "Lode",
     "wild_herds": "Wild herds",
     "food": "Food",
     "water": "Water",
@@ -319,6 +320,10 @@
     "calm": "Nothing urgent. Spare effort goes into upgrades and the Underrealm."
   },
   "progress": {
+    "lode": "{pct}% worked out",
+    "lode_note": "The Age ends when the mountain's lode is worked out.",
+    "lode_surface": "Surface veins {pct}% mined; the rest of the lode lies below.",
+    "lode_dry": "The surface veins are spent: {deep} weighed ore brought up from below so far.",
     "gate_hidden": "gate not found",
     "gate_appears": "The hidden gate appears once the colony nears {count} dwarves.",
     "gate_unknown": "The hidden gate has not been found yet.",

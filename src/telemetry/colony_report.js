@@ -16,6 +16,7 @@ const { getSchismStatus } = require('../simulation/culture/schism');
 const { getSocialDramaStatus } = require('../simulation/culture/social_drama');
 const { getEpicConflictStatus } = require('../simulation/conflict/epic_conflicts');
 const { getProductionSummary } = require('../simulation/economy/production_ledger');
+const { lodeView } = require('../simulation/economy/lode');
 const { collectVitals, resolveYearTicks } = require('./vitals');
 const { getSectionValue } = require('./telemetry');
 const { ageName, seasonLabel, seasonName, nextRenown } = require('./calendar');
@@ -345,6 +346,7 @@ function collectColonyFacts(state, config, context = {}) {
     social: getSocialDramaStatus(safeState, safeConfig),
     socialCounts: sections ? findSectionValue(sections, 'social', 'status_counts') : '',
     schism: getSchismStatus(safeState, safeConfig),
+    lode: lodeView(safeState, safeConfig),
     schismConfig: safeConfig.schism || {},
     festival: getFestivalStatus(safeState, safeConfig),
     worldEvent: getWorldEventStatus(safeState, safeConfig),
@@ -845,6 +847,14 @@ function assessColony(facts, config) {
 function buildProgressRows(facts) {
   const tr = translator(facts.configForText);
   const rows = [];
+  // The lode first: it ends the Age (LODE.md).
+  if (facts.lode) {
+    const lode = facts.lode;
+    let note = tr('report.progress.lode_note');
+    if (lode.surfaceDry) note = tr('report.progress.lode_dry', { deep: Math.round(lode.deep) });
+    else if (lode.surfaceCap) note = tr('report.progress.lode_surface', { pct: Math.floor(100 * Math.min(1, lode.surface / lode.surfaceCap)) });
+    rows.push({ id: 'lode', label: tr('report.rows.lode'), status: STATUS_INFO, value: tr('report.progress.lode', { pct: Math.floor(100 * lode.progress) }), note });
+  }
   const u = facts.underrealm;
   if (u.enabled) {
     let value;

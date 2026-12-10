@@ -118,6 +118,11 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   observation and rapid endgame trials. Critical beats temporarily slow the visible loop, legendary
   beats briefly hold it, and every accelerated tick still runs the full simulation, AI cadence, and
   endgame checks without changing PPO inputs.
+- ⛏️ An Age ends when the colony has worked out its mountain's lode. Half of it lies in the surface veins, which
+  the mines bring up first (the more levels a mine has, the more miners it holds); then the miners must follow the
+  ore down into the Underrealm, where every miner on a floor makes its veins refill faster. The dashboard shows how
+  much of the lode is worked out, the Colony Report and the lens on a mine show the surface veins left, and the
+  Event Log tells when they run dry. Colonies saved before 3.8.0 finish their Age by the ruins' artifacts.
 - 🗝️ Late-game relic expeditions remain dangerous but feasible: the maximum D10 loadout can enter the
   warning band, while repeat artifact hunts use a D9 readiness ceiling after the ruins are cleared.
 - 📖 Major lived deeds now follow each dwarf as a bounded, source-backed biography. Inspect separates

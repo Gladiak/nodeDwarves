@@ -86,6 +86,7 @@
     "depth": "Livello {depth}",
     "surface": "Superficie",
     "deep": "Profondo {deep}",
+    "lode": "Filone {pct}%",
     "food": "Cibo",
     "water": "Acqua",
     "store": "Scorta",

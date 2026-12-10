@@ -2510,6 +2510,8 @@
         "schism.climax_resolved": "legendary",
         "endgame.artifact_recovered": "major",
         "endgame.artifact_collection_completed": "legendary",
+        "endgame.lode_surface_dry": "major",
+        "endgame.lode_worked_out": "legendary",
         "endgame.transition_started": "critical",
         "endgame.cycle_closed": "legendary",
         "endgame.warrior_company_carried_over": "major",
@@ -5307,7 +5309,7 @@
       "fadeInTicks": 80,
       "randomizeSeed": true,
       "messages": [
-        "With relics secured, the halls grow quiet. A new caravan departs to found a distant hold.",
+        "With the lode worked out, the halls grow quiet. A new caravan departs to found a distant hold.",
         "The forge embers fade, yet the clan marches on. A fresh settlement rises beyond the rim.",
         "Songs are packed and banners lifted. The dwarves set forth to carve a new home in stone.",
         "When the last rune is sealed, a new road opens. The colony journeys toward another mountain.",

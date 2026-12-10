@@ -288,13 +288,16 @@ The layered lode with B1 is the default Age end on `refactor/age-end` (reserve 1
 0.1, the mining rule, 0.5 places a mine level, one mine a village); the World map's holds keep their rules. Missing
 before a release, most important first:
 
-1. **Saves (game 3.8.0)**: a 3.7.0 save gains the new keys on load, so a colony saved mid-Age would switch to the lode
-   with empty books and dig a whole lode more. The version, a migration that keeps `trigger` `artifacts` (and the old
-   mine rules) for colonies saved before it, and the pinned `SESSION_SHAPE`.
-2. **The player's view**: nothing shows the lode. The dashboard and the Colony Report need the share worked out (surface
-   and deep, and when the surface veins ran dry), the legend and the lens a line on the mines and the veins, the
-   transition a cause ("the lode is worked out": today only the artifacts' event announces the end, so the Age now
-   closes without a word), README's Age end, all in English and Italian.
+1. **Saves (game 3.8.0)**: done (E229). `package.json` 3.8.0; the 3.8.0 migration keeps `trigger` `artifacts` and the
+   old mine rules (no mining rule, no places by level, no mine a village, no vein pace) in colonies saved before it,
+   which gain the release's other keys (latrine levels, no building on water); `SESSION_SHAPE` pinned at 3.8.0 (same
+   digest: the reference game's shape did not change).
+2. **The player's view**: done (E229). The dashboard's weather row ends with "Lode N%" (the way to the Age's end; the
+   view and the depths give way on a narrow row, the lode stays); the Colony Report's progress block opens with the
+   lode (worked out, surface veins mined or spent, the ore from below); the lens on a mine shows the lode, the surface
+   veins left and, once they are spent, why the mine brings up stone; the Event Log tells when the surface veins run
+   dry and, first in the new Age's log, that the lode was worked out; the first transition message speaks of the lode;
+   README's Age end; English and Italian. Not done: the legend (the lode has no map symbol).
 3. **The complete set** (section 9.3): set D and the fresh set, 96 games, about 1.5 hours for two arms, per tier
    against the specification; then the preset tiers (`experiments/preset_probe.js`, hours) and specification S1
    written for the lode.
