@@ -17,7 +17,9 @@ const lode = require('../../src/simulation/economy/lode');
 const { assignMineJobs } = require('../../src/simulation/economy/jobs');
 const { getStockpileRatio } = require('../../src/simulation/economy/resources');
 const { regenLayerNodes, getUnderrealmEconomyConfig } = require('../../src/simulation/conflict/underrealm');
-const { buildColonyReport } = require('../../src/telemetry/colony_report');
+const { buildColonyReport, buildHistorySample } = require('../../src/telemetry/colony_report');
+const { buildTelemetryPanel } = require('../../src/telemetry/telemetry_panel');
+const { resolveYearTicks } = require('../../src/telemetry/vitals');
 const { buildMapInsetLines } = require('../../src/render/panels/map_inset_panel');
 const { lensTranslator, structureInfo } = require('../../src/render/lens/lens_text');
 const { translateEventText } = require('../../src/render/event_text');
@@ -214,6 +216,31 @@ function checkView() {
     const tr = lensTranslator(lang);
     const inset = JSON.stringify(buildMapInsetLines(state, lang, 38, 6, null).lines);
     assert.ok(inset.includes(tr('hud.inset.lode', { pct: Math.floor(100 * view.progress) })), `the dashboard in ${language} shows the lode: ${inset}`);
+    // The Colony Report panel: the Overview's lode tile and the Frontier page's lode card, with the time left at
+    // the pace of the trend samples (two samples a year apart, 1,000 units mined between them).
+    const yearTicks = resolveYearTicks(lang);
+    const now = buildHistorySample(state, lang);
+    assert.equal(now.lodeExtracted, view.extracted, 'the trend samples carry the ore worked out');
+    state.renderState = { telemetryReportHistory: [{ ...now, tick: now.tick - yearTicks, lodeExtracted: view.extracted - 1000 }, now] };
+    const target = view.reserve * config.endgame.lode.endShare;
+    const years = Math.round((target - view.extracted) / 1000);
+    const runtime = buildRuntime({ ...lang.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+    const pageText = (page) => {
+      state.ui = { ...(state.ui || {}), telemetryPanel: { open: true, page, scroll: 0 } };
+      return buildTelemetryPanel(state, lang, runtime).lines.map((line) => (typeof line === 'string' ? line : line.text)).join('\n');
+    };
+    const overview = pageText(0);
+    const span = tr('report.lode.years', { count: years });
+    assert.ok(overview.includes(tr('report.tiles.lode')) && overview.includes(span), `the Overview in ${language} shows the lode tile and the time left`);
+    assert.ok(overview.includes(tr('report.diagnosis.lode_end', { span })), `next year in ${language} tells the Age's end`);
+    const frontier = pageText(3);
+    for (const row of ['lode', 'lode_surface', 'lode_deep', 'lode_pace', 'lode_end']) {
+      assert.ok(frontier.includes(tr(`report.rows.${row}`)), `the Frontier page in ${language} has its ${row} row`);
+    }
+    assert.ok(!/report\.[a-z_]+\.|\{[a-z]+\}/.test(overview + frontier), `the report panel in ${language} has no raw key`);
+    state.renderState = { telemetryReportHistory: [] };
+    assert.ok(pageText(0).includes(tr('report.tiles.lode_pace_unknown')), `without samples the tile in ${language} says the pace is not measured`);
+    state.ui.telemetryPanel.open = false;
     const report = JSON.stringify(buildColonyReport('status', state, lang));
     assert.ok(report.includes(tr('report.rows.lode')), `the report in ${language} has its lode row`);
     assert.ok(!/report\.(rows|progress)\./.test(report), `the report in ${language} has no raw key`);

@@ -208,6 +208,22 @@ function buildTiles(facts, assessment) {
     .map((value, index) => (value === null ? null : value + (sickShares[index] || 0)));
   const distressStatus = (value) => ceilingStatus(value, t.hungry_watch_share, t.hungry_bad_share);
   const health = row('health');
+  // The lode (LODE.md): the way to the Age's end, its line over the years and the time left at the last year's pace.
+  const lode = facts.lode;
+  if (lode) {
+    const extracted = series(history, 'lodeExtracted', lode.extracted);
+    tiles.push({
+      title: tr('report.tiles.lode'),
+      status: 'info',
+      rows: [
+        [{ text: `${Math.floor(100 * lode.progress)}%`, colorKey: VALUE_KEY }, muted('lode_to_end', ' ')],
+        (width) => sparkRow((room) => sparkline(extracted, room, null, null, 'menu_bar_stone'), span, width),
+        lode.leftText === null ? [muted('lode_pace_unknown')]
+          : [muted('lode_end', '', ' '), { text: lode.leftText, colorKey: VALUE_KEY }],
+      ],
+    });
+  }
+
   tiles.push({
     title: tr('report.tiles.health'),
     status: worst(health && health.status, v.avoidableDeaths > 0 ? 'watch' : 'good'),

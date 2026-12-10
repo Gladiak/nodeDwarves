@@ -121,8 +121,10 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - ⛏️ An Age ends when the colony has worked out its mountain's lode. Half of it lies in the surface veins, which
   the mines bring up first (the more levels a mine has, the more miners it holds); then the miners must follow the
   ore down into the Underrealm, where every miner on a floor makes its veins refill faster. The dashboard shows how
-  much of the lode is worked out, the Colony Report and the lens on a mine show the surface veins left, and the
-  Event Log tells when they run dry. Colonies saved before 3.8.0 finish their Age by the ruins' artifacts.
+  much of the lode is worked out, the lens on a mine shows the surface veins left, and the Event Log tells when they
+  run dry. The Colony Report has a **Lode** tile on its Overview (the way to the Age's end, its line over the years
+  and how many years are left at the last year's pace, also told under "next year") and a Lode card on its Frontier
+  page (surface veins, ore from below, the pace and the Age's end). Colonies saved before 3.8.0 finish their Age by the ruins' artifacts.
   🌅 When the Age ends, the map fades out and a panel closes it: how many years it lasted, how much of the lode was
   worked out, how deep the colony dug, its dwarves at the end and at their peak, births and deaths, and the moments
   the Chronicle kept; then the new hold's map fades in. `Enter` or `Space` moves the scene on.

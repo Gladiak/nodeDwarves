@@ -189,6 +189,10 @@ function buildPrognosis(facts) {
   const tr = translator(config);
   const v = facts.vitals;
   const lines = [];
+  // The Age's end at the lode's pace of the last year (LODE.md).
+  if (facts.lode && facts.lode.leftText !== null) {
+    lines.push({ status: STATUS_INFO, text: tr('report.diagnosis.lode_end', { span: facts.lode.leftText }) });
+  }
   for (const resource of ['food', 'water']) {
     const net = v[`${resource}NetPerYear`];
     const store = v[`${resource}Store`];
