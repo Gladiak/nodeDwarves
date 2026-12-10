@@ -27,8 +27,8 @@ This file defines how to implement new features in a consistent, stable way.
   `TRAINING.md` (the training guide: routine, commands, console output and how to read it, hardware,
   theory and best practices; keep it aligned with `ai:train`'s output and the `ai.training` settings).
   Other Markdown files may be added when they serve a lasting purpose (today `PROPOSALS.md`, design proposals,
-  `FISHING.md`, the fishing, salt and coastal water analysis, `TRADE.md`, the trade and money analysis, and `LODE.md`,
-  the lode Age end);
+  `FISHING.md`, the fishing, salt and coastal water analysis, `TRADE.md`, the trade and money analysis, `LODE.md`,
+  the lode Age end, and `BALANCE.md`, labour and the game's balance);
   each is listed in the project structure below. Measurements and evidence still go to `DEVELOPMENT.md`, and
   scripts write JSON reports.
 - Every simulation, reward, action/observation or training-recipe change is measured with the
@@ -66,6 +66,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `FISHING.md`: design analysis for fishing (rivers, lakes and the sea: stocks, huts, weirs, jetties, boats, the lighthouse), curing and salt works, and fresh water on the coast (the sea as salt water, coastal wells, cisterns, stills), with the game's evidence, real-world sources, glyphs, the game loop, a config sketch, code and measurement plans, staged order, the user's decisions and what was built (section 13).
 - `TRADE.md`: design analysis for trade and money in the Classic colony (a treasury in coins, prices from scarcity, abstract towns beyond the map's edge, the colony's caravans and ships, automatic routes run by the council, work for export, what wealth buys, the merchant house's ranks, wealth drawing raiders, households and wages as an optional last stage), with the game's evidence (a survey of today's trade and surpluses), real-world sources, its impacts on the current game, the look, a config sketch, code and measurement plans, staged order and the user's open decisions; ideas, not decisions.
 - `LODE.md`: design analysis for a new Classic Age end, the lode (the Age ends when the colony has worked out a fixed share of its mountain's ore, replacing the ruins' artifacts and the wait after them): why the change (today's Age end as a dungeon race with dice at the end, measured), how every system feeds the lode, why it is measurable, mining today, design details, a config sketch, code and measurement plans, staged order, the user's decisions (the lode chosen on 2026-12-10) and the open ones, risks; not built yet.
+- `BALANCE.md`: labour and balance analysis (what a dwarf is worth): the labour sinks in the code and their caps, a census of real games by caste and job, the family lever's arms (fewer, council, more births), why half the colony stands idle and more dwarves do not end the Age sooner, what a balanced game would look like with proposed measures, proposals B1-B6, a measurement plan, the user's decisions and risks; ideas, not decisions.
 - `locales/`: one folder per language (`en`, `it`), one JSON file per namespace (`menu`, `content`, `calendar`, `hud`, `legend`, `panels`, `notices`, `guild`, `report` (Colony Report), `telemetry` (Warrior League and Technical rows), `events` (event texts translated at draw time), `lore` (the dwarf sheet's lore pools), `lens` (the lens panel)); `en` holds every key the code uses, other languages every English key plus the config-driven ones.
 - `ai_server.js`: JS inference bridge for training.
 
