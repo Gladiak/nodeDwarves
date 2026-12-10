@@ -60,6 +60,8 @@ function gameConfig(on) {
   config.waterCrossing.enabled = on;
   config.waterCrossing.bridges.enabled = on;
   config.waterCrossing.flightByPath = on;
+  // Water walked over but never built on (measured before it is turned on by default).
+  if (on) config.display.terrain.buildBlocked = ['river', 'lake'];
   return config;
 }
 
@@ -212,6 +214,10 @@ function checkOn() {
     assert.ok(weirs.every((other) => other === weir || Math.abs(other.x - weir.x) + Math.abs(other.y - weir.y) >= weirSettings.spacing), 'and apart');
   }
   for (const view of weirsView(state)) assert.ok(['weir_east', 'weir_west'].includes(view.symbolKey) && config.symbols[view.symbolKey], 'a weir is drawn with its glyph');
+  // Water is walked over but never built on (`display.terrain.buildBlocked`): no structure stands in a river or a lake.
+  const blocked = new Set(['river', 'lake']);
+  const wet = (state.structures || []).filter((s) => blocked.has(state.terrain.types[s.y][s.x])).map((s) => `${s.type}@${s.x},${s.y}`);
+  assert.deepEqual(wet, [], 'no structure stands in the water');
   // Crossings walked.
   const crossing = state.waterCrossing.stats;
   assert.ok(crossing.ford > 0 && crossing.ice > 0 && crossing.thinIce > 0, 'dwarves ford, walk the ice and the thin ice');

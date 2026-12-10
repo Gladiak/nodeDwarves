@@ -431,6 +431,9 @@ are in the evidence rows (section 7) and the archives.
     (`people/health.js` `findSite`: non-fertile cells passing `isBuildableCell`, which reads `isSpawnableTile`, possibly
     open since water crossings made water walkable) and keep latrines off water; then fewer latrines raised in level
     instead of many (a latrine's level serving more dwarves, as houses do), measured with the protocol.
+    Found: rivers and lakes are walkable (fords, swimming), so `isBuildableCell` let latrines (up to 9 in one lake),
+    hospitals, granaries, logging camps and outposts stand in them; houses were safe (their own blocked list). Fixed
+    behind `display.terrain.buildBlocked` (off: `[]`; `["river", "lake"]` to measure).
 
 ## 6. Tuning surface
 

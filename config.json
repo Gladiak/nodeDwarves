@@ -1515,6 +1515,7 @@
         "scarp": 3
       },
       "unbuildable": ["scarp", "sea"],
+      "buildBlocked": [],
       "minimumTiles": {
         "food": 200,
         "pasture": 70,

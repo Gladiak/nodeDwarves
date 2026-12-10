@@ -2222,6 +2222,13 @@ function isBuildableCell(state, runtime, x, y, purpose = null) {
   if (!isSpawnableTile(state, x, y)) {
     return false;
   }
+  // Water forded or swum (`waterCrossing`) is walked over but never built on (`display.terrain.buildBlocked`: latrines,
+  // granaries, hospitals and camps stood in lakes and rivers before).
+  const blocked = lastConfig.display && lastConfig.display.terrain && lastConfig.display.terrain.buildBlocked;
+  if (Array.isArray(blocked) && blocked.length) {
+    const type = state.terrain && state.terrain.types && state.terrain.types[y] ? state.terrain.types[y][x] : null;
+    if (type && blocked.includes(type)) return false;
+  }
   for (const node of state.nodes) {
     if (node.x === x && node.y === y) {
       return false;
