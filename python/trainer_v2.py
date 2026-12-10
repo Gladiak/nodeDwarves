@@ -7,7 +7,9 @@ Runs one phase of a recipe run folder written by scripts/ai/train_recipe.js:
 Everything else comes from that folder: `recipe.json` (run shape: cadence, gamma, episodes, episode
 ticks, snapshot starts, schedules, noise hold, policy lag) and `config_<phase>.json` (the game, plus
 the algorithm hyperparameters in `ai.training.trainer`). The phase resumes from `p.json` when the
-folder holds one and writes `p.json` / `p.state.pt` back.
+folder holds one and writes `p.json` / `p.state.pt` back. After every PPO update it saves `resume_<phase>.pt`
+(model, optimizer, statistics, weight versions, RNG states, log window): a phase stopped part way and started again
+on the same folder goes on from its last update and ends with the same weights as an uninterrupted run.
 
 Determinism: episode settings are pure functions of the run seed and episode number, every episode
 reseeds its RNG, results are consumed in episode order, and episode e always plays the weights of
@@ -226,6 +228,12 @@ def main():
           f"{' snapshots_by_scenario=1' if snapshot_names else ''}"
           f"{window_label(phase, snapshot_ticks)}", flush=True)
 
+    # Resume point of an interrupted phase (written after every PPO update, removed when the phase ends).
+    resume_path = os.path.join(run_dir, f"resume_{args.phase}.pt")
+    resume = torch.load(resume_path, map_location="cpu", weights_only=False) if os.path.exists(resume_path) else None
+    # Test hook: stop the phase right after the n-th saved resume point, as a kill would (resume contracts only).
+    stop_after = int(os.environ.get("NODEDWARVES_TRAINER_STOP_AFTER_SAVES") or 0)
+
     ctx = mp.get_context("spawn")
     task_queue = ctx.Queue()
     result_queue = ctx.Queue()
@@ -289,6 +297,49 @@ def main():
     guard = Guardrails(guard_settings) if guard_settings else None
     exit_code = 0
     completed = 0
+    saves = 0
+
+    def save_resume():
+        nonlocal saves
+        payload = {"completed": completed, "version": version, "versions": versions, "model": model.state_dict(),
+                   "optimizer": optimizer.state_dict(), "obs_stats": obs_stats, "return_stats": return_stats,
+                   "window": window, "ppo_window": ppo_window, "entropy_coef": entropy_coef,
+                   "guard": dict(guard.__dict__) if guard else None, "torch_rng": torch.get_rng_state(),
+                   "py_rng": random.getstate(), "elapsed": time.perf_counter() - run_start}
+        tmp = f"{resume_path}.tmp"
+        torch.save(payload, tmp)
+        os.replace(tmp, resume_path)
+        saves += 1
+        if stop_after and saves >= stop_after:
+            print(f"test stop after {saves} resume points", flush=True)
+            raise SystemExit(9)
+
+    if resume is not None:
+        completed = int(resume["completed"])
+        version = int(resume["version"])
+        versions = resume["versions"]
+        model.load_state_dict(resume["model"])
+        optimizer.load_state_dict(resume["optimizer"])
+        obs_stats.clear()
+        obs_stats.update(resume["obs_stats"])
+        return_stats.clear()
+        return_stats.update(resume["return_stats"])
+        window = resume["window"]
+        ppo_window = resume["ppo_window"]
+        entropy_coef = resume["entropy_coef"]
+        if guard and resume["guard"]:
+            guard.__dict__.update(resume["guard"])
+        torch.set_rng_state(resume["torch_rng"])
+        random.setstate(resume["py_rng"])
+        run_start -= float(resume.get("elapsed") or 0)
+        next_episode = completed + 1
+        # Log lines written after the resume point are written again by the replayed episodes.
+        if os.path.exists(metrics_path):
+            with open(metrics_path, encoding="utf-8") as handle:
+                kept = [line for line in handle if line.strip() and json.loads(line).get("episode", 0) <= completed]
+            with open(metrics_path, "w", encoding="utf-8") as handle:
+                handle.writelines(kept)
+        print(f"resumed {args.phase} after {completed} of {episodes} episodes (update {version})", flush=True)
     try:
         schedule()
         while completed < episodes:
@@ -299,6 +350,7 @@ def main():
                 raise RuntimeError(f"worker failed on episode {episode}:\n{rollout}")
             in_flight -= 1
             buffered[episode] = (rollout, summary)
+            updated = False
             while completed + 1 in buffered:
                 rollout, summary = buffered.pop(completed + 1)
                 completed += 1
@@ -308,6 +360,7 @@ def main():
                 window.append(summary)
                 if batch_count >= batch_episodes:
                     flush(completed)
+                    updated = True
                 if completed in checkpoints:
                     checkpoint_path = os.path.join(run_dir, f"p_ep{completed}.json")
                     save_policy(checkpoint_path, model, actions, hp["feature_names"], low, high, obs_stats, return_stats,
@@ -328,10 +381,15 @@ def main():
                         guard.check_window(record, completed)
                     window = []
                     ppo_window = empty_ppo_window()
+                if updated:
+                    save_resume()
+                    updated = False
             schedule()
         flush(completed)
         save_policy(policy_path, model, actions, hp["feature_names"], low, high, obs_stats, return_stats, step_ticks, observed)
         save_training_state(state_path, optimizer, completed)
+        if os.path.exists(resume_path):
+            os.remove(resume_path)
         print(f"saved {policy_path} after {completed} episodes", flush=True)
     except GuardrailStop as stop:
         # A tripped guardrail ends the phase with a written reason instead of a silently useless policy.

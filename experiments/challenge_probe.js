@@ -519,7 +519,8 @@ function summarize(episode) {
   };
 }
 
-function runPool(tasks, options) {
+// `onEpisode(episode)`, optional: called as each game ends (the scorecard keeps finished games for a resume).
+function runPool(tasks, options, onEpisode = null) {
   return new Promise((resolve, reject) => {
     const results = [];
     let next = 0;
@@ -533,6 +534,7 @@ function runPool(tasks, options) {
       const worker = new Worker(__filename, { workerData: { task, options } });
       worker.once('message', (episode) => {
         results.push(episode);
+        if (onEpisode) onEpisode(episode);
         const s = episode.summary;
         if (!options.quiet) console.log(`[challenge] ${results.length}/${tasks.length} ${s.player} ${s.scenario} seed=${s.seed} `
           + `pop=${s.final_pop} avoid=${s.avoidable_deaths} ${((Date.now() - started) / 1000).toFixed(0)}s`);

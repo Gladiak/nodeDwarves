@@ -298,16 +298,32 @@ async function playHorizon(player, horizon, settings, context) {
   const options = { ...horizonOptions(horizon, settings, context.configFile, context.workers), players: player };
   const tasks = probe.buildTasks(options, context.config);
   const started = Date.now();
-  const episodes = await probe.runPool(tasks, options);
+  const years = horizon.ticks / yearTicks(context.config);
+  // Resume: every game is kept in `<key>.parts/` as it ends, so an interrupted evaluation plays only the games it
+  // had not finished (games are independent; the same key, the same games).
+  const parts = `${file}.parts`;
+  const partFile = (i) => path.join(parts, `${i}.json`);
+  const outcomes = tasks.map((task, i) => (fs.existsSync(partFile(i)) ? JSON.parse(fs.readFileSync(partFile(i), 'utf8')) : null));
+  const missing = tasks.filter((task, i) => outcomes[i] === null);
+  if (missing.length < tasks.length) console.log(`[scorecard] resuming: ${tasks.length - missing.length}/${tasks.length} games already played`);
   const index = (e) => tasks.findIndex((t) => t.seed === e.seed && t.scenario === e.scenario);
-  episodes.sort((a, b) => index(a) - index(b));
-  const games = episodes.map((e) => gameOutcome(e.summary, horizon.ticks / yearTicks(context.config)));
+  fs.mkdirSync(parts, { recursive: true });
+  await probe.runPool(missing, options, (episode) => {
+    const i = index(episode);
+    outcomes[i] = gameOutcome(episode.summary, years);
+    const tmp = `${partFile(i)}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(outcomes[i])}\n`);
+    fs.renameSync(tmp, partFile(i));
+  });
+  const games = outcomes;
+  if (games.some((game) => game === null)) throw new Error(`${horizon.name}: a game ended without its outcome`);
   console.log(`[scorecard] ${horizon.name} ${player === 'default' ? 'council' : label(player.slice(7))}: `
     + `${games.length} games in ${Math.round((Date.now() - started) / 1000)}s`);
   fs.mkdirSync(context.cacheDir, { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify({ player: playerDigest(player), horizon, games })}\n`);
   fs.renameSync(tmp, file);
+  fs.rmSync(parts, { recursive: true, force: true });
   return games;
 }
 

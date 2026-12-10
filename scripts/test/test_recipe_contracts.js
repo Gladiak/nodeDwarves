@@ -582,8 +582,8 @@ function testEvaluationSettingsAndGate() {
   }
 
   // Confirmation (A4): fresh games per candidate, the same rule at confirm.lcbZ, and the screen alone never promotes.
-  assert.deepEqual(settings.gate.confirm, { enabled: true, games: 48, lcbZ: 1, poolGuards: true },
-    'the gate confirms on 48 fresh games at z 1 and judges the 20k guards once on all games');
+  assert.deepEqual(settings.gate.confirm, { enabled: true, games: 24, lcbZ: 1, poolGuards: true },
+    'the gate confirms on 24 fresh games at z 1 and judges the 20k guards once on all games');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-confirm-'));
   try {
     const [one, two] = ['one', 'two'].map((name, i) => {
@@ -595,7 +595,7 @@ function testEvaluationSettingsAndGate() {
     assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(two, '8k'), 'two candidates share confirmation games');
     assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(one, '20k'), 'two horizons share confirmation seeds');
     const fresh = confirmHorizons(one, settings);
-    assert.deepEqual(fresh.map((h) => [h.name, h.plan, h.ticks, h.games]), [['20k', 'mixed', 20000, 48], ['8k', 'eval', 8000, 48]]);
+    assert.deepEqual(fresh.map((h) => [h.name, h.plan, h.ticks, h.games]), [['20k', 'mixed', 20000, 24], ['8k', 'eval', 8000, 24]]);
     assert.ok(fresh.every((h) => h.seedBase > 200000 && h.seedBase <= 1000000), 'confirmation seeds overlap the fixed gate sets');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
@@ -782,7 +782,9 @@ function testTrainingLoop() {
   const state = { cycles: [{ kind: 'fresh', hours: 1 }], resumedWith: 0, stale: 0 };
   assert.equal(loop.stopReason(state, settings, {}, 0, 1), null);
   assert.equal(loop.stopReason(state, settings, {}, settings.hours - 1, 1), null, 'a cycle that ends exactly at the budget must start');
-  assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.5, 1), /time budget/);
+  // E224: cycles resume, so one that would end after the budget starts and is paused there; under 15 min left none starts.
+  assert.equal(loop.stopReason(state, settings, {}, settings.hours - 0.5, 1), null, 'a cycle that does not fit must start and be paused');
+  assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.2, 1), /time budget/);
   assert.match(loop.stopReason({ ...state, stale: settings.patience }, settings, {}, 0, 0), /patience/);
   assert.match(loop.stopReason(state, settings, { cycles: 1 }, 0, 0), /1 cycles done/);
   assert.equal(loop.measuredPace([{ trainingSeconds: 100, episodes: 10 }, { trainingSeconds: 300, episodes: 30 }, { hours: 1 }]), 10);
@@ -813,7 +815,10 @@ function testTrainingLoop() {
     assert.match(dry.stdout, /cycle 1 fresh ~.*trains from scratch.*\(rep 101\)/);
     const short = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai', 'ai_train.js'), '--dry-run', '0.1', '--session', path.join(directory, 's'),
       '--models', path.dirname(target), '--registry', file], { encoding: 'utf8' });
-    assert.match(short.stdout, /not enough for one cycle/, 'a budget below one cycle must plan none');
+    assert.match(short.stdout, /not enough for one cycle/, 'a budget below 15 minutes must plan none');
+    const partial = spawnSync(process.execPath, [path.join(__dirname, '..', 'ai', 'ai_train.js'), '--dry-run', '0.5', '--session', path.join(directory, 's'),
+      '--models', path.dirname(target), '--registry', file], { encoding: 'utf8' });
+    assert.match(partial.stdout, /cycle 1 fresh .*paused at the end of the budget/, 'a budget below one cycle must plan it paused');
     assert.ok(!fs.existsSync(path.join(directory, 's', 'loop.json')), 'a dry run must not write loop state');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
@@ -1065,7 +1070,41 @@ async function testScorecard() {
   passed.push('scorecard');
 }
 
+// Resume (E224): a training phase stopped after its third update and run again with --resume goes on from that
+// update and ends with the weights of an uninterrupted run; a resume with other settings is refused.
+function testRunResume() {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-resume-'));
+  const script = path.join(__dirname, '..', 'ai', 'train_recipe.js');
+  const args = (out, extra = []) => [script, '--out', out, '--phases', 'foundation', '--set', 'phases.0.episodes=24',
+    '--set', 'phases.0.episodeTicks=200', '--set', 'phases.0.batchEpisodes=4', '--set', 'phases.0.snapshotProb=0',
+    '--set', 'workers=2', ...extra];
+  const run = (out, extra, env = {}) => spawnSync(process.execPath, args(out, extra),
+    { cwd: path.join(__dirname, '..', '..'), env: { ...process.env, ...env }, encoding: 'utf8', timeout: 300000 });
+  try {
+    const whole = path.join(directory, 'whole');
+    const cut = path.join(directory, 'cut');
+    assert.equal(run(whole, []).status, 0, 'the uninterrupted tiny run failed');
+    const stopped = run(cut, [], { NODEDWARVES_TRAINER_STOP_AFTER_SAVES: '3' });
+    assert.notEqual(stopped.status, 0, 'the test stop did not stop the phase');
+    assert.ok(fs.existsSync(path.join(cut, 'resume_foundation.pt')), 'no resume point after the stop');
+    const other = run(cut, ['--resume', '--set', 'phases.0.lr=0.0002']);
+    assert.match(other.stderr, /resume refused: settings changed/, 'a resume with other settings must be refused');
+    const resumed = run(cut, ['--resume']);
+    assert.equal(resumed.status, 0, `the resume failed: ${resumed.stderr}`);
+    assert.match(fs.readFileSync(path.join(cut, 'phase_foundation.log'), 'utf8'), /resumed foundation after 12 of 24 episodes/);
+    assert.ok(!fs.existsSync(path.join(cut, 'resume_foundation.pt')), 'the resume point must go when the phase ends');
+    const policy = (out) => { const { trainedAt, ...rest } = JSON.parse(fs.readFileSync(path.join(out, 'p.json'), 'utf8')); return rest; };
+    assert.deepStrictEqual(policy(cut), policy(whole), 'a resumed phase must end with the weights of an uninterrupted one');
+    const episodes = (out) => fs.readFileSync(path.join(out, 'metrics_foundation.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).episode);
+    assert.deepEqual(episodes(cut), episodes(whole), 'log lines after the resume point must not be written twice');
+    passed.push('run_resume');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 (async () => {
+  testRunResume();
   testRecipeIsValid();
   testRecipeRejectsMistakes();
   testTrainerReadsOnlyTheRunFolder();

@@ -28,7 +28,7 @@ const PYTHON = path.join(ROOT, ".venv", "bin", "python");
 
 // Parse CLI options into a plain object.
 function parseOptions(argv) {
-  const options = { rep: 1, sets: [], phases: null, bank: null, from: null, dryRun: false, bankOnly: false };
+  const options = { rep: 1, sets: [], phases: null, bank: null, from: null, dryRun: false, bankOnly: false, resume: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = () => {
@@ -44,11 +44,26 @@ function parseOptions(argv) {
     else if (arg === "--from") options.from = path.resolve(next());
     else if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--bank-only") options.bankOnly = true;
+    else if (arg === "--resume") options.resume = true;
     else throw new Error(`Unknown option: ${arg}`);
   }
   if (!options.out) throw new Error("--out is required");
   if (!Number.isInteger(options.rep) || options.rep < 1) throw new Error("--rep must be a positive integer");
   return options;
+}
+
+// The refusal of a resume whose settings changed (read by scripts/ai/ai_train.js, which then starts the run anew).
+const RESUME_MISMATCH = "resume refused: settings changed";
+
+// What an interrupted run must share with its resume: the game config file, the recipe with its sets, the start
+// policy's bytes, the replicate and the phases (worker counts change speed only and are left out).
+function runFingerprint(options, recipe, selected) {
+  const sha = (text) => crypto.createHash("sha256").update(text).digest("hex");
+  const { workers, ...shape } = recipe;
+  return sha(JSON.stringify({
+    config: sha(fs.readFileSync(path.join(ROOT, "config.json"), "utf8")), recipe: shape, rep: options.rep,
+    phases: selected.map(({ phase }) => phase.name), from: options.from ? sha(fs.readFileSync(options.from)) : null,
+  })).slice(0, 32);
 }
 
 // Apply `path=value` (JSON value) overrides to the recipe; array indexes are plain path segments.
@@ -299,7 +314,7 @@ function ensureSnapshotBank(recipe, bankConfigPath, bankConfig, fromPolicy, dryR
   const plan = settings.plan;
   const { dir, share } = bankLocation(recipe, bankConfig, fromPolicy, scenarios);
   if (fs.existsSync(path.join(dir, "manifest.json")) || dryRun) return dir;
-  fs.rmSync(dir, { recursive: true, force: true });
+  // An unfinished bank is resumed: the builder keeps the games it recorded as finished (game_<g>.json).
   console.log(`[recipe] building snapshot bank ${path.relative(ROOT, dir)} (${plan} plan, ${settings.games} games, policy share ${share}`
     + `${scenarios ? `, ${scenarios.length} scenarios` : ''})`);
   const args = [
@@ -442,7 +457,24 @@ async function main() {
   if (fs.existsSync(path.join(options.out, "run.json"))) {
     throw new Error(`${options.out} already holds a finished run; pick a new --out`);
   }
+  // Resume (--resume): an interrupted run goes on in its folder only with the settings it started with (the game
+  // config, the recipe with its sets, the start policy, the replicate and the phases); finished phases are kept,
+  // the bank and the scorecard pick up their finished games, the trainer its last update.
+  const fingerprint = runFingerprint(options, recipe, selected);
+  const startFile = path.join(options.out, "start.json");
+  if (options.resume && fs.existsSync(options.out)) {
+    const started = fs.existsSync(startFile) ? JSON.parse(fs.readFileSync(startFile, "utf8")).fingerprint : null;
+    if (started !== fingerprint) throw new Error(`${RESUME_MISMATCH}: ${options.out} was started with other settings or never recorded them`);
+  } else if (fs.existsSync(options.out) && !options.dryRun) {
+    // Without --resume an unfinished folder starts over: no earlier resume point or finished phase is read.
+    for (const name of fs.readdirSync(options.out)) {
+      if (/^resume_.*\.pt(\.tmp)?$/.test(name) || /^phase_.*\.done\.json$/.test(name)) fs.rmSync(path.join(options.out, name));
+    }
+  }
   fs.mkdirSync(options.out, { recursive: true });
+  if (!options.dryRun) fs.writeFileSync(startFile, `${JSON.stringify({ fingerprint }, null, 1)}\n`);
+  const doneFile = (phase) => path.join(options.out, `phase_${phase.name}.done.json`);
+  const anyPhaseDone = selected.some(({ phase }) => fs.existsSync(doneFile(phase)));
 
   // `payload` is what the trainer plays (with the phase's reward overrides), `plain` what the bank games play.
   const phaseFiles = selected.map(({ phase }) => {
@@ -483,7 +515,8 @@ async function main() {
     const top = Object.entries(focus.multipliers).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, m]) => `${n} x${m}`).join(", ");
     console.log(`[recipe] scenario focus (strength ${focus.strength}): ${top}`);
   }
-  if (options.from) {
+  // A resumed run whose first phase ended keeps that phase's policy in p.json.
+  if (options.from && !anyPhaseDone) {
     fs.copyFileSync(options.from, path.join(options.out, "p.json"));
     // A champion promoted from a checkpoint has no trainer state: the continuation then starts with a fresh
     // optimizer (the trainer logs it) instead of failing.
@@ -510,6 +543,12 @@ async function main() {
       console.log(`[recipe] ${phase.name}: ${PYTHON} ${args.join(" ")}`);
       return;
     }
+    if (fs.existsSync(doneFile(phase))) {
+      const done = JSON.parse(fs.readFileSync(doneFile(phase), "utf8"));
+      run.timing.push(done);
+      console.log(`[recipe] ${phase.name} already done (resumed run)`);
+      return;
+    }
     const started = Date.now();
     const result = spawnSync(PYTHON, args, { cwd: ROOT, env: childEnv(), encoding: "utf8", maxBuffer: 1 << 28 });
     const seconds = (Date.now() - started) / 1000;
@@ -523,6 +562,7 @@ async function main() {
     if (result.status !== 0) throw new Error(`${phase.name} failed (exit ${result.status}); see phase_${phase.name}.log`);
     const ppo = (result.stdout.match(/ppo\[[^\]]*\]/g) || []).slice(-1)[0] || "";
     run.timing.push({ phase: phase.name, seconds, ppo });
+    fs.writeFileSync(doneFile(phase), `${JSON.stringify({ phase: phase.name, seconds, ppo })}\n`);
     console.log(`[recipe] ${phase.name} ${seconds.toFixed(0)}s ${ppo}`);
   });
   if (hashModels() !== modelsBefore) {
@@ -534,7 +574,7 @@ async function main() {
 }
 
 module.exports = { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
-  gateScenarios, writeGateBankConfig, plannedBank };
+  gateScenarios, writeGateBankConfig, plannedBank, runFingerprint, RESUME_MISMATCH };
 
 if (require.main === module) {
   main().catch((error) => {

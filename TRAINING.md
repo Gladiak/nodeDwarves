@@ -80,17 +80,20 @@ identical weights. Run it again after pulling changes or upgrading macOS/Python.
 
 ### Choosing the number of hours
 
-A cycle takes roughly (measured on an M4 Pro, see section 5):
+A cycle takes roughly (on an M4 Pro; short cycles since E220, estimated from the night of 2026-12-10, where a
+training episode took 11 s and a focus episode, mostly in the hard scenarios, 22 s):
 
-| Cycle | Typical time | Extra the first time after a promotion |
+| Cycle | Typical time | Extra the first time after a promotion or a config change |
 |---|---|---|
-| `continue` | 1 h - 1 h 10 min | + 30 min to build its start snapshots |
-| `focus` | 1 h 30 min | + 30 min to build its start snapshots |
-| `fresh` | about 3 h | none (it starts from the council's snapshots) |
+| `continue` | about 1 h (240 episodes, the gate on 16 games) | + 25 min to build its start snapshots |
+| `focus` | about 1 h (96 episodes, the weak-scenario scan on 16 games) | + 25 min to build its start snapshots |
+| `fresh` | about 6 h (1,920 episodes) | none (it starts from the council's snapshots) |
 
-So 2 hours give one cycle, 3 hours give one or two (one right after a promotion), a night of 8 hours
-gives four. The loop never starts a cycle that its estimate says would end after your budget, so a
-budget of "until I come back" is safe: give the hours you have.
+So 1.5 hours give one cycle, a night of 8 hours gives five or six; a `fresh` cycle only starts in a long budget.
+Any change to `config.json` (the reward, the game) also rebuilds the start snapshots and replays the council's
+and the champion's gate games once, so the first cycle after it takes about 1 h 30 min. The budget is a deadline:
+at its end a running cycle is **paused** and the next call resumes it where it stopped (see Resuming), so give
+exactly the hours you have; with less than 15 minutes no cycle starts.
 
 The cycles follow the order `continue, focus, continue, focus, fresh` within one session folder
 (`experiments/runs/<date>_train`); a new day starts a new session and begins again with `continue`.
@@ -114,7 +117,12 @@ Stopped with Ctrl-C, a reboot or a closed lid? The finished cycles are kept. Res
 npm run ai:train -- --session experiments/runs/2026-12-01_train --hours 4
 ```
 
-An interrupted cycle restarts from its beginning; finished cycles and verdicts are never redone.
+An interrupted cycle is **resumed where it stopped** (E220): the start-snapshot games already played, the
+training phases already finished, the trainer's last update (saved after every update, a few episodes) and
+every evaluation game already played are kept. A resumed training phase ends with exactly the weights it would
+have had without the interruption. Finished cycles and verdicts are never redone. A cycle is resumed only with
+the settings it started with (`config.json`, the recipe and the champion); after a change it starts over, and
+the log says `restarting it` instead of `resuming it`.
 
 ## 4. Reading the console
 
@@ -127,7 +135,7 @@ verdict per cycle. Everything else (child scripts, scorecards, trainer details) 
 
 ```text
 Training for 8 h (until about 06:40), champion fixed_train/c02_focus
-Plan (estimates; a cycle starts only if it fits the time left):
+Plan (estimates; at the end of the time a running cycle is paused and resumed at the next call):
   cycle 1 continue ~1 h 36 min: continues the champion, builds its start snapshots first
   cycle 2 focus ~2 h: continues the champion, more games in its weak scenarios, builds its start snapshots first
   cycle 3 continue ~1 h 6 min: continues the champion
@@ -137,8 +145,8 @@ Full log: experiments/runs/2026-12-01_train/train.log  |  stop: Ctrl-C  |  resum
 ```
 
 - **champion**: the policy every candidate must beat (`none yet` means the council is the bar).
-- **builds its start snapshots first**: the first cycle of each kind after a promotion replays 48 games with
-  the new champion to collect mid-game positions to train from (~30 min, done once, then cached).
+- **builds its start snapshots first**: the first cycle of each kind after a promotion replays 16 games with
+  the new champion to collect mid-game positions to train from (~25 min, done once, then cached).
 - The plan is an estimate. After the first cycle the loop uses the speed it measured on your machine.
 
 ### Health lines
@@ -374,13 +382,13 @@ Training uses Proximal Policy Optimization:
 
 Training reward is not the goal; the gate judges whole games with `scripts/ai/scorecard.js`:
 
-1. **The long game (20k)**: 32 fixed games of 20,000 ticks (the standard world x3 and the hard tier:
+1. **The long game (20k)**: 16 fixed games of 20,000 ticks (32 before E220) (the standard world x3 and the hard tier:
    compound crisis, Underrealm late gauntlet, full simulation), endgame on. The score is **rpp**, reward
    per planned tick: an extinction at tick 5,000 scores zero for the 15,000 ticks it did not live. The
    candidate must gain at least 0.005 with its lower bound (gain - 1 SE) above zero.
-2. **Fresh confirmation**: a pass is replayed on 48 new games seeded from the candidate itself; the gain
+2. **Fresh confirmation**: a pass is replayed on 24 new games (48 before E220) seeded from the candidate itself; the gain
    must hold there too. This removes lucky streaks on the fixed set.
-3. **Early-game guards (8k)**: over 72 games (fixed and fresh) of 8,000 ticks the candidate may grow more
+3. **Early-game guards (8k)**: over 40 games (16 fixed and 24 fresh; 72 before E220) of 8,000 ticks the candidate may grow more
    slowly (a prudent start is a choice), but may not have more extinctions or avoidable deaths beyond one
    standard error.
 4. **Council floor**: against a champion, the candidate must also be no worse than the council on reward,

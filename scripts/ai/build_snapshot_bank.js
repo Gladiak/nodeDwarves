@@ -107,6 +107,18 @@ async function main() {
   options.standardSize = require(path.join(ROOT, 'experiments', 'challenge_probe.js')).standardSize(JSON.parse(fs.readFileSync(path.resolve(options.config), 'utf8')));
   fs.mkdirSync(options.out, { recursive: true });
   const manifest = [];
+  // Resume: a game recorded as finished (game_<g>.json, written when its last snapshot is saved, with every one
+  // of its snapshots still on disk) is kept; any other game is played again from its reset (games are independent).
+  const gameFile = (index) => path.join(options.out, `game_${String(index).padStart(3, '0')}.json`);
+  const finished = new Set();
+  for (let index = 0; index < options.games; index += 1) {
+    if (!fs.existsSync(gameFile(index))) continue;
+    const entries = JSON.parse(fs.readFileSync(gameFile(index), 'utf8'));
+    if (!entries.every((entry) => fs.existsSync(path.join(options.out, entry.file)))) continue;
+    manifest.push(...entries);
+    finished.add(index);
+  }
+  if (finished.size) process.stdout.write(`[bank] resuming: ${finished.size}/${options.games} games already done\n`);
   let next = 0;
   const worker = async () => {
     const server = startServer(path.resolve(options.config));
@@ -114,7 +126,13 @@ async function main() {
       while (next < options.games) {
         const gameIndex = next;
         next += 1;
-        await playGame(server, options, gameIndex, manifest);
+        if (finished.has(gameIndex)) continue;
+        const entries = [];
+        await playGame(server, options, gameIndex, entries);
+        const tmp = `${gameFile(gameIndex)}.tmp`;
+        fs.writeFileSync(tmp, `${JSON.stringify(entries)}\n`);
+        fs.renameSync(tmp, gameFile(gameIndex));
+        manifest.push(...entries);
         process.stdout.write(`[bank] game ${gameIndex + 1}/${options.games} done\n`);
       }
     } finally {

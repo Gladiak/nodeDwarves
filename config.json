@@ -3447,10 +3447,10 @@
         "patience": 4,
         "repBase": 100,
         "estimate": {
-          "secondsPerEpisode": 4.8,
-          "evaluationHours": 0.4,
-          "focusHours": 0.4,
-          "bankHours": 0.5
+          "secondsPerEpisode": 11,
+          "evaluationHours": 0.35,
+          "focusHours": 0.15,
+          "bankHours": 0.4
         },
         "report": {
           "everyMinutes": 15,
@@ -3463,14 +3463,14 @@
         "sets": {
           "fresh": {},
           "continue": {
-            "phases.0.episodes": 480,
+            "phases.0.episodes": 240,
             "phases.0.lr": 0.0001,
             "phases.0.lrFinal": 0.00005,
             "phases.0.entropyCoef": 0.002,
             "phases.0.difficultyStart": 1
           },
           "focus": {
-            "phases.0.episodes": 480,
+            "phases.0.episodes": 96,
             "phases.0.lr": 0.0001,
             "phases.0.lrFinal": 0.00005,
             "phases.0.entropyCoef": 0.002,
@@ -3498,8 +3498,8 @@
         "policyLagBatches": 1,
         "scenarioFocus": {
           "strength": 0,
-          "games": 48,
-          "ticks": 20000,
+          "games": 16,
+          "ticks": 12000,
           "seedBase": 400001
         },
         "guardrails": {
@@ -3516,7 +3516,7 @@
         "snapshotBank": {
           "dir": ".cache/snapshot_bank",
           "plan": "gate",
-          "games": 48,
+          "games": 16,
           "policyShare": 0.5,
           "ticks": [
             2000, 4000, 6000, 8000, 10000, 12000, 14000, 16000, 18000, 20000,
@@ -3727,14 +3727,14 @@
           "name": "8k",
           "plan": "eval",
           "ticks": 8000,
-          "games": 24,
+          "games": 16,
           "seedBase": 100000
         },
         {
           "name": "20k",
           "plan": "mixed",
           "ticks": 20000,
-          "games": 32,
+          "games": 16,
           "seedBase": 101,
           "scenarios": [
             "standard",
@@ -3755,7 +3755,7 @@
         "guards": ["extinctions", "avoidableRate"],
         "confirm": {
           "enabled": true,
-          "games": 48,
+          "games": 24,
           "lcbZ": 1,
           "poolGuards": true
         },

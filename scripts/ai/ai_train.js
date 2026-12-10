@@ -148,13 +148,18 @@ function evaluationProtocol(config, evalSets, against) {
   return { settings: registry.settingsDigest(settings), sources: sourcesDigest().slice(0, 16), screenSeed: screen.seedBase };
 }
 
-// Why the loop should not start another cycle (null = go on). `estimateHours` is the next cycle's estimate.
+// Least time left for which a cycle still starts (E224): cycles resume, so a cycle that does not fit is paused at the
+// end of the budget and goes on at the next call, with nothing lost.
+const MIN_START_HOURS = 0.25;
+
+// Why the loop should not start another cycle (null = go on). `estimateHours` is the next cycle's estimate (shown
+// only: since E224 a cycle that would end after the budget starts anyway and is paused at its end).
 function stopReason(state, settings, options, elapsedHours, estimateHours) {
   if (options.cycles && state.cycles.length - state.resumedWith >= options.cycles) return `${options.cycles} cycles done`;
   if (state.stale >= settings.patience) return `patience: ${state.stale} cycles in a row without a promotion or a better gate lower bound`;
-  if (elapsedHours + estimateHours > settings.hours) {
+  if (settings.hours - elapsedHours < MIN_START_HOURS) {
     return `time budget: ${report.duration(elapsedHours)} used of ${report.duration(settings.hours)}, `
-      + `the next cycle needs about ${report.duration(estimateHours)}`;
+      + `less than ${report.duration(MIN_START_HOURS)} left (the next cycle needs about ${report.duration(estimateHours)})`;
   }
   return null;
 }
@@ -303,18 +308,40 @@ function trainingStage(dir, bank, focus) {
 
 // Train one cycle; returns the run folder's policy, or a guardrail stop.
 async function train(out, dir, rep, from, sets) {
+  // An interrupted cycle is resumed where it stopped (finished bank games, phases, trainer updates and evaluation
+  // games kept) when it was started with the settings it would start with now; otherwise it starts anew.
+  let resume = false;
   if (fs.existsSync(dir) && !fs.existsSync(path.join(dir, 'run.json'))) {
-    out.detail(`[ai:train] ${path.basename(dir)} was interrupted; restarting it\n`);
-    fs.rmSync(dir, { recursive: true, force: true });
+    resume = resumable(dir, rep, from, sets);
+    if (resume) out.detail(`[ai:train] ${path.basename(dir)} was interrupted; resuming it\n`);
+    else {
+      out.detail(`[ai:train] ${path.basename(dir)} was interrupted with other settings; restarting it\n`);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   }
   if (!fs.existsSync(path.join(dir, 'run.json'))) {
     const status = await runNode(out, path.join('scripts', 'ai', 'train_recipe.js'), ['--out', dir, '--rep', String(rep),
-      ...(from ? ['--from', from] : []), ...sets.flatMap((s) => ['--set', s])]);
+      ...(from ? ['--from', from] : []), ...sets.flatMap((s) => ['--set', s]), ...(resume ? ['--resume'] : [])]);
     const stops = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^guardrail_.*\.json$/.test(f)) : [];
     if (status !== 0 && stops.length) return { stop: JSON.parse(fs.readFileSync(path.join(dir, stops[0]), 'utf8')) };
     if (status !== 0) throw new Error(`training failed in ${path.relative(ROOT, dir)} (exit ${status}); see its phase logs`);
   }
   return { policy: path.join(dir, 'p.json') };
+}
+
+// Whether an interrupted cycle folder was started with the settings this cycle would start with now (the
+// fingerprint scripts/ai/train_recipe.js records in start.json).
+function resumable(dir, rep, from, sets) {
+  try {
+    const recipeTools = require('./train_recipe');
+    const recorded = JSON.parse(fs.readFileSync(path.join(dir, 'start.json'), 'utf8')).fingerprint;
+    const base = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    const recipe = recipeTools.validateRecipe(recipeTools.applySets(JSON.parse(JSON.stringify(base.ai.training.recipe)), sets));
+    const selected = recipe.phases.map((phase, index) => ({ phase, index }));
+    return recorded === recipeTools.runFingerprint({ rep, from: from ? path.resolve(from) : null }, recipe, selected);
+  } catch (error) {
+    return false;
+  }
 }
 
 // Seconds and episodes the cycle's training phases took (run.json), for the measured pace.
@@ -365,14 +392,19 @@ async function main() {
   const maxCycles = options.cycles || null;
   const planNow = (first, hours) => {
     const hasChampion = isV2Policy(championFile);
-    return planFrom(rawConfig, settings, options, championFile, hasChampion, first, hours, measuredPace(state.cycles),
+    const whole = planFrom(rawConfig, settings, options, championFile, hasChampion, first, hours, measuredPace(state.cycles),
       maxCycles ? Math.max(0, maxCycles - (state.cycles.length - state.resumedWith)) : null);
+    if (whole.length || hours < MIN_START_HOURS || (maxCycles && state.cycles.length - state.resumedWith >= maxCycles)) return whole;
+    // Not enough for a whole cycle: the next one starts and is paused at the end of the budget (E224).
+    const partial = planFrom(rawConfig, settings, options, championFile, hasChampion, first, 1e6, measuredPace(state.cycles), 1);
+    return partial.map((p) => ({ ...p, paused: true }));
   };
   const plan = planNow(state.cycles.length + 1, settings.hours);
   // One plan entry in words.
   const planEntry = (p) => `cycle ${p.cycle} ${p.kind} ~${report.duration(p.hours)}: `
     + `${continuesChampion(p.kind) ? 'continues the champion' : 'trains from scratch'}${p.focus ? ', more games in its weak scenarios' : ''}`
-    + `${p.buildsBank ? ', builds its start snapshots first' : ''}`;
+    + `${p.buildsBank ? ', builds its start snapshots first' : ''}`
+    + `${p.paused ? `; paused at the end of the budget and resumed at the next call` : ''}`;
 
   if (options.dryRun) {
     const entries = registry.readRegistry(options.registry);
@@ -411,14 +443,16 @@ async function main() {
   const end = new Date(started + settings.hours * 3.6e6);
   say(report.paint(`Training for ${report.duration(settings.hours)} (until about ${report.clock(end)}), champion `
     + `${isV2Policy(championFile) ? championName(championFile) : 'none yet: candidates face the council'}`, 'bold', color));
-  say('Plan (estimates; a cycle starts only if it fits the time left):');
+  say('Plan (estimates; at the end of the time a running cycle is paused and resumed at the next call):');
   plan.forEach((p) => say(`  ${planEntry(p)}`));
   say(report.paint(`Machine: ${require('./hardware').describe(config.ai.training.recipe)}`, 'dim', color));
   say(report.paint(`Full log: ${rel(path.join(sessionDir, 'train.log'))}  |  stop: Ctrl-C  |  resume: ${resumeHint}`, 'dim', color));
 
   stayAwake(say);
   writeState(state);
+  let deadline = null;
   const finish = (status, reason) => {
+    clearTimeout(deadline);
     Object.assign(state, { status, stopReason: reason, current: null, finishedAt: new Date().toISOString() });
     writeState(state);
   };
@@ -431,6 +465,16 @@ async function main() {
   };
   process.on('SIGINT', () => stop('stopped by the user, Ctrl-C', 130));
   process.on('SIGTERM', () => stop('stopped by a signal', 143));
+  // The budget is a deadline (E224): at its end a running cycle is paused (its finished bank games, phases, trainer
+  // updates and evaluation games kept) and the next call resumes it.
+  deadline = setTimeout(() => {
+    const running = state.current;
+    stopChildren();
+    finish('paused', 'time budget reached');
+    say(report.paint(`[${report.clock(new Date())}] Time is up: ${running ? `cycle ${running.cycle} ${running.kind} paused, its finished work kept` : 'stopped'}. `
+      + `Resume with: ${resumeHint}`, 'orange', color));
+    process.exit(0);
+  }, Math.max(0, started + settings.hours * 3.6e6 - Date.now()));
 
   // Stage tracking of the running cycle and the health line.
   const watch = settings.report.watch;
