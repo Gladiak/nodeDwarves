@@ -19,6 +19,7 @@ const { getSchismModifier } = require('../culture/schism');
 const { clearDeadSocialLinks } = require('../culture/social_drama');
 const { buildPlaceLocation, registerPlace } = require('../../identity/place_identity');
 const { floorFactor } = require('../guild/guild_effects');
+const { addOre } = require('../economy/lode');
 
 const DEFAULT_NODE_TEMPLATES = {
   stone: {
@@ -2752,6 +2753,7 @@ function updateLayerGathering(state, config, layer, economyConfig) {
     node.remaining = Math.max(0, Number(node.remaining || 0) - extracted);
     layer.economy.lastWorkedTick = Number(state.tick || 0);
     addStockpileResource(state.stockpile, node.resource, extracted);
+    addOre(state, config, node.resource, extracted, 'deep');
     addNestedValue(layer.economy.totalGathered, node.resource, extracted);
     addNestedValue(state.underrealm.economy.totalGathered, node.resource, extracted);
   }
@@ -2794,6 +2796,7 @@ function applyLayerRareDrops(state, config, layer, guards, economyConfig) {
       continue;
     }
     addStockpileResource(state.stockpile, resourceId, amount);
+    addOre(state, config, resourceId, amount, 'deep');
     addNestedValue(layer.economy.totalRareDrops, resourceId, amount);
     addNestedValue(state.underrealm.economy.totalRareDrops, resourceId, amount);
     emitUnderrealmMilestone(
@@ -2857,6 +2860,7 @@ function applyLayerProspectionDrops(state, config, layer, miners, guards) {
       return;
     }
     addStockpileResource(state.stockpile, dropConfig.resource, amount);
+    addOre(state, config, dropConfig.resource, amount, 'deep');
     addNestedValue(layer.economy.totalRareDrops, dropConfig.resource, amount);
     addNestedValue(underrealm.economy.totalRareDrops, dropConfig.resource, amount);
     addNestedValue(underrealm.shrines.stats.prospectionFinds, dropConfig.resource, amount);

@@ -521,9 +521,12 @@ function assignMineJobs(state, config, idleDwarves, roleConfig, emergency, optio
       Number(minersByMine[job.structureId] || 0) + 1;
   }
 
+  // B1 (BALANCE.md): a mine's places grow with its level (`minersPerLevel` places a level, off at 0).
+  const perLevel = Math.max(0, Number(mineConfig.minersPerLevel || 0));
   for (const mine of mines) {
     const active = Number(minersByMine[mine.id] || 0);
-    let openSlots = minersPerMine - active;
+    const places = minersPerMine + Math.floor((Math.max(1, Number(mine.level || 1)) - 1) * perLevel);
+    let openSlots = places - active;
     while (openSlots > 0 && idleDwarves.length > 0) {
       const preferred = roleConfig.enabled
         ? takeIdleDwarf(idleDwarves, "gatherer")

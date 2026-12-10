@@ -9,6 +9,7 @@ const { carryMythsAcrossCycle } = require('../culture/myths');
 const { carryTemplePrestigeAcrossCycle } = require('../culture/temple');
 const { carryWarriorCompanyAcrossCycle } = require('./warriors');
 const { carryRefinementTracker } = require('../../telemetry/refinement');
+const { lodeActive, lodeWorkedOut } = require('../economy/lode');
 const {
   emitEndgameArtifactCollectionCompleted,
   emitEndgameCycleClosed,
@@ -148,6 +149,10 @@ function shouldTriggerEndgameReset(state, config) {
   const endgame = getEndgameConfig(config);
   if (endgame.enabled === false) {
     return false;
+  }
+  // `endgame.trigger` "lode" (LODE.md): the Age ends once the mountain's lode is worked out to its end share.
+  if (lodeActive(config)) {
+    return lodeWorkedOut(state, config);
   }
   if (!areAllArtifactsFound(config, state)) {
     clearArtifactsCompletionTick(state);

@@ -225,3 +225,39 @@ Open (the user):
   their Age later than the standard is a rule of section 9.
 - **The council and the champion.** Without the lode mining rule the council stops the mines when stone is full;
   the champion does not see the lode until a fresh training.
+
+## 13. What was built and measured (E224)
+
+Built on `refactor/age-end`, every part behind a switch and off (fingerprint IDENTICAL to 3.7.0):
+
+- `endgame.trigger` `lode` and `endgame.lode` (`src/simulation/economy/lode.js`): the weighed ore of the surface
+  mines (after every output multiplier) and of the Underrealm's nodes, rare drops and prospection, booked by source
+  against the reserve; the Age ends at the end share. `state.lode` exists only with the lode on.
+- `workPlan.lodeMining`: with the lode and food and water safe, the mines are worked whatever the stone in store,
+  built by the delvers and the spare builders, the spare builders mine, and the mines are raised first.
+- B1 (`BALANCE.md`): `structures.mine.minersPerLevel` (places a level) and `maxPerVillage` (mines for every village).
+- Contracts: `scripts/test/test_lode_contracts.js`. Not built yet: the lode in the dashboard, the Colony Report and
+  the legend, the transition texts, game 3.8.0 and its migration.
+
+Measured (16 set D games, council, `DEVELOPMENT.md` E224):
+
+- **Today's ore**: 77,800 weighed units at the Age end (median), half from the deep floors. Below ground the nodes
+  bind the rate (the worked floor's iron nodes under a fifth of their capacity in 82% of the samples), not the crew.
+- **The lode alone** (the mining rule, today's mines): a reserve of 103,800 puts the median Age end at 19,000
+  (standard 18,000, hard 22,600); more births end it later (+2,000 ticks, SE 590): labour does not count.
+- **The lode with B1** (0.5 places a level, one mine a village), same reserve: the Age ends 6,450 ticks sooner (SE
+  345) at the same population; fewer births end it 2,400 ticks later than the council, more births no sooner. The
+  mines' places fill at the council's size, and beyond it food and water are unsafe more often, which stops the
+  mining rule. The paired SE of the Age end is 345-525 ticks, against 970-1,360 for today's.
+- **A new risk**: with B1 the surface gives 90-94% of the lode and the colony goes less deep (floor 4-5 against
+  7-8 at 20,000 ticks).
+
+Next, before the user's adoption:
+
+1. **The lode split by layer**: the surface share of the reserve capped (the veins near the surface run dry first),
+   so the deep floors carry the rest of the Age.
+2. **The Age's length** with B1 (decision 3): today's median (a reserve near 280,000) or the shorter Age B1 gives at
+   today's reserve.
+3. **Capacity past the council's size**: more mines with more villages, places by level, the deep nodes by the floor's
+   exploration, so more dwarves keep counting while they are fed and watered.
+4. Then the player's view, game 3.8.0 and the complete set (section 9).

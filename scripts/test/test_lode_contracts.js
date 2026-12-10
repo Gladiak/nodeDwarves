@@ -1,0 +1,152 @@
+#!/usr/bin/env node
+'use strict';
+
+// The lode Age end (LODE.md, `endgame.trigger` "lode") and the mines' places that grow with their level (BALANCE.md
+// B1, `structures.mine.minersPerLevel`, `maxPerVillage`), all off by default. Off: a game keeps no lode, its mines
+// hold `minersPerMine` places and at most `maxCount` mines. The books: only weighed ore counts, stone never, never
+// above the reserve, each unit booked once under its source. On a seeded game with the lode and the council's mining
+// rule: the books add up, the mines are worked while the stone in store is at its target, and the Age ends once the
+// end share is worked out; the same seed mines the same ore.
+
+const assert = require('assert/strict');
+const { loadConfig } = require('../../src/config');
+const { buildRuntime } = require('../../src/runtime');
+const { createInitialState } = require('../../src/state');
+const { stepState } = require('../../src/simulation');
+const lode = require('../../src/simulation/economy/lode');
+const { assignMineJobs } = require('../../src/simulation/economy/jobs');
+const { getStockpileRatio } = require('../../src/simulation/economy/resources');
+
+const SEED = 101;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// The game's config, with the lode and the mining rule on when `on`.
+function gameConfig(on, reserve = 1e9) {
+  const config = loadConfig();
+  config.display.terrain = { ...(config.display.terrain || {}), seed: SEED };
+  if (on) {
+    config.endgame.trigger = 'lode';
+    config.endgame.lode.reserve = reserve;
+    config.workPlan.lodeMining.enabled = true;
+  }
+  return config;
+}
+
+function play(config, ticks, onTick) {
+  const original = Math.random;
+  Math.random = mulberry32(SEED);
+  try {
+    const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+    const state = createInitialState(config, runtime);
+    for (let t = 1; t <= ticks; t += 1) {
+      stepState(state, config, runtime, null);
+      if (onTick && onTick(state, t) === false) break;
+    }
+    return state;
+  } finally {
+    Math.random = original;
+  }
+}
+
+function checkDefaults() {
+  const config = loadConfig();
+  assert.equal(config.endgame.trigger, 'artifacts', 'the artifacts end the Age by default');
+  assert.equal(lode.lodeActive(config), false, 'the lode is off by default');
+  assert.equal(config.workPlan.lodeMining.enabled, false, 'the mining rule is off by default');
+  assert.equal(config.structures.mine.minersPerLevel, 0, 'mine places do not grow by default');
+  assert.equal(config.structures.mine.maxPerVillage, 0, 'mines per village off by default');
+  const off = { endgame: { ...config.endgame, enabled: false, trigger: 'lode', lode: { ...config.endgame.lode, reserve: 10 } } };
+  assert.equal(lode.lodeActive(off), false, 'no lode while the endgame is off');
+}
+
+function checkBooks() {
+  const config = gameConfig(true, 100);
+  const state = { stockpile: {} };
+  assert.equal(lode.addOre(state, config, 'stone', 50, 'surface'), 0, 'stone is not ore');
+  assert.equal(state.lode, undefined, 'nothing booked, no state');
+  assert.equal(lode.addOre(state, config, 'iron', 10, 'surface'), 10, 'iron at weight 1');
+  assert.equal(lode.addOre(state, config, 'mithril', 2, 'deep'), 10, 'mithril at its weight');
+  assert.equal(lode.addOre(state, config, 'iron', -5, 'deep'), 0, 'nothing negative');
+  assert.equal(lode.addOre(state, config, 'iron', 500, 'deep'), 80, 'never above the reserve');
+  assert.equal(state.lode.extracted, 100);
+  assert.deepEqual(state.lode.bySource, { surface: 10, deep: 90 });
+  assert.equal(lode.lodeShare(state), 1);
+  assert.equal(lode.lodeWorkedOut(state, config), true);
+  const offState = { stockpile: {} };
+  assert.equal(lode.addOre(offState, loadConfig(), 'iron', 10, 'surface'), 0, 'off books nothing');
+  assert.equal(offState.lode, undefined, 'and writes no state');
+  const snapshot = lode.oreSnapshot({ stockpile: { iron: 3, stone: 9 } }, config);
+  assert.equal(snapshot.stone, undefined, 'the snapshot holds the weighed resources only');
+  assert.equal(snapshot.iron, 3);
+}
+
+function checkMinePlaces() {
+  const config = loadConfig();
+  const mine = { id: 'm1', type: 'mine', level: 5, x: 1, y: 1 };
+  const dwarves = () => Array.from({ length: 20 }, (_, i) => ({ id: `d${i}`, job: null }));
+  const run = (perLevel) => {
+    const cfg = { ...config, structures: { ...config.structures, mine: { ...config.structures.mine, minersPerLevel: perLevel } } };
+    const state = { structures: [mine], jobs: [], jobCounter: 0 };
+    assignMineJobs(state, cfg, dwarves(), { enabled: false }, false);
+    return state.jobs.length;
+  };
+  assert.equal(run(0), config.structures.mine.minersPerMine, 'off: minersPerMine places');
+  assert.equal(run(0.5), config.structures.mine.minersPerMine + 2, 'level 5 at 0.5 a level: two more places');
+}
+
+function checkOff() {
+  const config = gameConfig(false);
+  const state = play(config, 3000);
+  assert.equal(state.lode, undefined, 'no lode state with the switch off');
+  const mines = state.structures.filter((s) => s.type === 'mine').length;
+  assert.ok(mines <= config.structures.mine.maxCount, 'no more mines than maxCount');
+}
+
+function checkOn() {
+  const config = gameConfig(true);
+  let minedAtTarget = 0;
+  const state = play(config, 6000, (s) => {
+    if (s.lode) {
+      const sum = Object.values(s.lode.bySource).reduce((a, b) => a + b, 0);
+      assert.ok(Math.abs(sum - s.lode.extracted) < 1e-6, 'the sources add up to the lode');
+      assert.ok(s.lode.extracted <= s.lode.reserve, 'never above the reserve');
+    }
+    if (getStockpileRatio(s, config, 'stone') >= 1 && s.jobs.some((job) => job.type === 'mine')) minedAtTarget += 1;
+  });
+  assert.ok(state.lode && state.lode.extracted > 0, 'ore booked');
+  assert.ok(state.lode.bySource.surface > 0, 'the surface mines feed the lode');
+  assert.ok(minedAtTarget > 0, 'the mines are worked with the stone at its target');
+  const again = play(gameConfig(true), 6000);
+  assert.equal(again.lode.extracted, state.lode.extracted, 'the same seed mines the same ore');
+
+  // A small lode ends the Age once its end share is worked out.
+  const small = gameConfig(true, 200);
+  let endedAt = null;
+  let shareBefore = 0;
+  play(small, 12000, (s, t) => {
+    if (Number(s.cycleStats && s.cycleStats.count || 0) > 0) { endedAt = t; return false; }
+    shareBefore = lode.lodeShare(s);
+    return true;
+  });
+  assert.ok(endedAt !== null, 'the Age ends with the lode');
+  // The trigger reads the books after the tick's mining, so the tick before stood within one tick's ore of the share.
+  assert.ok(shareBefore >= small.endgame.lode.endShare - 0.02 && shareBefore < 1, 'and only once the end share is worked out');
+}
+
+const checks = [checkDefaults, checkBooks, checkMinePlaces, checkOff, checkOn];
+for (const check of checks) {
+  const started = Date.now();
+  check();
+  console.log(`ok ${check.name} (${Date.now() - started} ms)`);
+}
+console.log('lode contracts passed');

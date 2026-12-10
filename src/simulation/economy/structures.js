@@ -697,7 +697,9 @@ function createSawmillBuildJob(state, config, runtime, reservedPositions) {
 // Create a mine build job.
 function createMineBuildJob(state, config, runtime, reservedPositions) {
   const mineConfig = (config.structures && config.structures.mine) || {};
-  const maxCount = Number(mineConfig.maxCount ?? 0);
+  // B1 (BALANCE.md): `maxPerVillage` mines for every village (off at 0) when that is more than `maxCount`.
+  const perVillage = Math.max(0, Math.floor(Number(mineConfig.maxPerVillage || 0)));
+  const maxCount = Math.max(Number(mineConfig.maxCount ?? 0), perVillage * (state.villages || []).length);
   const existingMines = (state.structures || []).filter((structure) => structure.type === 'mine').length;
   const queuedMines = countQueuedBuildJobs(state, 'mine');
   if (maxCount > 0 && existingMines + queuedMines >= maxCount) {

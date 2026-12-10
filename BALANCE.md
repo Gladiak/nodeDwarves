@@ -175,7 +175,8 @@ Proposed balance measures (for specification v5, the user's decision), read from
 
 Each behind a switch, off until measured, in this order (it follows the dependencies):
 
-- **B1. Work that grows with investment.** A mine's places grow with its level (for example `minersPerMine` 4 plus
+- **B1. Work that grows with investment** (built behind switches and measured with the lode in E224: the same lode
+  worked out about 6,400 ticks sooner at the same population; labour counts up to the council's size; `LODE.md` 13). A mine's places grow with its level (for example `minersPerMine` 4 plus
   one every two levels), mines per settlement near rock instead of 2 in the colony, the armory's workers with its
   level, the Underrealm's nodes per floor with the exploration of the floor. Upgrades then buy work places as well
   as a percent, which gives them the payback E221 did not find (`LODE.md` decision 6).

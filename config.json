@@ -5168,7 +5168,8 @@
     "upgradeOrder": "advance",
     "advanceStructures": ["armory", "mithril_forge", "mine"],
     "climbStructures": ["mine"],
-    "guardsGather": true
+    "guardsGather": true,
+    "lodeMining": { "enabled": false }
   },
   "castes": {
     "quotas": {
@@ -5276,6 +5277,12 @@
     "enabled": true,
     "resetPopulation": 30,
     "minTicksAfterArtifacts": 1800,
+    "trigger": "artifacts",
+    "lode": {
+      "reserve": 0,
+      "endShare": 0.9,
+      "weights": { "iron": 1, "mithril": 5, "adamantio": 8, "mana_crystal": 8, "embersteel": 10, "ironshade": 10 }
+    },
     "transition": {
       "enabled": true,
       "fadeOutTicks": 80,
@@ -6972,6 +6979,8 @@
       "capacity": 1,
       "maxCount": 2,
       "minersPerMine": 4,
+      "minersPerLevel": 0,
+      "maxPerVillage": 0,
       "buildWhenNoMine": false,
       "preferBeforeVillageCount": 2,
       "preferExtraAlways": true,
