@@ -309,5 +309,9 @@ before a release, most important first:
    is dropped (`minArtifactCompletionRatio` 0; the World map's holds keep 0.35): the temple raises the mines' and the
    forests' output, so under the lode it is part of the work, and built at once it ends the Age sooner.
 6. **The mine's level curve** (decision 6) and the rare-mineral rules of the work plan (`workPlan.rareMinerals`, Q2/Q3,
-   written to finish the artifacts): to be judged again under the lode.
+   written to finish the artifacts): to be judged again under the lode. First finding (E233): the mines raised first
+   left the armory and the mithril forge behind, so the floors' champion fights (fought by the ruins' party with
+   their gear) were won later and the colony went down about two floors more slowly; the advance order kept under the
+   lode (`workPlan.lodeMining.upgrades` `advance`) restored the descent of 3.7.0 and ended the Age sooner on 6 games;
+   the complete set decides.
 7. **Capacity past the council's size** (13, step 3): more births still do not end the Age sooner beyond it.

@@ -5188,7 +5188,7 @@
     "advanceStructures": ["armory", "mithril_forge", "mine"],
     "climbStructures": ["mine"],
     "guardsGather": true,
-    "lodeMining": { "enabled": true }
+    "lodeMining": { "enabled": true, "upgrades": "mines" }
   },
   "castes": {
     "quotas": {

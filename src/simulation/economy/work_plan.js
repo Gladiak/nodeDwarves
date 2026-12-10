@@ -60,6 +60,10 @@ function getWorkPlanSettings(config) {
     // The lode (LODE.md, `workPlan.lodeMining`): while the Age ends with the lode and food and water are safe, the
     // mines are worked whatever the stone in store, spare builders mine and the mines are raised first.
     lodeMining: Boolean(raw.lodeMining && raw.lodeMining.enabled === true),
+    // What the spare builders raise first under the lode: `mines` (the mines, E228) or `advance` (the advance order
+    // of `upgradeOrder`, the armory and the mithril forge first while the ruins are unfinished: their gear wins the
+    // floors' champion fights that open the way down, E233).
+    lodeUpgrades: String(raw.lodeMining && raw.lodeMining.upgrades),
     // v2 construction builders still take under the levy (wells, latrines: the works that end it, E82).
     levyWorks: new Set(Array.isArray(raw.levyWorks) ? raw.levyWorks.map(String) : ['water', 'sanitation']),
   };
@@ -292,7 +296,7 @@ function planWork(state, config, runtime, action) {
       // Q3 `upgradeOrder` "advance": while the ruins or artifacts are unfinished, `advanceStructures` first (one mine
       // of `climbStructures` climbing to the rare-drop levels), then the lowest-level structure; otherwise and with
       // "listed" the placement order.
-      const upgradeOptions = lodeMine
+      const upgradeOptions = lodeMine && settings.lodeUpgrades !== 'advance'
         ? { priority: ['mine'], climb: ['mine'] }
         : settings.upgradeOrder === 'advance' && advanceNeedsRareMinerals(state, config)
           ? { priority: settings.advanceStructures, climb: settings.climbStructures }

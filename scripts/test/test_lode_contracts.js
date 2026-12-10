@@ -256,7 +256,24 @@ function checkView() {
   }
 }
 
-const checks = [checkDefaults, checkBooks, checkLayers, checkVeinPace, checkMinePlaces, checkOff, checkOn, checkView];
+// What the spare builders raise first under the lode (`workPlan.lodeMining.upgrades`, E233): `mines` puts the mines
+// first, `advance` the armory and the mithril forge (the gear of the floors' champion fights) while the ruins are
+// unfinished; the same seeded game, played both ways.
+function checkUpgradeOrder() {
+  const highest = (state, type) => Math.max(0, ...state.structures.filter((s) => s.type === type).map((s) => Number(s.level || 1)));
+  const played = {};
+  for (const order of ['mines', 'advance']) {
+    const config = gameConfig(true);
+    config.workPlan.lodeMining.upgrades = order;
+    const state = play(config, 7000);
+    played[order] = { armory: highest(state, 'armory') + highest(state, 'mithril_forge'), mine: highest(state, 'mine') };
+  }
+  assert.equal(loadConfig().workPlan.lodeMining.upgrades, 'mines', 'the mines first by default until measured');
+  assert.ok(played.advance.armory >= played.mines.armory, `the advance order raises the armory and the forge at least as soon: ${JSON.stringify(played)}`);
+  assert.ok(played.mines.mine > played.advance.mine, `the mines order raises the mines higher, the advance order leaves them for the gear: ${JSON.stringify(played)}`);
+}
+
+const checks = [checkDefaults, checkBooks, checkLayers, checkVeinPace, checkMinePlaces, checkOff, checkOn, checkView, checkUpgradeOrder];
 for (const check of checks) {
   const started = Date.now();
   check();
