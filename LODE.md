@@ -298,9 +298,10 @@ before a release, most important first:
    veins left and, once they are spent, why the mine brings up stone; the Event Log tells when the surface veins run
    dry and, first in the new Age's log, that the lode was worked out; the first transition message speaks of the lode;
    README's Age end; English and Italian. Not done: the legend (the lode has no map symbol).
-3. **The complete set** (section 9.3): set D and the fresh set, 96 games, about 1.5 hours for two arms, per tier
-   against the specification; then the preset tiers (`experiments/preset_probe.js`, hours) and specification S1
-   written for the lode.
+3. **The complete set** (section 9.3): done (E234): 3.8.0 against 3.7.0 green in every tier on set D and the fresh
+   set (an Age as soon or sooner, more dwarves, fewer avoidable deaths, no extinction, famine or drop); its runs are
+   the lode game's reference rows. Still to do: the preset tiers (`experiments/preset_probe.js`); specification S1
+   needs no change (it counts any Age end).
 4. **The champion**: trained for the artifacts' Age; it must be rescored on the new game against the council (it may
    fall below the council floor). The lode in the observation (share, surface dry, vein state) needs a fresh training.
 5. **The ruins and the temple** (decisions 4 and 5): decided (E230, the user left them to the session). The ruins stay
@@ -312,6 +313,8 @@ before a release, most important first:
    written to finish the artifacts): to be judged again under the lode. First finding (E233): the mines raised first
    left the armory and the mithril forge behind, so the floors' champion fights (fought by the ruins' party with
    their gear) were won later and the colony went down about two floors more slowly; the advance order kept under the
-   lode (`workPlan.lodeMining.upgrades` `advance`) restored the descent of 3.7.0 and ended the Age sooner on 6 games;
-   the complete set decides.
+   lode (`workPlan.lodeMining.upgrades` `advance`) restored the descent of 3.7.0 and ended the Age sooner on 6 games.
+   The complete set (E234) held it: the Age about 1,600 ticks sooner, but 90-100 fewer dwarves in the second half and
+   more deep-raid deaths, and the descent only partly back (floor +0.15 to +0.4, artifacts +0.3 to +0.8); `mines`
+   stays. A descent that keeps the dwarves is still open.
 7. **Capacity past the council's size** (13, step 3): more births still do not end the Age sooner beyond it.
