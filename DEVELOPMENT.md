@@ -412,6 +412,12 @@ are in the evidence rows (section 7) and the archives.
     deepest floor, the artifacts, the guild's top rank), reported beside the Age end; then, on a branch of its own
     (the user), the training reward and the endgame rules moved to the colony's efficiency, measured with
     `experiments/reward_screen.js` before any training.
+16. The lode Age end (`LODE.md`, chosen by the user on 2026-12-10): the Age ends when the colony has worked out a
+    fixed share of its mountain's ore, replacing the ruins' artifacts and the 1,800-tick wait after them. Staged as in
+    `LODE.md` section 10: the trigger as a mode with today's rule unchanged (branch `refactor/age-end`), today's
+    extraction measured, the lode behind its switch with the council's mining rule, calibration, adoption by the rules
+    of `LODE.md` section 9; the upgrade slots (E221) are judged again under the new Age. Open decisions in `LODE.md`
+    section 11.
 
 ## 6. Tuning surface
 
@@ -616,3 +622,4 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-09 | E218 | Bridges and the run home by the quickest way built but not the answer: the old raids killed anyone off the exact cell of their own house, so dwarves a step from the door died like those in the far fields. Raids of place and guard patrols built behind switches: the patrols save the workers but lost too many guards. |
 | 2026-12-09 | E219 | The game is judged by the colony's efficiency (the Age end and concrete milestones), catastrophes are the veto and deaths the diagnosis (the user's rule). Raids of place with the alarm bell, guard patrols in pairs with League wounds, the water's crossings with bridges, salt for the land and the weirs turned on as game 3.7.0: the Age end unchanged, fewer raid deaths, a failed site search no longer repeated every tick. |
 | 2026-12-10 | E220 | Training runs in cycles of about an hour on fewer games; every stage resumes after an interruption with the same result, and the hours given are a deadline. |
+| 2026-12-10 | Age end | The lode chosen as the next Classic Age end (`LODE.md`): one quantity every system feeds, measured over many dwarves and ticks instead of the ruins' last rolls; designed before any code, open step 16. |

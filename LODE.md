@@ -1,0 +1,198 @@
+# The Lode: a new Age end for the Classic colony
+
+Design analysis, 2026-12-10. The user chose the direction (the lode, section 11); the open decisions are theirs and
+nothing here is built yet. Measurements and evidence go to `DEVELOPMENT.md`, as for every change.
+
+## 1. Why the Age end changes
+
+Today an Age ends when the colony has cleared the five rooms of the ruins, found all ten artifacts, and waited
+1,800 more ticks (`src/simulation/conflict/endgame.js`, `ruins.js` `allArtifactsFound`,
+`endgame.minTicksAfterArtifacts`). The temple does not end the Age: its stages wait for 35% of the artifacts
+(`structures.temple_of_ancestors.minArtifactCompletionRatio`).
+
+What the measurements of 2026-12-10 say (`experiments/runs/2026-12-10_slots/`, council, game 3.7.0):
+
+- The Age is a dungeon race with dice at the end. Over the first Age an expedition is already out 27-43% of the
+  time, the readiness gate (armory level, depth, gear) blocks 20-30%, the armory is not yet built 10-16%; materials
+  block the ruins 1-3% of the time. The eighth to the tenth artifact take 0-3,400 ticks of rolls, then 1,800 ticks
+  of waiting (a tenth of the Age).
+- The rest of the colony is beside the path: fields, houses, provisions, the guild, upgrades (but the armory's) and
+  the temple do not bring the Age end closer. The temple's effects (+18.5% materials, -9% needs, +16% raid defence
+  at its fourth stage) arrive at 14,000-19,500 ticks, two to four years before the Age ends.
+- The Age end is a noisy measure. Even with 24 paired games a tier its SE is 550-1,000 ticks (upgrade slots on the
+  complete set, set D and the fresh set). In the shadow run (16 set D games played without an Age end to 28,000
+  ticks, slots on against off) the paired SE of today's Age end was 970-1,360 ticks on 8 games a tier, against 30-270
+  for the population milestones (400, 600, 800 dwarves) of the same games.
+
+## 2. The idea
+
+A hold is founded to work its mountain. The mountain holds a lode, a finite amount of ore (iron and the rare
+minerals), thin near the surface and richer in the deep floors. Every unit the colony mines out of a surface mine or
+an Underrealm vein is taken from the lode. When the lode is worked out, the veins run dry, and the clan loads a
+caravan for a new mountain: the Age ends and the next one begins with the caravan (the 30 founders of
+`endgame.resetPopulation`, as today). It is the life of a real mining town, and the story the Age transition
+already tells ("A new caravan departs to found a distant hold").
+
+The rule is one: the Age ends when the colony has extracted a fixed share of its lode (for example 90%). No
+mandatory artifacts, no wait, no last roll.
+
+## 3. Every system feeds the lode
+
+| System | How it brings the Age end closer |
+|---|---|
+| Fields, herds, fishing, wells, houses | more dwarves fed and housed, so more miners and haulers |
+| Castes | the delvers' quota is the size of the mining crew |
+| Mine levels | more ore per miner (the level bonus grows with the square of the level: worth investing early) |
+| Tools | more of every gathered resource, ore included |
+| The Underrealm | the deep floors hold the richer veins (`underrealm.economy.depth_output_bonus`); going deep speeds the Age |
+| Armory, Warrior League, guards | the deep floors held against deep raids, which kill delvers and stop the veins' work |
+| Temple | +18.5% to iron, mithril, adamantio and mana crystals at its crown: a bet (the stone, wood and labour now, faster mining later) |
+| Ruins and artifacts | optional: the Forge set adds up to +25% output to wood, stone, iron and mithril (`ruins.setBonuses.forge`), the Wardens set fights for the deep |
+| Explorers' Guild | its boons cut the deaths that cost the colony workers |
+| Health, raids, water crossings | every avoidable death is a worker lost, and a later Age |
+
+The trade-offs that appear: delvers in the mines or builders on the upgrades; a mine left at level 3 working now, or
+raised to level 10 to work faster later; a deep floor opened (richer veins, deep raids) or the safe shallow ones.
+Ore already counted when it was mined is not taken back when it is spent: spending iron on tools, gear or the temple
+costs labour and time, not the Age's progress.
+
+## 4. Why it is measurable
+
+- The extraction is a sum over many dwarves and many ticks, like the population milestones that showed a paired SE
+  of 30-270 ticks, against 970-1,360 for today's Age end. Fewer games give sharper verdicts.
+- With the same lode on every world, a paired comparison measures only how fast the colony works it.
+- The share extracted is a ladder of milestones (25, 50, 75, 100%) for the probe, the snapshot tests, the dashboard
+  and the Colony Report.
+- The efficiency rule of `DEVELOPMENT.md` section 3 keeps its form: an earlier Age end is better, the vetoes stay
+  (extinction, famine, drops, Ages ended, second-half population), so a colony that strips its mountain by starving
+  does not pass.
+
+## 5. Mining today (facts from the code)
+
+- Surface mines (`structures.mine`): `outputPerTick` 0.138 stone and 0.069 iron per worker, the level bonus from
+  2% to 25% (exponent 2) up to level 20, rare drops from level 5 (mithril) to 12 (ironshade); a mine never runs dry.
+  Mines are worked in shifts only while stone is under its target (`workPlan.stationBelowRatio`, `work_plan.js`),
+  and by spare builders while the advance still needs rare minerals (`workPlan.rareMinerals`).
+- Underrealm floors (`underrealm.economy`): stone, iron and rare-mineral nodes per floor (more per depth), capacities
+  that regrow (`node_regen_interval` 30, `node_regen_ratio` 0.02), new veins every 400 ticks, +8% output a depth;
+  the crew is placed by `underrealm.crew.placement`.
+- Iron is spent on tools, upgrades, the armory's kits and gear, buildings and the temple.
+- The probe does not record the ore mined today: the first stage measures it (section 9).
+
+## 6. Design details
+
+- **What counts as ore.** Iron at weight 1 and each rare mineral (mithril, adamantio, mana crystal, embersteel,
+  ironshade) at a weight of its own; stone does not count (it is the mountain itself, quarried without end).
+  Decision 1.
+- **The lode's size.** A fixed number of ore units on every world (comparable worlds, decision 2), split between the
+  surface and the floors by depth. The first stage counts the lode as one account; the split by layer (the surface
+  veins running dry first, pushing the colony down) is a later stage.
+- **The threshold.** Calibrated so the council's median first Age stays where it is today (about 18,000-19,000
+  ticks), unless the user wants it shorter. Decision 3.
+- **Node capacities stay.** Each node's capacity and regrowth remain the local work model; the lode is the mountain's
+  total account above them.
+- **The ruins** become an optional enterprise with real rewards (the set bonuses). Decision 4.
+- **The temple** loses its 35% artifacts gate, which has no meaning without the artifact Age. Decision 5.
+- **The council** must want the lode: today the mines stand idle once stone is at its target. A rule of its own
+  (`workPlan.lodeMining`): the delvers mine in shifts whatever the stone stock, while food and water are safe.
+- **The AI** does not see the lode until an observation feature is added, which changes the observation shape and
+  needs a fresh training (`--fresh`). The champion is rescored on the new game first; the training is a later,
+  separate step (open step 15 of `DEVELOPMENT.md` already plans the endgame and the reward on a branch of their own).
+- **The player** sees the lode in the dashboard (share extracted, a bar), in the Colony Report (rate of extraction,
+  the year it would run out at that rate, the share from the deep) and in the legend; the transition says the veins
+  ran dry. Every new text in English and Italian.
+- **The Seven Kingdoms** holds keep the local Age off (`kingdoms.colonyOverrides`): unchanged.
+
+## 7. Config sketch
+
+```json
+"endgame": {
+  "trigger": "artifacts",
+  "lode": {
+    "enabled": false,
+    "reserve": 0,
+    "endShare": 0.9,
+    "weights": { "iron": 1, "mithril": 5, "adamantio": 8, "mana_crystal": 8, "embersteel": 10, "ironshade": 10 }
+  }
+},
+"workPlan": {
+  "lodeMining": { "enabled": false }
+},
+"structures": {
+  "temple_of_ancestors": { "minArtifactCompletionRatio": 0.35 }
+}
+```
+
+`endgame.trigger` `artifacts` is today's rule, byte for byte; `lode` the new one. `reserve` is set by the
+calibration (section 9). The weights are a first guess, to be decided (decision 1).
+
+## 8. Code plan
+
+- `src/simulation/conflict/endgame.js`: the trigger as a mode (`shouldTriggerEndgameReset` asks the mode), with
+  `artifacts` today's code moved behind it unchanged (fingerprint IDENTICAL).
+- A new pure module, `src/simulation/economy/lode.js`: the lode's state (`state.lode`: reserve, extracted, by source
+  and by depth), `addOre(state, config, resource, amount, source)` called where mined ore enters the stockpile (the
+  surface mine output in `people/dwarf_actions.js`, the Underrealm gathering in `conflict/underrealm.js`), the share
+  extracted and the trigger's test; RNG-free.
+- `src/telemetry/telemetry.js` (the endgame readiness rows), the map inset, the Colony Report, the legend, the Age
+  transition texts, `locales/en` and `locales/it`.
+- `src/simulation/economy/work_plan.js`: the council's lode mining rule.
+- `src/session/game_version.js`: game 3.8.0, a migration adding `state.lode`, the new `SESSION_SHAPE`.
+- `experiments/solidity_probe.js`: the ore mined by source, the share-of-lode milestones, and the lode Age end
+  beside today's.
+- Contracts: the mode off byte for byte, the lode counted once per unit mined from every source, never above the
+  reserve, the Age ending at the share, the texts in both languages, replay and save round trip.
+
+## 9. Measurement plan
+
+Rules fixed before any number (`DEVELOPMENT.md` section 3):
+
+1. **Today's extraction, read-only** (no game change): the probe records the ore mined by source and tick over the
+   first Age, on 16 set D games (about 10 minutes). It gives the rate of today's colonies and a first reserve.
+2. **Calibration** of `reserve` and `endShare` with the lode on, on the same 16 games (about 10 minutes a try, 2-4
+   tries): the council's median first Age in today's band, every game ending its Age within 40,000 ticks.
+3. **Adoption** (the lode replaces the artifacts): on the complete set (set D and the fresh set, 96 games, about
+   1.5 hours for two arms) the specification is met per tier (S1-S4: Ages within 40,000, deaths, population, no
+   extinction, famine or 20% drop), the hard tier stays slower than the standard, and the Age end's paired SE is
+   lower than today's on the same games (the measure must be sharper, or the change has failed its purpose). The
+   Age end itself is not compared with today's: the two rules end different Ages.
+4. **After adoption**: the preset tiers rechecked (`experiments/preset_probe.js`, hours, to be timed), the champion
+   rescored, specification S1 rewritten for the lode, then the upgrade slots (E221) judged again under the new Age.
+
+## 10. Staged order and cost
+
+| Stage | Work | Machine time |
+|---|---|---|
+| 0 | the Age end trigger as a mode (`refactor/age-end`), fingerprint IDENTICAL, `npm test` | minutes |
+| 1 | the probe's ore records, today's extraction measured | about 10 minutes |
+| 2 | the lode behind its switch (state, counting, trigger, council rule, texts, contracts, game 3.8.0) | contracts |
+| 3 | calibration on 16 games | 20-40 minutes |
+| 4 | the complete set, adoption by section 9 | about 1.5 hours |
+| 5 | preset tiers, champion rescored, specification | a few hours |
+| Later | the lode split by layer, the caravan carrying part of the hold's wealth to the next Age, the lode in the AI's observation with a fresh training | many hours (training) |
+
+## 11. Decisions
+
+Made (the user, 2026-12-10): the Age ends when the lode is worked out, replacing the artifacts; the alternative
+of a daughter colony sent when the hold is full was set aside because the land never fills in today's game (food
+need over the land's potential at 85% held in 2 of 16 games, at about 26,000 ticks) and 12 months of provisions are
+reached at about 6,900 ticks, so it would reduce to "reach N dwarves".
+
+Open (the user):
+
+1. What counts as ore, and the weights of the rare minerals (proposed: iron 1, rare minerals 5-10, stone none).
+2. The lode's size: the same on every world (proposed) or from the map's mountains.
+3. The Age's length: today's median (proposed) or shorter.
+4. The ruins: an optional enterprise with their set bonuses (proposed) or removed from the Classic colony.
+5. The temple: its 35% artifacts gate dropped (proposed) or kept.
+
+## 12. Risks
+
+- **A growth race.** A larger colony mines faster, so the Age rewards growth; the population veto and the deaths'
+  cost keep it honest, and growth is part of a well-run hold.
+- **Orphaned content.** The ruins, the Warrior League and the guild lose their place on the Age's path; they keep a
+  real reward through the mining they help (sets, the deep held, fewer deaths). Their use is reported in every run.
+- **The difficulty tiers.** The hard scenarios slow the colony through deep raids and crises; whether they still end
+  their Age later than the standard is a rule of section 9.
+- **The council and the champion.** Without the lode mining rule the council stops the mines when stone is full;
+  the champion does not see the lode until a fresh training.

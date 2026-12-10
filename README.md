@@ -413,6 +413,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
   numbers, and what was built and measured.
 - [TRADE.md](TRADE.md): how money, caravans and trade with towns beyond the map could make a colony rich 💰, and
   what that would change in today's game.
+- [LODE.md](LODE.md): a new end for the Age ⛏️: the colony works out its mountain's lode, and every system helps it
+  dig faster.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
 
