@@ -302,8 +302,10 @@ before a release, most important first:
    set (an Age as soon or sooner, more dwarves, fewer avoidable deaths, no extinction, famine or drop); its runs are
    the lode game's reference rows. The preset tiers rechecked on it (E235: six relabelled as measured);
    specification S1 needs no change (it counts any Age end).
-4. **The champion**: trained for the artifacts' Age; it must be rescored on the new game against the council (it may
-   fall below the council floor). The lode in the observation (share, surface dry, vein state) needs a fresh training.
+4. **The champion**: rescored (E236). On set D it ends the Age 3,400 ticks before the council with as many dwarves
+   in the second half (it works the surface veins with a larger colony and hardly goes below ground), so it stays; the
+   20,000-tick gate, which plays on into the next Age, marks it down. Before the next training the gate and the reward
+   must count the Age end, and the lode must enter the observation (fresh training; `DEVELOPMENT.md` open step 19).
 5. **The ruins and the temple** (decisions 4 and 5): decided (E230, the user left them to the session). The ruins stay
    an optional enterprise: their expeditions, readiness gates and artifact set bonuses are unchanged, the Age no longer
    waits for them, and they cost about one death a game as before (0.9 against 1.1). The temple's 35% artifacts gate
