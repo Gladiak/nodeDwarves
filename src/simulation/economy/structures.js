@@ -33,7 +33,8 @@ function cloneCost(cost) {
 
 // Create a structure instance using config defaults and symbols.
 function createStructure(state, config, type, x, y) {
-  const structureConfig = (config.structures && config.structures[type]) || {};
+  // Types without an entry in `structures` (the game v2 buildings: latrines, granaries, jetties, ...) have no settings.
+  const structureConfig = (config.structures && Object.prototype.hasOwnProperty.call(config.structures, type) && config.structures[type]) || {};
   const houseConfig = (config.structures && config.structures.house) || {};
   const symbols = config.symbols || {};
 

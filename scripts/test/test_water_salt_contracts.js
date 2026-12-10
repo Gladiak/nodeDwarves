@@ -60,8 +60,6 @@ function gameConfig(on) {
   config.waterCrossing.enabled = on;
   config.waterCrossing.bridges.enabled = on;
   config.waterCrossing.flightByPath = on;
-  // Water walked over but never built on (measured before it is turned on by default).
-  if (on) config.display.terrain.buildBlocked = ['river', 'lake'];
   return config;
 }
 
