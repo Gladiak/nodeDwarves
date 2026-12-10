@@ -2165,6 +2165,12 @@ function validateWarriorsAiPhase6Contract(tmpDir) {
   const state = createInitialState(config, runtime);
   state.tick = 320;
 
+  // The founders' ages come from the global random stream, which earlier contracts draw from: make sure the
+  // fixture holds an adult whatever they drew.
+  if (!state.dwarves.some((dwarf) => dwarf && dwarf.lifeStage === 'adult')) {
+    state.dwarves[0].lifeStage = 'adult';
+    state.dwarves[0].age = Math.max(Number(state.dwarves[0].age || 0), Number(config.population.aging.adultAge));
+  }
   const adults = (Array.isArray(state.dwarves) ? state.dwarves : [])
     .filter((dwarf) => dwarf && dwarf.lifeStage === 'adult');
   assert(adults.length > 0, 'Warriors phase6 contract: missing adult dwarves for observation fixture.');

@@ -8,6 +8,7 @@
       "underrealm.economy.veins.miner_pace": 0,
       "workPlan.lodeMining.enabled": false,
       "health.sanitation.levels.enabled": false,
+      "structures.temple_of_ancestors.minArtifactCompletionRatio": 0.35,
       "display.terrain.buildBlocked": [],
       "waterWorks.payAtStart": true,
       "agriculture.clearing.enabled": false,
@@ -7111,7 +7112,7 @@
         "wood": 0.85,
         "stone": 0.85
       },
-      "minArtifactCompletionRatio": 0.35,
+      "minArtifactCompletionRatio": 0,
       "doctrine_path": {
         "enabled": true,
         "default_path": "follow_schism",
