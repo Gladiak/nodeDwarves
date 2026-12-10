@@ -303,9 +303,11 @@ before a release, most important first:
    written for the lode.
 4. **The champion**: trained for the artifacts' Age; it must be rescored on the new game against the council (it may
    fall below the council floor). The lode in the observation (share, surface dry, vein state) needs a fresh training.
-5. **The ruins and the temple** (decisions 4 and 5): the ruins' expeditions still run and still kill (`ruins` deaths),
-   though their artifacts no longer end the Age; the temple still waits for 35% of the artifacts. Proposed: ruins as an
-   optional enterprise for their set bonuses, the temple's gate dropped.
+5. **The ruins and the temple** (decisions 4 and 5): decided (E230, the user left them to the session). The ruins stay
+   an optional enterprise: their expeditions, readiness gates and artifact set bonuses are unchanged, the Age no longer
+   waits for them, and they cost about one death a game as before (0.9 against 1.1). The temple's 35% artifacts gate
+   is dropped (`minArtifactCompletionRatio` 0; the World map's holds keep 0.35): the temple raises the mines' and the
+   forests' output, so under the lode it is part of the work, and built at once it ends the Age sooner.
 6. **The mine's level curve** (decision 6) and the rare-mineral rules of the work plan (`workPlan.rareMinerals`, Q2/Q3,
    written to finish the artifacts): to be judged again under the lode.
 7. **Capacity past the council's size** (13, step 3): more births still do not end the Age sooner beyond it.
