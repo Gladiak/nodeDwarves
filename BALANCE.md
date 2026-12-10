@@ -109,10 +109,38 @@ Winter fuel (E197, removed) gave the idle hands a real job (firewood for the win
 Age ended 1,600-2,800 ticks later. With today's Age end anything that asks the economy for more work competes with
 the ruins (wood and stone under half their target stop the expeditions) and gives nothing back on the Age's path.
 
+### 2.9 Without castes (E223)
+
+The same 16 games played twice more on a scratch copy of the game (`castes.mode`, not in the game): **open work**
+(providers, builders and delvers take any work at full pace; the guards stay soldiers who gather in peace) and **no
+castes** (the guards work too, and the Underrealm crew, of the delvers' size, and the ruins' parties are drawn from
+every adult, guards first for the parties). Paired by game against today's castes:
+
+| All 16 games | Today | Open work | No castes | Open - today (SE) | None - today (SE) |
+|---|---:|---:|---:|---:|---:|
+| Idle share of able adults | 0.51 | 0.46 | 0.45 | -0.05 (0.01) | -0.06 (0.01) |
+| Idle share from tick 8,000 | 0.58 | 0.56 | 0.55 | -0.03 (0.01) | -0.03 (0.01) |
+| Stone mined to 12,000 | 11,023 | 12,029 | 11,875 | +1,006 (472) | +852 (349) |
+| Iron mined to 12,000 | 5,494 | 5,936 | 5,893 | +442 (346) | +399 (250) |
+| Tools level at 12,000 | 14 | 15 | 15 | +1.1 (0.2) | +0.9 (0.3) |
+| Age end | 19,362 | 22,419 | 19,595 | +3,057 (1,744) | +233 (1,097) |
+| Age end, standard | 19,257 | 20,159 | 17,431 | +902 (1,932) | -1,825 (791) |
+| Age end, hard | 19,468 | 24,679 | 21,758 | +5,211 (2,825) | +2,291 (1,823) |
+| Second-half population, common span | | | | +1 (11) | +6 (13) |
+| Avoidable deaths a game | 13 | 16 | 12 | +3 (2) | -1.6 (1.1) |
+| Ruins deaths a game | 1.1 | 0.4 | 0.3 | -0.75 (0.25) | -0.81 (0.29) |
+
+Castes are not why the colony stands idle: without them idle falls by 3-6 points and the job mix hardly moves
+(fetching water still 18% of the adults). The few hands they free mine a little more stone and iron (+8%) and raise
+the tools a level sooner, but the Age does not end sooner: with open work the hard tier ends later (deep floors
+later, more deep raid deaths); with no castes the standard tier ends 1,800 ticks sooner and the hard tier 2,300
+later, the same on the whole. Neither passes the efficiency rule in every tier. The idle hands have no work to take,
+with or without castes.
+
 ## 3. Diagnosis
 
 The colony's size is decoupled from its goals. Production capacity is fixed (a handful of buildings with a handful
-of places each), gathering stops at small targets, the castes keep idle hands from the work that exists, and the
+of places each), gathering stops at small targets (the castes add little: without them idle falls by only 3-6 points, 2.9), and the
 Age's path (the ruins and the deep floors) is gated by readiness and fixed node counts, not by labour. The only limit
 to growth is water, met by building wells one at a time. So a colony grows until water stops it, and every dwarf
 beyond about 500 adds consumption, deaths and machine time, and no progress.
@@ -153,7 +181,8 @@ Each behind a switch, off until measured, in this order (it follows the dependen
   as a percent, which gives them the payback E221 did not find (`LODE.md` decision 6).
 - **B2. The lode as the Age end** (`LODE.md`), with B1: the Age becomes labour-elastic, because mining capacity
   grows with mines, levels and depth, and the miners fill it.
-- **B3. Castes that steer.** Outside the levy an idle dwarf with no work of its caste helps the nearest open work of
+- **B3. Castes that steer** (low priority after E223: open work frees few hands and does not end the Age sooner;
+  worth a second look only once B1 and B4 create work to take). Outside the levy an idle dwarf with no work of its caste helps the nearest open work of
   another (gathering materials, mine shifts, builder tasks) at a pace penalty (`castes.helpPace`); the quotas still
   set the vocations.
 - **B4. Demand that grows with the colony, and a use for the surplus.** Tools wear with the workers who use them
@@ -183,7 +212,7 @@ Each behind a switch, off until measured, in this order (it follows the dependen
 
 1. The balance measures and bands of section 4 as part of the specification (v5), or reported only.
 2. B1 and the lode measured together (proposed), or the lode first with today's caps.
-3. B3: castes that steer (proposed) or castes that lock as today.
+3. B3: castes that steer or castes that lock as today; after E223 kept as today until B1 and B4 create work.
 4. The target size: no cap, the colony grows as far as its limits allow (today's rule), with B6 making size a choice.
 
 ## 8. Risks
