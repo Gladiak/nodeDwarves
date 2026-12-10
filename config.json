@@ -380,7 +380,7 @@
       {
         "id": "green_valley",
         "name": "Green Valley",
-        "difficulty": "Standard",
+        "difficulty": "Gentle",
         "focus": "Rich land, mild years",
         "description": "Fertile lakeland, gentle seasons and dwarves who need a little less: a colony grows here with ease.",
         "seed": null,
@@ -453,7 +453,7 @@
       {
         "id": "lake_country",
         "name": "Lake Country",
-        "difficulty": "Challenging",
+        "difficulty": "Standard",
         "focus": "Lakes and marshes",
         "description": "A land of lakes and reed marshes: water everywhere, farmland between the shores.",
         "seed": null,
@@ -534,7 +534,7 @@
       {
         "id": "great_range",
         "name": "The Great Range",
-        "difficulty": "Gentle",
+        "difficulty": "Standard",
         "focus": "Under the peaks",
         "description": "One long mountain range splits the land; the hold rises in its shadow.",
         "seed": null,
@@ -634,7 +634,7 @@
       {
         "id": "perilous_hunt",
         "name": "Perilous Hunt",
-        "difficulty": "Challenging",
+        "difficulty": "Standard",
         "focus": "Beasts and hunters",
         "description": "Dangerous game and roaming beasts: hunters and raiders alike pay in blood.",
         "seed": null,
@@ -742,7 +742,7 @@
       {
         "id": "raider_frontier",
         "name": "Raider Frontier",
-        "difficulty": "Expert",
+        "difficulty": "Hard",
         "focus": "Defense and recovery",
         "description": "Earlier, more frequent and deadlier raids in three seasons a year. Recover between attacks and protect the hold.",
         "seed": null,
@@ -923,7 +923,7 @@
       {
         "id": "last_hold",
         "name": "The Last Hold",
-        "difficulty": "Expert",
+        "difficulty": "Hard",
         "focus": "Survival",
         "description": "Six survivors, thin stores, hungry mouths, cruel years, raiders and a restless deep: keep the last hold alive.",
         "seed": null,

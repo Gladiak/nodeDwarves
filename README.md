@@ -242,16 +242,16 @@ trained Classic champion (`--domestic policy`) on the same worlds.
 | Scenario | Difficulty | Focus |
 | --- | --- | --- |
 | `sheltered_basin` | Gentle | A basin no raider finds, a calm deep |
-| `great_range` | Gentle | One long mountain range |
+| `green_valley` | Gentle | Fertile lakeland, mild years, lighter needs (the largest colonies) |
 | `divided_halls` | Standard | Rivalries and grudges in a larger founding colony |
 | `arena_of_stone` | Standard | Larger tournaments, injuries and training |
 | `crowded_hearth` | Standard | Twenty settlers and costlier housing |
 | `canyon_plateau` | Standard | Tablelands, canyons and scarps |
-| `green_valley` | Standard | Fertile lakeland, mild years, lighter needs (the largest colonies) |
+| `great_range` | Standard | One long mountain range |
 | `free` | Standard | Unrestricted colony, random seed (shown in the menu, `r` rolls another) |
 | `border_council` | Standard | Camps, diplomacy and political pressure |
-| `lake_country` | Challenging | Lakes and marshes |
-| `perilous_hunt` | Challenging | Dangerous game and roaming beasts |
+| `lake_country` | Standard | Lakes and marshes |
+| `perilous_hunt` | Standard | Dangerous game and roaming beasts |
 | `lean_provisions` | Challenging | Eight settlers, thin stores, hungrier mouths |
 | `dry_stone` | Challenging | Dry steppe, droughts and thirst |
 | `hungry_hills` | Challenging | Poor soil, lean harvests, hard winters, hungrier mouths |
@@ -261,9 +261,9 @@ trained Classic champion (`--domestic policy`) on the same worlds.
 | `below_the_gate` | Hard | Early Deep Gate, fast frontier, restless deep |
 | `iron_winter` | Hard | Long, harsh winters |
 | `lean_years` | Hard | Dwarves eat and drink far more |
-| `raider_frontier` | Expert | Earlier, deadlier raids in three seasons |
+| `raider_frontier` | Hard | Earlier, deadlier raids in three seasons |
+| `last_hold` | Hard | Six survivors against every hardship |
 | `compound_crisis` | Expert | The Long Emergency: overlapping crises |
-| `last_hold` | Expert | Six survivors against every hardship |
 | `ashen_waste` | Expert | Parched, poor land under a cruel sky |
 
 💾 Saves live in `saves/`: one checkpoint per colony, autosaved every 600 ticks (and at least 30 s

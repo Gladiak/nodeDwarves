@@ -300,8 +300,8 @@ before a release, most important first:
    README's Age end; English and Italian. Not done: the legend (the lode has no map symbol).
 3. **The complete set** (section 9.3): done (E234): 3.8.0 against 3.7.0 green in every tier on set D and the fresh
    set (an Age as soon or sooner, more dwarves, fewer avoidable deaths, no extinction, famine or drop); its runs are
-   the lode game's reference rows. Still to do: the preset tiers (`experiments/preset_probe.js`); specification S1
-   needs no change (it counts any Age end).
+   the lode game's reference rows. The preset tiers rechecked on it (E235: six relabelled as measured);
+   specification S1 needs no change (it counts any Age end).
 4. **The champion**: trained for the artifacts' Age; it must be rescored on the new game against the council (it may
    fall below the council floor). The lode in the observation (share, surface dry, vein state) needs a fresh training.
 5. **The ruins and the temple** (decisions 4 and 5): decided (E230, the user left them to the session). The ruins stay
