@@ -261,3 +261,23 @@ Next, before the user's adoption:
 3. **Capacity past the council's size**: more mines with more villages, places by level, the deep nodes by the floor's
    exploration, so more dwarves keep counting while they are fed and watered.
 4. Then the player's view, game 3.8.0 and the complete set (section 9).
+
+### 13.1 The lode split by layer and B1 below ground (E225)
+
+- `endgame.lode.surfaceShare`: the surface veins hold that share of the reserve; once dry, the surface mines bring
+  up stone only and the mining rule leaves them, so the rest of the Age is worked below ground.
+- `underrealm.economy.veins.miner_pace`: a vein's face refills and the next vein is found faster with every miner on
+  its floor (B1 below ground), so the deep rate grows with the crew instead of being fixed by the veins.
+
+Measured on the same 16 games, reserve 103,800, B1 and the mining rule on, real Age ends:
+
+- **Surface share 0.5**: the surface runs dry near 11,000 ticks, the deep floors give 44% of the lode, the colony
+  reaches the ninth floor (third without layers) and the Age ends about as today (+900 standard, +1,900 hard, SE
+  1,100 / 245), but births no longer count: the deep veins bind.
+- **Surface share 0.3**: 6,100 ticks later than today; too long.
+- **Share 0.5 with vein pace 0.1** (the candidate): the Age ends as today within one SE (-700 standard, +240 hard),
+  the eighth floor, the council's births end it 1,100 ticks (SE 330) sooner than fewer births, more births no sooner
+  (on the hard tier they go less deep); avoidable deaths 8 a game against 13 today, deep raid deaths halved.
+
+Decision 3 (the Age's length) is answered by this candidate: today's length at today's reserve. Next: capacity past
+the council's size (step 3 above), then the player's view, game 3.8.0 and the complete set.
