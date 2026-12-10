@@ -395,6 +395,14 @@ Training reward is not the goal; the gate judges whole games with `scripts/ai/sc
    second-half population, extinctions and avoidable deaths (1 SE), so champions never drift below the
    hand-written rules.
 
+**The Age mode** (`ai.evaluation.gate.mode` `age`, off; E237): under the lode an earlier Age end is the game's goal,
+but the 20k games play on past it and the new Age restarts from the founders, so rpp marks a colony down for ending
+its Age sooner (E236). In the Age mode the long game's 16 games run to the first Age end (at most
+`gate.age.capTicks`, 40,000) and step 1 becomes the efficiency rule of `DEVELOPMENT.md` section 3: the Age must end
+at least 200 ticks sooner with the gain minus 1 SE above zero, and the population over the span both players lived,
+extinctions and Ages not ended may not be worse beyond 1 SE; the confirmation, the 8k guards and the council floor
+(Age end, common-span population, extinctions) follow the same rule. The training reward is unchanged.
+
 All games are **paired**: candidate and champion play the very same seeds and scenarios, so the noise of the
 world cancels and the standard error is that of the differences. Results are cached by game code, config
 and player content: the champion and the council are scored once per game version.

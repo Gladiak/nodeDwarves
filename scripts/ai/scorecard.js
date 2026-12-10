@@ -43,7 +43,12 @@ const { AVOIDABLE_CAUSES: AVOIDABLE } = require(path.join(ROOT, 'src', 'ai', 'ou
 const EVALUATION_VERSION = 4;
 // Repository-relative label for files inside the repository, absolute otherwise.
 // Guard metrics of the gate and their direction: +1 = higher is better, -1 = lower is better.
-const GUARD_DIRECTION = { rpp: 1, pop: 1, latePop: 1, extinctions: -1, avoidable: -1, avoidableRate: -1 };
+const GUARD_DIRECTION = { rpp: 1, pop: 1, latePop: 1, extinctions: -1, avoidable: -1, avoidableRate: -1,
+  // The gate's `age` mode (E237): the first Age end (sooner is better), the population over the span both players
+  // lived (second half of the common span) and the games whose Age did not end by the cap.
+  ageEnd: -1, spanPop: 1, ageMissing: -1 };
+// Sampling grid of every evaluation game (ticks): population samples, the second half and the Age mode's series.
+const SAMPLE_EVERY = 250;
 // Avoidable deaths per 100 dwarf-years the colony lived (E156): a larger colony is judged by the risk each
 // dwarf runs, not by its larger head count of deaths. At least one dwarf-year, so a colony lost at once counts.
 // NaN for a game without dwarf-years (synthetic or older outcomes), so a rule listing the rate never passes on it.
@@ -150,6 +155,22 @@ function validateSettings(settings) {
     }
   }
   if (gate.baseline.enabled && !confirm.enabled) throw new Error('ai.evaluation.gate.baseline needs gate.confirm (it is judged on fixed and fresh games)');
+  // Gate mode (E237): `rpp`, the reward per planned tick over a fixed horizon; `age`, the gate horizon played to the first
+  // Age end (cap `age.capTicks`) and judged by the efficiency rule of DEVELOPMENT.md section 3.
+  if (!['rpp', 'age'].includes(gate.mode)) throw new Error('ai.evaluation.gate.mode must be rpp or age');
+  const age = gate.age;
+  if (!age || typeof age !== 'object') throw new Error('ai.evaluation.gate.age is missing');
+  positive(age.capTicks, 'gate.age.capTicks');
+  for (const key of ['minImprove', 'lcbZ', 'guardZ']) {
+    if (!Number.isFinite(age[key]) || age[key] < 0) throw new Error(`ai.evaluation.gate.age.${key} must be a number >= 0`);
+  }
+  for (const key of ['guards', 'councilFloor', 'baseline']) {
+    if (!Array.isArray(age[key]) || age[key].length === 0 || age[key].some((m) => !(m in GUARD_DIRECTION)) || new Set(age[key]).size !== age[key].length) {
+      throw new Error(`ai.evaluation.gate.age.${key} must list distinct metrics among ${Object.keys(GUARD_DIRECTION).join(', ')}`);
+    }
+  }
+  if (gate.mode === 'age' && gate.longPath.enabled) throw new Error('ai.evaluation.gate.longPath needs gate.mode rpp');
+  if (gate.mode === 'age' && gate.horizon === gate.guardHorizon) throw new Error('ai.evaluation.gate.mode age needs a guard horizon of its own');
   if (typeof settings.staged !== 'boolean') throw new Error('ai.evaluation.staged must be true or false');
   if (typeof settings.rotateScreen !== 'boolean') throw new Error('ai.evaluation.rotateScreen must be true or false');
   // Difficulty tiers of the eval-plan scenarios (report only): every scenario in exactly one tier.
@@ -171,8 +192,8 @@ function validateSettings(settings) {
 // uses seeds seedBase * (i + 1) like the headless benchmark series.
 function horizonOptions(horizon, settings, configFile, workers) {
   // The score is summed on one fixed grid (`rewardEveryTicks`) for every player, whatever its decision cadence.
-  const base = { ticks: horizon.ticks, sampleEvery: 250, workers, stepTicks: settings.councilStepTicks, rewardEvery: settings.rewardEveryTicks,
-    config: configFile, quiet: true, plan: horizon.plan };
+  const base = { ticks: horizon.ticks, sampleEvery: SAMPLE_EVERY, workers, stepTicks: settings.councilStepTicks, rewardEvery: settings.rewardEveryTicks,
+    config: configFile, quiet: true, plan: horizon.plan, ...(horizon.stopAtAge ? { stopAtAge: true } : {}) };
   if (horizon.plan === 'standard') {
     return { ...base, seeds: Array.from({ length: horizon.games }, (_, i) => horizon.seedBase * (i + 1)).join(','), set: [] };
   }
@@ -192,10 +213,18 @@ function screenSeedBase(againstFile, horizonName) {
   return 1000001 + (parseInt(hash.slice(0, 8), 16) % 800000);
 }
 
+// A horizon as it is played: with the gate's `age` mode the gate horizon runs to the first Age end, capped at
+// `age.capTicks` (the horizon object enters the cache key, so these games never mix with the fixed-horizon ones).
+function playedHorizon(horizon, settings) {
+  if (settings.gate.mode !== 'age' || horizon.name !== settings.gate.horizon) return horizon;
+  return { ...horizon, ticks: settings.gate.age.capTicks, stopAtAge: true };
+}
+
 // Fixed horizons of a scorecard: the configured ones, re-seeded from the comparator with rotateScreen.
 function screenHorizons(settings, against) {
-  if (!settings.rotateScreen || !against || against === 'council') return settings.horizons;
-  return settings.horizons.map((h) => ({ ...h, seedBase: screenSeedBase(against, h.name) }));
+  const played = settings.horizons.map((h) => playedHorizon(h, settings));
+  if (!settings.rotateScreen || !against || against === 'council') return played.some((h, i) => h !== settings.horizons[i]) ? played : settings.horizons;
+  return played.map((h) => ({ ...h, seedBase: screenSeedBase(against, h.name) }));
 }
 
 // Tier of a scenario name ('standard' is its own group).
@@ -280,12 +309,21 @@ function cacheKey(player, horizon, settings, configText) {
 
 // Compact per-game outcome kept in the cache and the scorecard.
 // `years`: the planned horizon in game years; the dwarf-years lived are the whole-game mean population times it.
-function gameOutcome(summary, years = null) {
+function gameOutcome(summary, years = null, horizon = null) {
   const dwarfYears = Number.isFinite(years) && Number.isFinite(summary.mean_pop) ? summary.mean_pop * years : null;
-  return { key: `${summary.seed}:${summary.scenario}`, pop: summary.final_pop, latePop: summary.mean_pop_second_half,
+  const outcome = { key: `${summary.seed}:${summary.scenario}`, pop: summary.final_pop, latePop: summary.mean_pop_second_half,
     extinct: summary.extinction_tick !== null,
     avoidable: AVOIDABLE.reduce((s, k) => s + Number((summary.deaths || {})[k] || 0), 0), rpp: summary.outcome_score,
     ...(dwarfYears !== null ? { dwarfYears } : {}) };
+  if (!horizon || !horizon.stopAtAge || !Array.isArray(summary.pop_series)) return outcome;
+  // Played to the first Age end: the second half and the dwarf-years are the game's own span (the sampling grid up to
+  // its Age end, or zeros to the cap after an extinction), not the planned cap's; `rpp` stays per planned tick.
+  const series = summary.pop_series;
+  const mean = (xs) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : 0);
+  const spanYears = Number.isFinite(years) ? (years * series.length * SAMPLE_EVERY) / horizon.ticks : null;
+  return { ...outcome, latePop: mean(series.slice(Math.floor(series.length / 2))),
+    ...(spanYears !== null ? { dwarfYears: mean(series) * spanYears } : {}),
+    ageEnd: summary.age_end_tick, cap: horizon.ticks, series };
 }
 
 // Play one player on one horizon (or read it from the cache). Returns per-game outcomes in task order.
@@ -310,7 +348,7 @@ async function playHorizon(player, horizon, settings, context) {
   fs.mkdirSync(parts, { recursive: true });
   await probe.runPool(missing, options, (episode) => {
     const i = index(episode);
-    outcomes[i] = gameOutcome(episode.summary, years);
+    outcomes[i] = gameOutcome(episode.summary, years, horizon);
     const tmp = `${partFile(i)}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, `${JSON.stringify(outcomes[i])}\n`);
     fs.renameSync(tmp, partFile(i));
@@ -357,19 +395,36 @@ function paired(a, b) {
 }
 const average = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
+// Age end of a game played to it, the cap when its Age did not end (an extinct colony's Age never ends).
+const ageEndOf = (g) => (Number.isFinite(g.ageEnd) ? g.ageEnd : g.cap);
+const playedToAge = (games) => games.length > 0 && games.every((g) => Array.isArray(g.series));
+
 function aggregate(games) {
   return { pop: average(games.map((g) => g.pop)), latePop: average(games.map((g) => g.latePop)), rpp: average(games.map((g) => g.rpp)),
     avoidable: average(games.map((g) => g.avoidable)), avoidableRate: average(games.map(avoidableRate)),
-    extinctions: games.filter((g) => g.extinct).length, games: games.length };
+    extinctions: games.filter((g) => g.extinct).length, games: games.length,
+    ...(playedToAge(games) ? { ageEnd: average(games.map(ageEndOf)), ageMissing: games.filter((g) => !Number.isFinite(g.ageEnd)).length } : {}) };
+}
+
+// Mean population over the second half of the span both games lived (their common sampling grid): an earlier Age
+// end is not marked down for the small new Age it would have started (E236).
+function commonSpanPop(a, b) {
+  const n = Math.min(a.series.length, b.series.length);
+  const half = (series) => series.slice(Math.floor(n / 2), n);
+  return [average(half(a.series)), average(half(b.series))];
 }
 
 // Paired candidate-minus-other deltas per game: final and second-half population, rpp, extinction (1/0),
 // avoidable deaths.
 function comparison(a, b) {
   const pair = (value) => paired(a.map(value), b.map(value));
-  return { pop: pair((g) => g.pop), latePop: pair((g) => g.latePop), rpp: pair((g) => g.rpp),
+  const base = { pop: pair((g) => g.pop), latePop: pair((g) => g.latePop), rpp: pair((g) => g.rpp),
     extinctions: pair((g) => (g.extinct ? 1 : 0)),
     avoidable: pair((g) => g.avoidable), avoidableRate: pair(avoidableRate) };
+  if (!playedToAge(a) || !playedToAge(b)) return base;
+  const span = a.map((game, i) => commonSpanPop(game, b[i]));
+  return { ...base, ageEnd: pair(ageEndOf), ageMissing: pair((g) => (Number.isFinite(g.ageEnd) ? 0 : 1)),
+    spanPop: paired(span.map(([x]) => x), span.map(([, y]) => y)) };
 }
 
 // Gate decision on the scorecard of a candidate against the incumbent.
@@ -377,6 +432,7 @@ function comparison(a, b) {
 // upper bound below zero for higher-is-better metrics, lower bound above zero for lower-is-better ones.
 // Primary test of the gate on the gate horizon: rpp delta >= minImprove with its lower bound above zero.
 function primaryTest(entry, gate) {
+  if (gate.mode === 'age') return agePrimaryTest(entry, gate);
   const primary = entry.vsAgainst.rpp;
   const lower = primary.mean - gate.lcbZ * primary.se;
   const reasons = [];
@@ -385,9 +441,26 @@ function primaryTest(entry, gate) {
   return { lower, reasons };
 }
 
+// Primary test of the `age` mode (E237), the efficiency rule of DEVELOPMENT.md section 3 on the gate horizon: the
+// first Age end sooner by at least age.minImprove ticks with its upper bound (age.lcbZ, or confirm.lcbZ on fresh games)
+// below zero, and none of age.guards worse beyond age.guardZ (the common-span population, extinctions, Ages not ended).
+// `lower` is the gain's lower bound in ticks (minus the Age end's upper bound), so it reads like the rpp mode's.
+function agePrimaryTest(entry, gate) {
+  const reasons = [];
+  const delta = entry.vsAgainst.ageEnd;
+  if (!delta) return { lower: -Infinity, reasons: [`${gate.horizon} not played to the Age end`] };
+  const lcbZ = gate.confirmLcbZ !== undefined ? gate.confirmLcbZ : gate.age.lcbZ;
+  const lower = -(delta.mean + lcbZ * delta.se);
+  if (-delta.mean < gate.age.minImprove) reasons.push(`${gate.horizon} Age end ${delta.mean.toFixed(0)} ticks, short of ${gate.age.minImprove} sooner`);
+  if (lower <= 0) reasons.push(`${gate.horizon} Age end upper bound ${(-lower).toFixed(0)} ticks >= 0`);
+  const guards = notWorseTest(entry.vsAgainst, gate.age.guards, gate.age.guardZ, gate.horizon);
+  return { lower, reasons: [...reasons, ...guards.reasons], guards: guards.guards };
+}
+
 function gateDecision(horizons, gate) {
-  const { lower, reasons } = primaryTest(horizons[gate.horizon], gate);
-  const guards = {};
+  const first = primaryTest(horizons[gate.horizon], gate);
+  const { lower, reasons } = first;
+  const guards = { ...(first.guards || {}) };
   if (!horizons[gate.guardHorizon]) {
     reasons.push(`${gate.guardHorizon} not played (staged evaluation stops after a failed ${gate.horizon} test)`);
     return { pass: false, lowerBound: lower, guards, reasons };
@@ -432,7 +505,8 @@ function notWorseTest(cmp, metrics, z, where) {
 // below the hand-written rules one noisy step at a time. Null when the rule is off.
 function councilFloorDecision(gate, entry) {
   if (!gate.councilFloor.enabled) return null;
-  return notWorseTest(entry.vsCouncil, gate.councilFloor.metrics, gate.councilFloor.z, `${gate.horizon} vs council`);
+  const metrics = gate.mode === 'age' ? gate.age.councilFloor : gate.councilFloor.metrics;
+  return notWorseTest(entry.vsCouncil, metrics, gate.councilFloor.z, `${gate.horizon} vs council`);
 }
 
 // Baseline promotion (E78): while the council is the comparator (no champion yet), a candidate that is not
@@ -443,7 +517,7 @@ function councilFloorDecision(gate, entry) {
 function baselineDecision(gate, { pooledPrimary, pooledGuard }) {
   const base = gate.baseline;
   if (!pooledPrimary) return { pass: false, reasons: [`fresh ${gate.horizon} not played`], stage: 'primary', guards: {} };
-  const primary = notWorseTest(pooledPrimary.vsAgainst, base.metrics, base.z, gate.horizon);
+  const primary = notWorseTest(pooledPrimary.vsAgainst, gate.mode === 'age' ? gate.age.baseline : base.metrics, base.z, gate.horizon);
   if (!primary.pass || gate.guardHorizon === gate.horizon) return { ...primary, stage: 'primary' };
   if (!pooledGuard) return { pass: false, reasons: [`fresh ${gate.guardHorizon} not played`], stage: 'guards', guards: primary.guards };
   const guard = notWorseTest(pooledGuard.vsAgainst, gate.guards, gate.guardZ, gate.guardHorizon);
@@ -465,7 +539,7 @@ function confirmHorizons(policyFile, settings) {
   const { gate } = settings;
   const names = [...new Set([gate.horizon, gate.guardHorizon])];
   return names.map((name) => {
-    const horizon = settings.horizons.find((h) => h.name === name);
+    const horizon = playedHorizon(settings.horizons.find((h) => h.name === name), settings);
     return { ...horizon, games: gate.confirm.games, seedBase: confirmSeedBase(policyFile, name) };
   });
 }
@@ -535,7 +609,7 @@ async function playFresh(policy, otherPlayer, settings, context, store, name) {
 
 async function playConfirmation(policy, otherPlayer, settings, context, fixedHorizons, ensureFixed = async () => {},
   store = { seeds: {}, horizons: {} }) {
-  const rule = { ...settings.gate, lcbZ: settings.gate.confirm.lcbZ };
+  const rule = { ...settings.gate, lcbZ: settings.gate.confirm.lcbZ, confirmLcbZ: settings.gate.confirm.lcbZ };
   const skipped = [];
   for (const horizon of confirmHorizons(policy, settings)) {
     if (horizon.name !== rule.horizon && primaryTest(store.horizons[rule.horizon], rule).reasons.length) {
@@ -655,7 +729,7 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
     && registry.settingsDigest(settings) === registry.settingsDigest(evaluationSettings(config));
   const card = { policy: label(policy), against: against ? (against === 'council' ? 'council' : label(against)) : null,
     settings, sources: sourcesDigest(), node: require('./hardware').nodeMajor(), horizons, skipped, official,
-    screenSeeds: fixed === settings.horizons ? null : Object.fromEntries(fixed.map((h) => [h.name, h.seedBase])) };
+    screenSeeds: !settings.rotateScreen || !against || against === 'council' ? null : Object.fromEntries(fixed.map((h) => [h.name, h.seedBase])) };
   if (gate) {
     if (!against || !horizons[settings.gate.horizon].vsAgainst) throw new Error('gate needs an incumbent comparison');
     const g = settings.gate;
@@ -734,6 +808,12 @@ function formatTiers(entry) {
     + `(pop ${t.pop.mean >= 0 ? '+' : ''}${t.pop.mean.toFixed(0)}, ${t.games} games)`).join(', ');
 }
 
+// The `age` mode's line: mean Age ends, Ages not ended and the paired Age end and common-span population.
+function ageLine(h, other, c) {
+  return `Age end ${h.policy.ageEnd.toFixed(0)} against ${h[other].ageEnd.toFixed(0)} (${formatPaired(c.ageEnd)}), not ended `
+    + `${h.policy.ageMissing} against ${h[other].ageMissing}, common-span pop ${formatPaired(c.spanPop)}`;
+}
+
 function printScorecard(card) {
   for (const [name, h] of Object.entries(card.horizons)) {
     console.log(`${name} (${h.plan}, ${h.ticks} ticks, ${h.policy.games} games): council pop ${h.council.pop.toFixed(1)} `
@@ -743,7 +823,9 @@ function printScorecard(card) {
     const line = (c) => `pop ${formatPaired(c.pop)}, late pop ${formatPaired(c.latePop)}, rpp ${formatPaired(c.rpp)}, extinct ${formatPaired(c.extinctions)}, `
       + `avoidable ${formatPaired(c.avoidable)}, avoidable per 100 dwarf-years ${formatPaired(c.avoidableRate)}`;
     console.log(`  vs council: ${line(h.vsCouncil)}`);
+    if (h.vsCouncil.ageEnd) console.log(`  vs council, to the first Age end: ${ageLine(h, 'council', h.vsCouncil)}`);
     if (h.against) console.log(`  vs ${card.against}: ${line(h.vsAgainst)}`);
+    if (h.against && h.vsAgainst.ageEnd) console.log(`  vs ${card.against}, to the first Age end: ${ageLine(h, 'against', h.vsAgainst)}`);
     if (h.breakdown) console.log(`  by tier vs ${card.against || 'council'} (rpp): ${formatTiers(h)}`);
   }
   if (card.screenSeeds) console.log(`(fixed games re-seeded from the comparator: ${Object.entries(card.screenSeeds).map(([k, v]) => `${k} ${v}`).join(', ')})`);
@@ -753,6 +835,7 @@ function printScorecard(card) {
       const c = h.vsAgainst;
       console.log(`confirm ${name} (${h.policy.games} fresh games, seed base ${h.seedBase}) vs ${card.against}: pop ${formatPaired(c.pop)}, `
         + `late pop ${formatPaired(c.latePop)}, rpp ${formatPaired(c.rpp)}, extinct ${formatPaired(c.extinctions)}, avoidable ${formatPaired(c.avoidable)}`);
+      if (c.ageEnd) console.log(`  to the first Age end: ${ageLine(h, 'against', c)}`);
       if (h.breakdown) console.log(`  by tier (rpp): ${formatTiers(h)}`);
     }
     if (card.confirm.pooled) {
@@ -791,10 +874,13 @@ function printScorecard(card) {
   if (card.gate) {
     const guards = Object.entries(card.gate.guards || {})
       .map(([m, g]) => `${m} ${g.ok ? 'ok' : 'FAIL'}${Number.isFinite(g.bound) ? ` ${g.bound.toFixed(4)}` : ''}`).join(', ');
-    const confirmed = card.gate.confirm ? `; confirm ${card.gate.confirm.pass ? 'PASS' : 'FAIL'}, rpp lower bound ${card.gate.confirm.lowerBound.toFixed(4)}`
+    const age = card.settings.gate.mode === 'age';
+    const confirmed = card.gate.confirm ? `; confirm ${card.gate.confirm.pass ? 'PASS' : 'FAIL'}, `
+      + `${age ? 'Age end gain lower bound' : 'rpp lower bound'} ${card.gate.confirm.lowerBound.toFixed(age ? 0 : 4)}`
       : (card.gate.screenPass && !card.settings.gate.confirm.enabled ? '; confirmation off' : '');
     console.log(`gate vs ${card.against}: ${card.gate.pass ? `PASS (${card.gate.path} path)` : 'FAIL'}`
-      + ` (${card.settings.gate.horizon} rpp lower bound ${card.gate.lowerBound.toFixed(4)}; ${card.settings.gate.guardHorizon} guards`
+      + ` (${card.settings.gate.horizon} ${card.settings.gate.mode === 'age' ? 'Age end gain lower bound' : 'rpp lower bound'} `
+      + `${card.gate.lowerBound.toFixed(card.settings.gate.mode === 'age' ? 0 : 4)}; ${card.settings.gate.guardHorizon} guards`
       + `${card.confirm && card.confirm.pooled ? ' on all games' : ''}: ${guards || 'not judged'}${confirmed})`);
     for (const reason of card.gate.reasons) console.log(`  - ${reason}`);
   }
@@ -863,7 +949,7 @@ async function main() {
 module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey,
   promote, isV2Policy, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
   notWorseTest, councilFloorDecision, baselineDecision,
-  screenSeedBase, screenHorizons, breakdown, tierOf, playerGames, sourcesDigest, printScorecard, mayPromote, gameOutcome };
+  screenSeedBase, screenHorizons, breakdown, tierOf, playerGames, sourcesDigest, printScorecard, mayPromote, gameOutcome, playedHorizon };
 
 if (require.main === module) {
   main().catch((error) => { console.error(`[scorecard] ${error.message}`); process.exit(1); });

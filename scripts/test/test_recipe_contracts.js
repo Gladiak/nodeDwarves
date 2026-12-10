@@ -20,7 +20,7 @@ const { createGameSession, advanceGameSession } = require('../../src/session/gam
 const { buildRuntime } = require('../../src/runtime');
 const { horizonOptions, scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
   notWorseTest, councilFloorDecision, baselineDecision,
-  screenSeedBase, screenHorizons, breakdown, tierOf, printScorecard, mayPromote } = require('../ai/scorecard');
+  screenSeedBase, screenHorizons, breakdown, tierOf, printScorecard, mayPromote, gameOutcome, playedHorizon } = require('../ai/scorecard');
 const probe = require('../../experiments/challenge_probe');
 const { createTestPolicyPayload } = require('./test_policy_fixture');
 const registry = require('../ai/ai_registry');
@@ -496,6 +496,80 @@ function testTrainingConfigSurface() {
 // The evaluation settings are complete and mistakes are refused; the gate applies its rules (E78): 20k rpp
 // improvement with a lower bound above zero, no 8k guard metric (extinctions, avoidable deaths) worse beyond
 // guardZ SE, the council floor against a champion and the baseline path while the council is the comparator.
+// The gate's `age` mode (E237): off by default; the gate horizon played to the first Age end (the probe stops there,
+// before the new Age is scored, and plays the same game as an unstopped run up to it); outcomes on the game's own span;
+// the Age end and the common-span population paired; the efficiency rule as the primary test.
+function testAgeGate() {
+  const settings = evaluationSettings(baseConfig);
+  assert.equal(settings.gate.mode, 'rpp', 'the age mode is off until measured');
+  assert.equal(screenHorizons(settings, null), settings.horizons, 'the rpp mode plays the configured horizons');
+  for (const bad of ['gate.mode="x"', 'gate.age=null', 'gate.age.capTicks=0', 'gate.age.minImprove=-1', 'gate.age.guards=["deaths"]',
+    'gate.age.councilFloor=[]', 'gate.age.baseline=["ageEnd","ageEnd"]']) {
+    assert.throws(() => evaluationSettings(baseConfig, [bad]), undefined, `accepted ${bad}`);
+  }
+  assert.throws(() => evaluationSettings(baseConfig, ['gate.mode="age"', 'gate.longPath.enabled=true']), undefined, 'age mode with the long path');
+  const age = evaluationSettings(baseConfig, ['gate.mode="age"']);
+  const played = screenHorizons(age, null);
+  const gateHorizon = played.find((h) => h.name === age.gate.horizon);
+  assert.deepEqual([gateHorizon.ticks, gateHorizon.stopAtAge], [age.gate.age.capTicks, true], 'the gate horizon runs to the Age end');
+  assert.equal(played.find((h) => h.name === age.gate.guardHorizon).stopAtAge, undefined, 'the guard horizon keeps its fixed length');
+  assert.equal(horizonOptions(gateHorizon, age, null, 1).stopAtAge, true);
+  assert.equal('stopAtAge' in horizonOptions(settings.horizons[1], settings, null, 1), false);
+  assert.equal(playedHorizon(settings.horizons[1], settings), settings.horizons[1]);
+  // The probe: a tiny lode ends the Age early; stopped there, the game is the unstopped game up to that tick.
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-agegate-'));
+  try {
+    const config = structuredClone(baseConfig);
+    config.endgame.lode.reserve = 300;
+    const file = path.join(directory, 'config.json');
+    fs.writeFileSync(file, JSON.stringify(config));
+    const options = { ticks: 12000, sampleEvery: 250, workers: 1, stepTicks: 10, rewardEvery: 10, config: file, quiet: true, plan: 'standard',
+      seeds: '404', set: [], players: 'default' };
+    const task = probe.buildTasks(options, config)[0];
+    const stopped = probe.runEpisode(task, { ...options, stopAtAge: true });
+    assert.ok(Number.isInteger(stopped.ageEndTick) && stopped.ageEndTick < options.ticks, 'the tiny lode did not end the Age');
+    assert.equal(stopped.stoppedTick, stopped.ageEndTick);
+    const plain = probe.runEpisode(task, { ...options, ticks: stopped.ageEndTick - 1 });
+    assert.equal('ageEndTick' in plain, false, 'an unstopped run carries no Age end');
+    const grid = (episode) => episode.samples.filter((s) => s.tick % 250 === 0).map((s) => [s.tick, s.pop, s.births]);
+    assert.deepEqual(grid(stopped), grid(plain), 'stopping at the Age end changed the game before it');
+    const summary = probe.summarize(stopped);
+    assert.equal(summary.age_end_tick, stopped.ageEndTick);
+    assert.equal(summary.pop_series.length, Math.floor((stopped.ageEndTick) / 250));
+    const outcome = gameOutcome(summary, 12000 / 800, { ...gateHorizon, ticks: 12000 });
+    assert.equal(outcome.ageEnd, stopped.ageEndTick);
+    assert.ok(outcome.dwarfYears > 0 && outcome.dwarfYears < summary.mean_pop * (12000 / 800) * 2, 'dwarf-years not on the game\'s own span');
+    const short = probe.runEpisode(task, { ...options, ticks: 500, stopAtAge: true });
+    assert.equal(short.ageEndTick, null, 'an Age not ended by the cap must read null');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  // Paired measures: the common span ignores the small new Age an earlier end would have started.
+  const game = (ageEnd, series, extra = {}) => ({ key: 'k', pop: series[series.length - 1], latePop: 0, extinct: false, avoidable: 0, rpp: 0,
+    dwarfYears: 100, ageEnd, cap: 40000, series, ...extra });
+  const early = game(1000, [10, 20, 30, 40]);
+  const late = game(2000, [10, 20, 30, 40, 50, 60, 70, 80]);
+  const c = comparison([early, early], [late, game(null, [10, 20, 30, 40, 50, 60, 70, 80])]);
+  assert.deepEqual([c.ageEnd.mean, c.spanPop.mean, c.ageMissing.mean], [(-1000 - 39000) / 2, 0, -0.5]);
+  assert.equal(comparison([{ ...early, series: undefined }], [late]).ageEnd, undefined, 'age metrics need both players played to the Age end');
+  // The primary test: sooner by age.minImprove with the upper bound below zero, the age guards not worse.
+  const p = (mean, se) => ({ mean, se });
+  const gate = { ...age.gate, horizon: 'a', guardHorizon: 'b', guards: ['extinctions'] };
+  const fine = { spanPop: p(0, 10), extinctions: p(0, 0), ageMissing: p(0, 0) };
+  const card = (ageEnd, more = {}) => ({ a: { vsAgainst: { ageEnd, ...fine, ...more } }, b: { vsAgainst: { extinctions: p(0, 0) } } });
+  assert.equal(gateDecision(card(p(-1000, 300)), gate).pass, true);
+  assert.equal(gateDecision(card(p(-150, 10)), gate).pass, false, 'passed below age.minImprove');
+  assert.equal(gateDecision(card(p(-400, 500)), gate).pass, false, 'passed with the Age end upper bound above zero');
+  assert.equal(gateDecision(card(p(-1000, 300), { spanPop: p(-30, 10) }), gate).pass, false, 'passed a smaller colony');
+  assert.equal(gateDecision(card(p(-1000, 300), { ageMissing: p(0.1, 0.05) }), gate).pass, false, 'passed more Ages not ended');
+  assert.equal(gateDecision(card(p(-1000, 300), { spanPop: p(-5, 10) }), gate).pass, true, 'refused a colony within one SE');
+  assert.equal(gateDecision({ a: { vsAgainst: { rpp: p(1, 0) } }, b: { vsAgainst: { extinctions: p(0, 0) } } }, gate).pass, false,
+    'passed without Age end games');
+  assert.deepEqual(councilFloorDecision({ ...gate, councilFloor: { ...gate.councilFloor, enabled: true } },
+    { vsCouncil: { ageEnd: p(500, 100), spanPop: p(0, 1), extinctions: p(0, 0) } }).pass, false, 'the council floor ignored a later Age end');
+  passed.push('age_gate');
+}
+
 function testEvaluationSettingsAndGate() {
   const settings = evaluationSettings(baseConfig);
   assert.deepEqual(settings.horizons.map((h) => [h.plan, h.ticks]), [['eval', 8000], ['mixed', 20000]]);
@@ -1121,6 +1195,7 @@ function testRunResume() {
   testPolicyCadence();
   testTrainingConfigSurface();
   testEvaluationSettingsAndGate();
+  testAgeGate();
   testTrainingLoop();
   testTrainReport();
   testHardware();

@@ -3779,6 +3779,16 @@
           "enabled": true,
           "z": 1,
           "metrics": ["rpp", "latePop", "extinctions", "avoidable"]
+        },
+        "mode": "rpp",
+        "age": {
+          "capTicks": 40000,
+          "minImprove": 200,
+          "lcbZ": 1,
+          "guardZ": 1,
+          "guards": ["spanPop", "extinctions", "ageMissing"],
+          "councilFloor": ["ageEnd", "spanPop", "extinctions"],
+          "baseline": ["ageEnd", "spanPop", "extinctions"]
         }
       }
     }
