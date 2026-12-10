@@ -1,7 +1,7 @@
 # The Lode: a new Age end for the Classic colony
 
-Design analysis, 2026-12-10. The user chose the direction (the lode, section 11); the open decisions are theirs and
-nothing here is built yet. Measurements and evidence go to `DEVELOPMENT.md`, as for every change.
+Design analysis, 2026-12-10, revised the same day with the upgrade tests (section 1, E221). The user chose the
+direction (the lode, section 11); the open decisions are theirs and nothing here is built yet. Measurements and evidence go to `DEVELOPMENT.md`, as for every change.
 
 ## 1. Why the Age end changes
 
@@ -23,6 +23,14 @@ What the measurements of 2026-12-10 say (`experiments/runs/2026-12-10_slots/`, c
   complete set, set D and the fresh set). In the shadow run (16 set D games played without an Age end to 28,000
   ticks, slots on against off) the paired SE of today's Age end was 970-1,360 ticks on 8 games a tier, against 30-270
   for the population milestones (400, 600, 800 dwarves) of the same games.
+- More upgrades do not make a better colony today (E221). Three arms let structure upgrades run at once on the
+  same games: the upgrade slots on the complete set, then the slots leaving the next tool upgrade's and temple
+  stage's materials in store (the reserve) on 16 set D games. Every arm reached the upgrade milestones sooner
+  (100 levels summed 500-2,000 ticks earlier) and nothing else sooner: the slots took the materials of the tools
+  (level 15 reached in 7 of 48 games instead of 45); with the reserve the tools came back (16 of 16) yet the
+  second-half population over the common span still fell (-15, SE 5), the deep floors 8-10 came 1,000-2,000 ticks
+  later and the temple stages 500-1,200 later. The binding cost is labour, not materials: builders on long upgrade
+  jobs are workers taken from the rest, and a level bonus of a few percent does not pay them back within an Age.
 
 ## 2. The idea
 
@@ -42,7 +50,7 @@ mandatory artifacts, no wait, no last roll.
 |---|---|
 | Fields, herds, fishing, wells, houses | more dwarves fed and housed, so more miners and haulers |
 | Castes | the delvers' quota is the size of the mining crew |
-| Mine levels | more ore per miner (the level bonus grows with the square of the level: worth investing early) |
+| Mine levels | more ore per miner; with today's curve (+2% at level 2, +13% at 14, +25% at 20, for about 18,000 stone and 12,000 iron from 1 to 20) upgrades do not pay back their labour within an Age (section 1), so the curve is part of the calibration (decision 6) |
 | Tools | more of every gathered resource, ore included |
 | The Underrealm | the deep floors hold the richer veins (`underrealm.economy.depth_output_bonus`); going deep speeds the Age |
 | Armory, Warrior League, guards | the deep floors held against deep raids, which kill delvers and stop the veins' work |
@@ -53,6 +61,8 @@ mandatory artifacts, no wait, no last roll.
 
 The trade-offs that appear: delvers in the mines or builders on the upgrades; a mine left at level 3 working now, or
 raised to level 10 to work faster later; a deep floor opened (richer veins, deep raids) or the safe shallow ones.
+Whether the upgrades side of that choice is ever worth taking depends on the level curve: the lode gives the
+upgrades a purpose, the curve decides whether they serve it.
 Ore already counted when it was mined is not taken back when it is spent: spending iron on tools, gear or the temple
 costs labour and time, not the Age's progress.
 
@@ -77,6 +87,12 @@ costs labour and time, not the Age's progress.
   that regrow (`node_regen_interval` 30, `node_regen_ratio` 0.02), new veins every 400 ticks, +8% output a depth;
   the crew is placed by `underrealm.crew.placement`.
 - Iron is spent on tools, upgrades, the armory's kits and gear, buildings and the temple.
+- What bounds the mining rate is not known yet. The surface holds at most 2 mines of 4 miners (`maxCount`,
+  `minersPerMine`); the Underrealm crew grows with the population (`underrealm.crew`: up to 28% of it below
+  ground, miners 12%), but each floor holds a fixed number of nodes (5 iron nodes and one more a depth) of bounded
+  capacity that regrow slowly. If the nodes bound it, the lode is a race to open the deep floors (coherent with the
+  story: dig deeper for richer veins); if the crew does, it is a growth race, the narrow measure the daughter colony
+  was set aside for (section 11). Stage 1 measures which, and the calibration keeps both levers alive.
 - The probe does not record the ore mined today: the first stage measures it (section 9).
 
 ## 6. Design details
@@ -87,6 +103,10 @@ costs labour and time, not the Age's progress.
 - **The lode's size.** A fixed number of ore units on every world (comparable worlds, decision 2), split between the
   surface and the floors by depth. The first stage counts the lode as one account; the split by layer (the surface
   veins running dry first, pushing the colony down) is a later stage.
+- **The level curve.** The mine's level bonus and cost scale (`structures.mine.levelBonus*`, `upgradeCostScale`) are
+  calibrated with the lode, so that raising a mine pays back within an Age for a colony that has the labour to spare
+  (decision 6). The upgrade slots (`workPlan.upgradeSlots`, E221) are not part of the lode; they are judged again only
+  once the curve is set.
 - **The threshold.** Calibrated so the council's median first Age stays where it is today (about 18,000-19,000
   ticks), unless the user wants it shorter. Decision 3.
 - **Node capacities stay.** Each node's capacity and regrowth remain the local work model; the lode is the mountain's
@@ -147,10 +167,15 @@ calibration (section 9). The weights are a first guess, to be decided (decision 
 
 Rules fixed before any number (`DEVELOPMENT.md` section 3):
 
-1. **Today's extraction, read-only** (no game change): the probe records the ore mined by source and tick over the
-   first Age, on 16 set D games (about 10 minutes). It gives the rate of today's colonies and a first reserve.
+1. **Today's extraction, read-only** (no game change): the probe records the ore mined by source (surface mines,
+   each floor) and tick over the first Age, on 16 set D games (about 10 minutes), with the miners at work and the
+   nodes left on each floor. It gives the rate of today's colonies, a first reserve, and what bounds the rate (the
+   crew, the nodes, the mines).
 2. **Calibration** of `reserve` and `endShare` with the lode on, on the same 16 games (about 10 minutes a try, 2-4
-   tries): the council's median first Age in today's band, every game ending its Age within 40,000 ticks.
+   tries): the council's median first Age in today's band, every game ending its Age within 40,000 ticks. Then the
+   mine's level curve (decision 6), one arm against the calibrated lode on the same games: a curve is kept only if
+   the Age ends no later and the second-half population does not fall (the two rules every upgrade arm of E221
+   failed).
 3. **Adoption** (the lode replaces the artifacts): on the complete set (set D and the fresh set, 96 games, about
    1.5 hours for two arms) the specification is met per tier (S1-S4: Ages within 40,000, deaths, population, no
    extinction, famine or 20% drop), the hard tier stays slower than the standard, and the Age end's paired SE is
@@ -166,7 +191,7 @@ Rules fixed before any number (`DEVELOPMENT.md` section 3):
 | 0 | the Age end trigger as a mode (`refactor/age-end`), fingerprint IDENTICAL, `npm test` | minutes |
 | 1 | the probe's ore records, today's extraction measured | about 10 minutes |
 | 2 | the lode behind its switch (state, counting, trigger, council rule, texts, contracts, game 3.8.0) | contracts |
-| 3 | calibration on 16 games | 20-40 minutes |
+| 3 | calibration on 16 games, then the mine's level curve | 40-80 minutes |
 | 4 | the complete set, adoption by section 9 | about 1.5 hours |
 | 5 | preset tiers, champion rescored, specification | a few hours |
 | Later | the lode split by layer, the caravan carrying part of the hold's wealth to the next Age, the lode in the AI's observation with a fresh training | many hours (training) |
@@ -185,11 +210,15 @@ Open (the user):
 3. The Age's length: today's median (proposed) or shorter.
 4. The ruins: an optional enterprise with their set bonuses (proposed) or removed from the Classic colony.
 5. The temple: its 35% artifacts gate dropped (proposed) or kept.
+6. The mine's level curve: recalibrated with the lode so an upgrade can pay back within an Age (proposed: a larger
+   bonus at the low levels and a cheaper climb, values from the calibration), or today's curve kept.
 
 ## 12. Risks
 
-- **A growth race.** A larger colony mines faster, so the Age rewards growth; the population veto and the deaths'
-  cost keep it honest, and growth is part of a well-run hold.
+- **A growth race.** If the crew bounds the mining rate, a larger colony mines faster and the Age rewards growth
+  alone. Stage 1 says which bound holds; the floors' nodes and the mines' levels must stay levers of their own.
+- **Upgrades that still do not pay.** Three upgrade arms (E221) bought levels with labour and gave nothing back
+  within an Age; with today's curve the lode would not change that.
 - **Orphaned content.** The ruins, the Warrior League and the guild lose their place on the Age's path; they keep a
   real reward through the mining they help (sets, the deep held, fewer deaths). Their use is reported in every run.
 - **The difficulty tiers.** The hard scenarios slow the colony through deep raids and crises; whether they still end
