@@ -5281,6 +5281,7 @@
     "lode": {
       "reserve": 0,
       "endShare": 0.9,
+      "surfaceShare": 1,
       "weights": { "iron": 1, "mithril": 5, "adamantio": 8, "mana_crystal": 8, "embersteel": 10, "ironshade": 10 }
     },
     "transition": {

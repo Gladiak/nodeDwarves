@@ -90,6 +90,23 @@ function checkBooks() {
   assert.equal(snapshot.iron, 3);
 }
 
+// The lode split by layer: the surface veins hold their share, then the surface mines bring up stone only.
+function checkLayers() {
+  const config = gameConfig(true, 100);
+  assert.equal(config.endgame.lode.surfaceShare, 1, 'no split by default');
+  config.endgame.lode.surfaceShare = 0.3;
+  const state = { stockpile: {} };
+  assert.equal(lode.surfaceVeinsDry(state, config), false, 'the surface veins start full');
+  assert.equal(lode.addOre(state, config, 'iron', 50, 'surface'), 30, 'the surface gives its share only');
+  assert.equal(lode.surfaceVeinsDry(state, config), true, 'then its veins are dry');
+  assert.equal(lode.addOre(state, config, 'iron', 5, 'surface'), 0, 'no more ore from the surface');
+  assert.equal(lode.addOre(state, config, 'iron', 50, 'deep'), 50, 'the deep floors carry the rest');
+  assert.deepEqual(lode.surfaceOutput(state, config, { stone: 2, iron: 1, mithril: 1 }), { stone: 2 }, 'stone only once dry');
+  const fresh = { stockpile: {} };
+  assert.deepEqual(lode.surfaceOutput(fresh, config, { stone: 2, iron: 1 }), { stone: 2, iron: 1 }, 'ore while the veins hold');
+  assert.equal(lode.surfaceVeinsDry(state, gameConfig(true, 100)), false, 'never dry without a split');
+}
+
 function checkMinePlaces() {
   const config = loadConfig();
   const mine = { id: 'm1', type: 'mine', level: 5, x: 1, y: 1 };
@@ -143,7 +160,7 @@ function checkOn() {
   assert.ok(shareBefore >= small.endgame.lode.endShare - 0.02 && shareBefore < 1, 'and only once the end share is worked out');
 }
 
-const checks = [checkDefaults, checkBooks, checkMinePlaces, checkOff, checkOn];
+const checks = [checkDefaults, checkBooks, checkLayers, checkMinePlaces, checkOff, checkOn];
 for (const check of checks) {
   const started = Date.now();
   check();

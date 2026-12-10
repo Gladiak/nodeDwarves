@@ -33,7 +33,7 @@ const {
   createManagedWatchtowerBuildJob, pickVillageCenterForStructure,
 } = require('./structures');
 const { createTempleBuildJob } = require('../culture/temple');
-const { lodeActive } = require('./lode');
+const { lodeActive, surfaceVeinsDry } = require('./lode');
 
 const SHIFT_TYPES = new Set(['mine', 'sawmill', 'brewery']);
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -182,7 +182,8 @@ function planWork(state, config, runtime, action) {
   const levy = levyActive(state, config);
   const safe = !levy && colonySafe(state, config, settings);
   const spare = safe && materialsSpare(state, config, settings);
-  const lodeMine = safe && settings.lodeMining && lodeActive(config);
+  // With the lode split by layer the rule stops once the surface veins are worked out (the mines keep the stone rule).
+  const lodeMine = safe && settings.lodeMining && lodeActive(config) && !surfaceVeinsDry(state, config);
   const eligible = taskEligibility(state, config);
   const buildQueue = J.createBuildQueueState(state, config);
   // v2 sites in the making stay free for their own work.

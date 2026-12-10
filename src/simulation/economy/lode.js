@@ -23,6 +23,9 @@ function getLodeSettings(config) {
     active: endgame.enabled !== false && endgame.trigger === 'lode',
     reserve: Math.max(0, num(lode.reserve)),
     endShare: Math.min(1, Math.max(0, num(lode.endShare))),
+    // Layers (LODE.md 13): the surface veins hold `surfaceShare` of the reserve (1: no split); once worked out the
+    // surface mines bring up stone only and the rest of the lode lies below ground.
+    surfaceShare: Math.min(1, Math.max(0, num(lode.surfaceShare))),
     weights,
   };
 }
@@ -49,7 +52,8 @@ function addOre(state, config, resource, amount, source) {
   const weight = settings.weights[resource];
   if (!weight) return 0;
   const lode = ensureLode(state, settings);
-  const room = Math.max(0, num(lode.reserve) - num(lode.extracted));
+  let room = Math.max(0, num(lode.reserve) - num(lode.extracted));
+  if (source === 'surface') room = Math.min(room, Math.max(0, num(lode.reserve) * settings.surfaceShare - num(lode.bySource.surface)));
   const units = Math.min(room, amount * weight);
   if (!(units > 0)) return 0;
   lode.extracted = num(lode.extracted) + units;
@@ -77,6 +81,24 @@ function oreSnapshot(state, config) {
   return snapshot;
 }
 
+// Whether the surface veins are worked out (only with the lode split by layer, `surfaceShare` below 1).
+function surfaceVeinsDry(state, config) {
+  const settings = getLodeSettings(config);
+  if (!settings.active || settings.surfaceShare >= 1 || !(settings.reserve > 0)) return false;
+  const lode = state && state.lode;
+  const mined = lode ? num(lode.bySource.surface) : 0;
+  return mined >= settings.reserve * settings.surfaceShare - 1e-9;
+}
+
+// A surface mine's output without the ore once the surface veins are worked out (stone and the rest kept).
+function surfaceOutput(state, config, output) {
+  if (!output || !surfaceVeinsDry(state, config)) return output;
+  const weights = getLodeSettings(config).weights;
+  const kept = {};
+  for (const [resource, amount] of Object.entries(output)) if (!weights[resource]) kept[resource] = amount;
+  return kept;
+}
+
 // Share of the lode worked out, in [0, 1] (0 without a lode).
 function lodeShare(state) {
   const lode = state && state.lode;
@@ -99,4 +121,6 @@ module.exports = {
   oreSnapshot,
   lodeShare,
   lodeWorkedOut,
+  surfaceVeinsDry,
+  surfaceOutput,
 };
