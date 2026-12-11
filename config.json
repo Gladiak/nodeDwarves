@@ -3687,7 +3687,10 @@
           "retiringExperience",
           "techniqueProgress",
           "outposts",
-          "slowFoodSupply"
+          "slowFoodSupply",
+          "lodeProgress",
+          "lodeSurfaceLeft",
+          "lodeDeepShare"
         ],
         "logStdInit": -0.8,
         "maxGradNorm": 0.5

@@ -190,8 +190,8 @@ A promotion is green:
 ```text
 [22:29] PROMOTED cycle 2 focus in 1 h 38 min: fixed_train/c02_focus is the new champion
     vs the champion to the first Age end: the Age ends 1240 ticks sooner, +12.4 dwarves over the common span, avoidable deaths -1.5 per game
-    better at 20k on the fixed games (the Age ends 1240 ticks sooner, at least 905 at 1 SE, +12.4 dwarves over the common span)
-    confirmed on 24 fresh games (the Age ends 980 ticks sooner, at least 702 at 1 SE, +8.1 dwarves over the common span at z 1) and not worse at 8k over all 40 games, fixed and fresh
+    better at 20k on the fixed games (the Age ends 1240 ticks sooner, at least 905 sooner at 1 SE, +12.4 dwarves over the common span)
+    confirmed on 24 fresh games (the Age ends 980 ticks sooner, at least 702 sooner at 1 SE, +8.1 dwarves over the common span at z 1) and not worse at 8k over all 40 games, fixed and fresh
 ```
 
 A candidate that does not make it is orange:
@@ -221,7 +221,7 @@ The reasons are the gate's rules in words. The common ones:
 
 | Reason | Meaning | What to do |
 |---|---|---|
-| `no clear gain at 20k (the Age ends ... ticks sooner, needs 200)` | not quicker enough to the Age end | normal; the next cycle tries again |
+| `no clear gain at 20k (the Age ends ... ticks sooner or later, needs 200 sooner)` | not quicker enough to the Age end, or slower | normal; the next cycle tries again |
 | `gain at 20k not certain yet (... lower bound ...)` | quicker on average, but within the noise | normal; a close miss resets the patience counter |
 | `fewer dwarves over the common span` / `more Ages not ended` | quicker by sacrificing the colony, or stuck before the lode is worked out | a real fault; repeated, it points at the reward |
 | `below the council floor` | better than the champion but worse than the hand-written council on some metric (Age end, dwarves over the common span, extinctions) | the champion itself is weak there; focus cycles help |
@@ -384,6 +384,11 @@ Training uses Proximal Policy Optimization:
 | `continue` | the champion's weights and optimizer | the recipe at full difficulty, lr 1e-4 -> 5e-5, 480 episodes | steady small improvements |
 | `focus` | the champion | like `continue`, but the scenarios where the champion gains least over the council get up to 2x the episodes | fixes weak spots (E84's promotion was a focus cycle) |
 | `fresh` | random weights | the full recipe | escapes a local optimum; rarely wins, but keeps the search honest |
+
+A continued cycle (`continue`, `focus`) learns on the champion's own observation: its feature list goes into the
+cycle's frozen phase configs (E240), so `ai.training.trainer.featureNames` can grow (the lode's three features since
+E240) without breaking the champion's continuation. Only a `fresh` cycle learns on the config's list, so new features
+reach a champion only through a fresh cycle that wins the gate.
 
 ### 6.6 The gate: how a champion is chosen
 

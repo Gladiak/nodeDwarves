@@ -5,6 +5,8 @@
 // coloured verdict per cycle (green promoted, orange not promoted). Pure formatting and estimation helpers;
 // scripts/ai/ai_train.js owns the process, the files and the full log (<session>/train.log).
 
+const { ageShift } = require('./ai_status');
+
 const COLORS = { green: '\x1b[32m', orange: '\x1b[38;5;208m', red: '\x1b[31m', dim: '\x1b[2m', bold: '\x1b[1m' };
 const RESET = '\x1b[0m';
 
@@ -133,7 +135,7 @@ function verdictLines({ now, record, entry, explain, championName }, color) {
     if (d) {
       const who = entry.against === 'council' ? 'the council' : 'the champion';
       lines.push(entry.rule.mode === 'age' && d.ageEnd
-        ? `    vs ${who} to the first Age end: the Age ends ${Math.round(-d.ageEnd.mean)} ticks sooner, `
+        ? `    vs ${who} to the first Age end: ${ageShift(-d.ageEnd.mean)}, `
           + `${signed(d.spanPop.mean, 1)} dwarves over the common span, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`
         : `    vs ${who} at ${entry.rule.horizon}: reward per tick ${signed(d.rpp.mean, 4)}, `
           + `second-half population ${signed(d.latePop.mean, 1)}, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`);

@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const baseConfig = require('../../config.json');
 const { spawnSync } = require('child_process');
-const { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
+const { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, withPolicyFeatures, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
   gateScenarios, writeGateBankConfig } = require('../ai/train_recipe');
 const { loadPolicy, getPolicyStepTicks } = require('../../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
@@ -416,6 +416,25 @@ function testPhaseConfig() {
   assert.equal(config.ai.reward.deaths, baseConfig.ai.reward.deaths, 'applyRewardOverrides mutated the phase config');
   const withoutReward = (c) => { const copy = structuredClone(c); delete copy.ai.reward; return copy; };
   assert.deepEqual(withoutReward(rewarded), withoutReward(config), 'reward overrides changed more than ai.reward');
+  // A continued run keeps its start policy's feature list (E240); a fresh run and a policy on the same list
+  // keep the phase config itself.
+  const featureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-features-'));
+  try {
+    const listed = config.ai.training.trainer.featureNames;
+    const older = path.join(featureDir, 'older.json');
+    fs.writeFileSync(older, JSON.stringify({ featureNames: listed.slice(0, -3) }));
+    const same = path.join(featureDir, 'same.json');
+    fs.writeFileSync(same, JSON.stringify({ featureNames: listed }));
+    assert.equal(withPolicyFeatures(config, null), config, 'a fresh run must keep the config feature list');
+    assert.equal(withPolicyFeatures(config, same), config, 'a policy on the config list must keep the phase config');
+    const continued = withPolicyFeatures(config, older);
+    assert.deepEqual(continued.ai.training.trainer.featureNames, listed.slice(0, -3), 'a continued run must learn on its policy\'s features');
+    assert.deepEqual(config.ai.training.trainer.featureNames, listed, 'withPolicyFeatures mutated the phase config');
+    const withoutFeatures = (c) => { const copy = structuredClone(c); delete copy.ai.training.trainer.featureNames; return copy; };
+    assert.deepEqual(withoutFeatures(continued), withoutFeatures(config), 'withPolicyFeatures changed more than the feature list');
+  } finally {
+    fs.rmSync(featureDir, { recursive: true, force: true });
+  }
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-rewardov-'));
   try {
     const dry = (name, sets) => {
@@ -1048,15 +1067,17 @@ async function testScorecard() {
     // failure plays nothing more. Over 1,200 ticks the fixture of seed 2 beats the one of seed 1 by a hair (the
     // council floor left out: both are far below the council), so the screen passes and the confirmation is
     // really played; the gate mechanics do not depend on the game.
-    const candidate = path.join(directory, 'candidate_policy.json');
-    fs.writeFileSync(candidate, JSON.stringify(createTestPolicyPayload(baseConfig, { stepTicks: 10, seed: 2 })));
-    const incumbent = path.join(directory, 'incumbent_policy.json');
-    fs.writeFileSync(incumbent, JSON.stringify(createTestPolicyPayload(baseConfig, { stepTicks: 10, seed: 1 })));
-    // These fixtures are judged on the game before the lode reward (E239: `ai.reward.lode` 0), where seed 2's lead
-    // was measured; the lode term changes every score and the gate mechanics do not depend on it.
+    // These fixtures are built and judged as before the lode reached the AI (E239: `ai.reward.lode` 0; E240: the
+    // feature list without the lode's three features), where seed 2's lead was measured; the lode changes every
+    // score and the fixtures' weights, and the gate mechanics do not depend on it.
     const preLode = structuredClone(baseConfig);
     preLode.ai.reward.lode = 0;
     preLode.ai.reward.ageEnd = 0;
+    preLode.ai.training.trainer.featureNames = preLode.ai.training.trainer.featureNames.filter((name) => !name.startsWith('lode'));
+    const candidate = path.join(directory, 'candidate_policy.json');
+    fs.writeFileSync(candidate, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 2 })));
+    const incumbent = path.join(directory, 'incumbent_policy.json');
+    fs.writeFileSync(incumbent, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 1 })));
     const preLodeFile = path.join(directory, 'pre_lode.json');
     fs.writeFileSync(preLodeFile, JSON.stringify(preLode));
     const gateSets = [...sets.map((x) => x.replace(/ticks=60$/, 'ticks=1200')), ...legacyGate, 'gate.minImprove=0', 'gate.lcbZ=0', 'gate.guardZ=1000',
@@ -1133,7 +1154,7 @@ async function testScorecard() {
     if (!strict.baseline.decision.pass) assert.ok(strict.gate.reasons.some((r) => r.startsWith('baseline: ')));
     // Against a champion the council floor is judged on the fixed games and there is no baseline path.
     const rival = path.join(directory, 'rival_policy.json');
-    fs.writeFileSync(rival, JSON.stringify(createTestPolicyPayload(baseConfig, { stepTicks: 10, seed: 7 })));
+    fs.writeFileSync(rival, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 7 })));
     const floored = await scorecard({ configFile: preLodeFile, policy: candidate, against: rival, workers: 2, gate: true,
       sets: [...e78Sets, 'gate.councilFloor.z=1000'] });
     assert.deepEqual([floored.councilFloor.pass, floored.baseline, Object.keys(floored.councilFloor.guards).length], [true, undefined, 4],

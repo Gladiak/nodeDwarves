@@ -95,10 +95,17 @@ function explain(entry) {
 // True when an entry was judged by the gate's Age mode (E237); older entries carry no mode and are rpp.
 const ageMode = (rule) => rule.mode === 'age';
 
+// How much sooner (positive) or later (negative) an Age ended, in words.
+function ageShift(sooner) {
+  const ticks = Math.round(sooner);
+  if (ticks === 0) return 'the Age ends at the same tick';
+  return `the Age ends ${Math.abs(ticks)} ticks ${ticks > 0 ? 'sooner' : 'later'}`;
+}
+
 // The primary gain of a test in words: reward per tick, or with the Age mode how much sooner the Age ended.
 function gainText(rule, vs, lowerBound) {
   if (ageMode(rule)) {
-    return `the Age ends ${Math.round(-vs.ageEnd.mean)} ticks sooner, at least ${Math.round(lowerBound)} at 1 SE, `
+    return `${ageShift(-vs.ageEnd.mean)}, at least ${Math.round(lowerBound)} sooner at 1 SE, `
       + `${signed(vs.spanPop.mean, 1)} dwarves over the common span`;
   }
   return `reward per tick ${signed(vs.rpp.mean, 4)}, lower bound ${signed(lowerBound, 4)}`;
@@ -113,8 +120,8 @@ function testReasons(horizons, rule, lowerBound, failedGuards, skipped, primaryA
   const gat = guardAt(rule.guardHorizon);
   if (ageMode(rule)) {
     const sooner = primary.vsAgainst.ageEnd ? -primary.vsAgainst.ageEnd.mean : 0;
-    if (sooner < rule.age.minImprove) reasons.push(`no clear gain at ${at} (the Age ends ${Math.round(sooner)} ticks sooner, needs ${rule.age.minImprove})`);
-    else if (lowerBound <= 0) reasons.push(`gain at ${at} not certain yet (the Age ends ${Math.round(sooner)} ticks sooner, but it could still be later: lower bound ${Math.round(lowerBound)})`);
+    if (sooner < rule.age.minImprove) reasons.push(`no clear gain at ${at} (${ageShift(sooner)}, needs ${rule.age.minImprove} sooner)`);
+    else if (lowerBound <= 0) reasons.push(`gain at ${at} not certain yet (${ageShift(sooner)}, but it could still be later: lower bound ${Math.round(lowerBound)})`);
   } else {
     const delta = primary.vsAgainst.rpp.mean;
     if (delta < rule.minImprove) reasons.push(`no clear gain at ${at} (reward per tick ${signed(delta, 4)}, needs +${rule.minImprove})`);
@@ -234,7 +241,7 @@ function progressLines(entries, champion) {
     const best = judged.reduce((a, b) => (gain(b) > gain(a) ? b : a));
     lines.push(`  closest to promotion: ${closest.name} (lower bound ${signed(closest.gate.lowerBound, 4)}; promotion needs it above 0)`);
     lines.push(ageMode(best.rule)
-      ? `  best ${best.rule.horizon} gain: ${best.name} (the Age ends ${Math.round(gain(best))} ticks sooner; needs ${best.rule.age.minImprove})`
+      ? `  best ${best.rule.horizon} gain: ${best.name} (${ageShift(gain(best))}; needs ${best.rule.age.minImprove} sooner)`
       : `  best ${best.rule.horizon} gain: ${best.name} (reward per tick ${signed(gain(best), 4)}; needs +${best.rule.minImprove})`);
   }
   return lines;
@@ -294,7 +301,7 @@ function main() {
     + '\nROLLBACK = a champion restored by ai:rollback. Columns compare the candidate with its "vs" player.');
 }
 
-module.exports = { explain, row, tierLines };
+module.exports = { explain, row, tierLines, ageShift };
 
 if (require.main === module) {
   try {

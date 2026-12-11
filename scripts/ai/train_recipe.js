@@ -135,6 +135,20 @@ function applyRewardOverrides(config, phase) {
   return copy;
 }
 
+// A continued run (--from) keeps the start policy's observation: its feature list goes into the trainer's frozen
+// phase config, so `ai.training.trainer.featureNames` (the list a fresh run learns from) may grow without
+// breaking the continuation of a policy trained on an older list (E240). A fresh run keeps the config's list.
+function withPolicyFeatures(config, fromPolicy) {
+  if (!fromPolicy) return config;
+  const features = JSON.parse(fs.readFileSync(fromPolicy, "utf8")).featureNames;
+  if (!Array.isArray(features) || features.length === 0) throw new Error(`${fromPolicy} lists no featureNames`);
+  const listed = config.ai.training.trainer.featureNames;
+  if (JSON.stringify(listed) === JSON.stringify(features)) return config;
+  const copy = JSON.parse(JSON.stringify(config));
+  copy.ai.training.trainer.featureNames = [...features];
+  return copy;
+}
+
 function validateRecipe(recipe) {
   const positiveInt = (value, label) => {
     if (!Number.isInteger(value) || value < 1) throw new Error(`recipe.${label} must be a positive integer`);
@@ -479,7 +493,7 @@ async function main() {
   // `payload` is what the trainer plays (with the phase's reward overrides), `plain` what the bank games play.
   const phaseFiles = selected.map(({ phase }) => {
     const plain = buildPhaseConfig(baseConfig, recipe, phase);
-    const config = applyRewardOverrides(plain, phase);
+    const config = withPolicyFeatures(applyRewardOverrides(plain, phase), options.from);
     const file = path.join(options.out, `config_${phase.name}.json`);
     fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
     return { config: file, payload: config, plain };
@@ -573,7 +587,7 @@ async function main() {
   fs.writeFileSync(path.join(options.out, "run.json"), `${JSON.stringify(run, null, 2)}\n`);
 }
 
-module.exports = { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
+module.exports = { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, withPolicyFeatures, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
   gateScenarios, writeGateBankConfig, plannedBank, runFingerprint, RESUME_MISMATCH };
 
 if (require.main === module) {
