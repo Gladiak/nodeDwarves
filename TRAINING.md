@@ -332,8 +332,8 @@ The policy is paid every step by a compact outcome reward (`src/ai/outcome_rewar
 | progress | +20 per Underrealm depth, +0.2 x prestige | the colony also builds a legacy |
 | drawdown | -1 x (cycle population peak - population) / 100 | a bust after a boom costs |
 | extinction | -2,000 once | losing the colony outweighs any boom before it |
-| lode | +5,000 x share of the way to the Age's end worked out (E239) | under the lode an earlier Age end is the goal: the whole way pays about what a large colony earns from its population over an Age |
-| Age end | +0 per Age ended (`ageEnd`, screened in E239, off) | a bonus that only the discounted return would feel |
+| lode | +10,000 x share of the way to the Age's end worked out (E239, E243) | under the lode an earlier Age end is the goal: the way to it pays steadily as the ore comes out |
+| Age end | +20,000 per Age ended (`ageEnd`, E243) | an Age ended sooner reaches the bonus sooner, so the discounted return the critic learns from favours it, from late starts too |
 
 The reward is a means; the **objective** is judged by the gate on whole games (section 6.6). A reward
 change is checked offline first (`experiments/reward_screen.js`): does it rank players the way the

@@ -3311,8 +3311,8 @@
       "prestige": 0.2,
       "drawdown": 1,
       "extinction": 2000,
-      "lode": 5000,
-      "ageEnd": 0
+      "lode": 10000,
+      "ageEnd": 20000
     },
     "levers": {
       "enabled": true,
