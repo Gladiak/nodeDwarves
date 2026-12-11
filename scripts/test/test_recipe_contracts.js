@@ -1207,13 +1207,15 @@ async function testScorecard() {
 }
 
 // Resume (E224): a training phase stopped after its third update and run again with --resume goes on from that
-// update and ends with the weights of an uninterrupted run; a resume with other settings is refused.
+// update and ends with the weights of an uninterrupted run; a resume with other settings is refused. More workers
+// than a batch's episodes (E241): the episodes in flight at the stop play an older weight version, which the resume
+// point must still hold.
 function testRunResume() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-resume-'));
   const script = path.join(__dirname, '..', 'ai', 'train_recipe.js');
   const args = (out, extra = []) => [script, '--out', out, '--phases', 'foundation', '--set', 'phases.0.episodes=24',
     '--set', 'phases.0.episodeTicks=200', '--set', 'phases.0.batchEpisodes=4', '--set', 'phases.0.snapshotProb=0',
-    '--set', 'workers=2', ...extra];
+    '--set', 'workers=6', ...extra];
   const run = (out, extra, env = {}) => spawnSync(process.execPath, args(out, extra),
     { cwd: path.join(__dirname, '..', '..'), env: { ...process.env, ...env }, encoding: 'utf8', timeout: 300000 });
   try {

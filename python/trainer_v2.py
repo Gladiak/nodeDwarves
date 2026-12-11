@@ -265,7 +265,8 @@ def main():
             task_queue.put((spec, v, versions[v]))
             in_flight += 1
             next_episode += 1
-        oldest_needed = required(next_episode) if next_episode <= episodes else version
+        # Keep every version an unfinished episode plays: a resume replays them all from completed + 1 (E241).
+        oldest_needed = required(completed + 1)
         for stale in [v for v in versions if v < oldest_needed]:
             del versions[stale]
 
