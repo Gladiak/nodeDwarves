@@ -1,12 +1,12 @@
 {
-  "session": "experiments/runs/2026-12-09_train",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-09_train",
-  "pid": 4909,
-  "status": "finished",
-  "stopReason": "time budget: 7 h 48 min used of 8 h, the next cycle needs about 2 h 42 min",
-  "startedAt": "2026-12-09T01:21:59.189Z",
-  "resumedAt": null,
-  "hours": 8,
+  "session": "experiments/runs/2026-12-10_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/.claude/worktrees/charming-chaum-1fb0af/experiments/runs/2026-12-10_train",
+  "pid": 49575,
+  "status": "paused",
+  "stopReason": "time budget reached",
+  "startedAt": "2026-12-10T23:52:19.839Z",
+  "resumedAt": "2026-12-11T02:41:18.328Z",
+  "hours": 3,
   "patience": 4,
   "cycle": [
     "continue",
@@ -19,44 +19,84 @@
     {
       "cycle": 1,
       "kind": "continue",
-      "rep": 138,
-      "dir": "experiments/runs/2026-12-09_train/c01_continue",
-      "startedAt": "2026-12-09T01:25:55.851Z",
-      "trainingSeconds": 5886,
-      "episodes": 530,
-      "verdict": "promoted",
-      "lowerBound": 0.00305,
+      "rep": 140,
+      "dir": "experiments/runs/2026-12-10_train/c01_continue",
+      "startedAt": "2026-12-10T23:56:09.603Z",
+      "trainingSeconds": 2036,
+      "episodes": 290,
+      "verdict": "fail",
+      "lowerBound": -836.25356,
       "progress": true,
-      "rppVsAgainst": 0.01399,
+      "rppVsAgainst": 0.01732,
+      "ageEndVsAgainst": 499.13,
       "reasons": [
-        "better at 20k on the fixed games (reward per tick +0.0140, lower bound +0.0031)",
-        "confirmed on 48 fresh games (reward per tick +0.0240, lower bound +0.0115 at z 1) and not worse at 8k over all 72 games, fixed and fresh"
+        "no clear gain at 20k (the Age ends -499 ticks sooner, needs 200)",
+        "8k not played: the 20k test failed first"
       ],
-      "hours": 3.693
+      "hours": 0.989
     },
     {
       "cycle": 2,
       "kind": "focus",
-      "rep": 139,
-      "dir": "experiments/runs/2026-12-09_train/c02_focus",
-      "startedAt": "2026-12-09T05:07:34.779Z",
-      "trainingSeconds": 7086,
-      "episodes": 530,
+      "rep": 141,
+      "dir": "experiments/runs/2026-12-10_train/c02_focus",
+      "startedAt": "2026-12-11T00:55:33.919Z",
+      "trainingSeconds": 999,
+      "episodes": 146,
       "verdict": "fail",
-      "lowerBound": -0.02512,
+      "lowerBound": -326.92074,
       "progress": true,
-      "rppVsAgainst": -0.01089,
+      "rppVsAgainst": 0.00628,
+      "ageEndVsAgainst": 28.88,
       "reasons": [
-        "no clear gain at 20k (reward per tick -0.0109, needs +0.005)",
+        "no clear gain at 20k (the Age ends -29 ticks sooner, needs 200)",
         "8k not played: the 20k test failed first"
       ],
-      "hours": 4.039
+      "hours": 0.682
+    },
+    {
+      "cycle": 3,
+      "kind": "continue",
+      "rep": 142,
+      "dir": "experiments/runs/2026-12-10_train/c03_continue",
+      "startedAt": "2026-12-11T01:36:32.608Z",
+      "trainingSeconds": 1869,
+      "episodes": 290,
+      "verdict": "fail",
+      "lowerBound": -193.49383,
+      "progress": true,
+      "rppVsAgainst": 0.00507,
+      "ageEndVsAgainst": 41.63,
+      "reasons": [
+        "no clear gain at 20k (the Age ends -42 ticks sooner, needs 200)",
+        "8k not played: the 20k test failed first"
+      ],
+      "hours": 0.609
+    },
+    {
+      "cycle": 4,
+      "kind": "focus",
+      "rep": 143,
+      "dir": "experiments/runs/2026-12-10_train/c04_focus",
+      "startedAt": "2026-12-11T02:13:08.516Z",
+      "trainingSeconds": 996,
+      "episodes": 146,
+      "verdict": "fail",
+      "lowerBound": -194.79033,
+      "progress": false,
+      "rppVsAgainst": 0.00251,
+      "ageEndVsAgainst": 22.13,
+      "reasons": [
+        "no clear gain at 20k (the Age ends -22 ticks sooner, needs 200)",
+        "8k not played: the 20k test failed first"
+      ],
+      "hours": 0.358
     }
   ],
-  "stale": 0,
+  "stale": 1,
   "current": null,
   "models": "models",
-  "logFile": "experiments/runs/2026-12-09_train/train.log",
-  "resumedWith": 0,
-  "finishedAt": "2026-12-09T09:09:59.277Z"
+  "logFile": "experiments/runs/2026-12-10_train/train.log",
+  "resumedWith": 4,
+  "finishedAt": "2026-12-11T05:41:18.388Z"
 }
