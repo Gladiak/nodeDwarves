@@ -478,6 +478,7 @@ and player content: the champion and the council are scored once per game versio
 |---|---|
 | `--hours <h>` or a bare number | time budget of this call (default `ai.training.loop.hours`, 8) |
 | `--cycles <n>` | at most n cycles |
+| `--cycle <kinds>` | cycle order for this call instead of `ai.training.loop.cycle`, e.g. `fresh` after a reward or feature change (E243) |
 | `--patience <n>` | stop after n cycles in a row without progress (default 4) |
 | `--session <dir>` | session folder; reuse it to resume |
 | `--verbose` | stream the full log to the console |

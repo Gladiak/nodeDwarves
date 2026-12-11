@@ -858,6 +858,8 @@ function testTrainingLoop() {
     assert.throws(() => loop.loopSettings(config), new RegExp(`loop\\.${key}`), `loop.${key} ${JSON.stringify(value)} accepted`);
   }
   assert.equal(loop.loopSettings(baseConfig, { hours: 2, patience: 9 }).hours, 2);
+  assert.deepEqual(loop.loopSettings(baseConfig, { cycle: ['fresh'] }).cycle, ['fresh'], '--cycle must replace the order');
+  assert.throws(() => loop.loopSettings(baseConfig, { cycle: ['fresh', 'bogus'] }), /--cycle must list kinds/, 'an unknown --cycle kind accepted');
   assert.deepEqual([1, 2, 5, 6].map((n) => loop.cycleKind(settings, n, true)), ['continue', 'focus', 'fresh', 'continue']);
   assert.equal(loop.cycleKind(settings, 1, false), 'fresh', 'continue needs a champion');
   assert.equal(loop.cycleKind(settings, 2, false), 'fresh', 'focus needs a champion');

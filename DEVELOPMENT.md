@@ -461,8 +461,8 @@ are in the evidence rows (section 7) and the archives.
     reward, it ends the Age 3,183 +/- 293 ticks after the champion, about at the council's pace, and keeps more dwarves:
     the reward as it stands teaches the population game, not the race to the Age's end. Done: the reward screened
     again with the E242 candidate among the players and the efficiency rule's clear pairs (E243): `ai.reward.lode`
-    10,000 and `ai.reward.ageEnd` 20,000. Open: a fresh training under that reward (`npm run ai:train`, the loop's
-    fresh cycle; about 4 h 45 min with its gate and the snapshot bank built again) judged by the Age-mode gate.
+    10,000 and `ai.reward.ageEnd` 20,000. Open: a fresh training under that reward (`npm run ai:train -- --cycle fresh
+    --cycles 1`, E243's `--cycle`; about 5 h with its gate and the snapshot bank built again) judged by the Age-mode gate.
 
 ## 6. Tuning surface
 

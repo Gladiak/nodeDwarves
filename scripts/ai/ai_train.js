@@ -45,7 +45,7 @@ const DEFAULT_MODELS = path.join(ROOT, 'models');
 const CONFIG_FILE = path.join(ROOT, 'config.json');
 
 function parseArgs(argv) {
-  const options = { hours: null, patience: null, cycles: null, session: null, dryRun: false, verbose: false, sets: [], evalSets: [],
+  const options = { hours: null, patience: null, cycles: null, cycle: null, session: null, dryRun: false, verbose: false, sets: [], evalSets: [],
     models: DEFAULT_MODELS, registry: registry.REGISTRY_FILE };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -57,6 +57,7 @@ function parseArgs(argv) {
     else if (/^\d+(\.\d+)?$/.test(arg) && options.hours === null) options.hours = Number(arg);
     else if (arg === '--patience') options.patience = Number(next());
     else if (arg === '--cycles') options.cycles = Number(next());
+    else if (arg === '--cycle') options.cycle = next().split(',').map((k) => k.trim()).filter(Boolean);
     else if (arg === '--session') options.session = path.resolve(next());
     else if (arg === '--dry-run') options.dryRun = true;
     else if (arg === '--verbose') options.verbose = true;
@@ -86,6 +87,10 @@ function loopSettings(config, options = {}) {
   if (!Array.isArray(loop.cycle) || !loop.cycle.length || loop.cycle.some((k) => !kinds.includes(k))) {
     throw new Error(`ai.training.loop.cycle must list kinds of ai.training.loop.sets (${kinds.join(' / ')})`);
   }
+  // --cycle (E243) replaces the order for this call, e.g. `fresh` to train from scratch after a reward change.
+  if (options.cycle && (!options.cycle.length || options.cycle.some((k) => !kinds.includes(k)))) {
+    throw new Error(`--cycle must list kinds of ai.training.loop.sets (${kinds.join(' / ')})`);
+  }
   if (!(loop.hours > 0)) throw new Error('ai.training.loop.hours must be positive');
   for (const key of ['patience', 'repBase']) {
     if (!Number.isInteger(loop[key]) || loop[key] < (key === 'repBase' ? 0 : 1)) throw new Error(`ai.training.loop.${key} must be an integer`);
@@ -102,7 +107,7 @@ function loopSettings(config, options = {}) {
   for (const key of ['valueFit', 'colonyLoss']) {
     if (!(watch[key] >= 0 && watch[key] <= 1)) throw new Error(`ai.training.loop.report.watch.${key} must be in [0, 1]`);
   }
-  return { cycle: loop.cycle, hours: options.hours || loop.hours, patience: options.patience || loop.patience,
+  return { cycle: options.cycle || loop.cycle, hours: options.hours || loop.hours, patience: options.patience || loop.patience,
     repBase: loop.repBase, sets: loop.sets, estimate, report: output };
 }
 
