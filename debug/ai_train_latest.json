@@ -1,12 +1,12 @@
 {
   "session": "experiments/runs/2026-12-10_train",
   "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/.claude/worktrees/charming-chaum-1fb0af/experiments/runs/2026-12-10_train",
-  "pid": 49575,
-  "status": "paused",
-  "stopReason": "time budget reached",
+  "pid": 21776,
+  "status": "finished",
+  "stopReason": "time budget: 4 h 48 min used of 5 h, less than 15 min left (the next cycle needs about 1 h 22 min)",
   "startedAt": "2026-12-10T23:52:19.839Z",
-  "resumedAt": "2026-12-11T02:41:18.328Z",
-  "hours": 3,
+  "resumedAt": "2026-12-11T07:47:21.317Z",
+  "hours": 5,
   "patience": 4,
   "cycle": [
     "continue",
@@ -91,12 +91,31 @@
         "8k not played: the 20k test failed first"
       ],
       "hours": 0.358
+    },
+    {
+      "cycle": 5,
+      "kind": "fresh",
+      "rep": 144,
+      "dir": "experiments/runs/2026-12-10_train/c05_fresh",
+      "startedAt": "2026-12-11T07:51:24.615Z",
+      "trainingSeconds": 15932,
+      "episodes": 1970,
+      "verdict": "fail",
+      "lowerBound": -3476.18175,
+      "progress": false,
+      "rppVsAgainst": 0.11025,
+      "ageEndVsAgainst": 3183.38,
+      "reasons": [
+        "no clear gain at 20k (the Age ends 3183 ticks later, needs 200 sooner)",
+        "8k not played: the 20k test failed first"
+      ],
+      "hours": 4.735
     }
   ],
-  "stale": 1,
+  "stale": 2,
   "current": null,
   "models": "models",
   "logFile": "experiments/runs/2026-12-10_train/train.log",
   "resumedWith": 4,
-  "finishedAt": "2026-12-11T05:41:18.388Z"
+  "finishedAt": "2026-12-11T12:35:33.595Z"
 }
