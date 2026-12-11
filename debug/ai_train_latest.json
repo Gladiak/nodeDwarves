@@ -1,121 +1,42 @@
 {
-  "session": "experiments/runs/2026-12-10_train",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/.claude/worktrees/charming-chaum-1fb0af/experiments/runs/2026-12-10_train",
-  "pid": 21776,
+  "session": "experiments/runs/2026-12-11_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/.claude/worktrees/charming-chaum-1fb0af/experiments/runs/2026-12-11_train",
+  "pid": 90165,
   "status": "finished",
-  "stopReason": "time budget: 4 h 48 min used of 5 h, less than 15 min left (the next cycle needs about 1 h 22 min)",
-  "startedAt": "2026-12-10T23:52:19.839Z",
-  "resumedAt": "2026-12-11T07:47:21.317Z",
-  "hours": 5,
+  "stopReason": "1 cycles done",
+  "startedAt": "2026-12-11T17:54:20.849Z",
+  "resumedAt": null,
+  "hours": 6,
   "patience": 4,
   "cycle": [
-    "continue",
-    "focus",
-    "continue",
-    "focus",
     "fresh"
   ],
   "cycles": [
     {
       "cycle": 1,
-      "kind": "continue",
-      "rep": 140,
-      "dir": "experiments/runs/2026-12-10_train/c01_continue",
-      "startedAt": "2026-12-10T23:56:09.603Z",
-      "trainingSeconds": 2036,
-      "episodes": 290,
-      "verdict": "fail",
-      "lowerBound": -836.25356,
-      "progress": true,
-      "rppVsAgainst": 0.01732,
-      "ageEndVsAgainst": 499.13,
-      "reasons": [
-        "no clear gain at 20k (the Age ends -499 ticks sooner, needs 200)",
-        "8k not played: the 20k test failed first"
-      ],
-      "hours": 0.989
-    },
-    {
-      "cycle": 2,
-      "kind": "focus",
-      "rep": 141,
-      "dir": "experiments/runs/2026-12-10_train/c02_focus",
-      "startedAt": "2026-12-11T00:55:33.919Z",
-      "trainingSeconds": 999,
-      "episodes": 146,
-      "verdict": "fail",
-      "lowerBound": -326.92074,
-      "progress": true,
-      "rppVsAgainst": 0.00628,
-      "ageEndVsAgainst": 28.88,
-      "reasons": [
-        "no clear gain at 20k (the Age ends -29 ticks sooner, needs 200)",
-        "8k not played: the 20k test failed first"
-      ],
-      "hours": 0.682
-    },
-    {
-      "cycle": 3,
-      "kind": "continue",
-      "rep": 142,
-      "dir": "experiments/runs/2026-12-10_train/c03_continue",
-      "startedAt": "2026-12-11T01:36:32.608Z",
-      "trainingSeconds": 1869,
-      "episodes": 290,
-      "verdict": "fail",
-      "lowerBound": -193.49383,
-      "progress": true,
-      "rppVsAgainst": 0.00507,
-      "ageEndVsAgainst": 41.63,
-      "reasons": [
-        "no clear gain at 20k (the Age ends -42 ticks sooner, needs 200)",
-        "8k not played: the 20k test failed first"
-      ],
-      "hours": 0.609
-    },
-    {
-      "cycle": 4,
-      "kind": "focus",
-      "rep": 143,
-      "dir": "experiments/runs/2026-12-10_train/c04_focus",
-      "startedAt": "2026-12-11T02:13:08.516Z",
-      "trainingSeconds": 996,
-      "episodes": 146,
-      "verdict": "fail",
-      "lowerBound": -194.79033,
-      "progress": false,
-      "rppVsAgainst": 0.00251,
-      "ageEndVsAgainst": 22.13,
-      "reasons": [
-        "no clear gain at 20k (the Age ends -22 ticks sooner, needs 200)",
-        "8k not played: the 20k test failed first"
-      ],
-      "hours": 0.358
-    },
-    {
-      "cycle": 5,
       "kind": "fresh",
-      "rep": 144,
-      "dir": "experiments/runs/2026-12-10_train/c05_fresh",
-      "startedAt": "2026-12-11T07:51:24.615Z",
-      "trainingSeconds": 15932,
+      "rep": 145,
+      "dir": "experiments/runs/2026-12-11_train/c01_fresh",
+      "startedAt": "2026-12-11T17:58:23.800Z",
+      "trainingSeconds": 14115,
       "episodes": 1970,
       "verdict": "fail",
-      "lowerBound": -3476.18175,
-      "progress": false,
-      "rppVsAgainst": 0.11025,
-      "ageEndVsAgainst": 3183.38,
+      "lowerBound": 65.08255,
+      "progress": true,
+      "rppVsAgainst": 0.00261,
+      "ageEndVsAgainst": -231,
       "reasons": [
-        "no clear gain at 20k (the Age ends 3183 ticks later, needs 200 sooner)",
-        "8k not played: the 20k test failed first"
+        "better at 20k on the fixed games (the Age ends 231 ticks sooner, at least 65 sooner at 1 SE, +32.8 dwarves over the common span), but:",
+        "no clear gain at fresh 20k (the Age ends 70 ticks later, needs 200 sooner)",
+        "fresh 8k not played: the fresh 20k test failed first"
       ],
-      "hours": 4.735
+      "hours": 4.595
     }
   ],
-  "stale": 2,
+  "stale": 0,
   "current": null,
   "models": "models",
-  "logFile": "experiments/runs/2026-12-10_train/train.log",
-  "resumedWith": 4,
-  "finishedAt": "2026-12-11T12:35:33.595Z"
+  "logFile": "experiments/runs/2026-12-11_train/train.log",
+  "resumedWith": 0,
+  "finishedAt": "2026-12-11T22:34:08.486Z"
 }
