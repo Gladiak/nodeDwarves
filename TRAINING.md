@@ -387,8 +387,9 @@ Training uses Proximal Policy Optimization:
 
 A continued cycle (`continue`, `focus`) learns on the champion's own observation: its feature list goes into the
 cycle's frozen phase configs (E240), so `ai.training.trainer.featureNames` can grow (the lode's three features since
-E240) without breaking the champion's continuation. Only a `fresh` cycle learns on the config's list. New features can
-also be grafted onto the champion (E246): `python/expand_policy.py` widens the actor's and the critic's first layer
+E240) without breaking the champion's continuation. Only a `fresh` cycle learns on the config's list. New features are
+grafted onto the champion, the rule since 2026-12-12 (E246, E247; a fresh training only when inputs are removed,
+reordered or change meaning, or the actions change): `python/expand_policy.py` widens the actor's and the critic's first layer
 with zero weights for the added inputs (so the policy plays exactly as before), takes their normalization statistics
 from a donor policy trained with them and gives the optimizer zero moments for them; the continued cycles then learn
 what the new inputs are worth.
