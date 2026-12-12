@@ -130,3 +130,62 @@ rechecked when the hard tier moves.
 
 `LIFE_SIM.md` (2026-12-12) takes another direction, a life-sim sandbox where the player follows a family and picks
 the tension; its Forge's storytellers (section 5.5) would reuse 2.2, 3.1 and 4.3 once they exist.
+
+## 6. Dwarves on the trails (study of 2026-12-13, after E272)
+
+The cart tracks and footpaths of E272 are scenery: the dwarves walk as before. The user asked what would follow if
+they walked the trails. A theoretical study, grounded on the steps the dwarves took over ticks 10,000-14,000 of two
+colonies (seeds 2800003 and 2800026, 190x60, 918 and 823 dwarves; every step into a cell counted) and on the trails
+as built for them.
+
+**How the dwarves move today.** One cell per tick at most, plus the delay of the cell entered (`display.terrain.
+movementDelay`: mountain 1, marsh 1, rock face 3; a river forded 1, a lake swum 4; forest and hills cost nothing).
+Every trip follows a travel field (Dijkstra on those times, `people/movement.js`), so a dwarf already takes one of the
+fastest ways. Roads give no speed: a guarded preference (`population.pathing.field.roadAffinity`) only for long trips
+along a finished road.
+
+**What the steps show.**
+
+| | seed 2800003 | seed 2800026 |
+|---|---|---|
+| steps per dwarf and tick | 0.18 | 0.24 |
+| road cells: share of all steps, steps a cell | 13.0%, 264 | 16.0%, 307 |
+| trail cells: share of all steps, steps a cell | 2.0%, 38 | 3.8%, 78 |
+| other open land: steps a cell | 42 | 51 |
+| trail cells walked at all | 75% | 67% |
+| walking time lost to slow ground | 8.0% (lakes swum 58% of it, mountains 23%, marsh 15%) | 4.9% (lakes 70%, mountains 15%, marsh 11%) |
+| of it on trail cells | 0.0% | 0.0% |
+
+The roads carry six times the steps of open land; the trails no more than the land around them: the dwarves reach
+the outlying buildings by many nearby lines (the field's crowding and temperature spread them), and the trails were
+laid on costs of their own (forest and hills dearer than for a dwarf), so they are rarely the fastest way. The
+trails avoid slow ground by design, so they cross almost none of the time the dwarves lose to it.
+
+**Three ways to make the dwarves follow them, and what each would do.**
+
+1. *A preference among equally fast steps.* A dwarf steps onto a trail when no other step is faster. Trips take the
+   same ticks, so the economy should not move; the walkers line up on the trails and the map and the movement agree.
+   But the trails become part of the simulation: their plan runs in the tick (4-6 ms each time a building, road or
+   village changes, measured on the render side), the travel fields' cache must be keyed by the trails' version
+   (more rebuilds), crowding on a one-cell trail may stall walkers, and every seeded game changes (the simulation
+   fingerprint, the champion and the council rescored). Expected effect on outcomes: none, to be confirmed.
+2. *Faster on a trail.* A trail is improved ground: stepping stones at a ford, a causeway over a marsh, steps cut on a
+   slope. The gain is bounded by the slow ground the trails cross, today nothing; even laid straight through it, slow
+   ground is 5-8% of the walking time and walking about a fifth of a dwarf's time, so at most 1-1.5% of the colony's
+   time, most of it swimming lakes, which no trail crosses. A faster pace on open land (two cells a tick on a road or a
+   trail) is the only change large enough to matter (perhaps 1.5-2.5% of the colony's time), but it touches the
+   engine's core: occupancy, beasts faster than a dwarf, flight to shelter, drowning per cell stepped, patrols; a game
+   change measured like any other, and it would not cure the longer Ages of the large worlds (E263-E267), which come
+   from the distances themselves.
+3. *Trails where the dwarves walk.* The other way round: the map draws a trail where the steps concentrate (variant B
+   of the previews). The map tells the truth about the walking with no change to the game; the steps must be counted
+   somewhere: in the state (a decaying count per cell, saved, a new game version) or in the app only (lost at each
+   load, rebuilt as the colony walks).
+
+**Recommendation.** Keep the trails as scenery. If the aim is that the walkers look as if they use them, way 1 is the
+cheapest coherent step, measured with the usual protocol (snapshot A/B first, expected neutral). If the aim is a
+gameplay effect, the time the dwarves lose is in swimming lakes and climbing mountains, not on the trails. The
+existing bridges (`waterCrossing.bridges`) already count fords and swims alike, but raise one cell every 50 ticks on
+the busiest crossing, with uses halved every 800 ticks: a lake swum along many nearby lines may never gather a whole
+line of them, and swimming still takes 58-70% of the slow-ground time in these colonies. Why, and whether a causeway
+planned whole across the lakes the colony crosses most would pay, is the lever worth studying.
