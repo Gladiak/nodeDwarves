@@ -31,6 +31,9 @@ const LOGO_WIDTH = Math.max(...LOGO.map((entry) => Array.from(entry).length));
 const LOGO_KEYS = ['menu_logo_top', 'menu_logo_mid', 'menu_logo_low'];
 const SMALL_TITLE = 'N O D E D W A R V E S';
 const DIAMOND = '◆';
+const HOLLOW_DIAMOND = '◇';
+// The gems of a card row drawn as a share (the founding caravan's stores).
+const GEMS = 10;
 const POINTER = '►';
 const SPARK = '▁▂▃▄▅▆▇█';
 const TORCH_KEYS = ['menu_torch_a', 'menu_torch_b', 'menu_torch_c', 'menu_torch_b'];
@@ -50,6 +53,7 @@ function getMenuSettings(config) {
     mainMaxWidth: whole(raw.main_max_width, 70, 24),
     listMaxWidth: whole(raw.list_max_width, 112, 30),
     listMaxHeight: whole(raw.list_max_height, 34, 10),
+    scenarioMapScale: Number.isFinite((raw.scenario_map || {}).max_scale) ? Math.max(1, raw.scenario_map.max_scale) : 1,
     animations: animations.enabled !== false,
     frameMs: whole(animations.frame_ms, 250, 60),
     difficulty: Array.isArray(raw.difficulty) ? raw.difficulty : [],
@@ -175,9 +179,13 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
   const areaHeight = height - (framed ? 2 : 0);
   // The shadow's cell is reserved in every color mode so switching colors never moves the panel.
   const shadow = width >= 40 ? 1 : 0;
-  const panelWidth = main ? Math.max(10, Math.min(menu.mainMaxWidth, width - (width >= 40 ? 4 : 2))) : listPanelWidth(config, width);
+  // A card with a grown map (the new colony's on a large screen) widens its panel to hold it, as tall as the screen.
+  const mapColumns = main ? 0 : Math.max(0, ...model.items.map((item) => Number(item.card && item.card.mapColumns) || 0));
+  const panelWidth = main ? Math.max(10, Math.min(menu.mainMaxWidth, width - (width >= 40 ? 4 : 2)))
+    : mapColumns ? Math.min(width - (width >= 40 ? 4 : 2), Math.max(listPanelWidth(config, width), mapColumns + 2 + LIST_COLUMN + 3 + 4))
+      : listPanelWidth(config, width);
   const layout = main ? planMain(model, panelWidth - 4, areaHeight - 2 - shadow) : null;
-  const listMax = Math.max(6, Math.min(menu.listMaxHeight, areaHeight - shadow - (areaHeight >= 20 ? 2 : 0)));
+  const listMax = Math.max(6, Math.min(mapColumns ? Infinity : menu.listMaxHeight, areaHeight - shadow - (areaHeight >= 20 ? 2 : 0)));
   const panelHeight = main ? layout.rows + 2
     : Math.max(Math.min(14, listMax), Math.min(listMax, Math.max(estimateListBody(model, panelWidth - 4), Number(model.minBody) || 0) + 7));
   const left = Math.floor((width - panelWidth - shadow) / 2);
@@ -396,10 +404,13 @@ function drawKeycaps(ui, y, keys) {
   });
 }
 
+// The widest a list screen's list column grows.
+const LIST_COLUMN = 44;
+
 // Column widths of a list screen for a given inner panel width.
 function listColumns(innerWidth) {
   const twoColumns = innerWidth >= 64;
-  const listWidth = twoColumns ? Math.max(26, Math.min(44, Math.floor(innerWidth * 0.42))) : innerWidth;
+  const listWidth = twoColumns ? Math.max(26, Math.min(LIST_COLUMN, Math.floor(innerWidth * 0.42))) : innerWidth;
   return { twoColumns, listWidth, cardWidth: twoColumns ? innerWidth - listWidth - 3 : 0 };
 }
 
@@ -592,6 +603,27 @@ function previewPick(preview, first, last, top, bottom) {
   return best || [first, top];
 }
 
+// The new colony's map on a large screen (the desktop window): the save preview's size (`base`, from
+// `persistence.preview_width` x `preview_height`) grown with the screen, its shape kept, up to
+// `startup.menu.scenario_map.max_scale` times, as large as a panel holding the list, the card's text and rows and the
+// map fits the screen; null where it would not grow, so a screen of the terminal's usual sizes draws the card as before.
+function scenarioMapSize(config, base, width, height, card) {
+  const scale = getMenuSettings(config).scenarioMapScale;
+  if (!(scale > 1) || !card) return null;
+  const framed = width >= 30 && height >= 16;
+  const areaHeight = height - (framed ? 2 : 0);
+  const shadow = width >= 40 ? 1 : 0;
+  const panelRows = areaHeight - shadow - (areaHeight >= 20 ? 2 : 0);
+  const rows = Array.isArray(card.rows) ? card.rows.length : 0;
+  // The panel: its frame, title and footer (7), the body's last row, the card's title, subtitle, text (at most four
+  // rows), the map's border and blank rows (3) and the rows below it.
+  const roomRows = panelRows - 7 - 1 - (1 + (card.subtitle ? 1 : 0) + (card.text ? 4 : 0) + 3 + (rows ? rows + 1 : 0));
+  const roomColumns = width - (width >= 40 ? 4 : 2) - 4 - LIST_COLUMN - 3 - 2;
+  const grow = Math.min(scale, roomColumns / base.width, roomRows / base.height);
+  if (!(grow > 1)) return null;
+  return { width: Math.floor(base.width * grow), height: Math.floor(base.height * grow) };
+}
+
 // Map rows a card reserves: its map, or the size promised while the map is still being drawn.
 function cardMapRows(card) {
   if (Array.isArray(card.map)) return card.map.length;
@@ -625,6 +657,14 @@ function drawCardRows(ui, rows, x, y, width, bottom) {
       const shown = Math.max(0, Math.min(row.icons, room - 2));
       put(valueX, y, row.symbol.repeat(shown), row.color || 'menu_value', 'menu_background');
       if (shown < row.icons) put(valueX + shown, y, '+', 'menu_muted', 'menu_background');
+    } else if (Number.isFinite(row.bar) && row.gems) {
+      // A share as a row of gems, like the difficulty's pips: ◆ for each tenth, ◇ for the rest, any share at least one.
+      const noteWidth = row.note ? Array.from(String(row.note)).length + 1 : 0;
+      const cells = Math.max(4, Math.min(GEMS, room - noteWidth - 1));
+      const share = Math.max(0, Math.min(1, row.bar));
+      const filled = share > 0 ? Math.max(1, Math.round(share * cells)) : 0;
+      put(valueX, y, DIAMOND.repeat(filled) + HOLLOW_DIAMOND.repeat(cells - filled), row.color || 'menu_value', 'menu_background');
+      if (row.note) put(valueX + cells + 1, y, clip(row.note, Math.max(0, room - cells - 1)), row.noteColor || 'menu_muted', 'menu_background');
     } else if (Number.isFinite(row.bar)) {
       const noteWidth = row.note ? Array.from(String(row.note)).length + 1 : 0;
       const tailWidth = row.lead !== undefined ? noteWidth : 5;
@@ -742,4 +782,5 @@ function drawVillages(rows, atlas, config, colors, menu, panel, width, height, f
 }
 
 
-module.exports = { renderStartMenu, getMenuSettings, resolveDifficulty, sparkline, dimCell, estimateListBody, listPanelWidth };
+module.exports = { renderStartMenu, getMenuSettings, resolveDifficulty, sparkline, dimCell, estimateListBody, listPanelWidth,
+  scenarioMapSize };

@@ -19,11 +19,12 @@ const STUDIO_KINDS = ['plain', 'fertile', 'food', 'pasture', 'steppe', 'marsh', 
   'mountain', 'lake', 'sea', 'river'];
 
 // Describe the preview of a seed at the size a colony would be founded at (`worldSize`, { columns, rows }; the current
-// terminal's by default): cache key and the inputs to draw it.
-function describeScenarioPreview(config, seed, worldSize = getTerminalSize(config.display)) {
+// terminal's by default), drawn `size` ({ width, height }; the save preview's by default): cache key and the inputs
+// to draw it.
+function describeScenarioPreview(config, seed, worldSize = getTerminalSize(config.display), size = getPreviewSize(config)) {
   const runtime = buildRuntime(config.display, worldSize);
-  const size = getPreviewSize(config);
-  return { key: `${seed}:${runtime.gridWidth}x${runtime.gridHeight}`, seed, config, runtime, width: size.width, height: size.height };
+  return { key: `${seed}:${runtime.gridWidth}x${runtime.gridHeight}:${size.width}x${size.height}`, seed, config, runtime,
+    width: size.width, height: size.height };
 }
 
 // Describe the Seven Kingdoms world of a seed for the menu: its atlas (at the size of `atlasSize`, a saved

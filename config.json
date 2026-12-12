@@ -176,6 +176,9 @@
       "main_max_width": 70,
       "list_max_width": 112,
       "list_max_height": 34,
+    "scenario_map": {
+      "max_scale": 2.5
+    },
       "animations": {
         "enabled": true,
         "frame_ms": 250
@@ -1166,7 +1169,7 @@
         "height": 60
       },
       "interface": {
-        "cell_px": 8,
+        "cell_px": 6,
         "min_columns": 120,
         "min_rows": 40,
         "max_columns": 400,

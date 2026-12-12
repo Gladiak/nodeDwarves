@@ -236,7 +236,7 @@
     const settings = desktop.interface || {};
     const dpr = window.devicePixelRatio || 1;
     const grid = interfaceGrid({ width: canvas.width, height: canvas.height,
-      cellPx: (Number(settings.cell_px) || 8) * view.uiScale * dpr, advance: view.metrics.advance, lineHeight: view.metrics.lineHeight,
+      cellPx: Number(settings.cell_px) * view.uiScale * dpr, advance: view.metrics.advance, lineHeight: view.metrics.lineHeight,
       minColumns: settings.min_columns, minRows: settings.min_rows, maxColumns: settings.max_columns, maxRows: settings.max_rows });
     if (view.grid && view.grid.columns === grid.columns && view.grid.rows === grid.rows) return;
     view.grid = grid;

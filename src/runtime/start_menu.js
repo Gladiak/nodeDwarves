@@ -12,7 +12,7 @@ const {
 } = require('./map_studio');
 const { getMenuOptions, readPreferences, writePreferences, applyPreferences } = require('../session/preferences');
 const { t, slugKey, languageOf } = require('../i18n');
-const { renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth } = require('../render/start_menu');
+const { renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth, scenarioMapSize } = require('../render/start_menu');
 const { buildLocalRuntime, isKingdomsEnabled, isWorldSeed } = require('../modes/kingdoms/world');
 const {
   HOLD_NAMES, atlasHoldCount, atlasSiteIssue, autoAtlasSites, createWorldAtlas, suggestAtlasSite,
@@ -191,7 +191,7 @@ function buildScenarioItems(config, drawSeed = rollSeed) {
         const compare = position === baseIndex ? { note: t(config, 'menu.scenario.standard'), color: 'menu_muted' }
           : compareNote(value, stockOf(baseIndex, id), config);
         return { icon: symbols[id] || '*', iconColor: color, label: t(config, `menu.scenario.${id}`), lead: value,
-          bar: value / most[id], color, note: compare.note, noteColor: compare.color };
+          bar: value / most[id], gems: true, color, note: compare.note, noteColor: compare.color };
       }),
     ];
     return seedItem({
@@ -578,11 +578,22 @@ function showStartMenu(config, settings, options = {}) {
       kingdomsDraft = { ...kingdomsDraft, controller: kingdomsDraft.controller === 'council' ? 'policy' : 'council' };
     }
   };
-  // Show a cached world preview on a scenario card; until it arrives the card says it is surveying.
+  // The size a scenario card's map is drawn at: the save preview's, grown on a large screen (`scenarioMapSize`).
+  const previewSize = (item) => {
+    const base = getPreviewSize(item.scenarioConfig);
+    return scenarioMapSize(liveConfig, base, output.columns || 80, Math.max(1, (output.rows || 30) - 1), item.card) || base;
+  };
+  const describePreview = (item) => describeScenarioPreview(item.scenarioConfig, item.seed, worldSize(item.scenarioConfig.display),
+    previewSize(item));
+  // Show a cached world preview on a scenario card; until it arrives the card says it is surveying. A grown map keeps
+  // its rows and columns while it is drawn, so the panel never jumps.
   const withPreview = (item) => {
-    const cached = previewCache.get(describeScenarioPreview(item.scenarioConfig, item.seed, worldSize(item.scenarioConfig.display)).key);
-    if (!cached) return item;
-    return { ...item, card: { ...item.card, map: cached.map || null,
+    const size = previewSize(item);
+    const grown = size.width > getPreviewSize(item.scenarioConfig).width
+      ? { ...item, card: { ...item.card, mapRows: size.height, mapColumns: size.width } } : item;
+    const cached = previewCache.get(describePreview(item).key);
+    if (!cached) return grown;
+    return { ...grown, card: { ...grown.card, map: cached.map || null,
       mapNote: cached.map ? item.card.mapNote : t(liveConfig, 'menu.scenario.no_preview') } };
   };
   const requested = new Set();
@@ -593,7 +604,7 @@ function showStartMenu(config, settings, options = {}) {
     if (finished || options.previews === false) return;
     const first = scenarioItems.filter((item) => item.rerollable);
     const jobs = [...first, ...scenarioItems.filter((item) => !item.rerollable)]
-      .map((item) => describeScenarioPreview(item.scenarioConfig, item.seed, worldSize(item.scenarioConfig.display)))
+      .map(describePreview)
       .filter((job) => !previewCache.has(job.key) && !requested.has(job.key));
     if (!jobs.length) return;
     jobs.forEach((job) => requested.add(job.key));

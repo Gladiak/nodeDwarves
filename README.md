@@ -201,7 +201,8 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
 🖥️ **The desktop window** (in progress, `DESKTOP.md`): the same game in a window of its own, drawn cell by cell on
-the GPU with the map font built in, so no terminal or font install is needed and the window fills any screen.
+the GPU with the map font built in, so no terminal or font install is needed and the window fills any screen; on a
+large screen the new colony's map preview grows with it (on a large terminal too).
 
 ```bash
 npm --prefix desktop install   # once: Electron, only in desktop/ (npm install of the game never downloads it)
