@@ -665,7 +665,20 @@ function longPathDecision(gate, { fixed8, fixed20, fresh20, pooled8, pooled20 })
 // With `gate` (an incumbent or the council in `against`) it also decides the gate: a candidate that
 // passes on the fixed games is replayed against the same comparator on fresh games of its own (A4) and
 // is promoted only if the gain holds there; card.gate holds the final verdict, card.confirm the games.
-async function scorecard({ policy, against = null, configFile = null, sets = [], workers = null, gate = false }) {
+// Lineage score of a candidate (E250): its gain against the champion on the gate horizon over the fixed and its own
+// fresh games together (paired per game), lower bound at the gate's lcbZ, with the gate's guards on the same games.
+// The training loop keeps the best candidate of its line by this score and continues from it; `ok` when the gain's
+// lower bound is above zero and no guard is worse. Pure on its inputs.
+function lineageDecision(gate, pooled) {
+  const rule = { ...gate, minImprove: 0, age: { ...gate.age, minImprove: 0 } };
+  const { lower, reasons, guards = {} } = primaryTest(pooled, rule);
+  const delta = gate.mode === 'age' ? pooled.vsAgainst.ageEnd : pooled.vsAgainst.rpp;
+  return { ok: reasons.length === 0, lower, mean: delta ? delta.mean : null, se: delta ? delta.se : null,
+    spanPop: pooled.vsAgainst.spanPop ? pooled.vsAgainst.spanPop.mean : null, guards, reasons,
+    games: pooled.pooled };
+}
+
+async function scorecard({ policy, against = null, configFile = null, sets = [], workers = null, gate = false, lineage = false }) {
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const resolvedConfig = configFile || path.join(ROOT, 'config.json');
   const config = loadConfig(resolvedConfig);
@@ -790,6 +803,13 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
       card.baseline = { decision: base, seeds: { ...store.seeds }, pooledPrimary, pooledGuard };
       if (base.pass) card.gate = { ...card.gate, pass: true, path: 'baseline', guards: base.guards, reasons: [] };
       else card.gate.reasons = [...card.gate.reasons, ...base.reasons.map((reason) => `baseline: ${reason}`)];
+    }
+    // The lineage score (E250): the fresh gate-horizon games are played even when the fixed ones failed.
+    if (lineage && againstPlayer) {
+      const fresh = await playFresh(policy, other, settings, context, store, g.horizon);
+      const pooled = pooledHorizon(horizons[g.horizon], fresh, settings.tiers);
+      card.lineage = { seedBase: fresh.seedBase, fresh: { vsAgainst: fresh.vsAgainst, policy: fresh.policy, against: fresh.against },
+        ...lineageDecision(g, pooled) };
     }
     skipped.push(...deferred);
   }
@@ -948,7 +968,7 @@ async function main() {
 
 module.exports = { scorecard, evaluationSettings, gateDecision, primaryTest, comparison, paired, horizonOptions, cacheKey,
   promote, isV2Policy, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
-  notWorseTest, councilFloorDecision, baselineDecision,
+  notWorseTest, councilFloorDecision, baselineDecision, lineageDecision,
   screenSeedBase, screenHorizons, breakdown, tierOf, playerGames, sourcesDigest, printScorecard, mayPromote, gameOutcome, playedHorizon };
 
 if (require.main === module) {

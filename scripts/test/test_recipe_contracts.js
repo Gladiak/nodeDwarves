@@ -19,7 +19,7 @@ const { loadPolicy, getPolicyStepTicks } = require('../../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { buildRuntime } = require('../../src/runtime');
 const { horizonOptions, scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
-  notWorseTest, councilFloorDecision, baselineDecision,
+  notWorseTest, councilFloorDecision, baselineDecision, lineageDecision,
   screenSeedBase, screenHorizons, breakdown, tierOf, printScorecard, mayPromote, gameOutcome, playedHorizon } = require('../ai/scorecard');
 const probe = require('../../experiments/challenge_probe');
 const { createTestPolicyPayload } = require('./test_policy_fixture');
@@ -587,6 +587,25 @@ function testAgeGate() {
     'passed without Age end games');
   assert.deepEqual(councilFloorDecision({ ...gate, councilFloor: { ...gate.councilFloor, enabled: true } },
     { vsCouncil: { ageEnd: p(500, 100), spanPop: p(0, 1), extinctions: p(0, 0) } }).pass, false, 'the council floor ignored a later Age end');
+  // The line's leader (E250): the lineage score has no minimum gain, only its lower bound above zero and the guards.
+  const pooled = (ageEnd, more = {}) => ({ vsAgainst: { ageEnd, ...fine, ...more }, pooled: { fixed: 16, fresh: 24 } });
+  const lead = lineageDecision(gate, pooled(p(-150, 100)));
+  assert.deepEqual([lead.ok, lead.lower, lead.mean], [true, 50, -150], 'a gain below the gate\'s minimum must still lead the line');
+  assert.equal(lineageDecision(gate, pooled(p(-150, 200))).ok, false, 'led with the Age end upper bound above zero');
+  assert.equal(lineageDecision(gate, pooled(p(-900, 100), { spanPop: p(-30, 10) })).ok, false, 'a smaller colony led the line');
+  assert.equal(lineageDecision(gate, pooled(p(-900, 100), { ageMissing: p(0.1, 0.05) })).ok, false, 'more Ages not ended led the line');
+  const start = loop.currentLeader(null, 'c');
+  assert.deepEqual([start.file, start.lower], [null, 0], 'the line must start from the champion');
+  const first = loop.nextLeader(start, { promoted: false, lineage: lead, policy: 'r/c01/p.json', name: 'r/c01', cycle: 1, championSha: 'c' });
+  assert.deepEqual([first.changed, first.leader.file, first.leader.lower], [true, 'r/c01/p.json', 50]);
+  const weaker = loop.nextLeader(first.leader, { promoted: false, lineage: { ...lead, lower: 40 }, policy: 'r/c02/p.json', name: 'r/c02', cycle: 2, championSha: 'c' });
+  assert.deepEqual([weaker.changed, weaker.leader.file], [false, 'r/c01/p.json'], 'a weaker candidate replaced the leader');
+  const refused = loop.nextLeader(first.leader, { promoted: false, lineage: { ...lead, ok: false, lower: 90 }, policy: 'x', name: 'x', cycle: 2, championSha: 'c' });
+  assert.equal(refused.changed, false, 'a candidate failing a guard replaced the leader');
+  const crowned = loop.nextLeader(first.leader, { promoted: true, lineage: null, policy: 'r/c03/p.json', name: 'r/c03', cycle: 3, championSha: 'n' });
+  assert.deepEqual([crowned.changed, crowned.leader.file, crowned.leader.againstSha], [true, null, 'n'], 'a promoted candidate must lead as the champion');
+  assert.equal(loop.currentLeader(first.leader, 'other').file, null, 'a leader judged against another champion kept the line');
+  assert.equal(loop.currentLeader(first.leader, 'c').file, 'r/c01/p.json');
   passed.push('age_gate');
 }
 

@@ -40,7 +40,17 @@ choices that worked.
 ```
 
 A candidate replaces the champion only when it is clearly better over long games, does not lose more
-dwarves or colonies, and stays at least as good as the hand-written council. Everything is recorded in
+dwarves or colonies, and stays at least as good as the hand-written council.
+
+The loop builds on its best candidate (E250). Besides the champion it keeps a *leader*: at first the
+champion itself, then the best candidate of the line. Every candidate is still judged against the champion,
+and also scored on the fixed games plus 24 fresh games of its own (seeded from its file, so new games every
+time and the same games on a rerun): when it ends the Age sooner at 1 SE with no fewer dwarves, no more
+extinctions and no more Ages left unended, and by more than the leader did, it becomes the leader. The next
+`continue` and `focus` cycles start from the leader's weights and optimizer, so small gains add up instead of
+starting again from the champion each time. A promoted candidate is the new champion and leads the line from
+there. The leader is kept in the session's `loop.json`; `--leader <policy>` starts a new session's line from
+the policy of an earlier run (scored first, from the cache when its games were played). Everything is recorded in
 `models/registry.jsonl`; a promotion can always be undone with `npm run ai:rollback`.
 
 ## 2. First setup
@@ -490,8 +500,9 @@ and player content: the champion and the council are scored once per game versio
 | `--hours <h>` or a bare number | time budget of this call (default `ai.training.loop.hours`, 8) |
 | `--cycles <n>` | at most n cycles |
 | `--cycle <kinds>` | cycle order for this call instead of `ai.training.loop.cycle`, e.g. `fresh` after a reward or feature change (E243) |
-| `--patience <n>` | stop after n cycles in a row without progress (default 4) |
+| `--patience <n>` | stop after n cycles in a row without a promotion or a new leader (default 4) |
 | `--session <dir>` | session folder; reuse it to resume |
+| `--leader <policy>` | start the line from this policy instead of the champion (E250) |
 | `--verbose` | stream the full log to the console |
 | `--dry-run` | plan only (`ai:train:plan`) |
 | `--set <path>=<json>` | recipe override for every cycle (smoke tests; measured changes belong in `config.json`) |

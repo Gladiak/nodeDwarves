@@ -145,4 +145,30 @@ function verdictLines({ now, record, entry, explain, championName }, color) {
   return lines;
 }
 
-module.exports = { colorsEnabled, paint, clock, duration, cycleHours, planCycles, trainingHealth, stageText, healthLine, verdictLines };
+// The candidate's lineage score in words (E250): its gain against the champion over the fixed and fresh games
+// together, at the gate's lower bound, and whether it now leads the line.
+function lineageText(lineage) {
+  if (!Number.isFinite(lineage.mean)) return 'not played to the Age end';
+  const lower = Math.round(lineage.lower);
+  const bound = !Number.isFinite(lineage.lower) ? '' : lower >= 0 ? `, at least ${lower} sooner at 1 SE` : `, up to ${-lower} later at 1 SE`;
+  const span = Number.isFinite(lineage.spanPop) ? `, ${signed(lineage.spanPop, 1)} dwarves over the common span` : '';
+  return `${ageShift(-lineage.mean)}${bound}${span}`;
+}
+
+function lineageLine(lineage, change, leader, color) {
+  const games = lineage.games ? ` (${lineage.games.fixed} fixed + ${lineage.games.fresh} fresh games)` : '';
+  if (change && change.changed && leader.file) {
+    return paint(`    NEW LEADER of the line${games}: ${lineageText(lineage)}; the next cycles continue it`, 'green', color);
+  }
+  if (change && change.changed) return paint('    the new champion leads the line', 'green', color);
+  const why = lineage.ok ? `not above the leader (${leader.file ? leader.name : 'the champion'})` : lineage.reasons.join('; ');
+  return `    line${games}: ${lineageText(lineage)}; the leader stays (${why})`;
+}
+
+// The leader chosen with --leader, scored against the champion.
+function leaderLine(leader, lineage, color) {
+  return paint(`    the line starts from ${leader.name}: ${lineageText(lineage)}`, 'bold', color);
+}
+
+module.exports = { colorsEnabled, paint, clock, duration, cycleHours, planCycles, trainingHealth, stageText, healthLine, verdictLines,
+  lineageLine, leaderLine };

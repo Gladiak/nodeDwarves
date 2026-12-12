@@ -9,15 +9,16 @@
 //     [--set <recipe path>=<json>]...        extra recipe overrides for every cycle (smoke tests)
 //     [--eval-set <ai.evaluation path>=<json>]...   evaluation overrides (smoke tests; never promote into models/)
 //     [--models <dir>] [--registry <file>]   champion folder and registry (default models/, models/registry.jsonl)
+//     [--leader <policy>]                    start the line from this policy (scored against the champion first)
 //
 // Settings in ai.training.loop: `cycle` alternates kinds of run, `fresh` (the recipe from random weights,
-// a new seed each time) and `continue`/`focus` (the champion's weights and optimizer, with the gentler `sets`);
+// a new seed each time) and `continue`/`focus` (the leader's weights and optimizer, with the gentler `sets`);
 // `hours` is the default time budget of one call; `estimate` sizes the cycles (training episodes at
 // `secondsPerEpisode`, replaced by this session's measured pace once a cycle ran, plus the evaluation, the
 // weak-scenario check of a focus cycle and a snapshot bank build when the bank is not cached): a cycle
 // starts only if its estimate ends within the budget, and the plan is shown at the start (`--dry-run`
 // shows it without training); `patience` stops the loop after that many cycles in a row with neither a
-// promotion nor a new best gate lower bound against the champion; `repBase` keeps the loop's training
+// promotion nor a new leader; `repBase` keeps the loop's training
 // seeds apart from the hand-run replicates (each cycle takes the next unused rep number in the registry).
 //
 // One cycle: quick preflight, scripts/ai/train_recipe.js into <session>/c<NN>_<kind>, the staged scorecard
@@ -26,6 +27,14 @@
 // counts as a cycle without progress; any other failure stops the loop. A full preflight runs once at
 // the start. The state (<session>/loop.json, copied to debug/ai_train_latest.json for npm run ai:status)
 // lets a second call with the same --session resume where the first stopped.
+//
+// Incremental line (E250): every candidate is judged against the champion, and the loop also keeps the best
+// candidate of its line, the leader (at first the champion itself). A candidate becomes the leader when its gain
+// against the champion over the fixed and its own fresh gate-horizon games together (`scorecard` lineage: lower
+// bound above zero, no gate guard worse) beats the leader's; continuing cycles start from the leader's weights and
+// optimizer, so small gains add up instead of starting again from the champion. A promoted candidate is the new
+// champion and the new leader. `--leader <policy>` starts the line from a policy of an earlier run (scored first).
+// The leader is kept in <session>/loop.json; a change of champion outside the loop resets it to the champion.
 //
 // Console: the plan, one health line per stage change and every `report.everyMinutes` minutes (cycle,
 // stage, training health from the trainer's latest log window against `report.watch`, time left) and one
@@ -46,7 +55,7 @@ const CONFIG_FILE = path.join(ROOT, 'config.json');
 
 function parseArgs(argv) {
   const options = { hours: null, patience: null, cycles: null, cycle: null, session: null, dryRun: false, verbose: false, sets: [], evalSets: [],
-    models: DEFAULT_MODELS, registry: registry.REGISTRY_FILE };
+    models: DEFAULT_MODELS, registry: registry.REGISTRY_FILE, leader: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = () => {
@@ -65,6 +74,7 @@ function parseArgs(argv) {
     else if (arg === '--eval-set') options.evalSets.push(next());
     else if (arg === '--models') options.models = path.resolve(next());
     else if (arg === '--registry') options.registry = path.resolve(next());
+    else if (arg === '--leader') options.leader = path.resolve(next());
     else throw new Error(`Unknown option ${arg}`);
   }
   if (options.hours !== null && !(options.hours > 0)) throw new Error('--hours must be positive');
@@ -116,7 +126,7 @@ function cycleSets(settings, kind, extra = []) {
   return [...Object.entries(settings.sets[kind]).map(([key, value]) => `${key}=${JSON.stringify(value)}`), ...extra];
 }
 
-// True for cycle kinds that start from the champion's weights (every kind but 'fresh').
+// True for cycle kinds that start from the leader's weights (every kind but 'fresh').
 const continuesChampion = (kind) => kind !== 'fresh';
 
 // Kind of cycle `n` (1-based): the configured alternation, `fresh` while there is no champion to continue.
@@ -130,6 +140,24 @@ function nextRep(settings, entries, cycles) {
   const used = [...entries.filter((e) => e.source === 'ai_train' && e.run && Number.isInteger(e.run.rep)).map((e) => e.run.rep),
     ...cycles.map((c) => c.rep)];
   return Math.max(settings.repBase, ...used) + 1;
+}
+
+// The line's leader against the champion `championSha` (E250): the saved one while the champion is the same, else
+// the champion itself (file null, score 0: a candidate must be sooner at the gate's lcbZ to lead).
+function currentLeader(saved, championSha) {
+  if (saved && saved.againstSha === championSha && saved.file) return saved;
+  return { file: null, name: 'champion', lower: 0, againstSha: championSha, cycle: null };
+}
+
+// The leader after a judged candidate: a promoted one leads as the new champion; one whose lineage score is ok and
+// above the leader's takes its place; otherwise the leader stays. Returns { leader, changed }.
+function nextLeader(leader, { promoted, lineage, policy, name, cycle, championSha }) {
+  if (promoted) return { leader: { file: null, name, lower: 0, againstSha: championSha, cycle }, changed: true };
+  if (lineage && lineage.ok && lineage.lower > leader.lower) {
+    return { leader: { file: policy, name, lower: lineage.lower, mean: lineage.mean, spanPop: lineage.spanPop,
+      againstSha: leader.againstSha, cycle }, changed: true };
+  }
+  return { leader, changed: false };
 }
 
 // Best gate lower bound of a candidate judged against `championSha` since that champion was promoted.
@@ -161,7 +189,7 @@ const MIN_START_HOURS = 0.25;
 // only: since E224 a cycle that would end after the budget starts anyway and is paused at its end).
 function stopReason(state, settings, options, elapsedHours, estimateHours) {
   if (options.cycles && state.cycles.length - state.resumedWith >= options.cycles) return `${options.cycles} cycles done`;
-  if (state.stale >= settings.patience) return `patience: ${state.stale} cycles in a row without a promotion or a better gate lower bound`;
+  if (state.stale >= settings.patience) return `patience: ${state.stale} cycles in a row without a promotion or a new leader`;
   if (settings.hours - elapsedHours < MIN_START_HOURS) {
     return `time budget: ${report.duration(elapsedHours)} used of ${report.duration(settings.hours)}, `
       + `less than ${report.duration(MIN_START_HOURS)} left (the next cycle needs about ${report.duration(estimateHours)})`;
@@ -386,28 +414,34 @@ async function main() {
     session: rel(sessionDir), sessionDir, pid: process.pid, status: 'running', stopReason: null,
     startedAt: (previous && previous.startedAt) || new Date().toISOString(), resumedAt: previous ? new Date().toISOString() : null,
     hours: settings.hours, patience: settings.patience, cycle: settings.cycle, cycles: (previous && previous.cycles) || [],
-    stale: (previous && previous.stale) || 0, current: null, models: rel(options.models),
+    stale: (previous && previous.stale) || 0, current: null, models: rel(options.models), leader: (previous && previous.leader) || null,
     logFile: rel(path.join(sessionDir, 'train.log')),
   };
   state.resumedWith = state.cycles.length;
   const { scorecard, promote, isV2Policy } = require('./scorecard');
   const { explain } = require('./ai_status');
+  // The policy file the next continuing cycle starts from: the leader's, or the champion's.
+  const leaderFile = () => {
+    const leader = currentLeader(state.leader, isV2Policy(championFile) ? registry.playerSha(championFile) : 'council');
+    return leader.file ? path.resolve(ROOT, leader.file) : championFile;
+  };
   const started = Date.now();
   const elapsed = () => (Date.now() - started) / 3.6e6;
   const maxCycles = options.cycles || null;
   const planNow = (first, hours) => {
     const hasChampion = isV2Policy(championFile);
-    const whole = planFrom(rawConfig, settings, options, championFile, hasChampion, first, hours, measuredPace(state.cycles),
+    const whole = planFrom(rawConfig, settings, options, leaderFile(), hasChampion, first, hours, measuredPace(state.cycles),
       maxCycles ? Math.max(0, maxCycles - (state.cycles.length - state.resumedWith)) : null);
     if (whole.length || hours < MIN_START_HOURS || (maxCycles && state.cycles.length - state.resumedWith >= maxCycles)) return whole;
     // Not enough for a whole cycle: the next one starts and is paused at the end of the budget (E224).
-    const partial = planFrom(rawConfig, settings, options, championFile, hasChampion, first, 1e6, measuredPace(state.cycles), 1);
+    const partial = planFrom(rawConfig, settings, options, leaderFile(), hasChampion, first, 1e6, measuredPace(state.cycles), 1);
     return partial.map((p) => ({ ...p, paused: true }));
   };
   const plan = planNow(state.cycles.length + 1, settings.hours);
   // One plan entry in words.
   const planEntry = (p) => `cycle ${p.cycle} ${p.kind} ~${report.duration(p.hours)}: `
-    + `${continuesChampion(p.kind) ? 'continues the champion' : 'trains from scratch'}${p.focus ? ', more games in its weak scenarios' : ''}`
+    + `${continuesChampion(p.kind) ? `continues the ${state.leader && state.leader.file ? `leader (${state.leader.name})` : 'champion'}` : 'trains from scratch'}`
+    + `${p.focus ? ', more games in its weak scenarios' : ''}`
     + `${p.buildsBank ? ', builds its start snapshots first' : ''}`
     + `${p.paused ? `; paused at the end of the budget and resumed at the next call` : ''}`;
 
@@ -438,7 +472,7 @@ async function main() {
   const resumeHint = `npm run ai:train -- --session ${rel(sessionDir)} --hours <h>`;
 
   if (!plan.length) {
-    const next = cycleEstimator(rawConfig, settings, options.sets, championFile, measuredPace(state.cycles))(
+    const next = cycleEstimator(rawConfig, settings, options.sets, leaderFile(), measuredPace(state.cycles))(
       cycleKind(settings, state.cycles.length + 1, isV2Policy(championFile))).hours;
     say(report.paint(`${report.duration(settings.hours)} is not enough for one training cycle (the next needs about `
       + `${report.duration(next)}): give more hours with --hours.`, 'orange', color));
@@ -531,33 +565,52 @@ async function main() {
 
   try {
     if (await runNode(out, path.join('scripts', 'ai', 'ai_preflight.js'), []) !== 0) throw new Error('preflight failed: see debug/ai_preflight_latest.json');
+    const evalWorkers = require('./hardware').resolveWorkers(config.ai.training.recipe.workers, 'evaluation', config.ai.training.recipe.autoWorkers);
+    // --leader: the line starts from a policy of an earlier run, scored against the champion like a candidate.
+    if (options.leader && isV2Policy(championFile)) {
+      const championSha = registry.playerSha(championFile);
+      say(`${report.paint(`[${report.clock(new Date())}]`, 'dim', color)} Scoring ${rel(options.leader)} as the line's leader`);
+      const card = await scorecard({ policy: options.leader, against: championFile, sets: options.evalSets, workers: evalWorkers,
+        gate: true, lineage: true });
+      const name = registry.shortName(rel(options.leader));
+      const leader = { file: rel(options.leader), name, lower: card.lineage.lower, mean: card.lineage.mean, spanPop: card.lineage.spanPop,
+        againstSha: championSha, cycle: null };
+      state.leader = leader;
+      writeState(state);
+      say(report.leaderLine(leader, card.lineage, color));
+    }
     for (;;) {
       const entries = registry.readRegistry(options.registry);
       const hasChampion = isV2Policy(championFile);
       const n = state.cycles.length + 1;
       const kind = cycleKind(settings, n, hasChampion);
       const ahead = planNow(n, Math.max(0, settings.hours - elapsed()));
-      const estimate = cycleEstimator(rawConfig, settings, options.sets, championFile, measuredPace(state.cycles))(kind).hours;
+      const championSha = hasChampion ? registry.playerSha(championFile) : 'council';
+      state.leader = hasChampion ? currentLeader(state.leader, championSha) : null;
+      const startFile = leaderFile();
+      const leaderName = state.leader && state.leader.file ? `the leader (${state.leader.name})` : 'the champion';
+      const estimate = cycleEstimator(rawConfig, settings, options.sets, startFile, measuredPace(state.cycles))(kind).hours;
       const reason = stopReason(state, settings, options, elapsed(), estimate);
       if (reason) { finish('finished', reason); break; }
       const rep = nextRep(settings, entries, state.cycles);
       const dir = path.join(sessionDir, `c${String(n).padStart(2, '0')}_${kind}`);
-      const championSha = hasChampion ? registry.playerSha(championFile) : 'council';
-      state.current = { cycle: n, kind, rep, startedAt: new Date().toISOString(), estimateHours: +estimate.toFixed(3) };
+      state.current = { cycle: n, kind, rep, startedAt: new Date().toISOString(), estimateHours: +estimate.toFixed(3),
+        from: continuesChampion(kind) ? rel(startFile) : null };
       writeState(state);
       Object.assign(progress, { cycle: n, kind, planned: n - 1 + Math.max(1, ahead.length), dir: null, cycleStart: Date.now(), estimate,
         focus: cycleRecipe(rawConfig, cycleSets(settings, kind, options.sets)).scenarioFocus.strength > 0,
         bank: { building: false, done: 0, total: 0 }, evaluating: false, detail: null, lastKey: null });
       out.detail(`\n[ai:train] cycle ${n}: ${kind}, rep ${rep}, against ${hasChampion ? 'the champion' : 'the council'}\n`);
       say(`${report.paint(`[${report.clock(new Date())}]`, 'dim', color)} ${report.paint(`Cycle ${n}/${progress.planned} ${kind}`, 'bold', color)} `
-        + `started: ${continuesChampion(kind) ? 'continues the champion' : 'trains from scratch'}`
+        + `started: ${continuesChampion(kind) ? `continues ${leaderName}` : 'trains from scratch'}`
         + `${progress.focus ? ' with more games in its weak scenarios' : ''}, about ${report.duration(estimate)}`);
       if (await runNode(out, path.join('scripts', 'ai', 'ai_preflight.js'), ['--quick']) !== 0) throw new Error('quick preflight failed before a cycle');
       progress.dir = dir;
       const cycleStart = Date.now();
-      const result = await train(out, dir, rep, continuesChampion(kind) ? championFile : null, cycleSets(settings, kind, options.sets));
-      const record = { cycle: n, kind, rep, dir: rel(dir), startedAt: state.current.startedAt, ...trainingTiming(dir) };
+      const result = await train(out, dir, rep, continuesChampion(kind) ? startFile : null, cycleSets(settings, kind, options.sets));
+      const record = { cycle: n, kind, rep, dir: rel(dir), startedAt: state.current.startedAt, from: state.current.from, ...trainingTiming(dir) };
       const best = bestLowerBound(entries, championSha, evaluationProtocol(config, options.evalSets, hasChampion ? championFile : 'council'));
+      let leaderChange = null;
       let entry = null;
       if (result.stop) {
         Object.assign(record, { verdict: 'stopped', rule: result.stop.rule, reasons: [result.stop.reason] });
@@ -569,7 +622,7 @@ async function main() {
       } else {
         progress.evaluating = true;
         const card = await scorecard({ policy: result.policy, against: hasChampion ? championFile : 'council', sets: options.evalSets,
-          workers: require('./hardware').resolveWorkers(config.ai.training.recipe.workers, 'evaluation', config.ai.training.recipe.autoWorkers), gate: true });
+          workers: evalWorkers, gate: true, lineage: hasChampion });
         progress.evaluating = false;
         fs.writeFileSync(path.join(dir, 'scorecard.json'), `${JSON.stringify(card, null, 1)}\n`);
         // Smoke evaluations never replace the real champion.
@@ -579,9 +632,18 @@ async function main() {
         if (promoted) promote(result.policy, card, championFile);
         registry.recordCard(card, { source: 'ai_train', verdict: promoted ? 'promoted' : null, file: options.registry,
           requireOfficial: options.registry === registry.REGISTRY_FILE, againstSha });
-        const gained = card.gate.pass || card.gate.lowerBound > best;
-        state.stale = gained ? 0 : state.stale + 1;
         entry = registry.entryFromCard(card, { source: 'ai_train', verdict: promoted ? 'promoted' : null, againstSha });
+        // The line's leader (E250); without a champion the old rule (a better gate lower bound) counts as progress.
+        if (hasChampion) {
+          leaderChange = nextLeader(state.leader, { promoted, lineage: card.lineage, policy: rel(result.policy), name: entry.name, cycle: n,
+            championSha: promoted ? registry.playerSha(championFile) : championSha });
+          state.leader = leaderChange.leader;
+          record.lineage = card.lineage ? { ok: card.lineage.ok, lower: card.lineage.lower, mean: card.lineage.mean,
+            spanPop: card.lineage.spanPop, reasons: card.lineage.reasons } : null;
+          record.leader = leaderChange.changed;
+        }
+        const gained = hasChampion ? leaderChange.changed : (card.gate.pass || card.gate.lowerBound > best);
+        state.stale = gained ? 0 : state.stale + 1;
         Object.assign(record, { verdict: entry.verdict, lowerBound: entry.gate.lowerBound, progress: gained,
           rppVsAgainst: entry.horizons[entry.rule.horizon].vsAgainst.rpp.mean,
           ...(entry.horizons[entry.rule.horizon].vsAgainst.ageEnd ? { ageEndVsAgainst: entry.horizons[entry.rule.horizon].vsAgainst.ageEnd.mean } : {}),
@@ -595,6 +657,7 @@ async function main() {
       out.detail(`[ai:train] cycle ${n} ${kind}: ${record.verdict.toUpperCase()} in ${record.hours.toFixed(2)} h; `
         + `no-progress streak ${state.stale}/${settings.patience}\n${record.reasons.map((r) => `  - ${r}\n`).join('')}`);
       report.verdictLines({ now: new Date(), record, entry, explain, championName: entry ? entry.name : '' }, color).forEach(say);
+      if (record.lineage) say(report.lineageLine(record.lineage, leaderChange, state.leader, color));
       if (state.stale) say(report.paint(`    ${state.stale} of ${settings.patience} cycles in a row without progress (the loop stops at ${settings.patience})`, 'dim', color));
     }
   } catch (error) {
@@ -614,7 +677,7 @@ async function main() {
   say(report.paint(summary, promoted ? 'green' : 'orange', color));
 }
 
-module.exports = { loopSettings, cycleSets, cycleKind, nextRep, bestLowerBound, stopReason, evaluationProtocol, measuredPace,
+module.exports = { loopSettings, cycleSets, cycleKind, nextRep, bestLowerBound, currentLeader, nextLeader, stopReason, evaluationProtocol, measuredPace,
   cycleEstimator, planFrom, trainingStage };
 
 if (require.main === module) {
