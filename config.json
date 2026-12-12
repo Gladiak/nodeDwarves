@@ -1166,6 +1166,11 @@
         "height": 60
       },
       "foreground": [202, 211, 245],
+      "zoom": {
+        "min": 1,
+        "max": 6,
+        "wheel_step": 1.15
+      },
       "cell": {
         "max_line_spacing": 1.15,
         "min_px": 3

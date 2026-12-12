@@ -59,6 +59,17 @@ async function runSmoke(window, dir, getGame) {
     await key('3', 600);
     await shot('11_lens');
     await key('\x1b', 500);
+    // Two layers (DESKTOP.md step 5): the map zoomed about the window's middle while the Colony Report keeps its size.
+    const layered = await page('window.nodeDwarves.layered()');
+    const fitNow = await page('window.nodeDwarves.fit()');
+    await key('h', 900);
+    const middle = await page('[window.innerWidth * devicePixelRatio / 2, window.innerHeight * devicePixelRatio / 2]');
+    await page(`window.nodeDwarves.zoom(3, ${middle[0]}, ${middle[1]})`);
+    await shot('12_zoom_report');
+    await key('\x1b', 500);
+    await shot('13_zoom_map');
+    const camera = await page('window.nodeDwarves.camera()');
+    await page(`window.nodeDwarves.zoom(${1 / 3}, ${middle[0]}, ${middle[1]})`);
     // Key latency: plain keys the game answers with a new frame (the speed stepping down and up).
     for (let i = 0; i < 10; i += 1) {
       await key('[', 250);
@@ -82,6 +93,7 @@ async function runSmoke(window, dir, getGame) {
       drawMs: summary(stats.drawMs),
       transferMs: summary(stats.transferMs),
       keyToFrameMs: summary(stats.keyLatencyMs),
+      layers: { layered, cellAtFit: fitNow && [fitNow.cellW, fitNow.cellH], zoomed: camera },
       memory: metrics,
       shots,
     };

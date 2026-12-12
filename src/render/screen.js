@@ -1,6 +1,7 @@
 'use strict';
 
-const { plainStyle, applySgrStyle } = require('./ansi_cells');
+const { plainStyle, applySgrStyle, TRANSPARENT_CELL, TRANSPARENT_PREFIX } = require('./ansi_cells');
+const { dimCell } = require('./colors');
 
 // A frame as a screen of cells (DESKTOP.md step 4): the renderer's lines kept as they were built, so the terminal
 // gets exactly the text it always got (`toAnsi()`), and the desktop window gets cells without reading that text
@@ -107,4 +108,33 @@ function createScreen(width, lines) {
   return screen;
 }
 
-module.exports = { createScreen, decodeText };
+// Lay the interface layer's grid over the map layer's (DESKTOP.md step 5), in place: a transparent cell takes the
+// map cell under it, darkened by `dimCell(cell, dim)` once for every shadow that fell on it (its foreground, white
+// when untouched, went through the same darkening, so it says how many); any other cell stays. The terminal's frame
+// is the result, byte for byte what drawing the panels straight onto the map gave.
+function composeLayers(uiGrid, mapGrid, dim) {
+  for (let y = 0; y < uiGrid.length; y += 1) {
+    const row = uiGrid[y];
+    const under = mapGrid[y] || [];
+    for (let x = 0; x < row.length; x += 1) {
+      const cell = row[x];
+      if (cell === TRANSPARENT_CELL) row[x] = under[x];
+      else if (typeof cell === 'string' && cell.startsWith(TRANSPARENT_PREFIX)) row[x] = shadeCell(under[x], cell, dim);
+    }
+  }
+  return uiGrid;
+}
+
+// The map cell under a darkened transparent cell, darkened as many times as the transparent cell was.
+function shadeCell(mapCell, shade, dim) {
+  const level = Number(shade.slice(TRANSPARENT_PREFIX.length).split(/[;m]/)[0]);
+  let value = 255;
+  let out = mapCell;
+  for (let guard = 0; guard < 16 && value > level; guard += 1) {
+    out = dimCell(out, dim);
+    value = Math.max(0, Math.min(255, Math.round(value * dim)));
+  }
+  return out;
+}
+
+module.exports = { createScreen, decodeText, composeLayers };

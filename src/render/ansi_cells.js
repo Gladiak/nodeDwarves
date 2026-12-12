@@ -166,6 +166,12 @@ const FLAG_REVERSE = 16;
 // A cell nothing drew on, in a layer drawn over another (the desktop window's interface layer, DESKTOP.md 4).
 const FLAG_TRANSPARENT = 32;
 
+// The interface layer's empty cell (DESKTOP.md step 5): concealed (SGR 8, which the game never writes otherwise), so
+// it reads as transparent, with a white foreground that a panel's drop shadow darkens like any colour (`dimCell`):
+// its foreground then says how much the map under it is darkened (white not at all). Never sent to a terminal.
+const TRANSPARENT_CELL = '\x1b[8;38;2;255;255;255m \x1b[0m';
+const TRANSPARENT_PREFIX = '\x1b[8;38;2;';
+
 // An opaque colour packed in one 32-bit number whose bytes, on a little-endian machine (every machine the window runs
 // on), read red, green, blue and alpha 255, so a Uint32Array of colours is an RGBA8 texture as it stands; 0 (alpha 0)
 // means the default colour.
@@ -215,10 +221,12 @@ function applySgrStyle(sequence, style) {
     else if (code === 3) style.flags |= FLAG_ITALIC;
     else if (code === 4) style.flags |= FLAG_UNDERLINE;
     else if (code === 7) style.flags |= FLAG_REVERSE;
+    else if (code === 8) style.flags |= FLAG_TRANSPARENT;
     else if (code === 22) style.flags &= ~(FLAG_BOLD | FLAG_DIM);
     else if (code === 23) style.flags &= ~FLAG_ITALIC;
     else if (code === 24) style.flags &= ~FLAG_UNDERLINE;
     else if (code === 27) style.flags &= ~FLAG_REVERSE;
+    else if (code === 28) style.flags &= ~FLAG_TRANSPARENT;
     else if (code === 39) style.fg = 0;
     else if (code === 49) style.bg = 0;
     else if (code >= 30 && code <= 37) style.fg = packXterm(code - 30);
@@ -241,6 +249,8 @@ module.exports = {
   FLAG_UNDERLINE,
   FLAG_REVERSE,
   FLAG_TRANSPARENT,
+  TRANSPARENT_CELL,
+  TRANSPARENT_PREFIX,
   packRgb,
   packXterm,
   plainStyle,

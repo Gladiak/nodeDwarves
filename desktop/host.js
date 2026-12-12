@@ -51,12 +51,15 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
   const host = createVirtualHost({
     columns: size.columns,
     rows: size.rows,
+    layers: true,
     onFrame(frame) {
       // The virtual terminal's free bottom row is never drawn; a colony's screen comes at its own size.
       const height = frame.freeRow === false ? frame.height : Math.min(frameRows, frame.height);
       const cells = frame.width * height;
       frames += 1;
-      port.postMessage({ type: 'frame', width: frame.width, height,
+      const map = frame.map ? { width: frame.map.width, height: frame.map.height, x: frame.map.x, y: frame.map.y,
+        glyphs: frame.map.glyphs, fg: frame.map.fg, bg: frame.map.bg, flags: frame.map.flags } : null;
+      port.postMessage({ type: 'frame', width: frame.width, height, map,
         glyphs: frame.glyphs.subarray(0, cells), fg: frame.fg.subarray(0, cells), bg: frame.bg.subarray(0, cells),
         flags: frame.flags.subarray(0, cells), sentAt: Date.now(), index: frames });
     },

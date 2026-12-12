@@ -20,7 +20,7 @@ const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, a
 const { applyGlyphSet, syncTerrainGlyphs } = require('../session/glyph_set');
 const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('./onboarding');
 const { canShowTip } = require('../render/panels/tip_panel');
-const { renderScreen } = require('../render');
+const { renderScreen, renderLayers } = require('../render');
 const { buildTooSmallFrame } = require('../render/too_small');
 const { moveLegendPage } = require('../render/panels/legend_panel');
 const {
@@ -337,15 +337,20 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       syncLens(lens, state, runtime);
       if (!lensCellAllowed(runtime, lens.x, lens.y)) Object.assign(lens, nearestAllowedCell(runtime, lens.x, lens.y));
     }
-    const frame = renderScreen(state, config, runtime, {
+    const options = {
       lens,
       timeControls: getTimeControlsSnapshot(timeControls, nowMs),
       menuAvailable: isMenuAvailable(fileConfig),
       tip: visibleTip(nowMs),
       // Presentation clock for map animations (water motion); wall-clock, never the simulation tick.
       animationMs: nowMs,
-    });
-    host.writeFrame(frame);
+    };
+    // A host that draws the map and the interface apart (the desktop window, DESKTOP.md step 5) gets the two layers.
+    if (host.layers) {
+      host.writeFrame({ kind: 'layers', ...renderLayers(state, config, runtime, options) });
+      return;
+    }
+    host.writeFrame(renderScreen(state, config, runtime, options));
   }
 
   // One redraw after a burst of keys (a pasted run of keys draws once).

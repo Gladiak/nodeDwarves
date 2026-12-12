@@ -209,7 +209,8 @@ npm run desktop                # the start menu in a window; game options too: n
 ```
 
 Every key works as in the terminal; F11 (or Ctrl+Cmd+F) toggles fullscreen and Cmd/Ctrl with `+`, `-` and `0`
-make the picture larger, smaller or fit it to the window. A colony founded in the window is the measured
+make the picture larger, smaller or fit it to the window; the mouse wheel zooms the map about the pointer
+while the panels keep their size. A colony founded in the window is the measured
 190×60 world, whatever the screen; saves move between the window and the terminal, and a terminal too small for a
 colony's world says so instead of drawing it (enlarge it or pick a smaller font; the colony lives on meanwhile).
 

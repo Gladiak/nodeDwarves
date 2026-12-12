@@ -24,7 +24,8 @@ const {
   createVirtualTerminal, writeVirtualTerminal, virtualTerminalText,
 } = require('../../src/render/virtual_terminal');
 const {
-  parseAnsiLines, rgbColor, packRgb, plainStyle, applySgrStyle, FLAG_BOLD, FLAG_REVERSE, FLAG_UNDERLINE,
+  parseAnsiLines, rgbColor, packRgb, plainStyle, applySgrStyle, FLAG_BOLD, FLAG_REVERSE, FLAG_UNDERLINE, FLAG_TRANSPARENT,
+  TRANSPARENT_CELL, TRANSPARENT_PREFIX,
 } = require('../../src/render/ansi_cells');
 const { renderCases } = require('../bench/render_fingerprint');
 const { buildRuntime } = require('../../src/runtime');
@@ -36,6 +37,13 @@ const { buildTooSmallFrame } = require('../../src/render/too_small');
 const { keyToInput } = require('../../desktop/renderer/keys');
 const { fitCells, stepScale } = require('../../desktop/renderer/fit');
 const { drawProceduralGlyph, proceduralKind } = require('../../desktop/renderer/glyphs');
+const {
+  createCamera, zoomLimits, cameraTransform, zoomCameraAt, panCamera, worldCellAt,
+} = require('../../desktop/renderer/camera');
+const { renderScreen, renderLayers } = require('../../src/render');
+const { composeLayers } = require('../../src/render/screen');
+const { getShadowDim } = require('../../src/render/panels/panel_frame');
+const { toggleTelemetryPanel } = require('../../src/runtime/panel_state');
 
 // A fake terminal stream pair: input with raw mode, output capturing what is written.
 function fakeStreams({ tty = true, columns = 120, rows = 40 } = {}) {
@@ -281,6 +289,93 @@ async function validateDesktopHost() {
   assert.equal(frame.height, config.display.desktop.world.height, 'the free row is not sent');
   assert.equal(frame.glyphs.length, frame.width * frame.height);
   assert.equal(String.fromCodePoint(...frame.glyphs.slice(0, 5)), 'hello');
+  assert.equal(frame.map, null, 'text comes as one layer');
+
+  // Step 5: a colony's frame comes as its two layers, the map under the interface inside the frame.
+  assert.equal(host.layers, true);
+  const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+  const session = createGameSession(loadConfig(), runtime, { scenarioId: 'free', seed: 17 });
+  host.writeFrame({ kind: 'layers', ...renderLayers(session.state, session.config, runtime, { lens: null }) });
+  await new Promise((resolve) => setImmediate(resolve));
+  const layered = sent.filter((message) => message.type === 'frame').pop();
+  assert.deepEqual([layered.width, layered.height], [runtime.totalWidth, runtime.totalHeight]);
+  assert.deepEqual([layered.map.width, layered.map.height, layered.map.x, layered.map.y],
+    [runtime.gridWidth, runtime.gridHeight, 1, 1]);
+  assert.equal(layered.map.glyphs.length, runtime.gridWidth * runtime.gridHeight);
+  assert(layered.flags.some((flags) => flags & FLAG_TRANSPARENT), 'the interface lets the map show');
+  assert(!layered.map.flags.some((flags) => flags & FLAG_TRANSPARENT), 'the map layer is opaque');
+}
+
+// Step 5: a frame's two layers. The map layer knows nothing of the panels; the interface is transparent where no
+// panel lies, the shadows darken the map under them, and laid over the map it gives the terminal's frame.
+function validateLayers() {
+  const sessionConfig = loadConfig();
+  const runtime = buildRuntime(sessionConfig.display, { columns: 120, rows: 40 });
+  const session = createGameSession(sessionConfig, runtime, { scenarioId: 'free', seed: 17 });
+  while (session.state.tick < 400) advanceGameSession(session);
+  const { state } = session;
+  const options = { lens: null, menuAvailable: true };
+  const plain = renderLayers(state, sessionConfig, runtime, options);
+  toggleTelemetryPanel(state);
+  const report = renderLayers(state, sessionConfig, runtime, options);
+  const reportText = renderScreen(state, sessionConfig, runtime, options).toAnsi();
+  toggleTelemetryPanel(state);
+  assert.deepEqual(report.map, plain.map, 'the map layer is the same with a panel open');
+  assert.equal(plain.map.length, runtime.gridHeight);
+  assert.equal(plain.map[0].length, runtime.gridWidth);
+  assert.deepEqual(plain.origin, { x: 1, y: 1 }, 'the map sits inside the frame');
+  const transparent = (grid) => grid.reduce((sum, row) => sum + row.filter((cell) => cell === TRANSPARENT_CELL).length, 0);
+  const shaded = (grid) => grid.reduce((sum, row) => sum + row.filter((cell) => cell !== TRANSPARENT_CELL
+    && cell.startsWith(TRANSPARENT_PREFIX)).length, 0);
+  const cells = runtime.gridWidth * runtime.gridHeight;
+  assert(transparent(plain.uiGrid) > cells * 0.6, 'without panels the map mostly shows through');
+  assert(transparent(report.uiGrid) < transparent(plain.uiGrid) * 0.5, 'the report covers the map');
+  assert(shaded(report.uiGrid) > 0, 'a panel\'s shadow darkens the map under it');
+  composeLayers(report.uiGrid, report.map, getShadowDim(sessionConfig));
+  assert.equal(report.ui.toAnsi(), reportText, 'the layers laid together give the terminal\'s frame');
+  // In the window's cells a transparent cell is flagged so, its foreground saying how dark the map under it is.
+  const ui = plain.ui.toCells();
+  const flagged = ui.flags.filter((flags) => flags & FLAG_TRANSPARENT).length;
+  assert.equal(flagged, transparent(plain.uiGrid) + shaded(plain.uiGrid));
+  const first = ui.flags.findIndex((flags) => flags & FLAG_TRANSPARENT);
+  assert.equal(ui.fg[first], packRgb(255, 255, 255));
+}
+
+// Steps 5-6: the camera over the map layer. At zoom 1 the world fills the map area cell for cell; zooming keeps the
+// world point under the pointer; the area is always covered by the world; panning moves the world with the pointer.
+function validateCamera() {
+  const geometry = { x: 16, y: 32, width: 188 * 16, height: 58 * 32, columns: 188, rows: 58, cellW: 16, cellH: 32 };
+  const limits = zoomLimits(config.display.desktop.zoom);
+  assert(limits.min === 1 && limits.max > 1);
+  const camera = createCamera();
+  assert.deepEqual(cameraTransform(camera, geometry, limits), { cellW: 16, cellH: 32, originX: 16, originY: 32 });
+  const covered = () => {
+    const t = cameraTransform(camera, geometry, limits);
+    assert(t.originX <= geometry.x + 1e-6 && t.originY <= geometry.y + 1e-6, 'no gap on the left or the top');
+    assert(t.originX + geometry.columns * t.cellW >= geometry.x + geometry.width - 1e-6, 'no gap on the right');
+    assert(t.originY + geometry.rows * t.cellH >= geometry.y + geometry.height - 1e-6, 'no gap at the bottom');
+  };
+  for (const [px, py] of [[1000, 500], [20, 40], [3000, 1880], [1520, 960]]) {
+    const before = worldCellAt(camera, px, py, geometry, limits);
+    zoomCameraAt(camera, 2.5, px, py, geometry, limits);
+    covered();
+    const after = worldCellAt(camera, px, py, geometry, limits);
+    if (px > 400 && px < 2600 && py > 300 && py < 1600) assert.deepEqual(after, before, 'the point under the pointer stays');
+    zoomCameraAt(camera, 1 / 2.5, px, py, geometry, limits);
+  }
+  zoomCameraAt(camera, 1000, 1000, 500, geometry, limits);
+  assert.equal(camera.zoom, limits.max, 'the zoom stops at its maximum');
+  const t0 = cameraTransform(camera, geometry, limits);
+  panCamera(camera, 64, 32, geometry, limits);
+  const t1 = cameraTransform(camera, geometry, limits);
+  assert(Math.abs(t1.originX - t0.originX - 64) < 1e-6 && Math.abs(t1.originY - t0.originY - 32) < 1e-6, 'the world follows the pointer');
+  panCamera(camera, 1e6, 1e6, geometry, limits);
+  covered();
+  zoomCameraAt(camera, 1e-6, 0, 0, geometry, limits);
+  assert.equal(camera.zoom, 1);
+  assert.deepEqual(cameraTransform(camera, geometry, limits), { cellW: 16, cellH: 32, originX: 16, originY: 32 },
+    'back to the whole world');
+  assert.equal(worldCellAt(camera, 0, 0, geometry, limits), null, 'outside the map area');
 }
 
 // Step 2: the key map of DESKTOP.md 9.
@@ -491,6 +586,8 @@ async function main() {
   validateProceduralGlyphs();
   await validateDesktopHost();
   validateFramesAsCells();
+  validateLayers();
+  validateCamera();
   await validateVirtualHostGame();
   await validateWorldParity();
   console.log('desktop contracts ok');

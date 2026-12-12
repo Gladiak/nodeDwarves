@@ -2,6 +2,7 @@
 
 const { EventEmitter } = require('events');
 const { getTerminalSize } = require('../runtime');
+const { createScreen } = require('../render/screen');
 const {
   createVirtualTerminal, resizeVirtualTerminal, writeVirtualTerminal, blitVirtualTerminal,
 } = require('../render/virtual_terminal');
@@ -42,8 +43,12 @@ function desktopWorldSize(display, fallback) {
 // ({ kind: 'screen', width, height, glyphs, fg, bg, flags, version, freeRow }, fresh arrays): the virtual terminal
 // whole (`freeRow` true: its last row is the one a terminal keeps free), or a colony's screen at its own size when
 // nothing was written after it (`freeRow` false); `onExit(code)` and `onError(text)` receive the game's end and its
-// error lines.
-function createVirtualHost({ columns = 190, rows = 61, onFrame = () => {}, onExit = () => {}, onError = () => {} } = {}) {
+// error lines. With `layers` the colony's frames come as two layers (DESKTOP.md step 5): the interface's cells, the
+// map's under `map` ({ width, height, x, y, glyphs, fg, bg, flags }, x and y where its first cell sits under the
+// interface), the interface transparent where the map shows; the virtual terminal is then left as it was.
+function createVirtualHost({
+  columns = 190, rows = 61, layers = false, onFrame = () => {}, onExit = () => {}, onError = () => {},
+} = {}) {
   const vt = createVirtualTerminal(columns, rows);
   const input = createVirtualInput();
   const output = new EventEmitter();
@@ -62,7 +67,7 @@ function createVirtualHost({ columns = 190, rows = 61, onFrame = () => {}, onExi
     if (screenCells && screenVersion === vt.version) {
       const cells = screenCells;
       onFrame({ kind: 'screen', width: cells.width, height: cells.height, glyphs: cells.glyphs, fg: cells.fg,
-        bg: cells.bg, flags: cells.flags, version: vt.version, freeRow: false });
+        bg: cells.bg, flags: cells.flags, version: vt.version, freeRow: false, map: cells.map || null });
       return;
     }
     onFrame({ kind: 'screen', width: vt.columns, height: vt.rows, glyphs: vt.glyphs.slice(), fg: vt.fg.slice(),
@@ -86,6 +91,7 @@ function createVirtualHost({ columns = 190, rows = 61, onFrame = () => {}, onExi
 
   const host = {
     kind: 'virtual',
+    layers,
     input,
     output,
     vt,
@@ -95,6 +101,16 @@ function createVirtualHost({ columns = 190, rows = 61, onFrame = () => {}, onExi
     write: (text) => output.write(text),
     // A screen of cells (the colony's frames, DESKTOP.md step 4) is copied as cells; text is read as a terminal would.
     writeFrame(frame) {
+      if (frame && frame.kind === 'layers') {
+        const ui = frame.ui.toCells();
+        const width = frame.map.length ? frame.map[0].length : 0;
+        ui.map = { ...createScreen(width, frame.map.map((cells) => ({ cells }))).toCells(), x: frame.origin.x, y: frame.origin.y };
+        screenCells = ui;
+        vt.version += 1;
+        screenVersion = vt.version;
+        schedule();
+        return;
+      }
       if (typeof frame === 'string' || typeof frame.toCells !== 'function') {
         output.write(`\x1b[H${typeof frame === 'string' ? frame : frame.toAnsi()}`);
         return;

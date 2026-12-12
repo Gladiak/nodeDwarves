@@ -1,7 +1,9 @@
 'use strict';
 
 const { clamp } = require('../utils');
-const { createScreen } = require('./screen');
+const { createScreen, composeLayers } = require('./screen');
+const { TRANSPARENT_CELL } = require('./ansi_cells');
+const { getShadowDim } = require('./panels/panel_frame');
 const { buildGridBase } = require('./map/grid');
 const { buildHeaderLines } = require('./header');
 const { buildFooterLines, getBeastSymbol } = require('./panels/legend');
@@ -672,19 +674,14 @@ function renderUnderrealmLifts(grid, state, config, colors, depth) {
 const CONFIGURED_GLYPH_TYPES = new Set(['watchtower', 'ruins', 'alchemy_lab', 'lodge', 'granary', 'latrine', 'hospital', 'outpost', 'workshop', 'sawmill',
   'mine', 'brewery', 'mithril_forge', 'armory', 'well', 'farm', 'canal']);
 
-// The frame as a screen of cells (DESKTOP.md step 4): `toAnsi()` is the terminal's text, `toCells()` the window's.
-function renderScreen(state, config, runtime, options = {}) {
+// The map layer of a frame (DESKTOP.md step 5): the world's grid of cell strings (terrain, buildings, figures, the
+// cartography, the night and the weather, the story focus, the lens's tints and cursor, the Age transition's mask),
+// with what the interface layer needs from it (its colours, the night, the story focus, the lens).
+function renderMapLayer(state, config, runtime, options = {}) {
   const symbols = config.symbols || {};
   const colors = getColorConfig(config);
   const emptySymbol = symbols.empty || '.';
-  const frameConfig = (config.display && config.display.frame) || {};
-  const frameEnabled = runtime.frameEnabled !== undefined
-    ? runtime.frameEnabled
-    : frameConfig.enabled === true;
-  const frameSymbols = getFrameSymbols(frameConfig);
 
-  const headerLines = buildHeaderLines(config, runtime);
-  const footerLines = buildFooterLines(config, runtime);
   // Weather as atmosphere (display.weather_effects.style "atmosphere"): with rain rings the grid records its water
   // cells, so the rings fall only on water still in view once the gameplay glyphs are drawn.
   const atmosphere = colors.enabled === false || getActiveUnderrealmDepth(state) > 0 ? null
@@ -912,6 +909,22 @@ function renderScreen(state, config, runtime, options = {}) {
   }
 
   applyTransitionMask(grid, state.ui ? state.ui.transition : null, runtime);
+  return { grid, colors, surfaceNight, storyFocusOverlay, lens };
+}
+
+// The interface layer (DESKTOP.md step 5) drawn into `grid`: the dashboard, the story ribbon, the tip, the lens panel
+// and every panel, then the frame and its key bar around the grid's rows; `map` is what the map layer hands over.
+// In the terminal `grid` is a grid of transparent cells laid over the map layer's (`renderScreen`); in the window
+// the two travel apart. Returns the frame as a screen whose map rows are `grid`'s rows.
+function drawUiLayer(grid, state, config, runtime, map, options = {}) {
+  const { colors, surfaceNight, storyFocusOverlay, lens } = map;
+  const frameConfig = (config.display && config.display.frame) || {};
+  const frameEnabled = runtime.frameEnabled !== undefined
+    ? runtime.frameEnabled
+    : frameConfig.enabled === true;
+  const frameSymbols = getFrameSymbols(frameConfig);
+  const headerLines = buildHeaderLines(config, runtime);
+  const footerLines = buildFooterLines(config, runtime);
   const panelColors = nightPanelColors(colors, surfaceNight);
   applyMapInsetPanel(grid, state, config, runtime, panelColors, frameSymbols, {
     timeControls: options.timeControls,
@@ -1015,6 +1028,27 @@ function renderScreen(state, config, runtime, options = {}) {
   return createScreen(runtime.totalWidth, lines);
 }
 
+// A frame's two layers (DESKTOP.md step 5): `map`, the world's grid of cell strings, and `ui`, the interface as a
+// screen whose map rows are `uiGrid`, transparent wherever no panel, ribbon or shadow lies (`TRANSPARENT_CELL`), and
+// `origin`, where the map's first cell sits on the interface's screen.
+function renderLayers(state, config, runtime, options = {}) {
+  const map = renderMapLayer(state, config, runtime, options);
+  const uiGrid = map.grid.map((row) => new Array(row.length).fill(TRANSPARENT_CELL));
+  const ui = drawUiLayer(uiGrid, state, config, runtime, map, options);
+  const firstRow = ui.lines.findIndex((line) => line.cells === uiGrid[0]);
+  const origin = { x: Array.from(String(ui.lines[firstRow].left || '').replace(/\x1b\[[0-9;]*m/g, '')).length, y: firstRow };
+  return { map: map.grid, ui, uiGrid, origin };
+}
+
+// The frame as a screen of cells (DESKTOP.md steps 4-5): the interface layer laid over the map layer, a transparent
+// cell showing the map cell under it (darkened as many times as panel shadows fell on it); `toAnsi()` is the
+// terminal's text, `toCells()` the window's.
+function renderScreen(state, config, runtime, options = {}) {
+  const layers = renderLayers(state, config, runtime, options);
+  composeLayers(layers.uiGrid, layers.map, getShadowDim(config));
+  return layers.ui;
+}
+
 // The frame as the terminal's text (every caller but the desktop window).
 function renderFrame(state, config, runtime, options = {}) {
   return renderScreen(state, config, runtime, options).toAnsi();
@@ -1093,4 +1127,4 @@ function getFrameSymbols(frameConfig) {
   };
 }
 
-module.exports = { renderFrame, renderScreen };
+module.exports = { renderFrame, renderScreen, renderLayers, renderMapLayer, drawUiLayer };
