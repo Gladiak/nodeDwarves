@@ -567,7 +567,8 @@ This file defines how to implement new features in a consistent, stable way.
 - `python/bootstrap.py`: venv bootstrap with pinned torch and numpy versions (runs reproduce bit for bit only with the same versions).
 - `python/trainer_v2.py`: lean deterministic PPO trainer for action space v2 (STRATEGY.md T2); runs one phase of a `scripts/ai/train_recipe.js` run folder (`--run`, `--phase`, `--rep`); saves `resume_<phase>.pt` after every update, so a stopped phase resumes and ends with the weights of an uninterrupted run (E220).
 - `python/v2/`: trainer modules: `env.py` (ai_server compact protocol, action ids, pure per-episode settings), `model.py` (actor-critic, running statistics, PopArt rescaling, policy JSON), `ppo.py` (GAE, PPO update), `rollout.py` (versioned-weight workers, lever noise hold, stored log-prob read-back check), `guardrails.py` (live stop rules with thresholds from `ai.training.recipe.guardrails`, STRATEGY.md step A).
-- `python/test_trainer_v2.py`: JS/Python inference parity, policy round trip and pure episode settings (run by `scripts/test/test_recipe_contracts.js`).
+- `python/expand_policy.py`: adds observation features to a trained v2 policy without changing its play (E246): the new inputs of the actor's and the critic's first layer weigh 0, their normalization statistics come from a donor policy trained with them, and the optimizer state (`.state.pt`) gets zero moments for them; a continued run then learns them.
+- `python/test_trainer_v2.py`: JS/Python inference parity, policy round trip, pure episode settings and the widened policy's identical outputs (run by `scripts/test/test_recipe_contracts.js`).
 - `python/agent.py`: example Python agent for the `ai_server.js` JSON transport.
 
 ### Data and output folders
@@ -671,7 +672,7 @@ This file defines how to implement new features in a consistent, stable way.
 - The decision cadence belongs to the policy: the trainer writes `stepTicks` into the policy file, and every consumer (game, `ai_server`, evaluators, gate) must use it or refuse to run, never override it silently.
 - Training must not cut game phases out: there is no early stop for settled colonies, only extinction is terminal, time limits bootstrap, and the snapshot bank covers the long game.
 - Chained runs start from a policy file (`scripts/ai/train_recipe.js --from`, e.g. the promoted `models/policy_best.json`).
-- If observation/action shapes change, require `--fresh` training.
+- If observation/action shapes change, require `--fresh` training; observation features added to the list may instead be grafted onto a trained policy with `python/expand_policy.py` (zero weights for the new inputs, the same play bit for bit, E246).
 - Keep the observation layout identical across `ai_server.js`, `src/ai/policy.js` and `python/v2/env.py` (shared plan in `src/ai/observation_layout.js`); the observed stockpile resources travel as `observedResources` in the policy file and the transport, separate from the action heads (E53).
 - Training and in-game inference must see the same observation values: share helpers between `ai_server.js` and `src/ai/observation.js` (e.g. `getObservationNodeRatio`) and re-run the S1 parity check (archived `STRATEGY.md` S1, `full_observation_parity` in `npm test`) after any observation change.
 - The critic predicts normalized returns with output-preserving rescaling; only true terminal states (extinction) cut bootstrap, time limits bootstrap.

@@ -2819,5 +2819,20 @@
     },
     "reasons": []
   },
-  "baseline": null
+  "baseline": null,
+  "expanded": {
+    "at": "2026-12-12T06:36:38.708Z",
+    "tool": "python/expand_policy.py",
+    "added": [
+      "lodeProgress",
+      "lodeSurfaceLeft",
+      "lodeDeepShare"
+    ],
+    "inputs": [
+      100,
+      103
+    ],
+    "donor": "experiments/runs/2026-12-11_train/c01_fresh/p.json",
+    "identity": "16 games of the 20k gate horizon to the first Age end and 16 of the 8k horizon on the champion screen seeds, identical outcomes (E246)"
+  }
 }

@@ -453,7 +453,7 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: `test/` (the `npm test` suites), `validate/`, `ai/` (training recipe, scorecard, champion),
   `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, config read checks, import cycle check, map export, cleanup).
-- `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
+- `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`), the policy widener (`expand_policy.py`) and its venv bootstrap.
 - `experiments/`: measurement tools for DEVELOPMENT.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate
   registry `registry.jsonl` and the git-ignored archive of previous champions `history/`.

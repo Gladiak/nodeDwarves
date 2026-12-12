@@ -387,8 +387,18 @@ Training uses Proximal Policy Optimization:
 
 A continued cycle (`continue`, `focus`) learns on the champion's own observation: its feature list goes into the
 cycle's frozen phase configs (E240), so `ai.training.trainer.featureNames` can grow (the lode's three features since
-E240) without breaking the champion's continuation. Only a `fresh` cycle learns on the config's list, so new features
-reach a champion only through a fresh cycle that wins the gate.
+E240) without breaking the champion's continuation. Only a `fresh` cycle learns on the config's list. New features can
+also be grafted onto the champion (E246): `python/expand_policy.py` widens the actor's and the critic's first layer
+with zero weights for the added inputs (so the policy plays exactly as before), takes their normalization statistics
+from a donor policy trained with them and gives the optimizer zero moments for them; the continued cycles then learn
+what the new inputs are worth.
+
+```bash
+.venv/bin/python python/expand_policy.py --policy models/policy_best.json --donor <policy trained on the full list> --out <file.json>
+```
+
+Installed as the champion (the old one archived in `models/history/` first, `node -e "require('./scripts/ai/ai_champion').archiveChampion()"`),
+the widened policy is the one every `continue` and `focus` cycle starts from.
 
 ### 6.6 The gate: how a champion is chosen
 
