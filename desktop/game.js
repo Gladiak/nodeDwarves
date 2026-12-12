@@ -12,6 +12,8 @@ const { createDesktopHost } = require('./host');
 const { createGameApp } = require('../src/runtime/game_app');
 
 const ROOT = path.resolve(__dirname, '..');
+// The longest the game waits for the window's grid before drawing at the desktop world's size anyway.
+const GRID_WAIT_MS = 3000;
 
 process.parentPort.once('message', (event) => {
   const message = event.data || {};
@@ -20,9 +22,15 @@ process.parentPort.once('message', (event) => {
   const configIndex = argv.indexOf('--config');
   const host = createDesktopHost({ port, configPath: configIndex >= 0 ? argv[configIndex + 1] : null });
   const app = createGameApp(host, { argv, rootDir: ROOT });
+  let stopped = false;
   // The window closing asks the game to stop as Ctrl+C would (a save on the way out).
   process.parentPort.on('message', (next) => {
-    if (next.data && next.data.type === 'stop') app.stop();
+    if (!next.data || next.data.type !== 'stop') return;
+    stopped = true;
+    app.stop();
   });
-  app.run();
+  // The first screen waits for the window's grid, so the menu opens at the window's size without a jump.
+  host.whenSized(GRID_WAIT_MS).then(() => {
+    if (!stopped) app.run();
+  });
 });

@@ -47,6 +47,9 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
   const config = loadConfig(configPath);
   const size = screenSize(config);
   let frames = 0;
+  // The window's first grid: until it comes the virtual screen is the desktop world's size, not the window's.
+  let markSized = () => {};
+  const sized = new Promise((resolve) => { markSized = resolve; });
   const host = createVirtualHost({
     columns: size.columns,
     rows: size.rows,
@@ -81,11 +84,22 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
     // more for the row a terminal keeps free; the world stays the desktop world.
     else if (message.type === 'resize' && Number.isInteger(message.columns) && Number.isInteger(message.rows)) {
       host.resize(Math.max(40, Math.min(1000, message.columns)), Math.max(12, Math.min(400, message.rows)) + 1);
+      markSized(true);
     }
     else if (message.type === 'ping') port.postMessage({ type: 'pong', id: message.id, at: Date.now() });
   });
   if (typeof port.start === 'function') port.start();
   port.postMessage({ type: 'hello', settings: desktopSettings(config) });
+  // Resolves true once the window has told its grid (it does so as soon as its font is loaded), false after
+  // `timeoutMs` without one. The game waits for it before its first screen, so the first menu is drawn at the
+  // window's size instead of the desktop world's and does not jump to the window's grid a moment later.
+  host.whenSized = (timeoutMs) => new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), Math.max(0, Number(timeoutMs) || 0));
+    sized.then(() => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
   return host;
 }
 

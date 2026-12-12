@@ -817,7 +817,12 @@ async function validateInterfaceGrid() {
   const port = new EventEmitter();
   port.postMessage = (message) => sent.push(message);
   const desktop = createDesktopHost({ port, onExit: () => {} });
+  // The game's first screen waits for the window's grid: without one the wait ends at its limit, after one at once.
+  assert.equal(await desktop.whenSized(20), false, 'no grid yet: the wait ends at its limit');
+  const waiting = desktop.whenSized(60000);
   port.emit('message', { data: { type: 'resize', columns: 180, rows: 56 } });
+  assert.equal(await waiting, true, 'the window\'s grid ends the wait');
+  assert.equal(await desktop.whenSized(60000), true, 'and every later wait');
   assert.deepEqual(desktop.size(config.display), { columns: 180, rows: 56 });
   port.emit('message', { data: { type: 'resize', columns: 'wide', rows: 56 } });
   assert.deepEqual(desktop.size(config.display), { columns: 180, rows: 56 }, 'nonsense ignored');
