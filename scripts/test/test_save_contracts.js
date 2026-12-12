@@ -269,6 +269,15 @@ function gameVersionContracts() {
   assert.equal(before.config.health.sanitation.levels.enabled, baseConfig.health.sanitation.levels.enabled, 'latrine levels come from the defaults');
   const current = upgradeSession({ config: structuredClone(baseConfig), state: {} }, '3.8.0', { gameVersion: '3.8.0', defaults: baseConfig });
   assert.equal(current.session.config.endgame.trigger, baseConfig.endgame.trigger, 'a 3.8.0 colony keeps its own Age end');
+  // 3.8.1: a 3.8.0 colony's next Age draws the whole new terrain: the zonation on, the massifs and woods from the defaults.
+  const relief = baseConfig.display.terrain.relief;
+  const terrain = { config: { display: { terrain: { relief: { zonation: { enabled: false, treeline: 0.55 } } } } }, state: {} };
+  upgradeSession(terrain, '3.8.0', { gameVersion: '3.8.1', defaults: baseConfig });
+  const lifted = terrain.config.display.terrain.relief;
+  assert.equal(lifted.zonation.enabled, true, '3.8.1 turns the altitude zonation on in a 3.8.0 colony');
+  assert.equal(lifted.zonation.hillMargin, relief.zonation.hillMargin, 'with the hill pastures from the defaults');
+  assert.equal(lifted.massifs.enabled, relief.massifs.enabled, 'the massifs come from the defaults');
+  assert.equal(lifted.woods.enabled, relief.woods.enabled, 'and the woods');
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,

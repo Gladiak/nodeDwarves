@@ -17,6 +17,9 @@ function createWorldAtlas(config, seed) {
   // measured there (DEVELOPMENT.md open step 10, real biomes): `kingdoms.atlas.zonation` true turns it on.
   const relief = { ...(config.display.terrain.relief || {}) };
   relief.zonation = { ...(relief.zonation || {}), enabled: config.kingdoms.atlas?.zonation === true };
+  // Nor the massifs and the woods of the Classic map (E255): `kingdoms.atlas.massifs` and `kingdoms.atlas.woods`.
+  relief.massifs = { ...(relief.massifs || {}), enabled: config.kingdoms.atlas?.massifs === true };
+  relief.woods = { ...(relief.woods || {}), enabled: config.kingdoms.atlas?.woods === true };
   // Nor does it draw the sea as salt water (FISHING.md, E212) until it is measured there: `kingdoms.atlas.sea` true
   // turns it on; the holds keep fishing, salt and coastal water off (`kingdoms.colonyOverrides`).
   const variety = relief.variety || {};

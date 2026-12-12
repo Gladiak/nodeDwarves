@@ -35,7 +35,7 @@ const { buildColonyReport } = require('../../src/telemetry/colony_report');
 const { translateEventText } = require('../../src/render/event_text');
 const { AVOIDABLE_CAUSES } = require('../../src/ai/outcome_reward');
 
-const SEED = 303;
+const SEED = 304;
 const TICKS = 6000;
 const RAW = /(lens|report)\.[a-z_]+\.|\{[a-z_]+\}/;
 

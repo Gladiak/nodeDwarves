@@ -43,21 +43,26 @@ function terrainFor(seed, relief = null) {
 }
 const digest = (terrain) => crypto.createHash('sha256').update(JSON.stringify(terrain.types)).update(Buffer.from(terrain.elevation.buffer)).digest('hex');
 
-// Enclosed holes: non-mountain regions that do not touch the border and are walled in by mountains.
+// Enclosed valleys: non-mountain regions that do not touch the border, are walled in by mountains and hold at least
+// 10 cells of land. Since E255 the massifs keep their own tarns and a few cells of high pasture inside them (a pocket
+// of 1-9 land cells, about one a map on 120x40 worlds); a ring is a range closing round a valley.
+const RING_LAND = 10;
+const WATER = new Set(['lake', 'river', 'marsh', 'sea']);
 function holes(types) {
   const H = types.length; const W = types[0].length; const seen = types.map((row) => row.map(() => false)); let count = 0;
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
     if (seen[y][x] || MOUNT.has(types[y][x])) continue;
-    const stack = [[x, y]]; seen[y][x] = true; let border = false; let n = 0;
+    const stack = [[x, y]]; seen[y][x] = true; let border = false; let n = 0; let land = 0;
     while (stack.length) {
-      const [cx, cy] = stack.pop(); n += 1; if (!cx || !cy || cx === W - 1 || cy === H - 1) border = true;
+      const [cx, cy] = stack.pop(); n += 1; if (!WATER.has(types[cy][cx])) land += 1;
+      if (!cx || !cy || cx === W - 1 || cy === H - 1) border = true;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = cx + dx; const ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[ny][nx] || MOUNT.has(types[ny][nx])) continue;
         seen[ny][nx] = true; stack.push([nx, ny]);
       }
     }
-    if (!border && n <= 400) count += 1;
+    if (!border && n <= 400 && land >= RING_LAND) count += 1;
   }
   return count;
 }
@@ -119,7 +124,7 @@ function checkWorlds(label, relief, archetypes) {
   }
   const similarity = iou / pairs; const rings = ringCount / SEEDS; const peaks = peakSum / SEEDS;
   assert.ok(similarity <= 0.08, `${label}: mountain layouts overlap too much between worlds (${similarity.toFixed(3)} > 0.08)`);
-  assert.ok(rings <= 0.4, `${label}: ranges form closed rings (${rings.toFixed(2)} per map > 0.4)`);
+  assert.ok(rings <= 0.2, `${label}: ranges form closed rings (${rings.toFixed(2)} valleys walled in per map > 0.2)`);
   assert.ok(peaks >= 3, `${label}: mountains lack summits (${peaks.toFixed(2)} peaks per 100 mountain tiles < 3)`);
   return `${label} ${Object.keys(kinds).length} archetypes, overlap ${similarity.toFixed(3)}, rings ${rings.toFixed(2)}/map, peaks ${peaks.toFixed(1)}/100`;
 }
