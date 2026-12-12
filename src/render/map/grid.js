@@ -11,6 +11,7 @@ const { resolveWeatherAtmosphere, weatherSnowDrop, groundCell } = require("./wea
 const { ruinsView, ruinCell, ruinColorCode } = require("./ruins");
 const { altitudeBelts, snowlineNow, beltLook } = require("./altitude_belts");
 const { terrainGlyph, seaColorKey } = require("../../state/sea");
+const { resolveCartography, cartographyCell, cartographyGlyph } = require("./cartography");
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -929,6 +930,9 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
   const coniferSymbol = (terrainConfig.forestSymbols && terrainConfig.forestSymbols.dense) || null;
   // Ruins of a lost civilization (display.ruins): part of the terrain layer, on the colony's own surface only.
   const ruins = !underrealmViewActive && terrainEnabled && terrain === state.terrain ? ruinsView(state, config) : null;
+  // Cartography (display.cartography): quiet land, water as a mass, rivers by size, rock faces and sparse hills, on
+  // the colony's own surface only (`presentation.cartography === false` turns it off, as the World map does).
+  const cartography = underrealmViewActive || !terrainEnabled ? null : resolveCartography(state, config, terrain, colors, presentation || {});
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const terrainX = x - viewport.offsetX;
@@ -1023,6 +1027,8 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
         const beltLookHere = belts
           ? beltLook(type, belts.level[terrainY * belts.width + terrainX], belts.settings, beltSnowline)
           : null;
+        // Dense forest and the montane belt are drawn as firs: the spring blossom never reaches them.
+        const firTrees = forestDense || beltLookHere === "conifer";
         if (beltLookHere === "conifer" && coniferSymbol) {
           symbol = coniferSymbol;
           forestDense = false;
@@ -1039,6 +1045,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
                 terrainX,
                 terrainY,
                 baseColorKey,
+                !firTrees,
               ))
           : null;
         if (forestDense) {
@@ -1066,7 +1073,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
           const beltKey = `terrain_${beltLookHere}`;
           colorKey = beltLookHere === "snow"
             ? beltKey
-            : resolveSeasonalTerrainColorKey(seasonalContext, beltLookHere, terrainX, terrainY, beltKey);
+            : resolveSeasonalTerrainColorKey(seasonalContext, beltLookHere, terrainX, terrainY, beltKey, !firTrees);
         }
         if (colorType === "pasture"
             && terrain === state.terrain
@@ -1112,7 +1119,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
         const ruin = ruins && !roadDrawn ? ruinCell(ruins, terrainX, terrainY) : null;
         if (ruin) {
           const code = colors && colors.enabled !== false ? ruinColorCode(colors, ruin.key, colorKey) : null;
-          const glyph = ruin.trace ? symbol : ruin.glyph;
+          const glyph = ruin.trace ? cartographyGlyph(cartography, terrainX, terrainY, symbol) : ruin.glyph;
           grid[y][x] = code ? `${code}${glyph}${colors.reset}` : glyph;
           if (ruinLayer) ruinLayer.add(y * width + x);
           continue;
@@ -1125,9 +1132,23 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
           && waterLayerTypes.has(type)) {
           waterLayer.set(y * width + x, { type, colorKey, symbol });
         }
-        if (waterMoving) {
-          const factor = waterMotionFactor(waterMotion, terrain, type, terrainX, terrainY);
-          grid[y][x] = `${waterColorCode(colors.map[colorKey], factor)}${symbol}${colors.reset}`;
+        const motionFactor = waterMoving ? waterMotionFactor(waterMotion, terrain, type, terrainX, terrainY) : 0;
+        const mapped = cartography && !roadDrawn
+          ? cartographyCell(cartography, terrainX, terrainY, {
+            symbol,
+            code: colorKey && colors.map ? colors.map[colorKey] && (waterMoving
+              ? waterColorCode(colors.map[colorKey], motionFactor)
+              : reliefShade !== 0 ? shadeColorCode(colors.map[colorKey], reliefShade) : colors.map[colorKey]) : null,
+            colorKey,
+            motion: motionFactor,
+            moving: waterMotion ? waterColorCode : null,
+            pronounced: hillPronounced,
+          })
+          : null;
+        if (mapped !== null) {
+          grid[y][x] = mapped;
+        } else if (waterMoving) {
+          grid[y][x] = `${waterColorCode(colors.map[colorKey], motionFactor)}${symbol}${colors.reset}`;
         } else if (colorKey && reliefShade !== 0 && colors && colors.enabled !== false && colors.map && colors.map[colorKey]) {
           grid[y][x] = `${shadeColorCode(colors.map[colorKey], reliefShade)}${symbol}${colors.reset}`;
         } else {

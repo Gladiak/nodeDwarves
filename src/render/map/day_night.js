@@ -78,6 +78,7 @@ function normalizeDayNight(config) {
     roadBrightness: clampNumber(raw.road_brightness, 0, 1, 0.7),
     dwarfBrightness: clampNumber(raw.dwarf_brightness, 0, 1, 0.34),
     sparkShare: clampNumber(raw.spark_share, 0, 1, 0.1),
+    groundKeep: clampNumber(raw.ground_keep, 0, 1, 0),
     panelBackground: Array.isArray(raw.panel_background) ? rgbSetting(raw.panel_background, [30, 32, 48]) : null,
     villageLight: lightSetting(raw.village_light),
     roadLight: lightSetting(raw.road_light),
@@ -215,20 +216,29 @@ function nightForeground(rgb, kind, settings, darkness, light, spark) {
   return mix(rgb, night, darkness);
 }
 
-// The night version of one map cell. Cells that already carry a background (overlays) stay as they are.
+// The night version of one map cell. Cells that already carry a background stay as they are (overlays), except
+// the ground's own (the cartography's water, marsh and beach, display.cartography, on the land or kept
+// under what stands on it: `ground`): it darkens with the map's background, keeping `ground_keep` of its difference
+// from it so the water still reads at night.
 const cellCache = new Map();
-function nightCell(cell, kind, settings, darkness, light, spark) {
+const BACKGROUND_CODE = /48;2;(\d+);(\d+);(\d+)m/;
+function nightCell(cell, kind, settings, darkness, light, spark, ground = false) {
   const text = String(cell);
-  if (hasBackgroundColor(text)) return cell;
+  const own = hasBackgroundColor(text) ? BACKGROUND_CODE.exec(text) : null;
+  if (hasBackgroundColor(text) && ((kind !== 'land' && !ground) || !own)) return cell;
   const d = Math.round(darkness * 64) / 64;
   const l = Math.round(light * 24) / 24;
-  const key = `${kind}|${d}|${l}|${spark ? 1 : 0}|${text}`;
+  const key = `${kind}|${d}|${l}|${spark ? 1 : 0}|${ground ? 1 : 0}|${text}`;
   const cached = cellCache.get(key);
   if (cached !== undefined) return cached;
   const glyph = strip(text);
   const rgb = foregroundRgb(text, true);
-  const background = mix(settings.baseBackground,
+  let background = mix(settings.baseBackground,
     mix(settings.nightBackground, settings.glowBackground, l ** 1.6 * settings.glowStrength), d);
+  if (own) {
+    const keep = 1 - d * (1 - settings.groundKeep);
+    background = background.map((value, k) => value + (Number(own[k + 1]) - settings.baseBackground[k]) * keep);
+  }
   const foreground = rgb ? nightForeground(rgb, kind, settings, d, l, spark) : null;
   const out = `${foreground ? `\u001b[38;2;${toCode(foreground)}m` : ''}\u001b[48;2;${toCode(background)}m${glyph}\u001b[0m`;
   if (cellCache.size > 50000) cellCache.clear();
@@ -269,7 +279,9 @@ function applyDayNight(grid, base, night, context) {
       } else if (nodes.has(at)) kind = 'land';
       const lit = light[y * width + x];
       const spark = kind === 'land' && lit > 0.3 && cellHash(x, y) < settings.sparkShare * lit;
-      row[x] = nightCell(cell, kind, settings, darkness, lit, spark);
+      // A glyph standing on a ground with its own background (the cartography's, kept under it) darkens it like the land.
+      const ground = kind !== 'land' && base[y] !== undefined && hasBackgroundColor(String(base[y][x])) && hasBackgroundColor(String(cell));
+      row[x] = nightCell(cell, kind, settings, darkness, lit, spark, ground);
     }
   }
   return grid;

@@ -43,7 +43,8 @@ function atlasLayers(atlas, config, colors, tick = 1, snowDrop = 0) {
   const water = new Map();
   // The snow line brought down by the colony's cold weather (weather_atmosphere.js), as on the colony's own map.
   const ruins = new Set();
-  const grid = buildGridBase(state, config, runtime, colors, '.', { waterLayer: water, ruinLayer: ruins, snowDrop });
+  // The World map keeps the classic look (no cartography): its moving water is redrawn cell by cell from the layer.
+  const grid = buildGridBase(state, config, runtime, colors, '.', { waterLayer: water, ruinLayer: ruins, snowDrop, cartography: false });
   const layers = { config, colors: colors.enabled, tick: seasonTick, snowDrop, grid, water, ruins };
   atlasCache.set(atlas.terrain, layers);
   return layers;

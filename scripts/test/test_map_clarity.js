@@ -27,6 +27,10 @@
 // same tick and clock draw the same frame, and no Math.random.
 // The Underrealm view (`display.underrealm_view`): rock as a mass of stone lighter than the cave, CP437 glyphs, the delvers, raiders and lifts
 // readable on every rock layer's floor, the fog, the animation colour-only and frame-stable, no Math.random.
+// Cartography (`display.cartography`, E251): CP437 glyphs no ruin or weather particle uses and no map symbol but the
+// listed shares, its lines readable on the dark terminal and every gameplay glyph readable on its water, marsh and
+// beach backgrounds.
+// The spring blossom (`display.colors.seasonal.cherry`) colours broadleaf forest only, never a fir.
 
 const assert = require('assert');
 const path = require('path');
@@ -42,6 +46,9 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { altitudeBelts, snowlineNow, beltLook } = require('../../src/render/map/altitude_belts');
 const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/map/ruins');
+const { cartographyGlyphs, isRockStipple, PALETTE_KEYS: CARTO_KEYS } = require('../../src/render/map/cartography');
+const { applyGlyphSet } = require('../../src/session/glyph_set');
+const { readFont } = require('../tools/font_cmap');
 const { resolveUnderrealmView, applyUnderrealmView, terrainShape, stratumAt, floorBackground, isRevealedOpenCell, waterBackground } = require('../../src/render/map/underrealm_view');
 
 // `--config <file>` checks another configuration (e.g. a palette draft); config.json by default.
@@ -188,25 +195,59 @@ check(roadMountain >= ROAD_MOUNTAIN_MIN, `roads look like mountains (${roadMount
 const roadGlyphs = new Set([...Object.values(config.display.terrain.roadSymbols || {}), ...Object.values(config.display.terrain.riverSymbols || {})]);
 check(!roadGlyphs.has(config.symbols.watchtower), `the watchtower glyph ${config.symbols.watchtower} is a road or river glyph`);
 
-// CP437 symbol table (E80): every map glyph is a code page 437 character, and no two map symbols share a
-// glyph except the listed intentional pairs (the same thing seen twice, or told apart by colour and outline).
+// Map glyphs (E80, E254): with the classic glyph set every map glyph is a code page 437 character; the extended set
+// (the config's own glyphs) and any other set also draw characters of the shipped map font (`display.font`, DejaVu
+// Sans Mono). In every set no two map symbols share a glyph except the listed intentional pairs (the same thing seen
+// twice, or told apart by colour and outline).
 const CP437 = new Set([...' ☺☻♥♦♣♠•◘○◙♂♀♪♫☼►◄↕‼¶§▬↨↑↓→←∟↔▲▼ !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~⌂'
   + 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■']);
 // The other characters share the hollow face (the dwarves keep the full one) and are told apart by colour.
 const FIGURES = ['merchant', 'external_camp_caravan', 'underrealm_hostile'];
 const SHARED_OK = [['armory', 'temple_of_ancestors'], ['underrealm_lift_down', 'underrealm_lift_locked'], FIGURES];
-const terrainConfig = config.display.terrain;
-const glyphSources = { ...Object.fromEntries(Object.entries(config.symbols).map(([k, v]) => [`symbols.${k}`, v])),
-  ...Object.fromEntries(['symbols', 'plainSymbols', 'mountainSymbols', 'hillSymbols', 'forestSymbols', 'roadSymbols', 'roadSpecialSymbols']
-    .flatMap((group) => Object.entries(terrainConfig[group] || {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [`terrain.${group}.${k}`, v]))) };
-for (const [where, glyph] of Object.entries(glyphSources)) {
-  for (const ch of [...glyph]) check(CP437.has(ch), `${where} uses ${ch}, which is not a CP437 character`);
+const MAP_FONT = readFont(path.join(__dirname, '..', '..', config.display.font.files.regular)).codePoints;
+// Every map glyph of a config: the building and figure table and the terrain's glyph groups (the rivers' with
+// `rivers`: they share the roads' lines, so the checks of glyphs of their own below leave them out).
+function glyphSourcesOf(cfg, rivers = false) {
+  const terrainConfig = cfg.display.terrain;
+  const groups = ['symbols', 'plainSymbols', 'mountainSymbols', 'hillSymbols', 'forestSymbols', ...(rivers ? ['riverSymbols'] : []), 'roadSymbols', 'roadSpecialSymbols'];
+  return { ...Object.fromEntries(Object.entries(cfg.symbols).map(([k, v]) => [`symbols.${k}`, v])),
+    ...Object.fromEntries(groups
+      .flatMap((group) => Object.entries(terrainConfig[group] || {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [`terrain.${group}.${k}`, v]))) };
 }
-const byGlyph = {};
-for (const [key, glyph] of Object.entries(config.symbols)) (byGlyph[glyph] = byGlyph[glyph] || []).push(key);
-for (const [glyph, keys] of Object.entries(byGlyph)) {
-  if (keys.length < 2) continue;
-  check(SHARED_OK.some((group) => keys.every((k) => group.includes(k))), `map symbols ${keys.join(', ')} share the glyph ${glyph}`);
+const glyphSetIds = [...new Set([config.display.glyph_set, ...Object.keys(config.display.glyph_sets || {})])];
+check(glyphSetIds.includes('classic'), 'there is no classic glyph set');
+const setConfigs = Object.fromEntries(glyphSetIds.map((setId) => {
+  const cfg = structuredClone(config);
+  cfg.display.glyph_set = setId;
+  return [setId, applyGlyphSet(cfg)];
+}));
+// The map glyphs of every set, for the checks of glyphs of their own (weather, ruins, cartography).
+const glyphSources = Object.assign({}, ...glyphSetIds.map((setId) => Object.fromEntries(
+  Object.entries(glyphSourcesOf(setConfigs[setId])).map(([where, glyph]) => [`${setId}:${where}`, glyph]))));
+for (const setId of glyphSetIds) {
+  const cfg = setConfigs[setId];
+  const strict = setId === 'classic';
+  for (const [where, glyph] of Object.entries(glyphSourcesOf(cfg, true))) {
+    for (const ch of [...glyph]) {
+      const ok = CP437.has(ch) || (!strict && MAP_FONT.has(ch.codePointAt(0)));
+      check(ok, `${setId}: ${where} uses ${ch}, which is not a CP437 character${strict ? '' : ' nor in the map font'}`);
+    }
+  }
+  const byGlyph = {};
+  for (const [key, glyph] of Object.entries(cfg.symbols)) (byGlyph[glyph] = byGlyph[glyph] || []).push(key);
+  for (const [glyph, keys] of Object.entries(byGlyph)) {
+    if (keys.length < 2) continue;
+    check(SHARED_OK.some((group) => keys.every((k) => group.includes(k))), `${setId}: map symbols ${keys.join(', ')} share the glyph ${glyph}`);
+  }
+  const roads = new Set([...Object.values(cfg.display.terrain.roadSymbols || {}), ...Object.values(cfg.display.terrain.riverSymbols || {})]);
+  check(!roads.has(cfg.symbols.watchtower), `${setId}: the watchtower glyph ${cfg.symbols.watchtower} is a road or river glyph`);
+}
+// Every path a glyph set names is a glyph config.json holds, and the classic set leaves no extended glyph behind.
+for (const [setId, set] of Object.entries(config.display.glyph_sets || {})) {
+  for (const [key, value] of Object.entries(set)) {
+    const leaf = key.split('.').reduce((node, part) => (node && Object.hasOwn(node, part) ? node[part] : undefined), config);
+    check(leaf !== undefined && typeof leaf === typeof value, `${setId}: ${key} is not a config value of its type`);
+  }
 }
 check(FIGURES.every((key) => config.symbols[key] !== config.symbols.dwarf), 'a character shares the dwarves\' glyph');
 // In every theme each hollow-face character stays apart in colour from the dwarves, the Story Director's focus
@@ -287,6 +328,55 @@ if (Object.keys(ruinGlyphs).length) {
       const ratio = contrast(foregroundRgb(ruinColorCode(colors, key, land), true), BACKGROUND);
       check(ratio >= min, `${key} on ${land} too dark on a dark terminal (contrast ${ratio.toFixed(1)} < ${min})`);
     }
+  }
+}
+
+// Cartography (E251): its glyphs are CP437 characters of their own (sharing a glyph only with the empty ground, the
+// field at rest, told apart by the water under the ripples, and the shore type, which no generator draws), never
+// a ruin's or a weather particle's; its lines and marks readable on the dark terminal (the faint waves of the deep
+// sea at RUIN_CONTRAST_MIN), its water drawn on backgrounds apart from the map's, and what may stand there readable
+// on the ground kept under it (dimmed by `under_dim`): every gameplay glyph on the marsh and the beach, the
+// figures, boats, weirs and ice holes on the water.
+const CARTO_SHARED_OK = { dot: ['symbols.empty'], ripple: ['symbols.field_resting'], falls: ['terrain.symbols.shore'] };
+// The one exception to CP437: the stippled rock faces are Braille patterns, which no other map symbol uses.
+for (const [kind, glyph] of Object.entries(cartographyGlyphs(config))) {
+  check(CP437.has(glyph) || (kind === 'scarp' && isRockStipple(glyph)), `cartography ${kind} uses ${glyph}, which is not a CP437 character`);
+  const owners = Object.entries(glyphSources).filter(([, value]) => [...value].includes(glyph)).map(([where]) => where);
+  check(owners.every((where) => (CARTO_SHARED_OK[kind] || []).includes(where.slice(where.indexOf(':') + 1))), `cartography ${kind} uses ${glyph}, already the glyph of ${owners.join(', ')}`);
+  const ruin = Object.entries(ruinGlyphs).find(([, value]) => value === glyph);
+  check(!ruin, `cartography ${kind} uses ${glyph}, the ruin ${ruin && ruin[0]}`);
+  const weather = weatherTypes.find(([, look]) => look.glyph === glyph);
+  check(!weather, `cartography ${kind} uses ${glyph}, the ${weather && weather[0]} particle`);
+}
+{
+  const braille = Object.entries(glyphSources).filter(([, value]) => [...value].some(isRockStipple)).map(([where]) => where);
+  check(!braille.length, `a map symbol uses a Braille pattern, the stippled rock's: ${braille.join(', ')}`);
+}
+{
+  const backgroundOf = (key) => { const m = String(map[key] || '').match(/48;2;(\d+);(\d+);(\d+)/); return m ? m.slice(1).map(Number) : null; };
+  const grounds = CARTO_KEYS.filter((key) => backgroundOf(key));
+  const lines = CARTO_KEYS.filter((key) => !grounds.includes(key));
+  for (const key of lines) {
+    assert.ok(rgbOf(key), `${key} has no colour`);
+    const min = key === 'carto_wave_deep' ? RUIN_CONTRAST_MIN : CONTRAST_MIN;
+    const ratio = contrast(rgbOf(key), BACKGROUND);
+    check(ratio >= min, `${key} too dark on a dark terminal (contrast ${ratio.toFixed(1)} < ${min})`);
+  }
+  const underDim = Number(config.display.cartography.under_dim);
+  const WATER_FIGURES = ['beast', 'herd', 'herd_winter', 'boat', 'weir', 'weir_broken', 'ice_hole'];
+  for (const key of grounds) {
+    const ground = backgroundOf(key).map((v, k) => v + (BACKGROUND[k] - v) * underDim);
+    const land = key === 'carto_marsh_bg' || key === 'carto_beach_bg';
+    for (const glyph of land ? GAMEPLAY : WATER_FIGURES) {
+      assert.ok(rgbOf(glyph), `${glyph} has no colour`);
+      const ratio = contrast(rgbOf(glyph), ground);
+      check(ratio >= RUIN_CONTRAST_MIN, `${glyph} unreadable on ${key} (contrast ${ratio.toFixed(1)} < ${RUIN_CONTRAST_MIN})`);
+    }
+  }
+  // The water's backgrounds stand apart from the map's own.
+  for (const key of grounds.filter((k) => /lake|sea/.test(k))) {
+    const d = deltaE(backgroundOf(key), BACKGROUND);
+    check(d >= WITHIN_MIN, `${key} too close to the map's background (${d.toFixed(1)} < ${WITHIN_MIN})`);
   }
 }
 
@@ -772,6 +862,51 @@ if (Object.keys(ruinGlyphs).length) {
   check(cold.every((row, y) => row.every((cell, x) => strip(cell) === strip(summer[y][x]))), 'cold weather changed a glyph');
 }
 
+// The spring blossom (`display.colors.seasonal.cherry`) colours broadleaf forest only: a fir (the dense-forest glyph,
+// drawn by dense forest and the montane conifers) is never pink, in spring or while spring gives way to summer, with
+// either glyph set. Checked with the blossom on every forest cell, so firs stand inside blossoming patches.
+{
+  const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
+  const runtime = { gridWidth: 118, gridHeight: 38 };
+  const totals = { firs: 0, pinkFirs: 0, pinkBroadleaf: 0 };
+  for (const setId of ['extended', 'classic']) {
+    for (const seed of [34, 7, 101]) {
+      const world = loadConfig(configPath);
+      world.display.glyph_set = setId;
+      applyGlyphSet(world);
+      world.display.terrain.seed = seed;
+      if (world.display.weather_effects) world.display.weather_effects.enabled = false;
+      if (world.display.ruins) world.display.ruins.enabled = false;
+      const cherry = world.display.colors.seasonal.cherry;
+      check(cherry && cherry.enabled === true && cherry.season === 'spring', 'the spring blossom is not on in spring');
+      cherry.ratio = 1;
+      const state = createInitialState(world, runtime);
+      const palette = getColorConfig(world);
+      const pink = palette.map && palette.map.terrain_cherry;
+      const fir = world.display.terrain.forestSymbols.dense;
+      const order = world.seasons.order;
+      for (const [name, tick] of [['spring', 100], ['spring', 200], ['summer', 60]]) {
+        state.season = { ...(state.season || {}), name, index: order.indexOf(name), globalIndex: order.indexOf(name), tickInSeason: tick, duration: 200 };
+        const grid = buildGridBase(state, world, runtime, palette, '.');
+        for (const row of grid) {
+          for (const cell of row) {
+            const isPink = Boolean(pink) && String(cell).startsWith(pink);
+            if (strip(cell) === fir) {
+              totals.firs += 1;
+              if (isPink) totals.pinkFirs += 1;
+            } else if (isPink) {
+              totals.pinkBroadleaf += 1;
+            }
+          }
+        }
+      }
+    }
+  }
+  check(totals.firs > 0, 'no fir drawn on the blossom worlds');
+  check(totals.pinkFirs === 0, `${totals.pinkFirs} firs drawn pink by the spring blossom`);
+  check(totals.pinkBroadleaf > 0, 'the spring blossom coloured no broadleaf forest');
+}
+
 // The Underrealm view (`display.underrealm_view`): the rock drawn as a mass of stone without a glyph, lighter than the
 // unlit cave floor so the cave reads as a hollow in it (E204), every glyph CP437, the delvers, raiders and lifts readable on the floor of
 // every rock layer from darkness to full light, the fog hiding the floor beyond what is explored (delvers and raiders
@@ -907,4 +1042,4 @@ if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower cp437 unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map weather_atmosphere day_night altitude_belts underrealm_view`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower glyph_sets unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map weather_atmosphere day_night altitude_belts spring_blossom underrealm_view cartography`);

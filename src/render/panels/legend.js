@@ -6,6 +6,7 @@ const { maybeT, slugKey } = require("../../i18n");
 const { getColorConfig, colorizeLegend, applyColor } = require("../colors");
 const { wrapLine, fitLine } = require("../format");
 const { ruinsLegendEntries } = require("../map/ruins");
+const { cartographySettings, cartographyGlyphs } = require("../map/cartography");
 const { seaSettingsOf, terrainGlyph } = require("../../state/sea");
 
 // Legend labels of the weather particles by weather type (display.weather_effects.types).
@@ -340,14 +341,32 @@ function buildLegendSections(config, options = {}) {
       );
     }
 
-    pushTerrain(terrainSymbols.plain, "plain", "terrain_plain");
-    pushTerrain(terrainSymbols.fertile, "fertile", "terrain_fertile");
-    pushTerrain(terrainSymbols.food, "food", "terrain_food");
-    pushTerrain(terrainSymbols.pasture, "pasture", "terrain_pasture");
+    // Cartography (display.cartography, with colours): open land in the glyph its look gives it (fertile land and
+    // pasture as grass, told apart by colour), rock faces stippled in dots, springs at the heads of the brooks and
+    // waterfalls where a river drops.
+    const cartography = colors.enabled !== false ? cartographySettings(config) : null;
+    const landGlyph = (type, classic) => {
+      const look = cartography && cartography.land.enabled ? cartography.land.types[type] : null;
+      return look && look.glyph ? look.glyph : classic;
+    };
+    pushTerrain(landGlyph("plain", terrainSymbols.plain), "plain", "terrain_plain");
+    pushTerrain(landGlyph("fertile", terrainSymbols.fertile), "fertile", "terrain_fertile");
+    pushTerrain(landGlyph("food", terrainSymbols.food), "food", "terrain_food");
+    pushTerrain(landGlyph("pasture", terrainSymbols.pasture), "pasture", "terrain_pasture");
     // Relief generator terrain (E80): wet hollows, dry lee lands, rock faces and snowy peaks.
     pushTerrain(terrainSymbols.marsh || "τ", "marsh", "terrain_marsh");
-    pushTerrain(terrainSymbols.steppe || "'", "steppe", "terrain_steppe");
-    pushTerrain(terrainSymbols.scarp || "⌠", "rock face", "terrain_scarp");
+    pushTerrain(landGlyph("steppe", terrainSymbols.steppe || "'"), "steppe", "terrain_steppe");
+    if (cartography && cartography.scarps.enabled) {
+      pushTerrain(cartographyGlyphs(config).scarp, "rock face", "carto_rock");
+    } else {
+      pushTerrain(terrainSymbols.scarp || "⌠", "rock face", "terrain_scarp");
+    }
+    if (cartography && cartography.rivers.enabled && cartography.rivers.springs) {
+      pushTerrain(cartography.glyphs.spring, "spring", "carto_spring");
+    }
+    if (cartography && cartography.rivers.enabled && cartography.rivers.falls > 0) {
+      pushTerrain(cartography.glyphs.falls, "waterfall", "carto_falls");
+    }
     if (colors.map.terrain_mountain_peak) {
       pushTerrain(pickSymbol(mountainSymbols.high, mountainMedium), "peak", "terrain_mountain_peak");
     }

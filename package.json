@@ -21,6 +21,7 @@
     "ai:scorecard": "node scripts/ai/scorecard.js",
     "ai:promote": "node scripts/ai/scorecard.js --promote",
     "sim:fingerprint": "node scripts/bench/sim_fingerprint.js",
+    "font:install": "node scripts/tools/install_font.js",
     "map:export": "node scripts/tools/export_map.js",
     "map:screen": "node scripts/tools/export_map.js --resolution=1920x1080 --ticks=12000 --outDir=maps/screen",
     "map:4k": "node scripts/tools/export_map.js --resolution=3840x2160 --ticks=12000 --outDir=maps/4k",

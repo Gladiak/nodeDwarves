@@ -263,9 +263,20 @@ function hashString(value) {
   return hash >>> 0;
 }
 
+// The colony's name: its first village's (the founding village, else the earliest one registered), or null.
+function colonyName(state) {
+  const byId = state && state.places && state.places.byId;
+  if (!byId || typeof byId !== 'object') return null;
+  if (byId.village_1 && byId.village_1.name) return String(byId.village_1.name);
+  const villages = Object.values(byId).filter((place) => place && place.kind === 'village' && place.name)
+    .sort((a, b) => (Number(a.createdTick) || 0) - (Number(b.createdTick) || 0) || String(a.id).localeCompare(String(b.id)));
+  return villages.length ? String(villages[0].name) : null;
+}
+
 module.exports = {
   PLACE_REGISTRY_MAX_ENTRIES,
   bootstrapPlaceRegistry,
+  colonyName,
   buildPlaceLocation,
   createPlaceRegistry,
   ensurePlaceRegistry,

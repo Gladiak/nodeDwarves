@@ -17,6 +17,7 @@ const { playKingdoms } = require('./src/modes/kingdoms/launch');
 const { attachExecutor, closeExecutor } = require('./src/modes/kingdoms/executor');
 const { getWorldSaveSettings, isSavableWorld, loadWorld, saveWorld } = require('./src/modes/kingdoms/persistence');
 const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences, displayChoices, refreshPresentation } = require('./src/session/preferences');
+const { applyGlyphSet, syncTerrainGlyphs } = require('./src/session/glyph_set');
 const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('./src/runtime/onboarding');
 const { canShowTip } = require('./src/render/panels/tip_panel');
 const { renderFrame } = require('./src/render');
@@ -39,6 +40,7 @@ const { loadPolicy } = require('./src/ai_policy');
 const { shouldTriggerEndgameReset, runEndgameReset } = require('./src/simulation/conflict/endgame');
 const { exportChronicle } = require('./src/chronicle_export');
 const { t } = require('./src/i18n');
+const { colonyName } = require('./src/identity/place_identity');
 const { buildCurrentChronicleSnapshot } = require('./src/simulation/narrative/chronicle');
 const {
   changeSpeedLevel,
@@ -193,6 +195,8 @@ function startSession(choice) {
     // its display options follow the player's current choice (an option never chosen takes the default).
     refreshPresentation(session.config, fileConfig);
     applyPreferences(session.config, displayChoices(fileConfig, preferences), getMenuOptions(fileConfig), ['display.']);
+    applyGlyphSet(session.config);
+    syncTerrainGlyphs(session.state, session.config);
   } else {
     const policyPath = resolvePolicyPath(baseConfig);
     const policy = policyPath ? loadPolicy(policyPath) : null;
@@ -696,6 +700,10 @@ function buildMapExportArgs(state, runtime, options = {}) {
   if (options.includeStructures) {
     args.push('--includeStructures');
   }
+  const language = config.display && typeof config.display.language === 'string' ? config.display.language : '';
+  if (/^[a-z]{2}$/.test(language)) {
+    args.push(`--language=${language}`);
+  }
 
   return args;
 }
@@ -745,7 +753,14 @@ function buildMapExportSnapshot(state) {
     }
     : null;
 
-  return { structures, roads, temple, underrealm };
+  // The cartographic frame's facts: the colony's name, the tick (for the year) and the dwarves.
+  const frame = {
+    title: colonyName(state),
+    tick: Math.max(0, Math.floor(Number(state.tick || 0))),
+    dwarves: Array.isArray(state.dwarves) ? state.dwarves.length : 0,
+  };
+
+  return { structures, roads, temple, underrealm, frame };
 }
 
 // Function: writeMapExportSnapshot.

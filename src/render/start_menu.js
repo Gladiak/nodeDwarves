@@ -7,7 +7,8 @@ const { updateSeason } = require('../simulation/season');
 const { PREVIEW_CODES } = require('../session/persistence');
 const { terrainGlyph } = require('../state/sea');
 const { buildGridBase } = require('./map/grid');
-const { applyColor, getColorConfig, dimCell } = require('./colors');
+const { applyColor, getColorConfig, dimCell, hasBackgroundColor } = require('./colors');
+const { mapBackground } = require('./map/cartography');
 const { buildSeasonalColorContext, resolveSeasonalTerrainColorKey } = require('./map/seasonal_colors');
 const { t } = require('../i18n');
 
@@ -65,7 +66,7 @@ function resolveDifficulty(config, label) {
   };
 }
 
-// Small deterministic hash for decorative animation; never touches gameplay randomness.
+// Small deterministic hash for the torches' flicker; never touches gameplay randomness.
 function cellHash(x, y, frame) {
   let value = (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ Math.imul(frame + 1, 83492791)) >>> 0;
   value = Math.imul(value ^ (value >>> 13), 1274126177) >>> 0;
@@ -84,7 +85,9 @@ function buildAtlas(config, width, height, colors, dim) {
   const atlasState = { terrain, tick: 1, roads: null };
   updateSeason(atlasState, atlasConfig);
   const seasonal = buildSeasonalColorContext(atlasState, atlasConfig, terrain, colors);
-  const grid = buildGridBase(atlasState, atlasConfig, runtime, colors, '.').map((row) => row.map((cell) => dimCell(cell, dim)));
+  // The cartography's water and shading backgrounds fade with the land towards the map's own background.
+  const ground = mapBackground(atlasConfig);
+  const grid = buildGridBase(atlasState, atlasConfig, runtime, colors, '.').map((row) => row.map((cell) => dimCell(cell, dim, ground)));
   atlasCache = { config, width, height, colored: colors.enabled, dim, grid, terrain, seasonal };
   return atlasCache;
 }
@@ -177,8 +180,7 @@ function renderStartMenu(model, width, height, suppliedConfig) {
   const top = areaTop + Math.max(0, Math.floor((areaHeight - panelHeight - shadow) / 2));
   const panel = { left, top, width: panelWidth, height: panelHeight };
 
-  drawVillages(rows, atlas, config, colors, menu, panel, frameIndex, width, height, framed);
-  if (colors.enabled && frameIndex !== null && menu.animations) drawWaterGlints(rows, atlas, colors, menu, frameIndex, width, height);
+  drawVillages(rows, atlas, config, colors, menu, panel, width, height, framed);
   if (framed) {
     put(0, 0, (frameStyle.topLeft || '+') + (frameStyle.horizontal || '-').repeat(width - 2) + (frameStyle.topRight || '+'), 'frame');
     put(0, height - 1, (frameStyle.bottomLeft || '+') + (frameStyle.horizontal || '-').repeat(width - 2) + (frameStyle.bottomRight || '+'), 'frame');
@@ -195,7 +197,9 @@ function renderStartMenu(model, width, height, suppliedConfig) {
     }
   }
   drawPanelBox(put, panel, frameStyle);
-  const ui = { put, panel, colors, config, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4 };
+  // A ready-made coloured cell (a map preview's), inside the screen.
+  const cell = (x, y, value) => { if (y >= 0 && y < height && x >= 0 && x < width) rows[y][x] = value; };
+  const ui = { put, cell, panel, colors, config, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4 };
   if (main) drawMain(ui, model, layout);
   else drawList(ui, model);
   const stories = ` ${t(config, 'menu.stories')} `;
@@ -468,7 +472,15 @@ function drawCard(ui, card, item, x, top, width, height) {
     fitText(source.text, width, room).forEach((line) => { put(x, y, line, 'menu_text', 'menu_background'); y += 1; });
   }
   const boxHeight = Math.min(mapRows + 2, bottom - reserved - y - 1);
-  if (mapRows && boxHeight >= 4 && width >= 12) {
+  if (source.preview && mapRows && boxHeight >= 5 && width >= 12) {
+    // A coloured preview keeps the map's shape, with its caption below it.
+    y += 1;
+    const box = previewBox(source.preview, width, boxHeight - 1);
+    drawPreviewMap(ui, source.preview, x, y, width, box);
+    y += box.rows + 2;
+    if (source.mapCaption) centerIn(ui, x, y, width, source.mapCaption, 'menu_ornament');
+    y += 1;
+  } else if (mapRows && boxHeight >= 4 && width >= 12) {
     y += 1;
     if (Array.isArray(source.map)) drawMiniMap(ui, source.map, x, y, width, boxHeight, source.marks);
     else drawMapPlaceholder(ui, source.mapNote || '', x, y, width, boxHeight);
@@ -478,6 +490,69 @@ function drawCard(ui, card, item, x, top, width, height) {
   if (!rows.length) return;
   y += 1;
   drawCardRows(ui, rows, x, y, width, bottom);
+}
+
+// Text centred in a column of the card.
+function centerIn(ui, x, y, width, value, key) {
+  const text = clip(value, width);
+  ui.put(x + Math.floor((width - Array.from(text).length) / 2), y, text, key, 'menu_background');
+}
+
+// The cells a map preview fills inside `width` x `height` (its border included), the map's shape kept: map cells
+// and screen cells have the same shape.
+function previewBox(preview, width, height) {
+  const ratio = preview.width / Math.max(1, preview.height);
+  const columns = Math.max(1, Math.min(width - 2, Math.round((height - 2) * ratio)));
+  const rows = Math.max(1, Math.min(height - 2, Math.round(columns / ratio)));
+  return { columns, rows };
+}
+
+// A map preview shrunk into its box, framed and centred in the card: each screen cell shows one cell of its block of
+// map cells, a river when the block has one, else a cell of the block's most common kind of land; cells without a
+// background stand on the map's own background, and without colours only the glyphs are drawn.
+// `preview` = { cells: rows of coloured cells, kinds: rows of land kinds, river: the river's kind, width, height,
+// background: the picture's own background }.
+function drawPreviewMap(ui, preview, x, y, width, box) {
+  const { put, colors } = ui;
+  const left = x + Math.floor((width - box.columns - 2) / 2);
+  put(left, y, `┌${'─'.repeat(box.columns)}┐`, 'menu_divider', 'menu_background');
+  put(left, y + box.rows + 1, `└${'─'.repeat(box.columns)}┘`, 'menu_divider', 'menu_background');
+  const ground = colors.enabled ? `\x1b[48;2;${(preview.background || mapBackground(ui.config)).join(';')}m` : '';
+  for (let row = 0; row < box.rows; row += 1) {
+    put(left, y + 1 + row, '│', 'menu_divider', 'menu_background');
+    put(left + box.columns + 1, y + 1 + row, '│', 'menu_divider', 'menu_background');
+    const top = Math.floor(row * preview.height / box.rows);
+    const bottom = Math.max(top + 1, Math.floor((row + 1) * preview.height / box.rows));
+    for (let column = 0; column < box.columns; column += 1) {
+      const first = Math.floor(column * preview.width / box.columns);
+      const last = Math.max(first + 1, Math.floor((column + 1) * preview.width / box.columns));
+      const [cellX, cellY] = previewPick(preview, first, last, top, bottom);
+      const source = String((preview.cells[cellY] || [])[cellX] ?? ' ');
+      let value;
+      if (!colors.enabled) value = source.replace(/\x1b\[[0-9;]*m/g, '') || ' ';
+      else if (hasBackgroundColor(source)) value = source;
+      else value = source.replace(/^((?:\x1b\[[0-9;]*m)*)/, `$1${ground}`) + colors.reset;
+      ui.cell(left + 1 + column, y + 1 + row, value);
+    }
+  }
+}
+
+// The map cell a block shows: its first river cell, else the first cell of its most common kind of land.
+function previewPick(preview, first, last, top, bottom) {
+  const counts = new Map();
+  let best = null; let bestCount = 0;
+  for (let cellY = top; cellY < bottom; cellY += 1) {
+    const kinds = preview.kinds[cellY] || [];
+    for (let cellX = first; cellX < last; cellX += 1) {
+      const kind = kinds[cellX];
+      if (kind === preview.river) return [cellX, cellY];
+      const entry = counts.get(kind) || { count: 0, at: [cellX, cellY] };
+      entry.count += 1;
+      counts.set(kind, entry);
+      if (entry.count > bestCount) { bestCount = entry.count; best = entry.at; }
+    }
+  }
+  return best || [first, top];
 }
 
 // Map rows a card reserves: its map, or the size promised while the map is still being drawn.
@@ -582,8 +657,8 @@ function drawMiniMap(ui, map, x, y, width, height, marks = null) {
   }
 }
 
-// Villages and roads drawn only where they fit beside the panel; a dwarf walks the road when animated.
-function drawVillages(rows, atlas, config, colors, menu, panel, frameIndex, width, height, framed) {
+// Villages and roads drawn only where they fit beside the panel; the world behind the menu stands still.
+function drawVillages(rows, atlas, config, colors, menu, panel, width, height, framed) {
   const overlay = colors.enabled ? Math.sqrt(menu.backgroundDim) : 1;
   const margin = framed ? 1 : 0;
   const inside = (x, y) => x > margin && y > margin && x < width - 1 - margin && y < height - 1 - margin;
@@ -627,24 +702,7 @@ function drawVillages(rows, atlas, config, colors, menu, panel, frameIndex, widt
       tile(x + dx, y + 2, ':', key);
     }
   }
-  if (frameIndex !== null && menu.animations && path.length) {
-    const step = Math.floor(frameIndex / 2) % (path.length * 2);
-    const [x, y] = path[step < path.length ? step : path.length * 2 - 1 - step];
-    tile(x, y, config.symbols.dwarf, 'dwarf');
-  }
 }
 
-// Let a few water tiles glint each frame, deterministically.
-function drawWaterGlints(rows, atlas, colors, menu, frameIndex, width, height) {
-  const types = atlas.terrain.types;
-  const level = Math.sqrt(menu.backgroundDim);
-  for (let y = 1; y < height - 1; y += 1) {
-    for (let x = 1; x < width - 1; x += 1) {
-      if (!WET.has(types[y] && types[y][x]) || cellHash(x, y, frameIndex >> 1) % 11 !== 0) continue;
-      const char = String(rows[y][x]).replace(/\x1b\[[0-9;]*m/g, '') || '≈';
-      rows[y][x] = dimCell(applyColor(char, 'menu_water_glint', colors), level);
-    }
-  }
-}
 
 module.exports = { renderStartMenu, getMenuSettings, resolveDifficulty, sparkline, dimCell, estimateListBody, listPanelWidth };

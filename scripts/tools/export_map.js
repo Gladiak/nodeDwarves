@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const puppeteer = require("puppeteer");
-const config = require("../../config.json");
+const baseConfig = require("../../config.json");
 const packageInfo = require("../../package.json");
 const { createInitialState } = require("../../src/state");
 const { buildRuntime } = require("../../src/runtime");
@@ -12,15 +12,15 @@ const { renderFrame } = require("../../src/render");
 const { updateSeason } = require("../../src/simulation/season");
 const { stepState } = require("../../src/simulation");
 const { normalizeDayNight } = require("../../src/render/map/day_night");
-
-// Paper sizes in millimetres (portrait), for --paper.
-const PAPER_MM = {
-  a0: [841, 1189],
-  a1: [594, 841],
-  a2: [420, 594],
-  a3: [297, 420],
-  a4: [210, 297],
-};
+const { getYear } = require("../../src/simulation/map_layers");
+const { drawMapFrame, frameSettings } = require("../../src/render/map/map_frame");
+const { colonyName } = require("../../src/identity/place_identity");
+const { ensureVillageState } = require("../../src/simulation/economy/villages");
+const { resolveScenario } = require("../../src/session/game_session");
+const {
+  applyLanguage, buildExportConfig, nextSeasonTick, nextSettledTick, resolveResolution, resolveSeasonList, resolveSeasonTick,
+  withArchetype,
+} = require("../../src/render/map/map_export");
 
 // Map rows of an export sized by --resolution or --paper when neither --fontPx nor --scale is given.
 const EXPORT_DEFAULT_ROWS = 90;
@@ -44,50 +44,18 @@ const EXPORT_ANSI_16_PALETTE = [
   [99, 203, 192],
   [184, 192, 224],
 ];
-const EXPORT_TERRAIN_PALETTE = {
-  terrain_cherry: "#9b7bbd",
-  terrain_fertile: "#6fae97",
-  terrain_fertile_autumn: "#a6895f",
-  terrain_fertile_spring: "#6cab8c",
-  terrain_fertile_summer: "#6fae97",
-  terrain_fertile_winter: "#cfd6db",
-  terrain_food: "#cdb56e",
-  terrain_food_autumn: "#a6895f",
-  terrain_food_spring: "#6fae97",
-  terrain_food_summer: "#cdb56e",
-  terrain_food_winter: "#d9dde1",
-  terrain_forest: "#6cab8c",
-  terrain_forest_autumn: "#a6895f",
-  terrain_forest_dense: "#4f7f6a",
-  terrain_forest_dense_autumn: "#8a6b45",
-  terrain_forest_dense_spring: "#5f8f78",
-  terrain_forest_dense_summer: "#5f8f78",
-  terrain_forest_dense_winter: "#7a7d84",
-  terrain_forest_spring: "#6cab8c",
-  terrain_forest_summer: "#86a96a",
-  terrain_forest_winter: "#cfd6db",
-  terrain_hill: "#bfb69a",
-  terrain_hill_pronounced: "#b39a5f",
-  terrain_lake: "#5f9fb8",
-  terrain_mountain: "#d9dde1",
-  terrain_mountain_high: "#ffffff",
-  terrain_mountain_medium: "#b8bcc2",
-  terrain_pasture: "#b3a88e",
-  terrain_pasture_depleted: "#8f866f",
-  terrain_plain: "#6cab8c",
-  terrain_plain_autumn: "#bfb69a",
-  terrain_plain_spring: "#6cab8c",
-  terrain_plain_summer: "#6fae97",
-  terrain_plain_winter: "#b9cfc6",
-  terrain_river: "#5a8fc9",
-  terrain_stone: "#b8bcc2",
-};
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help) {
   printUsage();
   process.exit(0);
 }
+// --scenario=<id>: the world and the colony of a start-menu scenario (its terrain and rules), else the base config.
+// --archetype=<id>: only worlds of that kind (coast, river_valley, ...), on top of the scenario's rules.
+const scenarioConfig = args.scenario !== undefined ? resolveScenario(baseConfig, String(args.scenario)).config : baseConfig;
+const config = args.archetype !== undefined ? withArchetype(scenarioConfig, String(args.archetype)) : scenarioConfig;
+// --progress: progress lines on stdout for the menu's map studio ("@progress" and a JSON object).
+const reportProgress = args.progress === true || String(args.progress || "").toLowerCase() === "true";
 
 const CRC_TABLE = buildCrcTable();
 
@@ -101,10 +69,10 @@ async function main() {
   const scale = Math.max(1, Number(args.scale || 2));
   const baseFontSize = Math.max(6, Number(args.fontSize || 14));
   const lineHeightRatio = clampNumber(Number(args.lineHeight || 1.2), 1, 2.5);
-  const fontFamily = String(
-    args.font ||
-      'Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace',
-  );
+  // The shipped map font is embedded in the page and the SVG (display.font, E254); a --font list uses installed fonts.
+  const font = exportFont(baseConfig, args.font);
+  const fontFamily = font.family;
+  const fontFace = font.css;
   // --resolution=WxH (pixels) or --paper=a3 [--dpi=300] [--portrait]: the PNG comes out exactly that
   // size. Without --width/--height the map gets as many cells as fit: rows of --fontPx pixels, or at an
   // explicit --scale, or by default about --rows (90) rows at any resolution, so more pixels mean
@@ -116,6 +84,7 @@ async function main() {
       baseFontSize,
       lineHeightRatio,
       fontFamily,
+      fontFace,
       fontPx: args.fontPx !== undefined ? Number(args.fontPx) : null,
       scale: args.scale !== undefined ? scale : null,
       rows: args.rows !== undefined ? Number(args.rows) : EXPORT_DEFAULT_ROWS,
@@ -170,6 +139,8 @@ async function main() {
   // --time=day|night|both (default both): the night version is the same map at the middle of the night,
   // lit by its villages, buildings and roads (surface layers only; none when display.day_night is off).
   const times = resolveTimes(args.time);
+  // --frame=false: no cartographic frame (border, title, compass, legend and scale; display.cartography.frame).
+  const withFrame = String(args.frame ?? "true").toLowerCase() !== "false" && frameSettings(applyLanguage(config, args)) !== null;
   const seasonList = resolveSeasonList(config, seasonInput, allSeasons);
   const underrealmOverrides = resolveUnderrealmExportOverrides(config, args, snapshot);
   const layerSpecs = resolveLayerSpecs(
@@ -191,7 +162,7 @@ async function main() {
     // One played colony per seed, carried from season to season.
     let played = null;
     for (const seasonName of seasonList) {
-      const exportConfig = buildExportConfig(config, {
+      const exportConfig = buildExportConfig(applyLanguage(config, args), {
         width,
         height,
         seedOverride: seeds[index],
@@ -223,14 +194,16 @@ async function main() {
             Math.max(playTicks, played.state.tick + 1),
           )
           : nextSettledTick(exportConfig, playTicks, seasonProgress);
-        playColony(played, exportConfig, runtime, target);
+        playColony(played, exportConfig, runtime, target, reportProgress ? { world: index + 1, worlds: seeds.length } : null);
         state = renderView(played);
         if (!seasonInput && !allSeasons) {
           const current = state.season && typeof state.season === "object" ? state.season.name : state.season;
           if (current) seasonInfo.name = String(current).toLowerCase();
         }
       } else {
-        state = createInitialState(exportConfig, runtime);
+        // The untouched land, founded with Math.random pinned to the seed like a played colony, so the same
+        // arguments always draw the same picture.
+        state = createPlayedColony(exportConfig, runtime, seeds[index]).state;
         state.tick = seasonInfo.tick;
         updateSeason(state, exportConfig);
       }
@@ -240,6 +213,8 @@ async function main() {
       }
 
       applyUnderrealmExportOverrides(state, underrealmOverrides);
+      // The frame's facts, read before the dwarves leave the map (the game's own snapshot carries them).
+      const frameFacts = withFrame ? buildFrameFacts(state, exportConfig, snapshot, runtime) : null;
       stripNonMapEntities(state, { includeStructures: includeStructures || playTicks > 0 });
 
       for (const layerSpec of layerSpecs) {
@@ -249,6 +224,9 @@ async function main() {
           const nightView = timeOfDay === "night" ? nightRenderView(state, exportConfig, layerSpec) : null;
           if (timeOfDay === "night" && !nightView) {
             continue;
+          }
+          if (reportProgress) {
+            printProgress({ stage: "draw", index: exportIndex + 1, total: totalExports, world: index + 1, worlds: seeds.length });
           }
           const frame = nightView
             ? renderFrame(nightView, exportConfig, runtime, { animationMs: 0 })
@@ -260,6 +238,9 @@ async function main() {
             defaultColor: foreground,
             width: outputWidth,
           });
+          if (frameFacts && layerSpec.kind === "surface") {
+            drawMapFrame(parsed, exportConfig, frameFacts, rgbColor);
+          }
 
           const pngResult = await renderToPng(parsed, {
             width,
@@ -268,6 +249,7 @@ async function main() {
             baseFontSize,
             lineHeightRatio,
             fontFamily,
+            fontFace,
             background: pageBackground,
             foreground,
             columns: outputWidth,
@@ -291,6 +273,7 @@ async function main() {
               fontSize: baseFontSize,
               lineHeight: lineHeightRatio,
               fontFamily,
+              fontEmbedded: font.embedded,
               background: pageBackground.css,
               foreground: foreground.css,
             },
@@ -308,6 +291,7 @@ async function main() {
             baseFontSize,
             lineHeightRatio,
             fontFamily,
+            fontFace,
             background: pageBackground,
             foreground,
             metrics: pngResult.metrics,
@@ -437,7 +421,7 @@ function printUsage() {
   );
   console.log("  --fontSize          Base font size in px (default 14).");
   console.log("  --lineHeight        Line height ratio (default 1.2).");
-  console.log("  --font              Font family list (CSS format).");
+  console.log("  --font              Font family list (CSS format); without it the shipped DejaVu Sans Mono is embedded.");
   console.log("  --background        Background color hex (default #24273a).");
   console.log(
     "  --foreground        Default foreground hex (default #cad3f5).",
@@ -445,6 +429,11 @@ function printUsage() {
   console.log(
     "  --count             Number of images to export (default 1).",
   );
+  console.log("  --frame             true (default) or false: the cartographic frame around a surface map.");
+  console.log("  --language          Language of the frame's texts (en, it; default display.language).");
+  console.log("  --scenario          A start-menu scenario's world and rules (its id, e.g. canyon_plateau).");
+  console.log("  --archetype         Only worlds of one kind (e.g. coast, river_valley, great_range).");
+  console.log("  --progress          Print progress lines (@progress JSON) for the menu's map studio.");
   console.log("  --outDir            Output folder (default maps).");
   console.log(
     "  --name              Output filename base (optional).",
@@ -516,35 +505,6 @@ function buildSeedList(count, seedOverride) {
 // Function: randomSeed.
 function randomSeed() {
   return crypto.randomInt(0, 2 ** 31);
-}
-
-// Function: applyExportPalette.
-function applyExportPalette(exportConfig) {
-  const display = exportConfig.display || {};
-  const colors = display.colors || {};
-  const map = colors.map || {};
-  for (const [key, value] of Object.entries(EXPORT_TERRAIN_PALETTE)) {
-    const ansi = hexToAnsi(value);
-    if (ansi) {
-      map[key] = ansi;
-    }
-  }
-  colors.map = map;
-  display.colors = colors;
-  exportConfig.display = display;
-}
-
-// Function: hexToAnsi.
-function hexToAnsi(value) {
-  const raw = String(value || "").trim();
-  const normalized = raw.startsWith("#") ? raw.slice(1) : raw;
-  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) {
-    return null;
-  }
-  const r = parseInt(normalized.slice(0, 2), 16);
-  const g = parseInt(normalized.slice(2, 4), 16);
-  const b = parseInt(normalized.slice(4, 6), 16);
-  return `\u001b[38;2;${r};${g};${b}m`;
 }
 
 // Function: buildBatchName.
@@ -919,47 +879,28 @@ function getRenderedTerrain(state, layerSpec) {
   return state.terrain;
 }
 
-// Function: buildExportConfig.
-function buildExportConfig(source, options) {
-  const cloned = JSON.parse(JSON.stringify(source));
-  cloned.display = cloned.display || {};
-  cloned.display.autoSize = false;
-  cloned.display.header = {
-    ...(cloned.display.header || {}),
-    enabled: false,
-    height: 0,
+// The name the first village takes on its first tick, for a picture of the founding (a copy of the state names it).
+function foundingName(state, exportConfig, runtime) {
+  const probe = { ...state, places: JSON.parse(JSON.stringify(state.places || null)), villages: null, villageStats: null };
+  ensureVillageState(probe, runtime, exportConfig);
+  return colonyName(probe);
+}
+
+// The frame's facts: the colony's name, year, season and dwarves (from the game's snapshot when it has them,
+// since an export from the game rebuilds the world at the season's tick), the world seed and archetype.
+function buildFrameFacts(state, exportConfig, snapshot, runtime) {
+  const given = snapshot && snapshot.frame && typeof snapshot.frame === "object" ? snapshot.frame : null;
+  const tick = given && Number.isFinite(Number(given.tick)) ? Number(given.tick) : Number(state.tick || 0);
+  const season = state.season && typeof state.season === "object" ? state.season.name : state.season;
+  const terrain = state.terrain || {};
+  return {
+    title: given && given.title ? String(given.title) : colonyName(state) || foundingName(state, exportConfig, runtime),
+    year: getYear(tick, exportConfig),
+    season: season ? String(season).toLowerCase() : null,
+    dwarves: given && Number.isFinite(Number(given.dwarves)) ? Math.floor(Number(given.dwarves)) : (Array.isArray(state.dwarves) ? state.dwarves.length : 0),
+    seed: Number.isFinite(terrain.seed) ? terrain.seed : null,
+    archetype: terrain.relief && terrain.relief.archetype ? String(terrain.relief.archetype) : null,
   };
-  cloned.display.footer = {
-    ...(cloned.display.footer || {}),
-    enabled: false,
-    height: 0,
-  };
-  // Map only: no frame or key bar, no dashboard (the whole grid is land), no story ribbon or focus cues.
-  cloned.display.frame = { ...(cloned.display.frame || {}), enabled: false };
-  cloned.display.mapInset = { ...(cloned.display.mapInset || {}), enabled: false };
-  // Still pictures: no weather particles or water shimmer (the night render passes a clock for the dark).
-  if (cloned.display.weather_effects) cloned.display.weather_effects = { ...cloned.display.weather_effects, enabled: false };
-  if (cloned.display.map_animations) cloned.display.map_animations = { ...cloned.display.map_animations, enabled: false };
-  if (cloned.display.storyRibbon) cloned.display.storyRibbon = { ...cloned.display.storyRibbon, enabled: false };
-  if (cloned.display.storyFocusOverlay) cloned.display.storyFocusOverlay = { ...cloned.display.storyFocusOverlay, enabled: false };
-  cloned.display.colors = cloned.display.colors || {};
-  cloned.display.colors.enabled = true;
-  if (!cloned.display.colors.reset) {
-    cloned.display.colors.reset = "\x1b[0m";
-  }
-  applyExportPalette(cloned);
-  if (cloned.display.frame && cloned.display.frame.enabled) {
-    cloned.display.width = options.width + 2;
-    cloned.display.height = options.height + 2;
-  } else {
-    cloned.display.width = options.width;
-    cloned.display.height = options.height;
-  }
-  if (options.seedOverride !== null && Number.isFinite(options.seedOverride)) {
-    cloned.display.terrain = cloned.display.terrain || {};
-    cloned.display.terrain.seed = Math.floor(options.seedOverride);
-  }
-  return cloned;
 }
 
 // A seeded colony played without a policy (the council decides), with Math.random pinned to the
@@ -976,19 +917,28 @@ function createPlayedColony(exportConfig, runtime, seed) {
   }
 }
 
-// Advance a played colony to `target` ticks with its own pinned random stream.
-function playColony(played, exportConfig, runtime, target) {
+// Advance a played colony to `target` ticks with its own pinned random stream; with `progress` ({ world, worlds })
+// a progress line every 100 ticks.
+function playColony(played, exportConfig, runtime, target, progress = null) {
   const nativeRandom = Math.random;
   Math.random = played.random;
   try {
     while (played.state.tick < target) {
       stepState(played.state, exportConfig, runtime, null);
+      if (progress && (played.state.tick % 100 === 0 || played.state.tick >= target)) {
+        printProgress({ stage: "play", tick: played.state.tick, target, ...progress });
+      }
     }
   } finally {
     Math.random = nativeRandom;
   }
   played.population = Array.isArray(played.state.dwarves) ? played.state.dwarves.length : 0;
   played.structures = Array.isArray(played.state.structures) ? played.state.structures.length : 0;
+}
+
+// One progress line for the menu's map studio.
+function printProgress(fields) {
+  process.stdout.write(`@progress ${JSON.stringify(fields)}\n`);
 }
 
 // A render copy of a played colony: the map pieces are shared read-only, the entity lists are
@@ -998,28 +948,6 @@ function renderView(played) {
   if (view.temple && typeof view.temple === "object") view.temple = { ...view.temple };
   if (view.underrealm && typeof view.underrealm === "object") view.underrealm = { ...view.underrealm };
   return view;
-}
-
-// The first tick at or after `from` at the end of a spring or a summer (the seasons shown by default).
-function nextSettledTick(currentConfig, from, seasonProgress) {
-  const order = (currentConfig.seasons && Array.isArray(currentConfig.seasons.order) ? currentConfig.seasons.order : [])
-    .map((name) => String(name).toLowerCase());
-  const shown = ["spring", "summer"].filter((name) => order.length === 0 || order.includes(name));
-  return Math.min(...shown.map((name) => nextSeasonTick(
-    currentConfig,
-    resolveSeasonTick(currentConfig, name, seasonProgress).tick,
-    from,
-  )));
-}
-
-// The first tick at or after `from` that sits at the same point of the year as `seasonTick`.
-function nextSeasonTick(currentConfig, seasonTick, from) {
-  const seasons = currentConfig.seasons || {};
-  const count = Array.isArray(seasons.order) && seasons.order.length > 0 ? seasons.order.length : 4;
-  const year = Math.max(1, Number(seasons.durationTicks || 200)) * count;
-  const offset = ((seasonTick % year) + year) % year;
-  const base = Math.floor(from / year) * year + offset;
-  return base >= from ? base : base + year;
 }
 
 // Small seeded PRNG (same as the fingerprint's) for played exports.
@@ -1032,55 +960,6 @@ function mulberry32(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-// Function: resolveSeasonTick.
-function resolveSeasonTick(currentConfig, seasonName, seasonProgress) {
-  const seasons = currentConfig.seasons || {};
-  const order =
-    Array.isArray(seasons.order) && seasons.order.length > 0
-      ? seasons.order.map((name) => String(name).toLowerCase())
-      : ["spring", "summer", "autumn", "winter"];
-  const picked = seasonName ? String(seasonName).toLowerCase() : order[0];
-  const index = order.indexOf(picked);
-  if (index === -1) {
-    throw new Error(
-      `Unknown season "${seasonName}". Available: ${order.join(", ")}`,
-    );
-  }
-  const duration = Math.max(1, Number(seasons.durationTicks || 200));
-  const progress = clampNumber(
-    Number.isFinite(seasonProgress) ? seasonProgress : 0.5,
-    0,
-    1,
-  );
-  const tickInSeason = clampNumber(
-    Math.round(duration * progress),
-    1,
-    duration,
-  );
-  const tick = index * duration + tickInSeason;
-  return { name: picked, index, duration, tick, progress, tickInSeason };
-}
-
-// Function: resolveSeasonList.
-function resolveSeasonList(currentConfig, seasonName, allSeasons) {
-  const seasons = currentConfig.seasons || {};
-  const order =
-    Array.isArray(seasons.order) && seasons.order.length > 0
-      ? seasons.order.map((name) => String(name).toLowerCase())
-      : ["spring", "summer", "autumn", "winter"];
-  if (allSeasons) {
-    return order;
-  }
-  if (!seasonName) {
-    return [order[0]];
-  }
-  const picked = String(seasonName).toLowerCase();
-  if (!order.includes(picked)) {
-    throw new Error(`Unknown season "${seasonName}". Available: ${order.join(", ")}`);
-  }
-  return [picked];
 }
 
 // Function: loadExportSnapshot.
@@ -1401,6 +1280,22 @@ function xtermColor(code) {
   return rgbColor(255, 255, 255);
 }
 
+// The export's font: the shipped map font (display.font) embedded as data, so the PNG and the SVG draw the same
+// glyphs on every machine, before the installed fallbacks; a --font list given by hand uses installed fonts only.
+function exportFont(config, fontArg) {
+  const font = config.display && config.display.font;
+  if (fontArg || !font || !font.files || !font.files.regular) {
+    return { family: String(fontArg || (font && font.export_fallback) || "monospace"), css: "", embedded: null };
+  }
+  const data = fs.readFileSync(path.join(__dirname, "..", "..", font.files.regular)).toString("base64");
+  const family = String(font.family);
+  return {
+    family: `"${family}", ${font.export_fallback}`,
+    css: `@font-face { font-family: "${family}"; src: url(data:font/ttf;base64,${data}) format("truetype"); font-weight: normal; font-style: normal; }`,
+    embedded: `${family} ${font.version}`,
+  };
+}
+
 // Function: renderToPng.
 async function renderToPng(rows, options) {
   const html = buildHtml(rows, options);
@@ -1417,6 +1312,7 @@ async function renderToPng(rows, options) {
       deviceScaleFactor: options.scale,
     });
     await page.setContent(html, { waitUntil: "load" });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
     const size = await page.evaluate(() => {
       const map = document.getElementById("map");
       if (!map) {
@@ -1526,30 +1422,6 @@ async function screenshotAtResolution(page, size, options) {
   return { buffer, metrics, scale, canvas };
 }
 
-// The requested output size in pixels: --resolution=WxH, or --paper (landscape unless --portrait) at
-// --dpi (default 300); null when neither is given.
-function resolveResolution(options) {
-  if (options.resolution !== undefined) {
-    const match = String(options.resolution).trim().toLowerCase().match(/^(\d+)\s*[x*]\s*(\d+)$/);
-    if (!match || Number(match[1]) < 64 || Number(match[2]) < 64) {
-      throw new Error(`Invalid resolution "${options.resolution}": use WIDTHxHEIGHT in pixels, e.g. 3840x2160.`);
-    }
-    return { width: Number(match[1]), height: Number(match[2]) };
-  }
-  if (options.paper === undefined) {
-    return null;
-  }
-  const paper = PAPER_MM[String(options.paper).toLowerCase()];
-  if (!paper) {
-    throw new Error(`Unknown paper "${options.paper}". Available: ${Object.keys(PAPER_MM).join(", ")}`);
-  }
-  const dpi = Math.max(36, Number(options.dpi || 300));
-  const [shortSide, longSide] = paper.map((mm) => Math.round((mm / 25.4) * dpi));
-  return options.portrait === true
-    ? { width: shortSide, height: longSide }
-    : { width: longSide, height: shortSide };
-}
-
 // Map cells that fill a resolution at a render scale: one cell's size measured with the export font.
 async function fitCellsToResolution(resolution, options) {
   const sampleColumns = 100;
@@ -1563,6 +1435,7 @@ async function fitCellsToResolution(resolution, options) {
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "load" });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
     const rect = await page.evaluate(() => {
       const box = document.getElementById("map").getBoundingClientRect();
       return { width: box.width, height: box.height };
@@ -1612,6 +1485,7 @@ function renderToSvg(rows, options) {
     cellHeight,
     baseFontSize: options.baseFontSize,
     fontFamily: options.fontFamily,
+    fontFace: options.fontFace,
     background: options.background,
     foreground: options.foreground,
     metadata: options.metadata,
@@ -1657,6 +1531,7 @@ function buildSvg(rows, options) {
   const metadata = options.metadata
     ? `<metadata id="NodeDwarves">${escapeXml(JSON.stringify(options.metadata))}</metadata>`
     : "";
+  const fontStyle = options.fontFace ? `<defs><style><![CDATA[${options.fontFace}]]></style></defs>\n  ` : "";
   const fills = [];
   rows.forEach((row, index) => {
     let start = 0;
@@ -1672,40 +1547,53 @@ function buildSvg(rows, options) {
   });
   const lines = rows.map((row, index) => {
     const y = formatSvgNumber(offsetY + cellHeight * (index + 1));
-    const content = buildSvgLine(row, foreground);
+    const content = buildSvgLine(row, foreground, offsetX, safeCellWidth);
     return `<text x="${formatSvgNumber(offsetX)}" y="${y}" xml:space="preserve" dominant-baseline="text-after-edge">${content}</text>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${pixelWidth}" height="${pixelHeight}" viewBox="0 0 ${width} ${height}" overflow="visible">\n  <rect width="100%" height="100%" fill="${escapeXml(background)}" />\n  ${metadata}\n  ${fills.length ? `<g id="cells" shape-rendering="crispEdges">${fills.join("")}</g>` : ""}\n  <g id="map" style="${style}">\n    ${lines.join("\n    ")}\n  </g>\n</svg>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${pixelWidth}" height="${pixelHeight}" viewBox="0 0 ${width} ${height}" overflow="visible">\n  ${fontStyle}<rect width="100%" height="100%" fill="${escapeXml(background)}" />\n  ${metadata}\n  ${fills.length ? `<g id="cells" shape-rendering="crispEdges">${fills.join("")}</g>` : ""}\n  <g id="map" style="${style}">\n    ${lines.join("\n    ")}\n  </g>\n</svg>\n`;
 }
 
-// Function: buildSvgLine.
-function buildSvgLine(row, defaultColor) {
+// Glyphs the monospace fonts lack, drawn from a fallback font of another advance (the cartography's stippled rock,
+// Braille patterns): each is pinned to its own cell so it cannot push the rest of its row out of the grid.
+function isPinnedGlyph(char) {
+  const code = typeof char === "string" ? char.codePointAt(0) : 0;
+  return code >= 0x2800 && code <= 0x28ff;
+}
+
+// Function: buildSvgLine. In a row holding a pinned glyph every run starts at its own column (`x`).
+function buildSvgLine(row, defaultColor, offsetX = 0, cellWidth = 0) {
   if (!row || row.length === 0) {
     return "";
   }
+  const pin = cellWidth > 0 && row.some((cell) => cell && isPinnedGlyph(cell.char));
   let output = "";
   let buffer = "";
   let current = null;
-  const flush = () => {
+  let start = 0;
+  const flush = (col) => {
     if (!buffer) {
+      start = col;
       return;
     }
     const color = current && current.css ? current.css : defaultColor;
-    output += `<tspan fill="${escapeXml(color)}">${escapeXml(buffer)}</tspan>`;
+    const x = pin ? ` x="${formatSvgNumber(offsetX + cellWidth * start)}"` : "";
+    output += `<tspan${x} fill="${escapeXml(color)}">${escapeXml(buffer)}</tspan>`;
     buffer = "";
+    start = col;
   };
-  for (const cell of row) {
+  row.forEach((cell, col) => {
     const next = cell && cell.color ? cell.color : null;
     const char = cell ? cell.char : " ";
-    if (current && next && current.css === next.css) {
+    const pinned = pin && isPinnedGlyph(char);
+    if (!pinned && !(buffer && isPinnedGlyph(buffer)) && current && next && current.css === next.css) {
       buffer += char;
-      continue;
+      return;
     }
-    flush();
+    flush(col);
     current = next;
     buffer += char;
-  }
-  flush();
+  });
+  flush(row.length);
   return output;
 }
 
@@ -1716,7 +1604,7 @@ function buildHtml(rows, options) {
   const blocks = rows.some((row) => row.some((cell) => cell && cell.background));
   const htmlLines = rows.map((row) => buildHtmlLine(row, options.foreground.css));
   const lines = blocks ? htmlLines.map((line) => `<div class="l">${line}</div>`) : htmlLines;
-  const style = `
+  const style = `${options.fontFace || ""}
     html, body {
       margin: 0;
       padding: 0;
@@ -1786,21 +1674,26 @@ function buildHtmlLine(row, defaultColor) {
     }
     const color = current ? current.css : defaultColor;
     const fill = currentBackground ? `; background-color: ${currentBackground.css}` : "";
-    output += `<span style=\"color: ${color}${fill}\">${buffer}</span>`;
+    const box = pinned ? "; display: inline-block; width: 1ch" : "";
+    output += `<span style=\"color: ${color}${fill}${box}\">${buffer}</span>`;
     buffer = "";
+    pinned = false;
   };
+  // A pinned glyph (isPinnedGlyph) gets a box of one cell of its own.
+  let pinned = false;
   for (const cell of row) {
     const next = cell && cell.color ? cell.color : null;
     const nextBackground = cell && cell.background ? cell.background : null;
     const char = cell ? cell.char : " ";
     const sameBackground = (currentBackground && currentBackground.css) === (nextBackground && nextBackground.css);
-    if (current && next && current.css === next.css && sameBackground) {
+    if (!pinned && !isPinnedGlyph(char) && current && next && current.css === next.css && sameBackground) {
       buffer += escapeHtml(char);
       continue;
     }
     flush();
     current = next;
     currentBackground = nextBackground;
+    pinned = isPinnedGlyph(char);
     buffer += escapeHtml(char);
   }
   flush();

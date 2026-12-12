@@ -5,7 +5,11 @@ const { listSavedGames, loadGame, deleteSavedGame, getPreviewSize } = require('.
 const { resolveScenario } = require('../session/game_session');
 const { GAME_VERSION, compareVersions } = require('../session/game_version');
 const { ageName, ageShort, seasonName } = require('../telemetry/calendar');
-const { describeKingdomsPreview, describeScenarioPreview, startPreviewWorker } = require('./scenario_preview');
+const { describeKingdomsPreview, describeScenarioPreview, describeStudioPreview, startPreviewWorker } = require('./scenario_preview');
+const {
+  STEPS: STUDIO_STEPS, changeStudio, confirmStudioEntry, createStudio, rollStudioSeed, runStudioExport, stepActions,
+  studioExportArgs, studioModel, studioPlan, studioSettings, studioWorldConfig,
+} = require('./map_studio');
 const { getMenuOptions, readPreferences, writePreferences, applyPreferences } = require('../session/preferences');
 const { t, slugKey, languageOf } = require('../i18n');
 const { renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth } = require('../render/start_menu');
@@ -47,6 +51,8 @@ const SITE_JUMP = 6;
 const KINGDOMS_MAP_ROWS = 11;
 const KINGDOMS_MAP_COLUMNS = 64;
 const KINGDOMS_PREVIEW_LIMIT = 16;
+// Map studio previews kept (each holds a whole map's cells).
+const STUDIO_PREVIEW_LIMIT = 6;
 const HOLD_ICON = '■';
 
 // Keycap hints in the config's language: [key, label id] pairs become [key, label].
@@ -335,6 +341,13 @@ function showStartMenu(config, settings, options = {}) {
   let latestWorld = worlds.find((world) => !world.error);
   let seedEntry = null;
   let returnAction = null;
+  // The map studio: its choices (made when it first opens), previews, the preview being drawn and the export running.
+  const studioOptions = studioSettings(config);
+  let studio = null;
+  const studioPreviews = new Map();
+  let studioRequested = null;
+  let stopStudioPreview = null;
+  let studioRun = null;
   // Each screen opens on Continue when there is something to continue, else on the next row (New world, One colony).
   let selected = (screen === 'kingdoms' ? latestWorld : latest || latestWorld) ? 0 : 1;
   let message = options.message || '';
@@ -371,6 +384,9 @@ function showStartMenu(config, settings, options = {}) {
       title = tr('menu.kingdoms.archive');
       items = buildWorldItems(worlds, Date.now(), liveConfig, (world) => kingdomsPreview(savedWorldPreviewJob(liveConfig, world)));
       keys = WORLD_LOAD_KEYS;
+    } else if (screen === 'studio') {
+      const view = studioView();
+      title = view.title; items = view.items; keys = view.keys;
     } else if (screen === 'colony') {
       // The colony door: continue the latest colony, found a new one, or open the colony archive.
       title = tr('menu.titles.colony');
@@ -413,6 +429,8 @@ function showStartMenu(config, settings, options = {}) {
         ...(kingdomsEnabled ? [{ label: tr('menu.kingdoms.title'), action: 'kingdoms', hotkey: 'K',
           hint: tr('menu.main.kingdoms_hint', { holds: atlasHoldCount(liveConfig), count: worlds.length }),
           detail: tr('menu.kingdoms.main_detail', { count: atlasHoldCount(liveConfig) }) }] : []),
+        ...(studioOptions ? [{ label: tr('menu.main.studio_label'), action: 'studio', hotkey: 'M',
+          hint: tr('menu.main.studio_hint'), detail: tr('menu.main.studio_detail') }] : []),
         { label: tr('menu.main.options_label'), action: 'options', hotkey: 'O', detail: tr('menu.main.options_detail') },
         { label: tr('menu.main.quit_label'), action: 'quit', hotkey: 'Q', detail: tr('menu.main.quit_detail') },
       ];
@@ -425,6 +443,29 @@ function showStartMenu(config, settings, options = {}) {
       frame: getMenuSettings(liveConfig).animations ? frame : null,
       empty: screen === 'load' ? tr('menu.empty_load') : undefined, minBody: listBody() };
   };
+  // The map studio's screen: its step's rows with the card of the world the choices draw (the preview requested
+  // when it is not drawn yet).
+  function studioView() {
+    const plan = studioPlan(liveConfig, studioOptions, studio);
+    selected = Math.min(selected, stepActions(studio, plan).length - 1);
+    const job = describeStudioPreview(studioWorldConfig(studio.landscape), { landscape: studio.landscape, seed: studio.seed,
+      columns: plan.cells.columns, rows: plan.cells.rows, tick: plan.previewTick });
+    requestStudioPreview(job);
+    const preview = studioPreviews.get(job.key);
+    return studioModel(liveConfig, studioOptions, studio, preview, preview && preview.archetype, selected);
+  }
+  // Draw a studio preview off the main thread; a newer request stops the one still drawing.
+  function requestStudioPreview(job) {
+    if (finished || options.previews === false || studioPreviews.has(job.key) || studioRequested === job.key) return;
+    if (stopStudioPreview) stopStudioPreview();
+    studioRequested = job.key;
+    stopStudioPreview = startPreviewWorker([job], (key, result) => {
+      if (studioRequested === key) { studioRequested = null; stopStudioPreview = null; }
+      studioPreviews.set(key, result || null);
+      while (studioPreviews.size > STUDIO_PREVIEW_LIMIT) studioPreviews.delete(studioPreviews.keys().next().value);
+      if (!finished && screen === 'studio') draw();
+    });
+  }
   // A saved colony's hint: its scenario, Age and dwarves.
   function colonyHint(save) {
     return `${savedScenarioName(liveConfig, save.scenario)} ${DOT} ${ageShort(save.cycle, liveConfig)} ${DOT} ${save.population} ${DWARF}`;
@@ -572,8 +613,9 @@ function showStartMenu(config, settings, options = {}) {
   // All list screens share the height of the tallest one, so moving between them never resizes the panel.
   const listBody = () => {
     const innerWidth = listPanelWidth(liveConfig, output.columns || 80) - 4;
-    return Math.max(...[scenarioItems, buildSlotItems(slots, Date.now(), liveConfig), buildOptionItems(menuOptions, liveConfig)]
-      .map((list) => estimateListBody({ items: list }, innerWidth)));
+    const lists = [scenarioItems, buildSlotItems(slots, Date.now(), liveConfig), buildOptionItems(menuOptions, liveConfig)];
+    if (studioOptions) lists.push(studioModel(liveConfig, studioOptions, studio || createStudio(studioOptions, 0), null, null).items);
+    return Math.max(...lists.map((list) => estimateListBody({ items: list }, innerWidth)));
   };
   const resize = () => { requestPreviews(); draw(); };
   const isSiteScreen = () => screen === 'kingdoms_atlas';
@@ -607,6 +649,8 @@ function showStartMenu(config, settings, options = {}) {
       clearTimeout(escapeTimer);
       clearInterval(animationTimer);
       stopWorkers.forEach((stop) => stop());
+      if (stopStudioPreview) stopStudioPreview();
+      if (studioRun) studioRun.cancel();
       input.removeListener('data', onData);
       output.removeListener('resize', resize);
       resolve(choice);
@@ -677,10 +721,42 @@ function showStartMenu(config, settings, options = {}) {
       }
       syncAnimation();
     };
+    // Make the studio's pictures: the export runs in a child process while the card shows how far it is.
+    const startStudioExport = () => {
+      const plan = studioPlan(liveConfig, studioOptions, studio);
+      const args = studioExportArgs(liveConfig, studioOptions, studio, plan);
+      studio.result = null;
+      studio.job = { progress: null };
+      studioRun = runStudioExport(args, {
+        onProgress: (progress) => {
+          if (!studio.job) return;
+          studio.job.progress = progress;
+          if (!finished && screen === 'studio') draw();
+        },
+        onDone: (result) => {
+          studio.job = null;
+          studioRun = null;
+          studio.result = result;
+          const pictures = result.files.filter((file) => file.endsWith('.png')).length;
+          if (result.ok) message = t(liveConfig, 'menu.studio.done', { count: pictures, dir: studioOptions.outDir });
+          else if (result.cancelled) message = t(liveConfig, 'menu.studio.cancelled');
+          else message = t(liveConfig, 'menu.studio.failed', { error: result.error });
+          if (!finished) draw();
+        },
+      }, options.spawnProcess);
+    };
+    // Enter in the studio: type a seed or a size, make the pictures, or go on to the next step.
+    const studioActivate = (item) => {
+      if (studio.job) return;
+      if (['seed', 'width', 'height'].includes(item.action)) { studio.entry = { field: item.action, text: '' }; return; }
+      if (item.action === 'create') { startStudioExport(); return; }
+      if (studio.step < STUDIO_STEPS.length - 1) { studio.step += 1; selected = 0; }
+    };
     const activate = () => {
       const item = items[selected];
       if (!item) return;
       message = '';
+      if (screen === 'studio') { studioActivate(item); return; }
       if (screen === 'new') { finish({ scenarioId: item.scenarioId, seed: item.seed }); return; }
       if (screen === 'load') { openSlot(item.slot); return; }
       if (screen === 'options') { changeOption(item, 1); return; }
@@ -726,6 +802,12 @@ function showStartMenu(config, settings, options = {}) {
         selected = latest ? 0 : 1;
         return;
       }
+      if (item.action === 'studio') {
+        studio ||= createStudio(studioOptions, drawSeed());
+        screen = 'studio';
+        selected = 0;
+        return;
+      }
       if (item.action === 'kingdoms') {
         screen = 'kingdoms';
         selected = latestWorld ? 0 : 1;
@@ -739,6 +821,16 @@ function showStartMenu(config, settings, options = {}) {
     };
     const back = () => {
       if (screen === 'main') return;
+      if (screen === 'studio') {
+        // Esc stops the pictures being made, a seed or size being typed, or goes back one step (home from the first).
+        if (studio.job) { if (studioRun) studioRun.cancel(); }
+        else if (studio.entry) studio.entry = null;
+        else if (studio.step > 0) { studio.step -= 1; selected = 0; }
+        else { returnAction = 'studio'; screen = 'main'; }
+        if (!studio.job) message = '';
+        draw();
+        return;
+      }
       if (seedEntry !== null) seedEntry = null;
       else if (screen === 'kingdoms_atlas') { returnAction = 'atlas'; screen = 'kingdoms'; }
       else if (screen === 'kingdoms_load') { returnAction = 'world_archive'; screen = 'kingdoms'; }
@@ -783,6 +875,29 @@ function showStartMenu(config, settings, options = {}) {
           y: clamp(cursor.y + dy * step.y * scale, 0, atlas.height - 1) };
       }
     };
+    // The studio's own keys: nothing but Esc while the pictures are made, digits while typing, R and ←→ on the
+    // choices. True when the key was the studio's.
+    const studioKey = (key) => {
+      if (studio.job) return key !== '\x1b';
+      if (studio.entry) {
+        if (/^\d$/.test(key) && studio.entry.text.length < 10) studio.entry.text += key;
+        else if (key === '\x7f' || key === '\b') studio.entry.text = studio.entry.text.slice(0, -1);
+        else if (key === '\r' || key === '\n') {
+          const problem = confirmStudioEntry(studioOptions, studio);
+          message = problem ? t(liveConfig, `menu.studio.messages.${problem}`,
+            { min: studioOptions.minPixels, max: studioOptions.maxPixels }) : '';
+        } else return key !== '\x1b';
+        return true;
+      }
+      const item = items[selected];
+      if (key.toLowerCase() === 'r') { rollStudioSeed(studioOptions, studio, 1, drawSeed); message = ''; return true; }
+      if ((key === '\x1b[C' || key === '\x1b[D') && item) {
+        changeStudio(liveConfig, studioOptions, studio, item.action, key === '\x1b[C' ? 1 : -1, drawSeed);
+        message = '';
+        return true;
+      }
+      return false;
+    };
     const onData = (chunk) => {
       if (finished) return;
       clearTimeout(escapeTimer);
@@ -816,6 +931,7 @@ function showStartMenu(config, settings, options = {}) {
           if (finished) return;
           continue;
         }
+        if (screen === 'studio' && studioKey(key)) continue;
         if (seedEntry !== null) {
           if (/^\d$/.test(key) && seedEntry.length < 10) seedEntry += key;
           else if (key === '\x7f' || key === '\b') seedEntry = seedEntry.slice(0, -1);

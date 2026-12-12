@@ -3385,7 +3385,8 @@ function validateEventLogRenderingContract() {
   assert(JSON.stringify(state.eventLog) === before, 'Narrow Event Log rendering mutated retained records.');
 }
 
-// Guard the intentionally event-free map-export snapshot schema until an explicit decision changes it.
+// Guard the intentionally event-free map-export snapshot schema until an explicit decision changes it (E251 added the
+// export frame's facts: the colony's name, the tick and the dwarves).
 function validateMapExportIsolationContract() {
   const appSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
   const start = appSource.indexOf('function buildMapExportSnapshot(state)');
@@ -3393,8 +3394,15 @@ function validateMapExportIsolationContract() {
   assert(start >= 0 && end > start, 'Could not locate buildMapExportSnapshot for schema guard.');
   const snapshotSource = appSource.slice(start, end);
   assert(
-    snapshotSource.includes('return { structures, roads, temple, underrealm };'),
+    snapshotSource.includes('return { structures, roads, temple, underrealm, frame };'),
     'Map-export snapshot key set changed; review the narrative isolation decision.',
+  );
+  // The cartographic frame (E251) carries the colony's name, the tick and the dwarves only.
+  const frameStart = snapshotSource.indexOf('const frame = {');
+  const frameBlock = frameStart >= 0 ? snapshotSource.slice(frameStart, snapshotSource.indexOf('};', frameStart)) : '';
+  assert(
+    /title: colonyName\(state\),\s*tick: [^\n]+,\s*dwarves: [^\n]+,\s*$/.test(frameBlock.replace('const frame = {', '')),
+    'Map-export frame facts changed; review the narrative isolation decision.',
   );
   assert(!snapshotSource.includes('eventLog'), 'Map-export snapshot unexpectedly includes eventLog.');
   assert(!snapshotSource.includes('state.events'), 'Map-export snapshot unexpectedly includes HUD events.');

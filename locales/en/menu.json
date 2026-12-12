@@ -22,7 +22,10 @@
     "delete": "delete",
     "change": "change",
     "type": "type",
-    "new_seed": "new seed"
+    "new_seed": "new seed",
+    "next": "next",
+    "create": "create",
+    "stop": "stop"
   },
   "main": {
     "continue_label": "Continue",
@@ -36,8 +39,11 @@
     "colony_detail": "Lead a single hold from its founding through the Ages: continue it, found a new one or open the colony archive.",
     "kingdoms_hint_one": "{holds} holds · {count} saved",
     "kingdoms_hint_other": "{holds} holds · {count} saved",
+    "studio_label": "Map studio",
+    "studio_hint": "pictures",
+    "studio_detail": "Draw any world's map as a wallpaper or a poster: pick the size, the world and the moment, see it in the preview and save it as PNG and SVG pictures.",
     "options_label": "Options",
-    "options_detail": "Language, starting speed, colors and theme, menu and map animations, weather on the map, day and night, autosave and tips for new players.",
+    "options_detail": "Language, starting speed, colors and theme, map animations, the map's look, weather on the map, day and night, autosave and tips for new players.",
     "quit_label": "Quit",
     "quit_detail": "The mountain can wait."
   },
@@ -337,5 +343,112 @@
     "from_backup": "from backup",
     "upgraded": "Saved by v{from}: upgraded to v{to} when loaded.",
     "no_preview": "Saved before colony previews existed."
+  },
+  "studio": {
+    "title": "MAP STUDIO",
+    "step_group": "Step {index} of {total} · {name}",
+    "steps": {
+      "format": "Format",
+      "world": "World",
+      "moment": "Moment",
+      "create": "Create"
+    },
+    "next": "Next: {step}",
+    "create": "Create the pictures",
+    "creating": "Creating the pictures…",
+    "labels": {
+      "format": "Format",
+      "width": "Width",
+      "height": "Height",
+      "orientation": "Orientation",
+      "dpi": "Print quality",
+      "rows": "Detail",
+      "frame": "Frame",
+      "landscape": "Landscape",
+      "seed": "Seed",
+      "worlds": "Worlds",
+      "years": "Years played",
+      "season": "Season",
+      "time": "Light"
+    },
+    "landscape_auto": "any kind",
+    "formats": {
+      "phone": "Phone wallpaper",
+      "desktop": "Desktop wallpaper",
+      "desktop_qhd": "Desktop QHD",
+      "uhd_4k": "4K wallpaper",
+      "poster_a3": "A3 poster",
+      "poster_a2": "A2 poster",
+      "poster_a1": "A1 poster",
+      "free": "Free size"
+    },
+    "orientations": {
+      "landscape": "landscape",
+      "portrait": "portrait"
+    },
+    "dpi_value": "{dpi} dpi",
+    "rows_value": "{rows} rows",
+    "cells_value": "{columns}×{rows} cells",
+    "frame_on": "with frame",
+    "frame_off": "map only",
+    "years_value_one": "{count} year",
+    "years_value_other": "{count} years",
+    "years_none": "the founding",
+    "worlds_value_one": "{count} world",
+    "worlds_value_other": "{count} worlds",
+    "seed_range": "Seeds {first}–{last}",
+    "seasons": {
+      "auto": "auto",
+      "all": "all four"
+    },
+    "times": {
+      "both": "day and night",
+      "day": "day",
+      "night": "night"
+    },
+    "files_value_one": "{count} picture",
+    "files_value_other": "{count} pictures",
+    "more_files_one": "…and {count} more picture",
+    "more_files_other": "…and {count} more pictures",
+    "card_title": "THE MAP TO DRAW",
+    "drawing": "Drawing the world…",
+    "rows": {
+      "format": "Format",
+      "detail": "Detail",
+      "moment": "Moment",
+      "frame": "Frame",
+      "files": "Pictures",
+      "progress": "Progress",
+      "saved": "SAVED"
+    },
+    "help": {
+      "format": "Where the picture goes: a phone or a desktop wallpaper, a 4K screen, a printed poster or a size of your own.",
+      "width": "The picture's width in pixels: ←→ changes it, Enter types it.",
+      "height": "The picture's height in pixels: ←→ changes it, Enter types it.",
+      "orientation": "A poster lying on its long side (landscape) or standing up (portrait).",
+      "dpi": "Dots per inch of the print: 300 for a close look, 150 for a poster seen from afar.",
+      "rows": "How many map rows the picture holds: fewer rows draw bigger symbols, more rows show finer land.",
+      "frame": "The cartographic frame: a gold border with the title, a compass rose, a legend and a scale.",
+      "landscape": "The kind of world: any kind (the seed picks one) or one kind, from a coast to a great range.",
+      "seed": "The world's seed: → or R rolls a new one, ← goes back, Enter types one.",
+      "worlds": "How many worlds: the chosen seed and the seeds after it, each with its own pictures. The preview shows the first; every world is played on its own, so the time grows with them.",
+      "years": "Years the council plays the colony before the picture: villages, fields and roads grow on the map.",
+      "season": "The season drawn: auto (the next settled spring or summer after the years played), one season or all four.",
+      "time": "Daylight, the night with its lanterns, or both pictures.",
+      "next": "Go on to the next step; Esc goes back.",
+      "create": "Draw the pictures now; Esc stops them. They are saved as PNG and SVG files in the studio's folder."
+    },
+    "progress_start": "Starting…",
+    "progress_play": "Playing year {year} of {years}…",
+    "progress_draw": "Drawing picture {index} of {total}…",
+    "progress_world": "World {world} of {worlds} · {text}",
+    "done_one": "{count} picture saved in {dir}.",
+    "done_other": "{count} pictures saved in {dir}.",
+    "cancelled": "Stopped: no pictures saved.",
+    "failed": "The pictures could not be made: {error}",
+    "messages": {
+      "invalid_seed": "A seed is a whole number from 0 to 4294967295.",
+      "invalid_size": "A size is a whole number of pixels from {min} to {max}."
+    }
   }
 }

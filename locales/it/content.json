@@ -24,14 +24,6 @@
         "false": "No"
       }
     },
-    "menu_animations": {
-      "label": "Animazioni menu",
-      "detail": "Torce che tremolano, acqua che luccica e un nano che percorre la strada in questa schermata.",
-      "choices": {
-        "true": "Sì",
-        "false": "No"
-      }
-    },
     "theme": {
       "label": "Tema",
       "detail": "I colori di mappa, pannelli e menu. Catppuccin Macchiato si abbina a un terminale con il tema Catppuccin Macchiato.",
@@ -61,6 +53,22 @@
       "choices": {
         "true": "Sì",
         "false": "No"
+      }
+    },
+    "cartography": {
+      "label": "Mappa",
+      "detail": "Cartografica: terre quiete, l'acqua come una massa con il mare a fasce di profondità, fiumi per grandezza con sorgenti e cascate, pareti rocciose a puntini e colline rade. Classica: ogni casella con il suo simbolo. Solo aspetto: nel gioco non cambia nulla.",
+      "choices": {
+        "true": "Cartografica",
+        "false": "Classica"
+      }
+    },
+    "glyph_set": {
+      "label": "Simboli mappa",
+      "detail": "Estesi: alberi, case, monti in rilievo, colline ad arco e fiumi con curve morbide, disegnati con il font DejaVu Sans Mono (npm run font:install) o con un font che li abbia. Classici: i vecchi caratteri DOS che ogni terminale mostra; le pareti di roccia perdono i puntini. Solo aspetto: nel gioco non cambia nulla.",
+      "choices": {
+        "extended": "Estesi",
+        "classic": "Classici"
       }
     },
     "day_night": {

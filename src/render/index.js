@@ -18,6 +18,7 @@ const { resolveDayNight, applyDayNight, nightPanelColors } = require('./map/day_
 const { resolveUnderrealmView, applyUnderrealmView, isRevealedOpenCell } = require('./map/underrealm_view');
 const { resolveWeatherAtmosphere, applyWeatherClouds } = require('./map/weather_atmosphere');
 const { resolveWeatherEffects, weatherParticleCell } = require('./map/weather_effects');
+const { cartographySettings, keepGround } = require('./map/cartography');
 const { formatMapLine } = require('./format');
 const { buildKeyBarEdge } = require('./panels/key_bar');
 const { buildLensPanel, applyLensPanel } = require('./lens/lens_panel');
@@ -706,7 +707,10 @@ function renderFrame(state, config, runtime, options = {}) {
     // Day and night (display.day_night): the terrain layer as drawn before any gameplay glyph tells land from
     // what stands on it when the map is darkened below.
     const night = colors.enabled === false ? null : resolveDayNight(config, state, options);
-    const terrainLayer = night ? grid.map((row) => row.slice()) : null;
+    // With the cartography (display.cartography) the same layer gives the ground's background back to what stands
+    // on the water, the marsh and the beach.
+    const cartography = colors.enabled !== false && cartographySettings(config) !== null;
+    const terrainLayer = night || cartography ? grid.map((row) => row.slice()) : null;
     surfaceNight = night;
     for (const node of state.nodes) {
       if (grid[node.y] && grid[node.y][node.x] !== undefined) {
@@ -835,6 +839,7 @@ function renderFrame(state, config, runtime, options = {}) {
     }).map(([index]) => index) : null;
     // Night and clouds come after the story focus overlay below, so a focused dwarf darkens like every figure.
     surfaceLight = () => {
+      if (cartography) keepGround(grid, terrainLayer, runtime.gridWidth, runtime.gridHeight, config);
       if (night) {
         const weather = resolveWeatherEffects(config, state, options.animationMs, options.timeControls);
         applyDayNight(grid, terrainLayer, night, {

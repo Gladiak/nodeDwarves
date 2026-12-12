@@ -18,6 +18,7 @@ const { describeScenarioPreview, computeScenarioPreview, startPreviewWorker } = 
 const { getMenuOptions, readPreferences, writePreferences, withPreferences, applyPreferences, displayChoices, refreshPresentation } = require('../../src/session/preferences');
 const gameVersion = require('../../src/session/game_version');
 const { getMenuSettings, dimCell } = require('../../src/render/start_menu');
+const { mapBackground } = require('../../src/render/map/cartography');
 const { createTimeControls, resetTimeControlsForTransition, observeStoryFocus } = require('../../src/runtime/time_controls');
 const { runEndgameReset } = require('../../src/simulation/conflict/endgame');
 const { buildCurrentChronicleSnapshot } = require('../../src/simulation/narrative/chronicle');
@@ -109,9 +110,11 @@ function homeTerrainPaletteContracts() {
     const gameState = { terrain, tick: 1, roads: null };
     updateSeason(gameState, config);
     const gameplay = buildGridBase(gameState, config, mapRuntime, getColorConfig(config), '.');
-    // The home atlas is the gameplay palette dimmed by startup.menu.background_dim, backgrounds untouched.
+    // The home atlas is the gameplay palette dimmed by startup.menu.background_dim, the cartography's backgrounds
+    // fading towards the map's own by the same factor (E251).
     const dim = getMenuSettings(config).backgroundDim;
-    const expected = readBackgroundCells(gameplay.map((row) => row.map((cell) => dimCell(cell, dim)).join('')).join('\n'));
+    const ground = mapBackground(config);
+    const expected = readBackgroundCells(gameplay.map((row) => row.map((cell) => dimCell(cell, dim, ground)).join('')).join('\n'));
     const actual = readBackgroundCells(renderStartMenu(model, width, height, config));
     // These rows are above the gatehouse, villages and decorative road network.
     for (let y = 1; y <= 10; y += 1) {

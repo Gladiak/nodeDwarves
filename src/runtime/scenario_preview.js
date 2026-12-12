@@ -7,6 +7,16 @@ const { createSessionRandom, withSessionRandom } = require('../session/session_r
 const { buildPreviewMap, getPreviewSize } = require('../session/persistence');
 const { buildRuntime, getTerminalSize } = require('../runtime');
 const { autoAtlasSites, createWorldAtlas } = require('../modes/kingdoms/atlas');
+const { buildExportConfig } = require('../render/map/map_export');
+const { buildGridBase } = require('../render/map/grid');
+const { getColorConfig } = require('../render/colors');
+const { updateSeason } = require('../simulation/season');
+const { mapBackground } = require('../render/map/cartography');
+
+// The kinds of land a map studio preview tells apart when it shrinks the map: a block's most common kind is
+// drawn, a river in the block first.
+const STUDIO_KINDS = ['plain', 'fertile', 'food', 'pasture', 'steppe', 'marsh', 'forest', 'hill', 'stone', 'scarp',
+  'mountain', 'lake', 'sea', 'river'];
 
 // Describe the preview of a seed at the current terminal size: cache key and the inputs to draw it.
 function describeScenarioPreview(config, seed) {
@@ -23,6 +33,28 @@ function describeKingdomsPreview(config, { seed, holds, locations = null, atlasS
   const sites = locations ? locations.map(({ x, y }) => `${x},${y}`).join(';') : `auto${holds}`;
   return { key: `kingdoms:${seed}:${size}:${sites}:${width}x${height}`, kind: 'kingdoms', seed, holds, locations,
     atlasSize, config, width, height };
+}
+
+// Describe the map studio's preview: the world `seed` founds under a landscape's config (`config`) at the export's
+// `columns` x `rows` cells, in the season of `tick`. Pure: the same job always gives the same preview.
+function describeStudioPreview(config, { landscape, seed, columns, rows, tick }) {
+  return { key: `studio:${landscape}:${seed}:${columns}x${rows}:${tick}`, kind: 'studio', seed, config,
+    width: columns, height: rows, tick };
+}
+
+// A map studio preview: the export's own config and world (the terrain depends only on the seed, the config and
+// the cells), drawn as the map draws it in that season, with each cell's kind of land and the world's archetype.
+function computeStudioPreview(job) {
+  const exportConfig = buildExportConfig(job.config, { width: job.width, height: job.height, seedOverride: job.seed });
+  const runtime = buildRuntime(exportConfig.display, { columns: exportConfig.display.width, rows: exportConfig.display.height });
+  const terrain = createTerrain(exportConfig, runtime, null);
+  const state = { terrain, tick: job.tick, roads: null };
+  updateSeason(state, exportConfig);
+  const cells = buildGridBase(state, exportConfig, runtime, getColorConfig(exportConfig), '.');
+  const kinds = terrain.types.map((row) => row.map((type) => Math.max(0, STUDIO_KINDS.indexOf(type))));
+  return { cells, kinds, river: STUDIO_KINDS.indexOf('river'), width: runtime.gridWidth, height: runtime.gridHeight,
+    background: mapBackground(exportConfig),
+    archetype: terrain.relief && terrain.relief.archetype ? String(terrain.relief.archetype) : null };
 }
 
 // A Seven Kingdoms world preview: the preview map, the sites, the atlas size and, for a new world, the atlas
@@ -43,6 +75,7 @@ function computeKingdomsPreview(job) {
 // give exactly the map the game starts on. Runs inside its own random stream; Math.random is restored.
 function computeScenarioPreview(job) {
   if (job.kind === 'kingdoms') return computeKingdomsPreview(job);
+  if (job.kind === 'studio') return computeStudioPreview(job);
   const terrain = withSessionRandom(createSessionRandom(job.seed),
     () => createTerrain(job.config, structuredClone(job.runtime), null));
   return buildPreviewMap({ terrain, structures: [] }, job.width, job.height);
@@ -52,8 +85,8 @@ function computeScenarioPreview(job) {
 // Falls back to drawing them one per timer turn when a worker cannot start.
 function startPreviewWorker(jobs, onReady) {
   if (!jobs.length) return () => {};
-  const payload = jobs.map(({ key, kind, seed, holds, locations, atlasSize, config, runtime, width, height }) => ({
-    key, kind, seed, holds, locations, atlasSize, config, runtime, width, height }));
+  const payload = jobs.map(({ key, kind, seed, holds, locations, atlasSize, config, runtime, width, height, tick }) => ({
+    key, kind, seed, holds, locations, atlasSize, config, runtime, width, height, tick }));
   try {
     const worker = new Worker(path.join(__dirname, 'scenario_preview.js'), { workerData: { previewJobs: payload } });
     const waiting = new Set(payload.map((job) => job.key));
@@ -97,4 +130,6 @@ if (!isMainThread && workerData && Array.isArray(workerData.previewJobs)) {
   }
 }
 
-module.exports = { describeScenarioPreview, describeKingdomsPreview, computeScenarioPreview, startPreviewWorker };
+module.exports = {
+  describeScenarioPreview, describeKingdomsPreview, describeStudioPreview, computeScenarioPreview, startPreviewWorker,
+};

@@ -40,9 +40,14 @@ const { getColorConfig } = require('../../src/render/colors');
 
 const RUNTIME = buildRuntime(baseConfig.display, { columns: 120, rows: 40 });
 
-// Every glyph of the panel is a CP437 character (the frame's centre ornament aside).
+// Every glyph of the panel is a CP437 character (the frame's centre ornament aside) or, in a profile's route box,
+// which draws the map's own terrain, a glyph of the map (the extended glyph set, E254).
 const CP437 = new Set([...' ☺☻♥♦♣♠•◘○◙♂♀♪♫☼►◄↕‼¶§▬↨↑↓→←∟↔▲▼ !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~⌂'
   + 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■']);
+const MAP_GLYPHS = new Set([...Object.values(baseConfig.symbols),
+  ...['symbols', 'plainSymbols', 'mountainSymbols', 'hillSymbols', 'forestSymbols', 'riverSymbols', 'roadSymbols', 'roadSpecialSymbols']
+    .flatMap((group) => Object.values(baseConfig.display.terrain[group] || {}))]
+  .filter((value) => typeof value === 'string').flatMap((value) => [...value]));
 
 // A config with the guild set as given.
 function withGuild(overrides = {}) {
@@ -519,7 +524,7 @@ check('panel_cards_and_profiles', () => {
           assert.ok(panel && panel.lines.length === panel.height, `panel height at ${at}`);
           assert.ok(panel.lines.every((line) => Array.from(line.text).length === panel.width), `panel row width at ${at}`);
           const text = panel.lines.map((line) => line.text).join('\n');
-          for (const char of text) assert.ok(char === '\n' || CP437.has(char) || char === '◆', `${char} is not a CP437 character (${at})`);
+          for (const char of text) assert.ok(char === '\n' || CP437.has(char) || char === '◆' || (detail && MAP_GLYPHS.has(char)), `${char} is not a CP437 character (${at})`);
           const keys = new Set(panel.lines.flatMap((line) => (line.spans || []).map((span) => span.colorKey)));
           for (const map of themed) for (const key of keys) assert.ok(map[key], `colour ${key} missing from a theme (${at})`);
           if (!detail) {

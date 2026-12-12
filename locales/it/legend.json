@@ -138,6 +138,34 @@
     "cistern": "Cisterna",
     "still": "Distillatore",
     "weir": "Nassa",
-    "ice_fishing_hole": "Buco per la pesca nel ghiaccio"
+    "ice_fishing_hole": "Buco per la pesca nel ghiaccio",
+    "spring": "Sorgente",
+    "waterfall": "Cascata"
+  },
+  "export": {
+    "untitled": "Colonia senza nome",
+    "subtitle_one": "Anno {year} · {season} · {count} nano",
+    "subtitle_other": "Anno {year} · {season} · {count} nani",
+    "north": "Nord",
+    "south": "Sud",
+    "east": "Est",
+    "west": "Ovest",
+    "steps": "passi",
+    "world": "mondo {seed} · {world}",
+    "world_seed": "mondo {seed}",
+    "archetypes": {
+      "great_range": "grande catena",
+      "twin_ranges_pass": "catene gemelle e un passo",
+      "lone_massif": "massiccio isolato",
+      "highland_rim": "altopiano cinto",
+      "broken_hills": "colline spezzate",
+      "basin": "conca",
+      "canyon_plateau": "altopiano dei canyon",
+      "lakeland": "terra dei laghi",
+      "rolling_plains": "pianure ondulate",
+      "river_valley": "valle del fiume",
+      "coast": "costa",
+      "foothills": "pedemonte"
+    }
   }
 }

@@ -20,7 +20,8 @@
       "raids.spatial.enabled": false,
       "raids.patrols.enabled": false,
       "waterCrossing.enabled": false,
-      "fishing.weirs.enabled": false
+      "fishing.weirs.enabled": false,
+      "display.cartography.enabled": false
     },
     "controller": "policy",
     "atlas": {
@@ -217,6 +218,34 @@
         }
       ]
     },
+    "map_studio": {
+      "enabled": true,
+      "out_dir": "maps/studio",
+      "cell_aspect": 0.5018,
+      "formats": [
+        { "id": "phone", "resolution": "1290x2796" },
+        { "id": "desktop", "resolution": "1920x1080" },
+        { "id": "desktop_qhd", "resolution": "2560x1440" },
+        { "id": "uhd_4k", "resolution": "3840x2160" },
+        { "id": "poster_a3", "paper": "a3" },
+        { "id": "poster_a2", "paper": "a2" },
+        { "id": "poster_a1", "paper": "a1" },
+        { "id": "free", "free": true }
+      ],
+      "default_format": "desktop",
+      "free_resolution": "2560x1600",
+      "min_pixels": 256,
+      "max_pixels": 12000,
+      "dpi": [150, 200, 300],
+      "default_dpi": 300,
+      "rows": [60, 75, 90, 120, 150],
+      "default_rows": 90,
+      "years": [0, 5, 10, 15, 25],
+      "default_years": 15,
+      "worlds": [1, 2, 4, 8, 12, 16],
+      "default_worlds": 1,
+      "preview_rows": 16
+    },
     "options": [
       {
         "id": "language",
@@ -267,16 +296,6 @@
         ]
       },
       {
-        "id": "menu_animations",
-        "label": "Menu animations",
-        "path": "startup.menu.animations.enabled",
-        "detail": "Flickering torches, glinting water and a dwarf walking the road on this screen.",
-        "choices": [
-          { "label": "On", "value": true },
-          { "label": "Off", "value": false }
-        ]
-      },
-      {
         "id": "theme",
         "label": "Color theme",
         "path": "display.theme",
@@ -314,6 +333,26 @@
         "choices": [
           { "label": "On", "value": true },
           { "label": "Off", "value": false }
+        ]
+      },
+      {
+        "id": "cartography",
+        "label": "Map look",
+        "detail": "Cartographic: quiet land, water as a mass with the sea in depth bands, rivers by size with their springs and falls, rock faces in stippled dots and sparse hills. Classic: every tile with its own symbol. Looks only: nothing changes in the game.",
+        "path": "display.cartography.enabled",
+        "choices": [
+          { "label": "Cartographic", "value": true },
+          { "label": "Classic", "value": false }
+        ]
+      },
+      {
+        "id": "glyph_set",
+        "label": "Map glyphs",
+        "detail": "Extended: trees, houses, shaded mountains, arched hills and rounded rivers drawn with the DejaVu Sans Mono font (npm run font:install) or any font that has them. Classic: the old DOS characters every terminal shows; rock faces lose their dots. Looks only: nothing changes in the game.",
+        "path": "display.glyph_set",
+        "choices": [
+          { "label": "Extended", "value": "extended" },
+          { "label": "Classic", "value": "classic" }
         ]
       },
       {
@@ -1080,7 +1119,7 @@
           "wobble": 0
         },
         "storm": {
-          "glyph": "/",
+          "glyph": "!",
           "color": [150, 158, 210],
           "density": 0.03,
           "speed": 26,
@@ -1096,12 +1135,134 @@
           "wobble": 0.6
         },
         "cold": {
-          "glyph": ".",
+          "glyph": "*",
           "color": [202, 211, 245],
           "density": 0.02,
           "speed": 2.5,
           "slant": 0,
           "wobble": 1.2
+        }
+      }
+    },
+    "font": {
+      "family": "DejaVu Sans Mono",
+      "version": "2.37",
+      "files": {
+        "regular": "assets/fonts/DejaVuSansMono.ttf",
+        "bold": "assets/fonts/DejaVuSansMono-Bold.ttf"
+      },
+      "export_fallback": "Menlo, Monaco, Consolas, \"Liberation Mono\", monospace"
+    },
+    "glyph_set": "extended",
+    "glyph_sets": {
+      "extended": {},
+      "classic": {
+        "symbols.house": "Ω",
+        "symbols.outpost": "⌂",
+        "symbols.mine": "╬",
+        "symbols.watchtower": "¡",
+        "symbols.hospital": "♥",
+        "display.terrain.symbols.mountain": "▲",
+        "display.terrain.symbols.hill": "n",
+        "display.terrain.symbols.food": "φ",
+        "display.terrain.mountainSymbols.medium": "▲",
+        "display.terrain.hillSymbols.primary": "n",
+        "display.terrain.hillSymbols.pronounced": "∩",
+        "display.terrain.forestSymbols.dense": "♠",
+        "display.terrain.riverSymbols.cornerNE": "└",
+        "display.terrain.riverSymbols.cornerNW": "┘",
+        "display.terrain.riverSymbols.cornerSE": "┌",
+        "display.terrain.riverSymbols.cornerSW": "┐",
+        "display.terrain.roadSymbols.cornerNE": "└",
+        "display.terrain.roadSymbols.cornerNW": "┘",
+        "display.terrain.roadSymbols.cornerSE": "┌",
+        "display.terrain.roadSymbols.cornerSW": "┐",
+        "display.cartography.scarps.enabled": false
+      }
+    },
+    "cartography": {
+      "enabled": true,
+      "seed_offset": 4409,
+      "under_dim": 0.6,
+      "land": {
+        "enabled": true,
+        "cluster_scale": 0.16,
+        "types": {
+          "plain": { "cluster": 0.6, "fill": 1, "dots": 0.2, "dim": 0.15, "dot_dim": 0.55 },
+          "fertile": { "glyph": "\"", "cluster": 0.52, "fill": 1, "dots": 0.3, "dim": 0, "dot_dim": 0.45 },
+          "steppe": { "cluster": 0.62, "fill": 1, "dots": 0.18, "dim": 0.1, "dot_dim": 0.5 },
+          "pasture": { "glyph": "\"", "cluster": 0, "fill": 0.7, "dots": 0, "dim": 0.3, "dot_dim": 0.5 },
+          "food": { "cluster": 0, "fill": 1, "dots": 0, "dim": 0.35, "dot_dim": 0.5 }
+        }
+      },
+      "water": {
+        "enabled": true,
+        "wave_cluster": 0.55,
+        "wave_share": 0.75,
+        "ripple_share": 0.35,
+        "sea_bands": [1, 4, 10],
+        "sea_waves": [[0, 0.45], [0.5, 0.45], [0.6, 0.3], [0.68, 0.2]],
+        "foam_share": 0.65,
+        "marsh_wave_share": 0.08,
+        "beach": true,
+        "beach_dots": 0.55
+      },
+      "rivers": {
+        "enabled": true,
+        "main_min": 10,
+        "main_share": 0.18,
+        "springs": true,
+        "spring_min_length": 5,
+        "falls": 2,
+        "falls_min_drop": 0.035
+      },
+      "scarps": {
+        "enabled": true,
+        "band": 0.25,
+        "density": {
+          "rim": 0.95,
+          "face": 0.3,
+          "foot": 0.12
+        },
+        "shade_density": {
+          "face": 0.3,
+          "foot": 0.15
+        },
+        "light_offset": 0.35,
+        "shade_dim": 0.3,
+        "scree": [0.2, 0.08],
+        "scree_slope": 0.7,
+        "scree_dim": 0.3
+      },
+      "hills": {
+        "enabled": true,
+        "base": 0.3,
+        "per_step": 0.15,
+        "max_step": 3,
+        "per_rank": 0.25,
+        "top_rank": 0.85,
+        "dots": 0.3,
+        "dim": 0.3,
+        "dim_per_step": 0.06,
+        "dot_dim": 0.5
+      },
+      "glyphs": {
+        "dot": "\u00b7",
+        "ripple": "~",
+        "spring": "\u2022",
+        "falls": "\u2591"
+      },
+      "frame": {
+        "enabled": true,
+        "tick_every": 10,
+        "scale_cells": 30,
+        "scale_every": 10,
+        "colors": {
+          "border": [230, 200, 142],
+          "border_dim": [168, 145, 106],
+          "panel": [27, 29, 43],
+          "title": [244, 219, 214],
+          "text": [184, 192, 224]
         }
       }
     },
@@ -1121,7 +1282,7 @@
         "corner_se": "╝",
         "column": "î",
         "fallen_column": "_",
-        "road": "•",
+        "road": ".",
         "bridge": "╪",
         "tomb": "0",
         "shrine": "Å",
@@ -1202,6 +1363,7 @@
       "road_brightness": 0.7,
       "dwarf_brightness": 0.34,
       "spark_share": 0.1,
+      "ground_keep": 0.4,
       "village_light": { "radius": 11, "strength": 1 },
       "road_light": { "radius": 2.5, "strength": 0.45 },
       "lights": {
@@ -1527,11 +1689,11 @@
         "water": "≈",
         "shore": "░",
         "grass": "\"",
-        "mountain": "▲",
-        "hill": "n",
+        "mountain": "◭",
+        "hill": "⌒",
         "plain": "\"",
         "fertile": ":",
-        "food": "φ",
+        "food": "⚘",
         "pasture": "§",
         "forest": "♣",
         "marsh": "τ",
@@ -1546,7 +1708,7 @@
         "secondaryWeight": 0.22
       },
       "mountainSymbols": {
-        "medium": "▲",
+        "medium": "◭",
         "high": "▲",
         "mediumNearHill": true,
         "highMinNeighbors": 6,
@@ -1555,8 +1717,8 @@
         "highNoiseSeedOffset": 311
       },
       "hillSymbols": {
-        "primary": "n",
-        "pronounced": "∩",
+        "primary": "⌒",
+        "pronounced": "◠",
         "pronouncedNearMountain": true,
         "pronouncedMinNeighbors": 6,
         "pronouncedNoiseScale": 0.18,
@@ -1565,7 +1727,7 @@
       },
       "forestSymbols": {
         "primary": "♣",
-        "dense": "♠",
+        "dense": "⍋",
         "denseMinNeighbors": 8,
         "denseNoiseScale": 0.2,
         "denseNoiseThreshold": 0.55,
@@ -1574,10 +1736,10 @@
       "riverSymbols": {
         "horizontal": "─",
         "vertical": "│",
-        "cornerNE": "└",
-        "cornerNW": "┘",
-        "cornerSE": "┌",
-        "cornerSW": "┐",
+        "cornerNE": "╰",
+        "cornerNW": "╯",
+        "cornerSE": "╭",
+        "cornerSW": "╮",
         "teeNorth": "┴",
         "teeSouth": "┬",
         "teeEast": "├",
@@ -1587,10 +1749,10 @@
       "roadSymbols": {
         "horizontal": "─",
         "vertical": "│",
-        "cornerNE": "└",
-        "cornerNW": "┘",
-        "cornerSE": "┌",
-        "cornerSW": "┐",
+        "cornerNE": "╰",
+        "cornerNW": "╯",
+        "cornerSE": "╭",
+        "cornerSW": "╮",
         "teeNorth": "┴",
         "teeSouth": "┬",
         "teeEast": "├",
@@ -1831,7 +1993,6 @@
             "guild_rune_glow": "\u001b[1m\u001b[38;2;249;218;146m",
             "guild_door": "\u001b[38;2;168;110;78m",
             "guild_metal": "\u001b[38;2;202;211;245m",
-            "menu_water_glint": "\u001b[38;2;145;215;227m",
             "hold_1": "\u001b[38;2;237;135;150m",
             "hold_2": "\u001b[38;2;183;189;248m",
             "hold_3": "\u001b[38;2;245;169;127m",
@@ -2106,7 +2267,6 @@
         "guild_rune_glow": "\u001b[1m\u001b[38;2;255;224;138m",
         "guild_door": "\u001b[38;2;138;92;54m",
         "guild_metal": "\u001b[38;2;206;198;178m",
-        "menu_water_glint": "\u001b[38;2;170;214;245m",
         "hold_1": "\u001b[38;2;217;119;95m",
         "hold_2": "\u001b[38;2;159;176;200m",
         "hold_3": "\u001b[38;2;233;160;79m",
@@ -2310,6 +2470,26 @@
         "terrain_steppe_autumn": "\u001b[38;2;204;160;100m",
         "terrain_steppe_winter_clear": "\u001b[38;2;190;184;142m",
         "terrain_scarp": "\u001b[38;2;154;100;112m",
+        "carto_lake_bg": "\u001b[48;2;34;80;111m",
+        "carto_lake_edge_bg": "\u001b[48;2;44;98;131m",
+        "carto_sea_bg_shallow": "\u001b[48;2;61;127;156m",
+        "carto_sea_bg": "\u001b[48;2;43;99;134m",
+        "carto_sea_bg_open": "\u001b[48;2;31;75;110m",
+        "carto_sea_bg_deep": "\u001b[48;2;23;58;90m",
+        "carto_marsh_bg": "\u001b[48;2;41;62;66m",
+        "carto_beach_bg": "\u001b[48;2;65;64;71m",
+        "carto_ice_bg": "\u001b[48;2;62;80;96m",
+        "carto_wave": "\u001b[38;2;143;208;234m",
+        "carto_wave_dim": "\u001b[38;2;95;159;194m",
+        "carto_wave_deep": "\u001b[38;2;73;129;163m",
+        "carto_foam": "\u001b[38;2;214;238;245m",
+        "carto_sand": "\u001b[38;2;217;196;142m",
+        "carto_main_river": "\u001b[38;2;164;222;242m",
+        "carto_brook": "\u001b[38;2;111;165;220m",
+        "carto_spring": "\u001b[38;2;198;240;255m",
+        "carto_falls": "\u001b[38;2;234;246;251m",
+        "carto_rock": "\u001b[38;2;144;144;161m",
+        "carto_rock_light": "\u001b[38;2;175;175;191m",
         "terrain_mountain_peak": "\u001b[38;2;248;250;255m",
         "terrain_conifer": "\u001b[38;2;56;98;90m",
         "terrain_conifer_spring": "\u001b[38;2;58;102;92m",
@@ -9745,7 +9925,7 @@
     "void_shard": "V",
     "ember_resin": "R",
     "beer": "±",
-    "house": "Ω",
+    "house": "⌂",
     "well": "°",
     "field": ";",
     "canal": "═",
@@ -9753,8 +9933,8 @@
     "lodge": "Γ",
     "granary": "◘",
     "latrine": "○",
-    "hospital": "♥",
-    "outpost": "⌂",
+    "hospital": "✚",
+    "outpost": "☗",
     "fishing_hut": "¿",
     "jetty": "╥",
     "boat": "ü",
@@ -9775,7 +9955,7 @@
     "field_fallow_ploughed": "▬",
     "livestock": "m",
     "forest_cleared": ",",
-    "mine": "╬",
+    "mine": "⚒",
     "ruins": "π",
     "workshop": "╦",
     "armory": "A",
@@ -9783,7 +9963,7 @@
     "brewery": "ß",
     "mithril_forge": "Σ",
     "sawmill": "╫",
-    "watchtower": "¡",
+    "watchtower": "♜",
     "temple_of_ancestors": "A",
     "temple_of_ancestors_outline": "+",
     "underrealm_gate": "@",

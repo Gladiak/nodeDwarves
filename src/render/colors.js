@@ -200,10 +200,13 @@ function foregroundRgb(code, basic = false) {
   return codes.length ? BASIC_RGB[codes[codes.length - 1]].slice() : null;
 }
 
-// Scale the foreground of every SGR sequence in a colored cell; backgrounds stay untouched.
-function dimCell(cell, factor) {
+// Scale the foreground of every SGR sequence in a colored cell; backgrounds stay untouched, or with `ground` (an RGB
+// triple, the map's own background) a truecolour background fades towards it by the same factor.
+function dimCell(cell, factor, ground = null) {
   if (factor >= 1 || typeof cell !== 'string' || !cell.includes('\x1b[')) return cell;
   const scale = (value) => Math.max(0, Math.min(255, Math.round(Number(value) * factor)));
+  const fade = (rgb) => (Array.isArray(ground) ? rgb.map((value, k) => Math.max(0, Math.min(255,
+    Math.round(Number(ground[k]) + (Number(value) - Number(ground[k])) * factor)))) : rgb);
   return cell.replace(/\x1b\[([0-9;]*)m/g, (_, sequence) => {
     const codes = sequence.split(';').map(Number);
     const out = [];
@@ -211,7 +214,7 @@ function dimCell(cell, factor) {
       const code = codes[index];
       if ((code === 38 || code === 48) && codes[index + 1] === 2) {
         const rgb = codes.slice(index + 2, index + 5);
-        out.push(code, 2, ...(code === 38 ? rgb.map(scale) : rgb));
+        out.push(code, 2, ...(code === 38 ? rgb.map(scale) : fade(rgb)));
         index += 4;
       } else if ((code === 38 || code === 48) && codes[index + 1] === 5) {
         out.push(...codes.slice(index, index + 3));

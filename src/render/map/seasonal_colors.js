@@ -136,8 +136,9 @@ function resolveSeasonalPresetPalettes(seasonal) {
   return withPalettes || preset;
 }
 
-// Resolve the seasonal terrain color key for a specific tile.
-function resolveSeasonalTerrainColorKey(context, type, x, y, fallbackKey) {
+// Resolve the seasonal terrain color key for a specific tile; `blossom` false keeps the
+// cherry blossom off (a fir never blossoms, whatever patch it stands in).
+function resolveSeasonalTerrainColorKey(context, type, x, y, fallbackKey, blossom = true) {
   if (!context || !context.types.has(type)) {
     return fallbackKey;
   }
@@ -147,7 +148,7 @@ function resolveSeasonalTerrainColorKey(context, type, x, y, fallbackKey) {
   let fromKey = pickPaletteKey(fromPalette, type, fallbackKey, context.colorMap);
   let toKey = pickPaletteKey(toPalette, type, fallbackKey, context.colorMap);
 
-  if (context.cherry.enabled && type === context.cherry.terrain && isCherryTile(x, y, context.cherry)) {
+  if (blossom && context.cherry.enabled && type === context.cherry.terrain && isCherryTile(x, y, context.cherry)) {
     if (context.prevName === context.cherry.season) {
       fromKey = pickPaletteKey(fromPalette, 'cherry', fromKey, context.colorMap);
     }

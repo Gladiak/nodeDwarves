@@ -373,6 +373,9 @@ up. It comes only after stages 1-4 are measured, and only if the user wants it.
 
 The Seven Kingdoms' barter could use coins and the towns' prices; its holds keep every trade switch off
 (`kingdoms.colonyOverrides`) until measured there with `kingdoms_eval` (8,000 ticks for cost).
+`LIFE_SIM.md` 5.8 (2026-12-12) proposes another World map: one whole Classic realm among six abstract neighbours,
+which are this analysis's towns beyond the map's edge given a place, roads, a diplomacy and a character; the two
+designs would share one model of an abstract town.
 
 ## 6. Impacts on the current game
 

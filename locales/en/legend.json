@@ -31,5 +31,31 @@
   },
   "entries": {
     "temple_of_ancestors": "Temple"
+  },
+  "export": {
+    "untitled": "Unnamed colony",
+    "subtitle_one": "Year {year} · {season} · {count} dwarf",
+    "subtitle_other": "Year {year} · {season} · {count} dwarves",
+    "north": "North",
+    "south": "South",
+    "east": "East",
+    "west": "West",
+    "steps": "steps",
+    "world": "world {seed} · {world}",
+    "world_seed": "world {seed}",
+    "archetypes": {
+      "great_range": "great range",
+      "twin_ranges_pass": "twin ranges and a pass",
+      "lone_massif": "lone massif",
+      "highland_rim": "highland rim",
+      "broken_hills": "broken hills",
+      "basin": "basin",
+      "canyon_plateau": "canyon plateau",
+      "lakeland": "lakeland",
+      "rolling_plains": "rolling plains",
+      "river_valley": "river valley",
+      "coast": "coast",
+      "foothills": "foothills"
+    }
   }
 }

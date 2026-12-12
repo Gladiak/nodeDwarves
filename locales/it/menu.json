@@ -22,7 +22,10 @@
     "delete": "elimina",
     "change": "cambia",
     "type": "digita",
-    "new_seed": "nuovo seme"
+    "new_seed": "nuovo seme",
+    "next": "avanti",
+    "create": "crea",
+    "stop": "ferma"
   },
   "main": {
     "continue_label": "Continua",
@@ -36,6 +39,9 @@
     "colony_detail": "Guida una sola rocca dalla fondazione attraverso le Ere: riprendila, fondane una nuova o apri l’archivio delle colonie.",
     "kingdoms_hint_one": "{holds} rocche · {count} salvato",
     "kingdoms_hint_other": "{holds} rocche · {count} salvati",
+    "studio_label": "Laboratorio mappe",
+    "studio_hint": "immagini",
+    "studio_detail": "Disegna la mappa di un mondo come sfondo o poster: scegli il formato, il mondo e il momento, guardala nell'anteprima e salvala in immagini PNG e SVG.",
     "options_label": "Opzioni",
     "options_detail": "Personalizza le impostazioni del gioco.",
     "quit_label": "Esci",
@@ -337,5 +343,112 @@
     "from_backup": "dalla copia",
     "upgraded": "Salvata dalla v{from}: aggiornata alla v{to} al caricamento.",
     "no_preview": "Salvata prima che esistessero le anteprime."
+  },
+  "studio": {
+    "title": "LABORATORIO MAPPE",
+    "step_group": "Passo {index} di {total} · {name}",
+    "steps": {
+      "format": "Formato",
+      "world": "Mondo",
+      "moment": "Momento",
+      "create": "Crea"
+    },
+    "next": "Avanti: {step}",
+    "create": "Crea le immagini",
+    "creating": "Creazione delle immagini…",
+    "labels": {
+      "format": "Formato",
+      "width": "Larghezza",
+      "height": "Altezza",
+      "orientation": "Orientamento",
+      "dpi": "Qualità di stampa",
+      "rows": "Dettaglio",
+      "frame": "Cornice",
+      "landscape": "Paesaggio",
+      "seed": "Seme",
+      "worlds": "Mondi",
+      "years": "Anni giocati",
+      "season": "Stagione",
+      "time": "Luce"
+    },
+    "landscape_auto": "qualsiasi",
+    "formats": {
+      "phone": "Sfondo telefono",
+      "desktop": "Sfondo desktop",
+      "desktop_qhd": "Desktop QHD",
+      "uhd_4k": "Sfondo 4K",
+      "poster_a3": "Poster A3",
+      "poster_a2": "Poster A2",
+      "poster_a1": "Poster A1",
+      "free": "Misura libera"
+    },
+    "orientations": {
+      "landscape": "orizzontale",
+      "portrait": "verticale"
+    },
+    "dpi_value": "{dpi} dpi",
+    "rows_value": "{rows} righe",
+    "cells_value": "{columns}×{rows} celle",
+    "frame_on": "con cornice",
+    "frame_off": "solo mappa",
+    "years_value_one": "{count} anno",
+    "years_value_other": "{count} anni",
+    "years_none": "la fondazione",
+    "worlds_value_one": "{count} mondo",
+    "worlds_value_other": "{count} mondi",
+    "seed_range": "Semi {first}–{last}",
+    "seasons": {
+      "auto": "auto",
+      "all": "tutte e quattro"
+    },
+    "times": {
+      "both": "giorno e notte",
+      "day": "giorno",
+      "night": "notte"
+    },
+    "files_value_one": "{count} immagine",
+    "files_value_other": "{count} immagini",
+    "more_files_one": "…e {count} immagine in più",
+    "more_files_other": "…e altre {count} immagini",
+    "card_title": "LA MAPPA DA DISEGNARE",
+    "drawing": "Disegno del mondo…",
+    "rows": {
+      "format": "Formato",
+      "detail": "Dettaglio",
+      "moment": "Momento",
+      "frame": "Cornice",
+      "files": "Immagini",
+      "progress": "Avanzamento",
+      "saved": "SALVATE"
+    },
+    "help": {
+      "format": "Dove va l'immagine: sfondo del telefono o del desktop, schermo 4K, poster da stampare o una misura tua.",
+      "width": "Larghezza dell'immagine in pixel: ←→ la cambia, Invio la digita.",
+      "height": "Altezza dell'immagine in pixel: ←→ la cambia, Invio la digita.",
+      "orientation": "Il poster disteso sul lato lungo (orizzontale) o in piedi (verticale).",
+      "dpi": "Punti per pollice della stampa: 300 da guardare da vicino, 150 per un poster visto da lontano.",
+      "rows": "Quante righe di mappa contiene l'immagine: meno righe disegnano simboli più grandi, più righe una terra più fine.",
+      "frame": "La cornice cartografica: bordo dorato con titolo, rosa dei venti, legenda e scala.",
+      "landscape": "Il tipo di mondo: qualsiasi (lo sceglie il seme) o uno solo, dalla costa alla grande catena.",
+      "seed": "Il seme del mondo: → o R ne estrae uno nuovo, ← torna indietro, Invio lo digita.",
+      "worlds": "Quanti mondi: il seme scelto e i semi successivi, ognuno con le sue immagini. L'anteprima mostra il primo; ogni mondo è giocato a parte, quindi il tempo cresce con i mondi.",
+      "years": "Anni che il consiglio gioca la colonia prima dell'immagine: villaggi, campi e strade crescono sulla mappa.",
+      "season": "La stagione disegnata: auto (la prossima primavera o estate assestata dopo gli anni giocati), una stagione o tutte e quattro.",
+      "time": "La luce del giorno, la notte con le sue lanterne, o entrambe le immagini.",
+      "next": "Passa al passo successivo; Esc torna indietro.",
+      "create": "Disegna ora le immagini; Esc le ferma. Sono salvate in file PNG e SVG nella cartella del laboratorio."
+    },
+    "progress_start": "Avvio…",
+    "progress_play": "Anno {year} di {years} in corso…",
+    "progress_draw": "Immagine {index} di {total} in disegno…",
+    "progress_world": "Mondo {world} di {worlds} · {text}",
+    "done_one": "{count} immagine salvata in {dir}.",
+    "done_other": "{count} immagini salvate in {dir}.",
+    "cancelled": "Fermato: nessuna immagine salvata.",
+    "failed": "Non è stato possibile creare le immagini: {error}",
+    "messages": {
+      "invalid_seed": "Un seme è un numero intero da 0 a 4294967295.",
+      "invalid_size": "Una misura è un numero intero di pixel da {min} a {max}."
+    }
   }
 }

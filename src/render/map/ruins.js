@@ -19,7 +19,7 @@ const OPEN_WATER = new Set(['river', 'lake', 'sea']);
 const DEFAULT_SYMBOLS = {
   tower: 'o', keep: '#', rubble: '%', wall_top: '╤', wall_bottom: '╧', wall_side: '║',
   corner_nw: '╔', corner_ne: '╗', corner_sw: '╚', corner_se: '╝', column: 'î', fallen_column: '_',
-  road: '•', bridge: '╪', tomb: '0', shrine: 'Å', hamlet: 'æ', hamlet_large: 'Æ', elven: '₧', pit: 'ª',
+  road: '.', bridge: '╪', tomb: '0', shrine: 'Å', hamlet: 'æ', hamlet_large: 'Æ', elven: '₧', pit: 'ª',
 };
 const DEFAULT_CATALOGUE = {
   closures_max: 2, second_closure: 0.5, castle_large: 0.5, castrum: 0.55, town: 0.6, towers_min: 2,

@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { applyGlyphSet, refreshGlyphs } = require('./glyph_set');
 
 // Player preferences may only touch presentation and save settings, never gameplay.
 const ALLOWED_PREFIXES = ['display.', 'persistence.', 'startup.'];
@@ -99,10 +100,11 @@ function readLeafParent(root, parts) {
 // Presentation sections of a colony's display config: palettes and map effects only (never grid size, inset
 // size or terrain, which shape the world). A loaded colony takes them from the current config, so a theme or
 // colour change reaches old saves; the Options choices are applied on top (displayChoices).
-const PRESENTATION_KEYS = ['themes', 'colors', 'colorblind', 'day_night', 'weather_effects', 'map_animations', 'ruins', 'underrealm_view'];
+const PRESENTATION_KEYS = ['themes', 'colors', 'colorblind', 'day_night', 'weather_effects', 'map_animations', 'ruins', 'underrealm_view', 'cartography'];
 
-// Replace a loaded colony's presentation sections with the current config's, in place, and its map glyph
-// table (`symbols`), so a glyph change (the other characters' hollow face) reaches old saves too.
+// Replace a loaded colony's presentation sections with the current config's, in place, its map glyph
+// table (`symbols`) and every terrain glyph a glyph set touches (`display.glyph_sets`), so a glyph change (the other
+// characters' hollow face, the extended glyphs of E254) reaches old saves too; the player's glyph set applies after.
 function refreshPresentation(target, current) {
   const display = target && target.display;
   const source = current && current.display;
@@ -111,6 +113,9 @@ function refreshPresentation(target, current) {
     if (source[key] && typeof source[key] === 'object') display[key] = structuredClone(source[key]);
   }
   if (current.symbols && typeof current.symbols === 'object') target.symbols = structuredClone(current.symbols);
+  if (source.glyph_sets && typeof source.glyph_sets === 'object') display.glyph_sets = structuredClone(source.glyph_sets);
+  if (!Object.hasOwn(display, 'glyph_set') && typeof source.glyph_set === 'string') display.glyph_set = source.glyph_set;
+  refreshGlyphs(target, current);
   return target;
 }
 
@@ -128,9 +133,9 @@ function displayChoices(config, values) {
   return { ...choices, ...(values || {}) };
 }
 
-// Return a configuration copy with the player's stored preferences applied.
+// Return a configuration copy with the player's stored preferences applied (the chosen map glyph set included).
 function withPreferences(config, values) {
-  return applyPreferences(structuredClone(config), values, getMenuOptions(config));
+  return applyGlyphSet(applyPreferences(structuredClone(config), values, getMenuOptions(config)));
 }
 
 module.exports = {

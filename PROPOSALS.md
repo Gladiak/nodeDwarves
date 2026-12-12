@@ -127,3 +127,6 @@ extinctions (none in standard).
 
 Every step changes the game: after each adopted one the champion and the council are rescored, and the preset tiers
 rechecked when the hard tier moves.
+
+`LIFE_SIM.md` (2026-12-12) takes another direction, a life-sim sandbox where the player follows a family and picks
+the tension; its Forge's storytellers (section 5.5) would reuse 2.2, 3.1 and 4.3 once they exist.

@@ -13,8 +13,10 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 
 ![The start menu over the world map](assets/NodeDwarves_1.png)
 ![Founding a new hold: scenarios by difficulty, the world of the chosen seed and the founding caravan](assets/NodeDwarves_2.png)
-![A colony in its seventh year: the map, the colony dashboard and the key bar](assets/NodeDwarves_3.png)
+![A colony in its seventh year on a river valley: the cartographic map, the colony dashboard and the key bar](assets/NodeDwarves_3.png)
 ![The Colony Report Overview: status tiles, what pulls the colony down, what holds it up and next year](assets/NodeDwarves_4.png)
+![The map studio: the world step, a batch of four coasts on seeds 34-37, with the preview of the first](assets/NodeDwarves_5.png)
+![A desktop wallpaper made in the map studio: a coast colony after 15 years, in its cartographic frame](assets/NodeDwarves_6.png)
 
 ## Highlights ✨
 
@@ -61,6 +63,7 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
 - 🍺 Beer is a luxury: it takes water and cultivated grain, and is brewed only when both are to spare.
 - ❄️ Every season stays readable: in winter the snow keeps forests green, water ice-blue and buildings warm, so the hold never fades into the landscape.
 - 🏔️ Every world has its own shape: a sea coast with bays and islands (the most common), a broad river valley, foothills under a high range, rolling plains, a great mountain range, twin ranges with a pass, a lone massif, a highland rim, broken hills, a lake basin, a plateau cut by canyons or a land of lakes. Mountains, rims and cliffs stand anywhere on the map, uneven and cut by passes, so no two valleys look alike. Rivers run down from the heights, the wind leaves dry steppe behind the mountains, reed marshes fill the wet hollows (slow and unhealthy ground), and rock faces block the way. Mountains are drawn with light and shade, all in the classic CP437 character set, and the land changes with height: conifers on the mountain slopes, alpine meadows above the tree line and snowfields whose line comes down in winter and climbs back in summer.
+- 🧭 The map reads like a map: open land stays quiet (tufts of grass, a few dots, bare ground) so villages, fields and roads stand out; lakes and the sea are drawn as masses of water, the sea in depth bands from the surf to the open water with foam on the shore and sandy beaches; great rivers flow on their water and brooks as thin lines, each starting at a spring `•`, with waterfalls `░` where a river drops; rock faces are stippled in dots, dense along the clifftop and thinning downhill, with a little scree at their foot, and hills grow sparse at the edges of their masses. Boats, weirs and herds on the water keep the water under them, and at night the water darkens with the land. **Options** → Map switches back to the classic look (every tile with its own symbol); the game is the same either way.
 - 🏚️ Every world also keeps the ruins of a lost civilization: a castle on a rise above the river, an old legion camp, a broken wall across a mountain pass, the crop marks and fallen columns of a buried town, lone watchtowers, old paved roads with broken bridges and roadside tombs, a wayside shrine, an abandoned hamlet, an elven ruin deep in the forest, a dark pit under the cliffs. They stand on open land, hills and forest (never on rock or water), drawn in thin stone-grey lines; they are scenery only, and a ruin the colony builds over gives way to the village.
 - 🗺️ Every map has its own character: richer or poorer fields and springs, milder or harsher winters, quieter or busier raiders. The same seed always gives the same world.
 - 🏛️ Without an AI, the Colony Council steers with simple, fixed rules: more providers when the harvests run thin,
@@ -141,12 +144,20 @@ measurements and training refuse to run on them, because their games differ in t
 
 ```bash
 npm install
+npm run font:install   # 🔤 once: the map's font, DejaVu Sans Mono, for your user (no admin rights)
 npm start
 ```
 
-🏔️ The opening menu greets you with torch-lit gold letters over the living world map. Pick
+🔤 The map draws trees `⍋`, houses `⌂`, shaded mountains `◭▲`, arched hills `⌒◠` and rivers and roads with rounded
+bends `╭╮╰╯` from the DejaVu Sans Mono font, shipped in `assets/fonts/`. A program cannot pick a terminal's font, so
+`npm run font:install` copies it into your fonts folder (macOS, Linux or Windows) and tells you where to choose it in
+your terminal (iTerm2, Terminal, Windows Terminal, VS Code, ...). Any font with those characters works too; on a
+terminal without them choose **Options** → Map glyphs → Classic, the DOS characters every terminal shows.
+
+🏔️ The opening menu greets you with torch-lit gold letters over the world map. Pick
 **Continue** (`c`, your latest game, a colony or a Seven Kingdoms world), **One colony** (`u`),
-**The Seven Kingdoms** (`k`), **Options** (`o`) or **Quit** (`q`) with the arrows and Enter; Esc goes back.
+**The Seven Kingdoms** (`k`), the **Map studio** (`m`, wallpapers and posters, see Maps & Posters below), **Options** (`o`)
+or **Quit** (`q`) with the arrows and Enter; Esc goes back.
 **One colony** opens the colony's own door: **Continue colony**, **New colony** (`n`, also straight from the
 home screen) and the **Colony archive** (`l`, likewise). In the archive, `d` asks to delete the selected
 colony and `d` again deletes it (its checkpoint and backup) for good.
@@ -161,13 +172,14 @@ on exactly the world you see. The archive shows every save with a mini-map of th
 colony, its population trend, food and water stores, season and year.
 ⚙️ **Options** (←/→ to change) set the language (🇬🇧 English or 🇮🇹 Italiano for every menu, panel, event, the Colony Report, the dwarf
 sheet's lore and the map dashboard; names of dwarves, places and factions stay as they are), the starting speed, colors, the color theme (🎨 Catppuccin Macchiato by default, or
-the classic Forge palette), a color-blind palette, menu animations, map animations
+the classic Forge palette), a color-blind palette, map animations
 (🌊 rivers shimmer downstream and lakes ripple, colour only), weather on the map (☁️ clouds large and small drifting
 with the wind, 🌧️ rain rings on the water, 🔥 patches of grass drying to straw in a drought and ❄️ in the cold frost on
 the meadows and snowfields coming down the mountains; colour only, every symbol stays where it is, clouds and rain fade out at night, and it
 holds still while the game is paused), day and night (☀️ a long day and 🌙 a shorter
 night, about 30 and 10 seconds at 1x, with a slow dusk and dawn; at night the land, fields, herds and travellers darken and 🏮 lantern light glows
 warm around villages, houses and roads; the map stays in daylight at the highest speeds), the ruins on the map (🏚️ scenery only),
+the map's look (🧭 cartographic or classic), the map glyphs (🔤 extended or classic),
 whether the lens pauses the game,
 autosave interval, save on exit and the tips for new players; your choices are kept in `saves/preferences.json` and never change the simulation.
 Press `s` to save and `Esc` twice to save and go back to the menu; autosave and a final save on
@@ -358,8 +370,19 @@ measured).
 
 ## Maps & Posters 🖼️
 
-The game's own renderer draws the map alone (no panels, frame or key bar) into PNG + SVG (in `maps/`,
-git-ignored), ready for a dwarven poster 🧔🏔️, each one by day and by night 🌙 (lit by its villages,
+🎨 The **Map studio** (`m` in the start menu) makes them without a command line, in four steps:
+**Format** (a phone or desktop wallpaper, desktop QHD, 4K, an A3, A2 or A1 poster with its print quality and
+orientation, or a free size typed in pixels; the detail in map rows; the frame on or off), **World** (any kind of world
+or one kind, from a coast to a great range, its seed: → or `r` rolls a new one, ← goes back, Enter types one, and
+how many worlds: up to 16, the seed and the seeds after it, for a whole batch of maps 🗺️🗺️🗺️),
+**Moment** (the years the council plays first, the season and day, night or both) and **Create**. The card shows the
+exact world the picture will draw, in its season, and a bar follows the colony's years and each picture while
+they are made (Esc stops them); the pictures land in `maps/studio/`.
+
+The game's own renderer draws the map alone (no panels or key bar) into PNG + SVG (in `maps/`,
+git-ignored), with the map's font embedded so they look the same on every computer, ready for a dwarven poster 🧔🏔️, inside a cartographic frame 🧭: a gold border with graduation ticks,
+a title cartouche (the colony's name, year, season and dwarves), a compass rose, a legend and a scale in steps
+(`--frame=false` leaves it out, `--language=it` writes it in Italian; the in-game export uses your language), each one by day and by night 🌙 (lit by its villages,
 buildings and roads; `--time=day` or `--time=night` for one of them). The presets first play the colony for
 12,000 ticks (about 15 years, the council at the helm) so fields, houses, roads, canals and mines stand on
 the land, among the ruins of the world's lost civilization; dwarves and wandering herds are left out. Without `--season` the picture is taken at the next end
@@ -378,8 +401,8 @@ npm run map:export -- --paper=a1 --dpi=200 --portrait --rows=140 --ticks=12000  
 npm run map:export -- --help  # every option: cells, scale, font, colours, Underrealm layers, a saved state
 ```
 
-Add `--seed=<n>` for a chosen world, `--season=winter` (or `all`) for its mood and `--ticks=0` for the
-untouched land. A phone wallpaper, for example (iPhone 15 Pro Max):
+Add `--seed=<n>` for a chosen world, `--archetype=coast` (or `river_valley`, `great_range`, ...) for one kind
+of world, `--season=winter` (or `all`) for its mood and `--ticks=0` for the untouched land. A phone wallpaper, for example (iPhone 15 Pro Max):
 
 ```bash
 npm run map:export -- --resolution=1290x2796 --seed=7 --ticks=12000 --outDir=maps/phone
@@ -413,6 +436,11 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
   numbers, and what was built and measured.
 - [TRADE.md](TRADE.md): how money, caravans and trade with towns beyond the map could make a colony rich 💰, and
   what that would change in today's game.
+- [LIFE_SIM.md](LIFE_SIM.md): how the colony could become a life-sim sandbox 🏡: a family to follow across the
+  generations, inner lives, the ancestors' gifts, a world forge, a hall of every colony played, and the Seven
+  Kingdoms reborn as one realm among six neighbours 👑.
+- [DESKTOP.md](DESKTOP.md): the plan for a native desktop window 🖥️: the map zoomed and panned across the whole
+  screen, panels at their own size, the font built in and the mouse, step by step.
 - [AGENTS.md](AGENTS.md): contributor and agent rules.
 - `config.json`: authoritative configuration and tunable defaults.
 
@@ -435,7 +463,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - `src/i18n.js` and `locales/`: interface translations (one folder per language, English the source and fallback);
   `src/render/event_text.js` translates event texts on screen.
 - `src/render/`: terminal views: the map (`map/`), in-game panels (`panels/`), the lens (`lens/`) and the guild
-  panel (`guild/`); `src/runtime/` the menus and controls, `src/telemetry/` the Colony Report and diagnostics.
+  panel (`guild/`); `src/runtime/` the menus (the map studio included) and controls, `src/telemetry/` the Colony
+  Report and diagnostics.
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: `test/` (the `npm test` suites), `validate/`, `ai/` (training recipe, scorecard, champion),
   `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, config read checks, import cycle check, map export, cleanup).
@@ -446,6 +475,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - `benchmark_cache/`: shared deterministic benchmark baseline.
 - `debug/`: current JSON validation and comparison reports.
 - `chronicles/`: generated Chronicle exports (git-ignored).
+- `maps/`: exported maps and the map studio's pictures (git-ignored).
+- `assets/`: the README's screenshots and, in `fonts/`, the map's font (DejaVu Sans Mono, with its licence).
 - `saves/`: local colony checkpoints, backups and menu preferences (git-ignored).
 - `.cache/`: local snapshot banks and scorecard results, rebuilt on demand (git-ignored).
 
@@ -456,4 +487,5 @@ Start with `AGENTS.md` for standards and `DEVELOPMENT.md` for the current plan a
 
 ## License 📄
 
-MIT
+MIT. The map's font in `assets/fonts/` is DejaVu Sans Mono 2.37, unmodified, under its own free licence
+(`assets/fonts/LICENSE`: Bitstream Vera and public domain).

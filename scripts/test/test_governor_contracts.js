@@ -2162,7 +2162,10 @@ function validateWarriorsAiPhase6Contract(tmpDir) {
     columns: Number(config.display.width || 90),
     rows: Number(config.display.height || 45),
   });
-  const state = createInitialState(config, runtime);
+  // A fixed world and founders (the config's terrain seed 0 draws a new world each run), with one prime adult as in
+  // the other phases: most founders start as children, and 7% of random fixtures had no adult.
+  const state = withDeterministicRandom(6101, () => createInitialState(config, runtime));
+  ensureAdults(state, config, 1);
   state.tick = 320;
 
   const adults = (Array.isArray(state.dwarves) ? state.dwarves : [])
