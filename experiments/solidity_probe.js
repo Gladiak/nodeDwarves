@@ -12,9 +12,11 @@ the state (a tracked game is identical to an untracked one).
 
 Usage:
   node experiments/solidity_probe.js --player default|policy:<file> [--profile '{"family":{"u":0,"from":9600}}']
-    [--horizon 20k] [--ticks <n>] [--games 48] [--seed-base 2800001] [--stride 1] [--seeds a,b,...] [--stop-at-cycle] [--workers 10] --out <file>
+    [--horizon 20k] [--ticks <n>] [--games 48] [--seed-base 2800001] [--stride 1] [--seeds a,b,...] [--stop-at-cycle]
+    [--size <width>x<height>] [--workers 10] --out <file>
   (--stride k plays every k-th game of the plan: set D with --stride 2 keeps 12 standard games and 4 of each hard scenario;
-  --seeds plays only the listed games of the plan, each the same game it is in the full set)
+  --seeds plays only the listed games of the plan, each the same game it is in the full set;
+  --size founds every game's world at that terminal size instead of the measured 190x60, E261)
   node experiments/solidity_probe.js --report <file> [<file> ...]
 */
 
@@ -65,7 +67,14 @@ function probeOptions(options, config) {
   return { plan: horizon.plan, ticks: options.ticks || horizon.ticks, episodes: options.games || horizon.games,
     seedBase: options.seedBase, sampleEvery: 250, stepTicks: ev.councilStepTicks, rewardEvery: ev.rewardEveryTicks,
     ...(horizon.plan === 'mixed' ? { scenarios: horizon.scenarios.join(',') } : {}), set: ['endgame.enabled=true', ...options.set],
-    players: options.player, workers: options.workers };
+    players: options.player, workers: options.workers, ...(options.size ? { size: parseSize(options.size) } : {}) };
+}
+
+// A `--size` value, "<width>x<height>" in terminal cells.
+function parseSize(text) {
+  const match = /^(\d+)x(\d+)$/.exec(String(text).trim());
+  if (!match) throw new Error(`--size must be <width>x<height>, not ${text}`);
+  return { width: Number(match[1]), height: Number(match[2]) };
 }
 
 // Sum of a ledger book (cumulative per cycle), transfers and trade out left out.

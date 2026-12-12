@@ -317,14 +317,16 @@ function runEpisode(task, options, hooks = {}) {
       config.display = config.display || {};
       config.display.terrain = { ...(config.display.terrain || {}), seed: task.seed };
       applyConfigSets(config, options.set);
-      // The standard game's terminal size (`ai.evaluation.standardSize`, shared with gate banks, E83).
-      const size = standardSize(base);
+      // The standard game's terminal size (`ai.evaluation.standardSize`, shared with gate banks, E83), or the world
+      // size a measurement asks for (`options.size`, the solidity probe's `--size`).
+      const size = options.size || standardSize(base);
       const display = { ...config.display, autoSize: false, width: size.width, height: size.height };
       runtime = buildRuntime(display, { columns: size.width, rows: size.height });
     } else {
       config = buildEvalConfig(base, task.scenario);
       applyConfigSets(config, options.set);
-      const display = config.display || {};
+      const display = options.size ? { ...(config.display || {}), width: options.size.width, height: options.size.height }
+        : (config.display || {});
       runtime = buildRuntime(display, { columns: Number(display.width || 80), rows: Number(display.height || 24) });
     }
     const state = snapshotState || createInitialState(config, runtime);
