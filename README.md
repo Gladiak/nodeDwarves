@@ -4,9 +4,10 @@ NodeDwarves is an autonomous ASCII dwarf-colony simulator that runs entirely in 
 Start a run, watch the settlement react to shortages and crises, and tune the system like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v3.7.0 - Bells and Bridges**: raiding beasts hunt the dwarves where they work, the village's alarm bell sends everyone indoors, guards patrol the far fields in pairs and fight by their Warrior League rating, rivers are forded, lakes swum and frozen water walked (with a risk of drowning), bridges rise over the busiest crossings, and the mines yield rock salt for the larders and the herds while weirs catch the river runs. 🔔🛡️🌉🧂
-Before it, **v3.6.0 - Salt and Sea** brought a real sea along the coast worlds, fishing huts on lakes and rivers, fishing hamlets with jetties, boats and crews that sail to the grounds beyond the horizon, a lighthouse against the storms, salt pans to cure the catch, treasures in the nets now and then, and fresh water on the coast from wells that turn brackish when overdrawn, rain cisterns and a still. 🌊🎣🧂⛵
-Earlier, **v3.5.0 - The Deep and the Wild** grew villages in their own shape with wild herds on their ranges and an Underrealm carved by its rock and watered, **v3.4.0 - The Seven Kingdoms** founded seven holds on one World map, trading by caravan, signing pacts and quarrelling over roads, **v3.3.0 - A Hold in Two Tongues** brought the whole game in English or Italian and a lens to look at any tile of the map, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
+Current release: **v3.8.0 - Ore and Ink**: an Age now ends when the colony has worked out its mountain's lode, half of it in the surface veins and the rest deep below, the temple no longer waits for the ruins' artifacts, latrines grow in level instead of in number and nothing is built in the middle of a lake; the map is drawn like a real map (quiet land, the sea in depth bands, rivers with their springs and falls, stippled cliffs, trees and houses from a shipped font), and the map studio turns any world into a wallpaper or a poster. ⛏️🗺️🖋️🏔️
+Before it, **v3.7.0 - Bells and Bridges**: raiding beasts hunt the dwarves where they work, the village's alarm bell sends everyone indoors, guards patrol the far fields in pairs and fight by their Warrior League rating, rivers are forded, lakes swum and frozen water walked (with a risk of drowning), bridges rise over the busiest crossings, and the mines yield rock salt for the larders and the herds while weirs catch the river runs. 🔔🛡️🌉🧂
+Earlier, **v3.6.0 - Salt and Sea** brought a real sea along the coast worlds, fishing huts on lakes and rivers, fishing hamlets with jetties, boats and crews that sail to the grounds beyond the horizon, a lighthouse against the storms, salt pans to cure the catch, treasures in the nets now and then, and fresh water on the coast from wells that turn brackish when overdrawn, rain cisterns and a still. 🌊🎣🧂⛵
+and before that **v3.5.0 - The Deep and the Wild** grew villages in their own shape with wild herds on their ranges and an Underrealm carved by its rock and watered, **v3.4.0 - The Seven Kingdoms** founded seven holds on one World map, trading by caravan, signing pacts and quarrelling over roads, **v3.3.0 - A Hold in Two Tongues** brought the whole game in English or Italian and a lens to look at any tile of the map, **v3.2.0 - The Explorers' Guild** sent parties of idle dwarves on missions off the map, and **v3.1.0 - A Clearer Hold** brought a start menu with saved colonies, a Colony Report that explains the colony at a glance, a key bar and tips for new players. 🗺️📊
 Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, herds and hunts. 🌾🐄🏹
 
 ## Screenshots 📸
@@ -442,12 +443,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - [DEVELOPMENT.md](DEVELOPMENT.md): game specification, where the game stands, measurement protocol and open steps.
 - [TRAINING.md](TRAINING.md): how to train the AI: routine, commands, reading the console, theory.
 - [PROPOSALS.md](PROPOSALS.md): ideas to make the game more stimulating 💡, each with how it would be measured.
-- [FISHING.md](FISHING.md): fishing, salt pans and fresh water on the coast 🎣: the design, built on real-world
-  numbers, and what was built and measured.
 - [TRADE.md](TRADE.md): how money, caravans and trade with towns beyond the map could make a colony rich 💰, and
   what that would change in today's game.
-- [LODE.md](LODE.md): a new end for the Age ⛏️: the colony works out its mountain's lode, and every system helps it
-  dig faster.
 - [BALANCE.md](BALANCE.md): what a dwarf is worth ⚖️: who works, who stands idle, and how a bigger colony could
   really get more done.
 - [LIFE_SIM.md](LIFE_SIM.md): how the colony could become a life-sim sandbox 🏡: a family to follow across the

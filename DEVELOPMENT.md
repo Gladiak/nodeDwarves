@@ -14,13 +14,21 @@ git show e7c6c35:EVIDENCE.md    # E122-E157: idle-hands and avoidable-death stud
 git show 350f27d:STRATEGY.md    # E1-E121: the game v2 plans (G1, P, Q, W, X, I, T, S, A, R, ...) and their decision log
 ```
 
+```bash
+git show 19a7d4a:FISHING.md     # fishing, the sea, salt, coastal water, weirs, ice and swimming: the design and what was built (game 3.6.0-3.7.0)
+```
+
+```bash
+git show 19a7d4a:LODE.md        # the lode Age end: the design, what was built and measured, the release checklist (game 3.8.0)
+```
+
 Tags in code comments and `AGENTS.md` point into those archives: `EVIDENCE.md E<n>` or `EVIDENCE.md 6.1` (the
-guild plan) into the first, `STRATEGY.md G1 V3`, `E69` (up to E121) or `plan X` into the second. New evidence
-rows here continue from E158.
+guild plan) into the first, `STRATEGY.md G1 V3`, `E69` (up to E121) or `plan X` into the second, `FISHING.md 13`
+or `FISHING.md 14.4` into the third and `LODE.md 13.2` into the fourth. New evidence rows here continue from E158.
 
 Contents:
 1. Goal and game specification
-2. Where the game stands (v3.6.0)
+2. Where the game stands (v3.8.0)
 3. Measurement protocol
 4. What is known (summary of the archive)
 5. Open steps
@@ -58,7 +66,23 @@ Avoidable deaths: every death except old age (starvation, thirst, cold, disease,
 ruins expeditions, hunting accidents, guild missions; `AVOIDABLE_CAUSES` in `src/ai/outcome_reward.js`). Every
 life counts: an avoidable death must cost more than a new life can earn (E73).
 
-## 2. Where the game stands (v3.7.0)
+## 2. Where the game stands (v3.8.0)
+
+Game 3.8.0 (2026-12-12) is the lode release: the 3.7.0 game below with a new Classic Age end, the lode (`LODE.md`,
+E224-E228): the Age ends when the colony has worked out its mountain's ore (a reserve of 103,800, half of it in the
+surface veins), mined by the council's mining rule with mine places by level, one mine a village and the veins below
+ground found faster with every miner on the floor (B1, `BALANCE.md`). The ruins stay an optional enterprise and the
+temple no longer waits for the artifacts (E230); latrines are raised in level instead of multiplied (E227) and nothing
+is built in rivers and lakes (E226). Colonies saved before 3.8.0 keep the artifacts' Age end (E229); the dashboard,
+the Colony Report, the lens, the Event Log and the passage between Ages show the lode (E229-E232). Judged by the
+efficiency rule on the complete set (E234, `experiments/runs/2026-12-10_complete/`): the Age as soon or sooner (set D
+-426 ticks, the fresh set -829), 36-66 more dwarves in the second half, a third fewer avoidable deaths (deep-raid
+deaths 6.8 -> 3.3 a game on set D), 96 Ages ended in every arm and no extinction, famine or drop; the artifacts (8
+against 10) and the deepest floor (8 against 9) are reported. Six presets take the tier they now measure (E235); the
+promotion gate judges the first Age end (E238) and the champion, `continue/c03_continue` (E245, trained under the
+lode reward), ends the first Age about 500 ticks sooner than the one before it. The release also carries the
+cartographic map, the map studio and the shipped map font (E251-E254, presentation only, below). The World map's
+holds keep their rules (`kingdoms.colonyOverrides`).
 
 Game 3.7.0 (2026-12-09) is the credibility release: the 3.6.0 game below with raids of place (the beasts hunt the
 nearest dwarves out of doors, the village's alarm bell sends everyone within 10 cells of a centre indoors, a dwarf
@@ -419,7 +443,8 @@ are in the evidence rows (section 7) and the archives.
     together they fail set D's hard tier on surface-raid deaths (+2.25 a game, SE 0.94; the fresh set +0.08), half
     of it the crossing slowing the run home before a raid ends; salt and the weirs look neutral and need their own
     fresh-set check, the crossing a safe way home first. Open: the stages left out (the harbour, `seamanship`, council
-    levers).
+    levers) and stage 6 of the design (fish ponds; salt and fish on the World map's market). `FISHING.md` is
+    archived in git at 19a7d4a.
 14. The version after 3.7.0 (with any change to the saved session shape): drop the inert state fields the maintenance
     pass kept (`houseStorage`, the landmarks record, `reproductionStats.resourceFactorSum` and `crowdingFactorSum`,
     E215) with a migration, and the corner guard in `isBuildableCell` (`RESERVED_CORNER`: cells 0-1, 0-1 stay
@@ -437,8 +462,12 @@ are in the evidence rows (section 7) and the archives.
     upgrade slots (E221, not adopted) are judged again only under the new Age and curve. Open decisions in `LODE.md`
     section 11. Built behind switches and measured with B1 (E224, `LODE.md` 13) and split by layer with B1 below ground
     (E225, `LODE.md` 13.1): the candidate (surface share 0.5, vein pace 0.1) ends the Age as today within one SE, goes to
-    the eighth floor, lets labour count up to the council's size and halves the deep raids' deaths; next capacity past
-    the council's size, then the player's view, game 3.8.0 and the complete set.
+    the eighth floor, lets labour count up to the council's size and halves the deep raids' deaths. Released in game 3.8.0
+    (E228-E236: turned on, saves and the player's view, the ruins and the temple, the complete set, the presets and
+    the champion; `LODE.md` archived). Open, from `LODE.md` 13.2: a descent below ground that keeps the dwarves (the
+    advance order ends the Age 1,600 ticks sooner with 90-100 fewer dwarves, E234), the mine's level curve and the
+    rare-mineral rules judged again under the lode, and capacity past the council's size (more births still do not
+    end the Age sooner beyond it).
 17. Labour and balance (`BALANCE.md`, E222): half the able adults stand idle at every size, production capacity is
     fixed by building caps, water alone bounds growth and the ore intake stops growing near 500 dwarves, so more dwarves
     do not end the Age sooner. Staged as in `BALANCE.md` section 6: the labour census in `experiments/solidity_probe.js`
@@ -790,3 +819,4 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-12 | E253 | Rock faces on the cartographic map are stippled: Braille dots dense on the clifftop and thinning downhill, thicker in the shade, in slate, with a little scree below; the teeth, hachures and shadows are gone. Braille is the map's one exception to CP437, and the export pins it to its cells. |
 | 2026-12-12 | E254 | The map draws trees, houses, shaded mountains, arched hills and rounded river and road bends from DejaVu Sans Mono, shipped in `assets/fonts/` with its licence, installed by `npm run font:install` and embedded in the exports; Options > Map glyphs: Classic keeps the CP437 table for terminals without it. The simulation is unchanged. |
 | 2026-12-12 | - | The life-sim direction (`LIFE_SIM.md`): the player as the colony's author and ancestor, never the policy's competitor, and no section needing a training. The user's order: the Annals, the Seven Kingdoms reborn (one Classic realm among six abstract neighbours, replacing the seven whole colonies, which stay frozen meanwhile), the Merchants, the House, private life, the Forge, the Ancestors' Spirit, the Colony Lab (optional); thirteen of fifteen design decisions closed (its section 12), the House as the default way to play and the seven-colony mode's future left for their sections. Open step 21. |
+| 2026-12-12 | Release | Game 3.8.0, Ore and Ink: `refactor/age-end` (the lode Age end, latrine levels, no building on water, the gate and the training under the lode, E221-E250) merged with the cartographic map, the map studio and the shipped map font (E251-E254); the merged game plays as the branch's tick for tick (`sim_fingerprint.js`, seeds 101-404, 8,000 ticks, classic glyphs: IDENTICAL). `FISHING.md` and `LODE.md`, built and released, are archived in git at 19a7d4a. |
