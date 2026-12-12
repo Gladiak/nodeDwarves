@@ -3300,9 +3300,9 @@
       }
     },
     "reward": {
-      "population": 1,
+      "population": 2,
       "populationScale": 100,
-      "deaths": 10,
+      "deaths": 20,
       "distress": 1,
       "distressThreshold": 0.6,
       "reserves": 0.3,

@@ -124,9 +124,9 @@ const sum = (terms) => Object.values(terms).reduce((a, b) => a + b, 0);
 // ahead counts `life`, one at the maximum age 0), so an ageing cohort loses value before it dies;
 // `sqrt` makes the population term concave, shrinking what a boom adds; `reserves` replaces the reserve weight.
 // `deaths` replaces the avoidable-death weight (a death worth more than a birth's lifetime value when large).
-// `lode` and `ageEnd` (E239) replace the lode-progress and Age-end weights.
+// `lode` and `ageEnd` (E239) replace the lode-progress and Age-end weights; `population` (E249) the population weight.
 function candidate({ extinction = null, drawdown = 0, life = 0, sqrt = false, reserves = null, deaths = null, fromWeights = false,
-  lode = null, ageEnd = null } = {}) {
+  lode = null, ageEnd = null, population = null } = {}) {
   return (prev, cur, ctx) => {
     const t = baseTerms(prev, cur, ctx.w);
     if (lode !== null) t.lode = lode * lodeGain(prev, cur);
@@ -134,6 +134,7 @@ function candidate({ extinction = null, drawdown = 0, life = 0, sqrt = false, re
     if (reserves !== null) t.reserves = cur.pop > 0 ? reserves * cur.reserve : 0;
     if (deaths !== null) t.deaths = -deaths * gain(cur.avoidableDeaths, prev.avoidableDeaths);
     if (extinction !== null && t.extinction) t.extinction = -extinction;
+    if (population !== null) t.population = population * (cur.pop / ctx.w.populationScale);
     if (life) t.population = ctx.w.population * life * (cur.lifeAhead / ctx.w.populationScale);
     else if (sqrt) t.population = ctx.w.population * Math.sqrt(cur.pop / ctx.w.populationScale);
     let total = sum(t);
@@ -197,6 +198,15 @@ for (const ageEnd of [1000, 3000, 10000]) CANDIDATES[`age_${ageEnd}`] = candidat
 for (const [lode, ageEnd] of [[1000, 1000], [2000, 2000], [5000, 3000], [5000, 5000], [10000, 5000], [20000, 5000], [20000, 10000],
   [30000, 10000], [5000, 10000], [10000, 10000], [10000, 20000], [20000, 20000]]) {
   CANDIDATES[`lode_${lode}_age_${ageEnd}`] = candidate({ ...TODAY, lode, ageEnd });
+}
+// E249: the dwarves weighed more against the E243 lode terms (a sooner Age end bought with a smaller colony, E248).
+const LODE = { ...TODAY, lode: 10000, ageEnd: 20000 };
+for (const population of [1.5, 2, 3, 5]) CANDIDATES[`pop_${population}_lode_10000_age_20000`] = candidate({ ...LODE, population });
+for (const drawdown of [2, 3, 5]) CANDIDATES[`dd_${drawdown}_lode_10000_age_20000`] = candidate({ ...LODE, drawdown });
+CANDIDATES.pop_2_dd_2_lode_10000_age_20000 = candidate({ ...LODE, population: 2, drawdown: 2 });
+// The price of a life kept (E73: an avoidable death costs about one dwarf held through the second half): deaths scale with population.
+for (const population of [1.5, 2, 3]) {
+  CANDIDATES[`pop_${population}_deaths_${10 * population}_lode_10000_age_20000`] = candidate({ ...LODE, population, deaths: 10 * population });
 }
 CANDIDATES.recorded.recorded = true;
 
@@ -315,6 +325,7 @@ function screen(options) {
   // sooner and keeps no fewer dwarves over the span both lived (the gate's Age mode would rank them that way whatever
   // its thresholds); each candidate is scored on the share of them its return ranks the same way.
   const clearPairs = [];
+  const tradePairs = [];
   if (options.goal === 'age') {
     const games = data.map((d) => d.games.map((g) => ({ rows: rowsOf(d, g), end: ageEndOf(d, g) })));
     const spanPop = (rows, span) => { const xs = rows.filter((r) => r.tick <= span); return xs.reduce((a, r) => a + r.pop, 0) / Math.max(1, xs.length); };
@@ -327,6 +338,9 @@ function screen(options) {
           const span = Math.min(A.end, B.end, ticks);
           const sooner = A.end < B.end ? 1 : -1;
           if (sooner === (spanPop(A.rows, span) >= spanPop(B.rows, span) ? 1 : -1)) clearPairs.push({ a: names[a], b: names[b], g, better: sooner });
+          // E249: a trade-off pair, the Age sooner bought with fewer dwarves over the common span; the gate's span guard
+          // refuses the sooner player, so a reward that agrees with the gate ranks the larger colony first.
+          else tradePairs.push({ a: names[a], b: names[b], g, better: -sooner });
         });
       }
     }
@@ -362,6 +376,8 @@ function screen(options) {
     if (clearPairs.length) {
       const share = (values) => clearPairs.filter((p) => Math.sign(values[p.a][p.g] - values[p.b][p.g]) === p.better).length / clearPairs.length;
       entry.efficiency = { whole: share(total), ...Object.fromEntries(starts.map((st) => [st, share(disc[st])])) };
+      const trade = (values) => tradePairs.filter((p) => Math.sign(values[p.a][p.g] - values[p.b][p.g]) === p.better).length / Math.max(1, tradePairs.length);
+      entry.tradeOff = { whole: trade(total), ...Object.fromEntries(starts.map((st) => [st, trade(disc[st])])) };
       efficiency[name] = entry.efficiency;
     }
     if (pair) {
@@ -394,6 +410,12 @@ function screen(options) {
     console.log(['candidate', 'whole', ...starts.map((st) => `@${st / 1000}k`)].join(' | '));
     for (const [name, e] of Object.entries(efficiency)) {
       console.log([name.padEnd(20), e.whole.toFixed(3), ...starts.map((st) => e[st].toFixed(3))].join(' | '));
+    }
+    console.log(`trade-off pairs: ${tradePairs.length} (the Age sooner with fewer dwarves over the common span; share ranking the larger colony first)`);
+    console.log(['candidate', 'whole', ...starts.map((st) => `@${st / 1000}k`)].join(' | '));
+    for (const [name, entry] of Object.entries(report.candidates)) {
+      const e = entry.tradeOff;
+      if (e) console.log([name.padEnd(20), e.whole.toFixed(3), ...starts.map((st) => e[st].toFixed(3))].join(' | '));
     }
   }
   const out = path.join(options.session, 'reward_screen.json');
