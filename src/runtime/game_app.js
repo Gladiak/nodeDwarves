@@ -24,7 +24,7 @@ const { renderScreen, renderLayers } = require('../render');
 const { buildTooSmallFrame } = require('../render/too_small');
 const { moveLegendPage } = require('../render/panels/legend_panel');
 const {
-  getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
+  getLensSettings, createLens, openLens, closeLens, moveLens, placeLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
   toggleLensDetail, setLensTheme, lensTargetOfEvent, dwarvesAt, lensCellAllowed, nearestAllowedCell,
 } = require('../render/lens/lens');
 const { startItem, cycleDetailItem, detailDwarfId } = require('../render/lens/lens_detail');
@@ -83,6 +83,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   let loopTimer = null;
   let redrawQueued = false;
   let inputListener = null;
+  let pointerListener = null;
   let removeResizeHandler = null;
   let menuConfirmUntilMs = 0;
   const MENU_CONFIRM_MS = 3000;
@@ -312,6 +313,8 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     clearTimeout(loopTimer);
     if (inputListener) inputListener();
     inputListener = null;
+    if (pointerListener) pointerListener();
+    pointerListener = null;
     if (removeResizeHandler) removeResizeHandler();
     removeResizeHandler = null;
     if (session && saveSettings.enabled && saveSettings.saveOnExit) checkpointGame('exit');
@@ -536,6 +539,26 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       handleInput(text);
       scheduleKeyRedraw();
     });
+    // The window's mouse (DESKTOP.md step 7): a press on the map's cells; hosts without a pointer have no `onPointer`.
+    pointerListener = typeof host.onPointer === 'function' ? host.onPointer((event) => {
+      handlePointer(event);
+      scheduleKeyRedraw();
+    }) : null;
+  }
+
+  // A press on a map cell: the lens opens there, or its cursor moves there; a press on the cursor's own cell opens or
+  // closes the detail view as `d` does. Nothing while a panel covers the map or an Age passes.
+  function handlePointer(event) {
+    if (!state || !event || event.kind !== 'cell' || overlayOpen(state) || getTransitionState(state)?.active) return;
+    const x = Math.floor(Number(event.x));
+    const y = Math.floor(Number(event.y));
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (lens.open && lens.x === x && lens.y === y) {
+      toggleLensDetail(lens, startItem(lens));
+      return;
+    }
+    if (!lens.open && !openLensMode()) return;
+    placeLens(lens, runtime, x, y);
   }
 
   // Function: updateUiTimers.

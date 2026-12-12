@@ -280,7 +280,9 @@ flowchart TD
 | Shift+Tab, Home | `\x1b[Z`, `\x1b[H` |
 | Ctrl+C | `\x03` (quit with a save, as in the terminal) |
 | F11 or Ctrl+Cmd+F, Cmd+plus, Cmd+minus, Cmd+0 | the window: fullscreen, zoom in, out, fit (never sent to the game) |
-| Wheel, drag, click, hover | the camera or a panel action (step 6 and 7), never raw positions |
+| `+` (or `=`) and `-` over a colony's map | the camera: zoom about the map's middle (step 6; elsewhere the plain key) |
+| Option/Alt+arrows | the camera: pan (step 6; never sent to the game, whose arrows step through the Underrealm) |
+| Wheel, trackpad pinch, drag, click, hover | the camera or a panel action (step 6 and 7), never raw positions |
 
 ## 10. Decisions still open (the user's)
 

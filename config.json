@@ -1169,7 +1169,9 @@
       "zoom": {
         "min": 1,
         "max": 6,
-        "wheel_step": 1.15
+        "wheel_step": 1.15,
+        "key_step": 1.25,
+        "pan_cells": 8
       },
       "cell": {
         "max_line_spacing": 1.15,

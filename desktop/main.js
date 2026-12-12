@@ -76,6 +76,8 @@ function createWindow() {
     title: 'NodeDwarves',
     show: !smokeDir,
     paintWhenInitiallyHidden: true,
+    // The smoke test measures the camera on a 4K picture, larger than most screens.
+    enableLargerThanScreen: Boolean(smokeDir),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

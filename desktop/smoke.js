@@ -70,6 +70,44 @@ async function runSmoke(window, dir, getGame) {
     await shot('13_zoom_map');
     const camera = await page('window.nodeDwarves.camera()');
     await page(`window.nodeDwarves.zoom(${1 / 3}, ${middle[0]}, ${middle[1]})`);
+    // The camera (DESKTOP.md step 6) on a 4K picture (1920x1080 points on a 2x screen): zoom and pan steps drawn one
+    // after another, each finished on the GPU, and the map's glyphs redrawn crisp once the zoom rests.
+    const bounds = window.getContentBounds();
+    window.setContentSize(1920, 1080);
+    await wait(1500);
+    const pixels = await page('[window.innerWidth * devicePixelRatio, window.innerHeight * devicePixelRatio]');
+    const cameraTimes = await page('window.nodeDwarves.cameraBench(240)');
+    await page(`window.nodeDwarves.zoom(2.5, ${pixels[0] / 2}, ${pixels[1] / 2})`);
+    await page('window.nodeDwarves.settle()');
+    await wait(600);
+    await shot('14_camera_4k');
+    const atlases = await page('window.nodeDwarves.atlases()');
+    const cameraZoom = (await page('window.nodeDwarves.camera()')).zoom;
+    window.setContentSize(bounds.width, bounds.height);
+    await page('window.nodeDwarves.zoom(0.000001, 0, 0)');
+    await wait(1000);
+    // The mouse (DESKTOP.md step 7): the key bar's "h" pressed opens the Colony Report and pressed again closes it; a
+    // press on the map opens the lens there, a second press on the same cell its detail view; `x` closes it.
+    const pressKey = async (input) => {
+      const hits = await page('window.nodeDwarves.hits()');
+      const hit = hits.find((entry) => entry.input === input);
+      if (!hit) return false;
+      const [px, py] = await page(`window.nodeDwarves.uiCellOrigin(${hit.x}, ${hit.y})`);
+      await page(`window.nodeDwarves.press(${px}, ${py})`);
+      await wait(700);
+      return true;
+    };
+    const mouse = { reportOpened: await pressKey('h') };
+    await shot('15_mouse_report');
+    mouse.reportClosed = await pressKey('h');
+    const [mx, my] = await page('window.nodeDwarves.uiCellOrigin(60, 30)');
+    await page(`window.nodeDwarves.press(${mx}, ${my})`);
+    await wait(700);
+    await page(`window.nodeDwarves.press(${mx}, ${my})`);
+    await wait(700);
+    await shot('16_mouse_lens');
+    mouse.lensClosed = await pressKey('x');
+    await wait(500);
     // Key latency: plain keys the game answers with a new frame (the speed stepping down and up).
     for (let i = 0; i < 10; i += 1) {
       await key('[', 250);
@@ -94,6 +132,9 @@ async function runSmoke(window, dir, getGame) {
       transferMs: summary(stats.transferMs),
       keyToFrameMs: summary(stats.keyLatencyMs),
       layers: { layered, cellAtFit: fitNow && [fitNow.cellW, fitNow.cellH], zoomed: camera },
+      mouse,
+      camera: { pixels, steps: cameraTimes ? cameraTimes.length : 0, drawMs: summary(cameraTimes || []), zoomAtShot: cameraZoom,
+        atlases },
       memory: metrics,
       shots,
     };

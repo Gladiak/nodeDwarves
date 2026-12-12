@@ -23,7 +23,7 @@ const { resolveWeatherAtmosphere, applyWeatherClouds } = require('./map/weather_
 const { resolveWeatherEffects, weatherParticleCell } = require('./map/weather_effects');
 const { cartographySettings, keepGround } = require('./map/cartography');
 const { formatMapLine } = require('./format');
-const { buildKeyBarEdge } = require('./panels/key_bar');
+const { buildKeyBarEdge, keyBarRegions, panelWheelKeys } = require('./panels/key_bar');
 const { buildLensPanel, applyLensPanel } = require('./lens/lens_panel');
 const { applyLensTheme, applyLensCursor } = require('./lens/lens_map');
 const { canShowTip, buildTipPanel, applyTipPanel } = require('./panels/tip_panel');
@@ -1009,15 +1009,23 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
     lines.push({ left: border, cells: grid[y], right: border });
   }
 
+  let hits = [];
   if (frameEnabled) {
     // The bottom edge carries the context key bar (display.key_bar) inside the frame's own row.
-    const bottomLine = buildKeyBarEdge(state, config, runtime.gridWidth, frameSymbols, colors, {
+    const keyBarOptions = {
       timeControls: options.timeControls,
       menuAvailable: options.menuAvailable === true,
       legendPages: legendPanel ? { page: legendPanel.page, count: legendPanel.pageCount } : null,
       reportScrolls: telemetryPanel ? telemetryPanel.maxScroll > 0 : null,
       lens,
-    });
+    };
+    const bottomLine = buildKeyBarEdge(state, config, runtime.gridWidth, frameSymbols, colors, keyBarOptions);
+    // Its keycaps as places a pointer can press (the window's mouse, DESKTOP.md step 7): each sends its key.
+    if (options.hits) {
+      const y = lines.length;
+      hits = keyBarRegions(state, config, runtime.gridWidth, colors, keyBarOptions)
+        .map((region) => ({ x: region.x, y, width: region.width, height: 1, input: region.input }));
+    }
     lines.push({ text: formatMapLine(bottomLine, '', runtime) });
   }
 
@@ -1025,26 +1033,44 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
     lines.push({ text: line });
   }
 
-  return createScreen(runtime.totalWidth, lines);
+  const screen = createScreen(runtime.totalWidth, lines);
+  if (options.hits) {
+    screen.hits = hits;
+    screen.wheel = panelWheelKeys(state);
+  }
+  return screen;
 }
 
 // A frame's two layers (DESKTOP.md step 5): `map`, the world's grid of cell strings, and `ui`, the interface as a
-// screen whose map rows are `uiGrid`, transparent wherever no panel, ribbon or shadow lies (`TRANSPARENT_CELL`), and
-// `origin`, where the map's first cell sits on the interface's screen.
+// screen whose map rows are `uiGrid`, transparent wherever no panel, ribbon or shadow lies (`TRANSPARENT_CELL`),
+// `origin`, where the map's first cell sits on the interface's screen, and `cursor`, the lens cursor's world cell
+// (null with the lens closed), and `focus`, the Story Director focus's event and a cell of it on this layer (an actor,
+// else a marker; null without one), both for the window's camera to keep in view, and `hits`, the places on the
+// interface a pointer can press, each with the key it sends ({ x, y, width, height, input }; DESKTOP.md step 7), and
+// `wheel`, the keys the wheel sends over an open panel ({ up, down }, or null).
 function renderLayers(state, config, runtime, options = {}) {
   const map = renderMapLayer(state, config, runtime, options);
   const uiGrid = map.grid.map((row) => new Array(row.length).fill(TRANSPARENT_CELL));
-  const ui = drawUiLayer(uiGrid, state, config, runtime, map, options);
+  const ui = drawUiLayer(uiGrid, state, config, runtime, map, { ...options, hits: options.hits !== false });
   const firstRow = ui.lines.findIndex((line) => line.cells === uiGrid[0]);
   const origin = { x: Array.from(String(ui.lines[firstRow].left || '').replace(/\x1b\[[0-9;]*m/g, '')).length, y: firstRow };
-  return { map: map.grid, ui, uiGrid, origin };
+  const cursor = map.lens ? { x: map.lens.x, y: map.lens.y } : null;
+  return { map: map.grid, ui, uiGrid, origin, cursor, focus: focusCell(map.storyFocusOverlay), hits: ui.hits || [],
+    wheel: ui.wheel || null };
+}
+
+// The story focus's event and one cell of it on the layer drawn (an actor first, else a marker), or null.
+function focusCell(overlay) {
+  if (!overlay || !overlay.visibleLayer || !Array.isArray(overlay.cells)) return null;
+  const cell = overlay.cells.find((entry) => entry.role === 'actor') || overlay.cells.find((entry) => entry.role === 'marker');
+  return cell ? { id: overlay.eventId, x: cell.x, y: cell.y } : null;
 }
 
 // The frame as a screen of cells (DESKTOP.md steps 4-5): the interface layer laid over the map layer, a transparent
 // cell showing the map cell under it (darkened as many times as panel shadows fell on it); `toAnsi()` is the
 // terminal's text, `toCells()` the window's.
 function renderScreen(state, config, runtime, options = {}) {
-  const layers = renderLayers(state, config, runtime, options);
+  const layers = renderLayers(state, config, runtime, { ...options, hits: false });
   composeLayers(layers.uiGrid, layers.map, getShadowDim(config));
   return layers.ui;
 }

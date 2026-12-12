@@ -58,10 +58,11 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
       const cells = frame.width * height;
       frames += 1;
       const map = frame.map ? { width: frame.map.width, height: frame.map.height, x: frame.map.x, y: frame.map.y,
-        glyphs: frame.map.glyphs, fg: frame.map.fg, bg: frame.map.bg, flags: frame.map.flags } : null;
+        cursor: frame.map.cursor || null, focus: frame.map.focus || null, glyphs: frame.map.glyphs, fg: frame.map.fg, bg: frame.map.bg, flags: frame.map.flags } : null;
       port.postMessage({ type: 'frame', width: frame.width, height, map,
         glyphs: frame.glyphs.subarray(0, cells), fg: frame.fg.subarray(0, cells), bg: frame.bg.subarray(0, cells),
-        flags: frame.flags.subarray(0, cells), sentAt: Date.now(), index: frames });
+        flags: frame.flags.subarray(0, cells), hits: frame.hits || [], wheel: frame.wheel || null,
+        sentAt: Date.now(), index: frames });
     },
     onExit: (code) => {
       port.postMessage({ type: 'exit', code });
@@ -76,6 +77,7 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
     const message = event && event.data;
     if (!message || typeof message !== 'object') return;
     if (message.type === 'key' && typeof message.text === 'string') host.sendInput(message.text);
+    else if (message.type === 'pointer' && message.event && typeof message.event === 'object') host.sendPointer(message.event);
     else if (message.type === 'ping') port.postMessage({ type: 'pong', id: message.id, at: Date.now() });
   });
   if (typeof port.start === 'function') port.start();

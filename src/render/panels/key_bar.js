@@ -25,6 +25,16 @@ function resolveKeyBarKeys(state, options = {}) {
   return resolveKeyIds(state, options).map(([key, id, params]) => [key, t(options.config, `hud.keys.${id}`, params || null)]);
 }
 
+// The keys the wheel sends over the open panel (DESKTOP.md step 7): up and down where the panel scrolls or selects with
+// the up and down arrows (Colony Report, Event Log, Explorers' Guild), the page keys in the legend; null otherwise.
+function panelWheelKeys(state) {
+  const ui = (state && state.ui) || {};
+  if (ui.transition && ui.transition.active) return null;
+  if (isOpen(ui, 'telemetryPanel') || isOpen(ui, 'eventLog') || isOpen(ui, 'guildPanel')) return { up: '\x1b[A', down: '\x1b[B' };
+  if (isOpen(ui, 'legend')) return { up: '\x1b[D', down: '\x1b[C' };
+  return null;
+}
+
 // The keys that matter now as [key, label id, params] triples.
 function resolveKeyIds(state, options) {
   const ui = (state && state.ui) || {};
@@ -111,16 +121,7 @@ function buildKeyEdge(keys, config, width, frameSymbols, colors, options = {}) {
       + edge(` ${horizontal.repeat(Math.max(0, fill - 1))}`) + (badge ? paint(badge, 'alert_warning', null, colors) + edge(horizontal) : '')
       + edge(frameSymbols.bottomRight);
   }
-  // Coloured keycaps read " h " on a key background; without colours they read "[h]".
-  const pieces = [];
-  let used = 0;
-  for (const [key, label] of keys) {
-    const cap = colored ? ` ${key} ` : `[${key}]`;
-    const length = (pieces.length ? SEPARATOR.length : 0) + cap.length + 1 + label.length;
-    if (used + length > room) break;
-    pieces.push({ cap, label });
-    used += length;
-  }
+  const { pieces, used } = fitKeys(keys, colored, room);
   if (!pieces.length && !badge) return edge(plainEdge);
   let out = edge(`${frameSymbols.bottomLeft}${horizontal} `);
   let visible = 2;
@@ -136,4 +137,66 @@ function buildKeyEdge(keys, config, width, frameSymbols, colors, options = {}) {
   return out;
 }
 
-module.exports = { buildKeyBarEdge, buildKeyEdge, resolveKeyBarKeys, getKeyBarSettings };
+// The keycaps that fit in `room` cells, first ones kept: coloured keycaps read " h " on a key background, without
+// colours "[h]"; each piece with its offset from the first keycap.
+function fitKeys(keys, colored, room) {
+  const pieces = [];
+  let used = 0;
+  for (const [key, label] of keys) {
+    const cap = colored ? ` ${key} ` : `[${key}]`;
+    const gap = pieces.length ? SEPARATOR.length : 0;
+    const length = gap + cap.length + 1 + label.length;
+    if (used + length > room) break;
+    pieces.push({ key, cap, label, offset: used + gap, length: cap.length + 1 + label.length });
+    used += length;
+  }
+  return { pieces, used };
+}
+
+// The key strings a keycap stands for, in the order its symbols are drawn: "Space", "Esc", "Enter" and "Tab" their
+// keys, arrows their escape sequences, "[ ]" both brackets, "1-6" the six digits, anything else its characters.
+function keycapInputs(key) {
+  const named = { Space: [' '], Esc: ['\x1b'], Enter: ['\r'], Tab: ['\t'] };
+  if (named[key]) return named[key];
+  const range = /^(\d)-(\d)$/.exec(key);
+  if (range) {
+    const out = [];
+    for (let digit = Number(range[1]); digit <= Number(range[2]); digit += 1) out.push(String(digit));
+    return out;
+  }
+  const arrows = { '\u2191': '\x1b[A', '\u2193': '\x1b[B', '\u2192': '\x1b[C', '\u2190': '\x1b[D' };
+  return Array.from(key).filter((char) => char !== ' ').map((char) => arrows[char] || char);
+}
+
+// Where a frame's bottom edge puts its keycaps (DESKTOP.md step 7, the window's mouse): one region per key a
+// keycap stands for, { x, width, input } in cells from the edge's first corner, a keycap of several keys (arrows,
+// brackets, digits) shared evenly between them across the keycap and its label; the same fitting as `buildKeyEdge`.
+function keyEdgeRegions(keys, config, width, colors, options = {}) {
+  if (width < 12 || options.notice) return [];
+  const colored = !colors || colors.enabled !== false;
+  const badgeText = ` \u275a\u275a ${t(config, 'hud.paused')} `;
+  const badge = options.paused && width >= badgeText.length + 4 ? badgeText : '';
+  const room = width - 3 - (badge ? badge.length + 1 : 0);
+  const regions = [];
+  for (const piece of fitKeys(keys, colored, room).pieces) {
+    const inputs = keycapInputs(piece.key);
+    const start = 3 + piece.offset;
+    inputs.forEach((input, index) => {
+      const from = start + Math.floor((index * piece.length) / inputs.length);
+      const to = start + Math.floor(((index + 1) * piece.length) / inputs.length);
+      regions.push({ x: from, width: to - from, input });
+    });
+  }
+  return regions;
+}
+
+// The key bar's regions for the frame `buildKeyBarEdge` draws with the same arguments.
+function keyBarRegions(state, config, width, colors, options = {}) {
+  if (!getKeyBarSettings(config).enabled || width < 12) return [];
+  const keys = resolveKeyBarKeys(state, { ...options, config });
+  return keyEdgeRegions(keys, config, width, colors, { paused: Boolean(options.timeControls && options.timeControls.paused) });
+}
+
+module.exports = {
+  buildKeyBarEdge, buildKeyEdge, resolveKeyBarKeys, getKeyBarSettings, keyEdgeRegions, keyBarRegions, keycapInputs, panelWheelKeys,
+};

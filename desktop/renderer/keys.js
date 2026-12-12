@@ -8,13 +8,15 @@
   const ARROWS = { ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
 
   // The key string of one KeyboardEvent-shaped object ({ key, shiftKey, ctrlKey, altKey, metaKey }), or
-  // { window: 'fullscreen' | 'zoom_in' | 'zoom_out' | 'zoom_fit' }, or null when the key means nothing.
+  // { window: 'fullscreen' | 'zoom_in' | 'zoom_out' | 'zoom_fit' | 'pan_up' | 'pan_down' | 'pan_left' | 'pan_right' },
+  // or null when the key means nothing.
   function keyToInput(event) {
     const key = event && event.key;
     if (typeof key !== 'string' || !key) return null;
     const meta = Boolean(event.metaKey);
     const ctrl = Boolean(event.ctrlKey);
     const shift = Boolean(event.shiftKey);
+    const alt = Boolean(event.altKey);
     // The window's own keys.
     if (key === 'F11' || ((key === 'f' || key === 'F') && ctrl && meta)) return { window: 'fullscreen' };
     if ((meta || ctrl) && (key === '+' || key === '=')) return { window: 'zoom_in' };
@@ -23,6 +25,8 @@
     if (ctrl && (key === 'c' || key === 'C')) return '\x03';
     // Other shortcuts (Cmd+Q, Cmd+W, Cmd+R) belong to the system and the window's menu.
     if (meta || ctrl) return null;
+    // Option (Alt) with an arrow moves the window's camera over the map (DESKTOP.md step 6).
+    if (alt && ARROWS[key]) return { window: `pan_${{ A: 'up', B: 'down', C: 'right', D: 'left' }[ARROWS[key]]}` };
     if (ARROWS[key]) return shift ? `\x1b[1;2${ARROWS[key]}` : `\x1b[${ARROWS[key]}`;
     if (key === 'Enter') return '\r';
     if (key === 'Tab') return shift ? '\x1b[Z' : '\t';

@@ -68,6 +68,24 @@
     return clampCamera(camera, geometry, limits);
   }
 
+  // Bring the world cell (x, y) into view with `margin` cells to spare, moving the camera as little as it can
+  // (the lens cursor followed as it moves); nothing when it is already in view.
+  function keepInView(camera, x, y, geometry, limits, margin = 3) {
+    const t = cameraTransform(camera, geometry, limits);
+    const span = (cell, origin, start, size) => {
+      const near = start + margin * cell;
+      const far = start + size - (margin + 1) * cell;
+      const at = origin;
+      if (at < near) return near - at;
+      if (at > far) return far - at;
+      return 0;
+    };
+    const dx = span(t.cellW, t.originX + x * t.cellW, geometry.x, geometry.width);
+    const dy = span(t.cellH, t.originY + y * t.cellH, geometry.y, geometry.height);
+    if (dx || dy) panCamera(camera, dx, dy, geometry, limits);
+    return camera;
+  }
+
   // The world cell under the device pixel (px, py), or null outside the map area.
   function worldCellAt(camera, px, py, geometry, limits) {
     if (px < geometry.x || py < geometry.y || px >= geometry.x + geometry.width || py >= geometry.y + geometry.height) return null;
@@ -75,7 +93,7 @@
     return { x: Math.floor((px - t.originX) / t.cellW), y: Math.floor((py - t.originY) / t.cellH) };
   }
 
-  const api = { createCamera, zoomLimits, clampCamera, cameraTransform, zoomCameraAt, panCamera, worldCellAt };
+  const api = { createCamera, zoomLimits, clampCamera, cameraTransform, zoomCameraAt, panCamera, keepInView, worldCellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.NodeDwarvesCamera = api;
 }(typeof window !== 'undefined' ? window : globalThis));

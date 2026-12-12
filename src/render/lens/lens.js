@@ -90,6 +90,17 @@ function openLens(lens, state, runtime) {
   return lens;
 }
 
+// Put the cursor on a cell (a press of the window's mouse, DESKTOP.md step 7): the nearest allowed one, following and
+// the point of interest dropped as a move does; returns whether it moved.
+function placeLens(lens, runtime, x, y) {
+  if (!lens.open) return false;
+  const cell = nearestAllowedCell(runtime, x, y);
+  const moved = cell.x !== lens.x || cell.y !== lens.y;
+  Object.assign(lens, { x: cell.x, y: cell.y, followId: null, poi: null });
+  if (moved) lens.itemKey = null;
+  return moved;
+}
+
 // Close the lens (the tint goes with it); returns whether opening it had paused the game.
 function closeLens(lens) {
   const paused = lens.pausedByLens;
@@ -247,6 +258,6 @@ function lensTargetOfEvent(entry, state, runtime) {
 }
 
 module.exports = {
-  getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
+  getLensSettings, createLens, openLens, closeLens, moveLens, placeLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
   toggleLensDetail, setLensTheme, lensTargetOfEvent, dwarvesAt, pointsOfInterest, lensCellAllowed, nearestAllowedCell, lensHomeCell,
 };

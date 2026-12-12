@@ -44,8 +44,9 @@ function desktopWorldSize(display, fallback) {
 // whole (`freeRow` true: its last row is the one a terminal keeps free), or a colony's screen at its own size when
 // nothing was written after it (`freeRow` false); `onExit(code)` and `onError(text)` receive the game's end and its
 // error lines. With `layers` the colony's frames come as two layers (DESKTOP.md step 5): the interface's cells, the
-// map's under `map` ({ width, height, x, y, glyphs, fg, bg, flags }, x and y where its first cell sits under the
-// interface), the interface transparent where the map shows; the virtual terminal is then left as it was.
+// map's under `map` ({ width, height, x, y, cursor, glyphs, fg, bg, flags }, x and y where its first cell sits under
+// the interface, `cursor` the lens cursor's world cell or null, `focus` the story focus's event and cell or null), the interface transparent where the map shows; the
+// virtual terminal is then left as it was.
 function createVirtualHost({
   columns = 190, rows = 61, layers = false, onFrame = () => {}, onExit = () => {}, onError = () => {},
 } = {}) {
@@ -67,7 +68,8 @@ function createVirtualHost({
     if (screenCells && screenVersion === vt.version) {
       const cells = screenCells;
       onFrame({ kind: 'screen', width: cells.width, height: cells.height, glyphs: cells.glyphs, fg: cells.fg,
-        bg: cells.bg, flags: cells.flags, version: vt.version, freeRow: false, map: cells.map || null });
+        bg: cells.bg, flags: cells.flags, version: vt.version, freeRow: false, map: cells.map || null, hits: cells.hits || [],
+        wheel: cells.wheel || null });
       return;
     }
     onFrame({ kind: 'screen', width: vt.columns, height: vt.rows, glyphs: vt.glyphs.slice(), fg: vt.fg.slice(),
@@ -104,7 +106,10 @@ function createVirtualHost({
       if (frame && frame.kind === 'layers') {
         const ui = frame.ui.toCells();
         const width = frame.map.length ? frame.map[0].length : 0;
-        ui.map = { ...createScreen(width, frame.map.map((cells) => ({ cells }))).toCells(), x: frame.origin.x, y: frame.origin.y };
+        ui.map = { ...createScreen(width, frame.map.map((cells) => ({ cells }))).toCells(), x: frame.origin.x, y: frame.origin.y,
+          cursor: frame.cursor || null, focus: frame.focus || null };
+        ui.hits = frame.hits || [];
+        ui.wheel = frame.wheel || null;
         screenCells = ui;
         vt.version += 1;
         screenVersion = vt.version;
@@ -125,6 +130,12 @@ function createVirtualHost({
       input.on('data', listener);
       return () => input.removeListener('data', listener);
     },
+    // The window's mouse (DESKTOP.md step 7): a press on a map cell ({ kind: 'cell', x, y }) for the game's handler.
+    onPointer(fn) {
+      const listener = (event) => fn(event);
+      input.on('pointer', listener);
+      return () => input.removeListener('pointer', listener);
+    },
     onResize(fn) {
       const listener = () => fn();
       output.on('resize', listener);
@@ -139,8 +150,9 @@ function createVirtualHost({
     error: (text) => onError(String(text)),
     exit: (code) => onExit(code === undefined ? exitCode : code),
     setExitCode: (code) => { exitCode = code; },
-    // The window's side: keys in, a new screen size.
+    // The window's side: keys and presses in, a new screen size.
     sendInput: (text) => input.emit('data', String(text)),
+    sendPointer: (event) => input.emit('pointer', event),
     resize(nextColumns, nextRows) {
       resizeVirtualTerminal(vt, nextColumns, nextRows);
       output.columns = vt.columns;

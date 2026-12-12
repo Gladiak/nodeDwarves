@@ -38,12 +38,15 @@ const { keyToInput } = require('../../desktop/renderer/keys');
 const { fitCells, stepScale } = require('../../desktop/renderer/fit');
 const { drawProceduralGlyph, proceduralKind } = require('../../desktop/renderer/glyphs');
 const {
-  createCamera, zoomLimits, cameraTransform, zoomCameraAt, panCamera, worldCellAt,
+  createCamera, zoomLimits, cameraTransform, zoomCameraAt, panCamera, keepInView, worldCellAt,
 } = require('../../desktop/renderer/camera');
 const { renderScreen, renderLayers } = require('../../src/render');
 const { composeLayers } = require('../../src/render/screen');
 const { getShadowDim } = require('../../src/render/panels/panel_frame');
-const { toggleTelemetryPanel } = require('../../src/runtime/panel_state');
+const { toggleTelemetryPanel, toggleLegend } = require('../../src/runtime/panel_state');
+const { buildKeyEdge, keyEdgeRegions, keycapInputs } = require('../../src/render/panels/key_bar');
+const { createLens, openLens, placeLens, lensCellAllowed } = require('../../src/render/lens/lens');
+const { stripAnsi } = require('../../src/utils');
 
 // A fake terminal stream pair: input with raw mode, output capturing what is written.
 function fakeStreams({ tty = true, columns = 120, rows = 40 } = {}) {
@@ -304,6 +307,20 @@ async function validateDesktopHost() {
   assert.equal(layered.map.glyphs.length, runtime.gridWidth * runtime.gridHeight);
   assert(layered.flags.some((flags) => flags & FLAG_TRANSPARENT), 'the interface lets the map show');
   assert(!layered.map.flags.some((flags) => flags & FLAG_TRANSPARENT), 'the map layer is opaque');
+  assert.equal(layered.map.cursor, null, 'no cursor with the lens closed');
+  // Step 6: with the lens open its cursor travels with the map, for the camera to keep in view.
+  const lens = { open: true, x: 30, y: 12, theme: null, follow: null };
+  host.writeFrame({ kind: 'layers', ...renderLayers(session.state, session.config, runtime, { lens }) });
+  await new Promise((resolve) => setImmediate(resolve));
+  const withLens = sent.filter((message) => message.type === 'frame').pop();
+  assert.deepEqual(withLens.map.cursor, { x: 30, y: 12 });
+  // The story focus travels too: null, or its event and a cell inside the world.
+  assert('focus' in withLens.map, 'the map layer carries the story focus');
+  const focus = withLens.map.focus;
+  if (focus) {
+    assert(typeof focus.id === 'string' && focus.x >= 0 && focus.x < withLens.map.width && focus.y >= 0
+      && focus.y < withLens.map.height, 'the focus cell inside the world');
+  }
 }
 
 // Step 5: a frame's two layers. The map layer knows nothing of the panels; the interface is transparent where no
@@ -376,6 +393,22 @@ function validateCamera() {
   assert.deepEqual(cameraTransform(camera, geometry, limits), { cellW: 16, cellH: 32, originX: 16, originY: 32 },
     'back to the whole world');
   assert.equal(worldCellAt(camera, 0, 0, geometry, limits), null, 'outside the map area');
+
+  // Step 6: the lens cursor kept in view, the camera moving only when it leaves the view's margin.
+  zoomCameraAt(camera, 4, 1520, 960, geometry, limits);
+  const still = { ...camera };
+  const centre = worldCellAt(camera, 1520, 960, geometry, limits);
+  keepInView(camera, centre.x, centre.y, geometry, limits);
+  assert.deepEqual(camera, still, 'a cursor in view moves nothing');
+  for (const [x, y] of [[0, 0], [187, 57], [5, 50], [150, 3]]) {
+    keepInView(camera, x, y, geometry, limits);
+    covered();
+    const t = cameraTransform(camera, geometry, limits);
+    const px = t.originX + (x + 0.5) * t.cellW;
+    const py = t.originY + (y + 0.5) * t.cellH;
+    assert(px >= geometry.x && px < geometry.x + geometry.width && py >= geometry.y && py < geometry.y + geometry.height,
+      `the cursor at ${x},${y} in view`);
+  }
 }
 
 // Step 2: the key map of DESKTOP.md 9.
@@ -389,6 +422,11 @@ function validateKeyMap() {
     [{ key: 'F11' }, { window: 'fullscreen' }], [{ key: 'f', ctrlKey: true, metaKey: true }, { window: 'fullscreen' }],
     [{ key: '=', metaKey: true }, { window: 'zoom_in' }], [{ key: '-', metaKey: true }, { window: 'zoom_out' }],
     [{ key: '0', metaKey: true }, { window: 'zoom_fit' }], [{ key: 'q', metaKey: true }, null], [{ key: 'Shift' }, null],
+    // Step 6: Option with an arrow pans the camera and never reaches the game; `+` and `-` stay plain keys (the
+    // renderer takes them for the camera only over a colony's map).
+    [{ key: 'ArrowUp', altKey: true }, { window: 'pan_up' }], [{ key: 'ArrowDown', altKey: true }, { window: 'pan_down' }],
+    [{ key: 'ArrowLeft', altKey: true }, { window: 'pan_left' }], [{ key: 'ArrowRight', altKey: true }, { window: 'pan_right' }],
+    [{ key: '+' }, '+'], [{ key: '-' }, '-'],
   ];
   for (const [event, expected] of cases) assert.deepEqual(keyToInput(event), expected, JSON.stringify(event));
 }
@@ -576,6 +614,106 @@ async function validateWorldParity() {
   }
 }
 
+// Step 7: the mouse. The key bar's keycaps as places a click presses (each sending its key, the regions where the
+// drawn keycaps are), a press on a map cell putting the lens there, and the terminal's frames carrying none of it.
+async function validateMouse() {
+  assert.deepEqual(keycapInputs('Space'), [' ']);
+  assert.deepEqual(keycapInputs('Esc'), ['\x1b']);
+  assert.deepEqual(keycapInputs('Enter'), ['\r']);
+  assert.deepEqual(keycapInputs('[ ]'), ['[', ']']);
+  assert.deepEqual(keycapInputs('\u2190\u2192'), ['\x1b[D', '\x1b[C']);
+  assert.deepEqual(keycapInputs('\u2190\u2191\u2193\u2192'), ['\x1b[D', '\x1b[A', '\x1b[B', '\x1b[C']);
+  assert.deepEqual(keycapInputs('1-6'), ['1', '2', '3', '4', '5', '6']);
+  assert.deepEqual(keycapInputs('h'), ['h']);
+  const keys = [['Space', 'Pause'], ['[ ]', 'Speed'], ['\u2190\u2192', 'Pages'], ['h', 'Report'], ['1-6', 'Tints']];
+  const symbols = { bottomLeft: '+', bottomRight: '+', horizontal: '-' };
+  for (const colors of [{ enabled: false }, null]) {
+    for (const width of [40, 120]) {
+      const plain = stripAnsi(buildKeyEdge(keys, config, width, symbols, colors && { ...colors, map: {}, reset: '' }));
+      const regions = keyEdgeRegions(keys, config, width, colors);
+      for (const region of regions) {
+        assert(region.width > 0 && region.x >= 3 && region.x + region.width <= width + 1, 'a region inside the edge');
+        assert.notEqual(plain[region.x], '-', `region ${JSON.stringify(region.input)} starts on a keycap or its label`);
+      }
+      // Each keycap's first region starts where the keycap is drawn.
+      let from = 0;
+      for (const [key] of keys) {
+        const cap = !colors || colors.enabled !== false ? ` ${key} ` : `[${key}]`;
+        const at = plain.indexOf(cap, from);
+        const first = regions.find((region) => region.input === keycapInputs(key)[0] && region.x >= from);
+        if (at < 0) { assert(!first || first.x < from, `a keycap not drawn has no region (${key}, ${width})`); continue; }
+        assert(first && first.x === at, `keycap ${key} at ${at}, region at ${first && first.x} (${width})`);
+        from = at + cap.length;
+      }
+    }
+  }
+
+  // A colony's interface marks the key bar; the terminal's frame carries no regions.
+  const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+  const session = createGameSession(loadConfig(), runtime, { scenarioId: 'free', seed: 17 });
+  const layers = renderLayers(session.state, session.config, runtime, { lens: null, menuAvailable: true });
+  const bottom = layers.origin.y + runtime.gridHeight;
+  assert(layers.hits.length >= 8, 'the map\'s keys are pressable');
+  assert(layers.hits.every((hit) => hit.y === bottom && hit.height === 1), 'on the frame\'s bottom edge');
+  for (const input of [' ', 'h', 'x', 'e', 'l']) assert(layers.hits.some((hit) => hit.input === input), `key ${JSON.stringify(input)}`);
+  const bottomText = stripAnsi(layers.ui.lines[bottom].text);
+  const hHit = layers.hits.find((hit) => hit.input === 'h');
+  assert.equal(bottomText.slice(hHit.x, hHit.x + 3), ' h ', 'the h keycap where its region is');
+  assert.equal(renderScreen(session.state, session.config, runtime, { lens: null }).hits, undefined, 'none for the terminal');
+  const report = (() => { toggleTelemetryPanel(session.state); return renderLayers(session.state, session.config, runtime, { lens: null }); })();
+  toggleTelemetryPanel(session.state);
+  assert(report.hits.some((hit) => hit.input === '\x1b[C') && report.hits.some((hit) => hit.input === 'h'),
+    'the open panel\'s keys are pressable');
+  // The wheel over an open panel sends its scrolling keys; with no panel open it zooms the map (no keys).
+  assert.deepEqual(report.wheel, { up: '\x1b[A', down: '\x1b[B' }, 'the report scrolls under the wheel');
+  assert.equal(layers.wheel, null, 'no panel, no wheel keys');
+  toggleLegend(session.state);
+  assert.deepEqual(renderLayers(session.state, session.config, runtime, { lens: null }).wheel, { up: '\x1b[D', down: '\x1b[C' },
+    'the legend pages under the wheel');
+  toggleLegend(session.state);
+
+  // placeLens: the nearest allowed cell, a dashboard cell stepped off.
+  const lens = createLens();
+  openLens(lens, session.state, runtime);
+  assert(placeLens(lens, runtime, 30, 12) || (lens.x === 30 && lens.y === 12));
+  assert.deepEqual([lens.x, lens.y], [30, 12]);
+  placeLens(lens, runtime, runtime.gridWidth - 2, 1);
+  assert(lensCellAllowed(runtime, lens.x, lens.y), 'a press on the dashboard lands beside it');
+
+  // The game on a layered virtual host: a press on a map cell opens the lens there; a second press on it opens the
+  // detail view; the frame's regions reach the window.
+  const { dir, configPath } = scratchConfig();
+  const frames = [];
+  let exitCode = null;
+  const errors = [];
+  const world = config.display.desktop.world;
+  const host = createVirtualHost({ columns: world.width, rows: world.height + 1, layers: true,
+    onFrame: (frame) => frames.push(frame), onExit: (code) => { exitCode = code; }, onError: (text) => errors.push(text) });
+  const app = createGameApp(host, { argv: ['--config', configPath, '--new', '--seed', '17'] });
+  try {
+    app.run();
+    await waitFor(() => frames.some((frame) => frame.map), 'a colony\'s layered frame');
+    const last = () => frames[frames.length - 1];
+    assert(last().hits.some((hit) => hit.input === 'x'), 'the regions reach the window');
+    host.sendInput(' ');
+    host.sendPointer({ kind: 'cell', x: 40, y: 20 });
+    await waitFor(() => last().map && last().map.cursor && last().map.cursor.x === 40, 'the lens at the pressed cell');
+    assert.deepEqual(last().map.cursor, { x: 40, y: 20 });
+    host.sendPointer({ kind: 'cell', x: 41, y: 20 });
+    await waitFor(() => last().map.cursor && last().map.cursor.x === 41, 'the cursor moved by a press');
+    host.sendPointer({ kind: 'cell', x: 41, y: 20 });
+    await waitFor(() => last().hits.some((hit) => hit.input === 'd') && last().hits.findIndex((hit) => hit.input === 'd')
+      < last().hits.findIndex((hit) => hit.input === 'x'), 'the detail view (its keys put d before x)');
+    host.sendPointer({ kind: 'bogus' });
+    host.sendPointer({ kind: 'cell', x: 'a', y: null });
+    host.sendInput('\x03');
+    await waitFor(() => exitCode !== null, 'the game to end');
+    assert.equal(exitCode, 0, errors.join(''));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   validateTerminalHost();
   validateGameObject();
@@ -590,6 +728,7 @@ async function main() {
   validateCamera();
   await validateVirtualHostGame();
   await validateWorldParity();
+  await validateMouse();
   console.log('desktop contracts ok');
 }
 

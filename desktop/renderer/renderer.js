@@ -10,15 +10,20 @@
 // A colony's frame comes as two layers (DESKTOP.md step 5): the map, drawn through the camera (`camera.js`) inside
 // the frame's map area, and the interface over it at its own cell size, transparent where the map shows (darkened
 // under a panel's shadow); the wheel zooms the map about the pointer while the panels keep their size.
+// The camera (DESKTOP.md step 6): the wheel, `+` and `-` zoom the map, a drag or Option with an arrow pans it, the
+// lens cursor and a new story focus are kept in view, a trackpad's pinch zooms, Cmd+0 shows the whole world again; a camera move only redraws on the GPU and never
+// asks the game for a frame. The map has a glyph atlas of its own, drawn again at the zoomed cell size once the zoom
+// rests, so glyphs stay crisp at every zoom (between rests the GPU scales them).
 (function startRenderer() {
   const { keyToInput } = window.NodeDwarvesKeys;
   const { fitCells, stepScale } = window.NodeDwarvesFit;
   const { drawProceduralGlyph } = window.NodeDwarvesGlyphs;
-  const { createCamera, zoomLimits, cameraTransform, zoomCameraAt } = window.NodeDwarvesCamera;
+  const { createCamera, zoomLimits, cameraTransform, zoomCameraAt, panCamera, keepInView, worldCellAt } = window.NodeDwarvesCamera;
 
   const FAMILY = 'NodeDwarvesMono';
   const FLAG_BOLD = 1;
   const FLAG_ITALIC = 4;
+  const FLAG_TRANSPARENT = 32;
   const ATLAS_SIZE = 4096;
 
   const canvas = document.getElementById('screen');
@@ -109,16 +114,20 @@
   });
   const ATLAS_UNIT = CELL_TEXTURES.length;
   gl.activeTexture(gl.TEXTURE0 + ATLAS_UNIT);
-  const atlasTexture = newTexture();
+  // One glyph atlas per layer: the interface's at its cell size, the map's at the zoomed cell size.
+  const atlases = {
+    ui: { texture: newTexture(), map: new Map(), columns: 1, next: 0, capacity: 0, cellW: 0, cellH: 0, fontPx: 0 },
+    map: { texture: newTexture(), map: new Map(), columns: 1, next: 0, capacity: 0, cellW: 0, cellH: 0, fontPx: 0 },
+  };
   gl.uniform1i(uniform('uAtlas'), ATLAS_UNIT);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   gl.bindVertexArray(gl.createVertexArray());
 
-  // Bind one texture: the atlas, or one of a layer's cell textures.
+  // Bind one texture: a layer's atlas, or one of a layer's cell textures.
   function bind(name, layer = 'ui') {
     if (name === 'uAtlas') {
       gl.activeTexture(gl.TEXTURE0 + ATLAS_UNIT);
-      gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+      gl.bindTexture(gl.TEXTURE_2D, atlases[layer].texture);
       return;
     }
     gl.activeTexture(gl.TEXTURE0 + CELL_TEXTURES.indexOf(name));
@@ -126,10 +135,12 @@
   }
 
   // ---- Glyph atlas ---------------------------------------------------------------------------------------------
-  const atlas = { map: new Map(), columns: 1, next: 0, capacity: 0, cellW: 0, cellH: 0, scratch: null, ctx: null };
-
-  function resetAtlas(cellW, cellH) {
+  // Empty a layer's atlas for glyphs of `cellW` x `cellH` pixels drawn at `fontPx`; its layer's cells are uploaded
+  // again (their tiles change).
+  function resetAtlas(layer, cellW, cellH, fontPx) {
+    const atlas = atlases[layer];
     atlas.map.clear();
+    atlas.fontPx = fontPx;
     atlas.cellW = cellW;
     atlas.cellH = cellH;
     atlas.columns = Math.floor(ATLAS_SIZE / cellW);
@@ -139,20 +150,25 @@
     atlas.scratch.width = cellW;
     atlas.scratch.height = cellH;
     atlas.ctx = atlas.scratch.getContext('2d', { willReadFrequently: true });
-    bind('uAtlas');
+    bind('uAtlas', layer);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, ATLAS_SIZE, ATLAS_SIZE, 0, gl.RED, gl.UNSIGNED_BYTE, null);
     // Tile 0 is the blank cell.
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cellW, cellH, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(cellW * cellH));
     atlas.map.set(32, 0);
     stats.atlasResets += 1;
+    if (view.frame) {
+      if (layer === 'ui') view.frame.dirty = true;
+      else view.frame.mapDirty = true;
+    }
   }
 
   // The atlas tile of one glyph (code point and style), drawn the first time it is asked for.
-  function glyphTile(code, style) {
+  function glyphTile(layer, code, style) {
+    const atlas = atlases[layer];
     const key = code + style * 0x200000;
     const known = atlas.map.get(key);
     if (known !== undefined) return known;
-    if (atlas.next >= atlas.capacity) resetAtlas(atlas.cellW, atlas.cellH);
+    if (atlas.next >= atlas.capacity) resetAtlas(layer, atlas.cellW, atlas.cellH, atlas.fontPx);
     const { ctx } = atlas;
     const w = atlas.cellW;
     const h = atlas.cellH;
@@ -161,7 +177,7 @@
     ctx.strokeStyle = '#fff';
     const procedural = view.settings && view.settings.desktop.procedural_glyphs;
     if (!drawProceduralGlyph(ctx, code, w, h, procedural || {})) {
-      const { fontPx } = view.fit;
+      const { fontPx } = atlas;
       const { lineHeight, ascent } = view.metrics;
       ctx.font = `${style & 2 ? 'italic ' : ''}${style & 1 ? 'bold ' : ''}${fontPx}px ${FAMILY}, ${view.fallback}`;
       ctx.textBaseline = 'alphabetic';
@@ -184,7 +200,7 @@
     for (let i = 0; i < alpha.length; i += 1) alpha[i] = pixels[i * 4 + 3];
     const index = atlas.next;
     atlas.next += 1;
-    bind('uAtlas');
+    bind('uAtlas', layer);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, (index % atlas.columns) * w, Math.floor(index / atlas.columns) * h, w, h,
       gl.RED, gl.UNSIGNED_BYTE, alpha);
     atlas.map.set(key, index);
@@ -202,7 +218,9 @@
     view.fit = fitCells({ width: canvas.width, height: canvas.height, columns: view.frame.width, rows: view.frame.height,
       advance: view.metrics.advance, lineHeight: view.metrics.lineHeight, maxLineSpacing: cell.max_line_spacing,
       scale: view.scale, minCellWidth: cell.min_px });
-    if (view.fit.cellW !== atlas.cellW || view.fit.cellH !== atlas.cellH) resetAtlas(view.fit.cellW, view.fit.cellH);
+    const ui = atlases.ui;
+    if (view.fit.cellW !== ui.cellW || view.fit.cellH !== ui.cellH) resetAtlas('ui', view.fit.cellW, view.fit.cellH, view.fit.fontPx);
+    settleMapAtlas();
     queueDraw();
   }
 
@@ -213,7 +231,7 @@
     const { glyphs, flags } = frame;
     for (let i = 0; i < count; i += 1) {
       const style = ((flags[i] & FLAG_BOLD) ? 1 : 0) | ((flags[i] & FLAG_ITALIC) ? 2 : 0);
-      tiles[i] = glyphTile(glyphs[i], style);
+      tiles[i] = glyphTile(layer, glyphs[i], style);
     }
     bind('uTiles', layer);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, frame.width, frame.height, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, tiles);
@@ -234,20 +252,24 @@
     const start = performance.now();
     if (frame.dirty) {
       uploadFrame(frame, 'ui');
-      if (frame.map) uploadFrame(frame.map, 'map');
       frame.dirty = false;
+    }
+    if (frame.map && frame.mapDirty) {
+      uploadFrame(frame.map, 'map');
+      frame.mapDirty = false;
     }
     const { fit } = view;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(uniform('uViewport'), canvas.width, canvas.height);
-    gl.uniform2f(uniform('uTile'), atlas.cellW, atlas.cellH);
-    gl.uniform1i(uniform('uAtlasColumns'), atlas.columns);
     const fore = view.settings.desktop.foreground || [202, 211, 245];
     const back = view.settings.background || [0, 0, 0];
     gl.uniform3f(uniform('uDefaultFg'), fore[0] / 255, fore[1] / 255, fore[2] / 255);
     gl.uniform3f(uniform('uDefaultBg'), back[0] / 255, back[1] / 255, back[2] / 255);
     const pass = (layer, grid, origin, cell, mode) => {
       CELL_TEXTURES.forEach((name) => bind(name, layer));
+      bind('uAtlas', layer);
+      gl.uniform2f(uniform('uTile'), atlases[layer].cellW, atlases[layer].cellH);
+      gl.uniform1i(uniform('uAtlasColumns'), atlases[layer].columns);
       gl.uniform2f(uniform('uOrigin'), origin.x, origin.y);
       gl.uniform2f(uniform('uCell'), cell.w, cell.h);
       gl.uniform2i(uniform('uGrid'), grid.width, grid.height);
@@ -294,7 +316,81 @@
     const frame = view.frame;
     if (!frame || !frame.map || !view.fit) return;
     zoomCameraAt(view.camera, factor, px, py, mapGeometry(frame), cameraLimits());
+    cameraMoved();
+  }
+
+  // Pan the map by (dx, dy) device pixels; nothing outside a colony.
+  function panMap(dx, dy) {
+    const frame = view.frame;
+    if (!frame || !frame.map || !view.fit) return;
+    panCamera(view.camera, dx, dy, mapGeometry(frame), cameraLimits());
+    cameraMoved();
+  }
+
+  // A camera move: a redraw on the GPU, and the map's atlas drawn again at the new size once the zoom rests.
+  function cameraMoved() {
     queueDraw();
+    clearTimeout(view.settleTimer);
+    view.settleTimer = setTimeout(settleMapAtlas, 150);
+  }
+
+  // The map's atlas at the zoomed cell size (whole pixels), redrawn only when the size changed.
+  function settleMapAtlas() {
+    if (!view.fit) return;
+    const cellW = Math.max(1, Math.round(view.fit.cellW * view.camera.zoom));
+    const cellH = Math.max(1, Math.round(view.fit.cellH * view.camera.zoom));
+    const atlas = atlases.map;
+    if (cellW === atlas.cellW && cellH === atlas.cellH) return;
+    resetAtlas('map', cellW, cellH, view.fit.fontPx * (cellH / view.fit.cellH));
+    queueDraw();
+  }
+
+  // The interface cell under the device pixel (px, py), or null outside the picture.
+  function uiCellAt(px, py) {
+    const { fit, frame } = view;
+    if (!fit || !frame) return null;
+    const x = Math.floor((px - fit.originX) / fit.cellW);
+    const y = Math.floor((py - fit.originY) / fit.cellH);
+    return x >= 0 && y >= 0 && x < frame.width && y < frame.height ? { x, y } : null;
+  }
+
+  // A click (the window's mouse, DESKTOP.md step 7): on a place the frame marks (`hits`, the key bar's keycaps) its
+  // key, as if typed; on a colony's map where the interface lets it show, the world cell under the camera, for the
+  // game's lens. The game never learns where the pointer is, only the key or the cell.
+  function pressAt(px, py) {
+    const frame = view.frame;
+    if (!frame || !view.fit || !view.port) return;
+    const cell = uiCellAt(px, py);
+    const hit = cell && (frame.hits || []).find((entry) => cell.x >= entry.x && cell.x < entry.x + entry.width
+      && cell.y >= entry.y && cell.y < entry.y + (entry.height || 1));
+    if (hit) {
+      sendKey(hit.input);
+      return;
+    }
+    if (!frame.map || !cell || !(frame.flags[cell.y * frame.width + cell.x] & FLAG_TRANSPARENT)) return;
+    const world = worldCellAt(view.camera, px, py, mapGeometry(frame), cameraLimits());
+    if (world) view.port.postMessage({ type: 'pointer', event: { kind: 'cell', x: world.x, y: world.y } });
+  }
+
+  // The camera's own keys over a colony's map: `+`/`=` and `-` zoom about the map's middle, Option+arrows pan.
+  function cameraKey(input) {
+    const frame = view.frame;
+    if (!frame || !frame.map || !view.fit) return false;
+    const zoom = view.settings.desktop.zoom || {};
+    const geometry = mapGeometry(frame);
+    const step = Number(zoom.key_step) || 1.25;
+    if (input === '+' || input === '=' || input === '-') {
+      zoomMap(input === '-' ? 1 / step : step, geometry.x + geometry.width / 2, geometry.y + geometry.height / 2);
+      return true;
+    }
+    const pan = Number(zoom.pan_cells) || 8;
+    const moves = { pan_up: [0, 1], pan_down: [0, -1], pan_left: [1, 0], pan_right: [-1, 0] };
+    if (typeof input === 'object' && moves[input.window]) {
+      const [dx, dy] = moves[input.window];
+      panMap(dx * pan * view.fit.cellW * view.camera.zoom, dy * pan * view.fit.cellH * view.camera.zoom);
+      return true;
+    }
+    return false;
   }
 
   function queueDraw() {
@@ -308,8 +404,20 @@
     stats.transferMs.push(Date.now() - message.sentAt);
     if (stats.transferMs.length > 600) stats.transferMs.shift();
     const sizeChanged = !view.frame || view.frame.width !== message.width || view.frame.height !== message.height;
-    view.frame = { ...message, dirty: true };
+    const cursor = message.map && message.map.cursor;
+    const last = view.frame && view.frame.map && view.frame.map.cursor;
+    view.frame = { ...message, dirty: true, mapDirty: Boolean(message.map) };
     if (sizeChanged) refit();
+    // The lens cursor kept in view as it moves (a camera move, never a message to the game).
+    if (cursor && view.fit && (!last || last.x !== cursor.x || last.y !== cursor.y)) {
+      keepInView(view.camera, cursor.x, cursor.y, mapGeometry(view.frame), cameraLimits());
+    }
+    // A new story focus brought into view while the lens is closed (the lens cursor comes first).
+    const focus = message.map && message.map.focus;
+    if (focus && !cursor && view.fit && focus.id !== view.lastFocus) {
+      keepInView(view.camera, focus.x, focus.y, mapGeometry(view.frame), cameraLimits());
+    }
+    if (message.map) view.lastFocus = focus ? focus.id : view.lastFocus;
     queueDraw();
   }
 
@@ -337,7 +445,10 @@
       window.postMessage({ nodeDwarves: 'to-main', action: 'fullscreen' }, '*');
       return;
     }
-    if (command === 'zoom_fit') view.scale = 1;
+    if (command === 'zoom_fit') {
+      view.scale = 1;
+      view.camera = createCamera();
+    }
     else if (command === 'zoom_in') view.scale = stepScale(view.scale, 1);
     else if (command === 'zoom_out') view.scale = stepScale(view.scale, -1);
     refit();
@@ -354,8 +465,10 @@
     const input = keyToInput(event);
     if (input === null) return;
     event.preventDefault();
-    if (typeof input === 'object') windowCommand(input.window);
-    else sendKey(input);
+    if (cameraKey(input)) return;
+    if (typeof input === 'object') {
+      if (!String(input.window).startsWith('pan_')) windowCommand(input.window);
+    } else sendKey(input);
   });
   window.addEventListener('resize', refit);
   // The wheel zooms the map about the pointer (the panels keep their size).
@@ -363,9 +476,48 @@
     if (!view.frame || !view.frame.map) return;
     event.preventDefault();
     const dpr = window.devicePixelRatio || 1;
+    // Over an open panel the wheel scrolls it with its own keys, one key per notch (DESKTOP.md step 7).
+    const wheel = view.frame.wheel;
+    const cell = wheel && !event.ctrlKey && uiCellAt(event.clientX * dpr, event.clientY * dpr);
+    if (cell && !(view.frame.flags[cell.y * view.frame.width + cell.x] & FLAG_TRANSPARENT)) {
+      view.wheelRest = (view.wheelRest || 0) + event.deltaY;
+      while (Math.abs(view.wheelRest) >= 40) {
+        sendKey(view.wheelRest > 0 ? wheel.down : wheel.up);
+        view.wheelRest -= Math.sign(view.wheelRest) * 40;
+      }
+      return;
+    }
     const step = Number(view.settings.desktop.zoom && view.settings.desktop.zoom.wheel_step) || 1.15;
-    zoomMap(Math.pow(step, -event.deltaY / 100), event.clientX * dpr, event.clientY * dpr);
+    // A trackpad's pinch comes as a wheel with Ctrl held, its delta the logarithm of the pinch's scale.
+    const factor = event.ctrlKey ? Math.exp(-event.deltaY / 100) : Math.pow(step, -event.deltaY / 100);
+    zoomMap(factor, event.clientX * dpr, event.clientY * dpr);
   }, { passive: false });
+  // A drag pans the map (past a few pixels, so a click stays a click for the mouse of step 7).
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !view.frame) return;
+    // Only a colony's map pans; elsewhere a press is a click.
+    view.drag = { x: event.clientX, y: event.clientY, moving: false, pans: Boolean(view.frame.map) };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    const drag = view.drag;
+    if (!drag) return;
+    const dpr = window.devicePixelRatio || 1;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.pans || (!drag.moving && Math.hypot(dx, dy) < 4)) return;
+    drag.moving = true;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    panMap(dx * dpr, dy * dpr);
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    const drag = view.drag;
+    view.drag = null;
+    const dpr = window.devicePixelRatio || 1;
+    if (!drag || !drag.moving) pressAt(event.clientX * dpr, event.clientY * dpr);
+  });
+  canvas.addEventListener('pointercancel', () => { view.drag = null; });
 
   // ---- The game's port -----------------------------------------------------------------------------------------
   window.addEventListener('message', (event) => {
@@ -401,6 +553,29 @@
     fit: () => view.fit,
     camera: () => ({ ...view.camera }),
     zoom: (factor, px, py) => zoomMap(factor, px, py),
+    pan: (dx, dy) => panMap(dx, dy),
+    press: (px, py) => pressAt(px, py),
+    hits: () => (view.frame && view.frame.hits) || [],
+    uiCellOrigin: (x, y) => view.fit && [view.fit.originX + (x + 0.5) * view.fit.cellW, view.fit.originY + (y + 0.5) * view.fit.cellH],
+    settle: () => settleMapAtlas(),
+    atlases: () => ({ ui: [atlases.ui.cellW, atlases.ui.cellH], map: [atlases.map.cellW, atlases.map.cellH] }),
+    // Camera moves drawn one after another, each finished on the GPU: their draw times (ms).
+    cameraBench(steps = 120) {
+      const frame = view.frame;
+      if (!frame || !frame.map || !view.fit) return null;
+      const geometry = mapGeometry(frame);
+      const times = [];
+      for (let i = 0; i < steps; i += 1) {
+        if (i % 40 < 20) zoomCameraAt(view.camera, i % 80 < 40 ? 1.06 : 1 / 1.06, geometry.x + geometry.width / 2,
+          geometry.y + geometry.height / 2, geometry, cameraLimits());
+        else panCamera(view.camera, 40, 18, geometry, cameraLimits());
+        const start = performance.now();
+        draw();
+        gl.finish();
+        times.push(performance.now() - start);
+      }
+      return times;
+    },
     layered: () => Boolean(view.frame && view.frame.map),
     ready: () => Boolean(view.metrics && view.frame),
   };
