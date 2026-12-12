@@ -240,6 +240,21 @@ function guildNeighbour(state, config, runtime, dx, dy) {
   return candidates[0].key;
 }
 
+// The places of the board a pointer can press (DESKTOP.md step 7), in content lines and columns: a card sends the
+// arrow keys that walk the board's order to it, the selected card Enter (its profile).
+function guildHits(state, config, lines) {
+  const panel = state.ui && state.ui.guildPanel;
+  if (!panel || panel.detail) return [];
+  const items = listGuildItems(state, config);
+  const selected = Math.max(0, items.findIndex((item) => item.key === panel.selected));
+  return lines.flatMap((line, index) => (line.cards ? line.cards.keys.map((key, column) => {
+    const delta = items.findIndex((item) => item.key === key) - selected;
+    const start = column * (line.cards.width + line.cards.gap);
+    return { line: index, start, end: start + line.cards.width,
+      input: delta === 0 ? '\r' : (delta > 0 ? '\x1b[C' : '\x1b[D').repeat(Math.abs(delta)) };
+  }) : []));
+}
+
 // Panel descriptor when the guild panel is open (`options.animationMs`: the presentation clock of the gate scene).
 function buildGuildPanel(state, config, runtime, options = {}) {
   const panelState = state && state.ui ? state.ui.guildPanel : null;
@@ -249,6 +264,7 @@ function buildGuildPanel(state, config, runtime, options = {}) {
   const lines = buildGuildPanelLines(state, config, geometry.contentWidth, geometry.innerHeight, options.animationMs);
   return {
     lines: buildFramedBox(lines, geometry.innerWidth, geometry.contentWidth),
+    hits: guildHits(state, config, lines),
     x: Math.max(0, Math.floor((geometry.gridWidth - geometry.width) / 2)),
     y: Math.max(0, Math.floor((geometry.gridHeight - geometry.height) / 2)),
     width: geometry.width,
@@ -501,7 +517,9 @@ function listLines(state, config, settings, summary, items, selected, width, hei
 
   // Keep the selected card in view: the list scrolls to its card row (with the section rule above it).
   const room = Math.max(1, height - lines.length);
-  const rows = body.map((block) => rowToLine(fitRow(block.row, width)));
+  // A card row's line knows its cards (keys, width, gap), for the window's mouse.
+  const rows = body.map((block) => ({ ...rowToLine(fitRow(block.row, width)),
+    ...(block.keys.length ? { cards: { keys: block.keys, width: layout.cardWidth, gap: layout.gap } } : {}) }));
   let start = 0;
   if (selected && rows.length > room) {
     const first = body.findIndex((block) => block.keys.includes(selected.key));

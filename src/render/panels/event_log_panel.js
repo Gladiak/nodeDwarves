@@ -66,11 +66,13 @@ function buildEventLogPanel(state, config, runtime) {
 
   const lines = buildEventLogLines(state, config, contentWidth, innerHeight, panelState);
   const panelLines = buildPanelBox(lines, innerWidth, contentWidth);
+  const hits = eventLogHits(lines, contentWidth);
   const x = Math.max(0, Math.floor((gridWidth - width) / 2));
   const y = Math.max(0, Math.floor((gridHeight - height) / 2));
 
   return {
     lines: panelLines,
+    hits,
     x,
     y,
     width,
@@ -107,10 +109,11 @@ function buildEventLogLines(state, config, width, height, panelState) {
   if (visibleEntries.length === 0) {
     pushLine(bodyRows, t(config, 'panels.event_log.empty'), width, null);
   } else {
-    for (const entry of visibleEntries) {
+    for (const [index, entry] of visibleEntries.entries()) {
       if (bodyRows.length >= availableRows) {
         break;
       }
+      const first = bodyRows.length;
       pushWrappedEventRows(
         bodyRows,
         entry,
@@ -120,6 +123,8 @@ function buildEventLogLines(state, config, width, height, panelState) {
         config,
         identityCache,
       );
+      // Each row knows its entry (0: the one on top), for the window's mouse.
+      for (let row = first; row < bodyRows.length; row += 1) bodyRows[row].entry = index;
     }
   }
 
@@ -140,7 +145,15 @@ function buildEventLogLines(state, config, width, height, panelState) {
     colorKey: entry.colorKey || null,
     separator: entry.separator === true,
     hint: entry.hint === true,
+    ...(Number.isInteger(entry.entry) ? { entry: entry.entry } : {}),
   }));
+}
+
+// The places of the Event Log a pointer can press (DESKTOP.md step 7), in content lines and columns: an entry's rows
+// bring it to the top with the keys that scroll there, the top entry's rows send Enter (the lens on its place).
+function eventLogHits(lines, width) {
+  return lines.flatMap((line, index) => (Number.isInteger(line.entry)
+    ? [{ line: index, start: 0, end: width, input: line.entry === 0 ? '\r' : '\x1b[A'.repeat(line.entry) }] : []));
 }
 
 // Build normalized event entries from eventLog (fallback to HUD mini-log strings).

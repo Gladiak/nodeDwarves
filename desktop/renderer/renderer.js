@@ -16,7 +16,7 @@
 // rests, so glyphs stay crisp at every zoom (between rests the GPU scales them).
 (function startRenderer() {
   const { keyToInput } = window.NodeDwarvesKeys;
-  const { fitCells, stepScale } = window.NodeDwarvesFit;
+  const { fitCells, stepScale, interfaceGrid, worldCell } = window.NodeDwarvesFit;
   const { drawProceduralGlyph } = window.NodeDwarvesGlyphs;
   const { createCamera, zoomLimits, cameraTransform, zoomCameraAt, panCamera, keepInView, worldCellAt } = window.NodeDwarvesCamera;
 
@@ -29,8 +29,10 @@
   const canvas = document.getElementById('screen');
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
   const stats = { frames: 0, drawn: 0, drawMs: [], transferMs: [], keyLatencyMs: [], glyphs: 0, atlasResets: 0 };
-  const view = { port: null, settings: null, metrics: null, fit: null, scale: 1, frame: null, pendingKeys: [],
-    smoke: false, fallback: 'monospace', drawQueued: false, camera: createCamera() };
+  // `uiScale`: the interface's size (Cmd/Ctrl with + and -), its cells `display.desktop.interface.cell_px` CSS pixels
+  // at 1; `grid`: the interface's grid last asked of the game; `shown`: the world's rectangle last told to the game.
+  const view = { port: null, settings: null, metrics: null, fit: null, uiScale: 1, grid: null, shown: null, frame: null,
+    pendingKeys: [], smoke: false, fallback: 'monospace', drawQueued: false, camera: createCamera() };
 
   // ---- WebGL program -------------------------------------------------------------------------------------------
   const VERTEX = `#version 300 es
@@ -213,15 +215,32 @@
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(window.innerWidth * dpr));
     canvas.height = Math.max(1, Math.round(window.innerHeight * dpr));
+    chooseInterface();
     if (!view.metrics || !view.frame) return;
     const cell = view.settings.desktop.cell || {};
     view.fit = fitCells({ width: canvas.width, height: canvas.height, columns: view.frame.width, rows: view.frame.height,
       advance: view.metrics.advance, lineHeight: view.metrics.lineHeight, maxLineSpacing: cell.max_line_spacing,
-      scale: view.scale, minCellWidth: cell.min_px });
+      minCellWidth: cell.min_px });
     const ui = atlases.ui;
     if (view.fit.cellW !== ui.cellW || view.fit.cellH !== ui.cellH) resetAtlas('ui', view.fit.cellW, view.fit.cellH, view.fit.fontPx);
     settleMapAtlas();
     queueDraw();
+  }
+
+  // The interface's grid for this window (DESKTOP.md step 5): as many cells of the interface's size as fill the
+  // window (its border within half a cell of the window's edge), asked of the game when it changes; the game lays
+  // every screen out at that size, the world stays its own and fills the interface's map area.
+  function chooseInterface() {
+    if (!view.settings || !view.metrics || !view.port) return;
+    const desktop = view.settings.desktop || {};
+    const settings = desktop.interface || {};
+    const dpr = window.devicePixelRatio || 1;
+    const grid = interfaceGrid({ width: canvas.width, height: canvas.height,
+      cellPx: (Number(settings.cell_px) || 8) * view.uiScale * dpr, advance: view.metrics.advance, lineHeight: view.metrics.lineHeight,
+      minColumns: settings.min_columns, minRows: settings.min_rows, maxColumns: settings.max_columns, maxRows: settings.max_rows });
+    if (view.grid && view.grid.columns === grid.columns && view.grid.rows === grid.rows) return;
+    view.grid = grid;
+    view.port.postMessage({ type: 'resize', columns: grid.columns, rows: grid.rows });
   }
 
   // ---- Frames --------------------------------------------------------------------------------------------------
@@ -300,11 +319,19 @@
   }
 
   // The frame's map area in device pixels, with the world's size and the unzoomed cell, for the camera.
+  // The map area in device pixels (the interface's map area, `map.area` in its cells) and the world's cell at zoom 1:
+  // the whole world filling the area, its cells kept near the font's shape (`display.desktop.interface.max_stretch`).
   function mapGeometry(frame) {
     const { fit } = view;
     const { map } = frame;
-    return { x: fit.originX + map.x * fit.cellW, y: fit.originY + map.y * fit.cellH, width: map.width * fit.cellW,
-      height: map.height * fit.cellH, columns: map.width, rows: map.height, cellW: fit.cellW, cellH: fit.cellH };
+    const area = map.area || { width: map.width, height: map.height };
+    const width = area.width * fit.cellW;
+    const height = area.height * fit.cellH;
+    const metrics = view.metrics || {};
+    const cell = worldCell({ width, height, columns: map.width, rows: map.height, advance: metrics.advance,
+      lineHeight: metrics.lineHeight, maxStretch: ((view.settings.desktop || {}).interface || {}).max_stretch });
+    return { x: fit.originX + map.x * fit.cellW, y: fit.originY + map.y * fit.cellH, width, height,
+      columns: map.width, rows: map.height, cellW: cell.cellW, cellH: cell.cellH };
   }
 
   function cameraLimits() {
@@ -334,15 +361,33 @@
     view.settleTimer = setTimeout(settleMapAtlas, 150);
   }
 
-  // The map's atlas at the zoomed cell size (whole pixels), redrawn only when the size changed.
-  function settleMapAtlas() {
-    if (!view.fit) return;
-    const cellW = Math.max(1, Math.round(view.fit.cellW * view.camera.zoom));
-    const cellH = Math.max(1, Math.round(view.fit.cellH * view.camera.zoom));
+  // The camera at rest: the world's rectangle it shows told to the game (it places the lens panel), and the map's
+  // atlas at the zoomed cell size (whole pixels), redrawn only when the size changed.
+  function settleMapAtlas(tell = true) {
+    const frame = view.frame;
+    if (!view.fit || !frame || !frame.map) return;
+    const geometry = mapGeometry(frame);
+    if (tell) tellView(geometry);
+    const cellW = Math.max(1, Math.round(geometry.cellW * view.camera.zoom));
+    const cellH = Math.max(1, Math.round(geometry.cellH * view.camera.zoom));
     const atlas = atlases.map;
     if (cellW === atlas.cellW && cellH === atlas.cellH) return;
-    resetAtlas('map', cellW, cellH, view.fit.fontPx * (cellH / view.fit.cellH));
+    const metrics = view.metrics || { advance: 0.602, lineHeight: 1.164 };
+    resetAtlas('map', cellW, cellH, Math.min(cellW / metrics.advance, cellH / metrics.lineHeight));
     queueDraw();
+  }
+
+  // The world's rectangle the camera shows, sent to the game when it changed (never during a move).
+  function tellView(geometry) {
+    if (!view.port) return;
+    const t = cameraTransform(view.camera, geometry, cameraLimits());
+    const round = (value) => Math.round(value * 100) / 100;
+    const shown = { x: round((geometry.x - t.originX) / t.cellW), y: round((geometry.y - t.originY) / t.cellH),
+      width: round(geometry.width / t.cellW), height: round(geometry.height / t.cellH) };
+    const last = view.shown;
+    if (last && last.x === shown.x && last.y === shown.y && last.width === shown.width && last.height === shown.height) return;
+    view.shown = shown;
+    view.port.postMessage({ type: 'pointer', event: { kind: 'view', ...shown } });
   }
 
   // The interface cell under the device pixel (px, py), or null outside the picture.
@@ -387,7 +432,7 @@
     const moves = { pan_up: [0, 1], pan_down: [0, -1], pan_left: [1, 0], pan_right: [-1, 0] };
     if (typeof input === 'object' && moves[input.window]) {
       const [dx, dy] = moves[input.window];
-      panMap(dx * pan * view.fit.cellW * view.camera.zoom, dy * pan * view.fit.cellH * view.camera.zoom);
+      panMap(dx * pan * geometry.cellW * view.camera.zoom, dy * pan * geometry.cellH * view.camera.zoom);
       return true;
     }
     return false;
@@ -404,10 +449,14 @@
     stats.transferMs.push(Date.now() - message.sentAt);
     if (stats.transferMs.length > 600) stats.transferMs.shift();
     const sizeChanged = !view.frame || view.frame.width !== message.width || view.frame.height !== message.height;
+    // A colony's first frame: the game takes the whole world as shown until the camera tells it otherwise.
+    const entering = Boolean(message.map) && !(view.frame && view.frame.map);
+    if (entering) view.shown = null;
     const cursor = message.map && message.map.cursor;
     const last = view.frame && view.frame.map && view.frame.map.cursor;
     view.frame = { ...message, dirty: true, mapDirty: Boolean(message.map) };
     if (sizeChanged) refit();
+    else if (message.map) settleMapAtlas(entering);
     // The lens cursor kept in view as it moves (a camera move, never a message to the game).
     if (cursor && view.fit && (!last || last.x !== cursor.x || last.y !== cursor.y)) {
       keepInView(view.camera, cursor.x, cursor.y, mapGeometry(view.frame), cameraLimits());
@@ -445,13 +494,15 @@
       window.postMessage({ nodeDwarves: 'to-main', action: 'fullscreen' }, '*');
       return;
     }
+    // The interface's size: larger or smaller cells, so fewer or more of them; Cmd+0 back to its size and the whole world.
     if (command === 'zoom_fit') {
-      view.scale = 1;
+      view.uiScale = 1;
       view.camera = createCamera();
     }
-    else if (command === 'zoom_in') view.scale = stepScale(view.scale, 1);
-    else if (command === 'zoom_out') view.scale = stepScale(view.scale, -1);
+    else if (command === 'zoom_in') view.uiScale = stepScale(view.uiScale, 1, 1.25, 0.5, 3);
+    else if (command === 'zoom_out') view.uiScale = stepScale(view.uiScale, -1, 1.25, 0.5, 3);
     refit();
+    cameraMoved();
   }
 
   function sendKey(text) {
@@ -473,13 +524,14 @@
   window.addEventListener('resize', refit);
   // The wheel zooms the map about the pointer (the panels keep their size).
   canvas.addEventListener('wheel', (event) => {
-    if (!view.frame || !view.frame.map) return;
+    if (!view.frame || (!view.frame.map && !view.frame.wheel)) return;
     event.preventDefault();
     const dpr = window.devicePixelRatio || 1;
-    // Over an open panel the wheel scrolls it with its own keys, one key per notch (DESKTOP.md step 7).
+    // Over an open panel (or anywhere on a menu) the wheel scrolls it with its own keys, one key per notch
+    // (DESKTOP.md step 7).
     const wheel = view.frame.wheel;
     const cell = wheel && !event.ctrlKey && uiCellAt(event.clientX * dpr, event.clientY * dpr);
-    if (cell && !(view.frame.flags[cell.y * view.frame.width + cell.x] & FLAG_TRANSPARENT)) {
+    if (cell && (!view.frame.map || !(view.frame.flags[cell.y * view.frame.width + cell.x] & FLAG_TRANSPARENT))) {
       view.wheelRest = (view.wheelRest || 0) + event.deltaY;
       while (Math.abs(view.wheelRest) >= 40) {
         sendKey(view.wheelRest > 0 ? wheel.down : wheel.up);
@@ -490,7 +542,7 @@
     const step = Number(view.settings.desktop.zoom && view.settings.desktop.zoom.wheel_step) || 1.15;
     // A trackpad's pinch comes as a wheel with Ctrl held, its delta the logarithm of the pinch's scale.
     const factor = event.ctrlKey ? Math.exp(-event.deltaY / 100) : Math.pow(step, -event.deltaY / 100);
-    zoomMap(factor, event.clientX * dpr, event.clientY * dpr);
+    if (view.frame.map) zoomMap(factor, event.clientX * dpr, event.clientY * dpr);
   }, { passive: false });
   // A drag pans the map (past a few pixels, so a click stays a click for the mouse of step 7).
   canvas.addEventListener('pointerdown', (event) => {

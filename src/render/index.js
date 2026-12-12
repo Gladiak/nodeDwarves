@@ -3,7 +3,7 @@
 const { clamp } = require('../utils');
 const { createScreen, composeLayers } = require('./screen');
 const { TRANSPARENT_CELL } = require('./ansi_cells');
-const { getShadowDim } = require('./panels/panel_frame');
+const { getShadowDim, CONTENT_START } = require('./panels/panel_frame');
 const { buildGridBase } = require('./map/grid');
 const { buildHeaderLines } = require('./header');
 const { buildFooterLines, getBeastSymbol } = require('./panels/legend');
@@ -943,7 +943,7 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
     applyTipPanel(grid, tipPanel, panelColors, config);
   }
 
-  const lensPanel = lens ? buildLensPanel(state, config, runtime, lens) : null;
+  const lensPanel = lens ? buildLensPanel(state, config, runtime, lens, options.lensPlace || lens) : null;
   if (lensPanel) {
     applyLensPanel(grid, lensPanel, panelColors, config);
   }
@@ -1005,11 +1005,17 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
   }
 
   const border = frameEnabled ? applyColor(frameSymbols.vertical, 'frame', colors) : '';
+  const gridTop = lines.length;
+  const gridLeft = frameEnabled ? Array.from(String(frameSymbols.vertical)).length : 0;
   for (let y = 0; y < runtime.gridHeight; y += 1) {
     lines.push({ left: border, cells: grid[y], right: border });
   }
 
-  let hits = [];
+  // The open panel's places a pointer can press (report tabs, guild cards, Event Log entries; DESKTOP.md step 7),
+  // from its content lines and columns to the screen's cells.
+  let hits = !options.hits ? [] : [telemetryPanel, guildPanel, eventLogPanel].filter(Boolean).flatMap((panel) => (panel.hits || [])
+    .map((hit) => ({ x: gridLeft + panel.x + CONTENT_START + hit.start, y: gridTop + panel.y + 1 + hit.line,
+      width: Math.max(1, hit.end - hit.start), height: 1, input: hit.input })));
   if (frameEnabled) {
     // The bottom edge carries the context key bar (display.key_bar) inside the frame's own row.
     const keyBarOptions = {
@@ -1023,8 +1029,8 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
     // Its keycaps as places a pointer can press (the window's mouse, DESKTOP.md step 7): each sends its key.
     if (options.hits) {
       const y = lines.length;
-      hits = keyBarRegions(state, config, runtime.gridWidth, colors, keyBarOptions)
-        .map((region) => ({ x: region.x, y, width: region.width, height: 1, input: region.input }));
+      hits = hits.concat(keyBarRegions(state, config, runtime.gridWidth, colors, keyBarOptions)
+        .map((region) => ({ x: region.x, y, width: region.width, height: 1, input: region.input })));
     }
     lines.push({ text: formatMapLine(bottomLine, '', runtime) });
   }
@@ -1048,15 +1054,29 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
 // else a marker; null without one), both for the window's camera to keep in view, and `hits`, the places on the
 // interface a pointer can press, each with the key it sends ({ x, y, width, height, input }; DESKTOP.md step 7), and
 // `wheel`, the keys the wheel sends over an open panel ({ up, down }, or null).
+// With `options.uiRuntime` (the desktop window, DESKTOP.md step 5) the interface is laid out on a grid of its own size
+// while the map stays the world's: `area` is the interface's map area in its cells, the world shown in it through the
+// window's camera, `options.view` the world's rectangle the camera shows ({ x, y, width, height }, the whole world
+// without one), which places the lens panel away from where the cursor appears.
 function renderLayers(state, config, runtime, options = {}) {
   const map = renderMapLayer(state, config, runtime, options);
-  const uiGrid = map.grid.map((row) => new Array(row.length).fill(TRANSPARENT_CELL));
-  const ui = drawUiLayer(uiGrid, state, config, runtime, map, { ...options, hits: options.hits !== false });
+  const uiRuntime = options.uiRuntime || runtime;
+  const uiGrid = Array.from({ length: uiRuntime.gridHeight }, () => new Array(uiRuntime.gridWidth).fill(TRANSPARENT_CELL));
+  const lensPlace = map.lens && uiRuntime !== runtime ? placeOnInterface(map.lens, runtime, uiRuntime, options.view) : null;
+  const ui = drawUiLayer(uiGrid, state, config, uiRuntime, map, { ...options, hits: options.hits !== false, lensPlace });
   const firstRow = ui.lines.findIndex((line) => line.cells === uiGrid[0]);
   const origin = { x: Array.from(String(ui.lines[firstRow].left || '').replace(/\x1b\[[0-9;]*m/g, '')).length, y: firstRow };
   const cursor = map.lens ? { x: map.lens.x, y: map.lens.y } : null;
   return { map: map.grid, ui, uiGrid, origin, cursor, focus: focusCell(map.storyFocusOverlay), hits: ui.hits || [],
-    wheel: ui.wheel || null };
+    wheel: ui.wheel || null, area: { width: uiRuntime.gridWidth, height: uiRuntime.gridHeight } };
+}
+
+// Where a world cell appears on the interface's map area when the camera shows `view` of the world (the whole world
+// without one), clamped to the area.
+function placeOnInterface(cell, runtime, uiRuntime, view) {
+  const shown = view && view.width > 0 && view.height > 0 ? view : { x: 0, y: 0, width: runtime.gridWidth, height: runtime.gridHeight };
+  const scale = (value, from, size, cells) => Math.max(0, Math.min(cells - 1, Math.floor(((value + 0.5 - from) / size) * cells)));
+  return { x: scale(cell.x, shown.x, shown.width, uiRuntime.gridWidth), y: scale(cell.y, shown.y, shown.height, uiRuntime.gridHeight) };
 }
 
 // The story focus's event and one cell of it on the layer drawn (an actor first, else a marker), or null.

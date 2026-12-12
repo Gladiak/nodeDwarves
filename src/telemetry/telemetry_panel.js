@@ -146,6 +146,7 @@ function buildTelemetryPanel(state, config, runtime) {
   });
   return {
     lines: buildPanelBox(content.lines, innerWidth, contentWidth),
+    hits: content.hits,
     page: pageIndex,
     pageCount,
     scroll: content.scroll,
@@ -169,20 +170,23 @@ function moveTelemetryPanelScroll(state, config, runtime, delta) {
 }
 
 // Tab bar: every page by name, the open one on a selection bar like the start menu. Narrow panels drop
-// the title, then show only the open page between arrows.
+// the title, then show only the open page between arrows. `tabs` gives where each tab (or arrow) lies on the line
+// ({ start, end, delta }, delta the pages to move to reach it), for the window's mouse (DESKTOP.md step 7).
 function buildTabLine(pageIndex, width, config = null) {
   const tr = translator(config);
   const tab = (entry) => tr(`report.tabs.${entry.id}`);
   const build = (prefix) => {
     let text = prefix;
     const spans = prefix ? [{ start: 0, end: prefix.trimEnd().length, colorKey: TITLE_COLOR_KEY }] : [];
+    const tabs = [];
     TELEMETRY_PANEL_PAGES.forEach((entry, index) => {
       if (index > 0) text += ' ';
       const start = text.length;
       text += ` ${tab(entry)} `;
       spans.push({ start, end: text.length, colorKey: index === pageIndex ? TAB_COLOR_KEY : MUTED_COLOR_KEY });
+      tabs.push({ start, end: text.length, delta: index - pageIndex });
     });
-    return { text, spans };
+    return { text, spans, tabs };
   };
   for (const prefix of [`${tr('report.title')}   `, '']) {
     const line = build(prefix);
@@ -191,7 +195,15 @@ function buildTabLine(pageIndex, width, config = null) {
   const label = ` ${tab(TELEMETRY_PANEL_PAGES[pageIndex])} `;
   const text = `< ${label} >  ${pageIndex + 1}/${TELEMETRY_PANEL_PAGES.length}`;
   return { text, spans: [{ start: 2, end: 2 + label.length, colorKey: TAB_COLOR_KEY }, { start: 2 + label.length, end: text.length, colorKey: MUTED_COLOR_KEY },
-    { start: 0, end: 1, colorKey: MUTED_COLOR_KEY }] };
+    { start: 0, end: 1, colorKey: MUTED_COLOR_KEY }],
+  tabs: [{ start: 0, end: 1, delta: -1 }, { start: 3 + label.length, end: 4 + label.length, delta: 1 }] };
+}
+
+// The places of the report a pointer can press, in content lines and columns: each tab sends the page keys that
+// open it (the open tab nothing).
+function tabHits(tabLine) {
+  return (tabLine.tabs || []).filter((tab) => tab.delta !== 0).map((tab) => ({ line: 0, start: tab.start, end: tab.end,
+    input: (tab.delta > 0 ? '\x1b[C' : '\x1b[D').repeat(Math.abs(tab.delta)) }));
 }
 
 // A scrollbar down the right edge of the visible body: a thin track and a thumb sized to the view.
@@ -224,7 +236,8 @@ function buildTelemetryPanelLines(state, config, width, height, context) {
   });
   const badge = STATUS_BADGES[report.overall] || STATUS_BADGES[STATUS_INFO];
   const top = [];
-  top.push(buildTabLine(pageIndex, width, config));
+  const tabLine = buildTabLine(pageIndex, width, config);
+  top.push(tabLine);
   const overallText = verdictText(report.overall, config);
   const headerRoom = Math.max(0, width - overallText.length - 2);
   const options = Array.isArray(report.headerOptions) && report.headerOptions.length ? report.headerOptions : [report.header];
@@ -270,6 +283,7 @@ function buildTelemetryPanelLines(state, config, width, height, context) {
   return {
     scroll,
     maxScroll,
+    hits: maxContent > 0 ? tabHits(tabLine).filter((hit) => hit.end <= width) : [],
     lines: lines.map((entry) => ({
       text: fitLine(entry.text || '', width),
       colorKey: null,

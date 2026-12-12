@@ -91,6 +91,8 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   let tour = null;
   // The lens ([x]): app state only, never part of the game state or a save.
   let lens = createLens();
+  // The world's rectangle the desktop window's camera shows (DESKTOP.md step 5), app state only: null is the whole world.
+  let windowView = null;
   let tourSeen = false;
 
   const DEFAULT_ENDGAME_MESSAGES = [
@@ -138,7 +140,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       const baseConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
       saveSettings = getSaveSettings(baseConfig);
       const choice = await showStartMenu(baseConfig, saveSettings, { ...menuOptions, input: host.input, output: host.output,
-        worldSize: host.worldSize });
+        worldSize: host.worldSize, onHits: host.setHits || null });
       if (choice?.mode !== 'kingdoms') return startSession(choice);
 
       const worldConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
@@ -208,6 +210,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     lastSaveAtMs = Date.now();
     menuConfirmUntilMs = 0;
     lens = createLens();
+    windowView = null;
     removeResizeHandler = host.onResize(() => {
       if (!isResizeHandlingEnabled(config)) return;
 
@@ -327,12 +330,19 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     return startFromMenu();
   }
 
+  // The grid the panels are laid out on: the screen's own in the desktop window (its interface has a grid of its own,
+  // DESKTOP.md step 5), the world's on a terminal; the panels' keys page and move on the panels as drawn.
+  function panelRuntime() {
+    return host.layers ? buildRuntime(config.display, host.size(config.display)) : runtime;
+  }
+
   // Draw the colony as it stands, without advancing it: every turn of the loop, and right after the player's keys
   // so a key is answered within a frame rather than at the loop's next turn.
   function drawColonyFrame(nowMs) {
-    // A world larger than the screen (a colony founded in the window or a larger terminal) is not drawn broken.
+    // A world larger than the screen (a colony founded in the window or a larger terminal) is not drawn broken; the
+    // window draws the world through its camera, whatever the size of its interface.
     const screen = host.size(config.display);
-    if (screen.columns < runtime.totalWidth || screen.rows < runtime.totalHeight) {
+    if (!host.layers && (screen.columns < runtime.totalWidth || screen.rows < runtime.totalHeight)) {
       host.writeFrame(buildTooSmallFrame(config, screen, { columns: runtime.totalWidth, rows: runtime.totalHeight }));
       return;
     }
@@ -349,8 +359,10 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       animationMs: nowMs,
     };
     // A host that draws the map and the interface apart (the desktop window, DESKTOP.md step 5) gets the two layers.
+    // Its interface is laid out at the screen's own size (the grid the window chose), the map at the world's.
     if (host.layers) {
-      host.writeFrame({ kind: 'layers', ...renderLayers(state, config, runtime, options) });
+      const uiRuntime = panelRuntime();
+      host.writeFrame({ kind: 'layers', ...renderLayers(state, config, runtime, { ...options, uiRuntime, view: windowView }) });
       return;
     }
     host.writeFrame(renderScreen(state, config, runtime, options));
@@ -546,9 +558,16 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     }) : null;
   }
 
-  // A press on a map cell: the lens opens there, or its cursor moves there; a press on the cursor's own cell opens or
+  // The window's camera at rest (`kind: 'view'`) places the lens panel. A press on a map cell: the lens opens there, or its cursor moves there; a press on the cursor's own cell opens or
   // closes the detail view as `d` does. Nothing while a panel covers the map or an Age passes.
   function handlePointer(event) {
+    if (event && event.kind === 'view') {
+      // The window's camera came to rest showing this rectangle of the world (or all of it).
+      const view = ['x', 'y', 'width', 'height'].map((key) => Number(event[key]));
+      windowView = view.every(Number.isFinite) && view[2] > 0 && view[3] > 0
+        ? { x: view[0], y: view[1], width: view[2], height: view[3] } : null;
+      return;
+    }
     if (!state || !event || event.kind !== 'cell' || overlayOpen(state) || getTransitionState(state)?.active) return;
     const x = Math.floor(Number(event.x));
     const y = Math.floor(Number(event.y));
@@ -1333,36 +1352,36 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       if (char === '\u001b') {
         const seq = text.slice(i, i + 3);
         if (seq === '\u001b[A') {
-          if (moveGuildSelection(state, config, runtime, 0, -1)) { i += 3; continue; }
-          if (moveLegendPage(state, config, runtime, -1)) { i += 3; continue; }
+          if (moveGuildSelection(state, config, panelRuntime(), 0, -1)) { i += 3; continue; }
+          if (moveLegendPage(state, config, panelRuntime(), -1)) { i += 3; continue; }
           ensureEventLogState(state);
           if (state.ui.eventLog.open) {
             moveEventLogOffset(state, 1);
             i += 3;
             continue;
           }
-          if (moveTelemetryPanelScroll(state, config, runtime, -1)) { i += 3; continue; }
+          if (moveTelemetryPanelScroll(state, config, panelRuntime(), -1)) { i += 3; continue; }
           shiftUnderrealmDepth(state, -1);
           i += 3;
           continue;
         }
         if (seq === '\u001b[B') {
-          if (moveGuildSelection(state, config, runtime, 0, 1)) { i += 3; continue; }
-          if (moveLegendPage(state, config, runtime, 1)) { i += 3; continue; }
+          if (moveGuildSelection(state, config, panelRuntime(), 0, 1)) { i += 3; continue; }
+          if (moveLegendPage(state, config, panelRuntime(), 1)) { i += 3; continue; }
           ensureEventLogState(state);
           if (state.ui.eventLog.open) {
             moveEventLogOffset(state, -1);
             i += 3;
             continue;
           }
-          if (moveTelemetryPanelScroll(state, config, runtime, 1)) { i += 3; continue; }
+          if (moveTelemetryPanelScroll(state, config, panelRuntime(), 1)) { i += 3; continue; }
           shiftUnderrealmDepth(state, 1);
           i += 3;
           continue;
         }
         if (seq === '\u001b[C') {
-          if (moveGuildSelection(state, config, runtime, 1, 0)) { i += 3; continue; }
-          if (moveLegendPage(state, config, runtime, 1)) { i += 3; continue; }
+          if (moveGuildSelection(state, config, panelRuntime(), 1, 0)) { i += 3; continue; }
+          if (moveLegendPage(state, config, panelRuntime(), 1)) { i += 3; continue; }
           ensureEventLogState(state);
           if (state.ui.eventLog.open) {
             cycleEventLogFilter(state, 1);
@@ -1383,8 +1402,8 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
           continue;
         }
         if (seq === '\u001b[D') {
-          if (moveGuildSelection(state, config, runtime, -1, 0)) { i += 3; continue; }
-          if (moveLegendPage(state, config, runtime, -1)) { i += 3; continue; }
+          if (moveGuildSelection(state, config, panelRuntime(), -1, 0)) { i += 3; continue; }
+          if (moveLegendPage(state, config, panelRuntime(), -1)) { i += 3; continue; }
           ensureEventLogState(state);
           if (state.ui.eventLog.open) {
             cycleEventLogFilter(state, -1);

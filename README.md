@@ -209,11 +209,13 @@ npm run desktop                # the start menu in a window; game options too: n
 ```
 
 Every key works as in the terminal; F11 (or Ctrl+Cmd+F) toggles fullscreen and Cmd/Ctrl with `+`, `-` and `0`
-make the picture larger, smaller or fit it to the window (Cmd/Ctrl+`0` also shows the whole world again). 🔭 Over a
-colony the map has a camera of its own while the panels keep their size: the mouse wheel, a trackpad pinch or `+`
-and `-` zoom it, dragging or Option/Alt with an arrow pans it, and the lens cursor stays in view. 🖱️ A click on a key in the bar at
-the bottom presses it, a click on the map opens the lens there (click the same spot again for its details), and the
-wheel over an open panel scrolls it. A colony founded in the window is the measured
+make the menus and panels larger, smaller or bring them back to their size (Cmd/Ctrl+`0` also shows the whole world
+again): they keep a readable size of their own whatever the window and the world. 🔭 Over a colony the map has a
+camera of its own: the mouse wheel, a trackpad pinch or `+` and `-` zoom it, dragging or Option/Alt with an arrow
+pans it, and the lens cursor stays in view. 🖱️ The mouse alone plays it: click a menu entry to select it and again to
+open it (the ◄ ► of a setting change it), click a key in the bar at the bottom to press it, a report tab, a guild
+card or an Event Log entry to pick it (once more to open it), the map to open the lens there (the same spot again for
+its details); the wheel scrolls an open panel or a menu. A colony founded in the window is the measured
 190×60 world, whatever the screen; saves move between the window and the terminal, and a terminal too small for a
 colony's world says so instead of drawing it (enlarge it or pick a smaller font; the colony lives on meanwhile).
 

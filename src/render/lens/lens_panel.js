@@ -154,7 +154,9 @@ function detailGeometry(settings, runtime, lens, gridWidth, gridHeight) {
 }
 
 // Panel geometry and content: bottom-right, or bottom-left when the cursor stands under it; below the dashboard.
-function buildLensPanel(state, config, runtime, lens) {
+// `place` is where the cursor stands on the grid the panel is laid out on: the lens's own cell on a terminal, the
+// cell the window's camera shows it at when the interface has a grid of its own (DESKTOP.md step 5).
+function buildLensPanel(state, config, runtime, lens, place = lens) {
   if (!lens || !lens.open) return null;
   const settings = getLensSettings(config);
   if (!settings.enabled) return null;
@@ -162,7 +164,7 @@ function buildLensPanel(state, config, runtime, lens) {
   const gridHeight = Math.max(0, Number(runtime && runtime.gridHeight || 0));
   if (gridWidth < 24 || gridHeight < 8) return null;
   if (lens.detail) {
-    const geometry = detailGeometry(settings, runtime, lens, gridWidth, gridHeight);
+    const geometry = detailGeometry(settings, runtime, place, gridWidth, gridHeight);
     const lines = buildLensLines(state, config, lens, geometry.width - 4, geometry.maxHeight - 2);
     const height = lines.length + 2;
     const y = geometry.side === 'left' ? geometry.top : gridHeight - settings.margin - height;
@@ -181,7 +183,7 @@ function buildLensPanel(state, config, runtime, lens) {
   const y = gridHeight - settings.margin - height;
   let x = gridWidth - settings.margin - width;
   // The cursor (and the cell around it) must stay visible: swap to the left corner when the panel would hide it.
-  if (lens.x >= x - 1 && lens.x <= x + width && lens.y >= y - 1 && lens.y <= y + height) x = settings.margin;
+  if (place.x >= x - 1 && place.x <= x + width && place.y >= y - 1 && place.y <= y + height) x = settings.margin;
   return { x, y, width, height, lines, title: lensTitle(state, config, lens), side: x === settings.margin ? 'left' : 'right' };
 }
 

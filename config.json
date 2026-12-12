@@ -1165,6 +1165,14 @@
         "width": 190,
         "height": 60
       },
+      "interface": {
+        "cell_px": 8,
+        "min_columns": 120,
+        "min_rows": 40,
+        "max_columns": 400,
+        "max_rows": 130,
+        "max_stretch": 1.15
+      },
       "foreground": [202, 211, 245],
       "zoom": {
         "min": 1,

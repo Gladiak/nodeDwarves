@@ -45,7 +45,8 @@ function desktopWorldSize(display, fallback) {
 // nothing was written after it (`freeRow` false); `onExit(code)` and `onError(text)` receive the game's end and its
 // error lines. With `layers` the colony's frames come as two layers (DESKTOP.md step 5): the interface's cells, the
 // map's under `map` ({ width, height, x, y, cursor, glyphs, fg, bg, flags }, x and y where its first cell sits under
-// the interface, `cursor` the lens cursor's world cell or null, `focus` the story focus's event and cell or null), the interface transparent where the map shows; the
+// the interface, `cursor` the lens cursor's world cell or null, `focus` the story focus's event and cell or null,
+// `area` the interface's map area in its own cells, where the window shows the world), the interface transparent where the map shows; the
 // virtual terminal is then left as it was.
 function createVirtualHost({
   columns = 190, rows = 61, layers = false, onFrame = () => {}, onExit = () => {}, onError = () => {},
@@ -59,6 +60,9 @@ function createVirtualHost({
   // The last colony screen's cells and the terminal's version once they were copied into it.
   let screenCells = null;
   let screenVersion = -1;
+  // Where a press goes on the text screens (the start menu's rows and keycaps, DESKTOP.md step 7), from `setHits`.
+  let textHits = [];
+  let textWheel = null;
 
   // Send the screen once per burst of writes (the start menu writes a frame in pieces).
   const flush = () => {
@@ -73,7 +77,8 @@ function createVirtualHost({
       return;
     }
     onFrame({ kind: 'screen', width: vt.columns, height: vt.rows, glyphs: vt.glyphs.slice(), fg: vt.fg.slice(),
-      bg: vt.bg.slice(), flags: vt.flags.slice(), version: vt.version, freeRow: true });
+      bg: vt.bg.slice(), flags: vt.flags.slice(), version: vt.version, freeRow: true, hits: textHits,
+      wheel: textWheel });
   };
   const schedule = () => {
     if (scheduled) return;
@@ -107,7 +112,8 @@ function createVirtualHost({
         const ui = frame.ui.toCells();
         const width = frame.map.length ? frame.map[0].length : 0;
         ui.map = { ...createScreen(width, frame.map.map((cells) => ({ cells }))).toCells(), x: frame.origin.x, y: frame.origin.y,
-          cursor: frame.cursor || null, focus: frame.focus || null };
+          cursor: frame.cursor || null, focus: frame.focus || null,
+          area: frame.area || { width: frame.map[0] ? frame.map[0].length : 0, height: frame.map.length } };
         ui.hits = frame.hits || [];
         ui.wheel = frame.wheel || null;
         screenCells = ui;
@@ -130,7 +136,8 @@ function createVirtualHost({
       input.on('data', listener);
       return () => input.removeListener('data', listener);
     },
-    // The window's mouse (DESKTOP.md step 7): a press on a map cell ({ kind: 'cell', x, y }) for the game's handler.
+    // The window's mouse and camera (DESKTOP.md steps 5-7): a press on a map cell ({ kind: 'cell', x, y }) or the
+    // world's rectangle the camera shows once it rests ({ kind: 'view', x, y, width, height }), for the game.
     onPointer(fn) {
       const listener = (event) => fn(event);
       input.on('pointer', listener);
@@ -143,7 +150,10 @@ function createVirtualHost({
     },
     enterScreen: () => output.write('\x1b[?1049h\x1b[H\x1b[2J'),
     leaveScreen: () => {},
-    clear: () => output.write('\x1b[2J'),
+    clear: () => { textHits = []; textWheel = null; output.write('\x1b[2J'); },
+    // The places a pointer can press on the text screen just written ({ x, y, width, height, input }) and the keys
+    // its wheel sends ({ up, down } or null), sent with it.
+    setHits: (hits, wheel = null) => { textHits = Array.isArray(hits) ? hits : []; textWheel = wheel || null; },
     hideCursor: () => {},
     showCursor: () => {},
     release: () => {},

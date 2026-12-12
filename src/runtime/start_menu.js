@@ -623,14 +623,17 @@ function showStartMenu(config, settings, options = {}) {
   };
   const resize = () => { requestPreviews(); draw(); };
   const isSiteScreen = () => screen === 'kingdoms_atlas';
+  // A host with a pointer (`options.onHits`, the desktop window) is told where a press goes on each new screen.
   const draw = (animationOnly = false) => {
     const width = output.columns || 80;
     const height = Math.max(1, (output.rows || 30) - 1);
+    const out = options.onHits && !animationOnly ? {} : null;
     let text;
     if (screen === 'kingdoms_atlas') {
       text = renderAtlasSetup({ ...atlasState, scenario: worldScenario }, liveConfig, width, height, message,
         getMenuSettings(liveConfig).animations ? frame : null);
-    } else text = renderStartMenu(model(), width, height, liveConfig);
+    } else text = renderStartMenu(model(), width, height, liveConfig, out);
+    if (out) options.onHits(out.hits || [], out.wheel || null);
     const lines = text.split('\n');
     if (animationOnly && previousRows && previousRows.length === lines.length) {
       const changed = lines.map((line, index) => (line === previousRows[index] ? '' : `\x1b[${index + 1};1H${line}`)).join('');
@@ -657,6 +660,7 @@ function showStartMenu(config, settings, options = {}) {
       if (studioRun) studioRun.cancel();
       input.removeListener('data', onData);
       output.removeListener('resize', resize);
+      if (options.onHits) options.onHits([]);
       resolve(choice);
     };
     const openSlot = (slot) => {

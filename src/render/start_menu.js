@@ -11,6 +11,7 @@ const { applyColor, getColorConfig, dimCell, hasBackgroundColor } = require('./c
 const { mapBackground } = require('./map/cartography');
 const { buildSeasonalColorContext, resolveSeasonalTerrainColorKey } = require('./map/seasonal_colors');
 const { t } = require('../i18n');
+const { keycapInputs } = require('./panels/key_bar');
 
 // Three-row block letters for the title; each glyph is drawn with half blocks.
 const LOGO_FONT = {
@@ -138,7 +139,10 @@ function sparkline(values, width) {
 }
 
 // Draw one frame of the start menu over the illustrated world without creating a game session.
-function renderStartMenu(model, width, height, suppliedConfig) {
+// With `out` ({}), the places a pointer can press are left in it (the window's mouse, DESKTOP.md step 7): `out.hits`,
+// each { x, y, width, height, input }, and `out.wheel`, the keys the wheel sends ({ up, down } or null): a row's bar brings its item to the selection with the arrow keys and confirms it
+// with Enter once selected, a setting's ◄ and ► change it, a keycap sends its key.
+function renderStartMenu(model, width, height, suppliedConfig, out = null) {
   width = Math.max(1, Math.floor(width)); height = Math.max(1, Math.floor(height));
   if (width < 12 || height < 8) {
     return Array.from({ length: height }, (_, index) => (index === 0 ? 'NodeDwarves' : t(suppliedConfig, 'menu.resize')).slice(0, width).padEnd(width)).join('\n');
@@ -199,12 +203,19 @@ function renderStartMenu(model, width, height, suppliedConfig) {
   drawPanelBox(put, panel, frameStyle);
   // A ready-made coloured cell (a map preview's), inside the screen.
   const cell = (x, y, value) => { if (y >= 0 && y < height && x >= 0 && x < width) rows[y][x] = value; };
-  const ui = { put, cell, panel, colors, config, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4 };
+  const ui = { put, cell, panel, colors, config, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4,
+    hits: out ? [] : null, selected: model.selected };
   if (main) drawMain(ui, model, layout);
   else drawList(ui, model);
   const stories = ` ${t(config, 'menu.stories')} `;
   if (framed && height >= 32 && width >= Array.from(stories).length + 20) {
     put(Math.max(2, width - Array.from(stories).length - 4), height - 1, stories, 'world_legacy_echo');
+  }
+  // A setting's arrows and the keycaps before the rows' bars, so a press on them is theirs.
+  if (out) {
+    out.hits = ui.hits.sort((a, b) => (a.priority || 0) - (b.priority || 0)).map(({ priority, ...hit }) => hit);
+    // The wheel moves the selection through a screen's items.
+    out.wheel = Array.isArray(model.items) && model.items.length > 1 ? { up: '\x1b[A', down: '\x1b[B' } : null;
   }
   return rows.map((rowCells) => rowCells.join('')).join('\n');
 }
@@ -287,7 +298,7 @@ function drawMain(ui, model, layout) {
   if (layout.spaced) y += 1;
   const offset = Math.max(0, Math.min(model.selected - Math.floor(layout.items / 2), model.items.length - layout.items));
   for (let index = offset; index < offset + layout.items && index < model.items.length; index += 1) {
-    drawMenuBar(ui, y, model.items[index], index === model.selected, ui.x, ui.innerWidth);
+    drawMenuBar(ui, y, model.items[index], index === model.selected, ui.x, ui.innerWidth, false, index);
     y += 1;
   }
   if (layout.spaced) y += 1;
@@ -317,11 +328,19 @@ function drawTitleDivider(ui, y, title) {
   ui.put(start + rule + 1 + length, y, ' ' + '─'.repeat(rule), 'menu_ornament', 'menu_background');
 }
 
-// One selectable bar: pointer, label, right-aligned hint and hotkey on a shared background.
-function drawMenuBar(ui, y, item, selected, x, width, sub = false) {
+// The keys that bring item `index` to the selection (up or down arrows; the lists wrap, so any count lands there).
+function selectKeys(ui, index) {
+  const delta = index - (Number(ui.selected) || 0);
+  return (delta > 0 ? '\x1b[B' : '\x1b[A').repeat(Math.abs(delta));
+}
+
+// One selectable bar: pointer, label, right-aligned hint and hotkey on a shared background; with `index` (the item's
+// place in the list) its places a pointer can press.
+function drawMenuBar(ui, y, item, selected, x, width, sub = false, index = null) {
   const background = selected ? 'menu_selected_background' : 'menu_background';
   ui.put(x, y, ' '.repeat(width), 'menu_text', background);
   if (!item) return;
+  if (ui.hits && index !== null) ui.hits.push({ x, y, width, height: 1, input: selected ? '\r' : selectKeys(ui, index), priority: 2 });
   if (sub) {
     ui.put(x + 3, y, clip(item.sub, width - 4), item.tone === 'danger' ? 'menu_danger' : selected ? 'menu_selected_hint' : 'menu_muted', background);
     return;
@@ -337,7 +356,15 @@ function drawMenuBar(ui, y, item, selected, x, width, sub = false) {
     // A hint too long for the bar gives way to its short form (a setting's value without its arrows).
     const full = item.hintShort && Array.from(item.hint).length > room ? item.hintShort : item.hint;
     const hint = clip(full, room);
-    ui.put(x + width - tail - Array.from(hint).length, y, hint, item.hintColor || (selected ? 'menu_selected_hint' : 'menu_muted'), background);
+    const hintX = x + width - tail - Array.from(hint).length;
+    ui.put(hintX, y, hint, item.hintColor || (selected ? 'menu_selected_hint' : 'menu_muted'), background);
+    // A setting's arrows change it, the row brought to the selection first.
+    const chars = Array.from(hint);
+    if (ui.hits && index !== null && chars[0] === '\u25c4' && chars[chars.length - 1] === '\u25ba') {
+      const keys = selected ? '' : selectKeys(ui, index);
+      ui.hits.push({ x: hintX, y, width: 2, height: 1, input: `${keys}\x1b[D`, priority: 1 });
+      ui.hits.push({ x: hintX + chars.length - 2, y, width: 2, height: 1, input: `${keys}\x1b[C`, priority: 1 });
+    }
   }
   if (hotkey) ui.put(x + width - 2, y, hotkey, selected ? 'menu_selected' : 'menu_hotkey', background);
 }
@@ -352,6 +379,16 @@ function drawKeycaps(ui, y, keys) {
   while (visible.length > 1 && total(visible) > ui.innerWidth) visible = visible.slice(0, -1);
   let x = ui.x + Math.max(0, Math.floor((ui.innerWidth - total(visible)) / 2));
   visible.forEach((part, index) => {
+    // The keycap and its label send its key (a keycap of several keys shared evenly between them).
+    if (ui.hits) {
+      const inputs = keycapInputs(list[index][0]);
+      const length = Array.from(part.key).length + part.label.length;
+      inputs.forEach((input, at) => {
+        const from = x + Math.floor((at * length) / inputs.length);
+        const to = x + Math.floor(((at + 1) * length) / inputs.length);
+        ui.hits.push({ x: from, y, width: Math.max(1, to - from), height: 1, input, priority: 0 });
+      });
+    }
     ui.put(x, y, clip(part.key, ui.innerWidth), 'menu_key', ui.colors.enabled ? 'menu_key_background' : 'menu_background');
     x += Array.from(part.key).length;
     ui.put(x, y, clip(part.label, Math.max(0, ui.x + ui.innerWidth - x)), 'menu_muted', 'menu_background');
@@ -442,7 +479,7 @@ function drawListColumn(ui, model, x, top, width, height) {
       ui.put(x + 4, y, clip(String(line.heading).toUpperCase(), width - 5), line.color || 'menu_ornament', 'menu_background');
       return;
     }
-    drawMenuBar(ui, y, line.item, line.index === model.selected, x, width, line.sub);
+    drawMenuBar(ui, y, line.item, line.index === model.selected, x, width, line.sub, line.index);
   });
   if (start > 0) ui.put(x + width - 1, top, '▲', 'menu_ornament', lines[start].index === model.selected ? 'menu_selected_background' : 'menu_background');
   if (start + height < lines.length) {

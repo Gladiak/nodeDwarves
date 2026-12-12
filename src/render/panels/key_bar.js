@@ -30,7 +30,9 @@ function resolveKeyBarKeys(state, options = {}) {
 function panelWheelKeys(state) {
   const ui = (state && state.ui) || {};
   if (ui.transition && ui.transition.active) return null;
-  if (isOpen(ui, 'telemetryPanel') || isOpen(ui, 'eventLog') || isOpen(ui, 'guildPanel')) return { up: '\x1b[A', down: '\x1b[B' };
+  if (isOpen(ui, 'telemetryPanel') || isOpen(ui, 'guildPanel')) return { up: '\x1b[A', down: '\x1b[B' };
+  // The Event Log's up arrow goes to older entries, further down its list: the wheel turned down.
+  if (isOpen(ui, 'eventLog')) return { up: '\x1b[B', down: '\x1b[A' };
   if (isOpen(ui, 'legend')) return { up: '\x1b[D', down: '\x1b[C' };
   return null;
 }

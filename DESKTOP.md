@@ -279,10 +279,12 @@ flowchart TD
 | Shift+arrows | `\x1b[1;2A` to `\x1b[1;2D` |
 | Shift+Tab, Home | `\x1b[Z`, `\x1b[H` |
 | Ctrl+C | `\x03` (quit with a save, as in the terminal) |
-| F11 or Ctrl+Cmd+F, Cmd+plus, Cmd+minus, Cmd+0 | the window: fullscreen, zoom in, out, fit (never sent to the game) |
+| F11 or Ctrl+Cmd+F, Cmd+plus, Cmd+minus, Cmd+0 | the window: fullscreen, the interface larger, smaller, back to its size with the whole world (never sent to the game) |
 | `+` (or `=`) and `-` over a colony's map | the camera: zoom about the map's middle (step 6; elsewhere the plain key) |
 | Option/Alt+arrows | the camera: pan (step 6; never sent to the game, whose arrows step through the Underrealm) |
 | Wheel, trackpad pinch, drag, click, hover | the camera or a panel action (step 6 and 7), never raw positions |
+| A click on a place the frame marks | its keys: a keycap's key, a report tab's or guild card's or Event Log entry's or menu row's keys to reach it, Enter once reached, a setting's arrow (step 7) |
+| The camera at rest | the world's rectangle it shows (`{ kind: 'view' }`), which places the lens panel (step 5) |
 
 ## 10. Decisions still open (the user's)
 

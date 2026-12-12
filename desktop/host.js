@@ -46,7 +46,6 @@ function screenSize(config) {
 function createDesktopHost({ port, configPath = null, onExit = (code) => process.exit(code) }) {
   const config = loadConfig(configPath);
   const size = screenSize(config);
-  const frameRows = size.rows - 1;
   let frames = 0;
   const host = createVirtualHost({
     columns: size.columns,
@@ -54,11 +53,11 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
     layers: true,
     onFrame(frame) {
       // The virtual terminal's free bottom row is never drawn; a colony's screen comes at its own size.
-      const height = frame.freeRow === false ? frame.height : Math.min(frameRows, frame.height);
+      const height = frame.freeRow === false ? frame.height : Math.max(1, frame.height - 1);
       const cells = frame.width * height;
       frames += 1;
       const map = frame.map ? { width: frame.map.width, height: frame.map.height, x: frame.map.x, y: frame.map.y,
-        cursor: frame.map.cursor || null, focus: frame.map.focus || null, glyphs: frame.map.glyphs, fg: frame.map.fg, bg: frame.map.bg, flags: frame.map.flags } : null;
+        cursor: frame.map.cursor || null, focus: frame.map.focus || null, area: frame.map.area, glyphs: frame.map.glyphs, fg: frame.map.fg, bg: frame.map.bg, flags: frame.map.flags } : null;
       port.postMessage({ type: 'frame', width: frame.width, height, map,
         glyphs: frame.glyphs.subarray(0, cells), fg: frame.fg.subarray(0, cells), bg: frame.bg.subarray(0, cells),
         flags: frame.flags.subarray(0, cells), hits: frame.hits || [], wheel: frame.wheel || null,
@@ -78,6 +77,11 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
     if (!message || typeof message !== 'object') return;
     if (message.type === 'key' && typeof message.text === 'string') host.sendInput(message.text);
     else if (message.type === 'pointer' && message.event && typeof message.event === 'object') host.sendPointer(message.event);
+    // The window chose the interface's grid (DESKTOP.md step 5): the game lays its screens out at that size, one row
+    // more for the row a terminal keeps free; the world stays the desktop world.
+    else if (message.type === 'resize' && Number.isInteger(message.columns) && Number.isInteger(message.rows)) {
+      host.resize(Math.max(40, Math.min(1000, message.columns)), Math.max(12, Math.min(400, message.rows)) + 1);
+    }
     else if (message.type === 'ping') port.postMessage({ type: 'pong', id: message.id, at: Date.now() });
   });
   if (typeof port.start === 'function') port.start();

@@ -35,7 +35,7 @@ const { createDesktopHost } = require('../../desktop/host');
 const { getSaveSettings, loadGame } = require('../../src/session/persistence');
 const { buildTooSmallFrame } = require('../../src/render/too_small');
 const { keyToInput } = require('../../desktop/renderer/keys');
-const { fitCells, stepScale } = require('../../desktop/renderer/fit');
+const { fitCells, stepScale, interfaceGrid, worldCell } = require('../../desktop/renderer/fit');
 const { drawProceduralGlyph, proceduralKind } = require('../../desktop/renderer/glyphs');
 const {
   createCamera, zoomLimits, cameraTransform, zoomCameraAt, panCamera, keepInView, worldCellAt,
@@ -43,8 +43,14 @@ const {
 const { renderScreen, renderLayers } = require('../../src/render');
 const { composeLayers } = require('../../src/render/screen');
 const { getShadowDim } = require('../../src/render/panels/panel_frame');
-const { toggleTelemetryPanel, toggleLegend } = require('../../src/runtime/panel_state');
-const { buildKeyEdge, keyEdgeRegions, keycapInputs } = require('../../src/render/panels/key_bar');
+const {
+  toggleTelemetryPanel, toggleLegend, toggleEventLogPanel, toggleGuildPanel, moveEventLogOffset, moveTelemetryPanelPage,
+  moveGuildSelection, ensureEventLogState,
+} = require('../../src/runtime/panel_state');
+const { eventLogEntryAt } = require('../../src/render/panels/event_log_panel');
+const { listGuildItems } = require('../../src/render/guild/guild_panel');
+const { renderStartMenu } = require('../../src/render/start_menu');
+const { buildKeyEdge, keyEdgeRegions, keycapInputs, panelWheelKeys } = require('../../src/render/panels/key_bar');
 const { createLens, openLens, placeLens, lensCellAllowed } = require('../../src/render/lens/lens');
 const { stripAnsi } = require('../../src/utils');
 
@@ -714,6 +720,248 @@ async function validateMouse() {
   }
 }
 
+// Step 5's remainder: the interface on a grid of its own (the window's choice), the map the world's. The grid keeps the
+// world's shape at cells of the interface's size; the game lays its panels out on it and the lens panel keeps away
+// from where the camera shows the cursor; a layered virtual host resized to that grid sends frames of its size with
+// the world under them.
+async function validateInterfaceGrid() {
+  // The grid fills the window: the auto-fit's cell is the grid's, and less than a cell is left on each axis (half a
+  // cell each side), on common windows at 1x and 2x.
+  for (const [cssWidth, cssHeight] of [[1600, 1000], [1280, 800], [1920, 1080], [2560, 1440], [800, 500], [1000, 1400]]) {
+    for (const dpr of [1, 2]) {
+      const width = cssWidth * dpr;
+      const height = cssHeight * dpr;
+      const grid = interfaceGrid({ width, height, cellPx: 8 * dpr, minColumns: 120, minRows: 40, maxColumns: 400, maxRows: 130 });
+      const fit = fitCells({ width, height, columns: grid.columns, rows: grid.rows });
+      const label = `${cssWidth}x${cssHeight} at ${dpr}x`;
+      assert.equal(fit.cellW, grid.cellW, `${label}: the fit's cell is the grid's`);
+      assert(width - fit.cellW * grid.columns < fit.cellW, `${label}: less than a cell left across`);
+      assert(height - fit.cellH * grid.rows < fit.cellH, `${label}: less than a cell left down`);
+      assert(grid.columns >= 120 && grid.rows >= 40 && grid.columns <= 400 && grid.rows <= 130, `${label}: inside the limits`);
+      // A window that holds the least cells at the interface's size gets cells of that size.
+      if (cssWidth >= 120 * 8 && cssHeight >= 40 * 8 * (1.164 / 0.602)) assert(grid.cellW >= 8 * dpr - 0.5, `${label}: cells of the interface's size`);
+    }
+  }
+  const larger = interfaceGrid({ width: 3200, height: 2000, cellPx: 20 });
+  const smaller = interfaceGrid({ width: 3200, height: 2000, cellPx: 16 });
+  assert(larger.columns < smaller.columns && larger.rows < smaller.rows, 'larger interface cells, fewer of them');
+  // The world fills its area at zoom 1, its cells' shape kept near the font's; past the limit it overflows one side.
+  const ratio = 1.164 / 0.602;
+  const near = worldCell({ width: 3168, height: 1922, columns: 238, rows: 73 });
+  assert(Math.abs(near.cellW * 238 - 3168) < 1e-6 && Math.abs(near.cellH * 73 - 1922) < 1e-6, 'the world fills the area');
+  const tall = worldCell({ width: 1000, height: 3000, columns: 238, rows: 73, maxStretch: 1.15 });
+  assert(Math.abs(tall.cellH / tall.cellW / ratio - 1.15) < 1e-9 && tall.cellW * 238 > 1000 && Math.abs(tall.cellH * 73 - 3000) < 1e-6, 'a tall area: the world wider than it');
+  const wide = worldCell({ width: 6000, height: 600, columns: 238, rows: 73, maxStretch: 1.15 });
+  assert(Math.abs(wide.cellH / wide.cellW / ratio - 1 / 1.15) < 1e-9 && wide.cellH * 73 > 600, 'a wide area: the world taller than it');
+
+  const sessionConfig = loadConfig();
+  const runtime = buildRuntime(sessionConfig.display, { columns: 240, rows: 75 });
+  const uiRuntime = buildRuntime(sessionConfig.display, { columns: 200, rows: 62 });
+  const session = createGameSession(sessionConfig, runtime, { scenarioId: 'free', seed: 17 });
+  while (session.state.tick < 200) advanceGameSession(session);
+  const layers = renderLayers(session.state, sessionConfig, runtime, { lens: null, menuAvailable: true, uiRuntime });
+  assert.equal(layers.map.length, runtime.gridHeight, 'the map is the world');
+  assert.equal(layers.map[0].length, runtime.gridWidth);
+  assert.deepEqual(layers.area, { width: uiRuntime.gridWidth, height: uiRuntime.gridHeight }, 'the interface\'s map area');
+  const cells = layers.ui.toCells();
+  assert.deepEqual([cells.width, cells.height], [uiRuntime.totalWidth, uiRuntime.totalHeight], 'the interface at its own size');
+  assert(layers.hits.length > 0 && layers.hits.every((hit) => hit.y === layers.origin.y + uiRuntime.gridHeight), 'its key bar');
+  // The lens panel keeps away from where the cursor shows: at the world's bottom right it goes left.
+  const at = (x, y, view) => {
+    const lens = { ...createLens(), open: true, x, y };
+    return renderLayers(session.state, sessionConfig, runtime, { lens, uiRuntime, view });
+  };
+  const leftOf = (frame) => {
+    const rows = frame.ui.lines.filter((line) => line.cells).map((line) => line.cells.map((cell) => cell === TRANSPARENT_CELL));
+    const bottom = rows[rows.length - 3];
+    return bottom.indexOf(false) < bottom.length / 2;
+  };
+  assert(!leftOf(at(10, 10)), 'a cursor top left: the panel bottom right');
+  assert(leftOf(at(runtime.gridWidth - 8, runtime.gridHeight - 4)), 'a cursor bottom right: the panel bottom left');
+  // Zoomed on the world's top left corner, a cursor at (50, 20) shows at the bottom right of the area.
+  assert(leftOf(at(55, 21, { x: 0, y: 0, width: 60, height: 24 })), 'the camera\'s view places the panel');
+  // The terminal's frames are untouched: without a grid of its own the interface is the world's frame.
+  const plain = renderLayers(session.state, sessionConfig, runtime, { lens: null });
+  assert.deepEqual(plain.area, { width: runtime.gridWidth, height: runtime.gridHeight });
+
+  // A layered virtual host resized to the window's grid: frames of that size, the world under them.
+  const { dir, configPath } = scratchConfig();
+  const frames = [];
+  let exitCode = null;
+  const errors = [];
+  const desktopWorld = config.display.desktop.world;
+  const host = createVirtualHost({ columns: desktopWorld.width, rows: desktopWorld.height + 1, layers: true,
+    onFrame: (frame) => frames.push(frame), onExit: (code) => { exitCode = code; }, onError: (text) => errors.push(text) });
+  const app = createGameApp(host, { argv: ['--config', configPath, '--new', '--seed', '17'] });
+  try {
+    app.run();
+    await waitFor(() => frames.some((frame) => frame.map), 'a colony\'s layered frame');
+    host.resize(150, 48);
+    host.sendPointer({ kind: 'view', x: 10, y: 5, width: 120, height: 37.5 });
+    host.sendInput('x');
+    await waitFor(() => { const last = frames[frames.length - 1]; return last.map && last.width === 150 && last.map.cursor; }, 'a frame at the new grid');
+    const last = frames[frames.length - 1];
+    assert.equal(last.height, 47, 'the free row kept');
+    assert.deepEqual([last.map.width, last.map.height], [desktopWorld.width - 2, desktopWorld.height - 2], 'the world under it');
+    assert.deepEqual(last.map.area, { width: 148, height: 45 }, 'the interface\'s map area');
+    host.sendPointer({ kind: 'view', x: 'no' });
+    host.sendInput('\x03');
+    await waitFor(() => exitCode !== null, 'the game to end');
+    assert.equal(exitCode, 0, errors.join(''));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  // The desktop host resizes its virtual screen on the window's message (one row more, the free row).
+  const sent = [];
+  const port = new EventEmitter();
+  port.postMessage = (message) => sent.push(message);
+  const desktop = createDesktopHost({ port, onExit: () => {} });
+  port.emit('message', { data: { type: 'resize', columns: 180, rows: 56 } });
+  assert.deepEqual(desktop.size(config.display), { columns: 180, rows: 56 });
+  port.emit('message', { data: { type: 'resize', columns: 'wide', rows: 56 } });
+  assert.deepEqual(desktop.size(config.display), { columns: 180, rows: 56 }, 'nonsense ignored');
+}
+
+// Step 7, second part: the panels' items and the menus with the mouse alone. Report tabs send the page keys that open
+// them, Event Log entries the keys that bring them to the top (the top one Enter), guild cards the keys that walk the
+// board to them (the selected one Enter), a menu's rows the arrows to them (the selected one Enter), a setting's ◄ ►
+// its change and a keycap its key; the wheel moves through a menu. On the window's game, Options reached and left by
+// presses alone.
+async function validateMousePanels() {
+  const sessionConfig = loadConfig();
+  const runtime = buildRuntime(sessionConfig.display, { columns: 240, rows: 75 });
+  const uiRuntime = buildRuntime(sessionConfig.display, { columns: 200, rows: 62 });
+  const session = createGameSession(sessionConfig, runtime, { scenarioId: 'free', seed: 17 });
+  while (session.state.tick < 200) advanceGameSession(session);
+  const state = session.state;
+  const draw = () => renderLayers(state, sessionConfig, runtime, { lens: null, menuAvailable: true, uiRuntime });
+  const textOf = (frame, hit) => {
+    const cells = frame.ui.toCells();
+    const at = hit.y * cells.width + hit.x;
+    return String.fromCodePoint(...cells.glyphs.slice(at, at + hit.width));
+  };
+  const keyBarRow = (frame) => frame.origin.y + uiRuntime.gridHeight;
+  const panelHits = (frame) => frame.hits.filter((hit) => hit.y !== keyBarRow(frame));
+  const count = (input, key) => (input.match(new RegExp(key.replace(/[[\]]/g, '\\$&'), 'g')) || []).length;
+
+  // The report's tabs: the four tabs not open, left to right one more page each; the last one, once open, leaves
+  // the first four pages behind it.
+  toggleTelemetryPanel(state);
+  let frame = draw();
+  let tabs = panelHits(frame);
+  assert.equal(tabs.length, 4, 'four tabs to press');
+  assert(tabs.every((hit, index) => hit.input === '\x1b[C'.repeat(index + 1)), 'each tab one page further');
+  assert(new Set(tabs.map((hit) => textOf(frame, hit).trim())).size === 4 && tabs.every((hit) => textOf(frame, hit).trim()), 'on the tabs');
+  const lastName = textOf(frame, tabs[3]).trim();
+  moveTelemetryPanelPage(state, count(tabs[3].input, '\x1b[C'));
+  frame = draw();
+  tabs = panelHits(frame);
+  assert(tabs.every((hit, index) => hit.input === '\x1b[D'.repeat(4 - index)), 'back to the earlier pages');
+  assert(!tabs.some((hit) => textOf(frame, hit).trim() === lastName), 'the open tab is not pressed');
+  toggleTelemetryPanel(state);
+
+  // The Event Log: an entry's rows bring it to the top, the top entry's rows send Enter.
+  toggleEventLogPanel(state);
+  frame = draw();
+  const entries = panelHits(frame);
+  const tops = entries.filter((hit) => hit.input === '\r');
+  assert(tops.length >= 1, 'the top entry sends Enter');
+  const further = entries.filter((hit) => /^(\x1b\[A)+$/.test(hit.input));
+  assert(further.length >= 2, 'later entries to press');
+  for (const hit of further) {
+    const steps = count(hit.input, '\x1b[A');
+    state.ui.eventLog.offset = 0;
+    moveEventLogOffset(state, steps);
+    const entry = eventLogEntryAt(state, state.ui.eventLog);
+    const rows = entries.filter((other) => other.input === hit.input).map((other) => textOf(frame, other)).join(' ').replace(/\s+/g, ' ');
+    const words = entry.message.replace(/\s+/g, ' ').slice(0, 12);
+    assert(rows.includes(words), `entry ${steps} brought to the top: ${words}`);
+  }
+  state.ui.eventLog.offset = 0;
+  ensureEventLogState(state);
+  assert.deepEqual(panelWheelKeys(state), { up: '\x1b[B', down: '\x1b[A' }, 'the wheel down goes to older entries');
+  toggleEventLogPanel(state);
+
+  // The guild's board: each card sends the keys that walk the board's order to it, the selected card Enter.
+  toggleGuildPanel(state);
+  const items = listGuildItems(state, sessionConfig);
+  assert(items.length >= 2, 'cards on the board');
+  frame = draw();
+  let cards = panelHits(frame);
+  assert(cards.some((hit) => hit.input === '\r'), 'the selected card opens');
+  const farthest = cards.reduce((best, hit) => (hit.input.length > best.input.length ? hit : best));
+  const steps = count(farthest.input, '\x1b[C');
+  assert(steps >= 1 && farthest.input === '\x1b[C'.repeat(steps));
+  for (let step = 0; step < steps; step += 1) moveGuildSelection(state, sessionConfig, uiRuntime, 1, 0);
+  assert.equal(state.ui.guildPanel.selected, items[steps].key, 'the card pressed is selected');
+  frame = draw();
+  cards = panelHits(frame);
+  const same = cards.find((hit) => hit.x === farthest.x && hit.y === farthest.y);
+  assert(same && same.input === '\r', 'pressed again, it opens');
+  assert(cards.some((hit) => hit.input === '\x1b[D'.repeat(steps)), 'the first card back to the left');
+  toggleGuildPanel(state);
+
+  // A menu's places: rows, a setting's arrows first, keycaps; the wheel.
+  const model = { screen: 'options', title: 'OPTIONS', selected: 1, items: [
+    { label: 'Language', hint: '\u25c4 English \u25ba', hintShort: 'English' },
+    { label: 'Colours', hint: '\u25c4 On \u25ba', hintShort: 'On' },
+    { label: 'Back', detail: 'Back to the menu.' },
+  ], keys: [['\u2191\u2193', 'choose'], ['\u2190\u2192', 'change'], ['Esc', 'back']] };
+  const out = {};
+  const text = stripAnsi(renderStartMenu(model, 120, 40, sessionConfig, out)).split('\n');
+  const rowOf = (label) => out.hits.find((hit) => hit.width > 2 && text[hit.y].slice(hit.x, hit.x + hit.width).includes(label));
+  assert.equal(rowOf('Language').input, '\x1b[A');
+  assert.equal(rowOf('Colours').input, '\r');
+  assert.equal(rowOf('Back').input, '\x1b[B');
+  const arrows = out.hits.filter((hit) => hit.width === 2);
+  assert(arrows.some((hit) => hit.input === '\x1b[A\x1b[D') && arrows.some((hit) => hit.input === '\x1b[A\x1b[C'), 'another row\'s setting: selected, then changed');
+  assert(arrows.some((hit) => hit.input === '\x1b[D') && arrows.some((hit) => hit.input === '\x1b[C'), 'the selected setting changed');
+  assert(out.hits.indexOf(arrows[0]) < out.hits.indexOf(rowOf('Colours')), 'the arrows before the rows');
+  for (const input of ['\x1b[A', '\x1b[B', '\x1b[D', '\x1b[C', '\x1b']) assert(out.hits.some((hit) => hit.input === input && hit.width < 20), `keycap ${JSON.stringify(input)}`);
+  assert.deepEqual(out.wheel, { up: '\x1b[A', down: '\x1b[B' });
+  assert.equal(stripAnsi(renderStartMenu(model, 120, 40, sessionConfig)), text.join('\n'), 'the menu drawn the same');
+
+  // The window's game: Options pressed (selected, then confirmed), then its Esc keycap, by presses alone.
+  const { dir, configPath } = scratchConfig();
+  const frames = [];
+  let exitCode = null;
+  const errors = [];
+  const desktopWorld = config.display.desktop.world;
+  const host = createVirtualHost({ columns: 160, rows: 51, layers: true,
+    onFrame: (sent) => frames.push({ text: virtualTerminalTextOf(sent).split('\n'), hits: sent.hits || [], wheel: sent.wheel }),
+    onExit: (code) => { exitCode = code; }, onError: (line) => errors.push(line) });
+  const app = createGameApp(host, { argv: ['--config', configPath] });
+  const press = (label) => {
+    const last = frames[frames.length - 1];
+    const hit = last.hits.find((entry) => entry.width > 2 && last.text[entry.y].slice(entry.x, entry.x + entry.width).includes(label));
+    assert(hit, `a place to press for ${label}`);
+    host.sendInput(hit.input);
+    return hit;
+  };
+  try {
+    app.run();
+    await waitFor(() => frames.length && frames[frames.length - 1].hits.length, 'the menu\'s places');
+    assert.deepEqual(frames[frames.length - 1].wheel, { up: '\x1b[A', down: '\x1b[B' }, 'the menu\'s wheel');
+    const before = frames.length;
+    assert.notEqual(press('Options').input, '\r', 'first selected');
+    await waitFor(() => frames.length > before && frames[frames.length - 1].hits.some((hit) => hit.input === '\r'
+      && frames[frames.length - 1].text[hit.y].includes('Options')), 'Options selected');
+    press('Options');
+    await waitFor(() => frames[frames.length - 1].text.some((line) => line.includes('OPTIONS')), 'the options screen');
+    const esc = frames[frames.length - 1].hits.find((hit) => hit.input === '\x1b');
+    assert(esc, 'the Esc keycap');
+    host.sendInput(esc.input);
+    await waitFor(() => frames[frames.length - 1].text.some((line) => line.includes('Seven Kingdoms')), 'back home', 5000);
+    host.sendInput('\x03');
+    await waitFor(() => exitCode !== null, 'the game to end');
+    assert.equal(exitCode, 0, errors.join(''));
+    assert(desktopWorld.width > 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   validateTerminalHost();
   validateGameObject();
@@ -729,6 +977,8 @@ async function main() {
   await validateVirtualHostGame();
   await validateWorldParity();
   await validateMouse();
+  await validateInterfaceGrid();
+  await validateMousePanels();
   console.log('desktop contracts ok');
 }
 
