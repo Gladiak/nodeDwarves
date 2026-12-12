@@ -80,6 +80,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   let fileConfig;
   let preferencesPath = null;
   let loopTimer = null;
+  let redrawQueued = false;
   let inputListener = null;
   let removeResizeHandler = null;
   let menuConfirmUntilMs = 0;
@@ -322,6 +323,34 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     return startFromMenu();
   }
 
+  // Draw the colony as it stands, without advancing it: every turn of the loop, and right after the player's keys
+  // so a key is answered within a frame rather than at the loop's next turn.
+  function drawColonyFrame(nowMs) {
+    if (lens.open) {
+      syncLens(lens, state, runtime);
+      if (!lensCellAllowed(runtime, lens.x, lens.y)) Object.assign(lens, nearestAllowedCell(runtime, lens.x, lens.y));
+    }
+    const frame = renderFrame(state, config, runtime, {
+      lens,
+      timeControls: getTimeControlsSnapshot(timeControls, nowMs),
+      menuAvailable: isMenuAvailable(fileConfig),
+      tip: visibleTip(nowMs),
+      // Presentation clock for map animations (water motion); wall-clock, never the simulation tick.
+      animationMs: nowMs,
+    });
+    host.writeFrame(frame);
+  }
+
+  // One redraw after a burst of keys (a pasted run of keys draws once).
+  function scheduleKeyRedraw() {
+    if (redrawQueued) return;
+    redrawQueued = true;
+    setImmediate(() => {
+      redrawQueued = false;
+      if (running && session && !shuttingDown) drawColonyFrame(Date.now());
+    });
+  }
+
   // Function: loop.
   function loop() {
     if (!running) {
@@ -357,19 +386,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
         && session.controller.advances - lastSaveAdvance >= saveSettings.intervalTicks
         && nowMs - lastSaveAtMs >= saveSettings.minIntervalMs) checkpointGame('autosave');
 
-    if (lens.open) {
-      syncLens(lens, state, runtime);
-      if (!lensCellAllowed(runtime, lens.x, lens.y)) Object.assign(lens, nearestAllowedCell(runtime, lens.x, lens.y));
-    }
-    const frame = renderFrame(state, config, runtime, {
-      lens,
-      timeControls: getTimeControlsSnapshot(timeControls, nowMs),
-      menuAvailable: isMenuAvailable(fileConfig),
-      tip: visibleTip(nowMs),
-      // Presentation clock for map animations (water motion); wall-clock, never the simulation tick.
-      animationMs: nowMs,
-    });
-    host.writeFrame(frame);
+    drawColonyFrame(nowMs);
 
     if (maxTicks > 0 && state.tick >= maxTicks) {
       running = false;
@@ -503,7 +520,10 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
 
   // The keys of a colony: raw input from the host (none when it is not interactive).
   function setupInput() {
-    inputListener = host.onInput((text) => handleInput(text));
+    inputListener = host.onInput((text) => {
+      handleInput(text);
+      scheduleKeyRedraw();
+    });
   }
 
   // Function: updateUiTimers.

@@ -1160,6 +1160,22 @@
       },
       "export_fallback": "Menlo, Monaco, Consolas, \"Liberation Mono\", monospace"
     },
+    "desktop": {
+      "world": {
+        "width": 190,
+        "height": 60
+      },
+      "foreground": [202, 211, 245],
+      "cell": {
+        "max_line_spacing": 1.15,
+        "min_px": 3
+      },
+      "procedural_glyphs": {
+        "box": true,
+        "blocks": true,
+        "braille": true
+      }
+    },
     "glyph_set": "extended",
     "glyph_sets": {
       "extended": {},

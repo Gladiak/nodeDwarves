@@ -18,6 +18,7 @@ debug/*.log
 debug/regression_report_*.txt
 debug/ci_artifacts/
 debug/ci_pre_debug_files.json
+debug/desktop_smoke/
 
 # Deterministic promotion-eval cache
 .cache/

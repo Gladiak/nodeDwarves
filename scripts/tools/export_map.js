@@ -21,30 +21,12 @@ const {
   applyLanguage, buildExportConfig, nextSeasonTick, nextSettledTick, resolveResolution, resolveSeasonList, resolveSeasonTick,
   withArchetype,
 } = require("../../src/render/map/map_export");
+const { parseAnsiLines, rgbColor } = require("../../src/render/ansi_cells");
 
 // Map rows of an export sized by --resolution or --paper when neither --fontPx nor --scale is given.
 const EXPORT_DEFAULT_ROWS = 90;
 const EXPORT_DEFAULT_BACKGROUND = "#24273a";
 const EXPORT_DEFAULT_FOREGROUND = "#cad3f5";
-const EXPORT_ANSI_16_PALETTE = [
-  [73, 77, 100],
-  [237, 135, 150],
-  [166, 218, 149],
-  [238, 212, 159],
-  [138, 173, 244],
-  [245, 189, 230],
-  [139, 213, 202],
-  [165, 173, 203],
-  [91, 96, 120],
-  [236, 116, 134],
-  [140, 207, 127],
-  [225, 198, 130],
-  [120, 161, 246],
-  [242, 169, 221],
-  [99, 203, 192],
-  [184, 192, 224],
-];
-
 const args = parseArgs(process.argv.slice(2));
 if (args.help) {
   printUsage();
@@ -1146,138 +1128,6 @@ function normalizeFrameLines(frame, height) {
     return lines.slice(0, height);
   }
   return lines;
-}
-
-// Function: parseAnsiLines.
-function parseAnsiLines(lines, options) {
-  const rows = [];
-  const defaultColor = options.defaultColor;
-  for (const line of lines) {
-    const row = [];
-    let style = { color: defaultColor, background: null };
-    let index = 0;
-    while (index < line.length) {
-      const codePoint = line.codePointAt(index);
-      const char = String.fromCodePoint(codePoint);
-      if (char === "\x1b" && line[index + 1] === "[") {
-        const end = line.indexOf("m", index + 2);
-        if (end !== -1) {
-          const sequence = line.slice(index + 2, end);
-          style = applySgr(sequence, style, defaultColor);
-          index = end + 1;
-          continue;
-        }
-      }
-      row.push({ char, color: style.color, background: style.background });
-      index += char.length;
-    }
-    while (row.length < options.width) {
-      row.push({ char: " ", color: defaultColor, background: null });
-    }
-    if (row.length > options.width) {
-      rows.push(row.slice(0, options.width));
-    } else {
-      rows.push(row);
-    }
-  }
-  return rows;
-}
-
-// Function: applySgr. Foreground and background colours of one SGR sequence ({ color, background }).
-function applySgr(sequence, current, defaultColor) {
-  if (!sequence) {
-    return { color: defaultColor, background: null };
-  }
-  const codes = sequence
-    .split(";")
-    .map((value) => Number(value))
-    .filter(Number.isFinite);
-  if (codes.length === 0) {
-    return { color: defaultColor, background: null };
-  }
-  let color = current.color;
-  let background = current.background;
-  for (let i = 0; i < codes.length; i += 1) {
-    const code = codes[i];
-    if (code === 0) {
-      color = defaultColor;
-      background = null;
-      continue;
-    }
-    if (code === 39) {
-      color = defaultColor;
-      continue;
-    }
-    if (code === 49) {
-      background = null;
-      continue;
-    }
-    if ((code === 38 || code === 48) && i + 1 < codes.length) {
-      const mode = codes[i + 1];
-      let picked = null;
-      if (mode === 2 && i + 4 < codes.length) {
-        picked = rgbColor(codes[i + 2], codes[i + 3], codes[i + 4]);
-        i += 4;
-      } else if (mode === 5 && i + 2 < codes.length) {
-        picked = xtermColor(codes[i + 2]);
-        i += 2;
-      }
-      if (picked) {
-        if (code === 38) color = picked;
-        else background = picked;
-      }
-      continue;
-    }
-    if (code >= 30 && code <= 37) {
-      color = xtermColor(code - 30);
-      continue;
-    }
-    if (code >= 90 && code <= 97) {
-      color = xtermColor(code - 90 + 8);
-      continue;
-    }
-    if (code >= 40 && code <= 47) {
-      background = xtermColor(code - 40);
-      continue;
-    }
-    if (code >= 100 && code <= 107) {
-      background = xtermColor(code - 100 + 8);
-    }
-  }
-  return { color, background };
-}
-
-// Function: rgbColor.
-function rgbColor(r, g, b) {
-  const clamped = (value) => Math.max(0, Math.min(255, Number(value || 0)));
-  const red = clamped(r);
-  const green = clamped(g);
-  const blue = clamped(b);
-  return { r: red, g: green, b: blue, css: `rgb(${red}, ${green}, ${blue})` };
-}
-
-// Function: xtermColor.
-function xtermColor(code) {
-  if (code < 0) {
-    return rgbColor(255, 255, 255);
-  }
-  if (code < 16) {
-    const entry = EXPORT_ANSI_16_PALETTE[code] || EXPORT_ANSI_16_PALETTE[7];
-    return rgbColor(entry[0], entry[1], entry[2]);
-  }
-  if (code >= 16 && code <= 231) {
-    const index = code - 16;
-    const r = Math.floor(index / 36);
-    const g = Math.floor((index % 36) / 6);
-    const b = index % 6;
-    const steps = [0, 95, 135, 175, 215, 255];
-    return rgbColor(steps[r], steps[g], steps[b]);
-  }
-  if (code >= 232 && code <= 255) {
-    const level = 8 + (code - 232) * 10;
-    return rgbColor(level, level, level);
-  }
-  return rgbColor(255, 255, 255);
 }
 
 // The export's font: the shipped map font (display.font) embedded as data, so the PNG and the SVG draw the same

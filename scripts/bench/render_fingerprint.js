@@ -80,14 +80,19 @@ function draw(state, config, runtime, { clock = true, lens = null, tip = null } 
 }
 
 // Every case of one session at its current tick: name and hash, in a fixed order. The game state is left as it
-// was found (the panels' UI state, the tick, the depth and the terrain's glyph table are put back).
-function renderCases(session) {
+// was found (the panels' UI state, the tick, the depth and the terrain's glyph table are put back). `onFrame(name,
+// text)`, when given, also receives each frame (the desktop contracts read them as cells).
+function renderCases(session, { onFrame = null } = {}) {
   const { state, runtime } = session;
   const config = session.config;
   const cases = [];
   const uiBefore = structuredClone(state.ui || {});
   const restoreUi = () => { state.ui = structuredClone(uiBefore); };
-  const add = (name, text) => { cases.push({ name, hash: sha(text), bytes: Buffer.byteLength(text) }); restoreUi(); };
+  const add = (name, text) => {
+    cases.push({ name, hash: sha(text), bytes: Buffer.byteLength(text) });
+    if (onFrame) onFrame(name, text);
+    restoreUi();
+  };
 
   const looks = {
     base: config,

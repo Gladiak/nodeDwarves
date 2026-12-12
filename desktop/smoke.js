@@ -1,0 +1,102 @@
+'use strict';
+
+// The window's smoke test (DESKTOP.md 8, `npm --prefix desktop run smoke`): the app offscreen founds a colony from
+// the start menu, plays at speed, opens every panel and the lens, saves a screenshot of each screen and measures the
+// window: the draw time of a frame, the time a frame takes from the game's process to the page, a key to the next
+// drawn frame, the glyphs drawn and memory. Its saves go to a folder of its own (`<dir>/saves`).
+
+const fs = require('fs');
+const path = require('path');
+const { app } = require('electron');
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Median and 95th percentile of a list.
+function summary(values) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  return { n: sorted.length, median: Number(at(0.5).toFixed(2)), p95: Number(at(0.95).toFixed(2)), max: Number(sorted[sorted.length - 1].toFixed(2)) };
+}
+
+async function runSmoke(window, dir, getGame) {
+  fs.mkdirSync(dir, { recursive: true });
+  const page = (code) => window.webContents.executeJavaScript(code);
+  const shots = [];
+  const shot = async (name) => {
+    await wait(400);
+    const image = await window.webContents.capturePage();
+    fs.writeFileSync(path.join(dir, `${name}.png`), image.toPNG());
+    shots.push(name);
+  };
+  const key = async (text, pause = 700) => {
+    await page(`window.nodeDwarves.sendKey(${JSON.stringify(text)})`);
+    await wait(pause);
+  };
+  try {
+    const started = Date.now();
+    while (!(await page('Boolean(window.nodeDwarves && window.nodeDwarves.ready())'))) {
+      if (Date.now() - started > 30000) throw new Error('the window drew no frame in 30 s');
+      await wait(200);
+    }
+    const firstFrameMs = Date.now() - started;
+    await shot('01_menu');
+    await key('n', 1500);
+    await shot('02_new_colony');
+    await key('\r', 4000);
+    await shot('03_colony');
+    for (let i = 0; i < 4; i += 1) await key(']', 200);
+    await wait(8000);
+    await shot('04_colony_fast');
+    const panels = [['h', '05_report'], ['l', '06_legend'], ['e', '07_events'], ['w', '08_league'], ['g', '09_guild'],
+      ['i', '10_dwarf']];
+    for (const [panelKey, name] of panels) {
+      await key(panelKey, 900);
+      await shot(name);
+      await key('\x1b', 500);
+    }
+    await key('x', 900);
+    await key('3', 600);
+    await shot('11_lens');
+    await key('\x1b', 500);
+    // Key latency: plain keys the game answers with a new frame (the speed stepping down and up).
+    for (let i = 0; i < 10; i += 1) {
+      await key('[', 250);
+      await key(']', 250);
+    }
+    const stats = await page('JSON.parse(JSON.stringify(window.nodeDwarves.stats))');
+    const fit = await page('window.nodeDwarves.fit()');
+    const metrics = app.getAppMetrics().map((entry) => ({ type: entry.type, name: entry.name || entry.serviceName || '',
+      workingSetMB: Math.round((entry.memory.workingSetSize / 1024) * 10) / 10 }));
+    const report = {
+      at: new Date().toISOString(),
+      electron: process.versions.electron,
+      node: process.versions.node,
+      window: window.getContentBounds(),
+      fit,
+      firstFrameMs,
+      framesReceived: stats.frames,
+      framesDrawn: stats.drawn,
+      glyphs: stats.glyphs,
+      atlasResets: stats.atlasResets,
+      drawMs: summary(stats.drawMs),
+      transferMs: summary(stats.transferMs),
+      keyToFrameMs: summary(stats.keyLatencyMs),
+      memory: metrics,
+      shots,
+    };
+    fs.writeFileSync(path.join(dir, 'smoke.json'), `${JSON.stringify(report, null, 2)}\n`);
+    console.log(JSON.stringify(report, null, 2));
+    // Quit as a player would: Ctrl+C saves the colony and ends the game's process.
+    await key('\x03', 200);
+    const game = getGame();
+    const deadline = Date.now() + 10000;
+    while (game.pid !== undefined && Date.now() < deadline) await wait(100);
+    return 0;
+  } catch (error) {
+    console.error(`desktop smoke failed: ${error.stack || error}`);
+    return 1;
+  }
+}
+
+module.exports = { runSmoke, summary };

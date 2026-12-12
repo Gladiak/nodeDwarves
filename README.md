@@ -200,6 +200,18 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 `--load saves/COLONY_ID.json` or `--config /path/to/config.json`. `--seed` and `--scenario` start a
 new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
+🖥️ **The desktop window** (in progress, `DESKTOP.md`): the same game in a window of its own, drawn cell by cell on
+the GPU with the map font built in, so no terminal or font install is needed and the window fills any screen.
+
+```bash
+npm --prefix desktop install   # once: Electron, only in desktop/ (npm install of the game never downloads it)
+npm run desktop                # the start menu in a window; game options too: npm run desktop -- --new --seed 101
+```
+
+Every key works as in the terminal; F11 (or Ctrl+Cmd+F) toggles fullscreen and Cmd/Ctrl with `+`, `-` and `0`
+make the picture smaller, larger again or fit it to the window. A colony founded in the window is the measured
+190×60 world, whatever the screen; saves move between the window and the terminal.
+
 **The Seven Kingdoms.** 🏰🏰🏰🏰🏰🏰🏰 Press `K`, directly below **One colony**, to open the mode
 (`kingdoms.enabled`, on by default). The screen looks like the colony menu: **Continue world** and
 **New world** to play, then the next world's settings, changed in place with ←→: the **seed** (→ or `R` rolls a
@@ -458,6 +470,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 ## Project Layout (High Level) 🧱
 
 - `app.js`: terminal application entrypoint (the game itself is `src/runtime/game_app.js`, behind a host).
+- `desktop/`: the desktop window (Electron, its own `package.json`): the main process, the game in a utility
+  process, and the WebGL2 cell renderer with the built-in font. 🖥️
 - `config.json`: gameplay, scenario catalog, rendering and training settings.
 - `.nvmrc`: the pinned Node.js major (26), also in `package.json` `engines.node`.
 - `src/simulation/`: the colony engine, grouped by theme: `economy/` (work, buildings, roads, villages, water,
