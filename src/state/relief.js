@@ -40,9 +40,37 @@ const DEFAULTS = {
   biomes: { marsh: 0.74, fertileMoisture: 0.42, fertileDistance: 5, forest: 0.6, steppe: 0.3, groveMoisture: 0.5, food: 0.48, pasture: 0.46 },
   // Altitude zonation of the land cover (DEVELOPMENT.md open step 10, off until measured): a range dries only the land below its
   // crest (`shadowMargin`), cooler ground keeps more moisture (rising from `coolFrom` to `coolGain` at the tree
-  // line), wet hills below the tree line grow forest, and above it no forest or steppe grows: open ground there
-  // is pasture (alpine meadow) and hills stay open.
-  zonation: { enabled: false, coolFrom: 0.16, treeline: 0.55, coolGain: 0.2, shadowMargin: 0.03, hillForest: true },
+  // line), hills below the tree line wetter than the forest's moisture by `hillMargin` grow forest (the rest stay
+  // open pasture), and above it no forest or steppe grows: open ground there is pasture (alpine meadow) and hills
+  // stay open.
+  zonation: { enabled: false, coolFrom: 0.16, treeline: 0.55, coolGain: 0.2, shadowMargin: 0.03, hillForest: true, hillMargin: 0 },
+  // Massifs (E255, off until measured): the mountain and hill shares of `shares` (per archetype, as the base
+  // `shares`; null keeps them) and the crest weight `crestWeight` in place of the base ones; a range's band bent by its own warp (`warp` display cells at
+  // `warpFrequency`), its width changing along it between `width[0]` and `width[1]` times its own (at
+  // `widthFrequency`), and ridged noise inside it (`ridges` at `ridgeFrequency`) raising spurs and cutting side
+  // valleys, and its height rising and falling along it between `lift[0]` and `lift[1]` (at `liftFrequency`) into
+  // summits and saddles (`liftContrast` sharpening the noise between them), so the mountains form massifs with ragged edges instead of even stripes. Long ranges are cut
+  // by passes (one for every `passStep` spine points at most) into pieces set off sideways by up to `echelon`, and
+  // `density` massifs per 10,000 display cells are added (a share `nearRange` beside a range, the rest anywhere):
+  // a wandering core with a few spurs, drawn from a random stream of their own so the archetype's layout is kept.
+  // The archetypes of `keepRelief` keep their own relief: no added massifs and the base crest weight (on the canyon
+  // plateau the massifs' steep flanks would take the gorges' rock faces, and mountains follow the gorges' rims).
+  // Higher summits flatten the normalized hollows, so lakes take hollows deeper than `poolDepth` (0.02 without
+  // massifs); mountain patches smaller than `minMassif` cells become hills and holes that small inside a massif
+  // become mountain, and lakes smaller than `minLake` cells are left dry. The tall summits also press every other
+  // height down (the land's median from 0.25 to 0.10): once the classes, lakes and rivers are drawn the heights are
+  // remapped so the foot of the mountains stands at `mountainElevation` again, as without massifs.
+  massifs: {
+    enabled: false, shares: null, crestWeight: 0.5, mountainElevation: 0.51, warp: 18, warpFrequency: 0.028, width: [0.4, 2], widthFrequency: 0.07, lift: [0.15, 1.6], liftFrequency: 0.06, liftContrast: 1.6,
+    ridges: 0.8, ridgeFrequency: 0.09, poolDepth: 0.005, minMassif: 6, minLake: 4, passStep: 6, echelon: 16, density: 2.2, keepRelief: ['canyon_plateau'], nearRange: 0.65,
+    core: [8, 20], coreWidth: [5, 8], coreLift: [0.45, 0.65], spurs: [2, 4], spurLength: [8, 18], spurWidth: [3, 5], spurLift: [0.3, 0.45],
+  },
+  // Woods (E255, off until measured): moisture from regional rain (`regional`, a field at `regionalFrequency`, so
+  // whole valleys are wooded or open), a weaker pull of the water (`water`, 0.5 without woods) and the windward
+  // flanks of the ranges wetter (`windward` for every mountain cell downwind within `windwardReach`, up to
+  // `windwardMax`), with its own `base` moisture and the rain shadow scaled by `shadow`; montane forest on the hills
+  // comes from `zonation`.
+  woods: { enabled: false, regional: 0.3, regionalFrequency: 0.016, water: 0.3, base: 0.41, shadow: 0.5, windward: 0.04, windwardReach: 16, windwardMax: 0.2 },
   // Varied worlds (E205, off until measured): the coast's sea as a share of the map's breadth across the shore
   // ([min, max]), the inland lake share of a coast world, and the noise level below which a cliff cell is left out
   // (so the steepest band breaks into separate faces). `sea` is the coast's sea as salt water (FISHING.md 5.1, off
@@ -321,6 +349,83 @@ function layoutVaried(kind, r, W, H, settings) {
   return { ranges, extra };
 }
 
+// The 8-connected patches of cells for which `inside(i)` holds, as lists of indices.
+function patches(W, H, inside) {
+  const seen = new Uint8Array(W * H); const out = [];
+  for (let i = 0; i < W * H; i += 1) {
+    if (seen[i] || !inside(i)) continue;
+    const patch = [i]; seen[i] = 1;
+    for (let k = 0; k < patch.length; k += 1) {
+      const cx = patch[k] % W; const cy = (patch[k] / W) | 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        const nx = cx + dx; const ny = cy + dy; const j = ny * W + nx;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[j] || !inside(j)) continue;
+        seen[j] = 1; patch.push(j);
+      }
+    }
+    out.push(patch);
+  }
+  return out;
+}
+
+// Massifs (`massifs.enabled`): long ranges cut by passes into pieces set off en echelon, and compact massifs (a core
+// and its spurs) beside the ranges or anywhere, from a random stream of their own; the layout's ranges are kept.
+// Massifs: a monotone remap of the heights (in place) that puts the foot of the mountains, the 5th percentile of the
+// mountain cells' heights, at `foot`, the lowest cell staying at 0 and the highest at 1; returns the remap. A few tall
+// peaks would otherwise press every other height down, and the climate, the zonation and every later reader of the
+// heights (the altitude belts, the map layers) were tuned on the heights of the ranges without massifs.
+function remapHeights(elev, types, W, H, foot) {
+  const heights = [];
+  for (let i = 0; i < W * H; i += 1) if (types[(i / W) | 0][i % W] === 'mountain') heights.push(elev[i]);
+  if (!heights.length || !(foot > 0 && foot < 1)) return (v) => v;
+  heights.sort((a, b) => a - b);
+  let lo = Infinity; let hi = -Infinity;
+  for (const v of elev) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const at = heights[Math.floor(0.05 * (heights.length - 1))];
+  if (!(at > lo && at < hi)) return (v) => v;
+  const remap = (v) => (v <= at ? foot * (v - lo) / (at - lo) : foot + (1 - foot) * (v - at) / (hi - at));
+  for (let i = 0; i < elev.length; i += 1) elev[i] = remap(elev[i]);
+  return remap;
+}
+
+function addMassifs(ranges, W, H, settings, seed, kind) {
+  const ms = settings.massifs; const D = H * settings.aspect; const q = rng(seed * 104729 + 7);
+  const span = ([a, b]) => a + (b - a) * q();
+  const out = [];
+  for (const g of ranges) {
+    if (!(ms.passStep > 0) || g.pts.length < 2 * ms.passStep) { out.push(g); continue; }
+    const gaps = 1 + Math.floor(q() * Math.floor(g.pts.length / ms.passStep));
+    const cut = new Set();
+    for (let k = 0; k < gaps; k += 1) { const at = 2 + Math.floor(q() * (g.pts.length - 5)); const len = 1 + Math.floor(q() * 2); for (let j = 0; j < len; j += 1) cut.add(at + j); }
+    let cur = []; const pieces = [];
+    for (let i = 0; i < g.pts.length; i += 1) { if (cut.has(i)) { if (cur.length >= 2) pieces.push(cur); cur = []; } else cur.push(g.pts[i]); }
+    if (cur.length >= 2) pieces.push(cur);
+    for (const piece of pieces) {
+      const [ax, ay] = piece[0]; const [bx, by] = piece[piece.length - 1]; const len = Math.hypot(bx - ax, by - ay) || 1;
+      const off = (q() - 0.5) * 2 * ms.echelon; const nx = -(by - ay) / len; const ny = (bx - ax) / len;
+      out.push({ ...g, pts: piece.map(([x, y]) => [x + nx * off, y + ny * off]), width: g.width * (0.8 + 0.4 * q()), lift: g.lift * (0.85 + 0.3 * q()) });
+    }
+  }
+  const count = (ms.keepRelief || []).includes(kind) ? 0 : Math.round((ms.density * W * D) / 10000);
+  const anchors = out.filter((g) => g.lift >= 0.3);
+  for (let k = 0; k < count; k += 1) {
+    let cx = W * q(); let cy = D * q();
+    if (anchors.length && q() < ms.nearRange) {
+      const g = anchors[Math.floor(q() * anchors.length)]; const p = g.pts[Math.floor(q() * g.pts.length)];
+      const a = q() * Math.PI * 2; const dist = g.width * (1.2 + 1.6 * q());
+      cx = p[0] + Math.cos(a) * dist; cy = p[1] + Math.sin(a) * dist;
+    }
+    const core = spine(q, cx, cy, q() * Math.PI * 2, span(ms.core), 1.0, 5);
+    out.push({ pts: core, width: span(ms.coreWidth), lift: span(ms.coreLift) });
+    const spurs = Math.round(span(ms.spurs));
+    for (let i = 0; i < spurs; i += 1) {
+      const from = core[Math.floor(q() * core.length)];
+      out.push({ pts: spine(q, from[0], from[1], q() * Math.PI * 2, span(ms.spurLength), 0.9, 5), width: span(ms.spurWidth), lift: span(ms.spurLift) });
+    }
+  }
+  return out;
+}
+
 // Priority-flood depression filling and D8 flow directions and accumulation.
 function flow(elev, W, H) {
   const filled = elev.slice(); const done = new Uint8Array(W * H); const heap = [];
@@ -370,21 +475,39 @@ function generateRelief(width, height, seed, rawSettings) {
   while (pick < weights.length - 1 && u > weights[pick]) { u -= weights[pick]; pick += 1; }
   const kind = kinds[pick];
   const n1 = gradNoise(seed + 1); const n2 = gradNoise(seed + 2); const n3 = gradNoise(seed + 3); const n4 = gradNoise(seed + 4);
-  const { ranges, extra } = (varied ? layoutVaried : layout)(kind, r, W, H, settings);
+  const laid = (varied ? layoutVaried : layout)(kind, r, W, H, settings);
+  const { extra } = laid;
   const crest = settings.crest;
+  const massifs = settings.massifs && settings.massifs.enabled === true ? settings.massifs : null;
+  const ranges = massifs ? addMassifs(laid.ranges, W, H, settings, seed, kind) : laid.ranges;
+  const n5 = massifs ? gradNoise(seed + 21) : null; const n6 = massifs ? gradNoise(seed + 22) : null;
   const elev = new Float32Array(W * H); const sea = varied ? new Uint8Array(W * H) : null;
   for (let y = 0; y < H; y += 1) {
     for (let x = 0; x < W; x += 1) {
       const px = x; const py = y * A;
       const wx = px + 6 * n4(px * 0.03, py * 0.03); const wy = py + 6 * n4(px * 0.03 + 9, py * 0.03 + 9);
       let h = 0.32 + 0.22 * fbm(n1, wx * 0.018, wy * 0.018, 3) + 0.06 * fbm(n2, wx * 0.09, wy * 0.09, 3);
+      // With massifs the ranges are measured from a point bent by a warp of their own.
+      const rx = massifs ? wx + massifs.warp * fbm(n5, px * massifs.warpFrequency, py * massifs.warpFrequency, 3) : wx;
+      const ry = massifs ? wy + massifs.warp * fbm(n5, px * massifs.warpFrequency + 40, py * massifs.warpFrequency + 40, 3) : wy;
       for (const g of ranges) {
-        const [d, along] = nearestOnPolyline(wx, wy, g.pts);
-        const width2 = g.width * (0.75 + 0.5 * (0.5 + 0.5 * n3(along * 0.05 + g.lift * 31, 7.3)));
+        const [d, along] = nearestOnPolyline(rx, ry, g.pts);
+        const spread = massifs
+          ? massifs.width[0] + (massifs.width[1] - massifs.width[0]) * Math.min(1, Math.max(0, 0.5 + 0.8 * fbm(n3, along * massifs.widthFrequency + g.lift * 31, 7.3, 2)))
+          : 0.75 + 0.5 * (0.5 + 0.5 * n3(along * 0.05 + g.lift * 31, 7.3));
+        const width2 = g.width * spread;
         const m = Math.exp(-((d / width2) ** 1.6));
         if (m < 0.01) continue;
         const crestline = 0.5 + 0.5 * fbm(n3, along * crest.frequency + g.lift * 17, 3.1, crest.octaves);
-        h += m * g.lift * (0.35 + 0.95 * crestline) + m * m * 0.06 * fbm(n2, wx * 0.15, wy * 0.15, 2);
+        const swell = massifs
+          ? massifs.lift[0] + (massifs.lift[1] - massifs.lift[0]) * Math.min(1, Math.max(0, 0.5 + massifs.liftContrast * fbm(n5, wx * massifs.liftFrequency + g.lift * 13, wy * massifs.liftFrequency + 21.7, 2)))
+          : 1;
+        h += m * g.lift * swell * (0.35 + 0.95 * crestline) + m * m * 0.06 * fbm(n2, wx * 0.15, wy * 0.15, 2);
+        if (massifs) {
+          // Ridged noise: sharp spurs and the side valleys between them.
+          const ridge = 1 - Math.abs(fbm(n6, wx * massifs.ridgeFrequency, wy * massifs.ridgeFrequency, 3));
+          h += m * g.lift * massifs.ridges * (ridge * ridge - 0.55);
+        }
       }
       if (extra.plateau) {
         // On a varied world the plateau's edge wanders instead of following a circle.
@@ -428,7 +551,8 @@ function generateRelief(width, height, seed, rawSettings) {
 
   // Mountains follow crests: elevation plus how far a cell stands above its surroundings (a window that
   // is round on screen); high flanks become upland hills. Shares are quantiles per archetype.
-  const share = settings.shares[kind] || [0.08, 0.15];
+  const share = ((massifs && massifs.shares) || settings.shares)[kind] || [0.08, 0.15];
+  const crestWeight = massifs && !(massifs.keepRelief || []).includes(kind) ? massifs.crestWeight : crest.weight;
   const local = new Float32Array(W * H);
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
     let s = 0; let n = 0;
@@ -438,7 +562,7 @@ function generateRelief(width, height, seed, rawSettings) {
   const byElev = Array.from(elev).sort((a, b) => b - a);
   const highland = byElev[Math.min(byElev.length - 1, Math.floor(byElev.length * (share[0] + share[1]) * 1.3))];
   const score = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i += 1) score[i] = elev[i] >= highland ? elev[i] + crest.weight * (elev[i] - local[i]) : -1;
+  for (let i = 0; i < W * H; i += 1) score[i] = elev[i] >= highland ? elev[i] + crestWeight * (elev[i] - local[i]) : -1;
   const byScore = Array.from(score).sort((a, b) => b - a);
   const mS = byScore[Math.floor(byScore.length * share[0])];
   const hT = byElev[Math.floor(byElev.length * (share[0] + share[1]))];
@@ -452,13 +576,40 @@ function generateRelief(width, height, seed, rawSettings) {
     if (score[i] >= mS) types[y][x] = 'mountain';
     else if (elev[i] >= hT && fbm(hillNoise, x * 0.12, y * A * 0.12, 2) > -0.25) types[y][x] = 'hill';
   }
+  // Massifs: mountain crumbs (patches smaller than `minMassif` cells, 8-connected) become hills.
+  if (massifs && massifs.minMassif > 1) {
+    const at = (i) => types[(i / W) | 0][i % W];
+    for (const patch of patches(W, H, (i) => at(i) === 'mountain')) if (patch.length < massifs.minMassif) for (const j of patch) types[(j / W) | 0][j % W] = 'hill';
+    // Holes: small patches of other land with only mountain around them (the map's edge counts as mountain).
+    for (const patch of patches(W, H, (i) => at(i) !== 'mountain')) {
+      if (patch.length >= massifs.minMassif) continue;
+      const own = new Set(patch); let enclosed = true;
+      for (const j of patch) {
+        const cx = j % W; const cy = (j / W) | 0;
+        for (let dy = -1; dy <= 1 && enclosed; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = cx + dx; const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || own.has(ny * W + nx)) continue;
+          if (types[ny][nx] !== 'mountain') { enclosed = false; break; }
+        }
+      }
+      if (enclosed) for (const j of patch) types[(j / W) | 0][j % W] = 'mountain';
+    }
+  }
   // The sea of a coast world.
   if (sea) for (let i = 0; i < W * H; i += 1) if (sea[i]) types[(i / W) | 0][i % W] = 'lake';
   // Lakes: the deepest filled hollows, within the water budget.
   const pools = [];
-  for (let i = 0; i < W * H; i += 1) if (filled[i] - elev[i] > 0.02 && types[(i / W) | 0][i % W] !== 'mountain') pools.push([filled[i] - elev[i], i]);
+  const poolDepth = massifs ? massifs.poolDepth : 0.02;
+  for (let i = 0; i < W * H; i += 1) if (filled[i] - elev[i] > poolDepth && types[(i / W) | 0][i % W] !== 'mountain') pools.push([filled[i] - elev[i], i]);
   pools.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  for (const [, i] of pools.slice(0, Math.floor(W * H * (kind === 'lakeland' ? settings.lakelandLakeShare : (kind === 'coast' ? settings.variety.coastLakeShare : settings.lakeShare))))) types[(i / W) | 0][i % W] = 'lake';
+  const lakeCells = pools.slice(0, Math.floor(W * H * (kind === 'lakeland' ? settings.lakelandLakeShare : (kind === 'coast' ? settings.variety.coastLakeShare : settings.lakeShare))));
+  const before = massifs && massifs.minLake > 1 ? lakeCells.map(([, i]) => types[(i / W) | 0][i % W]) : null;
+  for (const [, i] of lakeCells) types[(i / W) | 0][i % W] = 'lake';
+  if (before) {
+    // Massifs: lakes smaller than `minLake` cells are left dry (the sea of a coast world is never touched).
+    const was = new Map(lakeCells.map(([, i], k) => [i, before[k]]));
+    for (const patch of patches(W, H, (i) => was.has(i) && types[(i / W) | 0][i % W] === 'lake')) if (patch.length < massifs.minLake) for (const j of patch) types[(j / W) | 0][j % W] = was.get(j);
+  }
   // Rivers from heads on real slopes down to the border or a lake, 4-connected, joining existing rivers.
   const river = new Uint8Array(W * H);
   const heads = [];
@@ -523,6 +674,9 @@ function generateRelief(width, height, seed, rawSettings) {
     types[(i / W) | 0][i % W] = river[i] === 2 ? 'marsh' : 'river';
   }
   const baseTypes = types.map((row) => row.map((t) => (t === 'marsh' ? 'plain' : t)));
+  // Massifs: the heights remapped from here on, the foot of the mountains at `mountainElevation` (the classes,
+  // lakes and rivers above keep the heights they were drawn on; the hill line follows the remap).
+  const hillLine = massifs && massifs.mountainElevation > 0 ? remapHeights(elev, types, W, H, massifs.mountainElevation)(hT) : hT;
   // Climate: rain shadow along the prevailing wind, water distance, moisture.
   const cl = settings.climate;
   const wind = r() * Math.PI * 2; const wdx = Math.cos(wind); const wdy = Math.sin(wind) / A;
@@ -540,6 +694,19 @@ function generateRelief(width, height, seed, rawSettings) {
     }
     shadow[y * W + x] = Math.max(0, Math.min(0.75, dry));
   }
+  // Woods: the windward flanks, where the air rises over a range downwind, get wetter.
+  const woods = settings.woods && settings.woods.enabled === true ? settings.woods : null;
+  const windward = woods ? new Float32Array(W * H) : null;
+  if (woods) for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+    let wet = 0; let px = x; let py = y;
+    for (let k = 1; k <= woods.windwardReach; k += 1) {
+      px += wdx; py += wdy; const xi = Math.round(px); const yi = Math.round(py);
+      if (xi < 0 || yi < 0 || xi >= W || yi >= H) break;
+      if (types[yi][xi] === 'mountain') wet += woods.windward;
+    }
+    windward[y * W + x] = Math.min(woods.windwardMax, wet);
+  }
+  const rain = woods ? gradNoise(seed + 23) : null;
   const waterDist = new Float32Array(W * H).fill(99); const queue = [];
   for (let i = 0; i < W * H; i += 1) { const t = types[(i / W) | 0][i % W]; if (t === 'river' || t === 'lake' || t === 'marsh') { waterDist[i] = 0; queue.push(i); } }
   for (let q = 0; q < queue.length; q += 1) {
@@ -557,19 +724,20 @@ function generateRelief(width, height, seed, rawSettings) {
     const hillCover = zone && zone.hillForest && t === 'hill' && elev[i] < zone.treeline;
     if (t !== 'plain' && !hillCover) continue;
     const slope = Math.abs(elev[Math.min(W * H - 1, i + 1)] - elev[Math.max(0, i - 1)]) + Math.abs(elev[Math.min(W * H - 1, i + W)] - elev[Math.max(0, i - W)]);
-    let moisture = 0.5 * Math.exp(-waterDist[i] / cl.waterDecay) + cl.base + cl.noise * fbm(moistNoise, x * 0.06, y * A * 0.06, 3) - shadow[i];
+    let moisture = (woods ? woods.water : 0.5) * Math.exp(-waterDist[i] / cl.waterDecay) + (woods ? woods.base : cl.base) + cl.noise * fbm(moistNoise, x * 0.06, y * A * 0.06, 3) - shadow[i] * (woods ? woods.shadow : 1);
+    if (woods) moisture += woods.regional * fbm(rain, x * woods.regionalFrequency, y * A * woods.regionalFrequency, 2) + windward[i];
     if (zone) {
       // Cooler ground loses less water: up to `coolGain` more moisture from `coolFrom` to the tree line.
       const cool = Math.max(0, Math.min(1, (elev[i] - zone.coolFrom) / Math.max(1e-6, zone.treeline - zone.coolFrom)));
       if (elev[i] < zone.treeline) moisture += zone.coolGain * cool;
-      if (hillCover) { if (moisture > bio.forest) types[y][x] = 'forest'; continue; }
+      if (hillCover) { if (moisture > bio.forest + zone.hillMargin) types[y][x] = 'forest'; continue; }
       if (elev[i] >= zone.treeline) {
         // Above the tree line no forest or steppe grows: open ground is alpine meadow (pasture).
         types[y][x] = 'pasture'; continue;
       }
     }
     const depth = filled[i] - route[i];
-    if ((depth > 0.004 || (waterDist[i] <= 2 && slope < 0.012)) && moisture > bio.marsh && elev[i] < hT) {
+    if ((depth > 0.004 || (waterDist[i] <= 2 && slope < 0.012)) && moisture > bio.marsh && elev[i] < hillLine) {
       // Wet hollow: a marsh if it is among the wettest within the marsh budget, otherwise a floodplain.
       types[y][x] = 'fertile'; marshCandidates.push([moisture + 10 * Math.max(0, depth), i]); continue;
     }

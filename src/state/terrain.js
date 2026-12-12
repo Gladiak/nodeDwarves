@@ -196,12 +196,14 @@ function ensureMinimumFoodTiles(
           continue;
         }
         const type = types[y][x];
+        // A food tile already there is not a candidate: counting it again would leave the floor short (E255).
         if (
           type === "river" ||
           type === "lake" ||
           type === "mountain" ||
           type === "forest" ||
-          type === "stone"
+          type === "stone" ||
+          type === "food"
         ) {
           continue;
         }

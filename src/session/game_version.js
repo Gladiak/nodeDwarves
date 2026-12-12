@@ -27,6 +27,11 @@ const RELEASE_3_8_KEEP = {
   'underrealm.economy.veins.miner_pace': 0,
 };
 
+// The terrain switch a colony saved before 3.8.1 turns on (E255): its saved config has the altitude zonation off,
+// while the massifs and the woods, keys it lacks, come on from the defaults; with the zonation on its next Age draws
+// the release's whole terrain, not massifs and woods without their hill pastures and montane forest.
+const RELEASE_3_8_1_SWITCHES = ['display.terrain.relief.zonation.enabled'];
+
 // Set a dotted config path, creating the objects on the way.
 function setPath(config, path, value) {
   const keys = path.split('.');
@@ -87,6 +92,14 @@ const MIGRATIONS = [
     if (!config) return;
     for (const [path, value] of Object.entries(RELEASE_3_8_KEEP)) setPath(config, path, value);
   } },
+  // 3.8.1: massifs, valley and montane woods and the altitude zonation (E255). The map a colony stands on is kept in
+  // its state, so only its next Age draws the new terrain; the zonation is turned on (`RELEASE_3_8_1_SWITCHES`) and
+  // the new keys come from the defaults on load. No saved state is added.
+  { to: '3.8.1', migrate: (session) => {
+    const config = session && session.config;
+    if (!config) return;
+    for (const path of RELEASE_3_8_1_SWITCHES) setPath(config, path, true);
+  } },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -94,7 +107,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.8.0', digest: '0f5d21d4bb3e7d96' };
+const SESSION_SHAPE = { version: '3.8.1', digest: '0f5d21d4bb3e7d96' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

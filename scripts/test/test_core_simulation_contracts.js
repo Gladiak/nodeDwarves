@@ -1208,7 +1208,8 @@ test('canals: dug from water as connected lines, raise irrigation, wear and get 
   const canals = state.structures.filter((s) => s.type === 'canal');
   assert(canals.length > 0, 'canals were dug');
   const set = new Set(canals.map((c) => `${c.x},${c.y}`));
-  const water = (x, y) => ['river', 'lake'].includes(state.terrain.types[y] && state.terrain.types[y][x]);
+  // Canals start from fresh water: rivers, lakes and marshes (canals.js WATER).
+  const water = (x, y) => ['river', 'lake', 'marsh'].includes(state.terrain.types[y] && state.terrain.types[y][x]);
   const near = (c) => [[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]];
   const reached = new Set(); const queue = canals.filter((c) => near(c).some(([x, y]) => water(x, y)));
   for (const c of queue) reached.add(`${c.x},${c.y}`);

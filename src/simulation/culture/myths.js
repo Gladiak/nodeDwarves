@@ -454,7 +454,8 @@ function getMythMultiplier(state, config, key, fallback) {
   for (const mythId of Object.keys(state.myths.active || {})) {
     const def = defs[mythId];
     const effects = def && def.effects;
-    const value = effects && effects[key];
+    // A myth's effects name only the keys it changes; an absent key is no effect.
+    const value = effects && Object.hasOwn(effects, key) ? effects[key] : undefined;
     const numeric = Number(value);
     if (Number.isFinite(numeric) && numeric > 0) {
       multiplier *= numeric;
@@ -463,7 +464,7 @@ function getMythMultiplier(state, config, key, fallback) {
   for (const mythId of Object.keys(state.myths.traditions || {})) {
     const def = defs[mythId];
     const effects = def && def.traditionEffects;
-    const value = effects && effects[key];
+    const value = effects && Object.hasOwn(effects, key) ? effects[key] : undefined;
     const numeric = Number(value);
     if (Number.isFinite(numeric) && numeric > 0) {
       multiplier *= numeric;
