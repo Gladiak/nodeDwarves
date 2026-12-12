@@ -1,42 +1,100 @@
 {
-  "session": "experiments/runs/2026-12-11_train",
-  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/.claude/worktrees/charming-chaum-1fb0af/experiments/runs/2026-12-11_train",
-  "pid": 90165,
+  "session": "experiments/runs/2026-12-12_continue",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/.claude/worktrees/charming-chaum-1fb0af/experiments/runs/2026-12-12_continue",
+  "pid": 55619,
   "status": "finished",
-  "stopReason": "1 cycles done",
-  "startedAt": "2026-12-11T17:54:20.849Z",
+  "stopReason": "4 cycles done",
+  "startedAt": "2026-12-11T22:52:01.312Z",
   "resumedAt": null,
-  "hours": 6,
+  "hours": 5.5,
   "patience": 4,
   "cycle": [
-    "fresh"
+    "continue",
+    "focus"
   ],
   "cycles": [
     {
       "cycle": 1,
-      "kind": "fresh",
-      "rep": 145,
-      "dir": "experiments/runs/2026-12-11_train/c01_fresh",
-      "startedAt": "2026-12-11T17:58:23.800Z",
-      "trainingSeconds": 14115,
-      "episodes": 1970,
+      "kind": "continue",
+      "rep": 146,
+      "dir": "experiments/runs/2026-12-12_continue/c01_continue",
+      "startedAt": "2026-12-11T22:55:52.697Z",
+      "trainingSeconds": 1844,
+      "episodes": 290,
       "verdict": "fail",
-      "lowerBound": 65.08255,
-      "progress": true,
-      "rppVsAgainst": 0.00261,
-      "ageEndVsAgainst": -231,
+      "lowerBound": -125.28756,
+      "progress": false,
+      "rppVsAgainst": -0.00498,
+      "ageEndVsAgainst": -27,
       "reasons": [
-        "better at 20k on the fixed games (the Age ends 231 ticks sooner, at least 65 sooner at 1 SE, +32.8 dwarves over the common span), but:",
-        "no clear gain at fresh 20k (the Age ends 70 ticks later, needs 200 sooner)",
+        "no clear gain at 20k (the Age ends 27 ticks sooner, needs 200 sooner)",
+        "8k not played: the 20k test failed first"
+      ],
+      "hours": 0.754
+    },
+    {
+      "cycle": 2,
+      "kind": "focus",
+      "rep": 147,
+      "dir": "experiments/runs/2026-12-12_continue/c02_focus",
+      "startedAt": "2026-12-11T23:41:09.663Z",
+      "trainingSeconds": 1022,
+      "episodes": 146,
+      "verdict": "fail",
+      "lowerBound": 215.94647,
+      "progress": true,
+      "rppVsAgainst": -0.00762,
+      "ageEndVsAgainst": -364.5,
+      "reasons": [
+        "better at 20k on the fixed games (the Age ends 365 ticks sooner, at least 216 sooner at 1 SE, +20.6 dwarves over the common span), but:",
+        "gain at fresh 20k not certain yet (the Age ends 227 ticks sooner, but it could still be later: lower bound -48)",
         "fresh 8k not played: the fresh 20k test failed first"
       ],
-      "hours": 4.595
+      "hours": 0.918
+    },
+    {
+      "cycle": 3,
+      "kind": "continue",
+      "rep": 148,
+      "dir": "experiments/runs/2026-12-12_continue/c03_continue",
+      "startedAt": "2026-12-12T00:36:16.684Z",
+      "trainingSeconds": 1698,
+      "episodes": 290,
+      "verdict": "promoted",
+      "lowerBound": 292.15389,
+      "progress": true,
+      "rppVsAgainst": -0.0088,
+      "ageEndVsAgainst": -457.13,
+      "reasons": [
+        "better at 20k on the fixed games (the Age ends 457 ticks sooner, at least 292 sooner at 1 SE, +20.3 dwarves over the common span)",
+        "confirmed on 24 fresh games (the Age ends 573 ticks sooner, at least 311 sooner at 1 SE, +9.7 dwarves over the common span at z 1) and not worse at 8k over all 40 games, fixed and fresh"
+      ],
+      "hours": 0.859
+    },
+    {
+      "cycle": 4,
+      "kind": "focus",
+      "rep": 149,
+      "dir": "experiments/runs/2026-12-12_continue/c04_focus",
+      "startedAt": "2026-12-12T01:27:50.479Z",
+      "trainingSeconds": 976,
+      "episodes": 146,
+      "verdict": "fail",
+      "lowerBound": -330.54339,
+      "progress": true,
+      "rppVsAgainst": 0.00215,
+      "ageEndVsAgainst": 66.38,
+      "reasons": [
+        "no clear gain at 20k (the Age ends 66 ticks later, needs 200 sooner)",
+        "8k not played: the 20k test failed first"
+      ],
+      "hours": 0.841
     }
   ],
   "stale": 0,
   "current": null,
   "models": "models",
-  "logFile": "experiments/runs/2026-12-11_train/train.log",
+  "logFile": "experiments/runs/2026-12-12_continue/train.log",
   "resumedWith": 0,
-  "finishedAt": "2026-12-11T22:34:08.486Z"
+  "finishedAt": "2026-12-12T02:18:19.181Z"
 }
