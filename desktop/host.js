@@ -52,10 +52,11 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
     columns: size.columns,
     rows: size.rows,
     onFrame(frame) {
-      // The free bottom row is never drawn.
-      const cells = frame.width * Math.min(frameRows, frame.height);
+      // The virtual terminal's free bottom row is never drawn; a colony's screen comes at its own size.
+      const height = frame.freeRow === false ? frame.height : Math.min(frameRows, frame.height);
+      const cells = frame.width * height;
       frames += 1;
-      port.postMessage({ type: 'frame', width: frame.width, height: Math.min(frameRows, frame.height),
+      port.postMessage({ type: 'frame', width: frame.width, height,
         glyphs: frame.glyphs.subarray(0, cells), fg: frame.fg.subarray(0, cells), bg: frame.bg.subarray(0, cells),
         flags: frame.flags.subarray(0, cells), sentAt: Date.now(), index: frames });
     },

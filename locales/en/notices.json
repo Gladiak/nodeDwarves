@@ -23,5 +23,7 @@
   "exporting": "Exporting {layers} | PNG+SVG | {mode}",
   "chronicle_saved": "Chronicle saved: {count} files in {dir}.",
   "chronicle_failed": "Chronicle export failed ({error}).",
-  "unknown_error": "unknown error"
+  "unknown_error": "unknown error",
+  "screen_too_small": "This colony's world is {world} cells; the terminal shows {screen}.",
+  "screen_too_small_hint": "Enlarge the window or choose a smaller font, or play it in the desktop window (npm run desktop). The colony keeps living meanwhile; Ctrl+C saves and quits."
 }

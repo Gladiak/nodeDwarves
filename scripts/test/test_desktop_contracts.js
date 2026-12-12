@@ -31,6 +31,8 @@ const { buildRuntime } = require('../../src/runtime');
 const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { loadConfig } = require('../../src/config');
 const { createDesktopHost } = require('../../desktop/host');
+const { getSaveSettings, loadGame } = require('../../src/session/persistence');
+const { buildTooSmallFrame } = require('../../src/render/too_small');
 const { keyToInput } = require('../../desktop/renderer/keys');
 const { fitCells, stepScale } = require('../../desktop/renderer/fit');
 const { drawProceduralGlyph, proceduralKind } = require('../../desktop/renderer/glyphs');
@@ -168,8 +170,21 @@ function validateFramesAsCells() {
     while (session.state.tick < 400) advanceGameSession(session);
     const vt = createVirtualTerminal(columns, rows + 1);
     renderCases(session, {
-      onFrame(name, text) {
+      onFrame(name, text, screen) {
         writeVirtualTerminal(vt, `\x1b[H${text}`);
+        // Step 4: the screen's own cells equal what a terminal reads from its text.
+        const cells = screen.toCells();
+        assert.equal(cells.width, columns);
+        assert.equal(cells.height, rows);
+        const span = columns * rows;
+        for (const key of ['glyphs', 'fg', 'bg', 'flags']) {
+          const expected = vt[key].subarray(0, span);
+          if (Buffer.compare(Buffer.from(cells[key].buffer, cells[key].byteOffset, cells[key].byteLength),
+            Buffer.from(expected.buffer, expected.byteOffset, expected.byteLength)) !== 0) {
+            const at = cells[key].findIndex((value, index) => value !== expected[index]);
+            assert.fail(`${name} ${columns}x${rows}: screen ${key} differ from the terminal's at cell ${at % columns},${Math.floor(at / columns)}`);
+          }
+        }
         const lines = text.split('\n');
         if (lines[lines.length - 1] === '') lines.pop();
         const parsed = parseAnsiLines(lines, { defaultColor, width: columns });
@@ -197,10 +212,11 @@ async function waitFor(check, what, timeoutMs = 20000) {
 }
 
 // A config whose saves go to a scratch folder, never the player's.
-function scratchConfig() {
+function scratchConfig(change = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-desktop-'));
   const scratch = loadConfig();
   scratch.persistence.directory = path.join(dir, 'saves');
+  change(scratch);
   const configPath = path.join(dir, 'config.json');
   fs.writeFileSync(configPath, JSON.stringify(scratch));
   return { dir, configPath, saves: scratch.persistence.directory };
@@ -224,7 +240,10 @@ async function validateVirtualHostGame() {
     await waitFor(() => screen().includes('FOUND A NEW HOLD'), 'the new colony screen');
     host.sendInput('\r');
     await waitFor(() => screen().includes('Report') && screen().includes('Legend'), 'the colony');
-    assert(frames.every((frame) => frame.width === world.width && frame.height === world.height + 1));
+    // The menus come as the whole virtual terminal (its free row included), the colony as its own screen.
+    assert(frames.every((frame) => frame.width === world.width
+      && frame.height === (frame.freeRow ? world.height + 1 : world.height)));
+    assert(frames.some((frame) => frame.freeRow === false), 'the colony\'s frames as screens of cells');
     assert.deepEqual(host.worldSize(config.display), { columns: world.width, rows: world.height },
       'the window founds the desktop world');
     host.sendInput('h');
@@ -327,6 +346,141 @@ function validateProceduralGlyphs() {
   assert.equal(drawProceduralGlyph({}, 0x2800, 10, 20, { braille: false }), false, 'a family switched off is left to the font');
 }
 
+// Play `argv` on `host` until the game ends (or `whileRunning` sends its keys); returns the exit code and frames.
+async function playOn(makeHost, argv, whileRunning = async () => {}) {
+  const run = { exitCode: null, errors: [], frames: [] };
+  const host = makeHost(run);
+  const app = createGameApp(host, { argv });
+  app.run();
+  await whileRunning(host, run);
+  await waitFor(() => run.exitCode !== null, 'the game to end', 30000);
+  return run;
+}
+
+// A virtual host of the desktop world's size, recording into `run`.
+function virtualHostFor(run) {
+  const world = config.display.desktop.world;
+  return createVirtualHost({ columns: world.width, rows: world.height + 1,
+    onFrame: (frame) => {
+      run.frames.push(virtualTerminalTextOf(frame));
+      (run.sizes = run.sizes || []).push({ width: frame.width, height: frame.height, freeRow: frame.freeRow });
+    },
+    onExit: (code) => { run.exitCode = code; }, onError: (text) => run.errors.push(text) });
+}
+
+// A terminal host on fake TTY streams of `columns` x `rows` lines, recording into `run`.
+function terminalHostFor(columns, rows) {
+  return (run) => {
+    const streams = fakeStreams({ columns, rows });
+    const output = streams.output;
+    const write = output.write;
+    output.write = (text) => { run.frames.push(String(text)); return write(text); };
+    return createTerminalHost({ input: streams.input, output, errors: { write: (text) => run.errors.push(String(text)) },
+      exit: (code) => { run.exitCode = code; } });
+  };
+}
+
+// The text of a frame message's cells.
+function virtualTerminalTextOf(frame) {
+  let text = '';
+  for (let i = 0; i < frame.glyphs.length; i += 1) text += String.fromCodePoint(frame.glyphs[i]) + ((i + 1) % frame.width === 0 ? '\n' : '');
+  return text;
+}
+
+// Up to `limit` paths where two values differ (an empty list when they are equal).
+function differingPaths(left, right, at = 'state', found = [], limit = 12) {
+  if (found.length >= limit) return found;
+  if (left === right) return found;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null
+    || Array.isArray(left) !== Array.isArray(right)) {
+    if (!(Number.isNaN(left) && Number.isNaN(right))) found.push(`${at}: ${JSON.stringify(left)?.slice(0, 80)} vs ${JSON.stringify(right)?.slice(0, 80)}`);
+    return found;
+  }
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) differingPaths(left[key], right[key], `${at}.${key}`, found, limit);
+  return found;
+}
+
+// The one colony a scratch folder holds, loaded.
+function loadOnlyColony(saves) {
+  const name = fs.readdirSync(saves).find((entry) => /^[a-f0-9]{24}\.json$/.test(entry));
+  assert(name, 'a colony was saved');
+  const settings = getSaveSettings(loadConfig());
+  return { filePath: path.join(saves, name), loaded: loadGame(path.join(saves, name), { ...settings, directory: saves }) };
+}
+
+// Step 3: the window founds the world a 190x60 terminal founds (state equal), and saves move between the two; a
+// terminal smaller than a colony's world says so instead of drawing it.
+async function validateWorldParity() {
+  const stopAt = (ticks) => (scratch) => { scratch.simulation.maxTicks = ticks; };
+  const window = scratchConfig(stopAt(4));
+  const terminal = scratchConfig(stopAt(4));
+  try {
+    const world = config.display.desktop.world;
+    const fromWindow = await playOn(virtualHostFor, ['--config', window.configPath, '--new', '--seed', '17']);
+    const fromTerminal = await playOn(terminalHostFor(world.width, world.height + 1), ['--config', terminal.configPath, '--new', '--seed', '17']);
+    assert.equal(fromWindow.exitCode, 0, fromWindow.errors.join(''));
+    assert.equal(fromTerminal.exitCode, 0, fromTerminal.errors.join(''));
+    const a = loadOnlyColony(window.saves);
+    const b = loadOnlyColony(terminal.saves);
+    assert.equal(a.loaded.session.state.tick, 4);
+    assert.deepEqual(a.loaded.session.runtime, b.loaded.session.runtime, 'the same world size');
+    // The two runs differ only in their scratch save folders, which the state keeps a copy of.
+    const stateOf = (run) => {
+      const state = structuredClone(run.loaded.session.state);
+      delete state.lastConfig.persistence.directory;
+      return state;
+    };
+    const differences = differingPaths(stateOf(a), stateOf(b));
+    assert.deepEqual(differences, [], `the same seed founds the same colony in the window and in the terminal:\n${differences.join('\n')}`);
+
+    // The window's colony in a terminal of its size plays on; in a smaller one the notice stands in for the map.
+    const resumed = await playOn(terminalHostFor(world.width, world.height + 1), ['--config', window.configPath, '--load', a.filePath],
+      async (host, run) => {
+        await waitFor(() => run.frames.some((frame) => frame.includes('Report')), 'the colony in the terminal');
+        host.input.emit('data', Buffer.from('\x03'));
+      });
+    assert.equal(resumed.exitCode, 0, resumed.errors.join(''));
+    const small = await playOn(terminalHostFor(120, 41), ['--config', window.configPath, '--load', a.filePath],
+      async (host, run) => {
+        await waitFor(() => run.frames.some((frame) => frame.includes(`${world.width}x${world.height}`)), 'the notice');
+        host.input.emit('data', Buffer.from('\x03'));
+      });
+    assert.equal(small.exitCode, 0);
+    const notice = small.frames.find((frame) => frame.includes(`${world.width}x${world.height}`));
+    const lines = notice.replace(/^\x1b\[H/, '').split('\n').slice(0, -1);
+    assert.equal(lines.length, 40, 'the notice fills the screen');
+    assert(lines.every((line) => line.length === 120), 'every line as wide as the screen');
+    assert(notice.includes('120x40'));
+
+    // Step 4: a colony founded in a smaller terminal comes to the window as its own screen, at its own size.
+    const smallWorld = scratchConfig(stopAt(2));
+    try {
+      const founded = await playOn(terminalHostFor(120, 41), ['--config', smallWorld.configPath, '--new', '--seed', '17']);
+      assert.equal(founded.exitCode, 0, founded.errors.join(''));
+      const c = loadOnlyColony(smallWorld.saves);
+      const inWindow = await playOn(virtualHostFor, ['--config', smallWorld.configPath, '--load', c.filePath],
+        async (host, run) => {
+          await waitFor(() => (run.sizes || []).some((size) => size.freeRow === false), 'the colony\'s own screen');
+          host.sendInput('\x03');
+        });
+      assert.equal(inWindow.exitCode, 0, inWindow.errors.join(''));
+      const own = inWindow.sizes.find((size) => size.freeRow === false);
+      assert.deepEqual([own.width, own.height], [c.loaded.session.runtime.totalWidth, c.loaded.session.runtime.totalHeight]);
+      assert(own.width < world.width, 'smaller than the desktop world');
+    } finally {
+      fs.rmSync(smallWorld.dir, { recursive: true, force: true });
+    }
+
+    const italian = buildTooSmallFrame({ ...config, display: { ...config.display, language: 'it' } }, { columns: 80, rows: 23 },
+      { columns: 190, rows: 60 });
+    assert(italian.includes('Il mondo di questa colonia') && !italian.includes('notices.'), 'the notice in Italian');
+  } finally {
+    fs.rmSync(window.dir, { recursive: true, force: true });
+    fs.rmSync(terminal.dir, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   validateTerminalHost();
   validateGameObject();
@@ -338,6 +492,7 @@ async function main() {
   await validateDesktopHost();
   validateFramesAsCells();
   await validateVirtualHostGame();
+  await validateWorldParity();
   console.log('desktop contracts ok');
 }
 

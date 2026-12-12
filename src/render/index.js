@@ -1,6 +1,7 @@
 'use strict';
 
 const { clamp } = require('../utils');
+const { createScreen } = require('./screen');
 const { buildGridBase } = require('./map/grid');
 const { buildHeaderLines } = require('./header');
 const { buildFooterLines, getBeastSymbol } = require('./panels/legend');
@@ -671,7 +672,8 @@ function renderUnderrealmLifts(grid, state, config, colors, depth) {
 const CONFIGURED_GLYPH_TYPES = new Set(['watchtower', 'ruins', 'alchemy_lab', 'lodge', 'granary', 'latrine', 'hospital', 'outpost', 'workshop', 'sawmill',
   'mine', 'brewery', 'mithril_forge', 'armory', 'well', 'farm', 'canal']);
 
-function renderFrame(state, config, runtime, options = {}) {
+// The frame as a screen of cells (DESKTOP.md step 4): `toAnsi()` is the terminal's text, `toCells()` the window's.
+function renderScreen(state, config, runtime, options = {}) {
   const symbols = config.symbols || {};
   const colors = getColorConfig(config);
   const emptySymbol = symbols.empty || '.';
@@ -973,10 +975,11 @@ function renderFrame(state, config, runtime, options = {}) {
     applyTransitionPanel(grid, transitionPanel, panelColors, config);
   }
 
+  // The frame as lines of a screen (DESKTOP.md step 4): whole text lines, and the map's rows as their cells.
   const lines = [];
 
   for (const line of headerLines) {
-    lines.push(line);
+    lines.push({ text: line });
   }
 
   if (frameEnabled) {
@@ -985,15 +988,12 @@ function renderFrame(state, config, runtime, options = {}) {
       'frame',
       colors,
     );
-    lines.push(formatMapLine(topLine, '', runtime));
+    lines.push({ text: formatMapLine(topLine, '', runtime) });
   }
 
+  const border = frameEnabled ? applyColor(frameSymbols.vertical, 'frame', colors) : '';
   for (let y = 0; y < runtime.gridHeight; y += 1) {
-    const gridLine = grid[y].join('');
-    const mapLine = frameEnabled
-      ? `${applyColor(frameSymbols.vertical, 'frame', colors)}${gridLine}${applyColor(frameSymbols.vertical, 'frame', colors)}`
-      : gridLine;
-    lines.push(mapLine);
+    lines.push({ left: border, cells: grid[y], right: border });
   }
 
   if (frameEnabled) {
@@ -1005,14 +1005,19 @@ function renderFrame(state, config, runtime, options = {}) {
       reportScrolls: telemetryPanel ? telemetryPanel.maxScroll > 0 : null,
       lens,
     });
-    lines.push(formatMapLine(bottomLine, '', runtime));
+    lines.push({ text: formatMapLine(bottomLine, '', runtime) });
   }
 
   for (const line of footerLines) {
-    lines.push(line);
+    lines.push({ text: line });
   }
 
-  return `${lines.join('\n')}\n`;
+  return createScreen(runtime.totalWidth, lines);
+}
+
+// The frame as the terminal's text (every caller but the desktop window).
+function renderFrame(state, config, runtime, options = {}) {
+  return renderScreen(state, config, runtime, options).toAnsi();
 }
 
 // Resolve a stable render center based on housing or the grid.
@@ -1088,4 +1093,4 @@ function getFrameSymbols(frameConfig) {
   };
 }
 
-module.exports = { renderFrame };
+module.exports = { renderFrame, renderScreen };

@@ -2,11 +2,15 @@
 
 const { EventEmitter } = require('events');
 const { getTerminalSize } = require('../runtime');
-const { createVirtualTerminal, resizeVirtualTerminal, writeVirtualTerminal } = require('../render/virtual_terminal');
+const {
+  createVirtualTerminal, resizeVirtualTerminal, writeVirtualTerminal, blitVirtualTerminal,
+} = require('../render/virtual_terminal');
 
-// A host with virtual streams (DESKTOP.md steps 1-3): the game runs on it exactly as on a terminal, but its output
+// A host with virtual streams (DESKTOP.md steps 1-4): the game runs on it exactly as on a terminal, but its output
 // lands in a virtual terminal (`src/render/virtual_terminal.js`) and leaves as cells, and its keys come from
-// `sendInput`. The desktop window's game host (`desktop/host.js`) is one; tests drive the whole game with another.
+// `sendInput`; a colony's frames come as screens of cells (DESKTOP.md step 4) and leave as they are, at their own
+// size, without being read as text. The desktop window's game host (`desktop/host.js`) is one; tests drive the whole
+// game with another.
 // A new colony is founded at the desktop world's size (`display.desktop.world`, DESKTOP.md step 3), whatever the
 // virtual screen's size, so a seed founds the same world in the window and in a terminal of that size.
 
@@ -35,8 +39,10 @@ function desktopWorldSize(display, fallback) {
 }
 
 // A virtual host of `columns` x `rows` cells. `onFrame(frame)` receives the screen after each burst of output
-// ({ kind: 'screen', width, height, glyphs, fg, bg, flags, version }, fresh arrays); `onExit(code)` and
-// `onError(text)` receive the game's end and its error lines.
+// ({ kind: 'screen', width, height, glyphs, fg, bg, flags, version, freeRow }, fresh arrays): the virtual terminal
+// whole (`freeRow` true: its last row is the one a terminal keeps free), or a colony's screen at its own size when
+// nothing was written after it (`freeRow` false); `onExit(code)` and `onError(text)` receive the game's end and its
+// error lines.
 function createVirtualHost({ columns = 190, rows = 61, onFrame = () => {}, onExit = () => {}, onError = () => {} } = {}) {
   const vt = createVirtualTerminal(columns, rows);
   const input = createVirtualInput();
@@ -44,14 +50,23 @@ function createVirtualHost({ columns = 190, rows = 61, onFrame = () => {}, onExi
   let scheduled = false;
   let sentVersion = -1;
   let exitCode = 0;
+  // The last colony screen's cells and the terminal's version once they were copied into it.
+  let screenCells = null;
+  let screenVersion = -1;
 
   // Send the screen once per burst of writes (the start menu writes a frame in pieces).
   const flush = () => {
     scheduled = false;
     if (vt.version === sentVersion) return;
     sentVersion = vt.version;
+    if (screenCells && screenVersion === vt.version) {
+      const cells = screenCells;
+      onFrame({ kind: 'screen', width: cells.width, height: cells.height, glyphs: cells.glyphs, fg: cells.fg,
+        bg: cells.bg, flags: cells.flags, version: vt.version, freeRow: false });
+      return;
+    }
     onFrame({ kind: 'screen', width: vt.columns, height: vt.rows, glyphs: vt.glyphs.slice(), fg: vt.fg.slice(),
-      bg: vt.bg.slice(), flags: vt.flags.slice(), version: vt.version });
+      bg: vt.bg.slice(), flags: vt.flags.slice(), version: vt.version, freeRow: true });
   };
   const schedule = () => {
     if (scheduled) return;
@@ -78,7 +93,17 @@ function createVirtualHost({ columns = 190, rows = 61, onFrame = () => {}, onExi
     size: (display) => getTerminalSize(display, output),
     worldSize: (display) => desktopWorldSize(display, getTerminalSize(display, output)),
     write: (text) => output.write(text),
-    writeFrame: (frame) => output.write(`\x1b[H${typeof frame === 'string' ? frame : frame.toAnsi()}`),
+    // A screen of cells (the colony's frames, DESKTOP.md step 4) is copied as cells; text is read as a terminal would.
+    writeFrame(frame) {
+      if (typeof frame === 'string' || typeof frame.toCells !== 'function') {
+        output.write(`\x1b[H${typeof frame === 'string' ? frame : frame.toAnsi()}`);
+        return;
+      }
+      screenCells = frame.toCells();
+      blitVirtualTerminal(vt, screenCells);
+      screenVersion = vt.version;
+      schedule();
+    },
     onInput(fn) {
       const listener = (chunk) => fn(String(chunk));
       input.on('data', listener);

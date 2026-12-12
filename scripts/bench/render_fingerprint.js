@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
-// Render fingerprint (DESKTOP.md 8): the SHA-256 of the terminal frames `renderFrame` draws for fixed seeds,
+// Render fingerprint (DESKTOP.md 8): the SHA-256 of the terminal frames the renderer draws (`renderFrame`, the text
+// of `renderScreen`) for fixed seeds,
 // terminal sizes and ticks, with every panel open in turn (the lens with its tints and detail view, the legend
 // pages, the Colony Report pages, the Warrior League, the guild and a mission profile, the dwarf sheet, the Event
 // Log, a save notice, the first-game tip, the Age transition), by day and by night, with and without the
@@ -26,7 +27,7 @@ const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
 const { buildRuntime } = require(path.join(ROOT, 'src', 'runtime'));
 const { createGameSession, advanceGameSession } = require(path.join(ROOT, 'src', 'session', 'game_session'));
 const { applyGlyphSet } = require(path.join(ROOT, 'src', 'session', 'glyph_set'));
-const { renderFrame } = require(path.join(ROOT, 'src', 'render'));
+const { renderScreen } = require(path.join(ROOT, 'src', 'render'));
 const { createTimeControls, getTimeControlsSnapshot } = require(path.join(ROOT, 'src', 'runtime', 'time_controls'));
 const { getTourSettings, createTour, currentTip } = require(path.join(ROOT, 'src', 'runtime', 'onboarding'));
 const { moveLegendPage } = require(path.join(ROOT, 'src', 'render', 'panels', 'legend_panel'));
@@ -67,10 +68,11 @@ function variant(config, change) {
   return copy;
 }
 
-// One frame as the game loop draws it: a fresh speed control read at a fixed time, with or without the clock.
+// One frame as the game loop draws it (a screen of cells, DESKTOP.md step 4): a fresh speed control read at a
+// fixed time, with or without the clock.
 function draw(state, config, runtime, { clock = true, lens = null, tip = null } = {}) {
   const controls = createTimeControls(config, Number(config.display.tickMs || 200));
-  return renderFrame(state, config, runtime, {
+  return renderScreen(state, config, runtime, {
     lens,
     timeControls: getTimeControlsSnapshot(controls, CLOCK_MS),
     menuAvailable: true,
@@ -80,17 +82,19 @@ function draw(state, config, runtime, { clock = true, lens = null, tip = null } 
 }
 
 // Every case of one session at its current tick: name and hash, in a fixed order. The game state is left as it
-// was found (the panels' UI state, the tick, the depth and the terrain's glyph table are put back). `onFrame(name,
-// text)`, when given, also receives each frame (the desktop contracts read them as cells).
+// was found (the panels' UI state, the tick, the depth and the terrain's glyph table are put back). The hash is the
+// terminal's text (`toAnsi()`); `onFrame(name, text, screen)`, when given, also receives each frame and its screen
+// (the desktop contracts read them as cells).
 function renderCases(session, { onFrame = null } = {}) {
   const { state, runtime } = session;
   const config = session.config;
   const cases = [];
   const uiBefore = structuredClone(state.ui || {});
   const restoreUi = () => { state.ui = structuredClone(uiBefore); };
-  const add = (name, text) => {
+  const add = (name, screen) => {
+    const text = screen.toAnsi();
     cases.push({ name, hash: sha(text), bytes: Buffer.byteLength(text) });
-    if (onFrame) onFrame(name, text);
+    if (onFrame) onFrame(name, text, screen);
     restoreUi();
   };
 

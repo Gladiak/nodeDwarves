@@ -174,6 +174,23 @@ function writeVirtualTerminal(vt, chunk) {
   return vt;
 }
 
+// Copy a screen's cells ({ width, height, glyphs, fg, bg, flags }, `src/render/screen.js`) to the top-left corner,
+// as if the terminal had read the text they stand for (DESKTOP.md step 4: the window no longer reads it).
+function blitVirtualTerminal(vt, cells) {
+  const width = Math.min(vt.columns, cells.width);
+  const height = Math.min(vt.rows, cells.height);
+  for (let y = 0; y < height; y += 1) {
+    const from = y * cells.width;
+    const to = y * vt.columns;
+    vt.glyphs.set(cells.glyphs.subarray(from, from + width), to);
+    vt.fg.set(cells.fg.subarray(from, from + width), to);
+    vt.bg.set(cells.bg.subarray(from, from + width), to);
+    vt.flags.set(cells.flags.subarray(from, from + width), to);
+  }
+  vt.version += 1;
+  return vt;
+}
+
 // The screen as text lines (no colours), for tests and diagnostics.
 function virtualTerminalText(vt) {
   const lines = [];
@@ -185,4 +202,4 @@ function virtualTerminalText(vt) {
   return lines;
 }
 
-module.exports = { createVirtualTerminal, resizeVirtualTerminal, writeVirtualTerminal, virtualTerminalText };
+module.exports = { createVirtualTerminal, resizeVirtualTerminal, writeVirtualTerminal, blitVirtualTerminal, virtualTerminalText };

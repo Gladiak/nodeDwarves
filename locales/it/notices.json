@@ -23,5 +23,7 @@
   "exporting": "Esportazione {layers} | PNG+SVG | {mode}",
   "chronicle_saved": "Cronaca salvata: {count} file in {dir}.",
   "chronicle_failed": "Esportazione della cronaca non riuscita ({error}).",
-  "unknown_error": "errore sconosciuto"
+  "unknown_error": "errore sconosciuto",
+  "screen_too_small": "Il mondo di questa colonia è di {world} celle; il terminale ne mostra {screen}.",
+  "screen_too_small_hint": "Ingrandisci la finestra o scegli un carattere più piccolo, oppure giocala nella finestra desktop (npm run desktop). Intanto la colonia continua a vivere; Ctrl+C salva ed esce."
 }

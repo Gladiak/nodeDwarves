@@ -1,5 +1,5 @@
 'use strict';
 
-const { renderFrame } = require('./render/index');
+const { renderFrame, renderScreen } = require('./render/index');
 
-module.exports = { renderFrame };
+module.exports = { renderFrame, renderScreen };

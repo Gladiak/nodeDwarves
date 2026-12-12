@@ -20,7 +20,8 @@ const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, a
 const { applyGlyphSet, syncTerrainGlyphs } = require('../session/glyph_set');
 const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('./onboarding');
 const { canShowTip } = require('../render/panels/tip_panel');
-const { renderFrame } = require('../render');
+const { renderScreen } = require('../render');
+const { buildTooSmallFrame } = require('../render/too_small');
 const { moveLegendPage } = require('../render/panels/legend_panel');
 const {
   getLensSettings, createLens, openLens, closeLens, moveLens, lensGoHome, cycleLensTarget, toggleLensFollow, syncLens,
@@ -326,11 +327,17 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   // Draw the colony as it stands, without advancing it: every turn of the loop, and right after the player's keys
   // so a key is answered within a frame rather than at the loop's next turn.
   function drawColonyFrame(nowMs) {
+    // A world larger than the screen (a colony founded in the window or a larger terminal) is not drawn broken.
+    const screen = host.size(config.display);
+    if (screen.columns < runtime.totalWidth || screen.rows < runtime.totalHeight) {
+      host.writeFrame(buildTooSmallFrame(config, screen, { columns: runtime.totalWidth, rows: runtime.totalHeight }));
+      return;
+    }
     if (lens.open) {
       syncLens(lens, state, runtime);
       if (!lensCellAllowed(runtime, lens.x, lens.y)) Object.assign(lens, nearestAllowedCell(runtime, lens.x, lens.y));
     }
-    const frame = renderFrame(state, config, runtime, {
+    const frame = renderScreen(state, config, runtime, {
       lens,
       timeControls: getTimeControlsSnapshot(timeControls, nowMs),
       menuAvailable: isMenuAvailable(fileConfig),

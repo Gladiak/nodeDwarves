@@ -209,8 +209,9 @@ npm run desktop                # the start menu in a window; game options too: n
 ```
 
 Every key works as in the terminal; F11 (or Ctrl+Cmd+F) toggles fullscreen and Cmd/Ctrl with `+`, `-` and `0`
-make the picture smaller, larger again or fit it to the window. A colony founded in the window is the measured
-190×60 world, whatever the screen; saves move between the window and the terminal.
+make the picture larger, smaller or fit it to the window. A colony founded in the window is the measured
+190×60 world, whatever the screen; saves move between the window and the terminal, and a terminal too small for a
+colony's world says so instead of drawing it (enlarge it or pick a smaller font; the colony lives on meanwhile).
 
 **The Seven Kingdoms.** 🏰🏰🏰🏰🏰🏰🏰 Press `K`, directly below **One colony**, to open the mode
 (`kingdoms.enabled`, on by default). The screen looks like the colony menu: **Continue world** and
