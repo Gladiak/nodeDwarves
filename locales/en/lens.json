@@ -68,6 +68,24 @@
     "road": "road",
     "bridge": "bridge"
   },
+  "trails": {
+    "track_to": "cart track to {target}",
+    "footpath_to": "footpath to {target}",
+    "targets": {
+      "village": "a village",
+      "sawmill": "a logging camp",
+      "watchtower": "a watchtower",
+      "fishing_hut": "a fishing hut",
+      "lodge": "a hunting lodge",
+      "farm": "a farm",
+      "jetty": "a jetty",
+      "lighthouse": "the lighthouse",
+      "saltern": "the salt pans",
+      "still": "a still",
+      "ruins": "the ruins",
+      "cistern": "a cistern"
+    }
+  },
   "ruins": {
     "pass_wall": "ruined pass wall",
     "castle": "ruined castle",
@@ -404,6 +422,8 @@
     "founded_year": "year {year}",
     "ruins": "Ruins",
     "ruins_value": "{name}, from a lost age (scenery only)",
+    "trail": "Trail",
+    "trail_value": "{name} (scenery only)",
     "belt": "Altitude belt",
     "lens_salinity": "Lens salinity",
     "year_catch": "This year's catch",

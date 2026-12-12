@@ -349,6 +349,16 @@
         ]
       },
       {
+        "id": "trails",
+        "label": "Tracks and footpaths",
+        "path": "display.trails.enabled",
+        "detail": "Cart tracks to the villages and logging camps the roads leave out, and footpaths to the watchtowers, huts, lodges and farms beyond them. Scenery only: the dwarves walk as before.",
+        "choices": [
+          { "label": "On", "value": true },
+          { "label": "Off", "value": false }
+        ]
+      },
+      {
         "id": "cartography",
         "label": "Map look",
         "detail": "Cartographic: quiet land, water as a mass with the sea in depth bands, rivers by size with their springs and falls, rock faces in stippled dots and sparse hills. Classic: every tile with its own symbol. Looks only: nothing changes in the game.",
@@ -1221,6 +1231,16 @@
         "display.terrain.roadSymbols.cornerNW": "┘",
         "display.terrain.roadSymbols.cornerSE": "┌",
         "display.terrain.roadSymbols.cornerSW": "┐",
+        "display.trails.tracks.symbols.corner_ne": "└",
+        "display.trails.tracks.symbols.corner_nw": "┘",
+        "display.trails.tracks.symbols.corner_se": "┌",
+        "display.trails.tracks.symbols.corner_sw": "┐",
+        "display.trails.footpaths.symbols.horizontal": "-",
+        "display.trails.footpaths.symbols.vertical": "|",
+        "display.trails.footpaths.symbols.corner_ne": "└",
+        "display.trails.footpaths.symbols.corner_nw": "┘",
+        "display.trails.footpaths.symbols.corner_se": "┌",
+        "display.trails.footpaths.symbols.corner_sw": "┐",
         "display.cartography.scarps.enabled": false
       }
     },
@@ -1350,6 +1370,43 @@
         "road_max_steps": 45,
         "traces_in_winter": false
       }
+    },
+    "trails": {
+      "enabled": true,
+      "tracks": {
+        "enabled": true,
+        "village_reach": 4,
+        "reach": 2,
+        "buildings": ["sawmill"],
+        "max_cost": 200,
+        "symbols": {
+          "horizontal": "─", "vertical": "│", "corner_ne": "╰", "corner_nw": "╯", "corner_se": "╭",
+          "corner_sw": "╮", "tee_north": "┴", "tee_south": "┬", "tee_east": "├", "tee_west": "┤",
+          "cross": "┼"
+        }
+      },
+      "footpaths": {
+        "enabled": true,
+        "reach": 2,
+        "buildings": ["watchtower", "fishing_hut", "lodge", "farm", "jetty", "lighthouse", "saltern", "still", "ruins", "cistern"],
+        "max_cost": 140,
+        "symbols": {
+          "horizontal": "┄", "vertical": "┆", "corner_ne": "╰", "corner_nw": "╯", "corner_se": "╭",
+          "corner_sw": "╮", "tee_north": "┴", "tee_south": "┬", "tee_east": "├", "tee_west": "┤",
+          "cross": "┼"
+        }
+      },
+      "costs": {
+        "road": 0.25,
+        "trail": 0.45,
+        "field": 3,
+        "ford": 4,
+        "terrain": {
+          "plain": 0, "grass": 0, "steppe": 0, "pasture": 0.05, "fertile": 0.05, "food": 0.1, "forest": 0.5, "hill": 0.6,
+          "stone": 1.2, "mountain": 2.5, "marsh": 1.5, "scarp": 6, "shore": 0.5
+        }
+      },
+      "ford_terrain": ["river"]
     },
     "underrealm_view": {
       "enabled": true,
@@ -2124,6 +2181,8 @@
             "terrain_road": "\u001b[38;2;174;105;62m",
             "terrain_bridge": "\u001b[38;2;148;122;106m",
             "terrain_ford": "\u001b[38;2;174;105;62m",
+            "terrain_track": "\u001b[38;2;184;164;132m",
+            "terrain_footpath": "\u001b[38;2;214;176;120m",
             "terrain_mountain": "\u001b[38;2;162;170;200m",
             "terrain_mountain_medium": "\u001b[38;2;135;142;170m",
             "terrain_mountain_high": "\u001b[38;2;197;205;239m",
@@ -2398,6 +2457,8 @@
         "terrain_road": "\u001b[38;2;172;106;58m",
         "terrain_bridge": "\u001b[38;2;145;124;103m",
         "terrain_ford": "\u001b[38;2;172;106;58m",
+        "terrain_track": "\u001b[38;2;180;160;128m",
+        "terrain_footpath": "\u001b[38;2;210;172;118m",
         "terrain_mountain": "\u001b[38;2;176;170;164m",
         "terrain_mountain_medium": "\u001b[38;2;150;142;134m",
         "terrain_mountain_high": "\u001b[38;2;206;206;212m",

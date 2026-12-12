@@ -55,6 +55,14 @@
         "false": "No"
       }
     },
+    "trails": {
+      "label": "Sterrate e sentieri",
+      "detail": "Sterrate fino ai villaggi e ai campi di taglio che le strade non raggiungono, e sentieri verso torri di guardia, capanni, casotti di caccia e fattorie più in là. Solo paesaggio: i nani camminano come prima.",
+      "choices": {
+        "true": "Sì",
+        "false": "No"
+      }
+    },
     "cartography": {
       "label": "Mappa",
       "detail": "Cartografica: terre quiete, l'acqua come una massa con il mare a fasce di profondità, fiumi per grandezza con sorgenti e cascate, pareti rocciose a puntini e colline rade. Classica: ogni casella con il suo simbolo. Solo aspetto: nel gioco non cambia nulla.",

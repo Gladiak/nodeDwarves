@@ -480,6 +480,16 @@ function validateProceduralGlyphs() {
   assert.equal(record(0x28ff).arcs, 8, 'eight Braille dots');
   assert.equal(record(0x2800).arcs, 0);
   assert.equal(record('╭'.codePointAt(0)).arcs, 1, 'rounded corners are arcs');
+  // Dashed lines (the footpaths' ┄ ┆): their dashes inside the cell, a pixel apart at least, even in a small cell.
+  for (const [char, count, axis] of [['┄', 3, 'h'], ['┆', 3, 'v'], ['┈', 4, 'h'], ['╎', 2, 'v']]) {
+    for (const [w, h] of [[15, 32], [6, 12], [3, 6]]) {
+      const { drew, rects } = record(char.codePointAt(0), w, h);
+      assert(drew && rects.length >= 1 && rects.length <= count, `${char} at ${w}x${h}: ${rects.length} dashes`);
+      const spans = rects.map(([x, y, rw, rh]) => (axis === 'h' ? [x, x + rw] : [y, y + rh])).sort((a, b) => a[0] - b[0]);
+      for (let i = 1; i < spans.length; i += 1) assert(spans[i][0] > spans[i - 1][1], `${char} at ${w}x${h}: dashes touch`);
+    }
+    assert.equal(record(char.codePointAt(0)).rects.length, count, `${char}: ${count} dashes in a large cell`);
+  }
   assert.equal(proceduralKind('A'.codePointAt(0)), null);
   assert.equal(proceduralKind('⍋'.codePointAt(0)), null, 'map glyphs come from the font');
   assert.equal(drawProceduralGlyph({}, 0x2800, 10, 20, { braille: false }), false, 'a family switched off is left to the font');

@@ -68,6 +68,24 @@
     "road": "strada",
     "bridge": "ponte"
   },
+  "trails": {
+    "track_to": "sterrata verso {target}",
+    "footpath_to": "sentiero verso {target}",
+    "targets": {
+      "village": "un villaggio",
+      "sawmill": "un campo di taglio",
+      "watchtower": "una torre di guardia",
+      "fishing_hut": "un capanno da pesca",
+      "lodge": "un casotto di caccia",
+      "farm": "una fattoria",
+      "jetty": "un pontile",
+      "lighthouse": "il faro",
+      "saltern": "le saline",
+      "still": "un alambicco",
+      "ruins": "le rovine",
+      "cistern": "una cisterna"
+    }
+  },
   "ruins": {
     "pass_wall": "muro del passo in rovina",
     "castle": "castello in rovina",
@@ -404,6 +422,8 @@
     "founded_year": "anno {year}",
     "ruins": "Rovine",
     "ruins_value": "{name}, di un'epoca perduta (solo paesaggio)",
+    "trail": "Tracciato",
+    "trail_value": "{name} (solo paesaggio)",
     "belt": "Fascia altitudinale",
     "lens_salinity": "Salinità della falda",
     "year_catch": "Pescato dell'anno",

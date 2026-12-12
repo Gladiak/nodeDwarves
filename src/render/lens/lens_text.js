@@ -11,6 +11,7 @@ const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../../identi
 const { getOutcomeRewardSettings } = require('../../ai/outcome_reward');
 const { levyActive } = require('../../simulation/people/castes');
 const { ruinFeatureAt } = require('../map/ruins');
+const { trailAt } = require('../map/trails');
 const { beltAt } = require('../map/altitude_belts');
 const { salinityAt, seaDepthAt } = require('../../state/sea');
 const { getWaterCrossingSettings, isOpenWaterType, isFrozenSeason, isThinIce, onBridge } = require('../../simulation/land/ice');
@@ -672,6 +673,13 @@ function tileInfo(state, config, x, y, depth, tr) {
   if (weir) extra.push(weir.broken ? tr('lens.tile.weir_broken') : tr('lens.tile.weir', { n: Math.round(Number(weir.trap || 0) * 10) / 10 }));
   const road = state.roads && state.roads.types && state.roads.types[y] && state.roads.types[y][x];
   if (road) extra.push(tr(`lens.roads.${road}`, null, road));
+  // A cart track or a footpath (display.trails): scenery, named by what it leads to.
+  const trail = road ? null : trailAt(state, config, x, y);
+  const trailName = trail
+    ? tr(trail.kind === 'track' ? 'lens.trails.track_to' : 'lens.trails.footpath_to',
+      { target: tr(`lens.trails.targets.${trail.leadsTo}`, null, trail.leadsTo) })
+    : null;
+  if (trailName) extra.push(trailName);
   // Ruins of a lost civilization (display.ruins): scenery drawn on the land, under roads and buildings.
   const ruin = road ? null : ruinFeatureAt(state, config, x, y);
   const ruinName = ruin ? tr(`lens.ruins.${ruin}`, null, ruin) : null;
@@ -700,6 +708,7 @@ function tileInfo(state, config, x, y, depth, tr) {
   if (crossing) details.push([tr('lens.detail.crossing'), tr(`lens.tile.crossing.${crossing}`)]);
   if (weir) details.push([tr('lens.detail.weir'), weir.broken ? tr('lens.tile.weir_broken') : tr('lens.tile.weir', { n: Math.round(Number(weir.trap || 0) * 10) / 10 })]);
   if (ruinName) details.push([tr('lens.detail.ruins'), tr('lens.detail.ruins_value', { name: ruinName })]);
+  if (trailName) details.push([tr('lens.detail.trail'), tr('lens.detail.trail_value', { name: trailName })]);
   if (village) details.push([tr('lens.detail.village'), village]);
   const near = nearestVillage(state, x, y);
   if (near && near.steps === 0) {

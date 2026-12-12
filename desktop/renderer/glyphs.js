@@ -1,6 +1,6 @@
 'use strict';
 
-// Glyphs drawn as geometry (DESKTOP.md step 2): box drawing, block elements and Braille drawn into a glyph tile
+// Glyphs drawn as geometry (DESKTOP.md step 2): box drawing (dashed lines included), block elements and Braille drawn into a glyph tile
 // exactly to the cell's edges, so lines meet across cells and blocks tile without gaps at any cell size, as good
 // terminals draw them; every other character comes from the font. `drawProceduralGlyph(ctx, code, w, h, settings)`
 // draws on a 2D context (only `fillRect`, `beginPath`, `moveTo`, `lineTo`, `arcTo`, `arc`, `fill`, `stroke` and
@@ -58,6 +58,13 @@
       ['v', -1, 0, 'c-'], ['v', -1, 'c+', 1], ['v', 1, 0, 'c-'], ['v', 1, 'c+', 1]],
   };
 
+  // Dashed lines: [direction, dashes, weight] (the double, triple and quadruple dashes, light and heavy).
+  const DASHES = {
+    0x2504: ['h', 3, 1], 0x2505: ['h', 3, 2], 0x2506: ['v', 3, 1], 0x2507: ['v', 3, 2],
+    0x2508: ['h', 4, 1], 0x2509: ['h', 4, 2], 0x250a: ['v', 4, 1], 0x250b: ['v', 4, 2],
+    0x254c: ['h', 2, 1], 0x254d: ['h', 2, 2], 0x254e: ['v', 2, 1], 0x254f: ['v', 2, 2],
+  };
+
   // Rounded corners: the two arms they join.
   const ARCS = { 0x256d: ['right', 'down'], 0x256e: ['left', 'down'], 0x256f: ['left', 'up'], 0x2570: ['right', 'up'] };
 
@@ -69,7 +76,7 @@
 
   // Which family a code point belongs to (box, blocks, braille), or null.
   function proceduralKind(code) {
-    if (ARMS[code] || DOUBLE[code] || ARCS[code]) return 'box';
+    if (ARMS[code] || DOUBLE[code] || ARCS[code] || DASHES[code]) return 'box';
     if (code >= 0x2580 && code <= 0x259f) return 'blocks';
     if (code >= 0x2800 && code <= 0x28ff) return 'braille';
     return null;
@@ -93,6 +100,24 @@
     if (down) { const t = thickness(down); ctx.fillRect(cx - Math.floor(t / 2), cy - reach, t, h - (cy - reach)); }
     if (left) { const t = thickness(left); ctx.fillRect(0, cy - Math.floor(t / 2), cx + reach, t); }
     if (right) { const t = thickness(right); ctx.fillRect(cx - reach, cy - Math.floor(t / 2), w - (cx - reach), t); }
+  }
+
+  // Dashes spread evenly along the cell, each about 60% of its share and centred in it, always a pixel apart (fewer
+  // dashes in a cell too small for them), so the rhythm runs on across cells.
+  function drawDashes(ctx, [direction, count, weight], w, h) {
+    const { light, heavy } = lineMetrics(w, h);
+    const t = weight === 2 ? heavy : light;
+    const length = direction === 'h' ? w : h;
+    const n = Math.max(1, Math.min(count, Math.floor(length / 2)));
+    for (let i = 0; i < n; i += 1) {
+      const start = Math.floor((i * length) / n);
+      const end = Math.floor(((i + 1) * length) / n);
+      const dash = Math.min(end - start - 1, Math.max(1, Math.round((end - start) * 0.6)));
+      if (dash < 1) continue;
+      const from = start + Math.floor((end - start - dash) / 2);
+      if (direction === 'h') ctx.fillRect(from, Math.floor(h / 2) - Math.floor(t / 2), dash, t);
+      else ctx.fillRect(Math.floor(w / 2) - Math.floor(t / 2), from, t, dash);
+    }
   }
 
   function drawDouble(ctx, segments, w, h) {
@@ -189,6 +214,7 @@
     if (kind === 'blocks') return drawBlock(ctx, code, w, h);
     if (ARMS[code]) { drawArms(ctx, ARMS[code], w, h); return true; }
     if (DOUBLE[code]) { drawDouble(ctx, DOUBLE[code], w, h); return true; }
+    if (DASHES[code]) { drawDashes(ctx, DASHES[code], w, h); return true; }
     drawArc(ctx, ARCS[code], w, h);
     return true;
   }

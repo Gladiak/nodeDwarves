@@ -46,6 +46,7 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { altitudeBelts, snowlineNow, beltLook } = require('../../src/render/map/altitude_belts');
 const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/map/ruins');
+const { trailsGlyphs, COLOR_KEYS: TRAIL_COLOR_KEYS } = require('../../src/render/map/trails');
 const { cartographyGlyphs, isRockStipple, PALETTE_KEYS: CARTO_KEYS } = require('../../src/render/map/cartography');
 const { applyGlyphSet } = require('../../src/session/glyph_set');
 const { readFont } = require('../tools/font_cmap');
@@ -378,6 +379,46 @@ for (const [kind, glyph] of Object.entries(cartographyGlyphs(config))) {
     const d = deltaE(backgroundOf(key), BACKGROUND);
     check(d >= WITHIN_MIN, `${key} too close to the map's background (${d.toFixed(1)} < ${WITHIN_MIN})`);
   }
+}
+
+// Cart tracks and footpaths (`display.trails`, E272): in every glyph set the footpath's straight lines are glyphs of
+// their own (no map symbol, ruin, weather particle or cartography mark), its corners and crossings and every cart
+// track glyph the roads' lines of that set (told apart by colour); CP437 characters in the classic set and the map
+// font's otherwise; both colours readable on the dark terminal and apart from the roads' and from each other.
+const TRAIL_APART_MIN = 6;
+for (const setId of glyphSetIds) {
+  const cfg = setConfigs[setId];
+  const strict = setId === 'classic';
+  const roadLines = new Set(Object.values(cfg.display.terrain.roadSymbols || {}));
+  for (const [kind, symbols] of Object.entries(trailsGlyphs(cfg))) {
+    for (const [part, glyph] of Object.entries(symbols)) {
+      check(CP437.has(glyph) || (!strict && MAP_FONT.has(glyph.codePointAt(0))), `${setId}: ${kind} ${part} uses ${glyph}, which is not a CP437 character${strict ? '' : ' nor in the map font'}`);
+      if (kind === 'footpath' && (part === 'horizontal' || part === 'vertical')) {
+        const owner = Object.entries(glyphSources).find(([, value]) => [...value].includes(glyph));
+        check(!owner, `${setId}: the footpath's ${part} line ${glyph} is already the glyph of ${owner && owner[0]}`);
+        const ruin = Object.entries(ruinGlyphs).find(([, value]) => value === glyph);
+        check(!ruin, `${setId}: the footpath's ${part} line ${glyph} is the ruin ${ruin && ruin[0]}`);
+        const weather = weatherTypes.find(([, look]) => look.glyph === glyph);
+        check(!weather, `${setId}: the footpath's ${part} line ${glyph} is the ${weather && weather[0]} particle`);
+        const carto = Object.entries(cartographyGlyphs(cfg)).find(([, value]) => value === glyph);
+        check(!carto, `${setId}: the footpath's ${part} line ${glyph} is the cartography's ${carto && carto[0]}`);
+      } else {
+        check(roadLines.has(glyph), `${setId}: the ${kind}'s ${part} ${glyph} is not one of the roads' lines`);
+      }
+    }
+  }
+}
+for (const key of Object.values(TRAIL_COLOR_KEYS)) {
+  assert.ok(rgbOf(key), `${key} has no colour`);
+  const ratio = contrast(rgbOf(key), BACKGROUND);
+  check(ratio >= CONTRAST_MIN, `${key} too dark on a dark terminal (contrast ${ratio.toFixed(1)} < ${CONTRAST_MIN})`);
+  const fromRoad = deltaE(rgbOf(key), rgbOf('terrain_road'));
+  check(fromRoad >= TRAIL_APART_MIN, `${key} looks like a road (${fromRoad.toFixed(1)} < ${TRAIL_APART_MIN})`);
+}
+{
+  const [track, footpath] = Object.values(TRAIL_COLOR_KEYS);
+  const apart = deltaE(rgbOf(track), rgbOf(footpath));
+  check(apart >= TRAIL_APART_MIN, `cart tracks and footpaths share a colour (${apart.toFixed(1)} < ${TRAIL_APART_MIN})`);
 }
 
 // The animated map on a real world: no clock draws the still map, the same clock the same frame, another
@@ -1042,4 +1083,4 @@ if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower glyph_sets unique_glyphs ruin_glyphs ruin_colours water_motion animated_map weather_glyphs weather_map weather_atmosphere day_night altitude_belts spring_blossom underrealm_view cartography`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower glyph_sets unique_glyphs ruin_glyphs ruin_colours trail_glyphs trail_colours water_motion animated_map weather_glyphs weather_map weather_atmosphere day_night altitude_belts spring_blossom underrealm_view cartography`);

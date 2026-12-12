@@ -6,6 +6,7 @@ const { maybeT, slugKey } = require("../../i18n");
 const { getColorConfig, colorizeLegend, applyColor } = require("../colors");
 const { wrapLine, fitLine } = require("../format");
 const { ruinsLegendEntries } = require("../map/ruins");
+const { trailsLegendEntries } = require("../map/trails");
 const { cartographySettings, cartographyGlyphs } = require("../map/cartography");
 const { seaSettingsOf, terrainGlyph } = require("../../state/sea");
 
@@ -304,6 +305,8 @@ function buildLegendSections(config, options = {}) {
       if (roadSpecialSymbols.ford) {
         pushTerrain(roadSpecialSymbols.ford, "ford", "terrain_ford");
       }
+      // Cart tracks and footpaths (display.trails): scenery beside the roads.
+      for (const [symbol, label, key] of trailsLegendEntries(config)) pushTerrain(symbol, label, key);
     }
 
     const mountainMedium = pickSymbol(

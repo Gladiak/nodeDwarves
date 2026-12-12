@@ -9,6 +9,7 @@ const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require("./wat
 const { resolveWeatherEffects, applyWeatherEffects } = require("./weather_effects");
 const { resolveWeatherAtmosphere, weatherSnowDrop, groundCell } = require("./weather_atmosphere");
 const { ruinsView, ruinCell, ruinColorCode } = require("./ruins");
+const { trailsView, trailCell } = require("./trails");
 const { altitudeBelts, snowlineNow, beltLook } = require("./altitude_belts");
 const { terrainGlyph, seaColorKey } = require("../../state/sea");
 const { resolveCartography, cartographyCell, cartographyGlyph } = require("./cartography");
@@ -930,6 +931,8 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
   const coniferSymbol = (terrainConfig.forestSymbols && terrainConfig.forestSymbols.dense) || null;
   // Ruins of a lost civilization (display.ruins): part of the terrain layer, on the colony's own surface only.
   const ruins = !underrealmViewActive && terrainEnabled && terrain === state.terrain ? ruinsView(state, config) : null;
+  // Cart tracks and footpaths (display.trails): scenery joining what the roads leave out, on the colony's own surface.
+  const trails = !underrealmViewActive && terrainEnabled && roadsEnabled && terrain === state.terrain ? trailsView(state, config) : null;
   // Cartography (display.cartography): quiet land, water as a mass, rivers by size, rock faces and sparse hills, on
   // the colony's own surface only (`presentation.cartography === false` turns it off, as the World map does).
   const cartography = underrealmViewActive || !terrainEnabled ? null : resolveCartography(state, config, terrain, colors, presentation || {});
@@ -1113,6 +1116,16 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
                   : null;
             }
           }
+        }
+        // A cart track or a footpath is drawn like a road (never shaded, animated, rained on or under a ruin) in its
+        // own earth colour; at a ford the river shows through.
+        const trail = trails && !roadDrawn ? trailCell(trails, terrainX, terrainY) : null;
+        if (trail) {
+          roadDrawn = true;
+          symbol = trail.symbol;
+          colorKey = colors && colors.map && colors.map[trail.colorKey]
+            ? trail.colorKey
+            : colors && colors.map && colors.map.terrain_road ? "terrain_road" : null;
         }
         // A ruin replaces the terrain glyph (crop marks only tint it) in a stone colour mixed into the land's;
         // like roads, never shaded, animated or rained on. Roads and everything drawn later stay on top.
