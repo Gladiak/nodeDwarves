@@ -18,9 +18,10 @@ const { mapBackground } = require('../render/map/cartography');
 const STUDIO_KINDS = ['plain', 'fertile', 'food', 'pasture', 'steppe', 'marsh', 'forest', 'hill', 'stone', 'scarp',
   'mountain', 'lake', 'sea', 'river'];
 
-// Describe the preview of a seed at the current terminal size: cache key and the inputs to draw it.
-function describeScenarioPreview(config, seed) {
-  const runtime = buildRuntime(config.display, getTerminalSize(config.display));
+// Describe the preview of a seed at the size a colony would be founded at (`worldSize`, { columns, rows }; the current
+// terminal's by default): cache key and the inputs to draw it.
+function describeScenarioPreview(config, seed, worldSize = getTerminalSize(config.display)) {
+  const runtime = buildRuntime(config.display, worldSize);
   const size = getPreviewSize(config);
   return { key: `${seed}:${runtime.gridWidth}x${runtime.gridHeight}`, seed, config, runtime, width: size.width, height: size.height };
 }

@@ -144,45 +144,29 @@ function buildRuntime(display, terminal) {
   };
 }
 
-// Function: getTerminalSize.
-function getTerminalSize(display) {
+// The terminal's size in cells (display.width x display.height when the output is not a terminal), one row kept
+// free so a frame never scrolls.
+function getTerminalSize(display, output = process.stdout) {
   const fallback = {
     columns: Number(display.width || 80),
     rows: Number(display.height || 24),
   };
 
-  if (!process.stdout || !process.stdout.isTTY) {
+  if (!output || !output.isTTY) {
     return fallback;
   }
 
-  const columns = Number(process.stdout.columns || fallback.columns);
-  const rowsRaw = Number(process.stdout.rows || fallback.rows);
+  const columns = Number(output.columns || fallback.columns);
+  const rowsRaw = Number(output.rows || fallback.rows);
   // Reserve one row to avoid scrolling when rendering frames.
   const rows = rowsRaw > 1 ? rowsRaw - 1 : rowsRaw;
 
   return { columns, rows };
 }
 
-// Function: setupResizeHandler.
-function setupResizeHandler(display, onResize) {
-  if (!process.stdout || !process.stdout.isTTY) {
-    return () => {};
-  }
-
-  const listener = () => {
-    if (typeof onResize === 'function') {
-      onResize(display);
-    }
-  };
-  process.stdout.on('resize', listener);
-  // Return a remover so a session can be torn down without leaking listeners.
-  return () => process.stdout.removeListener('resize', listener);
-}
-
 module.exports = {
   buildRuntime,
   getTerminalSize,
-  setupResizeHandler,
   resolveMapInsetRect,
   isMapInsetCell,
   getPlayableGridArea,

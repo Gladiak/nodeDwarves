@@ -223,7 +223,7 @@ function validatePresentationAndIsolation() {
   }));
   assert(pausedFrame.includes('PAUSE'), 'Ops Snapshot did not expose manual pause status.');
 
-  const appSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const appSource = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'game_app.js'), 'utf8');
   assert(appSource.includes('consumeSimulationAdvance(timeControls'), 'Terminal loop bypasses time controls.');
   assert(appSource.includes('getSimulationTicksPerFrame(timeControls'), 'Terminal loop bypasses batched speed levels.');
   assert(appSource.includes("char === '['") && appSource.includes("char === ']'") && appSource.includes("char === '.'"), 'Terminal input wiring is incomplete.');

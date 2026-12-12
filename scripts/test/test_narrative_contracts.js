@@ -1921,7 +1921,7 @@ function validateEndgameMultiCycleIntegrationContract() {
 
 // Guard the private app transition hooks and their post-commit emission order.
 function validateEndgameAppTransitionWiringContract() {
-  const appSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const appSource = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'game_app.js'), 'utf8');
   const startBegin = appSource.indexOf('function startEndgameTransition(state, config, runtime)');
   const startEnd = appSource.indexOf('// Function: advanceEndgameTransition.', startBegin);
   const advanceBegin = appSource.indexOf('function advanceEndgameTransition(state, config, runtime)');
@@ -3389,7 +3389,7 @@ function validateEventLogRenderingContract() {
 // Guard the intentionally event-free map-export snapshot schema until an explicit decision changes it (E251 added the
 // export frame's facts: the colony's name, the tick and the dwarves).
 function validateMapExportIsolationContract() {
-  const appSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const appSource = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'game_app.js'), 'utf8');
   const start = appSource.indexOf('function buildMapExportSnapshot(state)');
   const end = appSource.indexOf('// Function: writeMapExportSnapshot.', start);
   assert(start >= 0 && end > start, 'Could not locate buildMapExportSnapshot for schema guard.');

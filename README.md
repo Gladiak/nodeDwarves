@@ -457,7 +457,7 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 
 ## Project Layout (High Level) 🧱
 
-- `app.js`: terminal application entrypoint.
+- `app.js`: terminal application entrypoint (the game itself is `src/runtime/game_app.js`, behind a host).
 - `config.json`: gameplay, scenario catalog, rendering and training settings.
 - `.nvmrc`: the pinned Node.js major (26), also in `package.json` `engines.node`.
 - `src/simulation/`: the colony engine, grouped by theme: `economy/` (work, buildings, roads, villages, water,
@@ -478,7 +478,7 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
   Report and diagnostics.
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: `test/` (the `npm test` suites), `validate/`, `ai/` (training recipe, scorecard, champion),
-  `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, config read checks, import cycle check, map export, cleanup).
+  `kingdoms/`, `bench/` (benchmarks, simulation and render fingerprints) and `tools/` (audits, config read checks, import cycle check, map export, cleanup).
 - `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`), the policy widener (`expand_policy.py`) and its venv bootstrap.
 - `experiments/`: measurement tools for DEVELOPMENT.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate

@@ -21,6 +21,7 @@ const { atlasScenarios } = require('../modes/kingdoms/world');
 const { deleteSavedWorld, getWorldSaveSettings, listSavedWorlds } = require('../modes/kingdoms/persistence');
 const { renderAtlasSetup, regionOf, sitePickerStep } = require('../render/kingdoms/site_picker');
 const { clamp } = require('../utils');
+const { getTerminalSize } = require('../runtime');
 
 const DWARF = '☻';
 const DOT = '·';
@@ -320,6 +321,9 @@ function readPath(config, key) {
 function showStartMenu(config, settings, options = {}) {
   const input = options.input || process.stdin;
   const output = options.output || process.stdout;
+  // The size a colony would be founded at (the host's: the terminal's own, or the desktop window's world), so a
+  // scenario card shows the exact world its seed founds.
+  const worldSize = options.worldSize || ((display) => getTerminalSize(display, output));
   const preferencesPath = options.preferencesPath || null;
   const menuOptions = getMenuOptions(config);
   const preferences = readPreferences(preferencesPath);
@@ -576,7 +580,7 @@ function showStartMenu(config, settings, options = {}) {
   };
   // Show a cached world preview on a scenario card; until it arrives the card says it is surveying.
   const withPreview = (item) => {
-    const cached = previewCache.get(describeScenarioPreview(item.scenarioConfig, item.seed).key);
+    const cached = previewCache.get(describeScenarioPreview(item.scenarioConfig, item.seed, worldSize(item.scenarioConfig.display)).key);
     if (!cached) return item;
     return { ...item, card: { ...item.card, map: cached.map || null,
       mapNote: cached.map ? item.card.mapNote : t(liveConfig, 'menu.scenario.no_preview') } };
@@ -589,7 +593,7 @@ function showStartMenu(config, settings, options = {}) {
     if (finished || options.previews === false) return;
     const first = scenarioItems.filter((item) => item.rerollable);
     const jobs = [...first, ...scenarioItems.filter((item) => !item.rerollable)]
-      .map((item) => describeScenarioPreview(item.scenarioConfig, item.seed))
+      .map((item) => describeScenarioPreview(item.scenarioConfig, item.seed, worldSize(item.scenarioConfig.display)))
       .filter((job) => !previewCache.has(job.key) && !requested.has(job.key));
     if (!jobs.length) return;
     jobs.forEach((job) => requested.add(job.key));

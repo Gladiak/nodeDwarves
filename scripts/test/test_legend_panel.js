@@ -109,15 +109,16 @@ function validateOverflowAndNavigation() {
 
 // Exercise the real application dispatcher without booting or stepping the simulation.
 function validateArrowDispatch() {
-  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'app.js'), 'utf8');
-  const handler = source.slice(source.indexOf('function handleInput(text) {'));
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'runtime', 'game_app.js'), 'utf8');
+  const begin = source.indexOf('function handleInput(text) {');
+  const handler = source.slice(begin, source.indexOf('// Start the game:', begin));
   const state = { ui: { legend: { open: true, page: 0 }, eventLog: { open: false } },
     underrealm: { enabled: true, maxUnlockedDepth: 2, activeDepth: 0 } };
   let depthChanges = 0;
   const context = { state, config, runtime: { gridWidth: 58, gridHeight: 12 }, moveLegendPage,
     getTransitionState: () => null, ensureEventLogState: () => {}, moveTelemetryPanelScroll: () => false, moveGuildSelection: () => false, tour: null, noteTourKey: () => false,
     shiftUnderrealmDepth: () => { depthChanges += 1; },
-    // The lens is closed here: its key handler (defined above handleInput in app.js) takes no key.
+    // The lens is closed here: its key handler (defined above handleInput in src/runtime/game_app.js) takes no key.
     lens: { open: false }, handleLensKey: () => 0 };
   vm.runInNewContext(handler, context);
   for (const sequence of ['\u001b[C', '\u001b[B']) {

@@ -24,6 +24,7 @@ const SUITES = [
   'scripts/test/test_architecture_contracts.js',
   'scripts/test/test_narrative_contracts.js',
   'scripts/test/test_time_controls.js',
+  'scripts/test/test_desktop_contracts.js',
   'scripts/test/test_chronicle_contracts.js',
   'scripts/test/test_world_legacy_contracts.js',
   'scripts/test/test_epic_conflict_contracts.js',

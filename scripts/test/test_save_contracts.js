@@ -34,7 +34,7 @@ const { buildAgeSummary } = require('../../src/render/map/transition');
 
 const runtime = { gridWidth: 60, gridHeight: 30, playableArea: 1800,
   totalWidth: 60, totalHeight: 30, frameEnabled: false, mapInset: null };
-const appSource = fs.readFileSync(path.join(__dirname, '..', '..', 'app.js'), 'utf8');
+const appSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'runtime', 'game_app.js'), 'utf8');
 
 // Use the real terminal transition and presentation functions without starting the app.
 function appHelpers(session) {

@@ -60,7 +60,7 @@ This file defines how to implement new features in a consistent, stable way.
 
 ### Top level
 
-- `app.js`: entrypoint and main loop.
+- `app.js`: the terminal entrypoint: the game (`src/runtime/game_app.js`) on the terminal host, signals and the console restored on exit.
 - `config.json`: single source of truth for tunables.
 - `.nvmrc`: the pinned Node.js major (26), kept equal to `package.json` `engines.node` (E89).
 - `README.md`: product overview, quick start, controls and essential commands.
@@ -82,7 +82,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `src/simulation.js`: thin wrapper for `src/simulation/index.js`.
 - `src/state.js`: thin wrapper for `src/state/index.js`.
 - `src/render.js`: thin wrapper for `src/render/index.js`.
-- `src/runtime.js`: terminal sizing and layout.
+- `src/runtime.js`: terminal sizing (`getTerminalSize` of any output stream) and layout.
 - `src/chronicle_export.js`: deterministic safe-path Markdown/JSON Chronicle serialization and export.
 - `src/terminal.js`: terminal helpers; interactive runs draw on the alternate screen, left on every exit so the player's console comes back untouched.
 - `src/ai_policy.js`: thin wrapper for `src/ai/policy.js`.
@@ -296,6 +296,8 @@ This file defines how to implement new features in a consistent, stable way.
   inspect, Warrior League, Explorers' Guild, legend, save notice): opening one closes the others, the arrows page,
   scroll or select inside the open one; used by `app.js` and the Seven Kingdoms hold panels; UI only, RNG-free.
 - `src/runtime/onboarding.js`: first-game tour (`startup.tips`): seven tips introducing the keys, moved on by the suggested key, Tab or `seconds_per_tip` of visible time; app state only, never saved; when it ends the "Tips for new players" option turns itself off.
+- `src/runtime/game_app.js`: the game behind a host (DESKTOP.md step 1): the start menu, a colony's frame loop and keys, the Seven Kingdoms, saves, exports and the Age transition, its session kept in one object (`createGameApp(host, { argv, rootDir })`, `run`, `stop`) instead of module globals; it touches the screen and the keys only through its host.
+- `src/runtime/terminal_host.js`: the terminal host: the process's streams, raw keys, the alternate screen, resize events, the terminal's size (a colony founded at it), `writeFrame`, `exit`.
 
 ### `src/modes/kingdoms/`: the Seven Kingdoms
 
@@ -478,6 +480,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `scripts/test/test_recipe_contracts.js`: recipe validation, recipe-only train arguments, phase configs, policy-owned cadence, v1-policy refusal, the `ai.training` key surface, full-vector train/play observation parity, the shared avoidable-death definition, seeded snapshot futures, the gate's Age mode (a game stopped at the first Age end equal to the unstopped one up to it, the common-span population, the efficiency rule as the primary test) and scorecard contracts (included in `npm test`).
 - `scripts/test/test_policy_fixture.js`: deterministic small v2 policy (trainer file schema, seeded weights) used by contracts and validators instead of a promoted policy.
 - `scripts/test/test_narrative_contracts.js`: deterministic structured-event, identity, legacy, retention, serialization, renderer, and isolation contract suite (included in `npm test`).
+- `scripts/test/test_desktop_contracts.js`: desktop window contracts (DESKTOP.md 8), pure Node without Electron: the terminal host on fake streams (frames from the top-left corner, raw keys only on a TTY with a remover, its size one row short, the alternate screen entered and left once, the keys given back, piped output at the configured size) and the game object built without drawing or reading a key (included in `npm test`).
 - `scripts/test/test_time_controls.js`: deterministic E4.3 speed, pause, single-step, auto-protection,
   supported-width rendering, manual precedence, inset vitals, key bar, first-game tour and tip panel, the
   weather clock (stopped by a manual pause or a story hold, rain frozen on the map while paused and falling
@@ -546,6 +549,7 @@ This file defines how to implement new features in a consistent, stable way.
 
 - `scripts/bench/headless_benchmark.js`: deterministic headless benchmark CLI for long-run tuning and validation; every (variant, seed) game in a fresh worker thread of its own (`--workers`, auto from the chip; 1 plays them one after another), rows in seed order.
 - `scripts/bench/sim_fingerprint.js`: full-state canonical fingerprint of seeded no-AI games at fixed checkpoints (`--save` before, `--compare` after; `--ignore <keys>` leaves a write-only measurement block out of the hash; each game in a fresh worker thread, `--workers`, auto from the chip) for bit-identical refactors and optimizations (`npm run sim:fingerprint`).
+- `scripts/bench/render_fingerprint.js`: render fingerprint (DESKTOP.md 8): SHA-256 of the terminal frames `renderFrame` draws for fixed seeds, sizes (80x24 to 300x90) and ticks, with every panel, the lens and its tints, the transition, night, the clock, both looks, both glyph sets, both languages, no colours and the first floor below (`--save` before a change, `--compare` after; each session in a worker thread); pins the terminal's bytes through the desktop window's steps.
 - `scripts/bench/ensure_benchmark_baseline.js`: baseline cache guard that auto-refreshes cached baseline reports when benchmark profile metadata mismatches.
 - `scripts/bench/compare_benchmark_reports.js`: report-to-report benchmark diff CLI for cached baseline/candidate economy, Underrealm, legacy, and epic-conflict comparisons.
 
