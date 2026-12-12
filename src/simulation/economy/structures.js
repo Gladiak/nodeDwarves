@@ -33,7 +33,8 @@ function cloneCost(cost) {
 
 // Create a structure instance using config defaults and symbols.
 function createStructure(state, config, type, x, y) {
-  const structureConfig = (config.structures && config.structures[type]) || {};
+  // Types without an entry in `structures` (the game v2 buildings: latrines, granaries, jetties, ...) have no settings.
+  const structureConfig = (config.structures && Object.prototype.hasOwnProperty.call(config.structures, type) && config.structures[type]) || {};
   const houseConfig = (config.structures && config.structures.house) || {};
   const symbols = config.symbols || {};
 
@@ -697,7 +698,9 @@ function createSawmillBuildJob(state, config, runtime, reservedPositions) {
 // Create a mine build job.
 function createMineBuildJob(state, config, runtime, reservedPositions) {
   const mineConfig = (config.structures && config.structures.mine) || {};
-  const maxCount = Number(mineConfig.maxCount ?? 0);
+  // B1 (BALANCE.md): `maxPerVillage` mines for every village (off at 0) when that is more than `maxCount`.
+  const perVillage = Math.max(0, Math.floor(Number(mineConfig.maxPerVillage || 0)));
+  const maxCount = Math.max(Number(mineConfig.maxCount ?? 0), perVillage * (state.villages || []).length);
   const existingMines = (state.structures || []).filter((structure) => structure.type === 'mine').length;
   const queuedMines = countQueuedBuildJobs(state, 'mine');
   if (maxCount > 0 && existingMines + queuedMines >= maxCount) {
@@ -2219,6 +2222,13 @@ function isBuildableCell(state, runtime, x, y, purpose = null) {
   }
   if (!isSpawnableTile(state, x, y)) {
     return false;
+  }
+  // Water forded or swum (`waterCrossing`) is walked over but never built on (`display.terrain.buildBlocked`: latrines,
+  // granaries, hospitals and camps stood in lakes and rivers before).
+  const blocked = lastConfig.display && lastConfig.display.terrain && lastConfig.display.terrain.buildBlocked;
+  if (Array.isArray(blocked) && blocked.length) {
+    const type = state.terrain && state.terrain.types && state.terrain.types[y] ? state.terrain.types[y][x] : null;
+    if (type && blocked.includes(type)) return false;
   }
   for (const node of state.nodes) {
     if (node.x === x && node.y === y) {

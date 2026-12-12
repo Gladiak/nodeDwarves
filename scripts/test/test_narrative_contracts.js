@@ -1811,6 +1811,7 @@ function validateEndgameMultiCycleIntegrationContract() {
   config.endgame = {
     ...config.endgame,
     minTicksAfterArtifacts: 5,
+    trigger: 'artifacts',
     transition: {
       ...(config.endgame && config.endgame.transition || {}),
       randomizeSeed: false,

@@ -112,6 +112,44 @@ function emitEndgameArtifactCollectionCompleted(state, config, details) {
   });
 }
 
+// Emit the one-shot notice that the lode's surface veins are spent (`endgame.lode.surfaceShare`): from now on the
+// mountain's ore comes from the Underrealm.
+function emitEndgameLodeSurfaceDry(state, config, details) {
+  const mined = Math.max(0, Math.round(Number(details && details.mined || 0)));
+  const sourceCycle = Math.max(0, Math.floor(Number(state && state.cycleStats && state.cycleStats.count || 0)));
+  return pushEvent(state, config, {
+    type: 'endgame.lode_surface_dry',
+    category: 'lifecycle',
+    message: `The lode: the surface veins ran dry after ${mined} weighed ore; the miners must follow it below`,
+    actors: [buildSettlementActor()],
+    location: { scope: 'world' },
+    causes: [{ kind: 'threshold', ref: 'endgame.lode', metric: 'surface_ore', value: mined }],
+    consequences: [{ kind: 'status', targetKind: 'system', targetId: CYCLE_SYSTEM_ID, metric: 'lode_surface_dry', value: true, unit: null }],
+    sagaId: buildEndgameSagaId(sourceCycle),
+    source: 'endgame',
+    tags: ['endgame', 'lode', 'surface_dry'],
+  });
+}
+
+// Emit the notice that the last Age's lode was worked out to its end share (written into the new Age's log).
+function emitEndgameLodeWorkedOut(state, config, details) {
+  const extracted = Math.max(0, Math.round(Number(details && details.extracted || 0)));
+  const share = Math.max(0, Math.round(100 * Number(details && details.share || 0)));
+  const sourceCycle = Math.max(0, Math.floor(Number(state && state.cycleStats && state.cycleStats.count || 0)));
+  return pushEvent(state, config, {
+    type: 'endgame.lode_worked_out',
+    category: 'lifecycle',
+    message: `Endgame: the mountain's lode was worked out (${share}% of its ore, ${extracted} weighed); the colony moves on`,
+    actors: [buildSettlementActor()],
+    location: { scope: 'world' },
+    causes: [{ kind: 'threshold', ref: 'endgame.lode', metric: 'lode_share', value: share }],
+    consequences: [{ kind: 'status', targetKind: 'system', targetId: CYCLE_SYSTEM_ID, metric: 'passage_armed', value: true, unit: null }],
+    sagaId: buildEndgameSagaId(sourceCycle),
+    source: 'endgame',
+    tags: ['endgame', 'lode', 'worked_out'],
+  });
+}
+
 // Emit the committed presentation transition start before the old hold fades out.
 function emitEndgameTransitionStarted(state, config, details) {
   const sourceCycle = Math.max(0, Math.floor(Number(details && details.sourceCycle || 0)));
@@ -266,6 +304,8 @@ module.exports = {
   buildEndgameSagaId,
   emitEndgameArtifactRecovered,
   emitEndgameArtifactCollectionCompleted,
+  emitEndgameLodeSurfaceDry,
+  emitEndgameLodeWorkedOut,
   emitEndgameTransitionStarted,
   emitEndgameCycleClosed,
   emitEndgameWarriorCompanyCarriedOver,

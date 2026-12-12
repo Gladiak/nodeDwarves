@@ -33,6 +33,7 @@ const {
   createManagedWatchtowerBuildJob, pickVillageCenterForStructure,
 } = require('./structures');
 const { createTempleBuildJob } = require('../culture/temple');
+const { lodeActive, surfaceVeinsDry } = require('./lode');
 
 const SHIFT_TYPES = new Set(['mine', 'sawmill', 'brewery']);
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -56,6 +57,13 @@ function getWorkPlanSettings(config) {
     upgradeOrder: String(raw.upgradeOrder || 'listed'),
     advanceStructures: Array.isArray(raw.advanceStructures) ? raw.advanceStructures.map(String) : ['armory', 'mithril_forge'],
     climbStructures: Array.isArray(raw.climbStructures) ? raw.climbStructures.map(String) : [],
+    // The lode (LODE.md, `workPlan.lodeMining`): while the Age ends with the lode and food and water are safe, the
+    // mines are worked whatever the stone in store, spare builders mine and the mines are raised first.
+    lodeMining: Boolean(raw.lodeMining && raw.lodeMining.enabled === true),
+    // What the spare builders raise first under the lode: `mines` (the mines, E228) or `advance` (the advance order
+    // of `upgradeOrder`, the armory and the mithril forge first while the ruins are unfinished: their gear wins the
+    // floors' champion fights that open the way down, E233).
+    lodeUpgrades: String(raw.lodeMining && raw.lodeMining.upgrades),
     // v2 construction builders still take under the levy (wells, latrines: the works that end it, E82).
     levyWorks: new Set(Array.isArray(raw.levyWorks) ? raw.levyWorks.map(String) : ['water', 'sanitation']),
   };
@@ -178,6 +186,8 @@ function planWork(state, config, runtime, action) {
   const levy = levyActive(state, config);
   const safe = !levy && colonySafe(state, config, settings);
   const spare = safe && materialsSpare(state, config, settings);
+  // With the lode split by layer the rule stops once the surface veins are worked out (the mines keep the stone rule).
+  const lodeMine = safe && settings.lodeMining && lodeActive(config) && !surfaceVeinsDry(state, config);
   const eligible = taskEligibility(state, config);
   const buildQueue = J.createBuildQueueState(state, config);
   // v2 sites in the making stay free for their own work.
@@ -244,8 +254,8 @@ function planWork(state, config, runtime, action) {
   if (!levy && delvers.length) {
     const mines = (state.structures || []).filter((s) => s.type === 'mine').length;
     const mineQueued = state.jobs.some((job) => job.type === 'build' && job.structureType === 'mine');
-    if (!mineQueued && (mines === 0 || spare) && queueOpen()) commitBuild(createMineBuildJob(state, config, runtime, reserved), delvers);
-    if (delvers.length && getStockpileRatio(state, config, 'stone') < settings.stationBelowRatio) J.assignMineJobs(state, config, delvers, { enabled: false }, false);
+    if (!mineQueued && (mines === 0 || spare || lodeMine) && queueOpen()) commitBuild(createMineBuildJob(state, config, runtime, reserved), delvers);
+    if (delvers.length && (lodeMine || getStockpileRatio(state, config, 'stone') < settings.stationBelowRatio)) J.assignMineJobs(state, config, delvers, { enabled: false }, false);
     delvers = delvers.filter((dwarf) => !dwarf.job);
   }
 
@@ -286,9 +296,11 @@ function planWork(state, config, runtime, action) {
       // Q3 `upgradeOrder` "advance": while the ruins or artifacts are unfinished, `advanceStructures` first (one mine
       // of `climbStructures` climbing to the rare-drop levels), then the lowest-level structure; otherwise and with
       // "listed" the placement order.
-      const upgradeOptions = settings.upgradeOrder === 'advance' && advanceNeedsRareMinerals(state, config)
-        ? { priority: settings.advanceStructures, climb: settings.climbStructures }
-        : {};
+      const upgradeOptions = lodeMine && settings.lodeUpgrades !== 'advance'
+        ? { priority: ['mine'], climb: ['mine'] }
+        : settings.upgradeOrder === 'advance' && advanceNeedsRareMinerals(state, config)
+          ? { priority: settings.advanceStructures, climb: settings.climbStructures }
+          : {};
       if (builders.length) J.assignStructureUpgradeJob(state, config, builders, noRoles, false, upgradeOptions);
       builders = builders.filter((dwarf) => !dwarf.job);
       // The armory's gear, then the rare minerals of the advance (Q2).
@@ -297,6 +309,13 @@ function planWork(state, config, runtime, action) {
       if (builders.length && settings.rareMinerals && advanceNeedsRareMinerals(state, config)) {
         J.assignMineJobs(state, config, builders, noRoles, false, { minLevel: rareDropMinLevel(config) });
       }
+      builders = builders.filter((dwarf) => !dwarf.job);
+    }
+    // The lode: the builders left raise the next mine and take the mines' free places (the delvers are below ground).
+    if (lodeMine && builders.length) {
+      const mineQueued = state.jobs.some((job) => job.type === 'build' && job.structureType === 'mine');
+      if (!mineQueued && queueOpen()) commitBuild(createMineBuildJob(state, config, runtime, reserved), builders);
+      if (builders.length) J.assignMineJobs(state, config, builders, { enabled: false }, false);
       builders = builders.filter((dwarf) => !dwarf.job);
     }
   }

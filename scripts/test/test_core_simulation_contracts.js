@@ -1640,7 +1640,9 @@ test('work plan: castes keep to their lines, shifts end, houses come before surp
         if (['build', 'upgrade_tools', 'upgrade_structure', 'armory', 'sawmill', 'brewery'].includes(job.type) && job.structureType !== 'mine') {
           assert.equal(d.caste, 'builders', `${job.type} is builders' work`);
         }
-        if (job.type === 'mine' || (job.type === 'build' && job.structureType === 'mine')) assert.equal(d.caste, 'delvers', 'mines are delvers\' work');
+        // Mines are delvers' work; with the lode's mining rule the spare builders mine too (E224).
+        const miners = local.workPlan.lodeMining.enabled ? ['delvers', 'builders'] : ['delvers'];
+        if (job.type === 'mine' || (job.type === 'build' && job.structureType === 'mine')) assert.ok(miners.includes(d.caste), 'mines are delvers\' work');
         if (['mine', 'sawmill', 'brewery'].includes(job.type)) assert(job.shiftEnd <= s.tick + shift, 'shifts end');
         if (job.type === 'build' && surplusTypes.has(job.structureType) && houses === 0) surplusBeforeHouse += 1;
       }

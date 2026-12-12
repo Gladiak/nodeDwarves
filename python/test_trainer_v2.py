@@ -236,6 +236,77 @@ def test_seed_independence():
     passed.append("seed_independence")
 
 
+# Widening a policy with python/expand_policy.py (E246) keeps every output in the game's JS inference bit for
+# bit, gives the added inputs zero weights and the donor's statistics, and keeps the optimizer state loadable.
+def test_expand_policy(directory):
+    lode = [name for name in FEATURES if name.startswith("lode")]
+    assert lode, "the config's feature list holds no lode feature to add"
+    narrow = [name for name in FEATURES if name not in lode]
+    size = env.observation_size(OBSERVED, narrow)
+    torch.manual_seed(5)
+    policy = v2m.ActorCritic(size, len(ACTIONS), HIDDEN, float(TRAINER["logStdInit"]))
+    obs_stats = v2m.create_stats(size, True, float(TRAINER["obsNormClip"]), float(TRAINER["obsNormEpsilon"]))
+    v2m.update_stats(obs_stats, (torch.rand(64, size) * 3).tolist())
+    ret_stats = v2m.create_stats(1, True, 5.0, 1e-8, 200000)
+    v2m.update_return_normalization(policy, ret_stats, (torch.randn(64) * 30 + 200).tolist())
+    narrow_path = os.path.join(directory, "narrow.json")
+    v2m.save_policy(narrow_path, policy, ACTIONS, narrow, 0.0, 2.0, obs_stats, ret_stats, 10, OBSERVED)
+    optimizer = torch.optim.Adam(policy.parameters(), lr=1e-3)
+    loss = policy.policy(torch.rand(8, size)).pow(2).mean() + policy.value(torch.rand(8, size)).pow(2).mean()
+    loss.backward()
+    optimizer.step()
+    v2m.save_training_state(os.path.join(directory, "narrow.state.pt"), optimizer, 7)
+    donor_path = os.path.join(directory, "donor.json")
+    _, donor_stats, _ = make_policy(donor_path)
+    wide_path = os.path.join(directory, "wide.json")
+    subprocess.run([sys.executable, os.path.join(HERE, "expand_policy.py"), "--policy", narrow_path, "--donor", donor_path,
+                    "--out", wide_path], cwd=ROOT, capture_output=True, text=True, check=True)
+    wide = json.load(open(wide_path, "r", encoding="utf-8"))
+    assert wide["featureNames"] == FEATURES, "the widened policy must list the config's features"
+    added = len(FEATURES) - len(narrow)
+    for key in ("layers", "valueLayers"):
+        assert all(row[-added:] == [0.0] * added for row in wide[key][0]["weights"]), f"{key}: added inputs must weigh 0"
+    stats = wide["normalization"]["observation"]
+    assert stats["mean"][-added:] == donor_stats["mean"][-added:], "added inputs must take the donor's statistics"
+    assert stats["mean"][:-added] == obs_stats["mean"], "existing inputs must keep their statistics"
+    script = r"""
+const path = require('path');
+const root = process.argv[1];
+const { loadConfig } = require(path.join(root, 'src', 'config'));
+const { buildRuntime } = require(path.join(root, 'src', 'runtime'));
+const { createInitialState } = require(path.join(root, 'src', 'state'));
+const { stepState } = require(path.join(root, 'src', 'simulation'));
+const { loadPolicy, policyForward } = require(path.join(root, 'src', 'ai', 'policy'));
+const narrow = loadPolicy(process.argv[2]);
+const wide = loadPolicy(process.argv[3]);
+const config = loadConfig();
+const out = [];
+for (const [seed, ticks] of [[11, 0], [22, 300], [33, 900]]) {
+  config.display.terrain = { ...(config.display.terrain || {}), seed };
+  const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+  const state = createInitialState(config, runtime);
+  for (let t = 0; t < ticks; t += 1) stepState(state, config, runtime, null);
+  const a = policyForward(state, config, narrow);
+  const b = policyForward(state, config, wide);
+  out.push({ same: JSON.stringify(a.output) === JSON.stringify(b.output), inputs: [a.rawInput.length, b.rawInput.length] });
+}
+process.stdout.write(JSON.stringify(out));
+"""
+    result = subprocess.run(["node", "-e", script, ROOT, narrow_path, wide_path], cwd=ROOT, capture_output=True, text=True, check=True)
+    for sample in json.loads(result.stdout):
+        assert sample["inputs"] == [size, OBS], f"JS inputs {sample['inputs']}, expected {[size, OBS]}"
+        assert sample["same"], "the widened policy must give the same outputs in the game's JS inference"
+    model = v2m.ActorCritic(OBS, len(ACTIONS), HIDDEN, 0.0)
+    state = torch.load(os.path.join(directory, "wide.state.pt"), map_location="cpu")
+    widened = torch.optim.Adam(model.parameters(), lr=1e-3)
+    widened.load_state_dict(state["optimizer"])
+    first = [name for name, _ in model.named_parameters()].index("policy.model.0.weight")
+    moments = widened.state_dict()["state"][first]["exp_avg"]
+    assert torch.count_nonzero(moments[:, -added:]).item() == 0, "added inputs must start with zero moments"
+    assert torch.equal(moments[:, :-added], optimizer.state_dict()["state"][first]["exp_avg"]), "existing moments must be kept"
+    passed.append(f"expand_policy(+{added} inputs)")
+
+
 def main():
     test_episode_specs_are_pure()
     test_seed_independence()
@@ -245,6 +316,7 @@ def main():
         test_snapshot_window(directory)
         test_train_serve_parity(directory)
         test_round_trip(directory)
+        test_expand_policy(directory)
     print("[test:trainer-v2] PASS " + " ".join(passed))
 
 

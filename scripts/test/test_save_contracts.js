@@ -30,6 +30,7 @@ const { createTerrain } = require('../../src/state/terrain');
 const { updateSeason } = require('../../src/simulation/season');
 const { buildGridBase } = require('../../src/render/map/grid');
 const { getColorConfig } = require('../../src/render/colors');
+const { buildAgeSummary } = require('../../src/render/map/transition');
 
 const runtime = { gridWidth: 60, gridHeight: 30, playableArea: 1800,
   totalWidth: 60, totalHeight: 30, frameEnabled: false, mapInset: null };
@@ -40,7 +41,7 @@ function appHelpers(session) {
   const context = {
     session, structuredClone, Date, createTimeControls, resetTimeControlsForTransition,
     timeControls: createTimeControls(session.config), buildCurrentChronicleSnapshot,
-    DEFAULT_ENDGAME_MESSAGES: ['The caravan departs.'], runEndgameReset,
+    DEFAULT_ENDGAME_MESSAGES: ['The caravan departs.'], runEndgameReset, buildAgeSummary,
     ...events,
     ensureInspectState() {}, ensureLegendState() {}, ensureTelemetryPanelState() {},
     ensureWarriorPanelState() {}, ensureEventLogState() {}, ensureSaveMapState() {},
@@ -257,6 +258,17 @@ function gameVersionContracts() {
   assert.equal(old.config.raids.patrols.enabled, true, 'and the patrols');
   assert.equal(old.config.salt.rock.enabled, true, 'and rock salt');
   assert.equal(old.config.waterCrossing.enabled, true, 'and a missing section comes on from the defaults');
+  // 3.8.0: a 3.7.0 colony began its Age under the artifacts: it keeps them and the old mines, and gains the rest.
+  const before = { config: { endgame: { enabled: true, minTicksAfterArtifacts: 1800 }, structures: { mine: { minersPerMine: 4 } } }, state: {} };
+  upgradeSession(before, '3.7.0', { gameVersion: '3.8.0', defaults: baseConfig });
+  assert.equal(before.config.endgame.trigger, 'artifacts', '3.8.0 keeps the artifacts\' Age end in a 3.7.0 colony');
+  assert.equal(before.config.workPlan.lodeMining.enabled, false, 'without the lode\'s mining rule');
+  assert.equal(before.config.structures.mine.minersPerLevel, 0, 'with the old mine places');
+  assert.equal(before.config.structures.mine.maxPerVillage, 0, 'and the old mine count');
+  assert.equal(before.config.underrealm.economy.veins.miner_pace, 0, 'and the old veins');
+  assert.equal(before.config.health.sanitation.levels.enabled, baseConfig.health.sanitation.levels.enabled, 'latrine levels come from the defaults');
+  const current = upgradeSession({ config: structuredClone(baseConfig), state: {} }, '3.8.0', { gameVersion: '3.8.0', defaults: baseConfig });
+  assert.equal(current.session.config.endgame.trigger, baseConfig.endgame.trigger, 'a 3.8.0 colony keeps its own Age end');
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,
@@ -476,6 +488,26 @@ async function main() {
       for (let i = 0; i < 12; i += 1) { advanceGameSession(original); advanceGameSession(copy); }
       assertSessionEqual(copy, original, `Cycle transition ${phase}`);
       assert.equal(copy.state.cycleStats.count, 1);
+    }
+
+    // Enter (the transition's `skip`) ends one phase at a time: the fade out, the panel's wait, then the fade in;
+    // the Age's summary is kept across the reset for the panel.
+    {
+      const skipped = createGameSession(config, runtime, { seed: 202 });
+      const driver = appHelpers(skipped);
+      const step = () => withSessionRandom(skipped.random, () => driver.advanceEndgameTransition(skipped.state, skipped.config, skipped.runtime));
+      withSessionRandom(skipped.random, () => driver.startEndgameTransition(skipped.state, skipped.config, skipped.runtime));
+      const summary = skipped.state.ui.transition.ageSummary;
+      assert(summary && summary.cycle === 0 && summary.population > 0, 'The transition keeps the ending Age summary');
+      for (const [from, to] of [['fadeOut', 'hold'], ['hold', 'fadeIn'], ['fadeIn', 'done']]) {
+        assert.equal(skipped.state.ui.transition.phase, from);
+        skipped.state.ui.transition.skip = true;
+        step();
+        assert.equal(skipped.state.ui.transition.phase, to, `Enter ends the transition's ${from}`);
+      }
+      assert.equal(skipped.state.cycleStats.count, 1);
+      assert.deepEqual(skipped.state.ui.transition.ageSummary, summary, 'The Age summary survives the reset');
+      assert.equal(skipped.state.ui.transition.active, false);
     }
 
     const helpers = appHelpers(session);

@@ -8,6 +8,7 @@ const { collectVitals } = require('../../telemetry/vitals');
 const { ageName, ageShort, seasonLabel, seasonName } = require('../../telemetry/calendar');
 const { translator, slugKey } = require('../../i18n');
 const { STATUS_COLOR, STATUS_MARK } = require('../../telemetry/report_dashboard');
+const { lodeView } = require('../../simulation/economy/lode');
 
 const DEFAULT_FOCUS = {
   enabled: false,
@@ -245,6 +246,7 @@ function collectInsetFacts(state, config, themeState, options) {
     deep: underrealmEnabled ? `${Math.max(0, Number(underrealm.maxUnlockedDepth || 0))}/${Math.max(0, Number(underrealm.maxDepth || 0))}` : null,
     timeToken: resolveTimeControlsToken(options.timeControls),
     timeControls: options.timeControls || null,
+    lode: lodeView(state, config),
   };
   facts.alertState = resolveInsetAlertState(state, facts);
   return facts;
@@ -346,8 +348,16 @@ function buildInsetRows(facts, width, focusCritical) {
   const ages = ageOptions.find((option) => head.length + option.length <= width);
   const weatherLabel = tr(`hud.inset.weather.${slugKey(facts.weatherToken === 'Clear' ? 'Clear sky' : facts.weatherToken)}`, null,
     facts.weatherToken === 'Clear' ? 'Clear sky' : facts.weatherToken);
-  const weather = [weatherLabel, facts.view, facts.deep ? tr('hud.inset.deep', { deep: facts.deep }) : null]
-    .filter(Boolean);
+  // Weather, the view, the depths opened and the lode's way to the Age's end; the view and then the depths give way
+  // when the row is too narrow, the lode stays.
+  const weatherPart = { text: weatherLabel, colorKey: facts.weatherColorKey };
+  const viewPart = { text: facts.view, colorKey: 'menu_text' };
+  const deepPart = facts.deep ? { text: tr('hud.inset.deep', { deep: facts.deep }), colorKey: alertState.deepRaidActive ? STATUS_COLOR.bad : 'menu_text' } : null;
+  const lodePart = facts.lode ? { text: tr('hud.inset.lode', { pct: Math.floor(100 * facts.lode.progress) }), colorKey: 'menu_value' } : null;
+  const weatherOptions = [[weatherPart, viewPart, deepPart, lodePart], [weatherPart, deepPart, lodePart], [weatherPart, lodePart]]
+    .map((parts) => parts.filter(Boolean));
+  const weather = weatherOptions.find((parts) => parts.reduce((sum, part, index) => sum + part.text.length + (index ? 3 : 0), 0) <= width)
+    || weatherOptions[weatherOptions.length - 1];
   const status = describeInsetStatus(alertState, width, tr);
   const rows = [
     { priority: 0, line: insetRow([{ text: date, colorKey: 'menu_heading' }, { text: ' '.repeat(dateGap) }, { text: time, colorKey: timeKey }], width) },
@@ -355,8 +365,7 @@ function buildInsetRows(facts, width, focusCritical) {
       { text: ages, colorKey: 'menu_muted' }], width) },
     { priority: 3, line: buildSupplyRow(facts, width) },
     { priority: 4, line: buildPeopleRow(facts, width) },
-    { priority: 5, line: insetRow(weather.map((text, index) => ({ text: `${index ? ' · ' : ''}${text}`,
-      colorKey: index === 0 ? facts.weatherColorKey : index === 2 && alertState.deepRaidActive ? STATUS_COLOR.bad : 'menu_text' })), width) },
+    { priority: 5, line: insetRow(weather.map((part, index) => ({ text: `${index ? ' · ' : ''}${part.text}`, colorKey: part.colorKey })), width) },
     { priority: 1, line: insetRow([{ text: `${status.marker} `, colorKey: status.colorKey }, { text: status.text, colorKey: status.colorKey }], width) },
   ];
   // In a crisis the status moves up, right under the date.

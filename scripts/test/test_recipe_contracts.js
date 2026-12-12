@@ -13,14 +13,14 @@ const os = require('os');
 const path = require('path');
 const baseConfig = require('../../config.json');
 const { spawnSync } = require('child_process');
-const { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
+const { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, withPolicyFeatures, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
   gateScenarios, writeGateBankConfig } = require('../ai/train_recipe');
 const { loadPolicy, getPolicyStepTicks } = require('../../src/ai_policy');
 const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { buildRuntime } = require('../../src/runtime');
 const { horizonOptions, scorecard, evaluationSettings, gateDecision, comparison, cacheKey, confirmSeedBase, confirmHorizons, combineDecision, screenDecision, pooledHorizon, cacheConfigText, longPathDecision,
-  notWorseTest, councilFloorDecision, baselineDecision,
-  screenSeedBase, screenHorizons, breakdown, tierOf, printScorecard, mayPromote } = require('../ai/scorecard');
+  notWorseTest, councilFloorDecision, baselineDecision, lineageDecision,
+  screenSeedBase, screenHorizons, breakdown, tierOf, printScorecard, mayPromote, gameOutcome, playedHorizon } = require('../ai/scorecard');
 const probe = require('../../experiments/challenge_probe');
 const { createTestPolicyPayload } = require('./test_policy_fixture');
 const registry = require('../ai/ai_registry');
@@ -354,6 +354,7 @@ function testCycleTransition() {
     config.endgame.enabled = true;
     config.ai.maxTicks = 50;
     config.endgame.minTicksAfterArtifacts = 5;
+    config.endgame.trigger = 'artifacts';
     let seed = 5;
     Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
     const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
@@ -415,6 +416,25 @@ function testPhaseConfig() {
   assert.equal(config.ai.reward.deaths, baseConfig.ai.reward.deaths, 'applyRewardOverrides mutated the phase config');
   const withoutReward = (c) => { const copy = structuredClone(c); delete copy.ai.reward; return copy; };
   assert.deepEqual(withoutReward(rewarded), withoutReward(config), 'reward overrides changed more than ai.reward');
+  // A continued run keeps its start policy's feature list (E240); a fresh run and a policy on the same list
+  // keep the phase config itself.
+  const featureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-features-'));
+  try {
+    const listed = config.ai.training.trainer.featureNames;
+    const older = path.join(featureDir, 'older.json');
+    fs.writeFileSync(older, JSON.stringify({ featureNames: listed.slice(0, -3) }));
+    const same = path.join(featureDir, 'same.json');
+    fs.writeFileSync(same, JSON.stringify({ featureNames: listed }));
+    assert.equal(withPolicyFeatures(config, null), config, 'a fresh run must keep the config feature list');
+    assert.equal(withPolicyFeatures(config, same), config, 'a policy on the config list must keep the phase config');
+    const continued = withPolicyFeatures(config, older);
+    assert.deepEqual(continued.ai.training.trainer.featureNames, listed.slice(0, -3), 'a continued run must learn on its policy\'s features');
+    assert.deepEqual(config.ai.training.trainer.featureNames, listed, 'withPolicyFeatures mutated the phase config');
+    const withoutFeatures = (c) => { const copy = structuredClone(c); delete copy.ai.training.trainer.featureNames; return copy; };
+    assert.deepEqual(withoutFeatures(continued), withoutFeatures(config), 'withPolicyFeatures changed more than the feature list');
+  } finally {
+    fs.rmSync(featureDir, { recursive: true, force: true });
+  }
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-rewardov-'));
   try {
     const dry = (name, sets) => {
@@ -495,8 +515,103 @@ function testTrainingConfigSurface() {
 // The evaluation settings are complete and mistakes are refused; the gate applies its rules (E78): 20k rpp
 // improvement with a lower bound above zero, no 8k guard metric (extinctions, avoidable deaths) worse beyond
 // guardZ SE, the council floor against a champion and the baseline path while the council is the comparator.
-function testEvaluationSettingsAndGate() {
+// The gate's `age` mode (E237): off by default; the gate horizon played to the first Age end (the probe stops there,
+// before the new Age is scored, and plays the same game as an unstopped run up to it); outcomes on the game's own span;
+// the Age end and the common-span population paired; the efficiency rule as the primary test.
+function testAgeGate() {
   const settings = evaluationSettings(baseConfig);
+  assert.equal(settings.gate.mode, 'age', 'the promotion gate judges the Age end (E238)');
+  const rpp = evaluationSettings(baseConfig, ['gate.mode="rpp"']);
+  assert.equal(screenHorizons(rpp, null), rpp.horizons, 'the rpp mode plays the configured horizons');
+  for (const bad of ['gate.mode="x"', 'gate.age=null', 'gate.age.capTicks=0', 'gate.age.minImprove=-1', 'gate.age.guards=["deaths"]',
+    'gate.age.councilFloor=[]', 'gate.age.baseline=["ageEnd","ageEnd"]']) {
+    assert.throws(() => evaluationSettings(baseConfig, [bad]), undefined, `accepted ${bad}`);
+  }
+  assert.throws(() => evaluationSettings(baseConfig, ['gate.mode="age"', 'gate.longPath.enabled=true']), undefined, 'age mode with the long path');
+  const age = evaluationSettings(baseConfig, ['gate.mode="age"']);
+  const played = screenHorizons(age, null);
+  const gateHorizon = played.find((h) => h.name === age.gate.horizon);
+  assert.deepEqual([gateHorizon.ticks, gateHorizon.stopAtAge], [age.gate.age.capTicks, true], 'the gate horizon runs to the Age end');
+  assert.equal(played.find((h) => h.name === age.gate.guardHorizon).stopAtAge, undefined, 'the guard horizon keeps its fixed length');
+  assert.equal(horizonOptions(gateHorizon, age, null, 1).stopAtAge, true);
+  assert.equal('stopAtAge' in horizonOptions(rpp.horizons[1], rpp, null, 1), false);
+  assert.equal(playedHorizon(rpp.horizons[1], rpp), rpp.horizons[1]);
+  // The probe: a tiny lode ends the Age early; stopped there, the game is the unstopped game up to that tick.
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-agegate-'));
+  try {
+    const config = structuredClone(baseConfig);
+    config.endgame.lode.reserve = 300;
+    const file = path.join(directory, 'config.json');
+    fs.writeFileSync(file, JSON.stringify(config));
+    const options = { ticks: 12000, sampleEvery: 250, workers: 1, stepTicks: 10, rewardEvery: 10, config: file, quiet: true, plan: 'standard',
+      seeds: '404', set: [], players: 'default' };
+    const task = probe.buildTasks(options, config)[0];
+    const stopped = probe.runEpisode(task, { ...options, stopAtAge: true });
+    assert.ok(Number.isInteger(stopped.ageEndTick) && stopped.ageEndTick < options.ticks, 'the tiny lode did not end the Age');
+    assert.equal(stopped.stoppedTick, stopped.ageEndTick);
+    const plain = probe.runEpisode(task, { ...options, ticks: stopped.ageEndTick - 1 });
+    assert.equal('ageEndTick' in plain, false, 'an unstopped run carries no Age end');
+    const grid = (episode) => episode.samples.filter((s) => s.tick % 250 === 0).map((s) => [s.tick, s.pop, s.births]);
+    assert.deepEqual(grid(stopped), grid(plain), 'stopping at the Age end changed the game before it');
+    const summary = probe.summarize(stopped);
+    assert.equal(summary.age_end_tick, stopped.ageEndTick);
+    assert.equal(summary.pop_series.length, Math.floor((stopped.ageEndTick) / 250));
+    const outcome = gameOutcome(summary, 12000 / 800, { ...gateHorizon, ticks: 12000 });
+    assert.equal(outcome.ageEnd, stopped.ageEndTick);
+    assert.ok(outcome.dwarfYears > 0 && outcome.dwarfYears < summary.mean_pop * (12000 / 800) * 2, 'dwarf-years not on the game\'s own span');
+    const short = probe.runEpisode(task, { ...options, ticks: 500, stopAtAge: true });
+    assert.equal(short.ageEndTick, null, 'an Age not ended by the cap must read null');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+  // Paired measures: the common span ignores the small new Age an earlier end would have started.
+  const game = (ageEnd, series, extra = {}) => ({ key: 'k', pop: series[series.length - 1], latePop: 0, extinct: false, avoidable: 0, rpp: 0,
+    dwarfYears: 100, ageEnd, cap: 40000, series, ...extra });
+  const early = game(1000, [10, 20, 30, 40]);
+  const late = game(2000, [10, 20, 30, 40, 50, 60, 70, 80]);
+  const c = comparison([early, early], [late, game(null, [10, 20, 30, 40, 50, 60, 70, 80])]);
+  assert.deepEqual([c.ageEnd.mean, c.spanPop.mean, c.ageMissing.mean], [(-1000 - 39000) / 2, 0, -0.5]);
+  assert.equal(comparison([{ ...early, series: undefined }], [late]).ageEnd, undefined, 'age metrics need both players played to the Age end');
+  // The primary test: sooner by age.minImprove with the upper bound below zero, the age guards not worse.
+  const p = (mean, se) => ({ mean, se });
+  const gate = { ...age.gate, horizon: 'a', guardHorizon: 'b', guards: ['extinctions'] };
+  const fine = { spanPop: p(0, 10), extinctions: p(0, 0), ageMissing: p(0, 0) };
+  const card = (ageEnd, more = {}) => ({ a: { vsAgainst: { ageEnd, ...fine, ...more } }, b: { vsAgainst: { extinctions: p(0, 0) } } });
+  assert.equal(gateDecision(card(p(-1000, 300)), gate).pass, true);
+  assert.equal(gateDecision(card(p(-150, 10)), gate).pass, false, 'passed below age.minImprove');
+  assert.equal(gateDecision(card(p(-400, 500)), gate).pass, false, 'passed with the Age end upper bound above zero');
+  assert.equal(gateDecision(card(p(-1000, 300), { spanPop: p(-30, 10) }), gate).pass, false, 'passed a smaller colony');
+  assert.equal(gateDecision(card(p(-1000, 300), { ageMissing: p(0.1, 0.05) }), gate).pass, false, 'passed more Ages not ended');
+  assert.equal(gateDecision(card(p(-1000, 300), { spanPop: p(-5, 10) }), gate).pass, true, 'refused a colony within one SE');
+  assert.equal(gateDecision({ a: { vsAgainst: { rpp: p(1, 0) } }, b: { vsAgainst: { extinctions: p(0, 0) } } }, gate).pass, false,
+    'passed without Age end games');
+  assert.deepEqual(councilFloorDecision({ ...gate, councilFloor: { ...gate.councilFloor, enabled: true } },
+    { vsCouncil: { ageEnd: p(500, 100), spanPop: p(0, 1), extinctions: p(0, 0) } }).pass, false, 'the council floor ignored a later Age end');
+  // The line's leader (E250): the lineage score has no minimum gain, only its lower bound above zero and the guards.
+  const pooled = (ageEnd, more = {}) => ({ vsAgainst: { ageEnd, ...fine, ...more }, pooled: { fixed: 16, fresh: 24 } });
+  const lead = lineageDecision(gate, pooled(p(-150, 100)));
+  assert.deepEqual([lead.ok, lead.lower, lead.mean], [true, 50, -150], 'a gain below the gate\'s minimum must still lead the line');
+  assert.equal(lineageDecision(gate, pooled(p(-150, 200))).ok, false, 'led with the Age end upper bound above zero');
+  assert.equal(lineageDecision(gate, pooled(p(-900, 100), { spanPop: p(-30, 10) })).ok, false, 'a smaller colony led the line');
+  assert.equal(lineageDecision(gate, pooled(p(-900, 100), { ageMissing: p(0.1, 0.05) })).ok, false, 'more Ages not ended led the line');
+  const start = loop.currentLeader(null, 'c');
+  assert.deepEqual([start.file, start.lower], [null, 0], 'the line must start from the champion');
+  const first = loop.nextLeader(start, { promoted: false, lineage: lead, policy: 'r/c01/p.json', name: 'r/c01', cycle: 1, championSha: 'c' });
+  assert.deepEqual([first.changed, first.leader.file, first.leader.lower], [true, 'r/c01/p.json', 50]);
+  const weaker = loop.nextLeader(first.leader, { promoted: false, lineage: { ...lead, lower: 40 }, policy: 'r/c02/p.json', name: 'r/c02', cycle: 2, championSha: 'c' });
+  assert.deepEqual([weaker.changed, weaker.leader.file], [false, 'r/c01/p.json'], 'a weaker candidate replaced the leader');
+  const refused = loop.nextLeader(first.leader, { promoted: false, lineage: { ...lead, ok: false, lower: 90 }, policy: 'x', name: 'x', cycle: 2, championSha: 'c' });
+  assert.equal(refused.changed, false, 'a candidate failing a guard replaced the leader');
+  const crowned = loop.nextLeader(first.leader, { promoted: true, lineage: null, policy: 'r/c03/p.json', name: 'r/c03', cycle: 3, championSha: 'n' });
+  assert.deepEqual([crowned.changed, crowned.leader.file, crowned.leader.againstSha], [true, null, 'n'], 'a promoted candidate must lead as the champion');
+  assert.equal(loop.currentLeader(first.leader, 'other').file, null, 'a leader judged against another champion kept the line');
+  assert.equal(loop.currentLeader(first.leader, 'c').file, 'r/c01/p.json');
+  passed.push('age_gate');
+}
+
+// The rpp mode's rules (the Age mode, the default since E238, has its own test, testAgeGate).
+function testEvaluationSettingsAndGate() {
+  const settings = evaluationSettings(baseConfig, ['gate.mode="rpp"']);
   assert.deepEqual(settings.horizons.map((h) => [h.plan, h.ticks]), [['eval', 8000], ['mixed', 20000]]);
   assert.deepEqual([settings.gate.horizon, settings.gate.guardHorizon, settings.gate.lcbZ], ['20k', '8k', 1],
     'the gate judges the long game and guards the short one (E78)');
@@ -538,15 +653,15 @@ function testEvaluationSettingsAndGate() {
   // Official = every setting that changes the games or the verdict (rotation, council cadence, eval scenarios too).
   const digest = registry.settingsDigest(settings);
   for (const changed of ['rotateScreen=false', 'councilStepTicks=1', 'rewardEveryTicks=5', 'scenarios=["baseline","full_sim"]']) {
-    const other = evaluationSettings(baseConfig, changed.startsWith('scenarios') ? [changed, 'tiers={"hard":["baseline","full_sim"]}',
-      'horizons.1.scenarios=["standard","full_sim"]'] : [changed]);
+    const other = evaluationSettings(baseConfig, changed.startsWith('scenarios') ? ['gate.mode="rpp"', changed, 'tiers={"hard":["baseline","full_sim"]}',
+      'horizons.1.scenarios=["standard","full_sim"]'] : ['gate.mode="rpp"', changed]);
     assert.notEqual(registry.settingsDigest(other), digest, `${changed} still counts as an official evaluation`);
   }
   // A different score grid set on the command line never reads games cached on the official grid (E83).
   const configText = cacheConfigText(fs.readFileSync(path.join(__dirname, '..', '..', 'config.json'), 'utf8'));
   assert.notEqual(cacheKey('default', settings.horizons[0], evaluationSettings(baseConfig, ['rewardEveryTicks=5']), configText),
     cacheKey('default', settings.horizons[0], settings, configText), 'a --set score grid reused the official cache');
-  assert.equal(registry.settingsDigest(evaluationSettings(baseConfig, ['staged=false', 'cacheDir="x"', 'earlyStopZ=-3'])), digest,
+  assert.equal(registry.settingsDigest(evaluationSettings(baseConfig, ['gate.mode="rpp"', 'staged=false', 'cacheDir="x"', 'earlyStopZ=-3'])), digest,
     'verdict-neutral settings changed the official digest');
   const tierNames = Object.values(settings.tiers).flat();
   assert.deepEqual([...tierNames].sort(), [...settings.scenarios].sort(), 'tiers must cover the eval scenarios exactly');
@@ -574,9 +689,14 @@ function testEvaluationSettingsAndGate() {
     assert.equal(screenSeedBase(c1, '8k'), screenSeedBase(c1, '8k'));
     assert.notEqual(screenSeedBase(c1, '8k'), screenSeedBase(c2, '8k'), 'two champions share their fixed games');
     assert.ok([c1, c2].every((f) => screenSeedBase(f, '8k') > 1000000 && screenSeedBase(f, '8k') <= 1800000));
-    assert.equal(screenHorizons(settings, 'council'), settings.horizons, 'the council must keep the configured games');
-    assert.deepEqual(screenHorizons(settings, c1).map((h) => h.seedBase), settings.horizons.map((h) => screenSeedBase(c1, h.name)));
-    assert.equal(screenHorizons({ ...settings, rotateScreen: false }, c1), settings.horizons);
+    // The rpp mode plays the configured horizons as they are; the Age mode's played horizons are checked in testAgeGate.
+    const rppSettings = settings;
+    const ageSettings = evaluationSettings(baseConfig);
+    assert.equal(screenHorizons(rppSettings, 'council'), rppSettings.horizons, 'the council must keep the configured games');
+    assert.deepEqual(screenHorizons(rppSettings, c1).map((h) => h.seedBase), rppSettings.horizons.map((h) => screenSeedBase(c1, h.name)));
+    assert.equal(screenHorizons({ ...rppSettings, rotateScreen: false }, c1), rppSettings.horizons);
+    assert.deepEqual(screenHorizons(ageSettings, c1).map((h) => h.seedBase), ageSettings.horizons.map((h) => screenSeedBase(c1, h.name)),
+      'the Age mode changed the fixed games');
   } finally {
     fs.rmSync(rotDir, { recursive: true, force: true });
   }
@@ -757,6 +877,8 @@ function testTrainingLoop() {
     assert.throws(() => loop.loopSettings(config), new RegExp(`loop\\.${key}`), `loop.${key} ${JSON.stringify(value)} accepted`);
   }
   assert.equal(loop.loopSettings(baseConfig, { hours: 2, patience: 9 }).hours, 2);
+  assert.deepEqual(loop.loopSettings(baseConfig, { cycle: ['fresh'] }).cycle, ['fresh'], '--cycle must replace the order');
+  assert.throws(() => loop.loopSettings(baseConfig, { cycle: ['fresh', 'bogus'] }), /--cycle must list kinds/, 'an unknown --cycle kind accepted');
   assert.deepEqual([1, 2, 5, 6].map((n) => loop.cycleKind(settings, n, true)), ['continue', 'focus', 'fresh', 'continue']);
   assert.equal(loop.cycleKind(settings, 1, false), 'fresh', 'continue needs a champion');
   assert.equal(loop.cycleKind(settings, 2, false), 'fresh', 'focus needs a champion');
@@ -782,7 +904,7 @@ function testTrainingLoop() {
   const state = { cycles: [{ kind: 'fresh', hours: 1 }], resumedWith: 0, stale: 0 };
   assert.equal(loop.stopReason(state, settings, {}, 0, 1), null);
   assert.equal(loop.stopReason(state, settings, {}, settings.hours - 1, 1), null, 'a cycle that ends exactly at the budget must start');
-  // E224: cycles resume, so one that would end after the budget starts and is paused there; under 15 min left none starts.
+  // E220: cycles resume, so one that would end after the budget starts and is paused there; under 15 min left none starts.
   assert.equal(loop.stopReason(state, settings, {}, settings.hours - 0.5, 1), null, 'a cycle that does not fit must start and be paused');
   assert.match(loop.stopReason(state, settings, {}, settings.hours - 0.2, 1), /time budget/);
   assert.match(loop.stopReason({ ...state, stale: settings.patience }, settings, {}, 0, 0), /patience/);
@@ -938,7 +1060,9 @@ async function testScorecard() {
     fs.writeFileSync(legacy, JSON.stringify({ ...source, stepTicks: undefined }));
     const file = path.join(directory, 'policy.json');
     fs.writeFileSync(file, JSON.stringify(source));
-    const sets = ['horizons.0.ticks=60', 'horizons.0.games=2', 'horizons.1.ticks=60', 'horizons.1.games=2', 'staged=false',
+    // The staging, confirmation, long-path and baseline mechanics below run in the rpp mode on short fixed horizons;
+    // the Age mode has its own smoke test at the end.
+    const sets = ['gate.mode="rpp"', 'horizons.0.ticks=60', 'horizons.0.games=2', 'horizons.1.ticks=60', 'horizons.1.games=2', 'staged=false',
       `cacheDir=${JSON.stringify(path.join(directory, 'cache'))}`];
     await assert.rejects(scorecard({ policy: legacy, sets, workers: 2 }), /stepTicks/);
     const first = await scorecard({ policy: file, against: 'council', sets, workers: 2 });
@@ -964,13 +1088,22 @@ async function testScorecard() {
     // failure plays nothing more. Over 1,200 ticks the fixture of seed 2 beats the one of seed 1 by a hair (the
     // council floor left out: both are far below the council), so the screen passes and the confirmation is
     // really played; the gate mechanics do not depend on the game.
+    // These fixtures are built and judged as before the lode reached the AI (E239: `ai.reward.lode` 0; E240: the
+    // feature list without the lode's three features), where seed 2's lead was measured; the lode changes every
+    // score and the fixtures' weights, and the gate mechanics do not depend on it.
+    const preLode = structuredClone(baseConfig);
+    preLode.ai.reward.lode = 0;
+    preLode.ai.reward.ageEnd = 0;
+    preLode.ai.training.trainer.featureNames = preLode.ai.training.trainer.featureNames.filter((name) => !name.startsWith('lode'));
     const candidate = path.join(directory, 'candidate_policy.json');
-    fs.writeFileSync(candidate, JSON.stringify(createTestPolicyPayload(baseConfig, { stepTicks: 10, seed: 2 })));
+    fs.writeFileSync(candidate, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 2 })));
     const incumbent = path.join(directory, 'incumbent_policy.json');
-    fs.writeFileSync(incumbent, JSON.stringify(createTestPolicyPayload(baseConfig, { stepTicks: 10, seed: 1 })));
+    fs.writeFileSync(incumbent, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 1 })));
+    const preLodeFile = path.join(directory, 'pre_lode.json');
+    fs.writeFileSync(preLodeFile, JSON.stringify(preLode));
     const gateSets = [...sets.map((x) => x.replace(/ticks=60$/, 'ticks=1200')), ...legacyGate, 'gate.minImprove=0', 'gate.lcbZ=0', 'gate.guardZ=1000',
       'gate.confirm.games=2', 'gate.confirm.lcbZ=0', 'gate.councilFloor.enabled=false'];
-    const gated = await scorecard({ policy: candidate, against: incumbent, sets: gateSets, workers: 2, gate: true });
+    const gated = await scorecard({ configFile: preLodeFile, policy: candidate, against: incumbent, sets: gateSets, workers: 2, gate: true });
     assert.equal(gated.gate.screenPass, true, 'the smoke screen must pass to exercise the confirmation');
     {
       assert.deepEqual(Object.keys(gated.confirm.horizons).sort(), Object.keys(gated.confirm.seeds).filter((h) => !gated.confirm.skipped.includes(h)).sort());
@@ -988,18 +1121,18 @@ async function testScorecard() {
     }
     // Staged with pooled guards: both short tests first, so a gain that fails on fresh games never plays 20k.
     const stagedSets = [...gateSets.filter((x) => x !== 'staged=false' && !x.startsWith('gate.confirm.lcbZ')), 'staged=true', 'gate.confirm.lcbZ=1000'];
-    const shortOnly = await scorecard({ policy: candidate, against: incumbent, sets: [...stagedSets, 'gate.longPath.enabled=false'], workers: 2, gate: true });
+    const shortOnly = await scorecard({ configFile: preLodeFile, policy: candidate, against: incumbent, sets: [...stagedSets, 'gate.longPath.enabled=false'], workers: 2, gate: true });
     assert.deepEqual([shortOnly.gate.screenPass, shortOnly.gate.pass, Object.keys(shortOnly.horizons), shortOnly.skipped, shortOnly.confirm.skipped],
       [true, false, ['8k'], ['20k'], ['20k']], 'a candidate failing the fresh short test played 20k games');
     // With the long-game path the fixed 20k games are played for a candidate level at 8k, and the fresh 20k
     // games only when the fixed 20k gain is clear (here it is not: 1,200-tick games).
-    const longTry = await scorecard({ policy: candidate, against: incumbent, sets: [...stagedSets, 'gate.longPath.minImprove=1000'], workers: 2, gate: true });
+    const longTry = await scorecard({ configFile: preLodeFile, policy: candidate, against: incumbent, sets: [...stagedSets, 'gate.longPath.minImprove=1000'], workers: 2, gate: true });
     assert.deepEqual([longTry.gate.pass, Object.keys(longTry.horizons).sort(), Object.keys(longTry.longPath.fresh), longTry.longPath.decision.pass],
       [false, ['20k', '8k'], [], false], 'the long path played fresh 20k games without a clear fixed 20k gain');
     assert.ok(longTry.gate.reasons.some((r) => r.startsWith('long: ')) && Number.isFinite(longTry.cost.plannedTicks));
     // The case A6 exists for: level at 8k (the 8k screen fails), so the staged order skipped 20k; the long
     // path must still play the fixed 20k games and reach its own 20k verdict.
-    const level = await scorecard({ policy: candidate, against: incumbent, workers: 2, gate: true,
+    const level = await scorecard({ configFile: preLodeFile, policy: candidate, against: incumbent, workers: 2, gate: true,
       sets: [...stagedSets, 'gate.minImprove=1000', 'gate.longPath.minImprove=1000'] });
     assert.equal(level.gate.screenPass, false);
     assert.deepEqual([Object.keys(level.horizons).sort(), level.skipped], [['20k', '8k'], []], 'the long path never played the 20k games');
@@ -1007,7 +1140,7 @@ async function testScorecard() {
     // A long-path promotion prints, records and explains (synthetic pass on the real card's games).
     const p = (mean, se) => ({ mean, se });
     const hz = (rpp) => ({ vsAgainst: { rpp, latePop: p(0, 1), extinctions: p(0, 0.01), avoidable: p(0, 1) } });
-    const lgRule = evaluationSettings(baseConfig, legacyGate).gate;
+    const lgRule = evaluationSettings(baseConfig, ['gate.mode="rpp"', ...legacyGate]).gate;
     const passing = longPathDecision(lgRule, { fixed8: { vsAgainst: { rpp: p(0, 0.01) } }, fixed20: hz(p(0.06, 0.02)), fresh20: hz(p(0.03, 0.02)),
       pooled8: hz(p(-0.003, 0.006)), pooled20: hz(p(0.04, 0.012)) });
     assert.equal(passing.pass, true);
@@ -1021,14 +1154,14 @@ async function testScorecard() {
     const longEntry = registry.entryFromCard(promotedLong, { source: 'test', verdict: 'promoted' });
     assert.deepEqual([longEntry.gate.path, longEntry.longPath.pass], ['long', true]);
     assert.match(require('../ai/ai_status').explain(longEntry)[0], /clearly better at 20k/);
-    const blocked = await scorecard({ policy: candidate, against: incumbent, sets: [...gateSets.filter((x) => !x.startsWith('gate.minImprove')), 'gate.minImprove=1000'],
+    const blocked = await scorecard({ configFile: preLodeFile, policy: candidate, against: incumbent, sets: [...gateSets.filter((x) => !x.startsWith('gate.minImprove')), 'gate.minImprove=1000'],
       workers: 2, gate: true });
     assert.deepEqual([blocked.gate.pass, blocked.gate.screenPass, blocked.confirm], [false, false, undefined]);
     // E78 layout: 20k primary, 8k guards. A candidate not clearly better than the council takes the baseline
     // path: fresh 20k games pooled with the fixed ones, then the 8k guards on fixed and fresh 8k games.
     const e78Sets = [...sets.map((x) => x.replace(/ticks=60$/, 'ticks=300')).filter((x) => x !== 'staged=false'), 'staged=true',
       'gate.minImprove=1000', 'gate.confirm.games=2', 'gate.baseline.z=1000', 'gate.guardZ=1000'];
-    const base = await scorecard({ policy: candidate, against: 'council', sets: e78Sets, workers: 2, gate: true });
+    const base = await scorecard({ configFile: preLodeFile, policy: candidate, against: 'council', sets: e78Sets, workers: 2, gate: true });
     assert.deepEqual([base.gate.screenPass, base.gate.pass, base.gate.path, base.councilFloor], [false, true, 'baseline', null],
       'a candidate level with the council did not become the base');
     assert.deepEqual([base.baseline.pooledPrimary.pooled, base.baseline.pooledGuard.pooled, Object.keys(base.horizons).sort(), base.skipped],
@@ -1036,18 +1169,18 @@ async function testScorecard() {
     const baseEntry = registry.entryFromCard({ ...base, official: true }, { source: 'test', verdict: 'promoted' });
     assert.deepEqual([baseEntry.gate.path, baseEntry.baseline.pass, baseEntry.rule.baseline.enabled], ['baseline', true, true]);
     assert.match(require('../ai/ai_status').explain(baseEntry)[0], /not worse than the council/);
-    const strict = await scorecard({ policy: candidate, against: 'council', workers: 2, gate: true,
+    const strict = await scorecard({ configFile: preLodeFile, policy: candidate, against: 'council', workers: 2, gate: true,
       sets: [...e78Sets.filter((x) => !x.startsWith('gate.baseline.z')), 'gate.baseline.z=0', 'gate.baseline.metrics=["rpp","extinctions"]'] });
     assert.equal(strict.gate.path === 'baseline', strict.baseline.decision.pass, 'the baseline verdict and the gate path disagree');
     if (!strict.baseline.decision.pass) assert.ok(strict.gate.reasons.some((r) => r.startsWith('baseline: ')));
     // Against a champion the council floor is judged on the fixed games and there is no baseline path.
     const rival = path.join(directory, 'rival_policy.json');
-    fs.writeFileSync(rival, JSON.stringify(createTestPolicyPayload(baseConfig, { stepTicks: 10, seed: 7 })));
-    const floored = await scorecard({ policy: candidate, against: rival, workers: 2, gate: true,
+    fs.writeFileSync(rival, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 7 })));
+    const floored = await scorecard({ configFile: preLodeFile, policy: candidate, against: rival, workers: 2, gate: true,
       sets: [...e78Sets, 'gate.councilFloor.z=1000'] });
     assert.deepEqual([floored.councilFloor.pass, floored.baseline, Object.keys(floored.councilFloor.guards).length], [true, undefined, 4],
       'the council floor was not judged against a champion');
-    const below = await scorecard({ policy: candidate, against: rival, workers: 2, gate: true,
+    const below = await scorecard({ configFile: preLodeFile, policy: candidate, against: rival, workers: 2, gate: true,
       sets: [...e78Sets.filter((x) => x !== 'gate.minImprove=1000'), 'gate.minImprove=0', 'gate.lcbZ=0', 'gate.councilFloor.z=0',
         'gate.councilFloor.metrics=["rpp","latePop","pop"]'] });
     if (!below.councilFloor.pass) {
@@ -1064,20 +1197,46 @@ async function testScorecard() {
     const text = (mutate) => { const c = JSON.parse(JSON.stringify(baseConfig)); mutate(c.ai.evaluation); return cacheConfigText(JSON.stringify(c)); };
     assert.equal(text((e) => { e.gate.confirm.games = 7; e.gate.lcbZ = 3; e.staged = false; }), text(() => {}), 'a gate change replays cached games');
     assert.notEqual(text((e) => { e.scenarios = e.scenarios.slice(1); }), text(() => {}), 'a scenario change kept cached games');
+    // The Age mode end to end (E238), on a 300-ore lode: the gate horizon's games stop at the first Age end, the card,
+    // the registry entry and the plain-language verdict speak of the Age end, and no number reads undefined.
+    const tiny = structuredClone(baseConfig);
+    tiny.endgame.lode.reserve = 300;
+    const tinyFile = path.join(directory, 'tiny_lode.json');
+    fs.writeFileSync(tinyFile, JSON.stringify(tiny));
+    const ageCard = await scorecard({ policy: candidate, against: 'council', configFile: tinyFile, workers: 2, gate: true,
+      sets: ['horizons.0.ticks=60', 'horizons.0.games=2', 'horizons.1.games=2', 'gate.age.capTicks=8000', 'gate.confirm.games=2', 'staged=false',
+        `cacheDir=${JSON.stringify(path.join(directory, 'cache_age'))}`] });
+    const long = ageCard.horizons[ageCard.settings.gate.horizon];
+    assert.equal(long.ticks, 8000, 'the gate horizon was not played to the Age end');
+    assert.ok(long.vsCouncil.ageEnd && long.vsCouncil.spanPop && Number.isFinite(long.council.ageEnd), 'the card carries no Age end');
+    assert.ok(long.outcomes.council.some((g) => Number.isFinite(g.ageEnd)), 'the council never ended its Age on the tiny lode');
+    const ageEntry = registry.entryFromCard(ageCard, { source: 'test' });
+    assert.equal(ageEntry.rule.mode, 'age');
+    assert.ok(Number.isFinite(ageEntry.horizons[ageCard.settings.gate.horizon].vsAgainst.ageEnd.mean));
+    const reasons = require('../ai/ai_status').explain(ageEntry);
+    assert.ok(reasons.length && reasons.every((r) => !/undefined|NaN/.test(r)), `the Age verdict reads badly: ${reasons.join(' | ')}`);
+    assert.ok(reasons.some((r) => /Age|baseline/.test(r)), `the Age verdict does not speak of the Age: ${reasons.join(' | ')}`);
+    const shown = [];
+    const keep = console.log;
+    console.log = (line) => shown.push(line);
+    try { printScorecard(ageCard); } finally { console.log = keep; }
+    assert.ok(shown.some((line) => /to the first Age end/.test(line)) && shown.every((line) => !/undefined|NaN/.test(line)), 'the Age card prints badly');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
   passed.push('scorecard');
 }
 
-// Resume (E224): a training phase stopped after its third update and run again with --resume goes on from that
-// update and ends with the weights of an uninterrupted run; a resume with other settings is refused.
+// Resume (E220): a training phase stopped after its third update and run again with --resume goes on from that
+// update and ends with the weights of an uninterrupted run; a resume with other settings is refused. More workers
+// than a batch's episodes (E241): the episodes in flight at the stop play an older weight version, which the resume
+// point must still hold.
 function testRunResume() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-resume-'));
   const script = path.join(__dirname, '..', 'ai', 'train_recipe.js');
   const args = (out, extra = []) => [script, '--out', out, '--phases', 'foundation', '--set', 'phases.0.episodes=24',
     '--set', 'phases.0.episodeTicks=200', '--set', 'phases.0.batchEpisodes=4', '--set', 'phases.0.snapshotProb=0',
-    '--set', 'workers=2', ...extra];
+    '--set', 'workers=6', ...extra];
   const run = (out, extra, env = {}) => spawnSync(process.execPath, args(out, extra),
     { cwd: path.join(__dirname, '..', '..'), env: { ...process.env, ...env }, encoding: 'utf8', timeout: 300000 });
   try {
@@ -1120,6 +1279,7 @@ function testRunResume() {
   testPolicyCadence();
   testTrainingConfigSurface();
   testEvaluationSettingsAndGate();
+  testAgeGate();
   testTrainingLoop();
   testTrainReport();
   testHardware();

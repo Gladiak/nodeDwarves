@@ -159,6 +159,7 @@
     "aftermath": "aftermath"
   },
   "rows": {
+    "lode": "Lode",
     "wild_herds": "Wild herds",
     "food": "Food",
     "water": "Water",
@@ -205,7 +206,11 @@
     "now": "Now",
     "fishery": "Fishery",
     "coastal_water": "Coastal water",
-    "salt": "Salt"
+    "salt": "Salt",
+    "lode_surface": "Surface",
+    "lode_deep": "Below",
+    "lode_pace": "Pace",
+    "lode_end": "Age's end"
   },
   "common": {
     "no_dwarves": "No dwarves left.",
@@ -319,6 +324,10 @@
     "calm": "Nothing urgent. Spare effort goes into upgrades and the Underrealm."
   },
   "progress": {
+    "lode": "{pct}% worked out",
+    "lode_note": "The Age ends when the mountain's lode is worked out.",
+    "lode_surface": "Surface veins {pct}% mined; the rest of the lode lies below.",
+    "lode_dry": "The surface veins are spent: {deep} weighed ore brought up from below so far.",
     "gate_hidden": "gate not found",
     "gate_appears": "The hidden gate appears once the colony nears {count} dwarves.",
     "gate_unknown": "The hidden gate has not been found yet.",
@@ -414,6 +423,10 @@
     "world_events": {
       "title": "World events",
       "intro": "Timed requests and opportunities."
+    },
+    "lode": {
+      "title": "Lode",
+      "intro": "The mountain's ore: the Age ends when it is worked out."
     }
   },
   "economy": {
@@ -587,7 +600,11 @@
     "temple": "temple",
     "ruins": "ruins",
     "span_one": "{count} yr",
-    "span_other": "{count} yr"
+    "span_other": "{count} yr",
+    "lode": "LODE",
+    "lode_to_end": "to the Age's end",
+    "lode_end": "Age's end in",
+    "lode_pace_unknown": "pace not measured yet"
   },
   "diagnosis": {
     "down": "WHAT PULLS IT DOWN",
@@ -648,6 +665,26 @@
     "population_next": "~{count} dwarves a year from now",
     "omen": "elders foresee {year} (omen x{omen})",
     "headline_calm": "nothing pulls the colony down",
-    "headline_dead": "the colony has died out"
+    "headline_dead": "the colony has died out",
+    "lode_end": "the Age ends in {span} at this pace"
+  },
+  "lode": {
+    "progress": "{pct}% of the way to the Age's end",
+    "progress_note": "The Age ends when {end}% of the mountain's ore is worked out: {extracted} of {target} units.",
+    "surface": "veins {pct}% worked out",
+    "surface_note": "The mines bring up the surface veins first; then the ore must be followed below.",
+    "surface_dry": "veins worked out",
+    "surface_dry_note": "The mines now bring up stone only: the rest of the lode lies in the Underrealm.",
+    "deep": "{amount} units from below",
+    "deep_note": "Every miner on a floor makes its veins refill faster.",
+    "pace": "{amount} units a year",
+    "pace_note": "Ore worked out over the last year.",
+    "pace_unknown": "Measured after half a year of samples.",
+    "end": "in about {span}",
+    "end_note": "At this pace; more miners in the mines and below bring it closer.",
+    "end_unknown": "Known once the pace is measured.",
+    "years_one": "{count} year",
+    "years_other": "{count} years",
+    "under_year": "less than a year"
   }
 }

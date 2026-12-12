@@ -19,6 +19,7 @@ const { getSchismModifier } = require('../culture/schism');
 const { clearDeadSocialLinks } = require('../culture/social_drama');
 const { buildPlaceLocation, registerPlace } = require('../../identity/place_identity');
 const { floorFactor } = require('../guild/guild_effects');
+const { addOre } = require('../economy/lode');
 
 const DEFAULT_NODE_TEMPLATES = {
   stone: {
@@ -442,6 +443,9 @@ function getUnderrealmEconomyConfig(config) {
       reserveFactor: Math.max(0, Number((economy.veins || {}).reserve_factor ?? 6)),
       newVeinTicks: Math.max(1, Math.floor(Number((economy.veins || {}).new_vein_ticks ?? 400))),
       newVeinRichness: clamp(Number((economy.veins || {}).new_vein_richness ?? 0.8), 0, 1),
+      // B1 below ground (BALANCE.md, LODE.md 13): the vein's face refills and the next vein is found faster with
+      // every miner on the floor (`miner_pace` a miner, off at 0).
+      minerPace: Math.max(0, Number((economy.veins || {}).miner_pace ?? 0)),
     },
     gatherEfficiencyPerHauler: clamp(Number(economy.gather_efficiency_per_hauler ?? 0.35), 0, 2),
     depthOutputBonus: Math.max(0, Number(economy.depth_output_bonus ?? 0.08)),
@@ -2752,6 +2756,7 @@ function updateLayerGathering(state, config, layer, economyConfig) {
     node.remaining = Math.max(0, Number(node.remaining || 0) - extracted);
     layer.economy.lastWorkedTick = Number(state.tick || 0);
     addStockpileResource(state.stockpile, node.resource, extracted);
+    addOre(state, config, node.resource, extracted, 'deep');
     addNestedValue(layer.economy.totalGathered, node.resource, extracted);
     addNestedValue(state.underrealm.economy.totalGathered, node.resource, extracted);
   }
@@ -2794,6 +2799,7 @@ function applyLayerRareDrops(state, config, layer, guards, economyConfig) {
       continue;
     }
     addStockpileResource(state.stockpile, resourceId, amount);
+    addOre(state, config, resourceId, amount, 'deep');
     addNestedValue(layer.economy.totalRareDrops, resourceId, amount);
     addNestedValue(state.underrealm.economy.totalRareDrops, resourceId, amount);
     emitUnderrealmMilestone(
@@ -2857,6 +2863,7 @@ function applyLayerProspectionDrops(state, config, layer, miners, guards) {
       return;
     }
     addStockpileResource(state.stockpile, dropConfig.resource, amount);
+    addOre(state, config, dropConfig.resource, amount, 'deep');
     addNestedValue(layer.economy.totalRareDrops, dropConfig.resource, amount);
     addNestedValue(underrealm.economy.totalRareDrops, dropConfig.resource, amount);
     addNestedValue(underrealm.shrines.stats.prospectionFinds, dropConfig.resource, amount);
@@ -2889,6 +2896,9 @@ function regenLayerNodes(state, layer, economyConfig) {
 function regenLayerVeins(state, layer, economyConfig) {
   const veins = economyConfig.veins;
   const worked = Number(state.tick || 0) - Number(layer.economy.lastWorkedTick ?? -Infinity) <= economyConfig.nodeRegenInterval;
+  const crew = state.underrealm && state.underrealm.crew && state.underrealm.crew.rolesByDepth;
+  const miners = veins.minerPace > 0 && crew ? Math.max(0, Number((crew[String(layer.depth)] || {}).miner || 0)) : 0;
+  const pace = 1 + veins.minerPace * miners;
   for (const node of layer.economy.nodes || []) {
     const capacity = Math.max(0, Number(node.capacity || 0));
     if (!Number.isFinite(Number(node.reserve))) {
@@ -2897,7 +2907,7 @@ function regenLayerVeins(state, layer, economyConfig) {
     }
     const remaining = Math.max(0, Number(node.remaining || 0));
     if (remaining < capacity && node.reserve > 0) {
-      const refill = Math.min(node.reserve, capacity - remaining, Math.max(1, Math.floor(capacity * economyConfig.nodeRegenRatio)));
+      const refill = Math.min(node.reserve, capacity - remaining, Math.max(1, Math.floor(capacity * economyConfig.nodeRegenRatio * pace)));
       node.remaining = remaining + refill;
       node.reserve -= refill;
       continue;
@@ -2906,7 +2916,7 @@ function regenLayerVeins(state, layer, economyConfig) {
       continue;
     }
     // A spent vein: the crews prospect for the next one while they work this layer.
-    node.prospect = Number(node.prospect || 0) + economyConfig.nodeRegenInterval;
+    node.prospect = Number(node.prospect || 0) + economyConfig.nodeRegenInterval * pace;
     if (node.prospect < veins.newVeinTicks) {
       continue;
     }

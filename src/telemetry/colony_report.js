@@ -16,6 +16,7 @@ const { getSchismStatus } = require('../simulation/culture/schism');
 const { getSocialDramaStatus } = require('../simulation/culture/social_drama');
 const { getEpicConflictStatus } = require('../simulation/conflict/epic_conflicts');
 const { getProductionSummary } = require('../simulation/economy/production_ledger');
+const { lodeView } = require('../simulation/economy/lode');
 const { collectVitals, resolveYearTicks } = require('./vitals');
 const { getSectionValue } = require('./telemetry');
 const { ageName, seasonLabel, seasonName, nextRenown } = require('./calendar');
@@ -95,6 +96,8 @@ function buildHistorySample(state, config) {
     sickShare: share(vitals.sick),
     avoidableDeaths: vitals.avoidableDeaths,
   };
+  const lode = lodeView(state, config);
+  if (lode) sample.lodeExtracted = lode.extracted;
   for (const id of TRACKED_HISTORY_RESOURCES) {
     sample[id] = resolveStock(state, config, id).ratio;
   }
@@ -127,6 +130,27 @@ function readHistoryTrend(history, key, lookbackTicks) {
   }
   const delta = latestValue - baselineValue;
   return { delta, slopePerTick: delta / ticks, ticks, known: true };
+}
+
+// The lode's way to the Age's end (LODE.md): the view of `lodeView`, the ore still to work out, the pace of the
+// last year from the report's trend samples (known once half a year is sampled) and the years left at that pace,
+// with the span in words; null when the lode does not end the Age.
+function describeLode(state, config, history, yearTicks) {
+  const view = lodeView(state, config);
+  if (!view) return null;
+  const tr = translator(config);
+  const endShare = Math.min(1, Math.max(0, Number(config.endgame.lode.endShare)));
+  const target = view.reserve * endShare;
+  const remaining = Math.max(0, target - view.extracted);
+  const trend = readHistoryTrend(history, 'lodeExtracted', yearTicks);
+  const paceKnown = trend.known && trend.ticks >= yearTicks / 2;
+  const perYear = paceKnown ? Math.max(0, trend.slopePerTick * yearTicks) : null;
+  const yearsLeft = perYear !== null && perYear > 0 ? remaining / perYear : null;
+  let leftText = null;
+  if (yearsLeft !== null) {
+    leftText = yearsLeft < 1 ? tr('report.lode.under_year') : tr('report.lode.years', { count: Math.round(yearsLeft) });
+  }
+  return { ...view, endShare, target, remaining, perYear, yearsLeft, leftText };
 }
 
 // Average one numeric dwarf property, ignoring missing values.
@@ -345,6 +369,7 @@ function collectColonyFacts(state, config, context = {}) {
     social: getSocialDramaStatus(safeState, safeConfig),
     socialCounts: sections ? findSectionValue(sections, 'social', 'status_counts') : '',
     schism: getSchismStatus(safeState, safeConfig),
+    lode: describeLode(safeState, safeConfig, history, yearTicks),
     schismConfig: safeConfig.schism || {},
     festival: getFestivalStatus(safeState, safeConfig),
     worldEvent: getWorldEventStatus(safeState, safeConfig),
@@ -845,6 +870,14 @@ function assessColony(facts, config) {
 function buildProgressRows(facts) {
   const tr = translator(facts.configForText);
   const rows = [];
+  // The lode first: it ends the Age (LODE.md).
+  if (facts.lode) {
+    const lode = facts.lode;
+    let note = tr('report.progress.lode_note');
+    if (lode.surfaceDry) note = tr('report.progress.lode_dry', { deep: Math.round(lode.deep) });
+    else if (lode.surfaceCap) note = tr('report.progress.lode_surface', { pct: Math.floor(100 * Math.min(1, lode.surface / lode.surfaceCap)) });
+    rows.push({ id: 'lode', label: tr('report.rows.lode'), status: STATUS_INFO, value: tr('report.progress.lode', { pct: Math.floor(100 * lode.progress) }), note });
+  }
   const u = facts.underrealm;
   if (u.enabled) {
     let value;
@@ -1253,6 +1286,35 @@ function buildFrontierPage(facts, assessment) {
   const raidStats = facts.raid.stats || {};
   const epic = facts.epic || {};
   const epicStats = epic.stats || {};
+  const lode = facts.lode;
+  if (lode) {
+    const number = (value) => Math.round(value).toLocaleString(config && config.display && config.display.language === 'it' ? 'it-IT' : 'en-US', { useGrouping: 'always' });
+    const rows = [{
+      label: tr('report.rows.lode'), status: STATUS_INFO,
+      value: tr('report.lode.progress', { pct: Math.floor(100 * lode.progress) }),
+      note: tr('report.lode.progress_note', { end: Math.round(100 * lode.endShare), extracted: number(lode.extracted), target: number(lode.target) }),
+    }];
+    if (lode.surfaceCap) {
+      rows.push({
+        label: tr('report.rows.lode_surface'), status: lode.surfaceDry ? STATUS_WATCH : STATUS_INFO,
+        value: lode.surfaceDry ? tr('report.lode.surface_dry') : tr('report.lode.surface', { pct: Math.floor(100 * Math.min(1, lode.surface / lode.surfaceCap)) }),
+        note: tr(lode.surfaceDry ? 'report.lode.surface_dry_note' : 'report.lode.surface_note'),
+      });
+    }
+    rows.push({ label: tr('report.rows.lode_deep'), status: STATUS_INFO, value: tr('report.lode.deep', { amount: number(lode.deep) }), note: tr('report.lode.deep_note') });
+    rows.push({
+      label: tr('report.rows.lode_pace'), status: STATUS_INFO,
+      value: lode.perYear === null ? '--' : tr('report.lode.pace', { amount: number(lode.perYear) }),
+      note: tr(lode.perYear === null ? 'report.lode.pace_unknown' : 'report.lode.pace_note'),
+    });
+    rows.push({
+      label: tr('report.rows.lode_end'), status: STATUS_INFO,
+      value: lode.leftText === null ? '--' : tr('report.lode.end', { span: lode.leftText }),
+      note: tr(lode.leftText === null ? 'report.lode.end_unknown' : 'report.lode.end_note'),
+    });
+    blocks.push({ ...blockText('lode', config), rows });
+  }
+
   const threatRows = [assessment.vitals.find((row) => row.id === 'safety')];
   threatRows.push({
     label: tr('report.rows.raid_record'),

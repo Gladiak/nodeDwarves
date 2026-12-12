@@ -166,6 +166,8 @@
     "siege_overwhelms": "{nemesis} travolge la difesa; la ripresa inizia sotto un rancore vivo.",
     "nemesis_returns": "{nemesis} torna da un ciclo passato e ricorda {n} scontri.",
     "relics_secured": "Finale: tutte le {n} reliquie al sicuro; il passaggio del ciclo è pronto",
+    "lode_surface_dry": "Il filone: le vene di superficie si sono esaurite dopo {n} unità di minerale; i minatori devono seguirlo in profondità",
+    "lode_worked_out": "Finale: il filone della montagna è stato esaurito ({n}% del minerale, {n2} unità); la colonia si sposta",
     "transition_started": "Transizione: la rocca {n} si prepara a partire",
     "cycle_closed": "Finale: ciclo {n} chiuso dopo {n2} tick; nasce una nuova rocca",
     "company_carry_over": "Eredità della Compagnia dei Guerrieri: {n}% di fama conservata ({n2}% all'avvio)",
@@ -507,7 +509,7 @@
     "legacy": "Eredità"
   },
   "transition": [
-    "Con le reliquie al sicuro, le sale tacciono. Una nuova carovana parte per fondare una rocca lontana.",
+    "Con il filone esaurito, le sale tacciono. Una nuova carovana parte per fondare una rocca lontana.",
     "Le braci della forgia si spengono, ma il clan prosegue. Un nuovo insediamento sorge oltre il bordo.",
     "Canti riposti e stendardi alzati. I nani partono per scavare una nuova casa nella pietra.",
     "Sigillata l'ultima runa, si apre una nuova strada. La colonia si mette in viaggio verso un'altra montagna.",

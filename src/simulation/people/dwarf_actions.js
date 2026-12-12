@@ -2,6 +2,7 @@
 
 const { clamp } = require('../../utils');
 const { mineRockSalt } = require('../economy/salt');
+const { oreSnapshot, addOreGained, surfaceOutput } = require('../economy/lode');
 const {
   buildSecondaryActor,
   buildSecondaryLocation,
@@ -435,9 +436,13 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
 
   if (job.type === 'mine') {
     const clanEffects = getClanEffects(config, dwarf.clanId);
-    const output = getMineOutput(state, config, targetStructure, clanEffects);
+    // Once the lode's surface veins are worked out the mine brings up stone only (LODE.md 13).
+    const output = surfaceOutput(state, config, getMineOutput(state, config, targetStructure, clanEffects));
     if (output) {
+      // The lode (LODE.md) books the ore this shift brought in, after every output multiplier.
+      const before = oreSnapshot(state, config);
       applyOutputs(state.stockpile, output, state, config);
+      addOreGained(state, config, before, 'surface');
     }
     // Rock salt (FISHING.md 14.2, `salt.rock`): the mine's level bonus applies to it as to the ore.
     mineRockSalt(state, config, getStructureLevelMultiplier(targetStructure, config.structures && config.structures.mine));

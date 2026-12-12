@@ -3,6 +3,13 @@
     "enabled": true,
     "colonyOverrides": {
       "waterWorks.gatherCost": true,
+      "structures.mine.minersPerLevel": 0,
+      "structures.mine.maxPerVillage": 0,
+      "underrealm.economy.veins.miner_pace": 0,
+      "workPlan.lodeMining.enabled": false,
+      "health.sanitation.levels.enabled": false,
+      "structures.temple_of_ancestors.minArtifactCompletionRatio": 0.35,
+      "display.terrain.buildBlocked": [],
       "waterWorks.payAtStart": true,
       "agriculture.clearing.enabled": false,
       "agriculture.districts.enabled": false,
@@ -412,7 +419,7 @@
       {
         "id": "green_valley",
         "name": "Green Valley",
-        "difficulty": "Standard",
+        "difficulty": "Gentle",
         "focus": "Rich land, mild years",
         "description": "Fertile lakeland, gentle seasons and dwarves who need a little less: a colony grows here with ease.",
         "seed": null,
@@ -485,7 +492,7 @@
       {
         "id": "lake_country",
         "name": "Lake Country",
-        "difficulty": "Challenging",
+        "difficulty": "Standard",
         "focus": "Lakes and marshes",
         "description": "A land of lakes and reed marshes: water everywhere, farmland between the shores.",
         "seed": null,
@@ -566,7 +573,7 @@
       {
         "id": "great_range",
         "name": "The Great Range",
-        "difficulty": "Gentle",
+        "difficulty": "Standard",
         "focus": "Under the peaks",
         "description": "One long mountain range splits the land; the hold rises in its shadow.",
         "seed": null,
@@ -666,7 +673,7 @@
       {
         "id": "perilous_hunt",
         "name": "Perilous Hunt",
-        "difficulty": "Challenging",
+        "difficulty": "Standard",
         "focus": "Beasts and hunters",
         "description": "Dangerous game and roaming beasts: hunters and raiders alike pay in blood.",
         "seed": null,
@@ -774,7 +781,7 @@
       {
         "id": "raider_frontier",
         "name": "Raider Frontier",
-        "difficulty": "Expert",
+        "difficulty": "Hard",
         "focus": "Defense and recovery",
         "description": "Earlier, more frequent and deadlier raids in three seasons a year. Recover between attacks and protect the hold.",
         "seed": null,
@@ -955,7 +962,7 @@
       {
         "id": "last_hold",
         "name": "The Last Hold",
-        "difficulty": "Expert",
+        "difficulty": "Hard",
         "focus": "Survival",
         "description": "Six survivors, thin stores, hungry mouths, cruel years, raiders and a restless deep: keep the last hold alive.",
         "seed": null,
@@ -1638,7 +1645,7 @@
     "transition_panel": {
       "enabled": true,
       "width": 72,
-      "height": 14
+      "height": 17
     },
     "terrain": {
       "enabled": true,
@@ -1677,6 +1684,7 @@
         "scarp": 3
       },
       "unbuildable": ["scarp", "sea"],
+      "buildBlocked": ["river", "lake"],
       "minimumTiles": {
         "food": 200,
         "pasture": 70,
@@ -2683,6 +2691,8 @@
         "schism.climax_resolved": "legendary",
         "endgame.artifact_recovered": "major",
         "endgame.artifact_collection_completed": "legendary",
+        "endgame.lode_surface_dry": "major",
+        "endgame.lode_worked_out": "legendary",
         "endgame.transition_started": "critical",
         "endgame.cycle_closed": "legendary",
         "endgame.warrior_company_carried_over": "major",
@@ -3470,9 +3480,9 @@
       }
     },
     "reward": {
-      "population": 1,
+      "population": 2,
       "populationScale": 100,
-      "deaths": 10,
+      "deaths": 20,
       "distress": 1,
       "distressThreshold": 0.6,
       "reserves": 0.3,
@@ -3480,7 +3490,9 @@
       "depth": 20,
       "prestige": 0.2,
       "drawdown": 1,
-      "extinction": 2000
+      "extinction": 2000,
+      "lode": 10000,
+      "ageEnd": 20000
     },
     "levers": {
       "enabled": true,
@@ -3855,7 +3867,10 @@
           "retiringExperience",
           "techniqueProgress",
           "outposts",
-          "slowFoodSupply"
+          "slowFoodSupply",
+          "lodeProgress",
+          "lodeSurfaceLeft",
+          "lodeDeepShare"
         ],
         "logStdInit": -0.8,
         "maxGradNorm": 0.5
@@ -3949,6 +3964,16 @@
           "enabled": true,
           "z": 1,
           "metrics": ["rpp", "latePop", "extinctions", "avoidable"]
+        },
+        "mode": "age",
+        "age": {
+          "capTicks": 40000,
+          "minImprove": 200,
+          "lcbZ": 1,
+          "guardZ": 1,
+          "guards": ["spanPop", "extinctions", "ageMissing"],
+          "councilFloor": ["ageEnd", "spanPop", "extinctions"],
+          "baseline": ["ageEnd", "spanPop", "extinctions"]
         }
       }
     }
@@ -5279,7 +5304,16 @@
         "wood": 2
       },
       "buildTicks": 15,
-      "siteRadius": 12
+      "siteRadius": 12,
+      "levels": {
+        "enabled": true,
+        "levelMax": 4,
+        "raiseCost": {
+          "wood": 2,
+          "stone": 1
+        },
+        "raiseTicks": 20
+      }
     },
     "hospital": {
       "enabled": true,
@@ -5348,7 +5382,8 @@
     "upgradeOrder": "advance",
     "advanceStructures": ["armory", "mithril_forge", "mine"],
     "climbStructures": ["mine"],
-    "guardsGather": true
+    "guardsGather": true,
+    "lodeMining": { "enabled": true, "upgrades": "mines" }
   },
   "castes": {
     "quotas": {
@@ -5456,14 +5491,21 @@
     "enabled": true,
     "resetPopulation": 30,
     "minTicksAfterArtifacts": 1800,
+    "trigger": "lode",
+    "lode": {
+      "reserve": 103800,
+      "endShare": 0.9,
+      "surfaceShare": 0.5,
+      "weights": { "iron": 1, "mithril": 5, "adamantio": 8, "mana_crystal": 8, "embersteel": 10, "ironshade": 10 }
+    },
     "transition": {
       "enabled": true,
       "fadeOutTicks": 80,
-      "holdTicks": 40,
+      "holdTicks": 60,
       "fadeInTicks": 80,
       "randomizeSeed": true,
       "messages": [
-        "With relics secured, the halls grow quiet. A new caravan departs to found a distant hold.",
+        "With the lode worked out, the halls grow quiet. A new caravan departs to found a distant hold.",
         "The forge embers fade, yet the clan marches on. A fresh settlement rises beyond the rim.",
         "Songs are packed and banners lifted. The dwarves set forth to carve a new home in stone.",
         "When the last rune is sealed, a new road opens. The colony journeys toward another mountain.",
@@ -5662,7 +5704,8 @@
       "veins": {
         "reserve_factor": 6,
         "new_vein_ticks": 400,
-        "new_vein_richness": 0.8
+        "new_vein_richness": 0.8,
+        "miner_pace": 0.1
       },
       "gather_efficiency_per_hauler": 0.35,
       "depth_output_bonus": 0.08,
@@ -7152,6 +7195,8 @@
       "capacity": 1,
       "maxCount": 2,
       "minersPerMine": 4,
+      "minersPerLevel": 0.5,
+      "maxPerVillage": 1,
       "buildWhenNoMine": false,
       "preferBeforeVillageCount": 2,
       "preferExtraAlways": true,
@@ -7262,7 +7307,7 @@
         "wood": 0.85,
         "stone": 0.85
       },
-      "minArtifactCompletionRatio": 0.35,
+      "minArtifactCompletionRatio": 0,
       "doctrine_path": {
         "enabled": true,
         "default_path": "follow_schism",

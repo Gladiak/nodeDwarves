@@ -166,6 +166,8 @@
     "siege_overwhelms": "{nemesis} overwhelms the defense; recovery begins under a living grudge.",
     "nemesis_returns": "{nemesis} returns from an older cycle, carrying {n} remembered encounters.",
     "relics_secured": "Endgame: all {n} relics secured; the cycle passage is armed",
+    "lode_surface_dry": "The lode: the surface veins ran dry after {n} weighed ore; the miners must follow it below",
+    "lode_worked_out": "Endgame: the mountain's lode was worked out ({n}% of its ore, {n2} weighed); the colony moves on",
     "transition_started": "Endgame transition: hold {n} prepares to depart",
     "cycle_closed": "Endgame: cycle {n} closed after {n2} ticks; a new hold begins",
     "company_carry_over": "Warrior Company carry-over: retained {n}% renown ({n2}% startup seed)",
@@ -507,7 +509,7 @@
     "legacy": "Legacy"
   },
   "transition": [
-    "With relics secured, the halls grow quiet. A new caravan departs to found a distant hold.",
+    "With the lode worked out, the halls grow quiet. A new caravan departs to found a distant hold.",
     "The forge embers fade, yet the clan marches on. A fresh settlement rises beyond the rim.",
     "Songs are packed and banners lifted. The dwarves set forth to carve a new home in stone.",
     "When the last rune is sealed, a new road opens. The colony journeys toward another mountain.",

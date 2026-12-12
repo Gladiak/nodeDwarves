@@ -12,7 +12,9 @@ Offline reward screen (STRATEGY.md T5, long horizon). Measurement only: never wr
    the mean population over the second half of the 20,000 ticks (0 after extinction), the scorecard's
    20k guard metric since E51; `--goal final` keeps the final population (0 after extinction); `--goal lives`
    (decided with the user 2026-11-29: every life is to be preserved) is the second-half population minus
-   `--life-weight` (default 1) x the game's avoidable deaths, so a player that offsets deaths with births ranks lower. It reports, per candidate, the share of same-seed game pairs where the
+   `--life-weight` (default 1) x the game's avoidable deaths, so a player that offsets deaths with births ranks lower;
+   `--goal age` (the lode Age end, E239) ranks a game by how soon its first Age ends (an Age not ended by the recorded
+   ticks ranks after every ended one, an extinction last), the primary test of the promotion gate's Age mode. It reports, per candidate, the share of same-seed game pairs where the
    reward difference and the goal difference agree in sign, Kendall tau of player means, and the paired
    reward delta of the council against every policy player. Returns are measured undiscounted and
    discounted with the recipe gamma from several start ticks (what a critic sees from mid-game states),
@@ -31,11 +33,11 @@ const ROOT = path.resolve(__dirname, '..');
 const probe = require(path.join(__dirname, 'challenge_probe.js'));
 const { horizonOptions, evaluationSettings, paired } = require(path.join(ROOT, 'scripts', 'ai', 'scorecard.js'));
 const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
-const { getOutcomeRewardSettings } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
+const { getOutcomeRewardSettings, lodeGain } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
 
 function parseArgs(argv) {
   const options = { session: null, record: false, screen: false, players: 'default,gov:2,random,neglect',
-    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop', gamma: null, lifeWeight: 1, seedBase: null };
+    games: 32, ticks: 20000, workers: 7, starts: '0,4000,8000,12000', goal: 'latePop', gamma: null, lifeWeight: 1, seedBase: null, pair: null };
   for (let i = 0; i < argv.length; i += 1) {
     // Kebab-case flags (`--life-weight`) map to their camelCase option.
     const key = argv[i].replace(/^--/, '').replace(/-([a-z])/g, (m, c) => c.toUpperCase());
@@ -45,7 +47,7 @@ function parseArgs(argv) {
     i += 1;
   }
   for (const key of ['games', 'ticks', 'workers', 'lifeWeight']) options[key] = Number(options[key]);
-  if (!['latePop', 'final', 'lives'].includes(options.goal)) throw new Error('--goal must be latePop, final or lives');
+  if (!['latePop', 'final', 'lives', 'age'].includes(options.goal)) throw new Error('--goal must be latePop, final, lives or age');
   if (!options.session || (!options.record && !options.screen)) throw new Error('--session and --record or --screen are required');
   options.session = path.resolve(options.session);
   return options;
@@ -110,6 +112,9 @@ function baseTerms(prev, cur, w) {
     progress: w.depth * gain(cur.depth, prev.depth)
       + w.prestige * gain(cur.prestige, prev.prestige),
     extinction: cur.pop === 0 && prev.pop > 0 ? -w.extinction : 0,
+    // E239: the lode's progress and the Ages ended (recordings made before them carry neither: 0).
+    lode: w.lode ? w.lode * lodeGain(prev, cur) : 0,
+    ageEnd: w.ageEnd ? w.ageEnd * Math.max(0, (cur.cycle || 0) - (prev.cycle || 0)) : 0,
   };
 }
 const sum = (terms) => Object.values(terms).reduce((a, b) => a + b, 0);
@@ -119,12 +124,17 @@ const sum = (terms) => Object.values(terms).reduce((a, b) => a + b, 0);
 // ahead counts `life`, one at the maximum age 0), so an ageing cohort loses value before it dies;
 // `sqrt` makes the population term concave, shrinking what a boom adds; `reserves` replaces the reserve weight.
 // `deaths` replaces the avoidable-death weight (a death worth more than a birth's lifetime value when large).
-function candidate({ extinction = null, drawdown = 0, life = 0, sqrt = false, reserves = null, deaths = null, fromWeights = false } = {}) {
+// `lode` and `ageEnd` (E239) replace the lode-progress and Age-end weights; `population` (E249) the population weight.
+function candidate({ extinction = null, drawdown = 0, life = 0, sqrt = false, reserves = null, deaths = null, fromWeights = false,
+  lode = null, ageEnd = null, population = null } = {}) {
   return (prev, cur, ctx) => {
     const t = baseTerms(prev, cur, ctx.w);
+    if (lode !== null) t.lode = lode * lodeGain(prev, cur);
+    if (ageEnd !== null) t.ageEnd = ageEnd * Math.max(0, (cur.cycle || 0) - (prev.cycle || 0));
     if (reserves !== null) t.reserves = cur.pop > 0 ? reserves * cur.reserve : 0;
     if (deaths !== null) t.deaths = -deaths * gain(cur.avoidableDeaths, prev.avoidableDeaths);
     if (extinction !== null && t.extinction) t.extinction = -extinction;
+    if (population !== null) t.population = population * (cur.pop / ctx.w.populationScale);
     if (life) t.population = ctx.w.population * life * (cur.lifeAhead / ctx.w.populationScale);
     else if (sqrt) t.population = ctx.w.population * Math.sqrt(cur.pop / ctx.w.populationScale);
     let total = sum(t);
@@ -180,6 +190,24 @@ const CANDIDATES = {
   deaths_10_life2_dd1_ext2000: candidate({ deaths: 10, life: 2, drawdown: 1, extinction: 2000 }),
   deaths_20_life2_dd1_ext2000: candidate({ deaths: 20, life: 2, drawdown: 1, extinction: 2000 }),
 };
+// The lode (E239): today's reward (deaths 10, drawdown 1, extinction 2000) plus the lode's progress and an Age-end bonus.
+const TODAY = { deaths: 10, drawdown: 1, extinction: 2000 };
+CANDIDATES.today = candidate({ ...TODAY, lode: 0, ageEnd: 0 });
+for (const lode of [500, 1000, 2000, 5000, 10000, 20000, 30000, 40000, 60000]) CANDIDATES[`lode_${lode}`] = candidate({ ...TODAY, lode, ageEnd: 0 });
+for (const ageEnd of [1000, 3000, 10000]) CANDIDATES[`age_${ageEnd}`] = candidate({ ...TODAY, lode: 0, ageEnd });
+for (const [lode, ageEnd] of [[1000, 1000], [2000, 2000], [5000, 3000], [5000, 5000], [10000, 5000], [20000, 5000], [20000, 10000],
+  [30000, 10000], [5000, 10000], [10000, 10000], [10000, 20000], [20000, 20000]]) {
+  CANDIDATES[`lode_${lode}_age_${ageEnd}`] = candidate({ ...TODAY, lode, ageEnd });
+}
+// E249: the dwarves weighed more against the E243 lode terms (a sooner Age end bought with a smaller colony, E248).
+const LODE = { ...TODAY, lode: 10000, ageEnd: 20000 };
+for (const population of [1.5, 2, 3, 5]) CANDIDATES[`pop_${population}_lode_10000_age_20000`] = candidate({ ...LODE, population });
+for (const drawdown of [2, 3, 5]) CANDIDATES[`dd_${drawdown}_lode_10000_age_20000`] = candidate({ ...LODE, drawdown });
+CANDIDATES.pop_2_dd_2_lode_10000_age_20000 = candidate({ ...LODE, population: 2, drawdown: 2 });
+// The price of a life kept (E73: an avoidable death costs about one dwarf held through the second half): deaths scale with population.
+for (const population of [1.5, 2, 3]) {
+  CANDIDATES[`pop_${population}_deaths_${10 * population}_lode_10000_age_20000`] = candidate({ ...LODE, population, deaths: 10 * population });
+}
 CANDIDATES.recorded.recorded = true;
 
 // Per-step rewards of one game under a candidate, as [tick, reward] pairs; nothing after extinction.
@@ -270,17 +298,55 @@ function screen(options) {
   const fieldIndex = (d, name) => d.fields.indexOf(name);
   const rowsOf = (d, g) => g.rows.map((r) => ({ tick: r[fieldIndex(d, 'tick')], pop: r[fieldIndex(d, 'pop')] }));
   const avoidableOf = (d, g) => { const i = fieldIndex(d, 'avoidableDeaths'); const last = g.rows[g.rows.length - 1]; return i >= 0 && last ? Number(last[i]) || 0 : 0; };
-  const goal20 = Object.fromEntries(data.map((d, i) => [names[i], d.games.map((g) => (options.goal === 'final'
+  // The first Age end (E239): the tick the Age counter first rises; not ended ranks after every ended game, extinct last.
+  const ageEndOf = (d, g) => {
+    const i = fieldIndex(d, 'cycle');
+    const row = i >= 0 ? g.rows.find((r) => Number(r[i]) > 0) : null;
+    if (row) return row[fieldIndex(d, 'tick')];
+    return g.extinct !== null ? 3 * d.horizon.ticks : 2 * d.horizon.ticks;
+  };
+  const goal20 = Object.fromEntries(data.map((d, i) => [names[i], d.games.map((g) => (options.goal === 'age' ? -ageEndOf(d, g) : options.goal === 'final'
     ? (g.extinct !== null ? 0 : g.final)
     : options.goal === 'lives' ? latePop(rowsOf(d, g), d.horizon.ticks) - options.lifeWeight * avoidableOf(d, g)
       : latePop(rowsOf(d, g), d.horizon.ticks)))]));
   const goal8 = {};
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
   console.log(`[reward-screen] ${data.length} players x ${data[0].games.length} games, ${ticks} ticks, gamma ${gamma} per decision, goal ${options.goal}`);
   console.log('players: ' + names.map((n) => `${n} (pop ${(goal20[n].reduce((a, b) => a + b, 0) / goal20[n].length).toFixed(0)}, `
     + `ext ${data[names.indexOf(n)].games.filter((g) => g.extinct !== null).length})`).join(', '));
   const council = names.indexOf('default');
   const report = { session: options.session, gamma, starts, goal: options.goal, players: names, candidates: {} };
-  const header = ['candidate', 'agree20', 'tau20', ...starts.map((s) => `agr@${s / 1000}k`), 'agree8', 'council-policies (z)'];
+  // --pair a,b (E243): the paired reward difference a - b over the same games (z), e.g. the champion against a candidate
+  // the gate ranked behind it, so a reward that ranks that pair the gate's way shows a positive z.
+  const pair = options.pair ? options.pair.split(',').map((n) => n.trim()) : null;
+  if (pair && (pair.length !== 2 || pair.some((n) => !names.includes(n)))) throw new Error(`--pair needs two of: ${names.join(', ')}`);
+  if (pair) console.log(`pair: ${pair[0]} - ${pair[1]}, Age end ${(mean(goal20[pair[0]]) - mean(goal20[pair[1]])).toFixed(0)} goal points for ${pair[0]} (with --goal age: ticks sooner)`);
+  // The efficiency rule's clear verdicts (E243, with --goal age): same-seed pairs where one player ends the first Age
+  // sooner and keeps no fewer dwarves over the span both lived (the gate's Age mode would rank them that way whatever
+  // its thresholds); each candidate is scored on the share of them its return ranks the same way.
+  const clearPairs = [];
+  const tradePairs = [];
+  if (options.goal === 'age') {
+    const games = data.map((d) => d.games.map((g) => ({ rows: rowsOf(d, g), end: ageEndOf(d, g) })));
+    const spanPop = (rows, span) => { const xs = rows.filter((r) => r.tick <= span); return xs.reduce((a, r) => a + r.pop, 0) / Math.max(1, xs.length); };
+    for (let a = 0; a < data.length; a += 1) {
+      for (let b = a + 1; b < data.length; b += 1) {
+        data[a].games.forEach((_, g) => {
+          const A = games[a][g];
+          const B = games[b][g];
+          if (A.end === B.end) return;
+          const span = Math.min(A.end, B.end, ticks);
+          const sooner = A.end < B.end ? 1 : -1;
+          if (sooner === (spanPop(A.rows, span) >= spanPop(B.rows, span) ? 1 : -1)) clearPairs.push({ a: names[a], b: names[b], g, better: sooner });
+          // E249: a trade-off pair, the Age sooner bought with fewer dwarves over the common span; the gate's span guard
+          // refuses the sooner player, so a reward that agrees with the gate ranks the larger colony first.
+          else tradePairs.push({ a: names[a], b: names[b], g, better: -sooner });
+        });
+      }
+    }
+  }
+  const efficiency = {};
+  const header = ['candidate', 'agree20', 'tau20', ...starts.map((s) => `agr@${s / 1000}k`), 'agree8', ...(pair ? ['pair (z)'] : []), 'council-policies (z)'];
   console.log(header.join(' | '));
   for (const [name, reward] of Object.entries(CANDIDATES)) {
     const total = {};
@@ -300,7 +366,6 @@ function screen(options) {
         for (const s of starts) disc[s][key].push(discounted(steps, s, gamma));
       }
     });
-    const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const entry = {
       agree20: pairAgreement(total, goal20),
       tau20: kendall(names.map((n) => mean(total[n])), names.map((n) => mean(goal20[n]))),
@@ -308,6 +373,17 @@ function screen(options) {
       agree8: pairAgreement(total8, goal8),
       councilVsPolicies: {},
     };
+    if (clearPairs.length) {
+      const share = (values) => clearPairs.filter((p) => Math.sign(values[p.a][p.g] - values[p.b][p.g]) === p.better).length / clearPairs.length;
+      entry.efficiency = { whole: share(total), ...Object.fromEntries(starts.map((st) => [st, share(disc[st])])) };
+      const trade = (values) => tradePairs.filter((p) => Math.sign(values[p.a][p.g] - values[p.b][p.g]) === p.better).length / Math.max(1, tradePairs.length);
+      entry.tradeOff = { whole: trade(total), ...Object.fromEntries(starts.map((st) => [st, trade(disc[st])])) };
+      efficiency[name] = entry.efficiency;
+    }
+    if (pair) {
+      const p = paired(total[pair[0]], total[pair[1]]);
+      entry.pair = { mean: +(p.mean / (ticks / 10)).toFixed(4), z: +p.z.toFixed(2) };
+    }
     if (council >= 0) {
       for (const n of names.filter((x) => x !== 'default' && data[names.indexOf(x)].player.startsWith('policy:'))) {
         const p = paired(total.default, total[n]);
@@ -317,12 +393,30 @@ function screen(options) {
     if (name === 'recorded') {
       // The replay must reproduce the probe's own outcome score, or the screen measures something else.
       const worst = Math.max(...data.flatMap((d, i) => d.games.map((g, k) => Math.abs(total[names[i]][k] / ticks - g.score))));
-      if (worst > 1e-9) throw new Error(`recorded replay differs from the probe outcome score by ${worst}`);
+      // The signal rows keep the lode's progress to 6 decimals (challenge_probe signalRow): a recording made with a lode
+      // weight replays within that rounding (E243), a few ends of the way at most per game.
+      const lodeWeight = Math.max(0, ...data.map((d) => Number((d.rewardSettings || {}).lode) || 0));
+      const tolerance = 1e-9 + (lodeWeight * 4 * 5e-7) / ticks;
+      if (worst > tolerance) throw new Error(`recorded replay differs from the probe outcome score by ${worst}`);
     }
     report.candidates[name] = entry;
     console.log([name.padEnd(20), entry.agree20.toFixed(3), entry.tau20.toFixed(2),
       ...starts.map((s) => entry.discountedAgreement[s].toFixed(3)), entry.agree8.toFixed(3),
+      ...(pair ? [`${entry.pair.z >= 0 ? '+' : ''}${entry.pair.z}`] : []),
       Object.entries(entry.councilVsPolicies).map(([n, v]) => `${n} ${v.z >= 0 ? '+' : ''}${v.z}`).join(' ')].join(' | '));
+  }
+  if (clearPairs.length) {
+    console.log(`efficiency rule: ${clearPairs.length} clear pairs (one player ends the Age sooner with no fewer dwarves over the common span)`);
+    console.log(['candidate', 'whole', ...starts.map((st) => `@${st / 1000}k`)].join(' | '));
+    for (const [name, e] of Object.entries(efficiency)) {
+      console.log([name.padEnd(20), e.whole.toFixed(3), ...starts.map((st) => e[st].toFixed(3))].join(' | '));
+    }
+    console.log(`trade-off pairs: ${tradePairs.length} (the Age sooner with fewer dwarves over the common span; share ranking the larger colony first)`);
+    console.log(['candidate', 'whole', ...starts.map((st) => `@${st / 1000}k`)].join(' | '));
+    for (const [name, entry] of Object.entries(report.candidates)) {
+      const e = entry.tradeOff;
+      if (e) console.log([name.padEnd(20), e.whole.toFixed(3), ...starts.map((st) => e[st].toFixed(3))].join(' | '));
+    }
   }
   const out = path.join(options.session, 'reward_screen.json');
   fs.writeFileSync(out, `${JSON.stringify(report, null, 1)}\n`);

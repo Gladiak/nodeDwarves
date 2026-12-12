@@ -5,6 +5,8 @@
 // coloured verdict per cycle (green promoted, orange not promoted). Pure formatting and estimation helpers;
 // scripts/ai/ai_train.js owns the process, the files and the full log (<session>/train.log).
 
+const { ageShift } = require('./ai_status');
+
 const COLORS = { green: '\x1b[32m', orange: '\x1b[38;5;208m', red: '\x1b[31m', dim: '\x1b[2m', bold: '\x1b[1m' };
 const RESET = '\x1b[0m';
 
@@ -132,12 +134,41 @@ function verdictLines({ now, record, entry, explain, championName }, color) {
     const d = h && h.vsAgainst;
     if (d) {
       const who = entry.against === 'council' ? 'the council' : 'the champion';
-      lines.push(`    vs ${who} at ${entry.rule.horizon}: reward per tick ${signed(d.rpp.mean, 4)}, `
-        + `second-half population ${signed(d.latePop.mean, 1)}, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`);
+      lines.push(entry.rule.mode === 'age' && d.ageEnd
+        ? `    vs ${who} to the first Age end: ${ageShift(-d.ageEnd.mean)}, `
+          + `${signed(d.spanPop.mean, 1)} dwarves over the common span, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`
+        : `    vs ${who} at ${entry.rule.horizon}: reward per tick ${signed(d.rpp.mean, 4)}, `
+          + `second-half population ${signed(d.latePop.mean, 1)}, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`);
     }
     explain(entry).forEach((reason) => lines.push(`    ${reason}`));
   }
   return lines;
 }
 
-module.exports = { colorsEnabled, paint, clock, duration, cycleHours, planCycles, trainingHealth, stageText, healthLine, verdictLines };
+// The candidate's lineage score in words (E250): its gain against the champion over the fixed and fresh games
+// together, at the gate's lower bound, and whether it now leads the line.
+function lineageText(lineage) {
+  if (!Number.isFinite(lineage.mean)) return 'not played to the Age end';
+  const lower = Math.round(lineage.lower);
+  const bound = !Number.isFinite(lineage.lower) ? '' : lower >= 0 ? `, at least ${lower} sooner at 1 SE` : `, up to ${-lower} later at 1 SE`;
+  const span = Number.isFinite(lineage.spanPop) ? `, ${signed(lineage.spanPop, 1)} dwarves over the common span` : '';
+  return `${ageShift(-lineage.mean)}${bound}${span}`;
+}
+
+function lineageLine(lineage, change, leader, color) {
+  const games = lineage.games ? ` (${lineage.games.fixed} fixed + ${lineage.games.fresh} fresh games)` : '';
+  if (change && change.changed && leader.file) {
+    return paint(`    NEW LEADER of the line${games}: ${lineageText(lineage)}; the next cycles continue it`, 'green', color);
+  }
+  if (change && change.changed) return paint('    the new champion leads the line', 'green', color);
+  const why = lineage.ok ? `not above the leader (${leader.file ? leader.name : 'the champion'})` : lineage.reasons.join('; ');
+  return `    line${games}: ${lineageText(lineage)}; the leader stays (${why})`;
+}
+
+// The leader chosen with --leader, scored against the champion.
+function leaderLine(leader, lineage, color) {
+  return paint(`    the line starts from ${leader.name}: ${lineageText(lineage)}`, 'bold', color);
+}
+
+module.exports = { colorsEnabled, paint, clock, duration, cycleHours, planCycles, trainingHealth, stageText, healthLine, verdictLines,
+  lineageLine, leaderLine };

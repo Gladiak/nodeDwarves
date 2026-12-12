@@ -17,6 +17,8 @@ const { getWaterCrossingSettings, isOpenWaterType, isFrozenSeason, isThinIce, on
 const { fieldDisplayStage } = require('../map/living_map');
 const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
+const { getHealthSettings, latrineLevel, sanitationCapacity } = require('../../simulation/people/health');
+const { lodeView } = require('../../simulation/economy/lode');
 const { slugKey, maybeT } = require('../../i18n');
 const { resolveYearTicks } = require('../../telemetry/vitals');
 const { seasonName } = require('../../telemetry/calendar');
@@ -366,11 +368,13 @@ function structureInfo(structure, state, config, tr) {
     const waiting = dwarves.filter((dwarf) => dwarf && dwarf.sick && !dwarf.sick.treated).length;
     details.push([tr('lens.detail.sick_waiting'), String(waiting), waiting ? BAD : VALUE]);
   } else if (type === 'latrine') {
-    const serves = Math.max(1, Number(config.health && config.health.sanitation && config.health.sanitation.capacityPerLatrine) || 20);
+    const settings = getHealthSettings(config);
+    const serves = settings.capacityPerLatrine * latrineLevel(structure);
     const latrines = (state.structures || []).filter((entry) => entry && entry.type === 'latrine').length;
+    const capacity = sanitationCapacity(state, settings);
     facts.push(tr('lens.here.serves', { count: serves }));
-    details.push([tr('lens.detail.latrines'), tr('lens.detail.latrines_value', { count: latrines, dwarves: latrines * serves, people: dwarves.length }),
-      latrines * serves < dwarves.length ? STATUS_COLOR.watch : VALUE]);
+    details.push([tr('lens.detail.latrines'), tr('lens.detail.latrines_value', { count: latrines, dwarves: capacity, people: dwarves.length }),
+      capacity < dwarves.length ? STATUS_COLOR.watch : VALUE]);
   } else if (type === 'ruins') {
     const ruins = state.ruins || {};
     const relics = Object.keys((config.ruins && config.ruins.artifacts && config.ruins.artifacts.pool) || {}).length;
@@ -438,6 +442,17 @@ function structureInfo(structure, state, config, tr) {
   }
   const node = (type === 'well' || type === 'mine') ? nodeAt(state, structure.x, structure.y) : null;
   if (node) facts.push(tr('lens.here.node', { resource: tr(`lens.resources.${node.id}`, null, node.id), remaining: num(Math.max(0, node.remaining)), capacity: num(node.capacity) }));
+  // A mine and the lode: the way to the Age's end and the surface veins left (LODE.md).
+  const lode = type === 'mine' ? lodeView(state, config) : null;
+  if (lode) {
+    details.push([tr('lens.detail.lode'), tr('lens.detail.lode_value', { pct: Math.floor(100 * lode.progress) })]);
+    if (lode.surfaceCap) {
+      const left = Math.max(0, Math.ceil(100 * (1 - lode.surface / lode.surfaceCap)));
+      details.push([tr('lens.detail.surface_veins'), lode.surfaceDry ? tr('lens.detail.surface_veins_dry') : tr('lens.detail.surface_veins_left', { pct: left }),
+        lode.surfaceDry ? STATUS_COLOR.watch : VALUE]);
+      if (lode.surfaceDry) reasons.push({ status: 'watch', text: tr('lens.why.surface_veins_dry') });
+    }
+  }
   if (slots > 0) facts.push(tr('lens.here.workers_of', { count: workers.length, slots }));
   else if (workers.length > 0) facts.push(tr('lens.here.workers', { count: workers.length }));
   if (workers.length) details.push([tr('lens.detail.at_work'), nameList(workers, state, config, 4)]);

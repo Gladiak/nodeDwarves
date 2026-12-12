@@ -51,8 +51,8 @@ function explain(entry) {
   // Pooled guards (A4): the fixed games screen only the primary gain, the guards come with the confirmation.
   const pooledRule = Boolean(rule.confirm && rule.confirm.enabled && rule.confirm.poolGuards);
   const fixed = 'on the fixed games ';
-  const screenLine = `better at ${rule.horizon} ${fixed}(reward per tick ${signed(primary.vsAgainst.rpp.mean, 4)}, `
-    + `lower bound ${signed(gate.lowerBound, 4)})${pooledRule ? '' : ` and not worse at ${rule.guardHorizon}`}`;
+  const screenLine = `better at ${rule.horizon} ${fixed}(${gainText(rule, primary.vsAgainst, gate.lowerBound)})`
+    + `${pooledRule ? '' : ` and not worse at ${rule.guardHorizon}`}`;
   const plain = (h) => h;
   const long = entry.longPath;
   if (gate.path === 'long' && long) {
@@ -84,12 +84,31 @@ function explain(entry) {
   const pooled = confirm.pooled;
   const guardWhere = pooled ? `${rule.guardHorizon} over all ${pooled.games} games, fixed and fresh` : `fresh ${rule.guardHorizon}`;
   if (gate.pass) {
-    return [screenLine, `confirmed on ${fresh.games} fresh games (reward per tick ${signed(fresh.vsAgainst.rpp.mean, 4)}, `
-      + `lower bound ${signed(confirm.lowerBound, 4)} at z ${rule.confirm.lcbZ}) and not worse at ${guardWhere}`];
+    return [screenLine, `confirmed on ${fresh.games} fresh games (${gainText(rule, fresh.vsAgainst, confirm.lowerBound)} at z ${rule.confirm.lcbZ}) `
+      + `and not worse at ${guardWhere}`];
   }
   const horizons = pooled ? { ...confirm.horizons, [rule.guardHorizon]: pooled } : confirm.horizons;
   return [`${screenLine}, but:`, ...testReasons(horizons, rule, confirm.lowerBound, confirm.failedGuards, confirm.skipped,
     (h) => `fresh ${h}`, (h) => (h === rule.guardHorizon && pooled ? guardWhere : `fresh ${h}`)), ...longLine, ...baselineLine];
+}
+
+// True when an entry was judged by the gate's Age mode (E237); older entries carry no mode and are rpp.
+const ageMode = (rule) => rule.mode === 'age';
+
+// How much sooner (positive) or later (negative) an Age ended, in words.
+function ageShift(sooner) {
+  const ticks = Math.round(sooner);
+  if (ticks === 0) return 'the Age ends at the same tick';
+  return `the Age ends ${Math.abs(ticks)} ticks ${ticks > 0 ? 'sooner' : 'later'}`;
+}
+
+// The primary gain of a test in words: reward per tick, or with the Age mode how much sooner the Age ended.
+function gainText(rule, vs, lowerBound) {
+  if (ageMode(rule)) {
+    return `${ageShift(-vs.ageEnd.mean)}, at least ${Math.round(lowerBound)} sooner at 1 SE, `
+      + `${signed(vs.spanPop.mean, 1)} dwarves over the common span`;
+  }
+  return `reward per tick ${signed(vs.rpp.mean, 4)}, lower bound ${signed(lowerBound, 4)}`;
 }
 
 // Plain-language reasons of a failed test (fixed, fresh or pooled games): primary gain, then failed guards.
@@ -97,12 +116,19 @@ function testReasons(horizons, rule, lowerBound, failedGuards, skipped, primaryA
   const primary = horizons[rule.horizon];
   const guard = horizons[rule.guardHorizon];
   const reasons = [];
-  const delta = primary.vsAgainst.rpp.mean;
   const at = primaryAt(rule.horizon);
   const gat = guardAt(rule.guardHorizon);
-  if (delta < rule.minImprove) reasons.push(`no clear gain at ${at} (reward per tick ${signed(delta, 4)}, needs +${rule.minImprove})`);
-  else if (lowerBound <= 0) reasons.push(`gain at ${at} not certain yet (${signed(delta, 4)}, but it could still be zero: lower bound ${signed(lowerBound, 4)})`);
+  if (ageMode(rule)) {
+    const sooner = primary.vsAgainst.ageEnd ? -primary.vsAgainst.ageEnd.mean : 0;
+    if (sooner < rule.age.minImprove) reasons.push(`no clear gain at ${at} (${ageShift(sooner)}, needs ${rule.age.minImprove} sooner)`);
+    else if (lowerBound <= 0) reasons.push(`gain at ${at} not certain yet (${ageShift(sooner)}, but it could still be later: lower bound ${Math.round(lowerBound)})`);
+  } else {
+    const delta = primary.vsAgainst.rpp.mean;
+    if (delta < rule.minImprove) reasons.push(`no clear gain at ${at} (reward per tick ${signed(delta, 4)}, needs +${rule.minImprove})`);
+    else if (lowerBound <= 0) reasons.push(`gain at ${at} not certain yet (${signed(delta, 4)}, but it could still be zero: lower bound ${signed(lowerBound, 4)})`);
+  }
   const of = (metric) => guard && guard.vsAgainst[metric];
+  const pof = (metric) => primary.vsAgainst[metric];
   const words = {
     rpp: () => `lower reward per tick at ${gat} (${signed(of('rpp').mean, 4)})`,
     latePop: () => `fewer dwarves in the second half at ${gat} (${signed(of('latePop').mean, 1)})`,
@@ -110,7 +136,17 @@ function testReasons(horizons, rule, lowerBound, failedGuards, skipped, primaryA
     extinctions: () => `more extinctions at ${gat} (${guard.policy.extinctions} vs ${guard.against.extinctions} of ${guard.games})`,
     avoidable: () => `more avoidable deaths at ${gat} (${signed(of('avoidable').mean, 1)} per game)`,
   };
-  for (const metric of failedGuards) reasons.push(words[metric] ? words[metric]() : `${metric} worse at ${gat}`);
+  // The Age mode's guards on the gate horizon, keyed `<horizon>:<metric>`.
+  const ageWords = {
+    spanPop: () => `fewer dwarves over the common span at ${at} (${signed(pof('spanPop').mean, 1)})`,
+    ageMissing: () => `more Ages not ended at ${at} (${primary.policy.ageMissing} vs ${primary.against.ageMissing} of ${primary.games})`,
+    extinctions: () => `more extinctions at ${at} (${primary.policy.extinctions} vs ${primary.against.extinctions} of ${primary.games})`,
+  };
+  for (const key of failedGuards) {
+    const [where, metric] = key.includes(':') ? key.split(':') : [null, key];
+    if (where !== null && where === rule.horizon && ageWords[metric] && pof(metric)) reasons.push(ageWords[metric]());
+    else reasons.push(words[metric] && of(metric) ? words[metric]() : `${metric} worse at ${where || gat}`);
+  }
   if (skipped.length) reasons.push(`${skipped.map(primaryAt).join(', ')} not played: the ${at} test failed first`);
   return reasons;
 }
@@ -200,9 +236,13 @@ function progressLines(entries, champion) {
     + `${stopped.length} training runs stopped by a guardrail.`];
   if (judged.length) {
     const closest = judged.reduce((a, b) => (b.gate.lowerBound > a.gate.lowerBound ? b : a));
-    const best = judged.reduce((a, b) => (b.horizons[b.rule.horizon].vsAgainst.rpp.mean > a.horizons[a.rule.horizon].vsAgainst.rpp.mean ? b : a));
+    // The primary gain of an entry in its own mode's units (bigger is better): reward per tick, or ticks sooner.
+    const gain = (e) => { const vs = e.horizons[e.rule.horizon].vsAgainst; return ageMode(e.rule) ? -(vs.ageEnd ? vs.ageEnd.mean : 0) : vs.rpp.mean; };
+    const best = judged.reduce((a, b) => (gain(b) > gain(a) ? b : a));
     lines.push(`  closest to promotion: ${closest.name} (lower bound ${signed(closest.gate.lowerBound, 4)}; promotion needs it above 0)`);
-    lines.push(`  best ${best.rule.horizon} gain: ${best.name} (reward per tick ${signed(best.horizons[best.rule.horizon].vsAgainst.rpp.mean, 4)}; needs +${best.rule.minImprove})`);
+    lines.push(ageMode(best.rule)
+      ? `  best ${best.rule.horizon} gain: ${best.name} (${ageShift(gain(best))}; needs ${best.rule.age.minImprove} sooner)`
+      : `  best ${best.rule.horizon} gain: ${best.name} (reward per tick ${signed(gain(best), 4)}; needs +${best.rule.minImprove})`);
   }
   return lines;
 }
@@ -261,7 +301,7 @@ function main() {
     + '\nROLLBACK = a champion restored by ai:rollback. Columns compare the candidate with its "vs" player.');
 }
 
-module.exports = { explain, row, tierLines };
+module.exports = { explain, row, tierLines, ageShift };
 
 if (require.main === module) {
   try {

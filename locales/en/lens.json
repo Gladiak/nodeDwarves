@@ -268,6 +268,7 @@
     "expecting": "expecting"
   },
   "why": {
+    "surface_veins_dry": "The surface veins are spent: the mine brings up stone, the ore lies below",
     "house_full": "House full: {occupants}/{beds} beds",
     "source_dry": "The source is dry",
     "source_low": "The source is running low",
@@ -309,6 +310,11 @@
     }
   },
   "detail": {
+    "lode": "Lode",
+    "lode_value": "{pct}% worked out",
+    "surface_veins": "Surface veins",
+    "surface_veins_left": "{pct}% left",
+    "surface_veins_dry": "spent",
     "residents": "Residents",
     "household": "Household",
     "household_value": "{adults} adults · {children} children · {elders} elders",

@@ -121,6 +121,16 @@ Game v2 (**v3.0.0 - The Living Land**) made the colony feed itself from fields, 
   observation and rapid endgame trials. Critical beats temporarily slow the visible loop, legendary
   beats briefly hold it, and every accelerated tick still runs the full simulation, AI cadence, and
   endgame checks without changing PPO inputs.
+- ⛏️ An Age ends when the colony has worked out its mountain's lode. Half of it lies in the surface veins, which
+  the mines bring up first (the more levels a mine has, the more miners it holds); then the miners must follow the
+  ore down into the Underrealm, where every miner on a floor makes its veins refill faster. The dashboard shows how
+  much of the lode is worked out, the lens on a mine shows the surface veins left, and the Event Log tells when they
+  run dry. The Colony Report has a **Lode** tile on its Overview (the way to the Age's end, its line over the years
+  and how many years are left at the last year's pace, also told under "next year") and a Lode card on its Frontier
+  page (surface veins, ore from below, the pace and the Age's end). Colonies saved before 3.8.0 finish their Age by the ruins' artifacts.
+  🌅 When the Age ends, the map fades out and a panel closes it: how many years it lasted, how much of the lode was
+  worked out, how deep the colony dug, its dwarves at the end and at their peak, births and deaths, and the moments
+  the Chronicle kept; then the new hold's map fades in. `Enter` or `Space` moves the scene on.
 - 🗝️ Late-game relic expeditions remain dangerous but feasible: the maximum D10 loadout can enter the
   warning band, while repeat artifact hunts use a D9 readiness ceiling after the ruins are cleared.
 - 📖 Major lived deeds now follow each dwarf as a bounded, source-backed biography. Inspect separates
@@ -244,16 +254,16 @@ trained Classic champion (`--domestic policy`) on the same worlds.
 | Scenario | Difficulty | Focus |
 | --- | --- | --- |
 | `sheltered_basin` | Gentle | A basin no raider finds, a calm deep |
-| `great_range` | Gentle | One long mountain range |
+| `green_valley` | Gentle | Fertile lakeland, mild years, lighter needs (the largest colonies) |
 | `divided_halls` | Standard | Rivalries and grudges in a larger founding colony |
 | `arena_of_stone` | Standard | Larger tournaments, injuries and training |
 | `crowded_hearth` | Standard | Twenty settlers and costlier housing |
 | `canyon_plateau` | Standard | Tablelands, canyons and scarps |
-| `green_valley` | Standard | Fertile lakeland, mild years, lighter needs (the largest colonies) |
+| `great_range` | Standard | One long mountain range |
 | `free` | Standard | Unrestricted colony, random seed (shown in the menu, `r` rolls another) |
 | `border_council` | Standard | Camps, diplomacy and political pressure |
-| `lake_country` | Challenging | Lakes and marshes |
-| `perilous_hunt` | Challenging | Dangerous game and roaming beasts |
+| `lake_country` | Standard | Lakes and marshes |
+| `perilous_hunt` | Standard | Dangerous game and roaming beasts |
 | `lean_provisions` | Challenging | Eight settlers, thin stores, hungrier mouths |
 | `dry_stone` | Challenging | Dry steppe, droughts and thirst |
 | `hungry_hills` | Challenging | Poor soil, lean harvests, hard winters, hungrier mouths |
@@ -263,9 +273,9 @@ trained Classic champion (`--domestic policy`) on the same worlds.
 | `below_the_gate` | Hard | Early Deep Gate, fast frontier, restless deep |
 | `iron_winter` | Hard | Long, harsh winters |
 | `lean_years` | Hard | Dwarves eat and drink far more |
-| `raider_frontier` | Expert | Earlier, deadlier raids in three seasons |
+| `raider_frontier` | Hard | Earlier, deadlier raids in three seasons |
+| `last_hold` | Hard | Six survivors against every hardship |
 | `compound_crisis` | Expert | The Long Emergency: overlapping crises |
-| `last_hold` | Expert | Six survivors against every hardship |
 | `ashen_waste` | Expert | Parched, poor land under a cruel sky |
 
 💾 Saves live in `saves/`: one checkpoint per colony, autosaved every 600 ticks (and at least 30 s
@@ -436,6 +446,10 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
   numbers, and what was built and measured.
 - [TRADE.md](TRADE.md): how money, caravans and trade with towns beyond the map could make a colony rich 💰, and
   what that would change in today's game.
+- [LODE.md](LODE.md): a new end for the Age ⛏️: the colony works out its mountain's lode, and every system helps it
+  dig faster.
+- [BALANCE.md](BALANCE.md): what a dwarf is worth ⚖️: who works, who stands idle, and how a bigger colony could
+  really get more done.
 - [LIFE_SIM.md](LIFE_SIM.md): how the colony could become a life-sim sandbox 🏡: a family to follow across the
   generations, inner lives, the ancestors' gifts, a world forge, a hall of every colony played, and the Seven
   Kingdoms reborn as one realm among six neighbours 👑.
@@ -468,7 +482,7 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - `src/ai/` and `ai_server.js`: policy inference, outcome reward and training bridge.
 - `scripts/`: `test/` (the `npm test` suites), `validate/`, `ai/` (training recipe, scorecard, champion),
   `kingdoms/`, `bench/` (benchmarks, simulation fingerprint) and `tools/` (audits, config read checks, import cycle check, map export, cleanup).
-- `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`) and its venv bootstrap.
+- `python/`: the deterministic PPO trainer (`trainer_v2.py`, `v2/`), the policy widener (`expand_policy.py`) and its venv bootstrap.
 - `experiments/`: measurement tools for DEVELOPMENT.md 🧪 (outputs in git-ignored `experiments/runs/`).
 - `models/`: the promoted policy, written only by `npm run ai:promote` or `npm run ai:train`, the candidate
   registry `registry.jsonl` and the git-ignored archive of previous champions `history/`.

@@ -42,6 +42,7 @@ const { exportChronicle } = require('./src/chronicle_export');
 const { t } = require('./src/i18n');
 const { colonyName } = require('./src/identity/place_identity');
 const { buildCurrentChronicleSnapshot } = require('./src/simulation/narrative/chronicle');
+const { buildAgeSummary } = require('./src/render/map/transition');
 const {
   changeSpeedLevel,
   consumeSimulationAdvance,
@@ -941,7 +942,9 @@ function startEndgameTransition(state, config, runtime) {
   transition.fadeInTicks = transitionConfig.fadeInTicks;
   transition.message = pickTransitionMessage(transitionConfig.messages, state);
   transition.chronicleSummary = null;
+  transition.skip = false;
   transition.sourceCycle = Math.max(0, Number(state.cycleStats && state.cycleStats.count || 0));
+  transition.ageSummary = buildAgeSummary(state, config);
   state.ui.inspect.open = false;
   state.ui.legend.open = false;
   state.ui.telemetryPanel.open = false;
@@ -966,6 +969,12 @@ function advanceEndgameTransition(state, config, runtime) {
   }
 
   const phase = transition.phase;
+  // Enter or space ends the current phase: the fade out at once, the panel's wait, then the fade in.
+  if (transition.skip) {
+    transition.skip = false;
+    const length = phase === 'fadeOut' ? transition.fadeOutTicks : phase === 'hold' ? transition.holdTicks : transition.fadeInTicks;
+    transition.phaseTick = Math.max(transition.phaseTick, Math.max(1, Number(length || 0)) - 1);
+  }
   transition.phaseTick += 1;
 
   if (phase === 'fadeOut') {
@@ -1186,6 +1195,7 @@ function handleInput(text) {
       continue;
     }
     if (transitionActive) {
+      if (char === '\r' || char === '\n' || char === ' ') state.ui.transition.skip = true;
       i += 1;
       continue;
     }

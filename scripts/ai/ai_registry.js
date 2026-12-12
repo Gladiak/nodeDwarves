@@ -24,7 +24,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const REGISTRY_FILE = path.join(ROOT, 'models', 'registry.jsonl');
 const CHAMPION_FILE = path.join(ROOT, 'models', 'policy_best.json');
 const REGISTRY_VERSION = 1;
-const METRICS = ['pop', 'latePop', 'rpp', 'avoidable', 'extinctions'];
+// The gate's Age mode adds the Age end, the common-span population and the Ages not ended (E237).
+const METRICS = ['pop', 'latePop', 'rpp', 'avoidable', 'extinctions', 'ageEnd', 'spanPop', 'ageMissing'];
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const label = (file) => (path.relative(ROOT, file).startsWith('..') ? file : path.relative(ROOT, file));
@@ -128,7 +129,8 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
     kind: checkpoint ? 'checkpoint' : 'candidate', checkpoint,
     name: shortName(card.policy), policy: card.policy, policySha, against: card.against || 'council', againstSha,
     sources: String(card.sources).slice(0, 16), node: card.node || null, settings, run: runInfo(card.policy),
-    rule: { horizon: card.settings.gate.horizon, guardHorizon: card.settings.gate.guardHorizon,
+    rule: { mode: card.settings.gate.mode || 'rpp', age: card.settings.gate.age || null,
+      horizon: card.settings.gate.horizon, guardHorizon: card.settings.gate.guardHorizon,
       minImprove: card.settings.gate.minImprove, guards: card.settings.gate.guards, confirm: card.settings.gate.confirm || null,
       longPath: card.settings.gate.longPath || null, councilFloor: card.settings.gate.councilFloor || null,
       baseline: card.settings.gate.baseline || null },

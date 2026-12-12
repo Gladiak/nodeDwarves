@@ -5,6 +5,40 @@ const { clamp } = require('../../utils');
 const { fitLine, wrapLine } = require('../format');
 const { t } = require('../../i18n');
 const { translateEventText, translateChapterTitle, translateTransitionMessage } = require('../event_text');
+const { collectVitals } = require('../../telemetry/vitals');
+const { ageName } = require('../../telemetry/calendar');
+const { getPopulationPeak } = require('../../simulation/people/population');
+const { lodeView } = require('../../simulation/economy/lode');
+
+// Facts of the Age that ends, read before the reset and kept by the transition for its panel: its length, the
+// colony at its end and at its peak, births and deaths, the deepest floor opened and the share of the lode worked
+// out. Read-only.
+function buildAgeSummary(state, config) {
+  const vitals = collectVitals(state, config);
+  const ticks = Math.max(0, Number(state && state.tick || 0));
+  const underrealm = (state && state.underrealm) || null;
+  const underrealmOn = Boolean(config && config.underrealm && config.underrealm.enabled && underrealm);
+  const lode = lodeView(state, config);
+  return {
+    cycle: Math.max(0, Number(state && state.cycleStats && state.cycleStats.count || 0)),
+    ticks,
+    years: Math.max(1, Math.round(ticks / Math.max(1, vitals.yearTicks))),
+    population: vitals.population,
+    peak: getPopulationPeak(state),
+    births: vitals.births,
+    deaths: vitals.deaths,
+    avoidable: vitals.avoidableDeaths,
+    depth: underrealmOn ? Math.max(0, Number(underrealm.maxUnlockedDepth || 0)) : null,
+    maxDepth: underrealmOn ? Math.max(0, Number(underrealm.maxDepth || 0)) : null,
+    lodePct: lode && lode.reserve > 0 ? Math.round((100 * lode.extracted) / lode.reserve) : null,
+  };
+}
+
+// Event texts name dwarves with their id for the panels that look them up (`<dwarf_11>`); the transition panel
+// only tells the story, so the ids are left out.
+function withoutIds(text) {
+  return String(text || '').replace(/\s*<[A-Za-z]+_[0-9]+>/g, '');
+}
 
 // Apply a diagonal fade mask to the map grid.
 function applyTransitionMask(grid, transition, runtime) {
@@ -83,6 +117,7 @@ function buildTransitionPanel(state, config, runtime) {
     contentWidth,
     innerHeight,
     config,
+    transition.ageSummary || null,
   );
   const panelLines = buildPanelBox(lines, innerWidth, contentWidth);
 
@@ -99,17 +134,42 @@ function buildTransitionPanel(state, config, runtime) {
 }
 
 // Build inner lines for the transition panel.
-function buildTransitionLines(message, chronicleSummary, legacySummary, width, height, config = null) {
-  const maxContent = Math.max(1, Number(height || 1));
+function buildTransitionLines(message, chronicleSummary, legacySummary, width, height, config = null, ageSummary = null) {
+  // The key hint keeps the last row.
+  const maxContent = Math.max(1, Number(height || 1) - 1);
   const content = [];
 
-  pushLine(content, t(config, 'panels.transition.title'), width, 'hud_header');
+  const title = ageSummary
+    ? t(config, 'panels.transition.title_age', { age: ageName(ageSummary.cycle, config) }).toUpperCase()
+    : t(config, 'panels.transition.title');
+  pushLine(content, title, width, 'hud_header');
   content.push({ text: '', colorKey: null });
 
   const wrapped = wrapLine(message, width);
   const remaining = Math.max(1, maxContent - content.length);
   for (let i = 0; i < wrapped.length && i < remaining; i += 1) {
     pushLine(content, wrapped[i], width);
+  }
+
+  if (ageSummary && content.length < maxContent - 1) {
+    content.push({ text: '', colorKey: null });
+    const parts = [t(config, 'panels.transition.age_years', { count: ageSummary.years })];
+    if (ageSummary.lodePct !== null) parts.push(t(config, 'panels.transition.age_lode', { pct: ageSummary.lodePct }));
+    if (ageSummary.depth !== null) {
+      parts.push(t(config, 'panels.transition.age_depth', { depth: ageSummary.depth, max: ageSummary.maxDepth }));
+    }
+    const facts = [
+      parts.join(' · '),
+      t(config, 'panels.transition.age_people', { population: ageSummary.population, peak: ageSummary.peak }),
+      t(config, 'panels.transition.age_lives', { births: ageSummary.births, deaths: ageSummary.deaths,
+        avoidable: ageSummary.avoidable }),
+    ];
+    for (const fact of facts) {
+      for (const line of wrapLine(fact, width)) {
+        if (content.length >= maxContent) break;
+        pushLine(content, line, width);
+      }
+    }
   }
 
   if (chronicleSummary && content.length < maxContent) {
@@ -124,7 +184,7 @@ function buildTransitionLines(message, chronicleSummary, legacySummary, width, h
     for (const highlight of Array.isArray(chronicleSummary.highlights) ? chronicleSummary.highlights : []) {
       const legacySlots = legacySummary ? 1 : 0;
       if (content.length >= maxContent - legacySlots) break;
-      const summaryLine = `${translateChapterTitle(highlight.chapter, config)}: ${translateEventText(highlight.text, config)}`;
+      const summaryLine = `${translateChapterTitle(highlight.chapter, config)}: ${withoutIds(translateEventText(highlight.text, config))}`;
       const summaryWrapped = wrapLine(summaryLine, width);
       for (const line of summaryWrapped) {
         if (content.length >= maxContent - legacySlots) break;
@@ -147,10 +207,12 @@ function buildTransitionLines(message, chronicleSummary, legacySummary, width, h
   while (content.length < maxContent) {
     content.push({ text: '', colorKey: null });
   }
+  content.push({ text: t(config, 'panels.transition.hint'), colorKey: null, hint: true });
 
   return content.map((entry) => ({
     text: fitLine(entry.text, width),
     colorKey: entry.colorKey || null,
+    hint: Boolean(entry.hint),
   }));
 }
 
@@ -170,4 +232,4 @@ function applyTransitionPanel(grid, panel, colors, config) {
   applyFramedPanel(grid, panel, colors, config);
 }
 
-module.exports = { applyTransitionMask, buildTransitionPanel, applyTransitionPanel };
+module.exports = { applyTransitionMask, buildTransitionPanel, applyTransitionPanel, buildAgeSummary };

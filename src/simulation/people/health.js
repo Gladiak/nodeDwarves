@@ -58,6 +58,15 @@ function getHealthSettings(config) {
     buildCost: sanitation.buildCost || { wood: 2 },
     buildTicks: Math.max(1, num(sanitation.buildTicks, 15)),
     siteRadius: Math.max(2, num(sanitation.siteRadius, 12)),
+    // Latrine levels (open step 18, the user: fewer latrines raised in level, as houses are): a latrine of level L
+    // serves L x `capacityPerLatrine`; while one stands below `levelMax`, the plan raises the lowest instead of
+    // building another. Off: every latrine is level 1 and the plan only builds.
+    levels: {
+      enabled: Boolean(sanitation.levels && sanitation.levels.enabled === true),
+      levelMax: Math.max(1, Math.floor(num(sanitation.levels && sanitation.levels.levelMax, 1))),
+      raiseCost: (sanitation.levels && sanitation.levels.raiseCost) || {},
+      raiseTicks: Math.max(1, num(sanitation.levels && sanitation.levels.raiseTicks, 1)),
+    },
     marshRadius: Math.max(0, Math.floor(num(outbreak.marsh && outbreak.marsh.radius, 0))),
     marshFactor: Math.max(0, num(outbreak.marsh && outbreak.marsh.factor, 0)),
     hospital: {
@@ -126,6 +135,16 @@ function ensureHealthState(state) {
   return state.health;
 }
 
+// A latrine's level (1 unless latrine levels raised it).
+function latrineLevel(structure) {
+  return Math.max(1, Math.floor(num(structure && structure.level, 1)));
+}
+
+// Dwarves the colony's latrines serve: their levels times `capacityPerLatrine`.
+function sanitationCapacity(state, settings) {
+  return latrines(state).reduce((sum, structure) => sum + latrineLevel(structure), 0) * settings.capacityPerLatrine;
+}
+
 // Planned dwarves per latrine from the investment lever (planning only).
 function perLatrine(state, settings) {
   const investment = Math.min(1, Math.max(0, getLeverSetting(state, 'health.sanitation.investment', settings.investment)));
@@ -134,7 +153,7 @@ function perLatrine(state, settings) {
 
 // Sanitation deficit in [0, 2]: how far the population outgrows its latrines (fixed capacity per latrine).
 function sanitationDeficit(state, settings) {
-  const capacity = latrines(state).length * settings.capacityPerLatrine;
+  const capacity = sanitationCapacity(state, settings);
   const population = state.dwarves.length;
   if (population <= 0) return 0;
   return Math.min(2, Math.max(0, population / Math.max(1, capacity) - 1));
@@ -257,12 +276,36 @@ function updateHealth(state, config, runtime) {
   if (tick % (settings.interval * 10) === 0) {
     record.planned = record.planned.filter((site) => isBuildableCell(state, runtime, site.x, site.y));
     const wanted = Math.ceil(state.dwarves.length / perLatrine(state, settings));
-    if (record.planned.length === 0 && latrines(state).length < wanted) {
+    if (settings.levels.enabled) {
+      planLatrineLevels(state, runtime, settings, record, wanted);
+    } else if (record.planned.length === 0 && latrines(state).length < wanted) {
       const best = findSite(state, runtime, record, settings.siteRadius);
       if (best) record.planned.push(best);
     }
     planHospital(state, runtime, settings, record);
   }
+}
+
+// Latrine levels: the wanted latrines counted in levels; while one is short, the lowest latrine below `levelMax`
+// (the nearest to the village centre among equals) is raised, and only when every latrine is at its maximum is a
+// new one built. One raise or one site at a time; a raise whose latrine is gone is dropped. `record.raises` exists
+// only with the switch on.
+function planLatrineLevels(state, runtime, settings, record, wanted) {
+  const built = latrines(state);
+  record.raises = (record.raises || []).filter((id) => built.some((structure) => structure.id === id && latrineLevel(structure) < settings.levels.levelMax));
+  if (record.planned.length > 0 || record.raises.length > 0) return;
+  const levels = built.reduce((sum, structure) => sum + latrineLevel(structure), 0);
+  if (levels >= wanted) return;
+  const center = getVillageCenter(state, runtime) || { x: 0, y: 0 };
+  const dist = (structure) => Math.abs(structure.x - center.x) + Math.abs(structure.y - center.y);
+  const raisable = built.filter((structure) => latrineLevel(structure) < settings.levels.levelMax)
+    .sort((a, b) => (latrineLevel(a) - latrineLevel(b)) || (dist(a) - dist(b)) || String(a.id).localeCompare(String(b.id)));
+  if (raisable.length) {
+    record.raises.push(raisable[0].id);
+    return;
+  }
+  const best = findSite(state, runtime, record, settings.siteRadius);
+  if (best) record.planned.push(best);
 }
 
 // Nearest buildable non-fertile cell 3 to `radius` steps from the village centre, apart from planned sites.
@@ -337,15 +380,34 @@ registerTaskProvider({
       if (Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost)) break;
       out.push({ key: `latrine:${site.x},${site.y}`, target: site, workTicks: settings.buildTicks, priority: 1, data: { site } });
     }
+    for (const id of ensureHealthState(state).raises || []) {
+      const latrine = latrines(state).find((structure) => structure.id === id);
+      if (!latrine || !hasInputs(state.stockpile, settings.levels.raiseCost)) break;
+      out.push({ key: `latrine_raise:${id}`, target: { x: latrine.x, y: latrine.y }, workTicks: settings.levels.raiseTicks, priority: 1, data: { raiseId: id } });
+    }
     return out;
   },
   resolve(state, config, job) {
+    if (job.data.raiseId) {
+      const record = ensureHealthState(state);
+      const latrine = (record.raises || []).includes(job.data.raiseId) && latrines(state).find((structure) => structure.id === job.data.raiseId);
+      return latrine ? { x: latrine.x, y: latrine.y } : null;
+    }
     const { site } = job.data;
     return ensureHealthState(state).planned.some((entry) => entry.x === site.x && entry.y === site.y) ? site : null;
   },
   complete(state, config, job) {
     const settings = getHealthSettings(config);
     const record = ensureHealthState(state);
+    if (job.data.raiseId) {
+      record.raises = (record.raises || []).filter((id) => id !== job.data.raiseId);
+      const latrine = latrines(state).find((structure) => structure.id === job.data.raiseId);
+      if (!latrine || latrineLevel(latrine) >= settings.levels.levelMax || !hasInputs(state.stockpile, settings.levels.raiseCost)) return;
+      consumeInputs(state.stockpile, settings.levels.raiseCost);
+      latrine.level = latrineLevel(latrine) + 1;
+      record.stats.raised = num(record.stats.raised) + 1;
+      return;
+    }
     const { site } = job.data;
     record.planned = record.planned.filter((entry) => entry.x !== site.x || entry.y !== site.y);
     if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) return;
@@ -392,4 +454,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getHealthSettings, updateHealth, latrines, hospitals, sanitationDeficit, admitPatients, householdKeyOf };
+module.exports = { getHealthSettings, updateHealth, latrines, latrineLevel, sanitationCapacity, hospitals, sanitationDeficit, admitPatients, householdKeyOf };

@@ -16,6 +16,28 @@ const RELEASE_3_7_SWITCHES = [
   'fishing.weirs.enabled',
 ];
 
+// The rules a colony saved before 3.8.0 keeps: its Age began under the artifacts, so the lode (whose books would start
+// empty mid-Age) and the mine rules tuned for it stay off; it gains the release's other new keys (latrine levels, no
+// building in rivers and lakes) from the defaults on load.
+const RELEASE_3_8_KEEP = {
+  'endgame.trigger': 'artifacts',
+  'workPlan.lodeMining.enabled': false,
+  'structures.mine.minersPerLevel': 0,
+  'structures.mine.maxPerVillage': 0,
+  'underrealm.economy.veins.miner_pace': 0,
+};
+
+// Set a dotted config path, creating the objects on the way.
+function setPath(config, path, value) {
+  const keys = path.split('.');
+  let node = config;
+  for (const key of keys.slice(0, -1)) {
+    if (!node[key] || typeof node[key] !== 'object') node[key] = {};
+    node = node[key];
+  }
+  node[keys[keys.length - 1]] = value;
+}
+
 const MIGRATIONS = [
   // 3.2.0: the Explorers' Guild is on (E142). A 3.1.0 colony has no guild state and no `guild` config: it gains
   // the section from the defaults on load (`fillMissingConfig`) and its guild starts empty (rank I, no parties,
@@ -56,6 +78,15 @@ const MIGRATIONS = [
       if (node && keys[keys.length - 1] in node) node[keys[keys.length - 1]] = true;
     }
   } },
+  // 3.8.0: the lode Age end (LODE.md, E224-E228). A colony saved before it lived its Age under the artifacts; it
+  // keeps that rule and the old mines (`RELEASE_3_8_KEEP`) until its Age ends, and every later Age too, since a
+  // loaded colony keeps its saved rules. New saved state (`state.lode`, the latrines' `health.raises`) is created on
+  // the first tick that needs it, so nothing else in the graph needs lifting.
+  { to: '3.8.0', migrate: (session) => {
+    const config = session && session.config;
+    if (!config) return;
+    for (const [path, value] of Object.entries(RELEASE_3_8_KEEP)) setPath(config, path, value);
+  } },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -63,7 +94,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.7.0', digest: '0f5d21d4bb3e7d96' };
+const SESSION_SHAPE = { version: '3.8.0', digest: '0f5d21d4bb3e7d96' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

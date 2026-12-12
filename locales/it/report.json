@@ -159,6 +159,7 @@
     "aftermath": "dopo l'assedio"
   },
   "rows": {
+    "lode": "Filone",
     "wild_herds": "Mandrie selvatiche",
     "food": "Cibo",
     "water": "Acqua",
@@ -205,7 +206,11 @@
     "now": "Ora",
     "fishery": "Pesca",
     "coastal_water": "Acqua costiera",
-    "salt": "Sale"
+    "salt": "Sale",
+    "lode_surface": "Superficie",
+    "lode_deep": "Profondo",
+    "lode_pace": "Ritmo",
+    "lode_end": "Fine dell'era"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -319,6 +324,10 @@
     "calm": "Niente di urgente. Le energie libere vanno in migliorie e nel Sottoregno."
   },
   "progress": {
+    "lode": "scavato al {pct}%",
+    "lode_note": "L'era finisce quando il filone della montagna è esaurito.",
+    "lode_surface": "Vene di superficie scavate al {pct}%; il resto del filone è in profondità.",
+    "lode_dry": "Le vene di superficie sono esaurite: finora {deep} unità di minerale dal sottosuolo.",
     "gate_hidden": "porta non trovata",
     "gate_appears": "La porta nascosta appare quando la colonia si avvicina a {count} nani.",
     "gate_unknown": "La porta nascosta non è ancora stata trovata.",
@@ -414,6 +423,10 @@
     "world_events": {
       "title": "Eventi del mondo",
       "intro": "Richieste e occasioni a tempo."
+    },
+    "lode": {
+      "title": "Filone",
+      "intro": "Il minerale della montagna: l'era finisce quando è esaurito."
     }
   },
   "economy": {
@@ -587,7 +600,11 @@
     "temple": "tempio",
     "ruins": "rovine",
     "span_one": "{count} anno",
-    "span_other": "{count} anni"
+    "span_other": "{count} anni",
+    "lode": "FILONE",
+    "lode_to_end": "verso la fine dell'era",
+    "lode_end": "fine dell'era tra",
+    "lode_pace_unknown": "ritmo non ancora misurato"
   },
   "diagnosis": {
     "down": "COSA LA TIRA GIÙ",
@@ -648,6 +665,26 @@
     "population_next": "~{count} nani tra un anno",
     "omen": "presagio: {year} (x{omen})",
     "headline_calm": "nulla fa calare la colonia",
-    "headline_dead": "la colonia si è estinta"
+    "headline_dead": "la colonia si è estinta",
+    "lode_end": "l'era finisce tra {span} a questo ritmo"
+  },
+  "lode": {
+    "progress": "al {pct}% della via verso la fine dell'era",
+    "progress_note": "L'era finisce quando è scavato il {end}% del minerale della montagna: {extracted} unità su {target}.",
+    "surface": "vene scavate al {pct}%",
+    "surface_note": "Le miniere scavano prima le vene di superficie; poi il minerale va cercato in profondità.",
+    "surface_dry": "vene esaurite",
+    "surface_dry_note": "Le miniere ora danno solo pietra: il resto del filone è nel Sottoregno.",
+    "deep": "{amount} unità dal sottosuolo",
+    "deep_note": "Ogni minatore su un piano fa ricrescere più in fretta le sue vene.",
+    "pace": "{amount} unità l'anno",
+    "pace_note": "Il minerale scavato nell'ultimo anno.",
+    "pace_unknown": "Si misura dopo mezzo anno di campioni.",
+    "end": "tra circa {span}",
+    "end_note": "A questo ritmo; più minatori nelle miniere e in profondità la avvicinano.",
+    "end_unknown": "Si saprà quando il ritmo sarà misurato.",
+    "years_one": "{count} anno",
+    "years_other": "{count} anni",
+    "under_year": "meno di un anno"
   }
 }

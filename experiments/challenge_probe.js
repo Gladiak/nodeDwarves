@@ -249,7 +249,7 @@ function laborMix(state, config) {
 // signals plus the age structure, so alternative rewards can be replayed offline, and the growth and
 // reserves lever values (u in [0, 1]) of the action in force, -1 when the player sets no lever.
 const SIGNAL_FIELDS = ['tick', 'pop', 'avoidableDeaths', 'distressShare', 'reserve', 'depth',
-  'prestige', 'lifeAhead', 'fertile', 'elders', 'cycle', 'peak', 'growthLever', 'reservesLever'];
+  'prestige', 'lifeAhead', 'fertile', 'elders', 'cycle', 'peak', 'growthLever', 'reservesLever', 'lodeProgress'];
 function signalRow(tick, signals, state, config, action = null) {
   const levers = (action && action.levers) || {};
   const lever = (name) => (Number.isFinite(Number(levers[name])) ? +Number(levers[name]).toFixed(3) : -1);
@@ -269,13 +269,15 @@ function signalRow(tick, signals, state, config, action = null) {
   }
   return [tick, signals.population, signals.avoidableDeaths, signals.distressShare, signals.reserve,
     signals.depth, signals.prestige, +lifeAhead.toFixed(3), fertile, elders,
-    Number((state.cycleStats && state.cycleStats.count) || 0), signals.peak, lever('growth'), lever('reserves')];
+    Number((state.cycleStats && state.cycleStats.count) || 0), signals.peak, lever('growth'), lever('reserves'), +signals.lodeProgress.toFixed(6)];
 }
 
 // Run one episode and return its sampled trajectory. Optional in-process `hooks` (experiments/solidity_probe.js;
 // never sent to workers): `action(state, config, tick, action)` returns the action to step with (forced levers),
 // `after(state, config, tick, runtime)` reads the state after each tick, `stop(state, tick)` ends the episode early (the
-// first cycle end). Without hooks the episode is unchanged.
+// first cycle end). Without hooks the episode is unchanged. `options.stopAtAge` (scripts/ai/scorecard.js, the gate's
+// `age` mode; sent to workers) ends the episode at the first Age end, before the new Age's first tick is scored or
+// sampled, and records the tick as `ageEndTick` (null when the Age did not end by `options.ticks`).
 function runEpisode(task, options, hooks = {}) {
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const { buildRuntime } = require(path.join(ROOT, 'src', 'runtime'));
@@ -353,6 +355,7 @@ function runEpisode(task, options, hooks = {}) {
     // the state and its death counters; E83).
     let endedCycleDeaths = 0;
     let stoppedTick = null;
+    let ageEndTick = null;
     for (let tick = 1; tick <= options.ticks; tick += 1) {
       if ((tick - 1) % stepTicks === 0) {
         action = policy ? selectAction(state, config, policy) : buildAction(task.player, config, actionRng);
@@ -373,6 +376,7 @@ function runEpisode(task, options, hooks = {}) {
         }
         endedCycleDeaths += avoidableDeathCount(causesBefore);
         lastDeaths = {};
+        if (options.stopAtAge) { ageEndTick = tick; stoppedTick = tick; break; }
       }
       const birthsNow = Number(state.birthsCount || 0);
       births += birthsNow >= lastBirths ? birthsNow - lastBirths : birthsNow;
@@ -440,6 +444,7 @@ function runEpisode(task, options, hooks = {}) {
       terms: Object.fromEntries(Object.entries(reward.terms).map(([k, v]) => [k, v / options.ticks])) };
     return { ...task, ticks: options.ticks, sampleEvery: options.sampleEvery, startPop, extinctionTick, targets, flows,
       deaths, births, samples, reward: scored, progress, ...(stoppedTick !== null ? { stoppedTick } : {}),
+      ...(options.stopAtAge ? { ageEndTick } : {}),
       narrative, ...(signalRows ? { signalFields: SIGNAL_FIELDS, signals: signalRows } : {}) };
   } finally {
     Math.random = previousRandom;
@@ -516,7 +521,20 @@ function summarize(episode) {
       build: laborShare((l) => l.build), underrealm: laborShare((l) => l.underrealm), other: laborShare((l) => l.other),
     },
     resources,
+    // Played to the first Age end (`options.stopAtAge`): the tick it came (null if not by the cap) and the population
+    // on the sampling grid up to it, zeros after an extinction to the cap, for the gate's paired common-span measure.
+    ...('ageEndTick' in episode ? { age_end_tick: episode.ageEndTick, pop_series: popSeries(episode) } : {}),
   };
+}
+
+// Population on the sampling grid (every `sampleEvery` ticks) up to the episode's end; an extinct colony counts
+// zero to the planned ticks, a colony whose Age ended stops there.
+function popSeries(episode) {
+  const popAt = new Map(episode.samples.map((s) => [s.tick, s.pop]));
+  const end = episode.extinctionTick !== null ? episode.ticks : (episode.stoppedTick || episode.ticks);
+  const series = [];
+  for (let t = episode.sampleEvery; t <= end; t += episode.sampleEvery) series.push(popAt.get(t) || 0);
+  return series;
 }
 
 // `onEpisode(episode)`, optional: called as each game ends (the scorecard keeps finished games for a resume).

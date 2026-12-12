@@ -12,9 +12,13 @@
 //                 a bust after a boom costs (STRATEGY.md E46)
 //   extinction  - weight once, when the last dwarf dies (large: losing the colony must outweigh the
 //                 population area a boom earned before it, E46)
+//   lode        + weight x share of the way to the Age's end worked out this step (the lode Age end, E239:
+//                 the ore booked against the reserve's end share; an Age ending in the step counts its rest)
+//   ageEnd      + weight once per Age ended (the lode worked out, E239)
 // Weights live in `ai.reward`. Pure functions: no RNG, no state writes. Used by ai_server.js.
 
 const { getPopulationPeak } = require('../simulation/people/population');
+const { lodeView } = require('../simulation/economy/lode');
 
 const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease', 'guild', 'drowning'];
 
@@ -32,6 +36,8 @@ const DEFAULTS = {
   prestige: 0.2,
   drawdown: 1,
   extinction: 2000,
+  lode: 0,
+  ageEnd: 0,
 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -79,7 +85,24 @@ function computeOutcomeSignals(state, config) {
     reserve,
     depth: Math.max(0, Math.floor(num(state && state.underrealm && state.underrealm.maxUnlockedDepth))),
     prestige: Math.max(0, num(state && state.prestige && state.prestige.total)),
+    // The lode Age end (E239): Ages ended so far and the share of the way to this Age's end worked out.
+    cycle: Math.max(0, Math.floor(num(state && state.cycleStats && state.cycleStats.count))),
+    lodeProgress: lodeProgressOf(state, config),
   };
+}
+
+// Share of the way to the Age's end worked out (0 when the lode does not end the Age).
+function lodeProgressOf(state, config) {
+  const view = state ? lodeView(state, config) : null;
+  return view ? clamp(num(view.progress), 0, 1) : 0;
+}
+
+// The lode's progress over one step: within an Age the share gained; across Age ends the rest of the old Age's way
+// (each ended Age counts in full) plus the new Age's progress, so nothing is lost or counted twice at a reset.
+function lodeGain(previous, current) {
+  const ended = Math.max(0, num(current.cycle) - num(previous.cycle));
+  if (ended > 0) return Math.max(0, ended - num(previous.lodeProgress) + num(current.lodeProgress));
+  return Math.max(0, num(current.lodeProgress) - num(previous.lodeProgress));
 }
 
 // Avoidable deaths in a deaths-by-cause record (one cycle's counters).
@@ -116,6 +139,8 @@ function computeOutcomeReward(previous, current, config) {
     drawdown: current.peak > current.population
       ? -settings.drawdown * (num(current.peak) - current.population) / settings.populationScale : 0,
     extinction: current.population === 0 && prev.population > 0 ? -settings.extinction : 0,
+    lode: settings.lode ? settings.lode * lodeGain(prev, current) : 0,
+    ageEnd: settings.ageEnd ? settings.ageEnd * Math.max(0, num(current.cycle) - num(prev.cycle)) : 0,
   };
   const total = Object.values(terms).reduce((sum, value) => sum + value, 0);
   return { total, terms };
@@ -128,4 +153,5 @@ module.exports = {
   getOutcomeRewardSettings,
   computeOutcomeSignals,
   computeOutcomeReward,
+  lodeGain,
 };

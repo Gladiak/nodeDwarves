@@ -9,8 +9,11 @@ const { carryMythsAcrossCycle } = require('../culture/myths');
 const { carryTemplePrestigeAcrossCycle } = require('../culture/temple');
 const { carryWarriorCompanyAcrossCycle } = require('./warriors');
 const { carryRefinementTracker } = require('../../telemetry/refinement');
+const { lodeActive, lodeWorkedOut, lodeShare, surfaceVeinsDry } = require('../economy/lode');
 const {
   emitEndgameArtifactCollectionCompleted,
+  emitEndgameLodeSurfaceDry,
+  emitEndgameLodeWorkedOut,
   emitEndgameCycleClosed,
   emitEndgameWarriorCompanyCarriedOver,
 } = require('../narrative/endgame_events');
@@ -144,10 +147,26 @@ function updateEndgameDifficulty(state, config) {
   return multiplier;
 }
 
+// The lode's notice that the surface veins ran dry, once an Age (the tick kept in the lode's books as
+// `surfaceDryTick`, which a new Age starts afresh). The lode worked out is told by the reset, in the new Age's log.
+function announceLode(state, config) {
+  const lode = state && state.lode;
+  if (!lode) return;
+  if (!Number.isFinite(lode.surfaceDryTick) && surfaceVeinsDry(state, config)) {
+    lode.surfaceDryTick = Math.max(0, Number(state.tick || 0));
+    emitEndgameLodeSurfaceDry(state, config, { mined: Number(lode.bySource && lode.bySource.surface || 0) });
+  }
+}
+
 function shouldTriggerEndgameReset(state, config) {
   const endgame = getEndgameConfig(config);
   if (endgame.enabled === false) {
     return false;
+  }
+  // `endgame.trigger` "lode" (LODE.md): the Age ends once the mountain's lode is worked out to its end share.
+  if (lodeActive(config)) {
+    announceLode(state, config);
+    return lodeWorkedOut(state, config);
   }
   if (!areAllArtifactsFound(config, state)) {
     clearArtifactsCompletionTick(state);
@@ -174,6 +193,8 @@ function runEndgameReset(state, config, runtime, options = {}) {
   const foundArtifacts = state && state.ruins && state.ruins.artifactsFound
     ? Object.values(state.ruins.artifactsFound).filter(Boolean).length
     : 0;
+  const workedOut = lodeActive(config) && state && state.lode
+    ? { extracted: Number(state.lode.extracted || 0), share: lodeShare(state) } : null;
   const configOverride = buildResetConfig(config);
   const completedChronicle = finalizeCycleChronicle(state, config, { completedTicks });
   const nextState = createInitialState(configOverride, runtime);
@@ -205,6 +226,7 @@ function runEndgameReset(state, config, runtime, options = {}) {
         : value;
     }
   }
+  if (workedOut) emitEndgameLodeWorkedOut(state, config, workedOut);
   const cycleEvent = emitEndgameCycleClosed(state, config, {
     sourceCycle: stats.count,
     completedCycles: stats.count + 1,

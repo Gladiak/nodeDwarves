@@ -40,7 +40,17 @@ choices that worked.
 ```
 
 A candidate replaces the champion only when it is clearly better over long games, does not lose more
-dwarves or colonies, and stays at least as good as the hand-written council. Everything is recorded in
+dwarves or colonies, and stays at least as good as the hand-written council.
+
+The loop builds on its best candidate (E250). Besides the champion it keeps a *leader*: at first the
+champion itself, then the best candidate of the line. Every candidate is still judged against the champion,
+and also scored on the fixed games plus 24 fresh games of its own (seeded from its file, so new games every
+time and the same games on a rerun): when it ends the Age sooner at 1 SE with no fewer dwarves, no more
+extinctions and no more Ages left unended, and by more than the leader did, it becomes the leader. The next
+`continue` and `focus` cycles start from the leader's weights and optimizer, so small gains add up instead of
+starting again from the champion each time. A promoted candidate is the new champion and leads the line from
+there. The leader is kept in the session's `loop.json`; `--leader <policy>` starts a new session's line from
+the policy of an earlier run (scored first, from the cache when its games were played). Everything is recorded in
 `models/registry.jsonl`; a promotion can always be undone with `npm run ai:rollback`.
 
 ## 2. First setup
@@ -189,37 +199,42 @@ A promotion is green:
 
 ```text
 [22:29] PROMOTED cycle 2 focus in 1 h 38 min: fixed_train/c02_focus is the new champion
-    vs the champion at 20k: reward per tick +0.0257, second-half population +18.6, avoidable deaths -15.5 per game
-    better at 20k on the fixed games (reward per tick +0.0257, lower bound +0.0090)
-    confirmed on 48 fresh games (reward per tick +0.0372, lower bound +0.0232 at z 1) and not worse at 8k over all 72 games, fixed and fresh
+    vs the champion to the first Age end: the Age ends 1240 ticks sooner, +12.4 dwarves over the common span, avoidable deaths -1.5 per game
+    better at 20k on the fixed games (the Age ends 1240 ticks sooner, at least 905 sooner at 1 SE, +12.4 dwarves over the common span)
+    confirmed on 24 fresh games (the Age ends 980 ticks sooner, at least 702 sooner at 1 SE, +8.1 dwarves over the common span at z 1) and not worse at 8k over all 40 games, fixed and fresh
 ```
 
 A candidate that does not make it is orange:
 
 ```text
 [20:51] NOT PROMOTED cycle 1 continue in 56 min: the champion stays
-    vs the champion at 20k: reward per tick +0.0189, second-half population +32.1, avoidable deaths +14.5 per game
+    vs the champion to the first Age end: the Age ends 310 ticks sooner, -21.7 dwarves over the common span, avoidable deaths +0.5 per game
+    fewer dwarves over the common span at 20k (-21.7)
     8k not played: the 20k test failed first
-    below the council floor at 20k on the fixed games (rpp, avoidableRate worse than the council)
     3 of 4 cycles in a row without progress (the loop stops at 4)
 ```
 
-How to read the numbers (all per game, candidate minus champion, over 32 fixed games of 20,000 ticks):
+How to read the numbers (all per game, candidate minus champion, over the 16 fixed games of the long game, each
+played to its first Age end; the "20k" label is the horizon's name):
 
 | Number | What it is | Good sign |
 |---|---|---|
-| reward per tick | the training objective averaged over the whole game; an early extinction scores 0 for the ticks it did not live | positive, and its **lower bound** above 0 |
-| second-half population | mean population over ticks 10,000-20,000: did the colony last | positive |
+| ticks sooner | how much earlier the candidate ends the first Age (the lode worked out) | at least 200, and its **lower bound** ("at least") above 0 |
+| dwarves over the common span | mean population over the second half of the span both players lived, before either Age ended | not below zero beyond one standard error |
 | avoidable deaths | starvation, thirst, raids, disease, hunts, expeditions: deaths good play prevents | negative |
 | lower bound | the gain minus one standard error: "even if we were a bit lucky, it is still better" | above 0 |
+
+With `gate.mode` `rpp` (section 6.6) the lines show the reward per tick and the second-half population of 20,000-tick
+games instead, and the gain must reach +0.005.
 
 The reasons are the gate's rules in words. The common ones:
 
 | Reason | Meaning | What to do |
 |---|---|---|
-| `no clear gain at 20k (..., needs +0.005)` | not better enough on the long game | normal; the next cycle tries again |
-| `lower bound ... not above zero` | better on average, but within the noise | normal; a close miss resets the patience counter |
-| `below the council floor` | better than the champion but worse than the hand-written council on some metric (reward, second-half population, extinctions, or avoidable deaths per 100 dwarf-years) | the champion itself is weak there; focus cycles help |
+| `no clear gain at 20k (the Age ends ... ticks sooner or later, needs 200 sooner)` | not quicker enough to the Age end, or slower | normal; the next cycle tries again |
+| `gain at 20k not certain yet (... lower bound ...)` | quicker on average, but within the noise | normal; a close miss resets the patience counter |
+| `fewer dwarves over the common span` / `more Ages not ended` | quicker by sacrificing the colony, or stuck before the lode is worked out | a real fault; repeated, it points at the reward |
+| `below the council floor` | better than the champion but worse than the hand-written council on some metric (Age end, dwarves over the common span, extinctions) | the champion itself is weak there; focus cycles help |
 | `not confirmed on fresh games` | it won on the fixed games by luck | normal; protects you from lucky streaks |
 | `more extinctions / avoidable deaths at 8k` | it plays the early game more dangerously | a real fault; repeated, it points at the reward |
 | `8k not played: the 20k test failed first` | the cheaper test order stopped early | informational |
@@ -327,6 +342,8 @@ The policy is paid every step by a compact outcome reward (`src/ai/outcome_rewar
 | progress | +20 per Underrealm depth, +0.2 x prestige | the colony also builds a legacy |
 | drawdown | -1 x (cycle population peak - population) / 100 | a bust after a boom costs |
 | extinction | -2,000 once | losing the colony outweighs any boom before it |
+| lode | +10,000 x share of the way to the Age's end worked out (E239, E243) | under the lode an earlier Age end is the goal: the way to it pays steadily as the ore comes out |
+| Age end | +20,000 per Age ended (`ageEnd`, E243) | an Age ended sooner reaches the bonus sooner, so the discounted return the critic learns from favours it, from late starts too |
 
 The reward is a means; the **objective** is judged by the gate on whole games (section 6.6). A reward
 change is checked offline first (`experiments/reward_screen.js`): does it rank players the way the
@@ -378,6 +395,22 @@ Training uses Proximal Policy Optimization:
 | `focus` | the champion | like `continue`, but the scenarios where the champion gains least over the council get up to 2x the episodes | fixes weak spots (E84's promotion was a focus cycle) |
 | `fresh` | random weights | the full recipe | escapes a local optimum; rarely wins, but keeps the search honest |
 
+A continued cycle (`continue`, `focus`) learns on the champion's own observation: its feature list goes into the
+cycle's frozen phase configs (E240), so `ai.training.trainer.featureNames` can grow (the lode's three features since
+E240) without breaking the champion's continuation. Only a `fresh` cycle learns on the config's list. New features are
+grafted onto the champion, the rule since 2026-12-12 (E246, E247; a fresh training only when inputs are removed,
+reordered or change meaning, or the actions change): `python/expand_policy.py` widens the actor's and the critic's first layer
+with zero weights for the added inputs (so the policy plays exactly as before), takes their normalization statistics
+from a donor policy trained with them and gives the optimizer zero moments for them; the continued cycles then learn
+what the new inputs are worth.
+
+```bash
+.venv/bin/python python/expand_policy.py --policy models/policy_best.json --donor <policy trained on the full list> --out <file.json>
+```
+
+Installed as the champion (the old one archived in `models/history/` first, `node -e "require('./scripts/ai/ai_champion').archiveChampion()"`),
+the widened policy is the one every `continue` and `focus` cycle starts from.
+
 ### 6.6 The gate: how a champion is chosen
 
 Training reward is not the goal; the gate judges whole games with `scripts/ai/scorecard.js`:
@@ -394,6 +427,14 @@ Training reward is not the goal; the gate judges whole games with `scripts/ai/sc
 4. **Council floor**: against a champion, the candidate must also be no worse than the council on reward,
    second-half population, extinctions and avoidable deaths (1 SE), so champions never drift below the
    hand-written rules.
+
+**The Age mode** (`ai.evaluation.gate.mode` `age`, the default since E238; `rpp` is the gate described above, E237): under the lode an earlier Age end is the game's goal,
+but the 20k games play on past it and the new Age restarts from the founders, so rpp marks a colony down for ending
+its Age sooner (E236). In the Age mode the long game's 16 games run to the first Age end (at most
+`gate.age.capTicks`, 40,000) and step 1 becomes the efficiency rule of `DEVELOPMENT.md` section 3: the Age must end
+at least 200 ticks sooner with the gain minus 1 SE above zero, and the population over the span both players lived,
+extinctions and Ages not ended may not be worse beyond 1 SE; the confirmation, the 8k guards and the council floor
+(Age end, common-span population, extinctions) follow the same rule. The training reward pays the lode since E239 (section 6.2).
 
 All games are **paired**: candidate and champion play the very same seeds and scenarios, so the noise of the
 world cancels and the standard error is that of the differences. Results are cached by game code, config
@@ -458,8 +499,10 @@ and player content: the champion and the council are scored once per game versio
 |---|---|
 | `--hours <h>` or a bare number | time budget of this call (default `ai.training.loop.hours`, 8) |
 | `--cycles <n>` | at most n cycles |
-| `--patience <n>` | stop after n cycles in a row without progress (default 4) |
+| `--cycle <kinds>` | cycle order for this call instead of `ai.training.loop.cycle`, e.g. `fresh` after a reward or feature change (E243) |
+| `--patience <n>` | stop after n cycles in a row without a promotion or a new leader (default 4) |
 | `--session <dir>` | session folder; reuse it to resume |
+| `--leader <policy>` | start the line from this policy instead of the champion (E250) |
 | `--verbose` | stream the full log to the console |
 | `--dry-run` | plan only (`ai:train:plan`) |
 | `--set <path>=<json>` | recipe override for every cycle (smoke tests; measured changes belong in `config.json`) |
