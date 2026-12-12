@@ -202,7 +202,7 @@ new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 
 🖥️ **The desktop window** (in progress, `DESKTOP.md`): the same game in a window of its own, drawn cell by cell on
 the GPU with the map font built in, so no terminal or font install is needed and the window fills any screen; on a
-large screen the new colony's map preview grows with it (on a large terminal too).
+large screen the new colony's map preview and the map studio's grow with it (on a large terminal too).
 
 ```bash
 npm --prefix desktop install   # once: Electron, only in desktop/ (npm install of the game never downloads it)
@@ -407,8 +407,8 @@ orientation, or a free size typed in pixels; the detail in map rows; the frame o
 or one kind, from a coast to a great range, its seed: → or `r` rolls a new one, ← goes back, Enter types one, and
 how many worlds: up to 16, the seed and the seeds after it, for a whole batch of maps 🗺️🗺️🗺️),
 **Moment** (the years the council plays first, the season and day, night or both) and **Create**. The card shows the
-exact world the picture will draw, in its season, and a bar follows the colony's years and each picture while
-they are made (Esc stops them); the pictures land in `maps/studio/`.
+exact world the picture will draw, in its season (larger on a big screen and in the desktop window), and a bar
+follows the colony's years and each picture while they are made (Esc stops them); the pictures land in `maps/studio/`.
 
 The game's own renderer draws the map alone (no panels or key bar) into PNG + SVG (in `maps/`,
 git-ignored), with the map's font embedded so they look the same on every computer, ready for a dwarven poster 🧔🏔️, inside a cartographic frame 🧭: a gold border with graduation ticks,

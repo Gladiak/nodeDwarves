@@ -77,6 +77,8 @@ function studioSettings(config) {
     worlds: numbers(raw.worlds).filter((value) => Number.isInteger(value) && value >= 1),
     defaultWorlds: Number(raw.default_worlds),
     previewRows: Math.max(4, Math.floor(Number(raw.preview_rows))),
+    // On a large screen the preview grows up to this many times its usual size (1: never).
+    previewMaxScale: Math.max(1, Number(raw.preview_max_scale) || 1),
   };
   const usable = formats.length && settings.outDir && settings.cellAspect > 0 && freeResolution && settings.dpi.length
     && settings.rows.length && settings.years.length && settings.worlds.length && settings.maxPixels >= settings.minPixels;
@@ -357,6 +359,8 @@ function studioCard(config, settings, studio, plan, preview, archetype) {
     { label: tr('rows.frame'), value: tr(studio.frame ? 'frame_on' : 'frame_off') },
     { label: tr('rows.files'), value: `${tr('files_value', { count: plan.images })} ${DOT} ${settings.outDir}` },
   ];
+  // The rows a run adds later (its progress, or the saved pictures with a heading and a last row for the rest).
+  const reserveRows = rows.length + Math.max(2, SAVED_ROWS + 2);
   if (studio.job) {
     const progress = studioProgress(config, studio, plan, studio.job.progress);
     rows.push({ label: tr('rows.progress'), bar: progress.fraction, color: 'menu_bar_population' },
@@ -376,6 +380,7 @@ function studioCard(config, settings, studio, plan, preview, archetype) {
     mapNote: preview === null ? t(config, 'menu.scenario.no_preview') : tr('drawing'),
     mapCaption: `${seasonLabel(config, plan.previewSeason)} ${DOT} ${tr('cells_value', { columns: plan.cells.columns, rows: plan.cells.rows })}`,
     rows,
+    reserveRows,
   };
 }
 

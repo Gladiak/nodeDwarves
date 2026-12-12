@@ -8,7 +8,8 @@
 // choice, Enter goes on, Esc goes back and home from the first step, a seed or a free size typed and checked), the
 // export runs as a child process whose progress and files reach the card, and Esc stops it; every step draws in
 // English and Italian at three sizes without a raw key, the preview keeps the map's shape, and nothing draws a
-// random number; one small real export writes its PNG and SVG pictures.
+// random number; on a large screen the preview grows while the panel keeps its size (E269); one small real export
+// writes its PNG and SVG pictures.
 
 const assert = require('assert/strict');
 const fs = require('fs');
@@ -20,7 +21,7 @@ const { t } = require('../../src/i18n');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { showStartMenu } = require('../../src/runtime/start_menu');
-const { renderStartMenu } = require('../../src/render/start_menu');
+const { renderStartMenu, grownMapSize, cardMapColumns } = require('../../src/render/start_menu');
 const { computeScenarioPreview, describeStudioPreview } = require('../../src/runtime/scenario_preview');
 const { buildExportConfig, cellsForResolution, worldArchetypes } = require('../../src/render/map/map_export');
 const studioLib = require('../../src/runtime/map_studio');
@@ -353,6 +354,64 @@ async function checkScreens() {
   assert(text.some((row) => row.toLowerCase().includes(archetypeName.toLowerCase())), 'the card does not name the world drawn');
 }
 
+// The preview on a large screen (E269): on the desktop window's grid the card's map grows up to
+// `preview_max_scale` times its usual size, as tall as the new colony's, and the panel keeps one size through every
+// step, a running export and its saved pictures; at the terminal's usual sizes the card keeps its size.
+async function checkGrownPreview() {
+  const config = menuConfig();
+  const options = studioLib.studioSettings(config);
+  const settings = { enabled: false, directory: fs.mkdtempSync(path.join(os.tmpdir(), 'studio-')) };
+  // The panel's corners and the card's map box (its height and width with the border) in a frame.
+  const measure = (text) => {
+    const rows = text.split('\n');
+    const top = rows.findIndex((row) => row.indexOf('╔', 1) > 0);
+    const bottom = rows.findIndex((row) => row.indexOf('╚', 1) > 0);
+    // The box's top border carries the preview's caption while the world is drawn.
+    const boxTop = rows.findIndex((row) => /┌[^┐]{8,}┐/.test(row));
+    const boxBottom = rows.findIndex((row, index) => index > boxTop && /└─{8,}┘/.test(row));
+    assert(boxTop > top && boxBottom > boxTop, 'no map box in the card');
+    return { panel: [top, bottom, rows[top].indexOf('╔', 1), rows[top].lastIndexOf('╗')], box: [boxBottom - boxTop + 1,
+      Array.from(rows[boxBottom].match(/└─+┘/)[0]).length] };
+  };
+  const fake = fakeSpawn();
+  const io = menuStreams(266, 81);
+  const done = showStartMenu(config, settings, { input: io.input, output: io.output, previews: false, drawSeed: () => 4242,
+    spawnProcess: fake.spawnProcess });
+  io.press('m');
+  const first = measure(io.frame());
+  checkScreen(io.frame(), 'studio grown 266x80');
+  const scale = options.previewMaxScale;
+  assert(scale > 1, 'the studio preview has no room to grow');
+  assert.equal(first.box[0], Math.floor(options.previewRows * scale) + 2, 'the grown preview is not its full height');
+  assert(first.box[1] > 2 * options.previewRows * 2, `the grown preview is only ${first.box[1]} wide`);
+  const steps = [['right'], ['right', 'right', 'right'], ['left', 'left', 'left', 'left', 'enter'], ['enter'], ['enter']];
+  for (const keys of steps) {
+    io.press(...keys);
+    assert.deepEqual(measure(io.frame()), first, `the panel or the preview changed size after ${keys.join(' ')}`);
+  }
+  assert.match(io.frame(), /STEP 4 OF 4/);
+  io.press('enter');
+  fake.calls[0].child.stdout.emit('data', Buffer.from('@progress {"stage":"play","tick":4000,"target":8200,"world":1,"worlds":1}\n'));
+  assert.deepEqual(measure(io.frame()), first, 'the panel changed size while the pictures are made');
+  const png = path.join(__dirname, '..', '..', 'maps', 'studio', 'png', 'map_test.png');
+  const saved = [1, 2, 3, 4, 5, 6].map((index) => `Map exported to ${png.replace('map_test', `map_test_${index}`)}\n`).join('');
+  fake.calls[0].child.stdout.emit('data', Buffer.from(saved));
+  fake.calls[0].child.emit('close', 0);
+  assert.match(io.frame(), /6 pictures saved/);
+  assert.match(io.frame(), /2 more/);
+  assert.deepEqual(measure(io.frame()), first, 'the panel changed size with the saved pictures');
+  checkScreen(io.frame(), 'studio grown 266x80 saved');
+  io.press('q');
+  await done;
+  // The terminal's usual sizes keep the card's own size: no growth where the screen has no room for it.
+  const card = studioLib.studioModel(config, options, studioLib.createStudio(options, 9), null, null).items[0].card;
+  for (const [columns, rows] of [[80, 24], [120, 40], [160, 51]]) {
+    assert.equal(grownMapSize({ width: cardMapColumns(config), height: options.previewRows }, columns, rows - 1, card, scale), null,
+      `the preview grows at ${columns}x${rows}`);
+  }
+  fs.rmSync(settings.directory, { recursive: true, force: true });
+}
+
 // One small real export through the studio's runner: progress lines read and the PNG and SVG pictures written.
 async function checkRealExport() {
   const config = menuConfig();
@@ -387,7 +446,7 @@ async function checkRealExport() {
 
 (async () => {
   const checks = { plans: checkPlans, args: checkArgs, preview_world: checkPreviewWorld, navigation: checkNavigation,
-    screens: checkScreens, real_export: checkRealExport };
+    screens: checkScreens, grown_preview: checkGrownPreview, real_export: checkRealExport };
   for (const fn of Object.values(checks)) await fn();
   console.log(`Map studio contracts: PASS ${Object.keys(checks).join(' ')}`);
 })().catch((error) => { console.error(error); process.exit(1); });

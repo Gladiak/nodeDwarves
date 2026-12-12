@@ -256,7 +256,8 @@
       "default_years": 15,
       "worlds": [1, 2, 4, 8, 12, 16],
       "default_worlds": 1,
-      "preview_rows": 16
+      "preview_rows": 16,
+      "preview_max_scale": 2.5
     },
     "options": [
       {

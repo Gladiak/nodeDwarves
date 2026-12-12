@@ -422,9 +422,10 @@ function estimateListBody(model, innerWidth) {
   if (!twoColumns) return Math.max(1, listRows) + 2;
   const cardRows = model.items.reduce((most, item) => {
     const card = item.card || { title: item.label, text: item.detail };
-    const rows = Array.isArray(card.rows) ? card.rows.length : 0;
+    const rows = cardRowCount(card);
     const mapRows = cardMapRows(card);
-    const text = card.text ? 1 + Math.min(mapRows ? 3 : 6, wrapText(card.text, cardWidth).length) : 0;
+    const room = mapRows ? 3 : 6;
+    const text = card.text ? 1 + (card.reserveText ? room : Math.min(room, wrapText(card.text, cardWidth).length)) : 0;
     return Math.max(most, 1 + (card.subtitle ? 1 : 0) + text + (mapRows ? mapRows + 3 : 0) + (rows ? rows + 1 : 0));
   }, 0);
   return Math.max(listRows, cardRows) + 1;
@@ -517,7 +518,10 @@ function drawCard(ui, card, item, x, top, width, height) {
   if (source.text && y + 1 < bottom - reserved) {
     y += 1;
     const room = Math.max(1, Math.min(mapRows ? 3 : 6, bottom - reserved - y));
-    fitText(source.text, width, room).forEach((line) => { put(x, y, line, 'menu_text', 'menu_background'); y += 1; });
+    const lines = fitText(source.text, width, room);
+    lines.forEach((line) => { put(x, y, line, 'menu_text', 'menu_background'); y += 1; });
+    // A card that reserves its text's room keeps its map in place whatever the length of the text shown.
+    if (source.reserveText) y += room - lines.length;
   }
   const boxHeight = Math.min(mapRows + 2, bottom - reserved - y - 1);
   if (source.preview && mapRows && boxHeight >= 5 && width >= 12) {
@@ -603,18 +607,17 @@ function previewPick(preview, first, last, top, bottom) {
   return best || [first, top];
 }
 
-// The new colony's map on a large screen (the desktop window): the save preview's size (`base`, from
-// `persistence.preview_width` x `preview_height`) grown with the screen, its shape kept, up to
-// `startup.menu.scenario_map.max_scale` times, as large as a panel holding the list, the card's text and rows and the
-// map fits the screen; null where it would not grow, so a screen of the terminal's usual sizes draws the card as before.
-function scenarioMapSize(config, base, width, height, card) {
-  const scale = getMenuSettings(config).scenarioMapScale;
+// A list card's map on a large screen (the desktop window): its usual size (`base`) grown with the screen, its shape
+// kept, up to `scale` times, as large as a panel holding the list, the card's text and rows (the rows it reserves
+// included) and the map fits the screen; null where it would not grow, so a screen of the terminal's usual sizes draws
+// the card as before.
+function grownMapSize(base, width, height, card, scale) {
   if (!(scale > 1) || !card) return null;
   const framed = width >= 30 && height >= 16;
   const areaHeight = height - (framed ? 2 : 0);
   const shadow = width >= 40 ? 1 : 0;
   const panelRows = areaHeight - shadow - (areaHeight >= 20 ? 2 : 0);
-  const rows = Array.isArray(card.rows) ? card.rows.length : 0;
+  const rows = cardRowCount(card);
   // The panel: its frame, title and footer (7), the body's last row, the card's title, subtitle, text (at most four
   // rows), the map's border and blank rows (3) and the rows below it.
   const roomRows = panelRows - 7 - 1 - (1 + (card.subtitle ? 1 : 0) + (card.text ? 4 : 0) + 3 + (rows ? rows + 1 : 0));
@@ -622,6 +625,25 @@ function scenarioMapSize(config, base, width, height, card) {
   const grow = Math.min(scale, roomColumns / base.width, roomRows / base.height);
   if (!(grow > 1)) return null;
   return { width: Math.floor(base.width * grow), height: Math.floor(base.height * grow) };
+}
+
+// The new colony's map: the save preview's size (`base`, from `persistence.preview_width` x `preview_height`) grown up
+// to `startup.menu.scenario_map.max_scale` times.
+function scenarioMapSize(config, base, width, height, card) {
+  return grownMapSize(base, width, height, card, getMenuSettings(config).scenarioMapScale);
+}
+
+// The columns a list card's map has on the usual panel (`startup.menu.list_max_width`), its border left out: the map
+// studio's preview grows from this width and its card's `preview_rows`.
+function cardMapColumns(config) {
+  return Math.max(1, listColumns(getMenuSettings(config).listMaxWidth - 4).cardWidth - 2);
+}
+
+// The rows a card's value rows take: those it has, or more when it reserves room for rows still to come (the map
+// studio's progress and saved files), so its panel never grows when they appear.
+function cardRowCount(card) {
+  const rows = Array.isArray(card.rows) ? card.rows.length : 0;
+  return Math.max(rows, Number.isInteger(card.reserveRows) ? card.reserveRows : 0);
 }
 
 // Map rows a card reserves: its map, or the size promised while the map is still being drawn.
@@ -783,4 +805,4 @@ function drawVillages(rows, atlas, config, colors, menu, panel, width, height, f
 
 
 module.exports = { renderStartMenu, getMenuSettings, resolveDifficulty, sparkline, dimCell, estimateListBody, listPanelWidth,
-  scenarioMapSize };
+  scenarioMapSize, grownMapSize, cardMapColumns };

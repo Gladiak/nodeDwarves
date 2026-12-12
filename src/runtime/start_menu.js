@@ -12,7 +12,10 @@ const {
 } = require('./map_studio');
 const { getMenuOptions, readPreferences, writePreferences, applyPreferences } = require('../session/preferences');
 const { t, slugKey, languageOf } = require('../i18n');
-const { renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth, scenarioMapSize } = require('../render/start_menu');
+const {
+  renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth, scenarioMapSize, grownMapSize,
+  cardMapColumns,
+} = require('../render/start_menu');
 const { buildLocalRuntime, isKingdomsEnabled, isWorldSeed } = require('../modes/kingdoms/world');
 const {
   HOLD_NAMES, atlasHoldCount, atlasSiteIssue, autoAtlasSites, createWorldAtlas, suggestAtlasSite,
@@ -456,7 +459,16 @@ function showStartMenu(config, settings, options = {}) {
       columns: plan.cells.columns, rows: plan.cells.rows, tick: plan.previewTick });
     requestStudioPreview(job);
     const preview = studioPreviews.get(job.key);
-    return studioModel(liveConfig, studioOptions, studio, preview, preview && preview.archetype, selected);
+    const view = studioModel(liveConfig, studioOptions, studio, preview, preview && preview.archetype, selected);
+    // On a large screen the preview grows as the new colony's map does, from the card's usual size; the preview is
+    // already drawn at the picture's own cells, so a larger box only shows more of it. The size stays the same through
+    // every step and choice and the card keeps its text's room, so neither the panel nor the map moves.
+    const card = view.items[0] && view.items[0].card;
+    const size = grownMapSize({ width: cardMapColumns(liveConfig), height: studioOptions.previewRows },
+      output.columns || 80, Math.max(1, (output.rows || 30) - 1), card, studioOptions.previewMaxScale);
+    if (!size) return view;
+    return { ...view, items: view.items.map((item) => ({ ...item,
+      card: { ...item.card, mapRows: size.height, mapColumns: size.width, reserveText: true } })) };
   }
   // Draw a studio preview off the main thread; a newer request stops the one still drawing.
   function requestStudioPreview(job) {
