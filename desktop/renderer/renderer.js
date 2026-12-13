@@ -621,7 +621,8 @@
     if (entering) view.shown = null;
     // Another map (the World map's overview and a hold's local view, DESKTOP.md step 8): the camera starts over.
     const lastMap = view.frame && view.frame.map;
-    if (message.map && lastMap && (lastMap.width !== message.map.width || lastMap.height !== message.map.height)) {
+    const restarted = Boolean(message.map && lastMap && (lastMap.width !== message.map.width || lastMap.height !== message.map.height));
+    if (restarted) {
       view.camera = createCamera();
       view.shown = null;
     }
@@ -629,7 +630,8 @@
     const last = view.frame && view.frame.map && view.frame.map.cursor;
     view.frame = { ...message, dirty: true, mapDirty: Boolean(message.map) };
     if (sizeChanged) refit();
-    else if (message.map) settleMapAtlas(entering);
+    // A new map or a camera started over: the game is told what it shows (the World map's labels follow it).
+    else if (message.map) settleMapAtlas(entering || restarted);
     // The lens cursor kept in view as it moves (a camera move, never a message to the game).
     if (cursor && view.fit && (!last || last.x !== cursor.x || last.y !== cursor.y)) {
       keepInView(view.camera, cursor.x, cursor.y, mapGeometry(view.frame), cameraLimits());

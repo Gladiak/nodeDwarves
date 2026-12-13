@@ -116,8 +116,8 @@ Esc goes back.
   change the simulation.
 
 A new colony's world is as large as your terminal; on one larger than 190×60 its rivers and its walkers' pace grow
-with it, so a large valley plays like the measured one. A colony founded in the window is the measured 190×60 world,
-and its saves play in the terminal too.
+with it, so a large valley plays like the measured one. A colony founded in the window is a 266×80 world, drawn as
+finely as the start menu's map; its saves play in a terminal of at least 266×81 (a smaller one says so).
 
 ## Controls 🎮
 

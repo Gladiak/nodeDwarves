@@ -33,10 +33,14 @@ function atlasSeasonTick(config, tick) {
 }
 
 // The atlas terrain drawn still in the game's glyphs and the seasonal palette of `tick` (tick 1 before a world
-// runs) with its ruin cells (`ruins`), cached per atlas for the latest season step drawn.
-function atlasLayers(atlas, config, colors, tick = 1, snowDrop = 0) {
+// runs) with its ruin cells (`ruins`), cached per atlas and look for the latest season step drawn. The overview keeps
+// the classic look; a hold's local view draws the world around the colony in the colony's own look (`cartography`
+// true: the map's cartography when the player's options have it, E282), so no seam shows at the colony's border.
+function atlasLayers(atlas, config, colors, tick = 1, snowDrop = 0, cartography = false) {
   const seasonTick = atlasSeasonTick(config, tick);
-  const cached = atlasCache.get(atlas.terrain);
+  const looks = atlasCache.get(atlas.terrain) || {};
+  const look = cartography ? 'cartography' : 'classic';
+  const cached = looks[look];
   if (cached?.config === config && cached.colors === colors.enabled && cached.tick === seasonTick
     && cached.snowDrop === snowDrop) return cached;
   const state = { terrain: atlas.terrain, tick: seasonTick, roads: null };
@@ -44,10 +48,10 @@ function atlasLayers(atlas, config, colors, tick = 1, snowDrop = 0) {
   const runtime = { gridWidth: atlas.width, gridHeight: atlas.height, mapInset: null };
   // The snow line brought down by the colony's cold weather (weather_atmosphere.js), as on the colony's own map.
   const ruins = new Set();
-  // The World map keeps the classic look (no cartography).
-  const grid = buildGridBase(state, config, runtime, colors, '.', { ruinLayer: ruins, snowDrop, cartography: false });
+  const grid = buildGridBase(state, config, runtime, colors, '.', { ruinLayer: ruins, snowDrop,
+    ...(cartography ? {} : { cartography: false }) });
   const layers = { config, colors: colors.enabled, tick: seasonTick, snowDrop, grid, ruins };
-  atlasCache.set(atlas.terrain, layers);
+  atlasCache.set(atlas.terrain, { ...looks, [look]: layers });
   return layers;
 }
 
@@ -105,8 +109,10 @@ function holdMark(index, selected, colors) {
 // and palette, with the routes and the caravans on them and every hold in its colour: with `boxes`, its
 // footprint outlined (double lines for the selected hold, muted once extinct) and its numbered badge with its
 // name, as on the site picker; otherwise its number alone. A realm world's neighbours are drawn as banners
-// (realm_view.js, with the population samples of `history`) and only the realm is boxed.
-function overview(atlas, config, colors, width, height, locations, world, selected = -1, boxes = false, history = null) {
+// (realm_view.js, with the population samples of `history`) and only the realm is boxed. With `labels` false the
+// badges, marks and banners are left out (the desktop window draws them on its interface, `drawHoldLabels`).
+function overview(atlas, config, colors, width, height, locations, world, selected = -1, boxes = false, history = null,
+  labels = true) {
   const grid = atlasGrid(atlas, config, colors, world ? world.tick : 1);
   const screenX = (x) => clamp(Math.floor(x * width / atlas.width), 0, width - 1);
   const screenY = (y) => clamp(Math.floor(y * height / atlas.height), 0, height - 1);
@@ -151,6 +157,7 @@ function overview(atlas, config, colors, width, height, locations, world, select
     });
   }
   for (const key of wagons) cells[Math.floor(key / width)][key % width] = applyColor('◆', 'menu_heading', colors);
+  if (!labels) return cells;
   locations.forEach((site, index) => {
     const [x, y] = [screenX(site.x), screenY(site.y)];
     if (realm && index > 0 && boxes) return;
@@ -161,6 +168,51 @@ function overview(atlas, config, colors, width, height, locations, world, select
     drawBanners(cells, world, config, (char, key, bg) => paintCell(colors, char, key, bg), screenX, screenY, selected, history);
   }
   return cells;
+}
+
+// The holds' badges (or marks) and a realm's banners drawn on the window's interface over the overview (`cells`, the
+// map area's cells), where the camera shows each site: `camera` the atlas rectangle it shows ({ x, y, width, height },
+// the whole atlas before the window has told it), a site out of view left out, so they keep the interface's size at
+// every zoom. Returns the places a press goes to, in the map area's cells: a hold's label sends the keys that select
+// it (Tab in a realm world, the down arrow otherwise), the selected one's Enter, as a press on the map would.
+function drawHoldLabels(cells, atlas, config, colors, world, view, camera) {
+  const height = cells.length;
+  const width = height ? cells[0].length : 0;
+  const shown = camera && camera.width > 0 && camera.height > 0 ? camera : { x: 0, y: 0, width: atlas.width, height: atlas.height };
+  const axis = (value, start, span, size) => {
+    const at = Math.floor((value + 0.5 - start) * size / span);
+    return at >= 0 && at < size ? at : null;
+  };
+  const screenX = (x) => axis(x, shown.x, shown.width, width);
+  const screenY = (y) => axis(y, shown.y, shown.height, height);
+  const kingdoms = world.kingdoms;
+  const count = kingdoms.length;
+  const realm = Boolean(world.realm);
+  const boxes = view.boxes !== false;
+  const keysTo = (index) => (index === view.selected ? '\r'
+    : (realm ? '\t' : '\x1b[B').repeat((index - view.selected + count) % count));
+  const hits = [];
+  world.plan.sites.forEach((site, index) => {
+    const x = screenX(site.location.x);
+    const y = screenY(site.location.y);
+    if (x === null || y === null || (realm && index > 0 && boxes)) return;
+    if (boxes) {
+      const name = kingdoms[index] ? kingdoms[index].name : '';
+      holdBadge(cells, x, y, index, colors, name);
+      const start = Math.max(0, Math.min(width - 3, x - 1));
+      const span = start + 3 + name.length + 1 <= width ? 3 + name.length + 1 : 3;
+      hits.push({ x: start, y, width: span, height: 1, input: keysTo(index) });
+    } else {
+      cells[y][x] = holdMark(index, index === view.selected, colors);
+      hits.push({ x, y, width: 1, height: 1, input: keysTo(index) });
+    }
+  });
+  if (realm && boxes) {
+    const placed = drawBanners(cells, world, config, (char, key, bg) => paintCell(colors, char, key, bg), screenX, screenY,
+      view.selected, view.history);
+    for (const banner of placed) hits.push({ x: banner.x, y: banner.y, width: banner.width, height: banner.height, input: keysTo(banner.index) });
+  }
+  return hits;
 }
 
 function cameraAxis(size, available, focus) {
@@ -188,7 +240,7 @@ function colonyView(atlas, site, frame, config, colors, width, height, view, now
   const atmosphere = animated && frame.weatherState
     ? resolveWeatherAtmosphere(config, { weather: frame.weatherState }, nowMs, view.time)
     : null;
-  const layers = atlasLayers(atlas, config, colors, tick, weatherSnowDrop(atmosphere));
+  const layers = atlasLayers(atlas, config, colors, tick, weatherSnowDrop(atmosphere), true);
   const weather = animated ? resolveWeatherEffects(config, { weather: { type: frame.weather } }, nowMs, view.time) : null;
   const frameLook = {
     night: animated ? resolveDayNight(config, { tick }, { animationMs: nowMs, timeControls: view.time }) : null,
@@ -265,11 +317,13 @@ function renderAtlasLayers(world, view, config, width, height, nowMs, worldSize)
     map = colonyView(atlas, selected, frame, config, colors, Math.max(8, worldSize.width), Math.max(4, worldSize.height), view, nowMs);
     focus = { id: `hold-${view.selected}`, x: map.village.x, y: map.village.y };
   } else {
-    map = overview(atlas, config, colors, atlas.width, atlas.height, locations, world, view.selected, view.boxes !== false, view.history);
+    map = overview(atlas, config, colors, atlas.width, atlas.height, locations, world, view.selected, view.boxes !== false, view.history,
+      false);
     const site = locations[view.selected] || { x: Math.floor(atlas.width / 2), y: Math.floor(atlas.height / 2) };
     focus = { id: `world-${view.selected}`, x: site.x, y: site.y };
   }
   const out = {};
+  let labelHits = [];
   if (panel) {
     drawKingdomPanel(cells, world, view, config, colors);
     const envoy = drawEnvoy(cells, world, config, (char, key, bg) => paintCell(colors, char, key, bg), view.envoy);
@@ -277,7 +331,10 @@ function renderAtlasLayers(world, view, config, width, height, nowMs, worldSize)
       keys: envoy ? envoyKeys(config) : panelKeys(config, panel, paused, view), paused,
       notice: view.message }, config, colors, width, height, out);
   } else {
+    // The overview's labels on the interface, so they keep its size at every zoom; under an envoy's card.
+    const labels = frame ? [] : drawHoldLabels(cells, atlas, config, colors, world, view, view.camera || null);
     const envoy = drawEnvoy(cells, world, config, (char, key, bg) => paintCell(colors, char, key, bg), view.envoy);
+    if (!envoy) labelHits = labels.map((hit) => ({ ...hit, x: hit.x + 1, y: hit.y + 1 }));
     framedView(cells, {
       title: frame ? tr('atlas_local', { name: selected.name }) : tr('atlas'),
       facts,
@@ -291,7 +348,7 @@ function renderAtlasLayers(world, view, config, width, height, nowMs, worldSize)
     }, config, colors, width, height, out);
   }
   return { ui: createScreen(width, out.lines), map, origin: { x: 1, y: 1 }, area: { width: mapWidth, height: mapHeight },
-    focus, hits: out.hits || [], cursor: null };
+    focus, hits: [...(out.hits || []), ...labelHits], cursor: null };
 }
 
 // The World map views in the Classic map frame: the hold's local view with its dashboard, or the overview. With

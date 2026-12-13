@@ -557,7 +557,7 @@ function loadOnlyColony(saves) {
   return { filePath: path.join(saves, name), loaded: loadGame(path.join(saves, name), { ...settings, directory: saves }) };
 }
 
-// Step 3: the window founds the world a 190x60 terminal founds (state equal), and saves move between the two; a
+// Step 3: the window founds the world a terminal of the desktop world's size founds (state equal), and saves move between the two; a
 // terminal smaller than a colony's world says so instead of drawing it.
 async function validateWorldParity() {
   const stopAt = (ticks) => (scratch) => { scratch.simulation.maxTicks = ticks; };
@@ -1023,6 +1023,40 @@ async function validateNativeScreens() {
     assert(cells.flags[middle] & 32, 'the interface transparent where the map shows');
     assert(layers.focus && layers.focus.x >= 0 && layers.focus.x < size[0] && layers.focus.y < size[1], 'the focus inside the map');
   }
+  // The overview's labels (E282): the holds' badges and a realm's banners on the interface, where the camera shows each
+  // site, never on the map the camera scales; a label pressed selects its hold, the selected one's Enter.
+  const plainText = (value) => String(value).replace(/\x1b\[[0-9;]*m/g, '');
+  const uiText = (screen) => {
+    const cells = screen.toCells();
+    return Array.from(cells.glyphs, (code) => String.fromCodePoint(code || 32)).join('');
+  };
+  const realmWorld = createWorld(live, { seed: 101, controller: 'council', preset: 'atlas', locations: autoAtlasSites(atlas, 7),
+    kind: 'realm' }, { executor: { mode: 'serial' } });
+  for (const [label, labelled] of [['seven colonies', world], ['a realm', realmWorld]]) {
+    const whole = renderKingdomsLayers(labelled, view(false), live, 240, 75, 1000, { width: 188, height: 58 });
+    const mapText = whole.map.map((row) => plainText(row.join(''))).join('\n');
+    for (const kingdom of labelled.kingdoms) {
+      assert(!mapText.includes(kingdom.name), `${label}: ${kingdom.name} not on the map layer`);
+    }
+    assert(uiText(whole.ui).includes(labelled.kingdoms[0].name), `${label}: the first hold named on the interface`);
+    const inArea = (hit) => hit.y >= 1 && hit.y <= 73;
+    assert(whole.hits.some((hit) => inArea(hit) && hit.input === '\r'), `${label}: the selected hold's label sends Enter`);
+    const next = labelled.realm ? '\t' : '\x1b[B';
+    assert(whole.hits.some((hit) => inArea(hit) && hit.input === next), `${label}: the next hold's label selects it`);
+    // The camera on the first site alone: its label in the middle of the map area, the others out of view.
+    const site = labelled.plan.sites[0].location;
+    const camera = { x: site.x - 10, y: site.y - 5, width: 20, height: 10 };
+    const zoomed = renderKingdomsLayers(labelled, view(false, { camera }), live, 240, 75, 1000, { width: 188, height: 58 });
+    // The labels' places inside the map area (the key bar's Enter keycap lies on the bottom border).
+    const labels = zoomed.hits.filter((hit) => hit.y >= 1 && hit.y <= 73
+      && (hit.input === '\r' || /^(\t+|(\x1b\[B)+)$/.test(hit.input)));
+    const own = labels.find((hit) => hit.input === '\r');
+    assert(own && Math.abs(own.x - (1 + Math.floor(10.5 * 238 / 20) - 1)) <= 1 && Math.abs(own.y - (1 + Math.floor(5.5 * 73 / 10))) <= 1,
+      `${label}: the first hold's label where the camera shows its site`);
+    const inView = labelled.plan.sites.filter(({ location }) => location.x >= camera.x && location.x < camera.x + camera.width
+      && location.y >= camera.y && location.y < camera.y + camera.height).length;
+    assert(labels.length <= Math.max(1, inView), `${label}: no label for a site out of view`);
+  }
   // The game on a layered virtual host, from the start menu to the World map and back.
   const { dir, configPath } = scratchConfig((scratch) => {
     scratch.kingdoms.executor.mode = 'serial';
@@ -1047,8 +1081,9 @@ async function validateNativeScreens() {
     host.sendInput('\r');
     await waitFor(() => last().map, 'the World map', 60000);
     host.sendInput('\r');
-    await waitFor(() => last().map && last().map.width === 188, 'a hold\'s local view');
-    assert.deepEqual([last().map.width, last().map.height], [188, 58], 'the local view at the desktop world\'s map area');
+    const desktopArea = [live.display.desktop.world.width - 2, live.display.desktop.world.height - 2];
+    await waitFor(() => last().map && last().map.width === desktopArea[0], 'a hold\'s local view');
+    assert.deepEqual([last().map.width, last().map.height], desktopArea, 'the local view at the desktop world\'s map area');
     assert(last().hits.some((hit) => hit.input === '\x1b'), 'Esc as a keycap');
     host.sendInput('\x1b');
     await waitFor(() => last().map && last().map.width === atlas.width, 'the overview');

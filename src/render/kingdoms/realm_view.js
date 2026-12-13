@@ -126,10 +126,12 @@ function blit(cells, x, y, rows, width, paint) {
   });
 }
 
-// Draw the neighbours' banners on the World map's cells (`screenX`, `screenY` from atlas cells), the selected one
-// with a double gold border and drawn last.
+// Draw the neighbours' banners on the World map's cells (`screenX`, `screenY` from atlas cells, null for a site out
+// of view, whose banner is not drawn), the selected one with a double gold border and drawn last. Returns where each
+// banner was drawn ({ index, x, y, width, height }).
 function drawBanners(cells, world, config, paint, screenX, screenY, selected, history) {
-  if (!cells.length) return;
+  const placed = [];
+  if (!cells.length) return placed;
   const ctx = realmContext(world, config);
   const height = cells.length;
   const mapWidth = cells[0].length;
@@ -140,12 +142,17 @@ function drawBanners(cells, world, config, paint, screenX, screenY, selected, hi
     const kingdom = world.kingdoms[index];
     const site = world.plan.sites[index]?.location;
     if (!site) continue;
+    const sx = screenX(site.x);
+    const sy = screenY(site.y);
+    if (sx === null || sy === null) continue;
     const drawn = card(badge(index, kingdom.name), bannerRows(ctx, kingdom, index, width, history), width,
       { selected: index === selected, borderKey: index === selected ? null : `hold_${index + 1}` });
-    const x = Math.max(0, Math.min(mapWidth - width, screenX(site.x) - Math.floor(width / 2)));
-    const y = Math.max(0, Math.min(height - drawn.length, screenY(site.y) - 2));
+    const x = Math.max(0, Math.min(mapWidth - width, sx - Math.floor(width / 2)));
+    const y = Math.max(0, Math.min(height - drawn.length, sy - 2));
     blit(cells, x, y, drawn, width, paint);
+    placed.push({ index, x, y, width, height: drawn.length });
   }
+  return placed;
 }
 
 // --- the council hall -----------------------------------------------------------------------------------------

@@ -36,6 +36,8 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
   const saving = Boolean(saveSettings?.enabled) && isSavableWorld(world);
   let selected = 0;
   let local = true;
+  // The atlas rectangle the window's camera shows over the overview (DESKTOP.md step 8), null until it tells it.
+  let overviewCamera = null;
   let marketOpen = false;
   // The legend (l) and its page, and the hold boxes on the World map overview (o), on by default.
   let legendOpen = false;
@@ -142,9 +144,11 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       sampleHistory();
       const [mapWidth, mapHeight] = mapSize();
       const holdPanel = local && openHoldPanel(holdUi) ? { ui: holdUi, width: mapWidth, height: mapHeight } : null;
+      // A hold's local view: the overview's camera starts over in the window when the overview comes back.
+      if (local) overviewCamera = null;
       const view = { local, selected, ended, time: { ...time, rate: measuredRate(time) }, marketOpen, reportOpen, message,
         saving, boxes, legend: legendOpen ? { page: legendPage } : null, marketTab, panelScroll, history, holdPanel,
-        councilOpen, council, envoy: envoyView(now) };
+        councilOpen, council, envoy: envoyView(now), camera: local ? null : overviewCamera };
       // A pooled world's hold in view is drawn by its worker; only the frame's text crosses threads.
       if (local && isPooled(world)) view.frame = kingdomFrame(world, selected, view.time, now, holdPanel);
       const width = output.columns || 80;
@@ -257,6 +261,16 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
     // A press on the overview's map (the atlas's own cells): the hold whose footprint holds the cell, else the
     // nearest site within a few cells; a press on the selected hold visits it.
     const pressMap = (event) => {
+      // The window's camera at rest over the overview: the atlas rectangle it shows, where the holds' labels go.
+      if (event && event.kind === 'view') {
+        const shown = ['x', 'y', 'width', 'height'].map((key) => Number(event[key]));
+        const atlas = world.plan.atlas;
+        const fits = shown.every(Number.isFinite) && shown[2] > 0 && shown[3] > 0
+          && shown[2] <= atlas.width + 1 && shown[3] <= atlas.height + 1;
+        overviewCamera = !local && fits ? { x: shown[0], y: shown[1], width: shown[2], height: shown[3] } : null;
+        redraw();
+        return;
+      }
       if (!event || event.kind !== 'cell' || local || marketOpen || reportOpen || legendOpen || councilOpen || leaving
         || envoyState.key) return;
       const x = Math.floor(Number(event.x));

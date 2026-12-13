@@ -12,6 +12,7 @@ const { buildGridBase } = require('../render/map/grid');
 const { getColorConfig } = require('../render/colors');
 const { updateSeason } = require('../simulation/season');
 const { mapBackground } = require('../render/map/cartography');
+const { shrinkPreview } = require('../render/start_menu');
 
 // The kinds of land a map studio preview tells apart when it shrinks the map: a block's most common kind is
 // drawn, a river in the block first.
@@ -73,14 +74,26 @@ function computeKingdomsPreview(job) {
   };
 }
 
+// A colony's terrain drawn as its map draws it at its founding (tick 1: the season, the glyph set, the cartography
+// and the altitude belts of `config`), shrunk to at most `width` x `height` cells with its shape kept (E282).
+function colonyPreview(terrain, config, runtime, width, height) {
+  const state = { terrain, tick: 1, roads: null };
+  updateSeason(state, config);
+  const cells = buildGridBase(state, config, runtime, getColorConfig(config), '.');
+  const kinds = terrain.types.map((row) => row.map((type) => Math.max(0, STUDIO_KINDS.indexOf(type))));
+  return shrinkPreview({ cells, kinds, river: STUDIO_KINDS.indexOf('river'), width: runtime.gridWidth,
+    height: runtime.gridHeight, background: mapBackground(config) }, width, height);
+}
+
 // The world a seed founds: the session's first draw is the terrain, so the same seed, config and grid
-// give exactly the map the game starts on. Runs inside its own random stream; Math.random is restored.
+// give exactly the map the game starts on, drawn as the game draws it. Runs inside its own random stream;
+// Math.random is restored.
 function computeScenarioPreview(job) {
   if (job.kind === 'kingdoms') return computeKingdomsPreview(job);
   if (job.kind === 'studio') return computeStudioPreview(job);
-  const terrain = withSessionRandom(createSessionRandom(job.seed),
-    () => createTerrain(job.config, structuredClone(job.runtime), null));
-  return buildPreviewMap({ terrain, structures: [] }, job.width, job.height);
+  const runtime = structuredClone(job.runtime);
+  const terrain = withSessionRandom(createSessionRandom(job.seed), () => createTerrain(job.config, runtime, null));
+  return colonyPreview(terrain, job.config, job.runtime, job.width, job.height);
 }
 
 // Draw previews off the main thread; onReady(key, map) runs for each. Returns a stop function.
@@ -134,4 +147,5 @@ if (!isMainThread && workerData && Array.isArray(workerData.previewJobs)) {
 
 module.exports = {
   describeScenarioPreview, describeKingdomsPreview, describeStudioPreview, computeScenarioPreview, startPreviewWorker,
+  colonyPreview,
 };

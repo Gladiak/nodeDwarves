@@ -14,7 +14,7 @@ const { createSessionRandom, withSessionRandom } = require('../../src/session/se
 const { encodeSave, decodeSave, getSaveSettings, saveGame, loadGame, listSavedGames, deleteSavedGame, buildPreviewMap, getPreviewSize } = require('../../src/session/persistence');
 const { buildRuntime, getTerminalSize } = require('../../src/runtime');
 const { renderStartMenu, showStartMenu } = require('../../src/runtime/start_menu');
-const { describeScenarioPreview, computeScenarioPreview, startPreviewWorker } = require('../../src/runtime/scenario_preview');
+const { describeScenarioPreview, computeScenarioPreview, startPreviewWorker, colonyPreview } = require('../../src/runtime/scenario_preview');
 const { getMenuOptions, readPreferences, writePreferences, withPreferences, applyPreferences, displayChoices, refreshPresentation } = require('../../src/session/preferences');
 const gameVersion = require('../../src/session/game_version');
 const { getMenuSettings, dimCell } = require('../../src/render/start_menu');
@@ -203,7 +203,7 @@ function preferenceContracts(directory) {
   assert.deepEqual(readPreferences(file), {}, 'A damaged preferences file must fall back to defaults');
 }
 
-// A scenario card's world preview is exactly the map its seed founds (fixed-seed scenarios and the free
+// A scenario card's world preview is exactly the map its seed founds, drawn as the game draws it (fixed-seed scenarios and the free
 // colony's rolled seed alike), without touching Math.random; the worker draws the same map.
 async function scenarioPreviewContracts() {
   const nativeRandom = Math.random;
@@ -217,8 +217,13 @@ async function scenarioPreviewContracts() {
     const gameRuntime = buildRuntime(baseConfig.display, getTerminalSize(baseConfig.display));
     const session = createGameSession(baseConfig, gameRuntime, { scenarioId: id, seed });
     const size = getPreviewSize(baseConfig);
-    assert.deepEqual(preview, buildPreviewMap({ terrain: session.state.terrain, structures: [] }, size.width, size.height),
+    // The founded world drawn as the game draws it, shrunk with its shape kept (E282).
+    assert.deepEqual(preview, colonyPreview(session.state.terrain, config, session.runtime, size.width, size.height),
       `${id}: menu preview differs from the founded world`);
+    assert(preview.width <= size.width && preview.height <= size.height && preview.cells.length === preview.height
+      && preview.cells.every((row) => row.length === preview.width), `${id}: the preview within its size`);
+    const shape = (preview.width / preview.height) / (session.runtime.gridWidth / session.runtime.gridHeight);
+    assert(shape > 0.85 && shape < 1.15, `${id}: the preview keeps the world's shape`);
     if (id === 'free') {
       const fromWorker = await new Promise((resolve) => startPreviewWorker([job], (key, map) => resolve({ key, map })));
       assert.deepEqual(fromWorker, { key: job.key, map: preview }, 'Worker preview differs from the main-thread preview');

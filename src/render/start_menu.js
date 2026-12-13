@@ -537,10 +537,13 @@ function drawCard(ui, card, item, x, top, width, height) {
     // A coloured preview keeps the map's shape, with its caption below it.
     y += 1;
     const box = previewBox(source.preview, width, boxHeight - 1);
+    const mapTop = y;
     drawPreviewMap(ui, source.preview, x, y, width, box);
     y += box.rows + 2;
     if (source.mapCaption) centerIn(ui, x, y, width, source.mapCaption, 'menu_ornament');
     y += 1;
+    // A card that keeps its map's rows (the new colony's) leaves the rows below where the survey note left them.
+    if (source.keepMapRows) y = Math.max(y, mapTop + boxHeight - 1);
   } else if (mapRows && boxHeight >= 4 && width >= 12) {
     y += 1;
     if (Array.isArray(source.map)) drawMiniMap(ui, source.map, x, y, width, boxHeight, source.marks);
@@ -614,6 +617,36 @@ function previewPick(preview, first, last, top, bottom) {
     }
   }
   return best || [first, top];
+}
+
+// A map preview shrunk to at most `width` x `height` cells with its shape kept, each cell the one `previewPick`
+// chooses in its block (E282: the new colony's card is the map the game draws, carried small to the menu).
+function shrinkPreview(preview, width, height) {
+  const ratio = preview.width / Math.max(1, preview.height);
+  let columns = Math.min(preview.width, Math.max(1, width));
+  let rows = Math.max(1, Math.round(columns / ratio));
+  if (rows > height) {
+    rows = Math.min(preview.height, Math.max(1, height));
+    columns = Math.max(1, Math.min(preview.width, Math.round(rows * ratio)));
+  }
+  const cells = [];
+  const kinds = [];
+  for (let row = 0; row < rows; row += 1) {
+    const top = Math.floor(row * preview.height / rows);
+    const bottom = Math.max(top + 1, Math.floor((row + 1) * preview.height / rows));
+    const cellRow = [];
+    const kindRow = [];
+    for (let column = 0; column < columns; column += 1) {
+      const first = Math.floor(column * preview.width / columns);
+      const last = Math.max(first + 1, Math.floor((column + 1) * preview.width / columns));
+      const [cellX, cellY] = previewPick(preview, first, last, top, bottom);
+      cellRow.push((preview.cells[cellY] || [])[cellX] ?? ' ');
+      kindRow.push((preview.kinds[cellY] || [])[cellX] ?? 0);
+    }
+    cells.push(cellRow);
+    kinds.push(kindRow);
+  }
+  return { ...preview, cells, kinds, width: columns, height: rows };
 }
 
 // A list card's map on a large screen (the desktop window): its usual size (`base`) grown with the screen, its shape
@@ -814,4 +847,4 @@ function drawVillages(rows, atlas, config, colors, menu, panel, width, height, f
 
 
 module.exports = { renderStartMenu, getMenuSettings, resolveDifficulty, sparkline, dimCell, estimateListBody, listPanelWidth,
-  scenarioMapSize, grownMapSize, cardMapColumns, clip, wrapText, fitText, drawKeycaps, drawTitleDivider };
+  scenarioMapSize, grownMapSize, cardMapColumns, clip, wrapText, fitText, drawKeycaps, drawTitleDivider, shrinkPreview };

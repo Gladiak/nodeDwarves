@@ -372,7 +372,8 @@ function renderContracts(config) {
 }
 
 // The world drawn around a colony in the local view is in the colony's season and at its hour: its colours
-// change with the season, and at night it darkens like the colony (none of it without a presentation clock).
+// change with the season, and at night it darkens like the colony (none of it without a presentation clock); it is
+// drawn in the colony's own look (the cartography, E282).
 function surroundingsContracts(baseConfig) {
   const config = structuredClone(baseConfig);
   // A short day, so the night falls within a few ticks of play: dusk at 100, night from 110 to 160.
@@ -393,7 +394,12 @@ function surroundingsContracts(baseConfig) {
   const later = around(draw(undefined));
   assert.equal(later.length, first.length);
   assert(later.some((cell, index) => cell !== first[index]), 'the surroundings change colour with the season');
-  assert(!later.some((cell) => cell.includes('[48;2;')), 'no night without a presentation clock');
+  // No night without a presentation clock: the surroundings as they are with day and night off.
+  const dayNightConfigs = [config, ...world.kingdoms.map(({ session }) => session.config)].map((c) => c.display.day_night);
+  dayNightConfigs.forEach((settings) => { settings.enabled = false; });
+  const daylight = around(draw(undefined));
+  dayNightConfigs.forEach((settings) => { settings.enabled = true; });
+  assert.deepEqual(later, daylight, 'no night without a presentation clock');
   // The night alone: the weather's clouds would shade the night backgrounds (checked below).
   const weatherConfigs = [config, ...world.kingdoms.map(({ session }) => session.config)].map((c) => c.display.weather_effects);
   weatherConfigs.forEach((settings) => { settings.enabled = false; });
@@ -404,9 +410,12 @@ function surroundingsContracts(baseConfig) {
   assert(outside.every(Boolean), 'every cell around the colony is darkened at night');
   const inside = cellsOf(night).flat().filter((cell) => cell.startsWith('\x1b[0m\x1b[0m')).map(nightBackground);
   assert(inside.filter(Boolean).length > 0, 'the colony itself is darkened at night');
-  const unlit = new Set(outside);
-  assert.equal(unlit.size, 1, 'the surroundings share one unlit night background');
-  assert(inside.some((background) => unlit.has(background)), 'the colony\'s unlit land and its surroundings match');
+  // The surroundings are drawn in the colony's own look (E282): their unlit land shares the colony's night background
+  // (water, marsh and beach keep a little of their tint, as on the colony's map).
+  const counts = new Map();
+  for (const background of outside) counts.set(background, (counts.get(background) || 0) + 1);
+  const [land] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  assert(inside.includes(land), 'the colony\'s unlit land and its surroundings match');
   // The water around the colony is still (E278); the colony's weather falls on the surroundings, on the
   // presentation clock only.
   const glyphOf = (cell) => cell.replace(/\x1b\[[0-9;]*m/g, '');

@@ -634,6 +634,8 @@ function showStartMenu(config, settings, options = {}) {
       ? { ...item, card: { ...item.card, mapRows: size.height, mapColumns: size.width } } : item;
     const cached = previewCache.get(describePreview(item).key);
     if (!cached) return grown;
+    // The founded world drawn as the game draws it (E282), its rows kept so the card does not move when it arrives.
+    if (cached.map && !Array.isArray(cached.map)) return { ...grown, card: { ...grown.card, preview: cached.map, keepMapRows: true } };
     return { ...grown, card: { ...grown.card, map: cached.map || null,
       mapNote: cached.map ? item.card.mapNote : t(liveConfig, 'menu.scenario.no_preview') } };
   };
