@@ -28,7 +28,7 @@ or `FISHING.md 14.4` into the third and `LODE.md 13.2` into the fourth. New evid
 
 Contents:
 1. Goal and game specification
-2. Where the game stands (v3.8.1)
+2. Where the game stands (v4.0.0)
 3. Measurement protocol
 4. What is known (summary of the archive)
 5. Open steps
@@ -66,9 +66,13 @@ Avoidable deaths: every death except old age (starvation, thirst, cold, disease,
 ruins expeditions, hunting accidents, guild missions; `AVOIDABLE_CAUSES` in `src/ai/outcome_reward.js`). Every
 life counts: an avoidable death must cost more than a new life can earn (E73).
 
-## 2. Where the game stands (v3.8.1)
+## 2. Where the game stands (v4.0.0)
 
-Game 3.8.1 (2026-12-12) is the 3.8.0 game below on a new Classic terrain (E255): mountains doubled and gathered into
+Game 4.0.0 (2026-12-13) is the 3.8.1 game in a window of its own (`DESKTOP.md`, E256-E276: an Electron app for
+macOS, Windows and Linux drawing the game cell by cell, the map under a camera, the mouse, the window's own look,
+installable packages) with cart tracks and footpaths drawn as scenery (E272) and larger worlds playing like the
+measured one (E267); the 190x60 game plays tick for tick as 3.8.1 (simulation fingerprint identical) and its saves
+load unchanged. Game 3.8.1 (2026-12-12) is the 3.8.0 game below on a new Classic terrain (E255): mountains doubled and gathered into
 massifs with spurs, passes and side ranges (the canyon plateau keeps its own relief), forests in the rainy valleys
 and on the windward slopes as well as along the water, and the altitude zonation (wet hills below the tree line under
 forest, the others open pasture, alpine meadow above it). It was adopted for its look at the user's choice although
@@ -897,3 +901,4 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-13 | E274 | Every screen reaches the window as cells: the menus, the map studio and the Seven Kingdoms natively, the World map as two layers under the window's camera (a hold's local view and the whole atlas), a hold of the overview pressed to select and visit it. |
 | 2026-12-13 | E275 | The window draws a look of its own over the map: a discreet smooth lantern glow at night, soft clouds, the sea fading from shore to deep and a faint paper grain, each behind `display.desktop.effects`; the terminal byte for byte as before. |
 | 2026-12-13 | E276 | The desktop app is packaged for macOS (arm64, x64), Windows (x64) and Linux (x64), unsigned; installed, it writes to the user's data folder and its maps to Pictures/NodeDwarves, and draws its map pictures with its own Chromium. |
+| 2026-12-13 | - | Game 4.0.0 "Glass and Granite" released: the desktop window (E256-E276), tracks and footpaths (E272) and larger worlds (E267) on game 3.8.1's measured game; no saved state added, a no-op migration to 4.0.0. |

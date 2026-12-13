@@ -100,6 +100,10 @@ const MIGRATIONS = [
     if (!config) return;
     for (const path of RELEASE_3_8_1_SWITCHES) setPath(config, path, true);
   } },
+  // 4.0.0: the desktop window (DESKTOP.md, E256-E276), cart tracks and footpaths drawn as scenery (E272) and larger
+  // worlds that play like the measured one (E267, nothing changes up to 190x60). No saved state is added and no saved
+  // value changes: a 3.8 colony plays on as it was.
+  { to: '4.0.0', migrate: () => {} },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -107,7 +111,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '3.8.1', digest: '0f5d21d4bb3e7d96' };
+const SESSION_SHAPE = { version: '4.0.0', digest: '0f5d21d4bb3e7d96' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {
