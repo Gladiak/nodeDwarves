@@ -42,7 +42,7 @@ jobs:
         include:
           - os: mac
             arch: arm64
-            runner: macos-15
+            runner: macos-26
             package: mac-arm64.dmg
           - os: mac
             arch: x64
@@ -114,7 +114,7 @@ jobs:
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$PACKAGE"
           trap 'hdiutil detach "$mount"' EXIT
           ditto "$mount/NodeDwarves.app" "$installed"
-          lipo -verify_arch "$(uname -m)" "$installed/Contents/MacOS/NodeDwarves"
+          lipo "$installed/Contents/MacOS/NodeDwarves" -verify_arch "$(uname -m)"
           codesign --verify --deep --strict --verbose=2 "$installed"
           printf 'TEST_APP=%s\n' "$installed/Contents/MacOS/NodeDwarves" >> "$GITHUB_ENV"
       - name: Install the NSIS package (Windows)
