@@ -1,6 +1,4 @@
-# The desktop app's packages for a release (DESKTOP.md step 10): built on macOS, Windows and Linux, each package's app
-# run through the window's smoke test and a map export, then attached to the tag's GitHub release, which is published
-# once every system has passed. A pushed tag `v*` starts it; `workflow_dispatch` runs it again for a tag already pushed.
+# Test the files users install. A v* tag publishes after all four packages pass.
 name: Release packages
 
 on:
@@ -9,8 +7,20 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'The release tag to build, e.g. v4.0.0'
-        required: true
+        description: 'Existing release tag to build. Leave empty to test the selected ref.'
+        required: false
+      publish:
+        description: 'Publish the tested packages to the tag’s release'
+        type: boolean
+        default: false
+      use_current_packaging:
+        description: 'Build the tagged game with desktop packaging fixes from the selected ref'
+        type: boolean
+        default: false
+      replace_published_release:
+        description: 'Replace packages in an already published release'
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
@@ -20,30 +30,30 @@ permissions:
   contents: read
 
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  PUBLISH_RELEASE: ${{ github.event_name == 'push' || inputs.publish }}
 
 jobs:
   build:
-    name: Build ${{ matrix.os }}
+    name: Build and verify ${{ matrix.package }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: mac
-            runner: macos-latest
-            app: desktop/dist/out/mac-arm64/NodeDwarves.app/Contents/MacOS/NodeDwarves
-            resources: desktop/dist/out/mac-arm64/NodeDwarves.app/Contents/Resources/app
-            packages: desktop/dist/out/*.dmg
+            arch: arm64
+            runner: macos-15
+            package: mac-arm64.dmg
+          - os: mac
+            arch: x64
+            runner: macos-15-intel
+            package: mac-x64.dmg
           - os: win
-            runner: windows-latest
-            app: desktop/dist/out/win-unpacked/NodeDwarves.exe
-            resources: desktop/dist/out/win-unpacked/resources/app
-            packages: desktop/dist/out/*.exe
+            runner: windows-2025
+            package: win-x64.exe
           - os: linux
-            runner: ubuntu-latest
-            app: desktop/dist/out/linux-unpacked/nodedwarves
-            resources: desktop/dist/out/linux-unpacked/resources/app
-            packages: desktop/dist/out/*.AppImage
+            runner: ubuntu-24.04
+            package: linux-x86_64.AppImage
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     defaults:
@@ -52,82 +62,150 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+      - name: Apply packaging fixes to the tagged game
+        if: inputs.tag != '' && inputs.use_current_packaging
+        env:
+          PACKAGING_COMMIT: ${{ github.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$PACKAGING_COMMIT"
+          git restore --source="$PACKAGING_COMMIT" -- desktop/build.js desktop/export_runner.js desktop/smoke.js
+          git diff --stat
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: desktop/package-lock.json
-      - name: Install the window's dependencies
+      - name: Check the release version
+        env:
+          PACKAGE_SUFFIX: ${{ matrix.package }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ -n "$TAG" && "$TAG" != "v$version" ]] || [[ "$PUBLISH_RELEASE" == true && -z "$TAG" ]]; then
+            echo "::error::Release packages for version $version need tag v$version."
+            exit 1
+          fi
+          printf 'PACKAGE=desktop/dist/out/NodeDwarves-%s-%s\n' "$version" "$PACKAGE_SUFFIX" >> "$GITHUB_ENV"
+      - name: Install the window’s dependencies
         run: npm --prefix desktop ci
       - name: Install a virtual screen (Linux)
         if: matrix.os == 'linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libnss3 libgbm1 libasound2t64 libgtk-3-0t64 libxss1 libxtst6
-      - name: Build the packages
+          sudo apt-get install -y -qq xvfb xauth libnss3 libgbm1 libasound2t64 libgtk-3-0t64 libxss1 libxtst6
+      - name: Build the DMG with an ad-hoc signed app (macOS)
+        if: matrix.os == 'mac'
+        env:
+          MAC_ARCH: ${{ matrix.arch }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: node desktop/build.js --mac "--$MAC_ARCH"
+      - name: Build the Windows or Linux packages
+        if: matrix.os != 'mac'
         run: node desktop/build.js --${{ matrix.os }}
-      - name: Smoke test the packaged app
+      - name: Verify the DMG and its app signature (macOS)
+        if: matrix.os == 'mac'
+        run: |
+          hdiutil verify "$PACKAGE"
+          mount="$RUNNER_TEMP/nodedwarves-dmg"
+          install_dir="$RUNNER_TEMP/Installed Apps"
+          installed="$install_dir/NodeDwarves.app"
+          mkdir -p "$mount" "$install_dir"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$PACKAGE"
+          trap 'hdiutil detach "$mount"' EXIT
+          ditto "$mount/NodeDwarves.app" "$installed"
+          lipo -verify_arch "$(uname -m)" "$installed/Contents/MacOS/NodeDwarves"
+          codesign --verify --deep --strict --verbose=2 "$installed"
+          printf 'TEST_APP=%s\n' "$installed/Contents/MacOS/NodeDwarves" >> "$GITHUB_ENV"
+      - name: Install the NSIS package (Windows)
+        if: matrix.os == 'win'
+        shell: pwsh
+        run: |
+          $installer = (Resolve-Path -LiteralPath $env:PACKAGE).Path
+          $installDir = Join-Path $env:RUNNER_TEMP 'Installed Apps\NodeDwarves'
+          # NSIS expects /D= last and unquoted, even for paths with spaces.
+          $process = Start-Process -FilePath $installer -ArgumentList "/S /D=$installDir" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "NSIS exited with code $($process.ExitCode)" }
+          $app = Join-Path $installDir 'NodeDwarves.exe'
+          if (!(Test-Path -LiteralPath $app -PathType Leaf)) { throw "Missing installed app at $app" }
+          "TEST_APP=$($app.Replace('\', '/'))" >> $env:GITHUB_ENV
+      - name: Prepare the AppImage (Linux)
+        if: matrix.os == 'linux'
+        run: |
+          chmod +x "$PACKAGE"
+          printf 'TEST_APP=%s\n' "$PACKAGE" >> "$GITHUB_ENV"
+      - name: Smoke test and export a map from the installed package
+        env:
+          TARGET_OS: ${{ matrix.os }}
         run: |
           smoke="$RUNNER_TEMP/smoke"
-          run() {
-            if [ "${{ matrix.os }}" = linux ]; then
-              xvfb-run -a -s "-screen 0 1920x1200x24" "${{ matrix.app }}" --no-sandbox --smoke "$smoke"
-            else
-              "${{ matrix.app }}" --smoke "$smoke"
-            fi
-          }
-          # Without a GPU the first start may lose WebGL2 and leave its marker; the second then draws in software.
-          if ! run; then
+          out="$RUNNER_TEMP/maps"
+          app=("$TEST_APP")
+          if [[ "$TARGET_OS" == linux ]]; then
+            # Run the AppImage's own entry point in a runner without FUSE.
+            export APPIMAGE_EXTRACT_AND_RUN=1
+            app=(xvfb-run -a -s "-screen 0 1920x1200x24" "$TEST_APP" --no-sandbox)
+          fi
+          if ! "${app[@]}" --smoke "$smoke"; then
             test -f "$smoke/software-gl" || exit 1
             echo "WebGL2 failed on the GPU: smoke test again in software"
-            run
+            "${app[@]}" --smoke "$smoke"
           fi
-          test -f "$smoke/smoke.json"
-          node -e 'const r=require(process.argv[1]); if (r.error) throw new Error(r.error); console.log("draw", JSON.stringify(r.drawMs), "key to frame", JSON.stringify(r.keyToFrameMs), "shots", r.shots.length)' "$smoke/smoke.json"
-      - name: Export a map with the packaged app
-        run: |
-          out="$RUNNER_TEMP/maps"
-          prefix=""
-          if [ "${{ matrix.os }}" = linux ]; then prefix="xvfb-run -a"; fi
-          extra=""
-          if [ "${{ matrix.os }}" = linux ]; then extra="--no-sandbox"; fi
-          $prefix "${{ matrix.app }}" $extra --nodedwarves-export "${{ matrix.resources }}/scripts/tools/export_map.js" \
+          node -e 'const r=require(process.argv[1]); if (r.error || !r.shots.length) throw new Error(r.error || "No screenshots"); console.log("draw", JSON.stringify(r.drawMs), "key to frame", JSON.stringify(r.keyToFrameMs), "shots", r.shots.length)' "$smoke/smoke.json"
+          "${app[@]}" --nodedwarves-export scripts/tools/export_map.js \
             --ticks=0 --resolution=1280x720 --seed=5 --time=day --outDir="$out"
           ls "$out"/png/*.png "$out"/svg/*.svg
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-${{ matrix.os }}
+          name: smoke-${{ matrix.package }}
           path: ${{ runner.temp }}/smoke
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: packages-${{ matrix.os }}
-          path: ${{ matrix.packages }}
+          name: package-${{ matrix.package }}
+          path: ${{ env.PACKAGE }}
           if-no-files-found: error
           retention-days: 7
 
   publish:
     name: Attach to the release
+    if: github.event_name == 'push' || inputs.publish
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      REPLACE_PUBLISHED_RELEASE: ${{ inputs.replace_published_release }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: packages-*
+          pattern: package-*
           path: packages
           merge-multiple: true
       - name: Attach the packages and publish the release
+        working-directory: packages
         run: |
-          ls -l packages
-          # A release written by hand beforehand (a draft) keeps its title and notes; otherwise one is opened.
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TAG" --generate-notes
+          assets=(
+            "NodeDwarves-${TAG#v}-mac-arm64.dmg"
+            "NodeDwarves-${TAG#v}-mac-x64.dmg"
+            "NodeDwarves-${TAG#v}-win-x64.exe"
+            "NodeDwarves-${TAG#v}-linux-x86_64.AppImage"
+          )
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+          # Preserve any existing release notes and keep new releases in draft until upload succeeds.
+          if is_draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
+            if [[ "$is_draft" != true && "$REPLACE_PUBLISHED_RELEASE" != true ]]; then
+              echo "::error::Select Replace packages to update an already published release."
+              exit 1
+            fi
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$TAG" --generate-notes
+            is_draft=true
           fi
-          gh release upload "$TAG" packages/* --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release upload "$TAG" "${assets[@]}" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          if [[ "$is_draft" == true ]]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          fi

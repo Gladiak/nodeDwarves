@@ -3,9 +3,9 @@
 // The desktop app's packages (DESKTOP.md step 10): `npm --prefix desktop run dist` (or `npm run desktop:dist` from
 // the top level) stages the files the app runs from in `desktop/dist/app` (the game's code, config, languages, font,
 // icon and promoted policy, and the window) and builds them with electron-builder into `desktop/dist/out`: a `.dmg`
-// for macOS (Apple silicon and Intel), an `.exe` installer for Windows and an `.AppImage` for Linux, all x64 but the
-// Mac's arm64. `--mac`, `--win`, `--linux` build only those; `--dir` leaves the unpacked apps without installers.
-// Unsigned (DESKTOP.md decision 10.6): macOS and Windows ask the player to allow the app the first time.
+// for macOS (Apple silicon and Intel), an `.exe` installer for Windows and an `.AppImage` for Linux.
+// `--mac`, `--win`, `--linux` build only those; `--dir` leaves the unpacked apps without installers.
+// The release workflow builds each Mac architecture with `--arm64` or `--x64`.
 
 const fs = require('fs');
 const path = require('path');
@@ -57,9 +57,8 @@ function stage() {
   return manifest;
 }
 
-// The electron-builder settings: no asar archive (the game starts worker threads and its map export from its own
-// files), unsigned, the icon from assets/.
-function builderConfig() {
+// Keep the app's files accessible to its worker threads and map export.
+function builderConfig(macArchitectures) {
   const desktop = JSON.parse(fs.readFileSync(path.join(DESKTOP, 'package.json'), 'utf8'));
   return {
     appId: 'io.nodedwarves.app',
@@ -71,10 +70,13 @@ function builderConfig() {
     npmRebuild: false,
     artifactName: '${productName}-${version}-${os}-${arch}.${ext}',
     mac: {
-      target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
+      target: [{ target: 'dmg', arch: macArchitectures }],
       icon: path.join(ROOT, 'assets', 'nodedwarves-icon.icns'),
       category: 'public.app-category.simulation-games',
-      identity: null,
+      identity: '-',
+      forceCodeSigning: true,
+      hardenedRuntime: false,
+      notarize: false,
     },
     win: {
       target: [{ target: 'nsis', arch: ['x64'] }],
@@ -94,12 +96,14 @@ async function main() {
   const args = process.argv.slice(2);
   const chosen = ['mac', 'win', 'linux'].filter((os) => args.includes(`--${os}`));
   const systems = chosen.length ? chosen : ['mac', 'win', 'linux'];
+  const requestedMacArchitectures = ['arm64', 'x64'].filter((arch) => args.includes(`--${arch}`));
+  const macArchitectures = requestedMacArchitectures.length ? requestedMacArchitectures : ['arm64', 'x64'];
   const manifest = stage();
   console.log(`Staged NodeDwarves ${manifest.version} in ${path.relative(ROOT, STAGE)}`);
   const builder = require('electron-builder');
   const { Platform } = builder;
   const platforms = { mac: Platform.MAC, win: Platform.WINDOWS, linux: Platform.LINUX };
-  const config = builderConfig();
+  const config = builderConfig(macArchitectures);
   if (args.includes('--dir')) for (const os of systems) config[os].target = config[os].target.map((target) => ({ ...target, target: 'dir' }));
   const targets = new Map();
   for (const os of systems) for (const [platform, archs] of platforms[os].createTarget(null)) targets.set(platform, archs);

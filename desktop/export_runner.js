@@ -24,7 +24,9 @@ function run(args) {
   Module._resolveFilename = function resolveFilename(request, ...rest) {
     return request === 'puppeteer' ? SHIM : resolve.call(this, request, ...rest);
   };
-  process.argv = [process.argv[0], path.resolve(String(scriptPath || '')), ...scriptArgs];
+  // An AppImage chooses its mount directory at launch. Relative script paths work from inside that mount.
+  const scriptRoot = app.isPackaged ? app.getAppPath() : process.cwd();
+  process.argv = [process.argv[0], path.resolve(scriptRoot, String(scriptPath || '')), ...scriptArgs];
   let finished;
   try {
     ({ finished } = require(process.argv[1]));

@@ -42,6 +42,7 @@ Contents:
 6. Tuning surface
 7. Evidence rows (from E158)
 8. Decision log
+9. Desktop release workflow
 
 ---
 
@@ -918,3 +919,27 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-13 | - | Before the 4.0.0 release: `DESKTOP.md` (built), `PROPOSALS.md` (its studies closed, the direction now `LIFE_SIM.md`) and `BALANCE.md` (game 3.7.0's numbers) archived in git at 64c9ee0; the README halved to the game, its install and its keys. |
 | 2026-12-13 | - | Game 4.0.0 published on GitHub with its four packages, built and checked by the release workflow (`.github/workflows/release.yml`): the smoke test and a map export passed on macOS, Windows and Linux (Linux after starting again in software, as designed). |
 | 2026-12-13 | E277 | The Annals: every colony keeps a page of its Ages, read on the start menu (`A`) as a timeline, a book and its notable dwarves and exported as Markdown with each Age's map; deleting a colony asks whether to keep its page. The first stage of the life-sim order is done; next the Seven Kingdoms reborn. |
+| 2026-12-13 | Release | The two original v4.0.0 disk images match GitHub's SHA-256 digests and pass `hdiutil verify`. The Apple silicon bundle fails signature verification with unsealed resources, and the Intel bundle is unsigned. The old workflow skipped signing and ran the unpacked Apple silicon app. Use AtomicClockSync's ad-hoc bundle signing and checksum manifest with NodeDwarves' DMGs. Publish the Windows NSIS installer and the Linux AppImage. |
+
+## Desktop release workflow
+
+Run **Release packages** from Actions on the branch that contains the release changes to build validation artifacts.
+A manual run can also target an existing tag. **Publish** defaults to off.
+A push of the tag matching `package.json` (for example `v4.0.1` for version `4.0.1`) publishes after all four jobs
+pass. Manual publication requires the same tag check. Enable **Replace packages** along with **Publish** to update
+an already public release. Select **Use current packaging** to build the tagged game with `desktop/build.js`,
+`desktop/export_runner.js` and `desktop/smoke.js` from the workflow's selected ref. The job computes
+`SHA256SUMS.txt` from the four verified files, preserves existing release notes and makes the draft public after upload.
+
+The Mac jobs use the ad-hoc bundle signing from [AtomicClockSync](https://github.com/Gladiak/atomicClockSync/releases/tag/v2.2.0)
+and write a DMG per architecture. The jobs verify and mount each DMG, copy out the app, and check its executable
+architecture and bundle signature. First launch can require [per-app approval in macOS](https://support.apple.com/en-us/102445).
+The Windows job silently installs the NSIS package into a path with spaces. The Ubuntu job runs the AppImage in its
+extraction mode and uses `--no-sandbox` inside the runner.
+Each job tests the desktop window and exports a PNG and an SVG from the delivered app before uploading the installer.
+The smoke test founds the same Seven Kingdoms atlas on each runner using seed 101 and queues the founding keys in order.
+
+The published AtomicClockSync v2.2.0 ZIP matched its SHA-256 manifest and its extracted app passed strict signature
+verification with an ad-hoc signature. Local validation also ran NodeDwarves from newly built ad-hoc signed DMGs on
+Apple silicon and Intel (Rosetta), ran the AppImage in Ubuntu 24.04 x64, and unpacked the rebuilt Windows installer
+to check its x64 app and export script. The native Windows install test runs in GitHub Actions.

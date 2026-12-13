@@ -49,10 +49,9 @@ async function runSmoke(window, dir, getGame) {
     // The Seven Kingdoms natively (DESKTOP.md step 8): a world founded from the menu with its sites placed, a hold's
     // local view and the World map's overview as two layers, the overview zoomed by the camera; then back home.
     const world = {};
-    await key('k', 1200);
-    await key('\r', 2500);
-    await key('a', 800);
-    await key('\r', 500);
+    // Choose a known atlas and send the founding keys in order, even while the game is busy generating the atlas.
+    const chooseWorldSeed = '\x1b[B\r101\r\x1b[A';
+    await key(`k${chooseWorldSeed}\ra\r`, 0);
     const founding = Date.now();
     while (!(await page('window.nodeDwarves.layered()'))) {
       if (Date.now() - founding > 60000) {

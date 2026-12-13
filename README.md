@@ -22,12 +22,14 @@ and a larger world plays like the measured one. 🖥️🪟🛤️ Earlier relea
 ## Install 📦
 
 **The app.** Download the package for your system from the
-[latest release](https://github.com/Gladiak/nodeDwarves/releases/latest): a `.dmg` for macOS (Apple silicon or
-Intel), an installer `.exe` for Windows, an `.AppImage` for Linux. The packages are not signed: the first time, macOS
-asks you to open the app from System Settings → Privacy & Security (or right-click → Open), and Windows SmartScreen
-asks under "More info" → "Run anyway". On Linux, make the AppImage executable (`chmod +x`); it needs FUSE
-(`libfuse2`), and `--no-sandbox` where the system forbids Chromium's sandbox. Where the GPU cannot draw the window,
-the app starts again by itself drawing in software. 🐧
+[latest release](https://github.com/Gladiak/nodeDwarves/releases/latest): a `.dmg` for macOS (`arm64` for Apple
+silicon, `x64` for Intel), an installer `.exe` for Windows x64, or an `.AppImage` for Linux x64. On macOS,
+open the DMG and drag `NodeDwarves.app` to Applications. The app is signed ad hoc and macOS may ask you to approve
+the first launch in **System Settings → Privacy & Security**. The Windows installer is unsigned and may show a
+SmartScreen warning. On Linux, make the AppImage executable (`chmod +x`). The AppImage uses FUSE 2
+(`libfuse2`, or `libfuse2t64` on Ubuntu 24.04) and can
+also start with `--appimage-extract-and-run`. Where the GPU cannot draw the window, the app starts again by itself
+drawing in software. 🐧
 
 The app keeps its saves, preferences and Chronicles in your data folder (macOS
 `~/Library/Application Support/NodeDwarves`, Windows `%APPDATA%\NodeDwarves`, Linux `~/.config/NodeDwarves`) and its
@@ -193,8 +195,12 @@ npm run bench:candidate -- --set path=value && npm run bench:diff   # an A/B aga
 npm run sim:fingerprint -- --save before.json   # then --compare before.json: bit-identical refactors
 ```
 
-Every release's packages are built, smoke-tested and attached on macOS, Windows and Linux by the `Release packages`
-workflow when its tag is pushed. The measurement protocol and its tools are in [DEVELOPMENT.md](DEVELOPMENT.md).
+The `Release packages` workflow builds and tests the delivered files on both Mac architectures, Windows and Linux.
+Run it manually on the selected branch to validate the packages before tagging. A matching `v*` tag push publishes
+after all four platform jobs pass. Each release includes `SHA256SUMS.txt` for the four downloads. To retry a release,
+run the workflow manually for the existing tag and select **Publish**. Enable **Replace packages** if the release
+is already public, and **Use current packaging** to apply packaging fixes to an older tag. The Mac builds use ad-hoc
+signing and need no Apple account or signing secrets.
 
 ## Documentation 📚
 
