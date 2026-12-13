@@ -60,11 +60,13 @@ jobs:
             package: linux-x86_64.AppImage
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    outputs:
+      package_version: ${{ steps.release_version.outputs.version }}
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
           persist-credentials: false
@@ -76,12 +78,13 @@ jobs:
           git fetch --no-tags --depth=1 origin "$PACKAGING_COMMIT"
           git restore --source="$PACKAGING_COMMIT" -- desktop/build.js desktop/export_runner.js desktop/smoke.js
           git diff --stat
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - name: Check the release version
+        id: release_version
         env:
           PACKAGE_SUFFIX: ${{ matrix.package }}
         run: |
@@ -91,6 +94,7 @@ jobs:
             exit 1
           fi
           printf 'PACKAGE=desktop/dist/out/NodeDwarves-%s-%s\n' "$version" "$PACKAGE_SUFFIX" >> "$GITHUB_ENV"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - name: Install the window’s dependencies
         run: npm --prefix desktop ci
       - name: Install a virtual screen (Linux)
@@ -167,13 +171,13 @@ jobs:
           "${app[@]}" --nodedwarves-export scripts/tools/export_map.js \
             --ticks=0 --resolution=1280x720 --seed=5 --time=day --outDir="$out"
           ls "$out"/png/*.png "$out"/svg/*.svg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always() && (matrix.os != 'mac' || matrix.arch != 'x64')
         with:
           name: smoke-${{ matrix.package }}
           path: ${{ runner.temp }}/smoke
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: package-${{ matrix.package }}
           path: ${{ env.PACKAGE }}
@@ -181,32 +185,37 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Attach to the release
-    if: github.event_name == 'push' || inputs.publish
+    name: ${{ (github.event_name == 'push' || inputs.publish) && 'Attach to the release' || 'Verify release artifacts' }}
     needs: build
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      REPLACE_PUBLISHED_RELEASE: ${{ inputs.replace_published_release }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: package-*
           path: packages
           merge-multiple: true
-      - name: Attach the packages and publish the release
+      - name: Verify the packages and publish when requested
         working-directory: packages
+        env:
+          GH_TOKEN: ${{ (github.event_name == 'push' || inputs.publish) && github.token || '' }}
+          REPLACE_PUBLISHED_RELEASE: ${{ inputs.replace_published_release }}
+          RELEASE_VERSION: ${{ needs.build.outputs.package_version }}
         run: |
+          test -n "$RELEASE_VERSION"
           assets=(
-            "NodeDwarves-${TAG#v}-mac-arm64.dmg"
-            "NodeDwarves-${TAG#v}-mac-x64.dmg"
-            "NodeDwarves-${TAG#v}-win-x64.exe"
-            "NodeDwarves-${TAG#v}-linux-x86_64.AppImage"
+            "NodeDwarves-$RELEASE_VERSION-mac-arm64.dmg"
+            "NodeDwarves-$RELEASE_VERSION-mac-x64.dmg"
+            "NodeDwarves-$RELEASE_VERSION-win-x64.exe"
+            "NodeDwarves-$RELEASE_VERSION-linux-x86_64.AppImage"
           )
           for asset in "${assets[@]}"; do test -s "$asset"; done
           sha256sum "${assets[@]}" > SHA256SUMS.txt
+          if [[ "$PUBLISH_RELEASE" != true ]]; then
+            cat SHA256SUMS.txt
+            exit 0
+          fi
           # Preserve any existing release notes and keep new releases in draft until upload succeeds.
           if is_draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
             if [[ "$is_draft" != true && "$REPLACE_PUBLISHED_RELEASE" != true ]]; then
