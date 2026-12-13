@@ -561,7 +561,8 @@ are in the evidence rows (section 7) and the archives.
     (E269); step 8, every other screen as cells, the World map as two layers under the camera (E274); step 9, the window's own
     look: a discreet glow, soft clouds, the sea's gradient and a paper grain (E275); step 10, the packages for
     macOS, Windows and Linux (E276). Released in game 4.0.0; `DESKTOP.md` archived in git at 64c9ee0. Open: the
-    Windows installer run on a real Windows machine (the release workflow's smoke test is the first run), signing
+    Windows installer run on a real Windows machine (the release workflow's first run, for v4.0.0, passed the smoke
+    test and the export on GitHub's Windows, macOS and Linux runners with the unpacked apps), signing
     and notarization should the app go public beyond the releases page (`DESKTOP.md` decision 10.6), and the
     dashboard's runes on a system with no font that draws them.
 21. The life-sim sandbox (`LIFE_SIM.md`, the user's order and decisions of 2026-12-12, its sections 11 and 12), in this
@@ -913,3 +914,4 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-13 | E276 | The desktop app is packaged for macOS (arm64, x64), Windows (x64) and Linux (x64), unsigned; installed, it writes to the user's data folder and its maps to Pictures/NodeDwarves, and draws its map pictures with its own Chromium. |
 | 2026-12-13 | - | Game 4.0.0 "Glass and Granite" released: the desktop window (E256-E276), tracks and footpaths (E272) and larger worlds (E267) on game 3.8.1's measured game; no saved state added, a no-op migration to 4.0.0. |
 | 2026-12-13 | - | Before the 4.0.0 release: `DESKTOP.md` (built), `PROPOSALS.md` (its studies closed, the direction now `LIFE_SIM.md`) and `BALANCE.md` (game 3.7.0's numbers) archived in git at 64c9ee0; the README halved to the game, its install and its keys. |
+| 2026-12-13 | - | Game 4.0.0 published on GitHub with its four packages, built and checked by the release workflow (`.github/workflows/release.yml`): the smoke test and a map export passed on macOS, Windows and Linux (Linux after starting again in software, as designed). |
