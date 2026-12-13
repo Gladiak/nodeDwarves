@@ -1,0 +1,133 @@
+# The desktop app's packages for a release (DESKTOP.md step 10): built on macOS, Windows and Linux, each package's app
+# run through the window's smoke test and a map export, then attached to the tag's GitHub release, which is published
+# once every system has passed. A pushed tag `v*` starts it; `workflow_dispatch` runs it again for a tag already pushed.
+name: Release packages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release tag to build, e.g. v4.0.0'
+        required: true
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: mac
+            runner: macos-latest
+            app: desktop/dist/out/mac-arm64/NodeDwarves.app/Contents/MacOS/NodeDwarves
+            resources: desktop/dist/out/mac-arm64/NodeDwarves.app/Contents/Resources/app
+            packages: desktop/dist/out/*.dmg
+          - os: win
+            runner: windows-latest
+            app: desktop/dist/out/win-unpacked/NodeDwarves.exe
+            resources: desktop/dist/out/win-unpacked/resources/app
+            packages: desktop/dist/out/*.exe
+          - os: linux
+            runner: ubuntu-latest
+            app: desktop/dist/out/linux-unpacked/nodedwarves
+            resources: desktop/dist/out/linux-unpacked/resources/app
+            packages: desktop/dist/out/*.AppImage
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install the window's dependencies
+        run: npm --prefix desktop ci
+      - name: Install a virtual screen (Linux)
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libnss3 libgbm1 libasound2t64 libgtk-3-0t64 libxss1 libxtst6
+      - name: Build the packages
+        run: node desktop/build.js --${{ matrix.os }}
+      - name: Smoke test the packaged app
+        run: |
+          smoke="$RUNNER_TEMP/smoke"
+          run() {
+            if [ "${{ matrix.os }}" = linux ]; then
+              xvfb-run -a -s "-screen 0 1920x1200x24" "${{ matrix.app }}" --no-sandbox --smoke "$smoke"
+            else
+              "${{ matrix.app }}" --smoke "$smoke"
+            fi
+          }
+          # Without a GPU the first start may lose WebGL2 and leave its marker; the second then draws in software.
+          if ! run; then
+            test -f "$smoke/software-gl" || exit 1
+            echo "WebGL2 failed on the GPU: smoke test again in software"
+            run
+          fi
+          test -f "$smoke/smoke.json"
+          node -e 'const r=require(process.argv[1]); if (r.error) throw new Error(r.error); console.log("draw", JSON.stringify(r.drawMs), "key to frame", JSON.stringify(r.keyToFrameMs), "shots", r.shots.length)' "$smoke/smoke.json"
+      - name: Export a map with the packaged app
+        run: |
+          out="$RUNNER_TEMP/maps"
+          prefix=""
+          if [ "${{ matrix.os }}" = linux ]; then prefix="xvfb-run -a"; fi
+          extra=""
+          if [ "${{ matrix.os }}" = linux ]; then extra="--no-sandbox"; fi
+          $prefix "${{ matrix.app }}" $extra --nodedwarves-export "${{ matrix.resources }}/scripts/tools/export_map.js" \
+            --ticks=0 --resolution=1280x720 --seed=5 --time=day --outDir="$out"
+          ls "$out"/png/*.png "$out"/svg/*.svg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.os }}
+          path: ${{ runner.temp }}/smoke
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.os }}
+          path: ${{ matrix.packages }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Attach to the release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: packages
+          merge-multiple: true
+      - name: Attach the packages and publish the release
+        run: |
+          ls -l packages
+          # A release written by hand beforehand (a draft) keeps its title and notes; otherwise one is opened.
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" packages/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

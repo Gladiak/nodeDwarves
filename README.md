@@ -230,7 +230,8 @@ its details); the wheel scrolls an open panel or a menu. A colony founded in the
 190×60 world, whatever the screen; saves move between the window and the terminal, and a terminal too small for a
 colony's world says so instead of drawing it (enlarge it or pick a smaller font; the colony lives on meanwhile).
 
-📦 **Installable app.** `npm run desktop:dist` builds it for every system: a `.dmg` for macOS (Apple silicon and
+📦 **Installable app.** Every release on GitHub carries the packages, built and smoke-tested on each system by the
+`Release packages` workflow when its tag is pushed. `npm run desktop:dist` builds them here for every system: a `.dmg` for macOS (Apple silicon and
 Intel), an installer `.exe` for Windows and an `.AppImage` for Linux, in `desktop/dist/out/` (`-- --mac`, `--win` or
 `--linux` for one). They are not signed: the first time, macOS asks to open it from System Settings → Privacy &
 Security (or right-click → Open) and Windows SmartScreen under "More info" → "Run anyway". The installed game keeps

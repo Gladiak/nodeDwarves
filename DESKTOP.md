@@ -239,6 +239,8 @@ developer with the codebase in hand; they are estimates, not promises.
   so no other browser ships. Where the GPU cannot draw WebGL2 (a Linux machine or a virtual machine without a working
   driver), the app starts again drawing in software (SwiftShader) and remembers it. Tested on this Mac (arm64, and x64
   under Rosetta) and on Linux without a GPU (x64 emulated, arm64 natively); the Windows installer is built, not run.
+  The release workflow (`.github/workflows/release.yml`) builds the packages on macOS, Windows and Linux runners, runs
+  each system's app through the smoke test and a map export, and attaches them to the tag's release.
 
 ## 6. The flow of every step
 

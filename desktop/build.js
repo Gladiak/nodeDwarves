@@ -103,7 +103,8 @@ async function main() {
   if (args.includes('--dir')) for (const os of systems) config[os].target = config[os].target.map((target) => ({ ...target, target: 'dir' }));
   const targets = new Map();
   for (const os of systems) for (const [platform, archs] of platforms[os].createTarget(null)) targets.set(platform, archs);
-  const files = await builder.build({ targets, config, projectDir: STAGE });
+  // Never published from here (electron-builder would on a CI tag): the release workflow attaches the packages.
+  const files = await builder.build({ targets, config, projectDir: STAGE, publish: 'never' });
   for (const file of files) console.log(`Built ${path.relative(ROOT, file)}`);
 }
 
