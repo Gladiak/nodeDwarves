@@ -16,17 +16,44 @@ const MAX_FIELD_MEMO_ENTRIES = 2048;
 // walkability grid -> Map(window key -> distances); the grid never changes during a game.
 const fieldMemos = new WeakMap();
 
-// Move an entity toward a target, respecting movement cooldowns.
+// A walker's pace on this world (`population.pathing.worldSpeed`): 1 on a world no larger than the baseline grid; on a
+// larger one the square root of its area over the baseline's, up to `maxSpeed`, so the land a dwarf reaches in a given
+// time grows with the world.
+function getWorldSpeed(config, runtime) {
+  const pathing = (config && config.population && config.population.pathing) || {};
+  const settings = pathing.worldSpeed || {};
+  if (settings.enabled !== true) return 1;
+  const baseArea = Math.max(0, Number(settings.baselineWidth || 0)) * Math.max(0, Number(settings.baselineHeight || 0));
+  const area = Math.max(0, Number(runtime && runtime.gridWidth || 0)) * Math.max(0, Number(runtime && runtime.gridHeight || 0));
+  if (baseArea <= 0 || area <= baseArea) return 1;
+  return Math.min(Math.max(1, Number(settings.maxSpeed || 1)), Math.sqrt(area / baseArea));
+}
+
+// Steps a walker takes this tick: the world's pace spread evenly over the ticks (one or two at a pace of 1.5), from
+// the tick alone, so nothing is kept in the state.
+function worldStepsThisTick(state, config, runtime) {
+  const speed = getWorldSpeed(config, runtime);
+  if (speed <= 1) return 1;
+  const tick = Math.max(0, Math.floor(Number(state && state.tick || 0)));
+  return Math.max(1, Math.floor((tick + 1) * speed) - Math.floor(tick * speed));
+}
+
+// Move an entity toward a target, respecting movement cooldowns (one step a tick, more on a large world).
 function moveTowards(entity, target, runtime, state, config) {
   if (runtime.gridWidth <= 0 || runtime.gridHeight <= 0) {
     return;
   }
 
-  if (shouldPauseForMoveCooldown(entity)) {
-    return;
+  const steps = worldStepsThisTick(state, config, runtime);
+  for (let step = 0; step < steps; step += 1) {
+    if (step > 0 && entity.x === Number(target.x) && entity.y === Number(target.y)) {
+      return;
+    }
+    if (shouldPauseForMoveCooldown(entity)) {
+      continue;
+    }
+    moveTowardsStep(entity, target, runtime, state, config);
   }
-
-  moveTowardsStep(entity, target, runtime, state, config);
 }
 
 // Execute one movement step toward the target.
@@ -76,8 +103,20 @@ function moveTowardsStep(entity, target, runtime, state, config) {
   applyMoveWithCooldown(entity, pick.x, pick.y, state, config);
 }
 
-// Move toward a target using the configured pathing strategy.
+// Move toward a target using the configured pathing strategy: one step a tick, more on a large world
+// (`worldStepsThisTick`), stopping at the target.
 function moveWithDetour(entity, targetX, targetY, runtime, state, config, pathKey) {
+  const steps = worldStepsThisTick(state, config, runtime);
+  let moved = moveWithDetourStep(entity, targetX, targetY, runtime, state, config, pathKey);
+  for (let step = 1; step < steps; step += 1) {
+    if (entity.x === targetX && entity.y === targetY) break;
+    moved = moveWithDetourStep(entity, targetX, targetY, runtime, state, config, pathKey) || moved;
+  }
+  return moved;
+}
+
+// One step of `moveWithDetour`.
+function moveWithDetourStep(entity, targetX, targetY, runtime, state, config, pathKey) {
   const pathing = (config.population && config.population.pathing) || {};
   const mode = String(pathing.mode || 'detour');
   const observer = getMovementObserver(state);
@@ -1390,6 +1429,8 @@ function getAdjacentPositions(x, y) {
 }
 
 module.exports = {
+  getWorldSpeed,
+  worldStepsThisTick,
   moveTowards,
   moveTowardsStep,
   moveWithDetour,

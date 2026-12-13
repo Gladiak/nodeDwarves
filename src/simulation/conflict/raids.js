@@ -18,7 +18,7 @@ const { getSchismModifier } = require('../culture/schism');
 const { shuffleInPlace } = require('../random');
 const { isAdult } = require('../people/life_stages');
 const { guildFactor } = require('../guild/guild_effects');
-const { moveDwarf, moveTowardsStep, findEdgeWalkablePosition, findAnyWalkablePosition } = require('../people/movement');
+const { moveDwarf, moveTowardsStep, findEdgeWalkablePosition, findAnyWalkablePosition, worldStepsThisTick } = require('../people/movement');
 const { interceptStrike } = require('./patrols');
 
 const RAID_SIDES = ['north', 'south', 'west', 'east'];
@@ -372,7 +372,8 @@ function updateSpatialRaid(state, config, runtime, raidState, settings) {
     if (beast.cooldown > 0) beast.cooldown -= 1;
     if (!prey) { moveDwarf(beast, runtime, state, config); continue; }
     if (best > 1) {
-      for (let step = 0; step < settings.chaseSteps && Math.abs(prey.x - beast.x) + Math.abs(prey.y - beast.y) > 1; step += 1) {
+      const chase = settings.chaseSteps * worldStepsThisTick(state, config, runtime);
+      for (let step = 0; step < chase && Math.abs(prey.x - beast.x) + Math.abs(prey.y - beast.y) > 1; step += 1) {
         moveTowardsStep(beast, prey, runtime, state, config);
       }
       continue;

@@ -41,6 +41,7 @@
       "massifs": false,
       "woods": false,
       "sea": false,
+      "density": false,
       "scenarios": {
         "balanced": {
           "blockades": []
@@ -1854,6 +1855,11 @@
           "minLength": 18,
           "headSlope": 0.006,
           "meander": 0.007
+        },
+        "density": {
+          "enabled": true,
+          "baselineWidth": 188,
+          "baselineHeight": 58
         },
         "scarpShare": {
           "canyon_plateau": 0.03,
@@ -8608,6 +8614,12 @@
     },
     "pathing": {
       "mode": "field",
+      "worldSpeed": {
+        "enabled": true,
+        "baselineWidth": 188,
+        "baselineHeight": 58,
+        "maxSpeed": 2
+      },
       "stallThreshold": 10,
       "detourTicks": 4,
       "bfsRadius": 14,

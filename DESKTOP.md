@@ -292,7 +292,10 @@ flowchart TD
    Node 26 run only in the last digit of some numbers) or ship a Node 26 binary beside the app (identical to the
    CLI, about 100 MB more).
 2. **World size in the window**: only the measured 190x60 (recommended), or larger sizes as a menu choice, each one
-   measured as a different game before it is offered.
+   measured as a different game before it is offered. Measured since: 240x75 and 288x90 (E263), and a larger world
+   made to play as the measured one (E267: rivers in proportion to the area and the walkers' pace growing with the
+   world; at 288x90 the first Age ends sooner with more dwarves, for the council and the champion). The window keeps
+   190x60 until the user chooses.
 3. **The dashboard carve**: keep it (recommended: the world stays the measured one; the carved corner is plain land
    without buildings when the camera shows it) or drop it in the window (a game change, measured).
 4. **A camera in the terminal too**: so a colony founded in the window plays in a smaller terminal, and a larger

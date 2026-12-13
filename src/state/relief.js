@@ -71,6 +71,10 @@ const DEFAULTS = {
   // `windwardMax`), with its own `base` moisture and the rain shadow scaled by `shadow`; montane forest on the hills
   // comes from `zonation`.
   woods: { enabled: false, regional: 0.3, regionalFrequency: 0.016, water: 0.3, base: 0.41, shadow: 0.5, windward: 0.04, windwardReach: 16, windwardMax: 0.2 },
+  // Large worlds (E267, off until measured): on a world larger than `baselineWidth` x `baselineHeight` cells the
+  // features drawn by number grow with its area (the rivers traced), so its land is as well watered as the baseline
+  // world's instead of the same rivers spread over more land; a world no larger is drawn exactly as before.
+  density: { enabled: false, baselineWidth: 188, baselineHeight: 58 },
   // Varied worlds (E205, off until measured): the coast's sea as a share of the map's breadth across the shore
   // ([min, max]), the inland lake share of a coast world, and the noise level below which a cliff cell is left out
   // (so the steepest band breaks into separate faces). `sea` is the coast's sea as salt water (FISHING.md 5.1, off
@@ -91,6 +95,14 @@ function normalizeReliefSettings(raw) {
     return out;
   };
   return merge(DEFAULTS, source);
+}
+
+// How many times the baseline world's area this world covers (`density`), never below 1.
+function areaScale(settings, W, H) {
+  const density = settings.density || {};
+  if (density.enabled !== true) return 1;
+  const base = Math.max(0, Number(density.baselineWidth || 0)) * Math.max(0, Number(density.baselineHeight || 0));
+  return base > 0 ? Math.max(1, (W * H) / base) : 1;
 }
 
 // Small seeded PRNG.
@@ -618,7 +630,7 @@ function generateRelief(width, height, seed, rawSettings) {
     if (acc[i] >= 8 && elev[i] >= headLevel && types[(i / W) | 0][i % W] !== 'mountain' && down[i] >= 0 && elev[i] - elev[down[i]] > settings.rivers.headSlope) heads.push(i);
   }
   heads.sort((a, b) => elev[b] - elev[a] || a - b);
-  const maxRivers = settings.rivers.min + Math.floor(r() * (settings.rivers.max - settings.rivers.min + 1));
+  const maxRivers = Math.round((settings.rivers.min + Math.floor(r() * (settings.rivers.max - settings.rivers.min + 1))) * areaScale(settings, W, H));
   let rivers = 0;
   for (const head of heads) {
     if (rivers >= maxRivers) break;
