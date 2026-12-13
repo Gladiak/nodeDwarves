@@ -933,7 +933,9 @@ an already public release. Select **Use current packaging** to build the tagged 
 
 The Mac jobs use the ad-hoc bundle signing from [AtomicClockSync](https://github.com/Gladiak/atomicClockSync/releases/tag/v2.2.0)
 and write a DMG per architecture. The jobs verify and mount each DMG, copy out the app, and check its executable
-architecture and bundle signature. First launch can require [per-app approval in macOS](https://support.apple.com/en-us/102445).
+architecture and bundle signature. The Intel build runs under Rosetta on a macOS arm64 runner because the native
+Intel runner failed to initialize WebGL2 with both the GPU and SwiftShader. First launch can require
+[per-app approval in macOS](https://support.apple.com/en-us/102445).
 The Windows job silently installs the NSIS package into a path with spaces. The Ubuntu job runs the AppImage in its
 extraction mode and uses `--no-sandbox` inside the runner.
 Each job tests the desktop window and exports a PNG and an SVG from the delivered app before uploading the installer.

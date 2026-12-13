@@ -42,11 +42,13 @@ jobs:
         include:
           - os: mac
             arch: arm64
+            mach_arch: arm64
             runner: macos-26
             package: mac-arm64.dmg
           - os: mac
             arch: x64
-            runner: macos-15-intel
+            mach_arch: x86_64
+            runner: macos-26
             package: mac-x64.dmg
           - os: win
             runner: windows-2025
@@ -94,6 +96,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xauth libnss3 libgbm1 libasound2t64 libgtk-3-0t64 libxss1 libxtst6
+      - name: Enable Rosetta for the Intel app test
+        if: matrix.os == 'mac' && matrix.arch == 'x64'
+        run: arch -x86_64 /usr/bin/true || sudo softwareupdate --install-rosetta --agree-to-license
       - name: Build the DMG with an ad-hoc signed app (macOS)
         if: matrix.os == 'mac'
         env:
@@ -105,6 +110,8 @@ jobs:
         run: node desktop/build.js --${{ matrix.os }}
       - name: Verify the DMG and its app signature (macOS)
         if: matrix.os == 'mac'
+        env:
+          MAC_MACH_ARCH: ${{ matrix.mach_arch }}
         run: |
           hdiutil verify "$PACKAGE"
           mount="$RUNNER_TEMP/nodedwarves-dmg"
@@ -114,7 +121,7 @@ jobs:
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$PACKAGE"
           trap 'hdiutil detach "$mount"' EXIT
           ditto "$mount/NodeDwarves.app" "$installed"
-          lipo "$installed/Contents/MacOS/NodeDwarves" -verify_arch "$(uname -m)"
+          lipo "$installed/Contents/MacOS/NodeDwarves" -verify_arch "$MAC_MACH_ARCH"
           codesign --verify --deep --strict --verbose=2 "$installed"
           printf 'TEST_APP=%s\n' "$installed/Contents/MacOS/NodeDwarves" >> "$GITHUB_ENV"
       - name: Install the NSIS package (Windows)

@@ -77,7 +77,7 @@ This file defines how to implement new features in a consistent, stable way.
 
 ### `.github/workflows/`: continuous integration
 
-- `.github/workflows/release.yml`: each release's packages built by `desktop/build.js` on native macOS arm64, macOS x64, Windows x64 and Linux x64 runners. The Mac app is copied from its DMG and its ad-hoc signature verified, the Windows app installed by NSIS, and the Linux AppImage launched through its entry point. Each runs the window's smoke test (with the WebGL2 software retry) and a map export. A tag push or a manual run with publication enabled attaches the four verified files and `SHA256SUMS.txt` to the release. A manual validation run keeps the builds as Actions artifacts. Dispatch inputs support replacing a release and applying packaging fixes to a tagged game.
+- `.github/workflows/release.yml`: each release's packages built by `desktop/build.js` on macOS arm64, Windows x64 and Linux x64 runners. The Mac app is copied from its DMG and its ad-hoc signature verified, with the x64 app tested under Rosetta. The Windows app is installed by NSIS. The Linux AppImage launches through its entry point. Each runs the window's smoke test (with the WebGL2 software retry) and a map export. A tag push or a manual run with publication enabled attaches the four verified files and `SHA256SUMS.txt` to the release. A manual validation run keeps the builds as Actions artifacts. Dispatch inputs support replacing a release and applying packaging fixes to a tagged game.
 
 ### `desktop/`: the desktop window (DESKTOP.md)
 
