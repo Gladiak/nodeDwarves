@@ -28,6 +28,14 @@
 
   const canvas = document.getElementById('screen');
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+  // A GPU that cannot draw (a broken driver, a virtual machine) loses the context or gives none: the main process
+  // starts the app again drawing in software.
+  const askSoftware = () => window.postMessage({ nodeDwarves: 'to-main', action: 'software-gl' }, '*');
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); askSoftware(); });
+  if (!gl || gl.isContextLost()) {
+    askSoftware();
+    throw new Error('WebGL2 is not available');
+  }
   const stats = { frames: 0, drawn: 0, drawMs: [], transferMs: [], keyLatencyMs: [], glyphs: 0, atlasResets: 0 };
   // `uiScale`: the interface's size (Cmd/Ctrl with + and -), its cells `display.desktop.interface.cell_px` CSS pixels
   // at 1; `grid`: the interface's grid last asked of the game; `shown`: the world's rectangle last told to the game.

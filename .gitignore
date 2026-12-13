@@ -20,6 +20,9 @@ debug/ci_artifacts/
 debug/ci_pre_debug_files.json
 debug/desktop_smoke/
 
+# Desktop app packages (npm run desktop:dist)
+desktop/dist/
+
 # Deterministic promotion-eval cache
 .cache/
 

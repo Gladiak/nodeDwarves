@@ -6,15 +6,36 @@
 //
 // `npm run desktop -- [game options]` passes the game's own options (`--new`, `--seed`, `--load`, `--config`, ...).
 // `--smoke <dir>` (DESKTOP.md 8) plays a scripted session offscreen and writes screenshots and timings there.
+// `--nodedwarves-export <script> [args]` runs the map export with Electron's Chromium instead (`export_runner.js`).
+// Packaged (DESKTOP.md step 10), the game reads its files from the app and writes saves, preferences and
+// Chronicles to the user's application data folder and its map pictures to the user's Pictures, in a NodeDwarves
+// folder; from the project's folder it writes there, as in a terminal.
 
 const path = require('path');
 const { app, BrowserWindow, Menu, MessageChannelMain, utilityProcess, ipcMain } = require('electron');
 const iconPath = path.join(__dirname, '..', 'assets', 'nodedwarves-icon.png');
 
-const argv = process.argv.slice(app.isPackaged ? 1 : 2).filter((arg) => arg !== '.');
+// Chromium's own switches (an AppImage's --no-sandbox, --disable-gpu, ...) are Electron's, never the game's options.
+const CHROMIUM_SWITCH = /^--(no-sandbox|disable-gpu|disable-gpu-sandbox|disable-dev-shm-usage|in-process-gpu|no-zygote|enable-unsafe-swiftshader|ignore-gpu-blocklist|(enable|disable)-features=.*|ozone-platform(-hint)?=.*|use-gl=.*|use-angle=.*)$/;
+// From the project (`electron desktop`), the app's own folder is Electron's argument too, wherever it stands.
+const isAppPath = (arg) => !app.isPackaged && !arg.startsWith('-') && path.resolve(arg) === __dirname;
+const argv = process.argv.slice(1).filter((arg) => arg !== '.' && !isAppPath(arg) && !CHROMIUM_SWITCH.test(arg));
+// Without a GPU (a virtual machine, a remote desktop) Chromium draws in software and no longer allows WebGL2 there
+// unless asked: the window's page is the app's own, so it may.
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+// Where the GPU cannot draw WebGL2 (the page loses its context), the app starts again drawing in software
+// (SwiftShader) and remembers it in its data folder: `--nodedwarves-software-gl` or the marker file.
+const SOFTWARE_FLAG = '--nodedwarves-software-gl';
 const smokeIndex = argv.indexOf('--smoke');
 const smokeDir = smokeIndex >= 0 ? path.resolve(argv[smokeIndex + 1] || 'debug/desktop_smoke') : null;
-let gameArgv = smokeIndex >= 0 ? argv.filter((_, index) => index !== smokeIndex && index !== smokeIndex + 1) : argv;
+// The smoke test keeps its marker in its own folder, never the player's.
+const softwareMarker = path.join(smokeDir || app.getPath('userData'), 'software-gl');
+const softwareGl = argv.includes(SOFTWARE_FLAG) || require('fs').existsSync(softwareMarker);
+if (softwareGl) app.commandLine.appendSwitch('use-angle', 'swiftshader');
+let gameArgv = (smokeIndex >= 0 ? argv.filter((_, index) => index !== smokeIndex && index !== smokeIndex + 1) : argv)
+  .filter((arg) => arg !== SOFTWARE_FLAG);
+const EXPORT_FLAG = '--nodedwarves-export';
+const exportIndex = argv.indexOf(EXPORT_FLAG);
 
 // The smoke test plays with a config of its own whose saves go to its folder, never the player's.
 if (smokeDir && !gameArgv.includes('--config')) {
@@ -37,9 +58,13 @@ function startGame(window) {
   const { port1, port2 } = new MessageChannelMain();
   // The game runs from the project's folder, as in a terminal, so the paths config.json names (the policy, the
   // saves, the fonts) are found wherever the window was started from.
+  // The map export starts this same app in export mode: the binary, and in development the app's folder first.
+  const exportCommand = { command: process.execPath, args: app.isPackaged ? [EXPORT_FLAG] : [__dirname, EXPORT_FLAG] };
   game = utilityProcess.fork(path.join(__dirname, 'game.js'), [], { serviceName: 'NodeDwarves game', stdio: 'inherit',
-    cwd: path.resolve(__dirname, '..') });
-  game.postMessage({ type: 'start', argv: gameArgv }, [port1]);
+    cwd: path.resolve(__dirname, '..'), env: { ...process.env, NODEDWARVES_EXPORT: JSON.stringify(exportCommand) } });
+  const dataDir = app.isPackaged ? app.getPath('userData') : null;
+  const picturesDir = app.isPackaged ? path.join(app.getPath('pictures'), 'NodeDwarves') : null;
+  game.postMessage({ type: 'start', argv: gameArgv, dataDir, picturesDir }, [port1]);
   game.on('exit', () => {
     gameExited = true;
     if (!smokeDir) app.quit();
@@ -105,15 +130,34 @@ function createWindow() {
   if (smokeDir) require('./smoke').runSmoke(mainWindow, smokeDir, () => game).then((code) => app.exit(code));
 }
 
-ipcMain.on('window', (event, action) => {
-  if (!mainWindow) return;
-  if (action === 'fullscreen') mainWindow.setFullScreen(!mainWindow.isFullScreen());
-});
+// WebGL2 failed on the GPU: remembered, and the app started again drawing in software once the game has stopped.
+function startInSoftware() {
+  const fs = require('fs');
+  fs.mkdirSync(path.dirname(softwareMarker), { recursive: true });
+  fs.writeFileSync(softwareMarker, 'WebGL2 lost its context on the GPU: drawn in software (SwiftShader).\n');
+  process.stderr.write('NodeDwarves: WebGL2 failed on the GPU, starting again in software\n');
+  // An AppImage starts again from its file (its mounted folder goes with this process).
+  const execPath = process.env.APPIMAGE || process.execPath;
+  if (!smokeDir) app.relaunch({ execPath, args: process.argv.slice(1).concat(SOFTWARE_FLAG) });
+  mainWindow.close();
+}
 
-app.whenReady().then(() => {
-  if (app.dock) app.dock.setIcon(iconPath);
-  buildMenu();
-  createWindow();
-});
+// The window, its menu and its game.
+function startWindowApp() {
+  ipcMain.on('window', (event, action) => {
+    if (!mainWindow) return;
+    if (action === 'fullscreen') mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    if (action === 'software-gl' && !softwareGl && !quitting) startInSoftware();
+  });
 
-app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(() => {
+    if (app.dock) app.dock.setIcon(iconPath);
+    buildMenu();
+    createWindow();
+  });
+
+  app.on('window-all-closed', () => app.quit());
+}
+
+if (exportIndex >= 0) require('./export_runner').run(argv.slice(exportIndex + 1));
+else startWindowApp();

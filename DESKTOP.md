@@ -228,6 +228,17 @@ developer with the codebase in hand; they are estimates, not promises.
   app needs no puppeteer Chromium (decision 10.5).
 - macOS outside the App Store needs a Developer ID and notarization (Apple Developer Program), Windows a code signing
   certificate to avoid SmartScreen warnings; without them the app runs after the user allows it (decision 10.6).
+- Done (E276): `npm run desktop:dist` (`desktop/build.js`) stages the files the app runs from (the game's code, config,
+  languages, font, icon, promoted policy and export script, the window's files) and builds them with electron-builder:
+  `.dmg` for macOS arm64 and x64, an NSIS `.exe` for Windows x64 and an `.AppImage` for Linux x64, unsigned, without an
+  asar archive. The installed game reads its files from the app and writes its saves, preferences, World map saves
+  and Chronicles to the user's data folder and its map pictures to Pictures/NodeDwarves (`src/session/data_root.js`,
+  the user's choice of 2026-12-13); from the project it writes there
+  as before. The map export runs as the app itself in export mode (`--nodedwarves-export`) with puppeteer's calls on
+  Electron's own Chromium (`desktop/offscreen_browser.js`, offscreen pages, the pictures pixel for pixel puppeteer's),
+  so no other browser ships. Where the GPU cannot draw WebGL2 (a Linux machine or a virtual machine without a working
+  driver), the app starts again drawing in software (SwiftShader) and remembers it. Tested on this Mac (arm64, and x64
+  under Rosetta) and on Linux without a GPU (x64 emulated, arm64 natively); the Windows installer is built, not run.
 
 ## 6. The flow of every step
 

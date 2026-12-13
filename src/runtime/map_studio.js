@@ -7,6 +7,9 @@
 
 const path = require('path');
 const { spawn } = require('child_process');
+const { exportProcess } = require('./export_process');
+const { getPicturesRoot, picturesOutDir } = require('../session/data_root');
+const fs = require('fs');
 const baseConfig = require('../../config.json');
 const { t } = require('../i18n');
 const { seasonName } = require('../telemetry/calendar');
@@ -177,6 +180,13 @@ function studioExportArgs(config, settings, studio, plan) {
   return args;
 }
 
+// Where the pictures go, as the card shows it: the configured folder, or the folder inside the pictures folder of
+// the packaged app.
+function studioDestination(outDir) {
+  const root = getPicturesRoot(ROOT);
+  return root === ROOT ? outDir : path.join(root, picturesOutDir(outDir));
+}
+
 // Run the export in a child process: `onProgress` gets each progress line's fields, `onDone` once
 // { ok, cancelled, files, error }. Returns { cancel }.
 function runStudioExport(args, handlers, spawnProcess = spawn) {
@@ -201,7 +211,11 @@ function runStudioExport(args, handlers, spawnProcess = spawn) {
   };
   let child;
   try {
-    child = spawnProcess(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    // The pictures go to the pictures folder (the project's in a terminal, Pictures/NodeDwarves in the packaged app).
+    const run = exportProcess(args[0], args.slice(1).map((arg) => (arg.startsWith('--outDir=') ? `--outDir=${picturesOutDir(arg.slice(9))}` : arg)));
+    const cwd = getPicturesRoot(ROOT);
+    if (cwd !== ROOT) fs.mkdirSync(cwd, { recursive: true });
+    child = spawnProcess(run.command, run.args, { cwd, env: run.env, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
     done({ ok: false, cancelled: false, files, error: error.message });
     return { cancel() {} };
@@ -357,7 +371,7 @@ function studioCard(config, settings, studio, plan, preview, archetype) {
     { label: tr('rows.detail'), value: tr('cells_value', { columns: plan.cells.columns, rows: plan.cells.rows }) },
     { label: tr('rows.moment'), value: `${yearsLabel(config, studio.years)} ${DOT} ${seasonLabel(config, studio.season)} ${DOT} ${tr(`times.${studio.time}`)}` },
     { label: tr('rows.frame'), value: tr(studio.frame ? 'frame_on' : 'frame_off') },
-    { label: tr('rows.files'), value: `${tr('files_value', { count: plan.images })} ${DOT} ${settings.outDir}` },
+    { label: tr('rows.files'), value: `${tr('files_value', { count: plan.images })} ${DOT} ${studioDestination(settings.outDir)}` },
   ];
   // The rows a run adds later (its progress, or the saved pictures with a heading and a last row for the rest).
   const reserveRows = rows.length + Math.max(2, SAVED_ROWS + 2);
@@ -368,7 +382,7 @@ function studioCard(config, settings, studio, plan, preview, archetype) {
   } else if (studio.result && studio.result.files.length) {
     const pictures = studio.result.files.filter((file) => file.endsWith('.png'));
     rows.push({ heading: tr('rows.saved') },
-      ...pictures.slice(0, SAVED_ROWS).map((file) => ({ label: '', value: path.relative(ROOT, file) || file })));
+      ...pictures.slice(0, SAVED_ROWS).map((file) => ({ label: '', value: path.relative(getPicturesRoot(ROOT), file) || file })));
     if (pictures.length > SAVED_ROWS) rows.push({ label: '', value: tr('more_files', { count: pictures.length - SAVED_ROWS }), color: 'menu_muted' });
   }
   return {

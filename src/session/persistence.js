@@ -7,6 +7,7 @@ const v8 = require('v8');
 const { validateGameSession } = require('./game_session');
 const { getYear } = require('../simulation/map_layers');
 const { loadConfig } = require('../config');
+const { getDataRoot } = require('./data_root');
 const { GAME_VERSION, getSaveVersion, assertLoadable, upgradeSession } = require('./game_version');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -39,7 +40,7 @@ function getSaveSettings(config) {
   const positive = (value, fallback) => Number.isSafeInteger(value) && value > 0 ? value : fallback;
   return {
     enabled: raw.enabled !== false,
-    directory: path.resolve(ROOT, raw.directory || 'saves'),
+    directory: path.resolve(getDataRoot(ROOT), raw.directory || 'saves'),
     intervalTicks: positive(raw.autosave_interval_ticks, 600),
     minIntervalMs: positive(raw.autosave_min_interval_ms, 30000),
     saveOnExit: raw.save_on_exit !== false,

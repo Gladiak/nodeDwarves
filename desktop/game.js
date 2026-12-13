@@ -21,7 +21,9 @@ process.parentPort.once('message', (event) => {
   const argv = Array.isArray(message.argv) ? message.argv.map(String) : [];
   const configIndex = argv.indexOf('--config');
   const host = createDesktopHost({ port, configPath: configIndex >= 0 ? argv[configIndex + 1] : null });
-  const app = createGameApp(host, { argv, rootDir: ROOT });
+  // A packaged app writes to the user's data folder; from the project the game writes to the project, as in a terminal.
+  const folder = (value) => (typeof value === 'string' && value ? value : null);
+  const app = createGameApp(host, { argv, rootDir: ROOT, dataDir: folder(message.dataDir), picturesDir: folder(message.picturesDir) });
   let stopped = false;
   // The window closing asks the game to stop as Ctrl+C would (a save on the way out).
   process.parentPort.on('message', (next) => {

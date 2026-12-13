@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node app.js",
     "desktop": "npm --prefix desktop start --",
+    "desktop:dist": "npm --prefix desktop run dist --",
     "kingdoms:test": "node scripts/test/run_all.js --only kingdoms",
     "kingdoms:headless": "node scripts/kingdoms/kingdoms_headless.js",
     "kingdoms:validate": "node scripts/validate/validate_kingdoms_world.js",

@@ -27,8 +27,11 @@ async function runSmoke(window, dir, getGame) {
   const shots = [];
   const shot = async (name) => {
     await wait(400);
-    const image = await window.webContents.capturePage();
-    fs.writeFileSync(path.join(dir, `${name}.png`), image.toPNG());
+    // The WebGL canvas itself (kept drawn, preserveDrawingBuffer), which fills the window: the window's own capture
+    // comes back blank without a GPU (a Linux container); that capture only when there is no canvas.
+    const url = await page(`document.querySelector('canvas') ? document.querySelector('canvas').toDataURL('image/png') : ''`);
+    const png = url ? Buffer.from(url.slice(url.indexOf(',') + 1), 'base64') : (await window.webContents.capturePage()).toPNG();
+    fs.writeFileSync(path.join(dir, `${name}.png`), png);
     shots.push(name);
   };
   const key = async (text, pause = 700) => {

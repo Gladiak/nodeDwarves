@@ -1136,8 +1136,72 @@ function validateWindowEffects() {
   }
 }
 
+// Step 10: the packaged app reads its files from the app and writes to the user's data folder. With a data folder
+// set (`createGameApp` `dataDir`), saves, preferences and World map saves resolve under it, an absolute folder stays
+// as it is, and without one everything resolves under the project as before. The map export runs on this Node in a
+// terminal and, when the window names its export command, as the app itself in export mode, never with
+// ELECTRON_RUN_AS_NODE.
+function validatePackagedPaths() {
+  const { setDataRoot, getDataRoot, getPicturesRoot, picturesOutDir } = require('../../src/session/data_root');
+  const { getPreferencesPath } = require('../../src/session/preferences');
+  const { getWorldSaveSettings } = require('../../src/modes/kingdoms/persistence');
+  const { exportProcess } = require('../../src/runtime/export_process');
+  const root = path.resolve(__dirname, '..', '..');
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-data-'));
+  const relative = { ...config, persistence: { ...config.persistence, directory: 'saves' } };
+  try {
+    assert.equal(getDataRoot(root), root);
+    assert.equal(getSaveSettings(relative).directory, path.join(root, 'saves'), 'the project\'s saves without a data folder');
+    createGameApp({ write() {}, onResize() {} }, { argv: [], rootDir: root, dataDir: data });
+    assert.equal(getDataRoot(root), data, 'the game app sets the data folder');
+    const settings = getSaveSettings(relative);
+    assert.equal(settings.directory, path.join(data, 'saves'), 'saves under the data folder');
+    assert(getPreferencesPath(relative, settings).startsWith(path.join(data, 'saves')), 'preferences under the data folder');
+    assert(getWorldSaveSettings(relative).directory.startsWith(path.join(data, 'saves')), 'World map saves under it');
+    const absolute = path.join(data, 'elsewhere');
+    assert.equal(getSaveSettings({ ...config, persistence: { ...config.persistence, directory: absolute } }).directory, absolute);
+    // Map pictures: the data folder without a pictures folder, the pictures folder with one (Pictures/NodeDwarves),
+    // its files straight inside it (png/, svg/, studio/) rather than under maps/.
+    assert.equal(getPicturesRoot(root), data);
+    assert.equal(picturesOutDir('maps/studio'), 'maps/studio', 'no pictures folder, the folder unchanged');
+    const pictures = path.join(data, 'Pictures', 'NodeDwarves');
+    createGameApp({ write() {}, onResize() {} }, { argv: [], rootDir: root, dataDir: data, picturesDir: pictures });
+    assert.equal(getPicturesRoot(root), pictures, 'map pictures in the pictures folder');
+    assert.equal(getDataRoot(root), data, 'saves still in the data folder');
+    assert.deepEqual(['maps', 'maps/studio', 'other', absolute].map(picturesOutDir), ['.', 'studio', 'other', absolute]);
+  } finally {
+    setDataRoot(null);
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+  assert.equal(getSaveSettings(relative).directory, path.join(root, 'saves'));
+  assert.equal(getPicturesRoot(root), root, 'the project\'s maps/ again');
+  const script = path.join(root, 'scripts', 'tools', 'export_map.js');
+  const saved = { command: process.env.NODEDWARVES_EXPORT, node: process.env.ELECTRON_RUN_AS_NODE };
+  try {
+    delete process.env.NODEDWARVES_EXPORT;
+    const terminal = exportProcess(script, ['--ticks=0']);
+    assert.deepEqual([terminal.command, terminal.args], [process.execPath, [script, '--ticks=0']], 'the terminal\'s export');
+    process.env.NODEDWARVES_EXPORT = JSON.stringify({ command: '/app/NodeDwarves', args: ['--nodedwarves-export'] });
+    process.env.ELECTRON_RUN_AS_NODE = '1';
+    const desktop = exportProcess(script, ['--ticks=0']);
+    assert.deepEqual([desktop.command, desktop.args], ['/app/NodeDwarves', ['--nodedwarves-export', script, '--ticks=0']]);
+    assert.equal(desktop.env.ELECTRON_RUN_AS_NODE, undefined, 'the export runs as Electron, not as Node');
+    process.env.NODEDWARVES_EXPORT = 'not json';
+    assert.equal(exportProcess(script, []).command, process.execPath, 'a broken setting falls back to the terminal\'s');
+  } finally {
+    for (const [key, name] of [['command', 'NODEDWARVES_EXPORT'], ['node', 'ELECTRON_RUN_AS_NODE']]) {
+      if (saved[key] === undefined) delete process.env[name]; else process.env[name] = saved[key];
+    }
+  }
+  // The packages carry every file the app reads: the stage lists them, the export script included.
+  const build = fs.readFileSync(path.join(root, 'desktop', 'build.js'), 'utf8');
+  for (const file of ['app.js', 'config.json', "'src'", "'locales'", 'assets/fonts', 'models/policy_best.json', 'export_map.js',
+    'export_runner.js', 'offscreen_browser.js']) assert(build.includes(file), `the app's stage holds ${file}`);
+}
+
 async function main() {
   validateTerminalHost();
+  validatePackagedPaths();
   validateGameObject();
   validateSgr();
   validateVirtualTerminal();

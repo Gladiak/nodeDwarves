@@ -39,6 +39,8 @@ const {
 const { loadPolicy } = require('../ai_policy');
 const { shouldTriggerEndgameReset, runEndgameReset } = require('../simulation/conflict/endgame');
 const { exportChronicle } = require('../chronicle_export');
+const { exportProcess } = require('./export_process');
+const { getDataRoot, getPicturesRoot, picturesOutDir, setDataRoot } = require('../session/data_root');
 const { t } = require('../i18n');
 const { colonyName } = require('../identity/place_identity');
 const { buildCurrentChronicleSnapshot } = require('../simulation/narrative/chronicle');
@@ -72,8 +74,13 @@ function windowEffects(config) {
 
 // The game behind a host (DESKTOP.md step 1): the start menu, a colony's frame loop, the Seven Kingdoms and every
 // key, with the session kept in this one object instead of module globals, so a host (the terminal, or the
-// desktop window's game host) can run it. `argv` are the launch flags; `rootDir` is the repository's root.
-function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..', '..') } = {}) {
+// desktop window's game host) can run it. `argv` are the launch flags; `rootDir` is the repository's root;
+// `dataDir`, when given, the folder the game writes to instead of `rootDir` (the packaged desktop app's user data),
+// and `picturesDir` the one its map pictures go to (the user's Pictures/NodeDwarves).
+function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..', '..'), dataDir = null, picturesDir = null } = {}) {
+  if (dataDir) setDataRoot(dataDir, { pictures: picturesDir });
+  const writeDir = getDataRoot(rootDir);
+  const picturesDirectory = getPicturesRoot(rootDir);
   let session = null;
   let config;
   let runtime;
@@ -679,10 +686,14 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       layerTags,
     });
     const scriptPath = path.join(rootDir, 'scripts', 'tools', 'export_map.js');
-    args.unshift(scriptPath);
+    // In a pictures folder of its own the pictures go straight into it (png/, svg/), not into maps/.
+    if (picturesOutDir('maps') !== 'maps') args.push(`--outDir=${picturesOutDir('maps')}`);
+    const run = exportProcess(scriptPath, args);
+    fs.mkdirSync(picturesDirectory, { recursive: true });
 
-    const child = spawn(process.execPath, args, {
-      cwd: rootDir,
+    const child = spawn(run.command, run.args, {
+      cwd: picturesDirectory,
+      env: run.env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';
@@ -719,8 +730,8 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   // Export the latest factual Chronicle in configured deterministic formats.
   function triggerChronicleExport(state, config) {
     try {
-      const result = exportChronicle(state, config, { rootDir });
-      const relative = path.relative(rootDir, result.outputDir) || '.';
+      const result = exportChronicle(state, config, { rootDir: writeDir });
+      const relative = path.relative(writeDir, result.outputDir) || '.';
       openSaveMap(state, config, t(config, 'notices.chronicle_saved', { count: result.files.length, dir: relative }));
     } catch (error) {
       openSaveMap(state, config, t(config, 'notices.chronicle_failed', { error: error.message || t(config, 'notices.unknown_error') }));
@@ -849,7 +860,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     const pngPaths = matches.filter((value) => value.toLowerCase().endsWith('.png'));
     const svgPaths = matches.filter((value) => value.toLowerCase().endsWith('.svg'));
     const rawPath = pngPaths[0] || matches[matches.length - 1];
-    const relative = path.relative(process.cwd(), rawPath);
+    const relative = path.relative(picturesDirectory, rawPath);
     const displayPath = relative && !relative.startsWith('..') ? relative : rawPath;
     const levelCount = Math.max(pngPaths.length, svgPaths.length, 1);
     if (levelCount > 1) {

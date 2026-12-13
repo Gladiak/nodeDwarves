@@ -41,10 +41,12 @@ const reportProgress = args.progress === true || String(args.progress || "").toL
 
 const CRC_TABLE = buildCrcTable();
 
-main().catch((err) => {
+// `finished` lets the desktop app's export process (desktop/main.js --nodedwarves-export) quit once it is done.
+const finished = main().catch((err) => {
   console.error(err && err.stack ? err.stack : err);
   process.exit(1);
 });
+module.exports = { finished };
 
 // Function: main.
 async function main() {

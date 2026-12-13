@@ -229,6 +229,16 @@ its details); the wheel scrolls an open panel or a menu. A colony founded in the
 190×60 world, whatever the screen; saves move between the window and the terminal, and a terminal too small for a
 colony's world says so instead of drawing it (enlarge it or pick a smaller font; the colony lives on meanwhile).
 
+📦 **Installable app.** `npm run desktop:dist` builds it for every system: a `.dmg` for macOS (Apple silicon and
+Intel), an installer `.exe` for Windows and an `.AppImage` for Linux, in `desktop/dist/out/` (`-- --mac`, `--win` or
+`--linux` for one). They are not signed: the first time, macOS asks to open it from System Settings → Privacy &
+Security (or right-click → Open) and Windows SmartScreen under "More info" → "Run anyway". The installed game keeps
+its saves, preferences and Chronicles in the user's data folder (macOS `~/Library/Application Support/NodeDwarves`,
+Windows `%APPDATA%\NodeDwarves`, Linux `~/.config/NodeDwarves`) and its exported maps in the Pictures folder, under
+`NodeDwarves` (the map studio's in `NodeDwarves/studio`), drawn by the app itself, no other browser needed. On Linux
+the AppImage needs FUSE (`libfuse2`) and, where the system forbids Chromium's sandbox, `--no-sandbox`; where the GPU
+cannot draw the window, the app starts again by itself drawing in software. 🐧
+
 **The Seven Kingdoms.** 🏰🏰🏰🏰🏰🏰🏰 Press `K`, directly below **One colony**, to open the mode
 (`kingdoms.enabled`, on by default). The screen looks like the colony menu: **Continue world** and
 **New world** to play, then the next world's settings, changed in place with ←→: the **seed** (→ or `R` rolls a

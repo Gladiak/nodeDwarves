@@ -1,14 +1,16 @@
 {
   "name": "nodedwarves-desktop",
-  "version": "3.8.0",
+  "version": "3.8.1",
   "private": true,
   "description": "NodeDwarves in a desktop window (DESKTOP.md): Electron shell, WebGL2 cell renderer, the game in a utility process.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "smoke": "electron . --smoke ../debug/desktop_smoke"
+    "smoke": "electron . --smoke ../debug/desktop_smoke",
+    "dist": "node build.js"
   },
   "devDependencies": {
-    "electron": "45.7.0"
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
   }
 }
