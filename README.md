@@ -4,10 +4,10 @@ NodeDwarves is an autonomous dwarf-colony simulator drawn in characters, in your
 Found a hold, watch it react to shortages, raids and crises, and tune it like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-Current release: **v4.0.0 - Glass and Granite**: NodeDwarves has a window of its own, an installable app for macOS,
-Windows and Linux that draws the game cell by cell, with the map zoomed and panned across the whole screen, the font
-built in and the mouse on every menu and panel; cart tracks and footpaths join the outlying villages and buildings,
-and a larger world plays like the measured one. 🖥️🪟🛤️ Earlier releases and their notes are on the
+**v4.0.0 — Glass and Granite** includes the Annals. Press `A` in the start menu to revisit your colonies' Ages,
+read their Chronicles, meet notable dwarves and export a colony's book with its maps. 📜 The desktop app for macOS,
+Windows and Linux brings a zoomable map, a built-in font and mouse controls. Cart tracks and footpaths connect
+outlying villages and buildings. 🖥️🪟🛤️ Earlier releases and their notes are on the
 [releases page](https://github.com/Gladiak/nodeDwarves/releases).
 
 ## Screenshots 📸

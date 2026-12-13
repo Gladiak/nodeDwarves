@@ -920,12 +920,13 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-13 | - | Game 4.0.0 published on GitHub with its four packages, built and checked by the release workflow (`.github/workflows/release.yml`): the smoke test and a map export passed on macOS, Windows and Linux (Linux after starting again in software, as designed). |
 | 2026-12-13 | E277 | The Annals: every colony keeps a page of its Ages, read on the start menu (`A`) as a timeline, a book and its notable dwarves and exported as Markdown with each Age's map; deleting a colony asks whether to keep its page. The first stage of the life-sim order is done; next the Seven Kingdoms reborn. |
 | 2026-12-13 | Release | The two original v4.0.0 disk images match GitHub's SHA-256 digests and pass `hdiutil verify`. The Apple silicon bundle fails signature verification with unsealed resources, and the Intel bundle is unsigned. The old workflow skipped signing and ran the unpacked Apple silicon app. Use AtomicClockSync's ad-hoc bundle signing and checksum manifest with NodeDwarves' DMGs. Publish the Windows NSIS installer and the Linux AppImage. |
+| 2026-12-13 | Release | Refresh the v4.0.0 tag and desktop packages to include the Annals (E277, commit `6a7f385`). GitHub's source archives and the desktop packages use the same tagged revision. |
 
 ## Desktop release workflow
 
 Run **Release packages** from Actions on the branch that contains the release changes to build validation artifacts.
 A manual run can also target an existing tag. **Publish** defaults to off.
-A push of the tag matching `package.json` (for example `v4.0.1` for version `4.0.1`) publishes after all four jobs
+A newly pushed tag matching `package.json` (for example `v4.0.1` for version `4.0.1`) publishes after all four jobs
 pass. Manual publication requires the same tag check. Enable **Replace packages** along with **Publish** to update
 an already public release. Select **Use current packaging** to build the tagged game with `desktop/build.js`,
 `desktop/export_runner.js` and `desktop/smoke.js` from the workflow's selected ref. The job computes

@@ -1,4 +1,4 @@
-# Test the files users install. A v* tag publishes after all four packages pass.
+# Test the files users install. A new v* tag publishes after all four packages pass.
 name: Release packages
 
 on:
@@ -36,6 +36,8 @@ env:
 jobs:
   build:
     name: Build and verify ${{ matrix.package }}
+    # Updating a released tag uses the explicit manual replacement inputs.
+    if: github.event_name != 'push' || github.event.created
     strategy:
       fail-fast: false
       matrix:
