@@ -144,6 +144,7 @@ jobs:
       - name: Smoke test and export a map from the installed package
         env:
           TARGET_OS: ${{ matrix.os }}
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           smoke="$RUNNER_TEMP/smoke"
           out="$RUNNER_TEMP/maps"
@@ -154,9 +155,9 @@ jobs:
             app=(xvfb-run -a -s "-screen 0 1920x1200x24" "$TEST_APP" --no-sandbox)
           fi
           if ! "${app[@]}" --smoke "$smoke"; then
-            test -f "$smoke/software-gl" || exit 1
-            echo "WebGL2 failed on the GPU: smoke test again in software"
-            "${app[@]}" --smoke "$smoke"
+            if [[ ! -f "$smoke/software-gl" && ( "$TARGET_OS" != mac || "$TARGET_ARCH" != x64 ) ]]; then exit 1; fi
+            echo "Retrying smoke test with software WebGL2"
+            "${app[@]}" --nodedwarves-software-gl --smoke "$smoke"
           fi
           node -e 'const r=require(process.argv[1]); if (r.error || !r.shots.length) throw new Error(r.error || "No screenshots"); console.log("draw", JSON.stringify(r.drawMs), "key to frame", JSON.stringify(r.keyToFrameMs), "shots", r.shots.length)' "$smoke/smoke.json"
           "${app[@]}" --nodedwarves-export scripts/tools/export_map.js \

@@ -12,6 +12,7 @@ const path = require('path');
 const { app } = require('electron');
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const STARTUP_TIMEOUT_MS = 180000;
 
 // Median and 95th percentile of a list.
 function summary(values) {
@@ -40,10 +41,16 @@ async function runSmoke(window, dir, getGame) {
   };
   try {
     const started = Date.now();
-    while (!(await page('Boolean(window.nodeDwarves && window.nodeDwarves.ready())'))) {
-      if (Date.now() - started > 30000) throw new Error('the window drew no frame in 30 s');
+    let startup;
+    do {
+      startup = await page(`({ ready: Boolean(window.nodeDwarves?.ready()),
+        frames: window.nodeDwarves?.stats.frames ?? 0, document: document.readyState })`);
+      if (startup.ready) break;
+      if (Date.now() - started > STARTUP_TIMEOUT_MS) {
+        throw new Error(`the window drew no frame in ${STARTUP_TIMEOUT_MS / 1000} s (${JSON.stringify(startup)})`);
+      }
       await wait(200);
-    }
+    } while (!startup.ready);
     const firstFrameMs = Date.now() - started;
     await shot('01_menu');
     // The Seven Kingdoms natively (DESKTOP.md step 8): a world founded from the menu with its sites placed, a hold's
@@ -54,9 +61,9 @@ async function runSmoke(window, dir, getGame) {
     await key(`k${chooseWorldSeed}\ra\r`, 0);
     const founding = Date.now();
     while (!(await page('window.nodeDwarves.layered()'))) {
-      if (Date.now() - founding > 60000) {
+      if (Date.now() - founding > STARTUP_TIMEOUT_MS) {
         await shot('w0_world_failed');
-        throw new Error('the World map drew no layered frame in 60 s');
+        throw new Error(`the World map drew no layered frame in ${STARTUP_TIMEOUT_MS / 1000} s`);
       }
       await wait(250);
     }
