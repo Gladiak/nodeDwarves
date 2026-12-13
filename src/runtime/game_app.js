@@ -38,6 +38,8 @@ const {
 } = require('./panel_state');
 const { loadPolicy } = require('../ai_policy');
 const { shouldTriggerEndgameReset, runEndgameReset } = require('../simulation/conflict/endgame');
+const { getAnnalsSettings } = require('../session/annals');
+const { createAnnalsTracker } = require('./annals_capture');
 const { exportChronicle } = require('../chronicle_export');
 const { exportProcess } = require('./export_process');
 const { getDataRoot, getPicturesRoot, picturesOutDir, setDataRoot } = require('../session/data_root');
@@ -82,6 +84,8 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   const writeDir = getDataRoot(rootDir);
   const picturesDirectory = getPicturesRoot(rootDir);
   let session = null;
+  // The colony's page in the Annals (LIFE_SIM.md 5.2), written at each save and each Age's end; presentation only.
+  let annals = null;
   let config;
   let runtime;
   let state;
@@ -226,6 +230,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     config = session.config;
     runtime = session.runtime;
     state = session.state;
+    try { annals = createAnnalsTracker(session, getAnnalsSettings(baseConfig, saveSettings)); } catch (_) { annals = null; }
     tickMs = Number(config.display.tickMs || 200);
     maxTicks = Number(config.simulation.maxTicks || 0);
     timeControls = restorePresentation(session.presentation, config, tickMs);
@@ -349,6 +354,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       saveFailure = '';
     }
     session = null;
+    annals = null;
     host.clear();
     return startFromMenu();
   }
@@ -419,6 +425,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       for (let batchTick = 0; batchTick < ticksThisFrame; batchTick += 1) {
         session.runtime = runtime;
         advanceGameSession(session);
+        if (annals) annals.sample();
         if (shouldTriggerEndgameReset(state, config)) {
           withSessionRandom(session.random, () => startEndgameTransition(state, config, runtime));
           break;
@@ -519,6 +526,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       if (lens.pausedByLens) session.presentation.manualPaused = false;
       const filePath = saveGame(session, saveSettings, reason);
       lastSaveAdvance = session.controller.advances;
+      writeAnnals('checkpoint');
       saveFailure = '';
       if (reason === 'manual') notifyGameSave(t(config, 'notices.saved', { file: path.basename(filePath) }));
       return true;
@@ -527,6 +535,12 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       if (reason !== 'exit') notifyGameSave(t(config, 'notices.save_failed', { error: error.message }));
       return false;
     }
+  }
+
+  // Write the colony's page in the Annals; a failure there never stops the game or its save.
+  function writeAnnals(kind) {
+    if (!annals) return;
+    try { annals[kind](); } catch (_) { /* The Annals are a record of the game, never a part of it. */ }
   }
 
   // Reuse the transient archive confirmation panel without covering the map on autosave.
@@ -990,6 +1004,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   function startEndgameTransition(state, config, runtime) {
     const transitionConfig = getTransitionConfig(config);
     if (transitionConfig.enabled === false) {
+      writeAnnals('endAge');
       session.controller.currentAction = null;
       session.controller.nextActionTick = 0;
       runEndgameReset(state, config, runtime);
@@ -999,6 +1014,8 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     if (transition.active) {
       return;
     }
+    // The Age's page in the Annals, written while the colony still stands as the Age leaves it.
+    writeAnnals('endAge');
     ensureInspectState(state);
     ensureLegendState(state);
     ensureTelemetryPanelState(state);

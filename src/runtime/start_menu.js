@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const path = require('path');
 const { listSavedGames, loadGame, deleteSavedGame, getPreviewSize } = require('../session/persistence');
 const { resolveScenario } = require('../session/game_session');
 const { GAME_VERSION, compareVersions } = require('../session/game_version');
@@ -26,6 +27,9 @@ const { renderAtlasSetup, regionOf, sitePickerStep } = require('../render/kingdo
 const { clamp } = require('../utils');
 const { getTerminalSize } = require('../runtime');
 const { createScreen } = require('../render/screen');
+const { getAnnalsSettings, listAnnals, countAnnals, readAnnals, deleteAnnals, keepAnnals } = require('../session/annals');
+const { annalsModel, bookMaxScroll } = require('../render/annals');
+const { exportAnnalsBook } = require('./annals_export');
 
 const DWARF = '☻';
 const DOT = '·';
@@ -356,10 +360,16 @@ function showStartMenu(config, settings, options = {}) {
   let studioRequested = null;
   let stopStudioPreview = null;
   let studioRun = null;
+  // The Annals (LIFE_SIM.md 5.2): the hall, a colony's book or its notable dwarves; the records read when they open.
+  const annalsSettings = getAnnalsSettings(config, settings);
+  let annalsCount = annalsSettings ? countAnnals(annalsSettings) : 0;
+  const annals = { mode: 'hall', from: 'hall', records: [], colony: 0, age: 0, scroll: 0, notable: 0, message: '' };
+  let annalsRun = null;
   // Each screen opens on Continue when there is something to continue, else on the next row (New world, One colony).
   let selected = (screen === 'kingdoms' ? latestWorld : latest || latestWorld) ? 0 : 1;
   let message = options.message || '';
   let confirmDelete = null;
+  let confirmPage = false;
   let pending = '';
   let escapeTimer;
   let animationTimer;
@@ -369,6 +379,11 @@ function showStartMenu(config, settings, options = {}) {
   const model = () => {
     let title; let keys;
     const tr = (key, params) => t(liveConfig, key, params);
+    if (screen === 'annals') {
+      items = [];
+      return annalsModel({ ...annals, message: annals.message || message }, liveConfig, output.columns || 80,
+        Math.max(1, (output.rows || 30) - 1));
+    }
     if (screen === 'new') {
       title = tr('menu.titles.new');
       items = scenarioItems.map((item) => withPreview(item));
@@ -437,6 +452,8 @@ function showStartMenu(config, settings, options = {}) {
         ...(kingdomsEnabled ? [{ label: tr('menu.kingdoms.title'), action: 'kingdoms', hotkey: 'K',
           hint: tr('menu.main.kingdoms_hint', { holds: atlasHoldCount(liveConfig), count: worlds.length }),
           detail: tr('menu.kingdoms.main_detail', { count: atlasHoldCount(liveConfig) }) }] : []),
+        ...(annalsSettings ? [{ label: tr('menu.main.annals_label'), action: 'annals', hotkey: 'A',
+          hint: tr('menu.main.annals_hint', { count: annalsCount }), detail: tr('menu.main.annals_detail') }] : []),
         ...(studioOptions ? [{ label: tr('menu.main.studio_label'), action: 'studio', hotkey: 'M',
           hint: tr('menu.main.studio_hint'), detail: tr('menu.main.studio_detail') }] : []),
         { label: tr('menu.main.options_label'), action: 'options', hotkey: 'O', detail: tr('menu.main.options_detail') },
@@ -695,6 +712,7 @@ function showStartMenu(config, settings, options = {}) {
       stopWorkers.forEach((stop) => stop());
       if (stopStudioPreview) stopStudioPreview();
       if (studioRun) studioRun.cancel();
+      if (annalsRun) annalsRun.cancel();
       input.removeListener('data', onData);
       output.removeListener('resize', resize);
       if (options.onHits) options.onHits([]);
@@ -727,27 +745,97 @@ function showStartMenu(config, settings, options = {}) {
       if (!worlds.length) { screen = 'kingdoms'; selected = 1; return; }
       selected = Math.min(selected, worlds.length - 1);
     };
-    // D asks first; D again on the same colony deletes its checkpoint and backup for good.
-    const deleteSelected = () => {
+    // D asks first; D again on the same colony deletes its checkpoint and backup for good. A colony with a page in the
+    // Annals is asked about it (decision 9): D again keeps the page, X deletes it too.
+    const deleteSelected = (withPage = false) => {
       const slot = items[selected] && items[selected].slot;
       if (!slot) return;
+      const name = savedScenarioName(liveConfig, slot.scenario);
       if (confirmDelete !== slot.filePath) {
         confirmDelete = slot.filePath;
-        message = t(liveConfig, 'menu.messages.delete_confirm', { name: savedScenarioName(liveConfig, slot.scenario) });
+        confirmPage = Boolean(annalsSettings && slot.id && readAnnals(annalsSettings, slot.id));
+        message = t(liveConfig, confirmPage ? 'menu.messages.delete_confirm_page' : 'menu.messages.delete_confirm', { name });
         return;
       }
       confirmDelete = null;
       try { deleteSavedGame(slot.filePath, settings); }
       catch (error) { message = t(liveConfig, 'menu.messages.delete_failed', { error: error.message }); return; }
+      let pageNote = null;
+      if (confirmPage) {
+        try {
+          if (withPage) { deleteAnnals(annalsSettings, slot.id); pageNote = 'deleted_with_page'; }
+          else { keepAnnals(annalsSettings, slot.id, new Date().toISOString()); pageNote = 'deleted_page_kept'; }
+        } catch (error) { pageNote = null; }
+        annalsCount = countAnnals(annalsSettings);
+      }
+      confirmPage = false;
       slots.splice(slots.indexOf(slot), 1);
       latest = slots.find((entry) => !entry.error);
       if (!slots.length) {
         screen = 'colony'; returnAction = 'load';
-        message = t(liveConfig, 'menu.messages.deleted_last');
+        message = pageNote ? t(liveConfig, `menu.messages.${pageNote}`, { name }) : t(liveConfig, 'menu.messages.deleted_last');
         return;
       }
       selected = Math.min(selected, slots.length - 1);
-      message = t(liveConfig, 'menu.messages.deleted', { name: savedScenarioName(liveConfig, slot.scenario) });
+      message = t(liveConfig, `menu.messages.${pageNote || 'deleted'}`, { name });
+    };
+    // Open the Annals on the hall, its records read now (a page whose save is gone shows as kept).
+    const openAnnals = () => {
+      const saved = new Set(slots.map((slot) => slot.id));
+      try { annals.records = listAnnals(annalsSettings).map((record) => ({ ...record, saveDeleted: record.saveDeleted || !saved.has(record.id) })); }
+      catch (_) { annals.records = []; }
+      annalsCount = annals.records.length;
+      Object.assign(annals, { mode: 'hall', from: 'hall', colony: 0, scroll: 0, notable: 0, message: '' });
+      annals.age = annals.records.length ? annals.records[0].ages.length - 1 : 0;
+      screen = 'annals';
+    };
+    // Write the chosen colony's book and draw its Ages' maps, the Annals' footer telling how far it is.
+    const exportBook = () => {
+      const record = annals.records[annals.colony];
+      if (!record || annalsRun) return;
+      const name = record.name || t(liveConfig, 'menu.annals.unnamed');
+      annals.message = t(liveConfig, 'menu.annals.exporting', { name });
+      annalsRun = exportAnnalsBook(record, liveConfig, annalsSettings, {
+        onProgress: ({ index, total, cycle }) => {
+          annals.message = t(liveConfig, 'menu.annals.exporting_map', { age: ageName(cycle, liveConfig), index, total });
+          if (!finished && screen === 'annals') draw();
+        },
+        onDone: (result) => {
+          annalsRun = null;
+          const file = result.file ? path.relative(process.cwd(), result.file) || result.file : '';
+          if (!result.file) annals.message = t(liveConfig, 'menu.annals.export_failed', { error: result.error });
+          else if (result.error) annals.message = t(liveConfig, 'menu.annals.export_maps_failed', { error: result.error, file });
+          else if (result.maps) annals.message = t(liveConfig, 'menu.annals.exported_maps', { count: result.maps, file });
+          else if (!result.cancelled) annals.message = t(liveConfig, 'menu.annals.exported', { file });
+          if (!finished && screen === 'annals') draw();
+        },
+      }, options.spawnProcess);
+    };
+    // The Annals' keys: the arrows move through the colonies, the Ages, the book's lines or the notable dwarves; Enter
+    // opens the book, N the notable dwarves, E exports the book.
+    const annalsKey = (key) => {
+      const record = annals.records[annals.colony];
+      if (!record) return;
+      if (!annalsRun) annals.message = '';
+      const vertical = key === '\x1b[A' ? -1 : key === '\x1b[B' ? 1 : 0;
+      const horizontal = key === '\x1b[D' ? -1 : key === '\x1b[C' ? 1 : 0;
+      if (vertical && annals.mode === 'hall') {
+        const next = clamp(annals.colony + vertical, 0, annals.records.length - 1);
+        if (next !== annals.colony) { annals.colony = next; annals.age = annals.records[next].ages.length - 1; annals.scroll = 0; annals.notable = 0; }
+      } else if (vertical && annals.mode === 'book') {
+        const max = bookMaxScroll(annals, liveConfig, output.columns || 80, Math.max(1, (output.rows || 30) - 1));
+        annals.scroll = clamp(annals.scroll + vertical, 0, max);
+      } else if (vertical && annals.mode === 'notables') {
+        const count = (record.ages[annals.age] || { notables: [] }).notables.length;
+        annals.notable = clamp(annals.notable + vertical, 0, Math.max(0, count - 1));
+      } else if (horizontal) {
+        const next = clamp(annals.age + horizontal, 0, record.ages.length - 1);
+        if (next !== annals.age) { annals.age = next; annals.scroll = 0; annals.notable = 0; }
+      } else if ((key === '\r' || key === '\n') && annals.mode === 'hall') {
+        annals.mode = 'book'; annals.scroll = 0;
+      } else if (key.toLowerCase() === 'n' && annals.mode !== 'notables') {
+        annals.from = annals.mode; annals.mode = 'notables'; annals.notable = 0;
+      } else if (key.toLowerCase() === 'e') exportBook();
     };
     const changeOption = (item, direction) => {
       const { option } = item;
@@ -834,6 +922,7 @@ function showStartMenu(config, settings, options = {}) {
         return;
       }
       if (item.action === 'quit') { finish(null); return; }
+      if (item.action === 'annals') { openAnnals(); return; }
       if (item.action === 'continue') {
         const game = latestGame();
         if (!game) { message = t(liveConfig, 'menu.main.continue_none_detail'); return; }
@@ -866,6 +955,16 @@ function showStartMenu(config, settings, options = {}) {
     };
     const back = () => {
       if (screen === 'main') return;
+      if (screen === 'annals') {
+        // Esc closes the notable dwarves, then the book, then the Annals.
+        if (annals.mode === 'notables') annals.mode = annals.from === 'book' ? 'book' : 'hall';
+        else if (annals.mode === 'book') annals.mode = 'hall';
+        else { returnAction = 'annals'; screen = 'main'; }
+        if (!annalsRun) annals.message = '';
+        message = '';
+        draw();
+        return;
+      }
       if (screen === 'studio') {
         // Esc stops the pictures being made, a seed or size being typed, or goes back one step (home from the first).
         if (studio.job) { if (studioRun) studioRun.cancel(); }
@@ -977,6 +1076,11 @@ function showStartMenu(config, settings, options = {}) {
           continue;
         }
         if (screen === 'studio' && studioKey(key)) continue;
+        if (screen === 'annals') {
+          if (key === '\x1b') back();
+          else annalsKey(key);
+          continue;
+        }
         if (seedEntry !== null) {
           if (/^\d$/.test(key) && seedEntry.length < 10) seedEntry += key;
           else if (key === '\x7f' || key === '\b') seedEntry = seedEntry.slice(0, -1);
@@ -992,8 +1096,9 @@ function showStartMenu(config, settings, options = {}) {
           continue;
         }
         if (screen === 'load' && key.toLowerCase() === 'd') { deleteSelected(); continue; }
+        if (screen === 'load' && confirmDelete && confirmPage && key.toLowerCase() === 'x') { deleteSelected(true); continue; }
         if (screen === 'kingdoms_load' && key.toLowerCase() === 'd') { deleteWorld(); continue; }
-        if (confirmDelete) { confirmDelete = null; message = ''; }
+        if (confirmDelete) { confirmDelete = null; confirmPage = false; message = ''; }
         if (key === '\x1b[A' || key === '\x1b[B') {
           selected = (selected + (key === '\x1b[A' ? -1 : 1) + items.length) % Math.max(1, items.length);
           message = '';

@@ -45,6 +45,7 @@ function appHelpers(session) {
     ...events,
     ensureInspectState() {}, ensureLegendState() {}, ensureTelemetryPanelState() {},
     ensureWarriorPanelState() {}, ensureEventLogState() {}, ensureSaveMapState() {},
+    writeAnnals() {}, // The Annals' page at an Age end has its own contracts (test_annals_contracts.js).
     closeSaveMap(state) { Object.assign(state.ui.saveMap, { open: false, busy: false, message: '', closeAtMs: 0 }); },
     clampUnit: (value) => Math.min(1, Math.max(0, Number(value || 0))),
   };

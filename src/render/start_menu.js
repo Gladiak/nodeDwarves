@@ -174,20 +174,24 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
       rows[y][x + index] = foreground + background + char + colors.reset;
     });
   };
-  // The home screen and the colony door share the logo layout; every other screen is a list.
-  const main = ['main', 'colony'].includes(model.screen || 'main');
+  // The home screen and the colony door share the logo layout; a screen with a panel of its own (the Annals) draws it
+  // with `model.drawPanel(ui)` inside the menu's panel; every other screen is a list.
+  const custom = typeof model.drawPanel === 'function';
+  const main = !custom && ['main', 'colony'].includes(model.screen || 'main');
   const areaTop = framed ? 1 : 0;
   const areaHeight = height - (framed ? 2 : 0);
   // The shadow's cell is reserved in every color mode so switching colors never moves the panel.
   const shadow = width >= 40 ? 1 : 0;
   // A card with a grown map (the new colony's on a large screen) widens its panel to hold it, as tall as the screen.
-  const mapColumns = main ? 0 : Math.max(0, ...model.items.map((item) => Number(item.card && item.card.mapColumns) || 0));
-  const panelWidth = main ? Math.max(10, Math.min(menu.mainMaxWidth, width - (width >= 40 ? 4 : 2)))
+  const mapColumns = main || custom ? 0 : Math.max(0, ...model.items.map((item) => Number(item.card && item.card.mapColumns) || 0));
+  const panelWidth = custom ? Math.max(10, Math.min(Number(model.panelWidth) || width, width - (width >= 40 ? 4 : 2)))
+    : main ? Math.max(10, Math.min(menu.mainMaxWidth, width - (width >= 40 ? 4 : 2)))
     : mapColumns ? Math.min(width - (width >= 40 ? 4 : 2), Math.max(listPanelWidth(config, width), mapColumns + 2 + LIST_COLUMN + 3 + 4))
       : listPanelWidth(config, width);
   const layout = main ? planMain(model, panelWidth - 4, areaHeight - 2 - shadow) : null;
   const listMax = Math.max(6, Math.min(mapColumns ? Infinity : menu.listMaxHeight, areaHeight - shadow - (areaHeight >= 20 ? 2 : 0)));
-  const panelHeight = main ? layout.rows + 2
+  const panelHeight = custom ? Math.max(6, Math.min(Number(model.panelHeight) || areaHeight, areaHeight - shadow))
+    : main ? layout.rows + 2
     : Math.max(Math.min(14, listMax), Math.min(listMax, Math.max(estimateListBody(model, panelWidth - 4), Number(model.minBody) || 0) + 7));
   const left = Math.floor((width - panelWidth - shadow) / 2);
   const top = areaTop + Math.max(0, Math.floor((areaHeight - panelHeight - shadow) / 2));
@@ -214,7 +218,8 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
   const cell = (x, y, value) => { if (y >= 0 && y < height && x >= 0 && x < width) rows[y][x] = value; };
   const ui = { put, cell, panel, colors, config, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4,
     hits: out ? [] : null, selected: model.selected };
-  if (main) drawMain(ui, model, layout);
+  if (custom) model.drawPanel(ui);
+  else if (main) drawMain(ui, model, layout);
   else drawList(ui, model);
   const stories = ` ${t(config, 'menu.stories')} `;
   if (framed && height >= 32 && width >= Array.from(stories).length + 20) {
@@ -224,7 +229,8 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
   if (out) {
     out.hits = ui.hits.sort((a, b) => (a.priority || 0) - (b.priority || 0)).map(({ priority, ...hit }) => hit);
     // The wheel moves the selection through a screen's items.
-    out.wheel = Array.isArray(model.items) && model.items.length > 1 ? { up: '\x1b[A', down: '\x1b[B' } : null;
+    out.wheel = model.wheel !== undefined ? model.wheel
+      : Array.isArray(model.items) && model.items.length > 1 ? { up: '\x1b[A', down: '\x1b[B' } : null;
     // The frame's rows of cells, for a host that takes screens of cells (DESKTOP.md step 8).
     out.lines = rows.map((cells) => ({ cells }));
   }
@@ -808,4 +814,4 @@ function drawVillages(rows, atlas, config, colors, menu, panel, width, height, f
 
 
 module.exports = { renderStartMenu, getMenuSettings, resolveDifficulty, sparkline, dimCell, estimateListBody, listPanelWidth,
-  scenarioMapSize, grownMapSize, cardMapColumns };
+  scenarioMapSize, grownMapSize, cardMapColumns, clip, wrapText, fitText, drawKeycaps, drawTitleDivider };

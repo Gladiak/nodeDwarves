@@ -37,6 +37,7 @@ const SUITES = [
   'scripts/test/test_map_clarity.js',
   'scripts/test/test_ruins_contracts.js',
   'scripts/test/test_trails_contracts.js',
+  'scripts/test/test_annals_contracts.js',
   'scripts/test/test_cartography_contracts.js',
   'scripts/test/test_map_studio_contracts.js',
   'scripts/test/test_glyph_font_contracts.js',

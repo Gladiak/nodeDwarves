@@ -92,15 +92,22 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 ## The start menu 🏔️
 
 Torch-lit gold letters over the world map: **Continue** (`c`, your latest game), **One colony** (`u`),
-**The Seven Kingdoms** (`k`), the **Map studio** (`m`), **Options** (`o`) and **Quit** (`q`); Esc goes back.
+**The Seven Kingdoms** (`k`), **The Annals** (`a`), the **Map studio** (`m`), **Options** (`o`) and **Quit** (`q`);
+Esc goes back.
 
 - 🎲 **New colony** (`n`): the free colony or one of 23 presets grouped by difficulty (◆◇◇◇◇ to ◆◆◆◆◆), from the
   Sheltered Basin's quiet valley to The Last Hold's six survivors. Each tier is measured against the free colony on
   the same worlds, so a ◆◆◆◆◆ preset really can starve a hold. The card shows the exact world the seed founds;
   `r` rolls another.
 - 💾 **Colony archive** (`l`): every save with a mini-map, its population trend, stores and season; `d` twice
-  deletes one. Colonies autosave every 600 ticks, on `s` and on exit, with the previous file kept as a backup.
-  A colony saved by an older version is upgraded when you load it.
+  deletes one (and keeps its page in the Annals; `x` deletes the page too). Colonies autosave every 600 ticks, on
+  `s` and on exit, with the previous file kept as a backup. A colony saved by an older version is upgraded when you
+  load it.
+- 📜 **The Annals** (`a`): every colony you played on one timeline of years, each Age as its population curve.
+  ←/→ pick an Age, Enter opens the colony's book: the hold's map at the Age's end, its numbers, a narrator's opening
+  and the Chronicle's facts year by year; `n` shows its notable dwarves and their deeds, `e` writes the book as
+  Markdown with each Age's map as a picture (in `chronicles/books/`). Pages are written with every save and at the
+  end of every Age, and stay when a save is deleted.
 - ⚙️ **Options** (←/→): 🇬🇧 English or 🇮🇹 Italiano, speed, colours and theme, a colour-blind palette, map animations,
   weather, day and night, ruins, tracks and footpaths, the map's look and glyphs, autosave and the tips for new
   players. They never change the simulation.
@@ -206,9 +213,9 @@ workflow when its tag is pushed. The measurement protocol and its tools are in [
 - `desktop/`: the desktop window (Electron, its own `package.json`): the main process, the game in a utility
   process, the WebGL2 cell renderer and the package builder. 🖥️
 - `src/simulation/`: the colony engine by theme (`economy/`, `land/`, `people/`, `culture/`, `conflict/`, `council/`,
-  `guild/`, `narrative/`); `src/state/` the world's creation and terrain; `src/session/` saves and versions.
-- `src/render/`, `src/runtime/`, `src/telemetry/`: the map, panels, menus and the Colony Report; `locales/` the
-  translations.
+  `guild/`, `narrative/`); `src/state/` the world's creation and terrain; `src/session/` saves, versions and the Annals' pages.
+- `src/render/`, `src/runtime/`, `src/telemetry/`: the map, panels, menus, the Annals and the Colony Report;
+  `locales/` the translations.
 - `src/modes/kingdoms/`, `src/render/kingdoms/`: the Seven Kingdoms.
 - `src/ai/`, `ai_server.js`, `python/`: policy inference, reward and the PPO trainer.
 - `scripts/` (tests, validators, training, benchmarks, tools) and `experiments/` (measurement tools).

@@ -260,6 +260,21 @@
       "preview_rows": 16,
       "preview_max_scale": 2.5
     },
+    "annals": {
+      "enabled": true,
+      "directory": "annals",
+      "sample_every_ticks": 100,
+      "max_curve_points": 240,
+      "max_ages": 64,
+      "max_claims_per_chapter": 12,
+      "notables": 12,
+      "deeds_per_notable": 6,
+      "map_columns": 96,
+      "map_rows": 30,
+      "max_record_bytes": 8388608,
+      "export_directory": "chronicles/books",
+      "export_maps": true
+    },
     "options": [
       {
         "id": "language",

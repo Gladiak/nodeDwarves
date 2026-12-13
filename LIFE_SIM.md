@@ -8,7 +8,7 @@ theory behind it, what the game already holds, each proposed section in depth, h
 sketch, code and measurement plans, a staged order and the user's open decisions.
 
 It started as an analysis with proposals; on 2026-12-12 the user chose the order of the sections and closed
-thirteen of its fifteen decisions (sections 11 and 12). Each section becomes an open step in `DEVELOPMENT.md` when
+thirteen of its fifteen decisions (sections 11 and 12); stage 1, the Annals, was built on 2026-12-13 (E277). Each section becomes an open step in `DEVELOPMENT.md` when
 its turn comes and is measured there with the usual protocol (rules fixed before the run, a switch off until
 measured, a reduced test first, then the complete set). Glyphs, panels and map looks are shown as previews and
 chosen with the user before any rendering code is written. Numbers from the game are measured (section 2) or
@@ -455,14 +455,31 @@ Still open: whether the House is the default way to play (decision 1), decided w
   `map_frame.js`): a small picture kept beside the record, so nothing has to be replayed;
 - the biographies of its notable dwarves (the experience ledger's views).
 
-**Views.** A timeline of all colonies by real date; a colony's Ages; a family's tree across Ages; a dwarf's life.
-An export of a colony's book (Markdown with the Age maps), next to the existing Chronicle export.
+**Views** (previewed and chosen by the user on 2026-12-13):
+- the hall is a timeline of every colony, each one a band of its Ages drawn as population curves on a shared scale
+  of years, with the chosen Age's map, the narrator's opening and its main facts below;
+- Enter opens the colony's book on that Age: the Age-end map and its numbers on the left page, the Chronicle's
+  chapters on the right, the arrows turning the Ages;
+- the facts are the Chronicle's event texts as the game writes them (translated); the narrator only writes each
+  Age's opening from its numbers (length, peak, depth, first champion), no invented facts;
+- `N` lists the Age's notable dwarves with their biographies (the experience ledger);
+- `E` exports the colony's book (Markdown with the Age maps), next to the existing Chronicle export.
+
+Families wait for the House (no parent links today).
 
 **Storage.** `saves/annals/`, one bounded JSON record per colony, written at each Age's end and on save, from data
 the session already holds. Deleting a colony asks whether to keep its page (decision 9, the user's choice). Read-only on the game.
 
 **Ring and cost.** Ring 2: no simulation change, no training. The cheapest section; it also turns the map studio
 into a keepsake of each game.
+
+**Built** (stage 1, `DEVELOPMENT.md` E277, 2026-12-13): `startup.annals`, the hall on the start menu (`A`), the book,
+the notable dwarves and the export as chosen above, the deletion's question in the colony archive. Each Age keeps the
+name of the hold it founded (every Age founds its own) and the names of the dwarves its facts cite by id. The Age
+maps of the exported book are drawn from the export snapshot the game already writes for its map pictures: structures,
+roads and the temple on the Age's own world, without the fields and the cleared forest, which the export does not
+rebuild. Left
+for later sections: families (the House) and a dwarf's whole life across Ages.
 
 ### 5.3 Private life (*Vita privata*)
 
@@ -871,7 +888,7 @@ The order is the user's (2026-12-12):
 
 | Stage | Content | Ring | Value | Cost | Note |
 |---|---|---|---|---|---|
-| 1 | the Annals | 2 | medium-high (closes the loop, keeps the studio's maps) | low | no game change |
+| 1 | the Annals | 2 | medium-high (closes the loop, keeps the studio's maps) | low | no game change; built (E277, 2026-12-13) |
 | 2 | the Seven Kingdoms reborn: the abstract town (the neighbour model) and its calibration, the realm, the player's diplomacy, characters | 2 (the World map is not the measured game) | high (the World map becomes playable and cheap) | medium-high | the current mode stays frozen; barter as today |
 | 3 | the Merchants | 1 | high | high | `TRADE.md` stages in their own order, on the abstract town of stage 2; coin enters here |
 | 4 | the House, part 1: parent links, house names, the house book, the camera, heirs | 2 | high | medium | a game version for the saved fields; decision 1 settled here |
