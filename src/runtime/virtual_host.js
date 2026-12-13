@@ -113,7 +113,8 @@ function createVirtualHost({
         const width = frame.map.length ? frame.map[0].length : 0;
         ui.map = { ...createScreen(width, frame.map.map((cells) => ({ cells }))).toCells(), x: frame.origin.x, y: frame.origin.y,
           cursor: frame.cursor || null, focus: frame.focus || null,
-          area: frame.area || { width: frame.map[0] ? frame.map[0].length : 0, height: frame.map.length } };
+          area: frame.area || { width: frame.map[0] ? frame.map[0].length : 0, height: frame.map.length },
+          effects: frame.effects || null };
         ui.hits = frame.hits || [];
         ui.wheel = frame.wheel || null;
         screenCells = ui;

@@ -219,7 +219,9 @@ make the menus and panels larger, smaller or bring them back to their size (Cmd/
 again): they keep a readable size of their own whatever the window and the world. 🔭 Over a colony the map has a
 camera of its own: the mouse wheel, a trackpad pinch or `+` and `-` zoom it, dragging or Option/Alt with an arrow
 pans it, and the lens cursor stays in view; the Seven Kingdoms' World map zooms the same way, from the whole
-atlas down to its hills, and a click on a hold selects it (once more to visit it). 🖱️ The mouse alone plays it: click a menu entry to select it and again to
+atlas down to its hills, and a click on a hold selects it (once more to visit it). ✨ The window draws a little more
+than cells: the lanterns' glow soft at night, clouds with soft edges, the sea fading from the shore to the deep and
+a faint grain on the paper (each one off in `display.desktop.effects`). 🖱️ The mouse alone plays it: click a menu entry to select it and again to
 open it (the ◄ ► of a setting change it), click a key in the bar at the bottom to press it, a report tab, a guild
 card or an Event Log entry to pick it (once more to open it), the map to open the lens there (the same spot again for
 its details); the wheel scrolls an open panel or a menu. A colony founded in the window is the measured

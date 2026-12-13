@@ -60,7 +60,8 @@ function createDesktopHost({ port, configPath = null, onExit = (code) => process
       const cells = frame.width * height;
       frames += 1;
       const map = frame.map ? { width: frame.map.width, height: frame.map.height, x: frame.map.x, y: frame.map.y,
-        cursor: frame.map.cursor || null, focus: frame.map.focus || null, area: frame.map.area, glyphs: frame.map.glyphs, fg: frame.map.fg, bg: frame.map.bg, flags: frame.map.flags } : null;
+        cursor: frame.map.cursor || null, focus: frame.map.focus || null, area: frame.map.area, glyphs: frame.map.glyphs, fg: frame.map.fg, bg: frame.map.bg, flags: frame.map.flags,
+        effects: frame.map.effects || null } : null;
       port.postMessage({ type: 'frame', width: frame.width, height, map,
         glyphs: frame.glyphs.subarray(0, cells), fg: frame.fg.subarray(0, cells), bg: frame.bg.subarray(0, cells),
         flags: frame.flags.subarray(0, cells), hits: frame.hits || [], wheel: frame.wheel || null,

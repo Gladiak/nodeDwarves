@@ -1206,6 +1206,27 @@
         "box": true,
         "blocks": true,
         "braille": true
+      },
+      "effects": {
+        "night_glow": {
+          "enabled": true,
+          "strength": 0.45,
+          "power": 2
+        },
+        "soft_clouds": {
+          "enabled": true,
+          "glyph_shade": 0.35
+        },
+        "sea_gradient": {
+          "enabled": true,
+          "passes": 3
+        },
+        "paper_grain": {
+          "enabled": true,
+          "grain": 0.045,
+          "mottle": 0.03,
+          "vignette": 0.2
+        }
       }
     },
     "glyph_set": "extended",

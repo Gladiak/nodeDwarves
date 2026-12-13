@@ -58,11 +58,44 @@
   uniform int uAtlasColumns;
   uniform vec3 uDefaultFg;
   uniform vec3 uDefaultBg;
+  // The window's own look (DESKTOP.md step 9): uFx holds each map cell's lantern light (r), cloud darkness (g) and sea
+  // mask (b), read smoothly between cells; uSeaBg the sea's backgrounds blurred along the sea; uFxMask which apply
+  // (1 the glow, 2 the clouds, 4 the sea); uPaper the grain, the mottle and the vignette over the whole window.
+  uniform sampler2D uFx;
+  uniform sampler2D uSeaBg;
+  uniform int uFxMask;
+  uniform vec3 uGlow;
+  uniform float uGlowPower;
+  uniform float uGlyphShade;
+  uniform vec3 uPaper;
   out vec4 outColor;
+  float hash21(vec2 q) {
+    uvec2 u = uvec2(ivec2(q) + 65536);
+    uint h = u.x * 1664525u + u.y * 1013904223u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return float(h) / 4294967295.0;
+  }
+  float valueNoise(vec2 q) {
+    vec2 i = floor(q);
+    vec2 f = q - i;
+    vec2 s = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i), b = hash21(i + vec2(1.0, 0.0)), c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, s.x), mix(c, d, s.x), s.y);
+  }
+  // A fine still grain, a slow mottle and a soft vignette: the paper the window is drawn on.
+  vec3 paper(vec3 color) {
+    if (uPaper.x <= 0.0 && uPaper.y <= 0.0 && uPaper.z <= 0.0) return color;
+    vec2 q = gl_FragCoord.xy;
+    float grain = (hash21(floor(q)) - 0.5) * uPaper.x + (valueNoise(q / 90.0) - 0.5) * uPaper.y;
+    vec2 c = q / uViewport - 0.5;
+    c.y *= uViewport.y / uViewport.x;
+    float vignette = 1.0 - uPaper.z * smoothstep(0.25, 0.75, length(c) * 1.25);
+    return (color + grain) * vignette;
+  }
   void main() {
     vec2 p = vec2(gl_FragCoord.x, uViewport.y - gl_FragCoord.y) - uOrigin;
     ivec2 cell = ivec2(floor(p / uCell));
-    if (p.x < 0.0 || p.y < 0.0 || cell.x >= uGrid.x || cell.y >= uGrid.y) { outColor = vec4(uDefaultBg, 1.0); return; }
+    if (p.x < 0.0 || p.y < 0.0 || cell.x >= uGrid.x || cell.y >= uGrid.y) { outColor = vec4(paper(uDefaultBg), 1.0); return; }
     vec2 local = p - vec2(cell) * uCell;
     uint tile = texelFetch(uTiles, cell, 0).r;
     vec4 fg = texelFetch(uFg, cell, 0);
@@ -72,6 +105,13 @@
     if (uMode == 1 && (flags & 32u) != 0u) { outColor = vec4(0.0, 0.0, 0.0, 1.0 - fg.r); return; }
     vec3 fore = fg.a > 0.0 ? fg.rgb : uDefaultFg;
     vec3 back = bg.a > 0.0 ? bg.rgb : uDefaultBg;
+    if (uFxMask != 0) {
+      vec2 uv = p / uCell / vec2(uGrid);
+      vec4 fx = texture(uFx, uv);
+      if ((uFxMask & 4) != 0 && texelFetch(uFx, cell, 0).b > 0.5) back = texture(uSeaBg, uv).rgb;
+      if ((uFxMask & 1) != 0) back += uGlow * pow(fx.r, uGlowPower);
+      if ((uFxMask & 2) != 0) { back *= 1.0 - fx.g; fore *= 1.0 - fx.g * uGlyphShade; }
+    }
     if ((flags & 16u) != 0u) { vec3 swap = fore; fore = back; back = swap; }
     if ((flags & 2u) != 0u) fore = mix(back, fore, 0.6);
     ivec2 tileOrigin = ivec2(int(tile) % uAtlasColumns, int(tile) / uAtlasColumns) * ivec2(uTile);
@@ -79,7 +119,7 @@
     float coverage = texelFetch(uAtlas, tileOrigin + texel, 0).r;
     vec3 color = mix(back, fore, coverage);
     if ((flags & 8u) != 0u && local.y >= uCell.y - max(1.0, floor(uCell.y / 16.0))) color = fore;
-    outColor = vec4(color, 1.0);
+    outColor = vec4(paper(color), 1.0);
   }`;
 
   function compile(type, source) {
@@ -122,6 +162,20 @@
     map: { texture: newTexture(), map: new Map(), columns: 1, next: 0, capacity: 0, cellW: 0, cellH: 0, fontPx: 0 },
   };
   gl.uniform1i(uniform('uAtlas'), ATLAS_UNIT);
+  // The map's effect fields, read with linear filtering so they fall smoothly between cells.
+  const FX_UNIT = ATLAS_UNIT + 1;
+  const SEA_UNIT = ATLAS_UNIT + 2;
+  const smoothTexture = (unit) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    const texture = newTexture();
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    return texture;
+  };
+  const fxTextures = { fx: smoothTexture(FX_UNIT), sea: smoothTexture(SEA_UNIT) };
+  gl.uniform1i(uniform('uFx'), FX_UNIT);
+  gl.uniform1i(uniform('uSeaBg'), SEA_UNIT);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   gl.bindVertexArray(gl.createVertexArray());
 
@@ -264,6 +318,99 @@
       new Uint8Array(flags.buffer, flags.byteOffset, count));
   }
 
+  // The map's effect fields (DESKTOP.md step 9) as textures: light, cloud darkness and the sea mask in one, and the
+  // sea's backgrounds blurred along the sea (`sea_gradient.passes` passes over sea cells only), land next to the sea
+  // taking its nearest sea's colour so the blend stops at the shore. Returns the effects that apply.
+  function uploadEffects(map) {
+    const effects = map.effects;
+    const settings = (view.settings && view.settings.desktop && view.settings.desktop.effects) || {};
+    if (!effects) return 0;
+    const { width, height } = map;
+    const count = width * height;
+    const fx = new Uint8Array(count * 4);
+    let mask = 0;
+    if (effects.light && settings.night_glow && settings.night_glow.enabled && effects.glow && effects.glow.darkness > 0) {
+      mask |= 1;
+      for (let i = 0; i < count; i += 1) fx[i * 4] = effects.light[i];
+    }
+    if (effects.shade && settings.soft_clouds && settings.soft_clouds.enabled) {
+      mask |= 2;
+      for (let i = 0; i < count; i += 1) fx[i * 4 + 1] = effects.shade[i];
+    }
+    if (effects.sea && settings.sea_gradient && settings.sea_gradient.enabled) {
+      mask |= 4;
+      const back = view.settings.background || [0, 0, 0];
+      const bytes = new Uint8Array(map.bg.buffer, map.bg.byteOffset, count * 4);
+      let r = new Float32Array(count); let g = new Float32Array(count); let b = new Float32Array(count);
+      for (let i = 0; i < count; i += 1) {
+        fx[i * 4 + 2] = effects.sea[i] ? 255 : 0;
+        const own = bytes[i * 4 + 3] > 0;
+        r[i] = own ? bytes[i * 4] : back[0]; g[i] = own ? bytes[i * 4 + 1] : back[1]; b[i] = own ? bytes[i * 4 + 2] : back[2];
+      }
+      const passes = Math.max(0, Math.min(8, Math.floor(Number(settings.sea_gradient.passes) || 0)));
+      for (let pass = 0; pass < passes; pass += 1) {
+        const nr = new Float32Array(r); const ng = new Float32Array(g); const nb = new Float32Array(b);
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const i = y * width + x;
+            if (!effects.sea[i]) continue;
+            let sr = 0; let sg = 0; let sb = 0; let n = 0;
+            for (let dy = -1; dy <= 1; dy += 1) {
+              const yy = y + dy;
+              if (yy < 0 || yy >= height) continue;
+              for (let dx = -2; dx <= 2; dx += 1) {
+                const xx = x + dx;
+                if (xx < 0 || xx >= width) continue;
+                const j = yy * width + xx;
+                if (!effects.sea[j]) continue;
+                sr += r[j]; sg += g[j]; sb += b[j]; n += 1;
+              }
+            }
+            nr[i] = sr / n; ng[i] = sg / n; nb[i] = sb / n;
+          }
+        }
+        r = nr; g = ng; b = nb;
+      }
+      const sea = new Uint8Array(count * 4);
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const i = y * width + x;
+          let sr = r[i]; let sg = g[i]; let sb = b[i];
+          if (!effects.sea[i]) {
+            let n = 0; let tr = 0; let tg = 0; let tb = 0;
+            for (let dy = -1; dy <= 1; dy += 1) {
+              for (let dx = -1; dx <= 1; dx += 1) {
+                const xx = x + dx; const yy = y + dy;
+                if (xx < 0 || yy < 0 || xx >= width || yy >= height || !effects.sea[yy * width + xx]) continue;
+                const j = yy * width + xx;
+                tr += r[j]; tg += g[j]; tb += b[j]; n += 1;
+              }
+            }
+            if (n) { sr = tr / n; sg = tg / n; sb = tb / n; }
+          }
+          sea.set([Math.round(sr), Math.round(sg), Math.round(sb), 255], i * 4);
+        }
+      }
+      gl.activeTexture(gl.TEXTURE0 + SEA_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, fxTextures.sea);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, sea);
+    }
+    gl.activeTexture(gl.TEXTURE0 + FX_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, fxTextures.fx);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, fx);
+    return mask;
+  }
+
+  // The glow's colour for the shader: the lanterns' background over the night's, at the night's darkness and the
+  // window's strength (a discreet share of the game's own glow).
+  function glowUniform(map) {
+    const glow = map.effects && map.effects.glow;
+    const settings = ((view.settings.desktop || {}).effects || {}).night_glow || {};
+    if (!glow) return [0, 0, 0];
+    const k = Number(glow.strength) * Number(settings.strength || 0) * Number(glow.darkness) / 255;
+    return glow.color.map((value) => value * k);
+  }
+
   function draw() {
     view.drawQueued = false;
     const frame = view.frame;
@@ -275,7 +422,18 @@
     }
     if (frame.map && frame.mapDirty) {
       uploadFrame(frame.map, 'map');
+      frame.map.fxMask = uploadEffects(frame.map);
       frame.mapDirty = false;
+    }
+    const effects = (view.settings.desktop || {}).effects || {};
+    const grain = effects.paper_grain && effects.paper_grain.enabled ? effects.paper_grain : null;
+    gl.uniform3f(uniform('uPaper'), grain ? Number(grain.grain) || 0 : 0, grain ? Number(grain.mottle) || 0 : 0,
+      grain ? Number(grain.vignette) || 0 : 0);
+    if (frame.map) {
+      const glow = glowUniform(frame.map);
+      gl.uniform3f(uniform('uGlow'), glow[0], glow[1], glow[2]);
+      gl.uniform1f(uniform('uGlowPower'), Number((effects.night_glow || {}).power) || 1.6);
+      gl.uniform1f(uniform('uGlyphShade'), Number((effects.soft_clouds || {}).glyph_shade) || 0);
     }
     const { fit } = view;
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -293,6 +451,7 @@
       gl.uniform2f(uniform('uCell'), cell.w, cell.h);
       gl.uniform2i(uniform('uGrid'), grid.width, grid.height);
       gl.uniform1i(uniform('uMode'), mode);
+      gl.uniform1i(uniform('uFxMask'), layer === 'map' ? frame.map.fxMask || 0 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
     // The map through the camera, clipped to the frame's map area; then the interface over it.

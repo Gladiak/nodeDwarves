@@ -222,19 +222,22 @@ function nightForeground(rgb, kind, settings, darkness, light, spark) {
 // from it so the water still reads at night.
 const cellCache = new Map();
 const BACKGROUND_CODE = /48;2;(\d+);(\d+);(\d+)m/;
-function nightCell(cell, kind, settings, darkness, light, spark, ground = false) {
+// `glowLight` lights the background apart from the glyph (0 when the desktop window draws the lanterns' glow itself,
+// DESKTOP.md step 9); without it the cell's own light.
+function nightCell(cell, kind, settings, darkness, light, spark, ground = false, glowLight = light) {
   const text = String(cell);
   const own = hasBackgroundColor(text) ? BACKGROUND_CODE.exec(text) : null;
   if (hasBackgroundColor(text) && ((kind !== 'land' && !ground) || !own)) return cell;
   const d = Math.round(darkness * 64) / 64;
   const l = Math.round(light * 24) / 24;
-  const key = `${kind}|${d}|${l}|${spark ? 1 : 0}|${ground ? 1 : 0}|${text}`;
+  const g = Math.round(glowLight * 24) / 24;
+  const key = `${kind}|${d}|${l}|${g}|${spark ? 1 : 0}|${ground ? 1 : 0}|${text}`;
   const cached = cellCache.get(key);
   if (cached !== undefined) return cached;
   const glyph = strip(text);
   const rgb = foregroundRgb(text, true);
   let background = mix(settings.baseBackground,
-    mix(settings.nightBackground, settings.glowBackground, l ** 1.6 * settings.glowStrength), d);
+    mix(settings.nightBackground, settings.glowBackground, g ** 1.6 * settings.glowStrength), d);
   if (own) {
     const keep = 1 - d * (1 - settings.groundKeep);
     background = background.map((value, k) => value + (Number(own[k + 1]) - settings.baseBackground[k]) * keep);
@@ -250,7 +253,8 @@ function nightCell(cell, kind, settings, darkness, light, spark, ground = false)
 // glyph (to tell land from what stands on it), `structures` the "x,y" keys of the building cells (kept in
 // their colours; fields among them darken with the land), `keep` other cells kept the same way (the
 // Underrealm gate) and `particle` the weather particle cell (or null). Every other glyph drawn over the
-// terrain (dwarves, herds, livestock, merchant, camps, caravans, beasts) fades as a figure.
+// terrain (dwarves, herds, livestock, merchant, camps, caravans, beasts) fades as a figure. With `glow` false the
+// backgrounds stay unlit (the desktop window draws the lanterns' glow as a smooth light map, DESKTOP.md step 9).
 function applyDayNight(grid, base, night, context) {
   if (!night) return grid;
   const { state, width, height, structures, particle } = context;
@@ -281,7 +285,7 @@ function applyDayNight(grid, base, night, context) {
       const spark = kind === 'land' && lit > 0.3 && cellHash(x, y) < settings.sparkShare * lit;
       // A glyph standing on a ground with its own background (the cartography's, kept under it) darkens it like the land.
       const ground = kind !== 'land' && base[y] !== undefined && hasBackgroundColor(String(base[y][x])) && hasBackgroundColor(String(cell));
-      row[x] = nightCell(cell, kind, settings, darkness, lit, spark, ground);
+      row[x] = nightCell(cell, kind, settings, darkness, lit, spark, ground, context.glow === false ? 0 : lit);
     }
   }
   return grid;

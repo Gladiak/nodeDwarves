@@ -1075,6 +1075,67 @@ async function validateNativeScreens() {
   }
 }
 
+// Step 9: the window's own look. With `windowEffects` the map layer hands the fields the window draws itself: each
+// cell's lantern light (the backgrounds left unlit) at night, the clouds' darkness (the cells keeping their colours)
+// and the sea's mask; without it nothing changes and no field is made, and the interface is the same either way.
+function validateWindowEffects() {
+  const { withArchetype } = require('../../src/render/map/map_export');
+  const sessionConfig = withArchetype(loadConfig(), 'coast');
+  const runtime = buildRuntime(sessionConfig.display, { columns: 190, rows: 61 });
+  const session = createGameSession(sessionConfig, runtime, { scenarioId: 'free', seed: 23 });
+  while (session.state.tick < 600) advanceGameSession(session);
+  const { state } = session;
+  const all = { nightGlow: true, clouds: true, sea: true };
+  const settings = sessionConfig.display.day_night;
+  const cycle = settings.day_ticks + 2 * settings.transition_ticks + settings.night_ticks;
+  const tick = state.tick;
+  const weather = state.weather.type;
+  const at = (phase, type) => { state.tick = tick - (tick % cycle) + phase; state.weather.type = type; };
+  const draw = (windowEffects) => renderLayers(state, sessionConfig, runtime, { lens: null, menuAvailable: true,
+    animationMs: 1000, windowEffects });
+  try {
+    at(settings.day_ticks + settings.transition_ticks + 5, 'clear');
+    const plain = draw(undefined);
+    assert.equal(plain.effects, null, 'no fields without the window effects');
+    const night = draw(all);
+    const count = runtime.gridWidth * runtime.gridHeight;
+    assert(night.effects.light instanceof Uint8Array && night.effects.light.length === count, 'the light at night');
+    assert(night.effects.light.some((value) => value > 0), 'lanterns lit');
+    assert(night.effects.glow && night.effects.glow.darkness > 0 && night.effects.glow.color.some((value) => value > 0));
+    assert(night.effects.sea && night.effects.sea.some(Boolean), 'the sea on a coast world');
+    state.terrain.types.forEach((row, y) => row.forEach((type, x) => {
+      if (x < runtime.gridWidth) assert.equal(night.effects.sea[y * runtime.gridWidth + x], type === 'sea' ? 1 : 0);
+    }));
+    assert.equal(night.ui.toAnsi(), plain.ui.toAnsi(), 'the interface unchanged by the window effects');
+    // The lit cells' backgrounds are left unlit for the window to light; the glyphs keep their night colours.
+    const lit = night.effects.light.findIndex((value) => value > 200);
+    const x = lit % runtime.gridWidth; const y = Math.floor(lit / runtime.gridWidth);
+    const bgOf = (cell) => (/48;2;(\d+);(\d+);(\d+)/.exec(String(cell)) || []).slice(1).map(Number);
+    const sum = (rgb) => rgb.reduce((a, b) => a + b, 0);
+    if (bgOf(plain.map[y][x]).length && bgOf(night.map[y][x]).length) {
+      assert(sum(bgOf(night.map[y][x])) < sum(bgOf(plain.map[y][x])), 'the glow left to the window');
+    }
+    // By day no light; clouds go to the shade field and the cells keep their colours.
+    at(40, 'storm');
+    const day = draw(all);
+    const dayPlain = draw(undefined);
+    assert.equal(day.effects.light, null, 'no light by day');
+    assert(day.effects.shade && day.effects.shade.some((value) => value > 0), 'the clouds\' darkness');
+    const noClouds = renderLayers(state, (() => { const c = structuredClone(sessionConfig); c.display.weather_effects.enabled = false; return c; })(),
+      runtime, { lens: null, menuAvailable: true, animationMs: 1000, windowEffects: { nightGlow: false, clouds: true, sea: false } });
+    assert.equal(noClouds.effects.shade, null, 'no shade without the weather');
+    let differing = 0;
+    for (let row = 0; row < day.map.length; row += 1) for (let col = 0; col < day.map[row].length; col += 1) {
+      if (day.map[row][col] !== dayPlain.map[row][col]) differing += 1;
+    }
+    assert(differing > 0, 'the terminal\'s clouds are drawn into the cells');
+    assert.equal(draw(undefined).effects, null);
+  } finally {
+    state.tick = tick;
+    state.weather.type = weather;
+  }
+}
+
 async function main() {
   validateTerminalHost();
   validateGameObject();
@@ -1087,6 +1148,7 @@ async function main() {
   validateFramesAsCells();
   validateLayers();
   validateCamera();
+  validateWindowEffects();
   await validateVirtualHostGame();
   await validateWorldParity();
   await validateMouse();

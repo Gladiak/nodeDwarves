@@ -236,7 +236,9 @@ function cloudAt(cell, atmosphere, x, y) {
 }
 
 // Draw the rain rings on the water cells still showing their water (`context.water`, cell indexes y * width + x)
-// and the clouds over the composed surface map, after the gameplay glyphs and the night (`darkness`).
+// and the clouds over the composed surface map, after the gameplay glyphs and the night (`darkness`). With
+// `context.shade` (a Uint8Array of width * height, the desktop window's soft clouds, DESKTOP.md step 9) each cell's
+// cloud darkness (0-255) goes there instead and the cells keep their colours.
 function applyWeatherClouds(grid, atmosphere, context) {
   const look = atNight(atmosphere, context.darkness);
   if (!look) return grid;
@@ -248,6 +250,15 @@ function applyWeatherClouds(grid, atmosphere, context) {
     }
   }
   if (look.shadow <= 0 || look.cover <= 0) return grid;
+  if (context.shade) {
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const shadow = cloudShadow(look, x, y);
+        if (shadow > 0) context.shade[y * width + x] = Math.round(255 * Math.min(MAX_SHADOW, look.shadow * shadow));
+      }
+    }
+    return grid;
+  }
   for (let y = 0; y < height; y += 1) {
     const row = grid[y];
     if (!row) continue;

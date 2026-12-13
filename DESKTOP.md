@@ -212,6 +212,13 @@ developer with the codebase in hand; they are estimates, not promises.
   previews first): night light as a smooth light map instead of per-cell darkening, clouds with soft alpha, the sea's
   depth as a gradient, a subtle grain on the paper of the frame. Presentation only, never in the state or a save,
   never `Math.random`.
+- Done (E275, the user's choice of 2026-12-13 among four previews: all four, the night light more discreet): the
+  map layer hands the window the fields it draws itself (`display.desktop.effects`): the lanterns' light per cell,
+  the backgrounds left unlit and the glow added in the shader at `night_glow.strength` of the game's own glow and
+  `power`, read smoothly between cells; the clouds' darkness per cell over glyphs (`soft_clouds.glyph_shade`) and
+  backgrounds instead of being baked into the cells; the sea's mask, its backgrounds blurred along the sea
+  (`sea_gradient.passes`) and read smoothly up to the shore; a still grain, a slow mottle and a vignette over the whole
+  window (`paper_grain`). Each behind its `enabled`; the terminal is unchanged.
 
 ### Step 10. Packaging and distribution (2-4 days, plus signing)
 
@@ -309,7 +316,8 @@ flowchart TD
 6. **Distribution**: for this machine and friends (unsigned builds, the user allows them once), or public (signing
    and notarization, yearly fees).
 7. **How far the window's own look goes** (step 9): text cells only, or soft light, clouds and gradients, or later
-   sprites and tiles.
+   sprites and tiles. Taken 2026-12-13 (E275, replacing E256's "text cells only"): the four previewed effects, the
+   night light kept discreet; sprites and tiles not wanted.
 
 ## 11. What does not change
 

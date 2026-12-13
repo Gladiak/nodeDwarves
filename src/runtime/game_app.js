@@ -61,6 +61,15 @@ const {
   emitEndgameTransitionCompleted,
 } = require('../simulation/narrative/endgame_events');
 
+// The desktop window's own look (`display.desktop.effects`, DESKTOP.md step 9): which fields the map layer hands the
+// window to draw smoothly itself instead of baking them into its cells.
+function windowEffects(config) {
+  const effects = (config.display && config.display.desktop && config.display.desktop.effects) || {};
+  const on = (name) => Boolean(effects[name] && effects[name].enabled);
+  const chosen = { nightGlow: on('night_glow'), clouds: on('soft_clouds'), sea: on('sea_gradient') };
+  return chosen.nightGlow || chosen.clouds || chosen.sea ? chosen : null;
+}
+
 // The game behind a host (DESKTOP.md step 1): the start menu, a colony's frame loop, the Seven Kingdoms and every
 // key, with the session kept in this one object instead of module globals, so a host (the terminal, or the
 // desktop window's game host) can run it. `argv` are the launch flags; `rootDir` is the repository's root.
@@ -369,7 +378,8 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     // Its interface is laid out at the screen's own size (the grid the window chose), the map at the world's.
     if (host.layers) {
       const uiRuntime = panelRuntime();
-      host.writeFrame({ kind: 'layers', ...renderLayers(state, config, runtime, { ...options, uiRuntime, view: windowView }) });
+      host.writeFrame({ kind: 'layers', ...renderLayers(state, config, runtime, { ...options, uiRuntime, view: windowView,
+        windowEffects: windowEffects(config) }) });
       return;
     }
     host.writeFrame(renderScreen(state, config, runtime, options));

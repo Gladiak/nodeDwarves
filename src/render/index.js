@@ -17,7 +17,7 @@ const { livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require(
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { boatsView, atSea, weirsView, iceHolesView, inOpenWater } = require('./map/fishery_view');
 const { getColorConfig, applyColor } = require('./colors');
-const { resolveDayNight, applyDayNight, nightPanelColors } = require('./map/day_night');
+const { resolveDayNight, applyDayNight, nightPanelColors, lightMap } = require('./map/day_night');
 const { resolveUnderrealmView, applyUnderrealmView, isRevealedOpenCell } = require('./map/underrealm_view');
 const { resolveWeatherAtmosphere, applyWeatherClouds } = require('./map/weather_atmosphere');
 const { resolveWeatherEffects, weatherParticleCell } = require('./map/weather_effects');
@@ -698,6 +698,10 @@ function renderMapLayer(state, config, runtime, options = {}) {
   const underrealmViewActive = activeUnderrealmDepth > 0;
   // The surface night (null by day and underground): the panels darken with it.
   let surfaceNight = null;
+  // The desktop window's own look (DESKTOP.md step 9, `options.windowEffects` from the app on a layered host): the
+  // fields it draws smoothly itself, each cell's lantern light, cloud darkness and sea mask; never on the terminal.
+  const fx = options.windowEffects && colors.enabled !== false && !underrealmViewActive ? options.windowEffects : null;
+  const effects = fx ? { width: runtime.gridWidth, height: runtime.gridHeight, light: null, glow: null, shade: null, sea: null } : null;
   // Cells kept in their day colours at night besides the buildings (the Underrealm gate).
   const nightKeep = new Set();
   if (!underrealmViewActive) {
@@ -841,6 +845,7 @@ function renderMapLayer(state, config, runtime, options = {}) {
       if (cartography) keepGround(grid, terrainLayer, runtime.gridWidth, runtime.gridHeight, config);
       if (night) {
         const weather = resolveWeatherEffects(config, state, options.animationMs, options.timeControls);
+        const glow = !(fx && fx.nightGlow);
         applyDayNight(grid, terrainLayer, night, {
           state,
           width: runtime.gridWidth,
@@ -848,15 +853,35 @@ function renderMapLayer(state, config, runtime, options = {}) {
           structures: structurePositions,
           keep: nightKeep,
           particle: weather ? weatherParticleCell(weather) : null,
+          glow,
         });
+        if (!glow) {
+          const light = lightMap(state, night.settings, runtime.gridWidth, runtime.gridHeight);
+          effects.light = Uint8Array.from(light, (value) => Math.round(255 * value));
+          const { glowBackground, nightBackground, glowStrength } = night.settings;
+          effects.glow = { color: glowBackground.map((value, k) => value - nightBackground[k]), strength: glowStrength,
+            darkness: night.darkness };
+        }
       }
       if (atmosphere) {
+        if (fx && fx.clouds) effects.shade = new Uint8Array(runtime.gridWidth * runtime.gridHeight);
         applyWeatherClouds(grid, atmosphere, {
           width: runtime.gridWidth,
           height: runtime.gridHeight,
           darkness: night ? night.darkness : 0,
           water: rainWater,
+          shade: effects ? effects.shade : null,
         });
+      }
+      if (fx && fx.sea && state.terrain && state.terrain.types) {
+        const sea = new Uint8Array(runtime.gridWidth * runtime.gridHeight);
+        let any = false;
+        for (let y = 0; y < runtime.gridHeight; y += 1) {
+          const row = state.terrain.types[y];
+          if (!row) continue;
+          for (let x = 0; x < runtime.gridWidth; x += 1) if (row[x] === 'sea') { sea[y * runtime.gridWidth + x] = 1; any = true; }
+        }
+        if (any) effects.sea = sea;
       }
     };
   } else {
@@ -909,7 +934,7 @@ function renderMapLayer(state, config, runtime, options = {}) {
   }
 
   applyTransitionMask(grid, state.ui ? state.ui.transition : null, runtime);
-  return { grid, colors, surfaceNight, storyFocusOverlay, lens };
+  return { grid, colors, surfaceNight, storyFocusOverlay, lens, effects };
 }
 
 // The interface layer (DESKTOP.md step 5) drawn into `grid`: the dashboard, the story ribbon, the tip, the lens panel
@@ -1068,7 +1093,7 @@ function renderLayers(state, config, runtime, options = {}) {
   const origin = { x: Array.from(String(ui.lines[firstRow].left || '').replace(/\x1b\[[0-9;]*m/g, '')).length, y: firstRow };
   const cursor = map.lens ? { x: map.lens.x, y: map.lens.y } : null;
   return { map: map.grid, ui, uiGrid, origin, cursor, focus: focusCell(map.storyFocusOverlay), hits: ui.hits || [],
-    wheel: ui.wheel || null, area: { width: uiRuntime.gridWidth, height: uiRuntime.gridHeight } };
+    wheel: ui.wheel || null, area: { width: uiRuntime.gridWidth, height: uiRuntime.gridHeight }, effects: map.effects || null };
 }
 
 // Where a world cell appears on the interface's map area when the camera shows `view` of the world (the whole world
