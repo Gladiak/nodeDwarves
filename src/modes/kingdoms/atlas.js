@@ -20,6 +20,8 @@ function createWorldAtlas(config, seed) {
   // Nor the massifs and the woods of the Classic map (E255): `kingdoms.atlas.massifs` and `kingdoms.atlas.woods`.
   relief.massifs = { ...(relief.massifs || {}), enabled: config.kingdoms.atlas?.massifs === true };
   relief.woods = { ...(relief.woods || {}), enabled: config.kingdoms.atlas?.woods === true };
+  // Nor the large worlds' rivers (E267, `kingdoms.atlas.density`): the atlas keeps the rivers it was surveyed with.
+  relief.density = { ...(relief.density || {}), enabled: config.kingdoms.atlas?.density === true };
   // Nor does it draw the sea as salt water (FISHING.md, E212) until it is measured there: `kingdoms.atlas.sea` true
   // turns it on; the holds keep fishing, salt and coastal water off (`kingdoms.colonyOverrides`).
   const variety = relief.variety || {};

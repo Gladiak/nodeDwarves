@@ -19,13 +19,21 @@
 
 const { recordDeaths } = require('../people/deaths');
 const { isAdult } = require('../people/life_stages');
-const { moveTowardsStep, moveWithDetour } = require('../people/movement');
+const { moveTowardsStep, moveWithDetour, worldStepsThisTick } = require('../people/movement');
 const { isWalkableTile } = require('../land/terrain');
 const { emitSecondaryEvent, buildSecondaryActor, buildSecondaryLocation } = require('../narrative/secondary_events');
 const { ensureDwarfWarriorState, setWarriorInjuryState } = require('./warriors');
 
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+
+// A guard's steps towards a beast or its leader this tick, stopping beside it (one step, more on a large world).
+function stepTowards(dwarf, target, runtime, state, config) {
+  const steps = worldStepsThisTick(state, config, runtime);
+  for (let step = 0; step < steps && Math.abs(target.x - dwarf.x) + Math.abs(target.y - dwarf.y) > 1; step += 1) {
+    moveTowardsStep(dwarf, target, runtime, state, config);
+  }
+}
 
 // The `raids.patrols` settings.
 function getPatrolSettings(config) {
@@ -291,13 +299,13 @@ function handlePatrol(dwarf, state, config, runtime) {
     }
     if (beast) {
       if (best <= 1) fightBeast(state, config, dwarf, beast, settings);
-      else moveTowardsStep(dwarf, beast, runtime, state, config);
+      else stepTowards(dwarf, beast, runtime, state, config);
       return true;
     }
   }
   const leader = patrol.leader ? state.dwarves.find((other) => other.id === patrol.leader && other.patrol) : null;
   if (leader) {
-    if (Math.abs(leader.x - dwarf.x) + Math.abs(leader.y - dwarf.y) > 1) moveTowardsStep(dwarf, leader, runtime, state, config);
+    stepTowards(dwarf, leader, runtime, state, config);
     return true;
   }
   if (patrol.wx === null || (dwarf.x === patrol.wx && dwarf.y === patrol.wy)) {

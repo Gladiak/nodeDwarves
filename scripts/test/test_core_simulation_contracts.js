@@ -822,6 +822,58 @@ test('field walkability, bounded steps, sealed fallback and disabled affinity pa
   assert.deepEqual([dwarf.x, dwarf.y], [2, 2]);
 });
 
+test('world speed (E267): one step a tick up to the baseline world, the square root of a larger area, spread over the ticks', (config, state) => {
+  const { getWorldSpeed, worldStepsThisTick } = require('../../src/simulation/people/movement');
+  const { buildRuntime } = require('../../src/runtime');
+  const speed = config.population.pathing.worldSpeed;
+  const grid = (gridWidth, gridHeight) => ({ ...runtime, gridWidth, gridHeight, playableArea: gridWidth * gridHeight });
+  const pace = Math.sqrt((286 * 88) / (speed.baselineWidth * speed.baselineHeight));
+  const switched = (on) => { const local = clone(config); local.population.pathing.worldSpeed.enabled = on; return local; };
+  assert.equal(getWorldSpeed(switched(false), grid(286, 88)), 1, 'off: one step a tick');
+  const on = switched(true);
+  assert.equal(getWorldSpeed(on, grid(188, 58)), 1, 'the baseline world walks as before');
+  assert.equal(getWorldSpeed(on, grid(118, 38)), 1, 'a smaller world walks as before');
+  assert(Math.abs(getWorldSpeed(on, grid(286, 88)) - pace) < 1e-12, 'the square root of the area over the baseline');
+  assert.equal(getWorldSpeed(on, grid(1000, 400)), speed.maxSpeed, 'capped at maxSpeed');
+  let total = 0;
+  for (let tick = 0; tick < 1000; tick += 1) {
+    const steps = worldStepsThisTick({ tick }, on, grid(286, 88));
+    assert(steps === 1 || steps === 2, `tick ${tick}: ${steps} steps`);
+    total += steps;
+  }
+  assert(Math.abs(total - 1000 * pace) <= 1, `${total} steps in 1,000 ticks at a pace of ${pace}`);
+  // A walker on open land of a large world takes the tick's steps and stops on its target.
+  const W = 286; const H = 88;
+  const big = grid(W, H);
+  state.terrain = { width: W, height: H, walkable: Array.from({ length: H }, () => Array(W).fill(true)),
+    spawnable: Array.from({ length: H }, () => Array(W).fill(true)), types: Array.from({ length: H }, () => Array(W).fill('plain')) };
+  state.nodes = []; state.structures = []; delete state.pathing;
+  on.population.pathing.mode = 'field';
+  on.population.pathing.field.roadAffinity = { enabled: false, ...SCENIC_AFFINITY };
+  const walker = { id: 'probe', x: 2, y: 2, moveCooldown: 0 };
+  let walked = 0;
+  for (let tick = 0; tick < 40; tick += 1) {
+    state.tick = tick;
+    const before = { ...walker };
+    seeded(101, () => moveWithDetour(walker, 30, 2, big, state, on));
+    const moved = Math.abs(walker.x - before.x) + Math.abs(walker.y - before.y);
+    assert(moved <= worldStepsThisTick(state, on, big), `tick ${tick}: ${moved} cells`);
+    walked += moved;
+  }
+  assert.deepEqual([walker.x, walker.y], [30, 2], 'the walker stops on its target');
+  assert.equal(walked, 28, 'no step past the target');
+  // A whole game on the 190x60 terminal is the same with the switch on; a 288x90 one is not.
+  const play = (local, columns, rows) => seeded(101, () => {
+    local.display = { ...local.display, autoSize: false, width: columns, height: rows };
+    const gameRuntime = buildRuntime(local.display, { columns, rows });
+    const game = createInitialState(local, gameRuntime);
+    for (let tick = 0; tick < 300; tick += 1) stepState(game, local, gameRuntime, null, { suppressEndgameReset: true });
+    return JSON.stringify(core(game));
+  });
+  assert.equal(play(switched(true), 190, 60), play(switched(false), 190, 60), 'the 190x60 game changed with the switch on');
+  assert.notEqual(play(switched(true), 288, 90), play(switched(false), 288, 90), 'the 288x90 game walked as before with the switch on');
+});
+
 test('competitive roads, bridges/fords, short trips and leaving roads', (config, state) => {
   flatMap(state);
   const field = config.population.pathing.field;

@@ -166,6 +166,10 @@ bends `╭╮╰╯` from the DejaVu Sans Mono font, shipped in `assets/fonts/`.
 your terminal (iTerm2, Terminal, Windows Terminal, VS Code, ...). Any font with those characters works too; on a
 terminal without them choose **Options** → Map glyphs → Classic, the DOS characters every terminal shows.
 
+📐 A new colony's world is as large as your terminal. On a terminal larger than 190×60 the world gets rivers in
+proportion and its dwarves (and beasts) walk faster, so a large valley plays like the measured one, only with more
+dwarves in it.
+
 🏔️ The opening menu greets you with torch-lit gold letters over the world map. Pick
 **Continue** (`c`, your latest game, a colony or a Seven Kingdoms world), **One colony** (`u`),
 **The Seven Kingdoms** (`k`), the **Map studio** (`m`, wallpapers and posters, see Maps & Posters below), **Options** (`o`)
