@@ -133,6 +133,12 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     return Boolean(host.interactive() && baseConfig.startup?.enabled !== false);
   }
 
+  // A host that takes screens of cells (the virtual host, DESKTOP.md step 8) gets the menus' and the Seven Kingdoms'
+  // frames as screens; the terminal gets their text as it always did.
+  function screenWriter() {
+    return host.kind === 'virtual' ? (screen) => host.writeFrame(screen) : null;
+  }
+
   // Seven Kingdoms owns its input, timers and world, then returns to its setup screen.
   async function startFromMenu() {
     let menuOptions = { preferencesPath };
@@ -140,7 +146,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       const baseConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
       saveSettings = getSaveSettings(baseConfig);
       const choice = await showStartMenu(baseConfig, saveSettings, { ...menuOptions, input: host.input, output: host.output,
-        worldSize: host.worldSize, onHits: host.setHits || null });
+        worldSize: host.worldSize, onHits: host.setHits || null, writeScreen: screenWriter() });
       if (choice?.mode !== 'kingdoms') return startSession(choice);
 
       const worldConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
@@ -160,7 +166,8 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
           if (worldSaves.enabled && isSavableWorld(world)) saveWorld(world, worldSaves, worldConfig, 'start');
         }
         const result = await playKingdoms(world, worldConfig, { input: host.input, output: host.output,
-          saveSettings: worldSaves, notice });
+          saveSettings: worldSaves, notice, writeScreen: screenWriter(), layers: Boolean(host.layers),
+          onPointer: host.onPointer || null });
         if (result === 'quit') return shutdown();
       } catch (error) {
         menuOptions.message = t(worldConfig, 'menu.kingdoms.failed', { error: error.message });

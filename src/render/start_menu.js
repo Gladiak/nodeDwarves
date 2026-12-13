@@ -145,7 +145,8 @@ function sparkline(values, width) {
 // Draw one frame of the start menu over the illustrated world without creating a game session.
 // With `out` ({}), the places a pointer can press are left in it (the window's mouse, DESKTOP.md step 7): `out.hits`,
 // each { x, y, width, height, input }, and `out.wheel`, the keys the wheel sends ({ up, down } or null): a row's bar brings its item to the selection with the arrow keys and confirms it
-// with Enter once selected, a setting's ◄ and ► change it, a keycap sends its key.
+// with Enter once selected, a setting's ◄ and ► change it, a keycap sends its key; and `out.lines`, the frame's rows
+// of cells as screen lines (`src/render/screen.js`), the same text `toAnsi()` gives (absent on a screen too small).
 function renderStartMenu(model, width, height, suppliedConfig, out = null) {
   width = Math.max(1, Math.floor(width)); height = Math.max(1, Math.floor(height));
   if (width < 12 || height < 8) {
@@ -224,6 +225,8 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
     out.hits = ui.hits.sort((a, b) => (a.priority || 0) - (b.priority || 0)).map(({ priority, ...hit }) => hit);
     // The wheel moves the selection through a screen's items.
     out.wheel = Array.isArray(model.items) && model.items.length > 1 ? { up: '\x1b[A', down: '\x1b[B' } : null;
+    // The frame's rows of cells, for a host that takes screens of cells (DESKTOP.md step 8).
+    out.lines = rows.map((cells) => ({ cells }));
   }
   return rows.map((rowCells) => rowCells.join('')).join('\n');
 }

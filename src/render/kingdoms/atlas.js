@@ -15,6 +15,8 @@ const { resolveDayNight, nightTerrainCell } = require('../map/day_night');
 const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require('../map/water_motion');
 const { resolveWeatherEffects, particlePositions, weatherParticleCell } = require('../map/weather_effects');
 const { resolveWeatherAtmosphere, weatherSnowDrop, groundCell, ringCell, cloudAt, atNight } = require('../map/weather_atmosphere');
+const { TRANSPARENT_CELL } = require('../ansi_cells');
+const { createScreen } = require('../screen');
 
 const atlasCache = new WeakMap();
 // Rows kept between the dashboard and the village it would otherwise crowd.
@@ -201,16 +203,84 @@ function colonyView(atlas, site, frame, config, colors, width, height, view, now
   frameLook.clouds = atNight(atmosphere, frameLook.night ? frameLook.night.darkness : 0);
   const around = (y, x) => surroundingCell(layers, atlas, x, y, frameLook, colors);
   const local = frame.text.split('\n').slice(0, bounds.height).map(mapCells);
-  return rows.map((y, row) => columns.map((x, col) => {
+  const cells = rows.map((y, row) => columns.map((x, col) => {
     // At sizes larger than the source atlas, expand the surroundings without cloning live actors.
     if (x < bounds.x || x >= bounds.x + bounds.width || y === rows[row - 1] || x === columns[col - 1]) return around(y, x);
     const value = local[y - bounds.y]?.[x - bounds.x];
     return value ? value + (colors.enabled ? colors.reset : '') : around(y, x);
   }));
+  // The village's cell in the view, for a camera that keeps it in sight (DESKTOP.md step 8).
+  cells.village = { x: Math.max(0, columns.indexOf(bounds.x + frame.village.x)), y: Math.max(0, rows.indexOf(bounds.y + frame.village.y)) };
+  return cells;
 }
 
-// The World map views in the Classic map frame: the hold's local view with its dashboard, or the overview.
-function renderAtlasFrame(world, view, config, width, height, nowMs) {
+// The view's facts in the top border, shared by the frame and its layers.
+function atlasFacts(world, view, config) {
+  const selected = world.kingdoms[view.selected];
+  const tr = (key, params) => t(config, `menu.kingdoms.${key}`, params);
+  const active = world.kingdoms.filter(isHoldActive).length;
+  const paused = Boolean(view.time && view.time.paused);
+  const facts = [tr('clock', { tick: world.tick }), paused && !view.ended ? '' : speedLabel(config, view.time, view.ended)];
+  if (!view.local) facts.push(`${view.selected + 1} ${selected.name} · ${tr('population', { count: holdPopulation(selected) })}`);
+  if (world.kingdoms.length > 2) facts.push(tr('holds_active', { active, total: world.kingdoms.length }));
+  if (!view.local && world.market && !openPanel(world, view)) facts.push(tr('trade.map_key'));
+  return facts;
+}
+
+// The World map views in two layers for the desktop window (DESKTOP.md step 8): the map under the window's camera
+// and the frame, dashboard, panels and keys over it at the interface's own size (`width` x `height`), transparent
+// where the map shows. The overview's map is the whole atlas at its own cells (the camera zooms into it); a hold's
+// local view is the colony at native scale with the world around it, `worldSize` cells ({ width, height }).
+// Returns { ui, map, origin, area, focus, hits } for a layered host, or null on a screen too small for the frame.
+function renderAtlasLayers(world, view, config, width, height, nowMs, worldSize) {
+  if (width < 32 || height < 7) return null;
+  const colors = getColorConfig(config);
+  const selected = world.kingdoms[view.selected];
+  const { atlas } = world.plan;
+  const tr = (key, params) => t(config, `menu.kingdoms.${key}`, params);
+  const paused = Boolean(view.time && view.time.paused);
+  const facts = atlasFacts(world, view, config);
+  const mapWidth = width - 2;
+  const mapHeight = height - 2;
+  const cells = Array.from({ length: mapHeight }, () => new Array(mapWidth).fill(TRANSPARENT_CELL));
+  const locations = world.plan.sites.map((site) => site.location);
+  const panel = openPanel(world, view);
+  const frame = view.local && !panel ? view.frame || localFrame(selected.session, view.time, nowMs, selected.name, view.holdPanel) : null;
+  let map;
+  let focus;
+  if (frame) {
+    map = colonyView(atlas, selected, frame, config, colors, Math.max(8, worldSize.width), Math.max(4, worldSize.height), view, nowMs);
+    focus = { id: `hold-${view.selected}`, x: map.village.x, y: map.village.y };
+  } else {
+    map = overview(atlas, config, colors, atlas.width, atlas.height, locations, world, view.selected, view.boxes !== false);
+    const site = locations[view.selected] || { x: Math.floor(atlas.width / 2), y: Math.floor(atlas.height / 2) };
+    focus = { id: `world-${view.selected}`, x: site.x, y: site.y };
+  }
+  const out = {};
+  if (panel) {
+    drawKingdomPanel(cells, world, view, config, colors);
+    framedView(cells, { title: tr('atlas'), facts, dashboard: null, keys: panelKeys(config, panel, paused), paused,
+      notice: view.message }, config, colors, width, height, out);
+  } else {
+    framedView(cells, {
+      title: frame ? tr('atlas_local', { name: selected.name }) : tr('atlas'),
+      facts,
+      dashboard: frame ? frame.dashboard : null,
+      panel: frame ? frame.panel || null : null,
+      keys: worldViewKeys(config, { local: Boolean(frame), paused, report: true, market: Boolean(world.market),
+        saving: view.saving }),
+      paused,
+      notice: view.message,
+      legend: view.legend || null,
+    }, config, colors, width, height, out);
+  }
+  return { ui: createScreen(width, out.lines), map, origin: { x: 1, y: 1 }, area: { width: mapWidth, height: mapHeight },
+    focus, hits: out.hits || [], cursor: null };
+}
+
+// The World map views in the Classic map frame: the hold's local view with its dashboard, or the overview. With
+// `out` ({}), `out.lines` and `out.hits` are left as `framedView` gives them (DESKTOP.md step 8).
+function renderAtlasFrame(world, view, config, width, height, nowMs, out = null) {
   if (width < 32 || height < 7) return resizeHint(config, width, height);
   const colors = getColorConfig(config);
   const selected = world.kingdoms[view.selected];
@@ -232,7 +302,7 @@ function renderAtlasFrame(world, view, config, width, height, nowMs) {
       view.selected, view.boxes !== false);
     drawKingdomPanel(cells, world, view, config, colors);
     return framedView(cells, { title: tr('atlas'), facts, dashboard: null, keys: panelKeys(config, panel, paused), paused,
-      notice: view.message }, config, colors, width, height);
+      notice: view.message }, config, colors, width, height, out);
   }
   // A pooled world passes the frame its worker drew; a serial world draws the live colony here.
   const frame = view.local ? view.frame || localFrame(selected.session, view.time, nowMs, selected.name, view.holdPanel) : null;
@@ -249,7 +319,7 @@ function renderAtlasFrame(world, view, config, width, height, nowMs) {
     paused,
     notice: view.message,
     legend: view.legend || null,
-  }, config, colors, width, height);
+  }, config, colors, width, height, out);
 }
 
-module.exports = { atlasGrid, renderAtlasFrame };
+module.exports = { atlasGrid, renderAtlasFrame, renderAtlasLayers };

@@ -1,7 +1,8 @@
 'use strict';
 
 const { t } = require('../../i18n');
-const { renderKingdomsFrame } = require('../../render/kingdoms');
+const { renderKingdomsFrame, renderKingdomsLayers } = require('../../render/kingdoms');
+const { createScreen } = require('../../render/screen');
 const { panelScrollLimit, reportGridColumns } = require('../../render/kingdoms/trade');
 const { MARKET_TABS } = require('../../render/kingdoms/market_panel');
 const {
@@ -24,8 +25,11 @@ const NOTICE_MS = 4000;
 // leaving. A save pauses the game only to capture the boundary; the file is written in the background, one
 // write after another, and leaving waits for every write. A failed save on leaving keeps the world open and
 // the next leave exits without saving.
+// On a host that takes screens of cells (`writeScreen`, DESKTOP.md step 8) each frame goes as one, never as text;
+// with `layers` (the desktop window) as two layers, the map under the window's camera, and `onPointer` brings the
+// window's presses on the map: on the overview a press on a hold selects it, a second one visits it.
 function playKingdoms(world, config, { input = process.stdin, output = process.stdout, saveSettings = null,
-  notice: initialNotice = '' } = {}) {
+  notice: initialNotice = '', writeScreen = null, layers = false, onPointer = null } = {}) {
   const controls = createTimeControls(config);
   const saving = Boolean(saveSettings?.enabled) && isSavableWorld(world);
   let selected = 0;
@@ -58,12 +62,15 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
   let writing = 0;
 
   return new Promise((resolve, reject) => {
+    let removePointer = null;
     const cleanup = () => {
       stopped = true;
       clearTimeout(timer);
       clearTimeout(escapeTimer);
       input.removeListener('data', onData);
       output.removeListener('resize', redraw);
+      if (removePointer) removePointer();
+      removePointer = null;
     };
     const failed = (error, now) => {
       notice = { text: t(config, 'menu.kingdoms.save_failed', { error: error.message }), until: now + NOTICE_MS };
@@ -133,7 +140,47 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       if (local && isPooled(world)) view.frame = kingdomFrame(world, selected, view.time, now, holdPanel);
       const width = output.columns || 80;
       const height = Math.max(1, (output.rows || 24) - 1);
+      const layered = layers && writeScreen ? renderKingdomsLayers(world, view, config, width, height, now, layerWorldSize()) : null;
+      if (layered) {
+        writeScreen({ kind: 'layers', ...layered });
+        return;
+      }
+      if (writeScreen) {
+        const out = {};
+        renderKingdomsFrame(world, view, config, width, height, now, out);
+        if (out.lines) {
+          writeScreen(Object.assign(createScreen(width, out.lines), { hits: out.hits || [], wheel: null }));
+          return;
+        }
+      }
       output.write('\x1b[H' + renderKingdomsFrame(world, view, config, width, height, now));
+    };
+    // A hold's local view in the window: the desktop world's map area (display.desktop.world without its frame).
+    const layerWorldSize = () => {
+      const size = config.display?.desktop?.world || {};
+      return { width: Math.max(8, Math.floor(Number(size.width) || 190) - 2), height: Math.max(4, Math.floor(Number(size.height) || 60) - 2) };
+    };
+    // A press on the overview's map (the atlas's own cells): the hold whose footprint holds the cell, else the
+    // nearest site within a few cells; a press on the selected hold visits it.
+    const pressMap = (event) => {
+      if (!event || event.kind !== 'cell' || local || marketOpen || reportOpen || legendOpen || leaving) return;
+      const x = Math.floor(Number(event.x));
+      const y = Math.floor(Number(event.y));
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      let index = world.kingdoms.findIndex((kingdom) => kingdom.bounds && x >= kingdom.bounds.x && y >= kingdom.bounds.y
+        && x < kingdom.bounds.x + kingdom.bounds.width && y < kingdom.bounds.y + kingdom.bounds.height);
+      if (index < 0) {
+        let best = Infinity;
+        world.plan.sites.forEach((site, at) => {
+          const distance = Math.hypot(site.location.x - x, site.location.y - y);
+          if (distance < best && distance <= 12) { best = distance; index = at; }
+        });
+      }
+      if (index < 0) return;
+      exitUntil = 0;
+      if (index === selected) local = true;
+      else showHold(index);
+      redraw();
     };
     // Every hold's population every `history_every_ticks` world ticks, the latest `history_samples` kept.
     const sampleHistory = () => {
@@ -293,6 +340,7 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       input.resume();
       input.on('data', onData);
       output.on('resize', redraw);
+      if (onPointer) removePointer = onPointer(pressMap);
       output.write('\x1b[?25l\x1b[2J');
       draw(Date.now());
       timer = setTimeout(frame, getLoopDelayMs(controls));

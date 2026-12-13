@@ -127,6 +127,8 @@ function createVirtualHost({
         return;
       }
       screenCells = frame.toCells();
+      // A text screen's places to press (the start menu's, DESKTOP.md step 8) travel with it.
+      if (Array.isArray(frame.hits)) { screenCells.hits = frame.hits; screenCells.wheel = frame.wheel || null; }
       blitVirtualTerminal(vt, screenCells);
       screenVersion = vt.version;
       schedule();

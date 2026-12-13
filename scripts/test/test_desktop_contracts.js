@@ -257,10 +257,9 @@ async function validateVirtualHostGame() {
     await waitFor(() => screen().includes('FOUND A NEW HOLD'), 'the new colony screen');
     host.sendInput('\r');
     await waitFor(() => screen().includes('Report') && screen().includes('Legend'), 'the colony');
-    // The menus come as the whole virtual terminal (its free row included), the colony as its own screen.
-    assert(frames.every((frame) => frame.width === world.width
-      && frame.height === (frame.freeRow ? world.height + 1 : world.height)));
-    assert(frames.some((frame) => frame.freeRow === false), 'the colony\'s frames as screens of cells');
+    // The menus and the colony come as screens of cells (DESKTOP.md step 8), never as text read back.
+    assert(frames.every((frame) => frame.width === world.width && frame.height === world.height && frame.freeRow === false),
+      'every screen as cells of the desktop world\'s size');
     assert.deepEqual(host.worldSize(config.display), { columns: world.width, rows: world.height },
       'the window founds the desktop world');
     host.sendInput('h');
@@ -977,6 +976,105 @@ async function validateMousePanels() {
   }
 }
 
+// Step 8: the other screens natively. The start menu, the site picker and the World map hand out their rows of
+// cells, whose text is the terminal's frame byte for byte; on a layered virtual host every screen from the menu to
+// the World map comes as cells (none read back as text), a hold's local view and the overview as two layers (the
+// local map the desktop world's map area, the overview the whole atlas at its own cells, the market over it), the
+// World map's keycaps as places to press, and a press on a hold of the overview selects it, a second visits it.
+async function validateNativeScreens() {
+  const { renderAtlasSetup } = require('../../src/render/kingdoms/site_picker');
+  const { createScreen } = require('../../src/render/screen');
+  const { renderKingdomsFrame, renderKingdomsLayers } = require('../../src/render/kingdoms');
+  const { autoAtlasSites, createWorldAtlas } = require('../../src/modes/kingdoms/atlas');
+  const { createWorld } = require('../../src/modes/kingdoms/world');
+  const live = loadConfig();
+  const same = (text, lines, width, what) => {
+    assert(Array.isArray(lines) && lines.length, `${what}: its lines`);
+    assert.equal(createScreen(width, lines).toAnsi(), `${text}\n`, `${what}: the screen's text is the frame's`);
+  };
+  for (const [width, height] of [[80, 23], [190, 59], [300, 89]]) {
+    for (const screen of ['main', 'colony']) {
+      const out = {};
+      const model = { screen, items: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }], selected: 0 };
+      same(renderStartMenu(model, width, height, live, out), out.lines, width, `the ${screen} menu at ${width}x${height}`);
+    }
+  }
+  const atlas = createWorldAtlas(live, 101);
+  const locations = autoAtlasSites(atlas, 3);
+  const pickerOut = {};
+  const picker = renderAtlasSetup({ atlas, seed: 101, locations: locations.slice(0, 1), total: 3, cursor: locations[1],
+    scenario: null }, live, 120, 39, '', null, pickerOut);
+  same(picker, pickerOut.lines, 120, 'the site picker');
+  const world = createWorld(live, { seed: 101, controller: 'council', preset: 'atlas', locations }, { executor: { mode: 'serial' } });
+  const view = (local, extra = {}) => ({ local, selected: 0, ended: false, time: { paused: true, speed: 1 }, marketOpen: false,
+    reportOpen: false, message: '', saving: false, boxes: true, legend: null, marketTab: 0, panelScroll: 0, history: {},
+    holdPanel: null, ...extra });
+  for (const local of [false, true]) {
+    const out = {};
+    same(renderKingdomsFrame(world, view(local), live, 190, 59, 1000, out), out.lines, 190, `the World map (${local ? 'local' : 'overview'})`);
+    assert(out.hits.some((hit) => hit.input === ' ' && hit.y === 58), 'the World map\'s keycaps on its bottom border');
+    const layers = renderKingdomsLayers(world, view(local), live, 240, 75, 1000, { width: 188, height: 58 });
+    const size = local ? [188, 58] : [atlas.width, atlas.height];
+    assert.deepEqual([layers.map[0].length, layers.map.length], size, 'the map layer\'s size');
+    assert.deepEqual(layers.area, { width: 238, height: 73 });
+    assert.equal(layers.ui.width, 240);
+    const cells = layers.ui.toCells();
+    const middle = 37 * 240 + 120;
+    assert(cells.flags[middle] & 32, 'the interface transparent where the map shows');
+    assert(layers.focus && layers.focus.x >= 0 && layers.focus.x < size[0] && layers.focus.y < size[1], 'the focus inside the map');
+  }
+  // The game on a layered virtual host, from the start menu to the World map and back.
+  const { dir, configPath } = scratchConfig((scratch) => {
+    scratch.kingdoms.executor.mode = 'serial';
+  });
+  const frames = [];
+  let exitCode = null;
+  const errors = [];
+  const host = createVirtualHost({ columns: 240, rows: 76, layers: true, onFrame: (frame) => frames.push(frame),
+    onExit: (code) => { exitCode = code; }, onError: (text) => errors.push(text) });
+  const app = createGameApp(host, { argv: ['--config', configPath] });
+  const text = (frame) => virtualTerminalTextOf(frame);
+  const last = () => frames[frames.length - 1];
+  try {
+    app.run();
+    await waitFor(() => frames.length && text(last()).includes('NODEDWARVES'), 'the start menu');
+    host.sendInput('k');
+    await waitFor(() => text(last()).includes('New world'), 'the Seven Kingdoms menu');
+    host.sendInput('\r');
+    await waitFor(() => /WORLD MAP/.test(text(last())), 'the site picker');
+    host.sendInput('a');
+    await waitFor(() => /Enter/.test(text(last())) && /7/.test(text(last())), 'the sites placed');
+    host.sendInput('\r');
+    await waitFor(() => last().map, 'the World map', 60000);
+    host.sendInput('\r');
+    await waitFor(() => last().map && last().map.width === 188, 'a hold\'s local view');
+    assert.deepEqual([last().map.width, last().map.height], [188, 58], 'the local view at the desktop world\'s map area');
+    assert(last().hits.some((hit) => hit.input === '\x1b'), 'Esc as a keycap');
+    host.sendInput('\x1b');
+    await waitFor(() => last().map && last().map.width === atlas.width, 'the overview');
+    assert(/World map/.test(text(last())));
+    // A press on another hold selects it, a second press visits it.
+    const second = world.plan.sites[1] ? world.plan.sites[1].location : null;
+    const target = second || last().map.focus;
+    const before = frames.length;
+    host.sendPointer({ kind: 'cell', x: target.x, y: target.y });
+    await waitFor(() => frames.length > before, 'a frame after the press');
+    host.sendPointer({ kind: 'cell', x: target.x, y: target.y });
+    await waitFor(() => last().map && last().map.width === 188, 'the pressed hold visited');
+    host.sendInput('\x1b');
+    await waitFor(() => last().map && last().map.width === atlas.width, 'the overview again');
+    host.sendInput('m');
+    await waitFor(() => /Caravans|Routes/.test(text(last())), 'the market');
+    assert(last().map && last().map.width === atlas.width, 'the market over the map layer');
+    assert(frames.every((frame) => frame.freeRow === false), 'no screen read back as text');
+    host.sendInput('\x03');
+    await waitFor(() => exitCode !== null, 'the game to end', 60000);
+    assert.equal(exitCode, 0, errors.join(''));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   validateTerminalHost();
   validateGameObject();
@@ -994,6 +1092,7 @@ async function main() {
   await validateMouse();
   await validateInterfaceGrid();
   await validateMousePanels();
+  await validateNativeScreens();
   console.log('desktop contracts ok');
 }
 

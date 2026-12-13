@@ -452,6 +452,12 @@
     // A colony's first frame: the game takes the whole world as shown until the camera tells it otherwise.
     const entering = Boolean(message.map) && !(view.frame && view.frame.map);
     if (entering) view.shown = null;
+    // Another map (the World map's overview and a hold's local view, DESKTOP.md step 8): the camera starts over.
+    const lastMap = view.frame && view.frame.map;
+    if (message.map && lastMap && (lastMap.width !== message.map.width || lastMap.height !== message.map.height)) {
+      view.camera = createCamera();
+      view.shown = null;
+    }
     const cursor = message.map && message.map.cursor;
     const last = view.frame && view.frame.map && view.frame.map.cursor;
     view.frame = { ...message, dirty: true, mapDirty: Boolean(message.map) };

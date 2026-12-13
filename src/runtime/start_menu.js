@@ -25,6 +25,7 @@ const { deleteSavedWorld, getWorldSaveSettings, listSavedWorlds } = require('../
 const { renderAtlasSetup, regionOf, sitePickerStep } = require('../render/kingdoms/site_picker');
 const { clamp } = require('../utils');
 const { getTerminalSize } = require('../runtime');
+const { createScreen } = require('../render/screen');
 
 const DWARF = '☻';
 const DOT = '·';
@@ -645,18 +646,31 @@ function showStartMenu(config, settings, options = {}) {
     return Math.max(...lists.map((list) => estimateListBody({ items: list }, innerWidth)));
   };
   const resize = () => { requestPreviews(); draw(); };
+  let screenHits = { hits: [], wheel: null };
   const isSiteScreen = () => screen === 'kingdoms_atlas';
-  // A host with a pointer (`options.onHits`, the desktop window) is told where a press goes on each new screen.
+  // A host with a pointer (`options.onHits`, the desktop window) is told where a press goes on each new screen; a
+  // host that takes screens of cells (`options.writeScreen`, DESKTOP.md step 8) gets each frame as one, never as
+  // text to read back.
   const draw = (animationOnly = false) => {
     const width = output.columns || 80;
     const height = Math.max(1, (output.rows || 30) - 1);
-    const out = options.onHits && !animationOnly ? {} : null;
+    const hits = options.onHits && !animationOnly;
+    const out = hits || options.writeScreen ? {} : null;
     let text;
     if (screen === 'kingdoms_atlas') {
       text = renderAtlasSetup({ ...atlasState, scenario: worldScenario }, liveConfig, width, height, message,
-        getMenuSettings(liveConfig).animations ? frame : null);
+        getMenuSettings(liveConfig).animations ? frame : null, out);
     } else text = renderStartMenu(model(), width, height, liveConfig, out);
-    if (out) options.onHits(out.hits || [], out.wheel || null);
+    if (hits) {
+      screenHits = { hits: out.hits || [], wheel: out.wheel || null };
+      options.onHits(screenHits.hits, screenHits.wheel);
+    }
+    if (options.writeScreen && out.lines) {
+      // The screen carries its places to press (the last ones computed: an animation frame keeps them).
+      options.writeScreen(Object.assign(createScreen(width, out.lines), screenHits));
+      previousRows = null;
+      return;
+    }
     const lines = text.split('\n');
     if (animationOnly && previousRows && previousRows.length === lines.length) {
       const changed = lines.map((line, index) => (line === previousRows[index] ? '' : `\x1b[${index + 1};1H${line}`)).join('');

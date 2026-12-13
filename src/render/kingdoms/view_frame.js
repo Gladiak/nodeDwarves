@@ -6,7 +6,7 @@
 
 const { t } = require('../../i18n');
 const { applyColor } = require('../colors');
-const { buildKeyEdge } = require('../panels/key_bar');
+const { buildKeyEdge, keyEdgeRegions } = require('../panels/key_bar');
 const { buildLegendPanel, applyLegendPanel } = require('../panels/legend_panel');
 const { applyFramedPanel } = require('../panels/panel_frame');
 const { resolveKeyBarKeys } = require('../panels/key_bar');
@@ -90,8 +90,10 @@ function overlayLegend(cells, legend, keys, config, colors) {
 
 // Draw a framed view `width` x `height`: `cells` are the map's rows of cells, `(width - 2)` x `(height - 2)`,
 // with the dashboard, the open hold panel (`view.panel`, laid out by the colony for this map size, its keys in
-// the bottom border) and, when `view.legend` is set, the legend over them.
-function framedView(cells, view, config, colors, width, height) {
+// the bottom border) and, when `view.legend` is set, the legend over them. With `out` ({}), `out.lines` is left as
+// the frame's screen lines (`src/render/screen.js`, the same text `toAnsi()` gives, DESKTOP.md step 8) and
+// `out.hits` as the bottom border's keycaps, where a pointer presses them ({ x, y, width, height, input }).
+function framedView(cells, view, config, colors, width, height, out = null) {
   const symbols = frameSymbols(config);
   const reset = colors.enabled ? colors.reset : '';
   const side = applyColor(symbols.vertical, 'frame', colors);
@@ -99,12 +101,20 @@ function framedView(cells, view, config, colors, width, height) {
   if (view.panel) applyFramedPanel(cells, view.panel, colors, config);
   const panelKeys = view.panel ? holdPanelKeys(view.panel, config, view.keys || []) : null;
   const legendKeys = view.legend ? overlayLegend(cells, view.legend, view.keys || [], config, colors) : null;
-  const map = cells.map((row) => `${side}${row.join('')}${reset}${side}`);
-  return [
-    topBorder(symbols, colors, width - 2, view.title, view.facts || []),
-    ...map,
-    buildKeyEdge(legendKeys || panelKeys || view.keys || [], config, width - 2, symbols, colors, { paused: view.paused, notice: view.notice }),
-  ].map((line) => line + reset).slice(0, height).join('\n');
+  const keys = legendKeys || panelKeys || view.keys || [];
+  const edgeOptions = { paused: view.paused, notice: view.notice };
+  const lines = [
+    { text: topBorder(symbols, colors, width - 2, view.title, view.facts || []) + reset },
+    ...cells.map((row) => ({ left: side, cells: row, right: `${reset}${side}${reset}` })),
+    { text: buildKeyEdge(keys, config, width - 2, symbols, colors, edgeOptions) + reset },
+  ].slice(0, height);
+  if (out) {
+    out.lines = lines;
+    const y = cells.length + 1;
+    out.hits = y < height ? keyEdgeRegions(keys, config, width - 2, colors, edgeOptions)
+      .map((region) => ({ ...region, y, height: 1 })) : [];
+  }
+  return lines.map((line) => (line.text !== undefined ? line.text : `${line.left}${line.cells.join('')}${line.right}`)).join('\n');
 }
 
 // The keys of an open hold panel: the Classic panel's own (without the Event Log's Enter, which points the

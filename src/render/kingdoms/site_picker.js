@@ -322,7 +322,8 @@ function borderRow(colors, glyphs, width, layout, titles = []) {
 }
 
 // Draw the World map site picker for `state` ({ atlas, cursor, locations, total, seed, scenario }).
-function renderAtlasSetup(state, config, width, height, message, frame = null) {
+// With `out` ({}), `out.lines` is left as the frame's rows of cells (screen lines, DESKTOP.md step 8).
+function renderAtlasSetup(state, config, width, height, message, frame = null, out = null) {
   if (width < 40 || height < 12) {
     return Array.from({ length: height }, (_, row) => (row ? '' : t(config, 'menu.resize')).padEnd(width).slice(0, width)).join('\n');
   }
@@ -350,6 +351,7 @@ function renderAtlasSetup(state, config, width, height, message, frame = null) {
   rows.push(borderRow(colors, { left: '╚', fill: '═', right: '╝', middle: '╩' }, width, layout,
     [{ text: ` ${caption} `, from: 0, span: mapWidth + 2, key: 'menu_muted', align: 'left' }]));
   rows.push(keyRow(config, colors, width, placing));
+  if (out) out.lines = rows.map((cells) => ({ cells }));
   return rows.map((cells) => cells.join('')).join('\n');
 }
 

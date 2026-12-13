@@ -34,7 +34,10 @@ let quitting = false;
 // The game process: started once per window, joined to the renderer by a fresh channel.
 function startGame(window) {
   const { port1, port2 } = new MessageChannelMain();
-  game = utilityProcess.fork(path.join(__dirname, 'game.js'), [], { serviceName: 'NodeDwarves game', stdio: 'inherit' });
+  // The game runs from the project's folder, as in a terminal, so the paths config.json names (the policy, the
+  // saves, the fonts) are found wherever the window was started from.
+  game = utilityProcess.fork(path.join(__dirname, 'game.js'), [], { serviceName: 'NodeDwarves game', stdio: 'inherit',
+    cwd: path.resolve(__dirname, '..') });
   game.postMessage({ type: 'start', argv: gameArgv }, [port1]);
   game.on('exit', () => {
     gameExited = true;

@@ -201,6 +201,10 @@ developer with the codebase in hand; they are estimates, not promises.
 - The start menu, the map studio and the Seven Kingdoms views draw into `Screen` too, so the compatibility parser
   can go. Not needed for play (step 2 already shows them); worth it when they want their own layers (the world map
   zoomed, the menu over a moving atlas).
+- Done (E274): the menus, the map studio and the site picker reach the window as screens of cells, the World map as
+  two layers (a hold's local view at the desktop world's map area, the overview as the whole atlas at its own cells)
+  under the window's camera, a hold of the overview pressed to select it and pressed again to visit it; the window
+  reads no text back. The menu over a moving atlas is left for step 9's choices.
 
 ### Step 9. The window's own look (optional, open-ended)
 

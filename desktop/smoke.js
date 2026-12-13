@@ -3,7 +3,9 @@
 // The window's smoke test (DESKTOP.md 8, `npm --prefix desktop run smoke`): the app offscreen founds a colony from
 // the start menu, plays at speed, opens every panel and the lens, saves a screenshot of each screen and measures the
 // window: the draw time of a frame, the time a frame takes from the game's process to the page, a key to the next
-// drawn frame, the glyphs drawn and memory. Its saves go to a folder of its own (`<dir>/saves`).
+// drawn frame, the glyphs drawn and memory. Before the colony it founds a Seven Kingdoms world and shows a hold's
+// local view and the World map's overview zoomed (DESKTOP.md step 8). Its saves go to a folder of its own
+// (`<dir>/saves`).
 
 const fs = require('fs');
 const path = require('path');
@@ -41,6 +43,36 @@ async function runSmoke(window, dir, getGame) {
     }
     const firstFrameMs = Date.now() - started;
     await shot('01_menu');
+    // The Seven Kingdoms natively (DESKTOP.md step 8): a world founded from the menu with its sites placed, a hold's
+    // local view and the World map's overview as two layers, the overview zoomed by the camera; then back home.
+    const world = {};
+    await key('k', 1200);
+    await key('\r', 2500);
+    await key('a', 800);
+    await key('\r', 500);
+    const founding = Date.now();
+    while (!(await page('window.nodeDwarves.layered()'))) {
+      if (Date.now() - founding > 60000) {
+        await shot('w0_world_failed');
+        throw new Error('the World map drew no layered frame in 60 s');
+      }
+      await wait(250);
+    }
+    await wait(1500);
+    world.localLayered = true;
+    await shot('w1_world_local');
+    await key('\x1b', 1500);
+    world.overviewLayered = await page('window.nodeDwarves.layered()');
+    await shot('w2_world_overview');
+    const worldMiddle = await page('[window.innerWidth * devicePixelRatio / 2, window.innerHeight * devicePixelRatio / 2]');
+    await page(`window.nodeDwarves.zoom(3, ${worldMiddle[0]}, ${worldMiddle[1]})`);
+    await page('window.nodeDwarves.settle()');
+    await wait(800);
+    world.zoomed = (await page('window.nodeDwarves.camera()')).zoom;
+    await shot('w3_world_zoom');
+    await key('\x1b', 300);
+    await key('\x1b', 3000);
+    await key('\x1b', 1500);
     await key('n', 1500);
     await shot('02_new_colony');
     await key('\r', 4000);
@@ -133,6 +165,7 @@ async function runSmoke(window, dir, getGame) {
       keyToFrameMs: summary(stats.keyLatencyMs),
       layers: { layered, cellAtFit: fitNow && [fitNow.cellW, fitNow.cellH], zoomed: camera },
       mouse,
+      world,
       camera: { pixels, steps: cameraTimes ? cameraTimes.length : 0, drawMs: summary(cameraTimes || []), zoomAtShot: cameraZoom,
         atlases },
       memory: metrics,
