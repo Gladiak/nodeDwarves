@@ -22,9 +22,16 @@ git show 19a7d4a:FISHING.md     # fishing, the sea, salt, coastal water, weirs, 
 git show 19a7d4a:LODE.md        # the lode Age end: the design, what was built and measured, the release checklist (game 3.8.0)
 ```
 
+```bash
+git show 64c9ee0:DESKTOP.md     # the native desktop window: the plan, its ten steps and what was built (E256-E276, game 4.0.0)
+git show 64c9ee0:PROPOSALS.md   # proposals for a more stimulating game; the studies of walking trails, lakes and mountains (E271-E273)
+git show 64c9ee0:BALANCE.md     # labour and balance on game 3.7.0: who works, who stands idle, proposals B1-B6 (E222-E223)
+```
+
 Tags in code comments and `AGENTS.md` point into those archives: `EVIDENCE.md E<n>` or `EVIDENCE.md 6.1` (the
 guild plan) into the first, `STRATEGY.md G1 V3`, `E69` (up to E121) or `plan X` into the second, `FISHING.md 13`
-or `FISHING.md 14.4` into the third and `LODE.md 13.2` into the fourth. New evidence rows here continue from E158.
+or `FISHING.md 14.4` into the third, `LODE.md 13.2` into the fourth, and `DESKTOP.md step 8`, `PROPOSALS.md 2.2` and
+`BALANCE.md` B1 into the last three. New evidence rows here continue from E158.
 
 Contents:
 1. Goal and game specification
@@ -496,7 +503,7 @@ are in the evidence rows (section 7) and the archives.
     (no game change), the family-lever triad as the balance check, then work that grows with investment (B1) measured
     with the lode (step 16), castes that steer (B3), demand that grows with the colony (B4), water as a visible limit
     (B5) and the cost of size (B6); castes without locks (E223) free few hands and come after B1 and B4. Open decisions in
-    `BALANCE.md` section 7.
+    `BALANCE.md` section 7 (archived in git at 64c9ee0; its numbers are game 3.7.0's, before the lode).
 18. Latrines (the user, 2026-12-10): in a game latrines were built in the middle of a lake. Check the site choice
     (`people/health.js` `findSite`: non-fertile cells passing `isBuildableCell`, which reads `isSpawnableTile`, possibly
     open since water crossings made water walkable) and keep latrines off water; then fewer latrines raised in level
@@ -553,7 +560,10 @@ are in the evidence rows (section 7) and the archives.
     the first screen drawn at the window's grid, without a jump (E268); the map studio's preview grown with the screen
     (E269); step 8, every other screen as cells, the World map as two layers under the camera (E274); step 9, the window's own
     look: a discreet glow, soft clouds, the sea's gradient and a paper grain (E275); step 10, the packages for
-    macOS, Windows and Linux (E276).
+    macOS, Windows and Linux (E276). Released in game 4.0.0; `DESKTOP.md` archived in git at 64c9ee0. Open: the
+    Windows installer run on a real Windows machine (the release workflow's smoke test is the first run), signing
+    and notarization should the app go public beyond the releases page (`DESKTOP.md` decision 10.6), and the
+    dashboard's runes on a system with no font that draws them.
 21. The life-sim sandbox (`LIFE_SIM.md`, the user's order and decisions of 2026-12-12, its sections 11 and 12), in this
     order:
     1. the Annals;
@@ -902,3 +912,4 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-13 | E275 | The window draws a look of its own over the map: a discreet smooth lantern glow at night, soft clouds, the sea fading from shore to deep and a faint paper grain, each behind `display.desktop.effects`; the terminal byte for byte as before. |
 | 2026-12-13 | E276 | The desktop app is packaged for macOS (arm64, x64), Windows (x64) and Linux (x64), unsigned; installed, it writes to the user's data folder and its maps to Pictures/NodeDwarves, and draws its map pictures with its own Chromium. |
 | 2026-12-13 | - | Game 4.0.0 "Glass and Granite" released: the desktop window (E256-E276), tracks and footpaths (E272) and larger worlds (E267) on game 3.8.1's measured game; no saved state added, a no-op migration to 4.0.0. |
+| 2026-12-13 | - | Before the 4.0.0 release: `DESKTOP.md` (built), `PROPOSALS.md` (its studies closed, the direction now `LIFE_SIM.md`) and `BALANCE.md` (game 3.7.0's numbers) archived in git at 64c9ee0; the README halved to the game, its install and its keys. |
