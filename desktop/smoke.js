@@ -12,7 +12,8 @@ const path = require('path');
 const { app } = require('electron');
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const STARTUP_TIMEOUT_MS = 180000;
+const STARTUP_TIMEOUT_MS = process.platform === 'darwin' && process.arch === 'x64' ? 180000 : 30000;
+const WORLD_TIMEOUT_MS = Math.max(60000, STARTUP_TIMEOUT_MS);
 
 // Median and 95th percentile of a list.
 function summary(values) {
@@ -61,9 +62,9 @@ async function runSmoke(window, dir, getGame) {
     await key(`k${chooseWorldSeed}\ra\r`, 0);
     const founding = Date.now();
     while (!(await page('window.nodeDwarves.layered()'))) {
-      if (Date.now() - founding > STARTUP_TIMEOUT_MS) {
+      if (Date.now() - founding > WORLD_TIMEOUT_MS) {
         await shot('w0_world_failed');
-        throw new Error(`the World map drew no layered frame in ${STARTUP_TIMEOUT_MS / 1000} s`);
+        throw new Error(`the World map drew no layered frame in ${WORLD_TIMEOUT_MS / 1000} s`);
       }
       await wait(250);
     }

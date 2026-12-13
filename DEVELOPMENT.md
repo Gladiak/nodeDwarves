@@ -933,12 +933,13 @@ an already public release. Select **Use current packaging** to build the tagged 
 
 The Mac jobs use the ad-hoc bundle signing from [AtomicClockSync](https://github.com/Gladiak/atomicClockSync/releases/tag/v2.2.0)
 and write a DMG per architecture. The jobs verify and mount each DMG, copy out the app, and check its executable
-architecture and bundle signature. The Intel build runs under Rosetta on a macOS arm64 runner because the native
-Intel runner failed to initialize WebGL2 with both the GPU and SwiftShader. First launch can require
+architecture and bundle signature. First launch can require
 [per-app approval in macOS](https://support.apple.com/en-us/102445).
 The Windows job silently installs the NSIS package into a path with spaces. The Ubuntu job runs the AppImage in its
 extraction mode and uses `--no-sandbox` inside the runner.
-Each job tests the desktop window and exports a PNG and an SVG from the delivered app before uploading the installer.
+Each job exports a PNG and an SVG from the delivered app. The Apple silicon, Windows and Linux jobs also test the
+desktop window. The hosted Intel runner failed to initialize WebGL2 with both the GPU and SwiftShader, and the hosted
+Rosetta runner timed out waiting for the first frame. The Intel window smoke test runs separately on a Mac with a GPU.
 The smoke test founds the same Seven Kingdoms atlas on each runner using seed 101 and queues the founding keys in order.
 
 The published AtomicClockSync v2.2.0 ZIP matched its SHA-256 manifest and its extracted app passed strict signature
