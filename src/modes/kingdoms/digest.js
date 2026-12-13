@@ -44,14 +44,17 @@ function projectSession(session) {
   return { config, runtime, scenario, simulation, random, controller, policy };
 }
 
-// Versioned digest of a world: clock, every colony and the regional books. `parts` gives one digest per
-// hold and one for the market, to find the first divergence.
+// Versioned digest of a world: clock, every colony (a realm world's neighbours by their numbers) and the regional
+// books. `parts` gives one digest per hold and one for the market, to find the first divergence.
 // A pooled world computes each colony's part in the worker that holds it (the same projection and encoding).
 function worldDigest(world) {
   const parts = world.executor?.mode === 'workers'
     ? require('./executor').digestParts(world)
-    : Object.fromEntries(world.kingdoms.map(({ id, session }) => [id, canonicalDigest(projectSession(session))]));
+    : Object.fromEntries(world.kingdoms.map(({ id, session, neighbour, summary }) => [id,
+      canonicalDigest(neighbour ? { neighbour, summary } : projectSession(session))]));
   parts.market = canonicalDigest(world.market || null);
+  // A realm world's neighbours read the config they were founded with (world.realm.config).
+  if (world.realm) parts.realm = canonicalDigest(world.realm);
   return { schema: DIGEST_SCHEMA, tick: world.tick, digest: canonicalDigest({ tick: world.tick, parts }), parts };
 }
 

@@ -237,6 +237,6 @@ function drawPanel(cells, panel, colors, config) {
 }
 
 module.exports = {
-  badge, bar, besideRows, bodyHeight, card, drawPanel, fitRow, gridColumns, gridRows, panelRect, rowLength, rule, seg,
-  tabRow, tile, wrapRows,
+  badge, bar, besideRows, bodyHeight, card, drawPanel, fitRow, gridColumns, gridRows, paintCell, panelRect, rowLength,
+  rule, seg, tabRow, tile, wrapRows,
 };

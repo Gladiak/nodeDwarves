@@ -8,6 +8,7 @@ const {
   routeStatus, shipmentLegs, stockChange, stockView, tradeRouteStatus, usedCapacity,
 } = require('./market_core');
 const { barrierUpkeep, foreignRound } = require('./foreign_council');
+const { afterRealmRound, preferredPartner, realmChooser, realmId } = require('./realm_diplomacy');
 const defaults = require('../../../config.json').kingdoms.atlas.trade;
 
 const isActive = isHoldActive;
@@ -213,7 +214,12 @@ function advanceMarket(world) {
   // With diplomacy the foreign council plays the round: candidates from one frame, one intent per hold
   // (`world.foreignChoose`, when set, picks the slots instead of the rules), a fixed-order resolver.
   if (market.diplomacy) {
-    const round = foreignRound(world, world.foreignChoose);
+    // A realm world's realm plays its player's pick (realm_diplomacy.js), the rules when the player is silent.
+    const realm = world.realm && !world.foreignChoose && world.realm.config.kingdoms.realm.player?.enabled;
+    const round = realm
+      ? foreignRound(world, realmChooser(world), { [realmId(world)]: preferredPartner(world) })
+      : foreignRound(world, world.foreignChoose);
+    if (realm) afterRealmRound(world, round);
     world.lastForeignRound = { tick, outcomes: round.outcomes };
     return;
   }

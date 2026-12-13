@@ -1053,16 +1053,21 @@ async function validateNativeScreens() {
     host.sendInput('\x1b');
     await waitFor(() => last().map && last().map.width === atlas.width, 'the overview');
     assert(/World map/.test(text(last())));
-    // A press on another hold selects it, a second press visits it.
+    // The menu founds the realm reborn: a press on a neighbour selects it, a second press opens its page in the
+    // council hall over the map layer; Esc goes back to the cards, then closes the hall.
     const second = world.plan.sites[1] ? world.plan.sites[1].location : null;
     const target = second || last().map.focus;
     const before = frames.length;
     host.sendPointer({ kind: 'cell', x: target.x, y: target.y });
     await waitFor(() => frames.length > before, 'a frame after the press');
     host.sendPointer({ kind: 'cell', x: target.x, y: target.y });
-    await waitFor(() => last().map && last().map.width === 188, 'the pressed hold visited');
+    await waitFor(() => /neighbouring kingdom/.test(text(last())), 'the pressed neighbour\'s page');
+    assert(last().map && last().map.width === atlas.width, 'the council hall over the map layer');
     host.sendInput('\x1b');
-    await waitFor(() => last().map && last().map.width === atlas.width, 'the overview again');
+    await waitFor(() => !/neighbouring kingdom/.test(text(last())), 'the neighbours\' cards');
+    host.sendInput('\x1b');
+    await waitFor(() => last().map && last().map.width === atlas.width && !/Council of/.test(text(last())),
+      'the overview again');
     host.sendInput('m');
     await waitFor(() => /Caravans|Routes/.test(text(last())), 'the market');
     assert(last().map && last().map.width === atlas.width, 'the market over the map layer');

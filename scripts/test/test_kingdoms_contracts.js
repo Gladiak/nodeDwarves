@@ -85,7 +85,7 @@ async function menuContracts(directory) {
   term.key('\r');
   // No saved world yet: the screen opens on New world, its groups and settings in place.
   assert.match(term.frame(), /► Nuovo mondo/);
-  for (const text of [/GIOCA/, /IL PROSSIMO MONDO/, /◄ 101 ►/, /◄ Bilanciato ►/, /◄ Policy IA ►/]) {
+  for (const text of [/GIOCA/, /IL PROSSIMO MONDO/, /Tipo di mondo/, /Il regno rinato/, /◄ 101 ►/, /◄ Bilanciato ►/, /◄ Policy IA ►/]) {
     assert.match(term.frame(), text);
   }
   assertFits(term);
@@ -93,7 +93,7 @@ async function menuContracts(directory) {
   await delay(120);
   term.key('\r'); // Return focuses the mode's main-menu row.
   assert.match(term.frame(), /► Nuovo mondo/);
-  term.key('\x1b[B\r4294967296\r'); // One above uint32.
+  term.key('\x1b[B\x1b[B\r4294967296\r'); // Past the kind of world to the seed: one above uint32.
   assert.match(term.frame(), /Inserisci un seme/);
   term.key('\x7f'.repeat(10) + '0\r'); // Seed zero must become the launch seed.
   assert.match(term.frame(), /◄ 0 ►/);
@@ -108,13 +108,18 @@ async function menuContracts(directory) {
   term.key('\x1b[B\r');
   assert.match(term.frame(), /◄ Consiglio ►/);
   assert.doesNotMatch(term.frame(), /Duel/); // The two-hold Duel was removed before game 3.4.0.
-  term.key('\x1b[A\x1b[A\x1b[A\r'); // Up to New world: the site picker on seed zero.
+  // The kind of world: → turns the realm reborn into seven colonies and back.
+  term.key('\x1b[A\x1b[A\x1b[A\x1b[C');
+  assert.match(term.frame(), /Sette colonie/);
+  term.key('\x1b[C');
+  assert.match(term.frame(), /Il regno rinato/);
+  term.key('\x1b[A\r'); // Up to New world: the site picker on seed zero.
   assert.match(term.frame(), /MAPPA DEL MONDO/);
   term.key('a\r'); // Every hold placed automatically, then founded with the chosen seed and government.
   const founded = await choice;
   assert.equal(founded.mode, 'kingdoms');
   assert.deepEqual({ ...founded.spec, locations: undefined },
-    { seed: 0, controller: 'council', preset: 'atlas', locations: undefined, scenario: 'balanced' });
+    { seed: 0, controller: 'council', preset: 'atlas', locations: undefined, scenario: 'balanced', kind: 'realm' });
   assert.equal(founded.spec.locations.length, config.kingdoms.atlas.holds);
   term.clean();
 
@@ -210,14 +215,15 @@ async function atlasContracts(directory) {
     term.key('\r');
     choice = await start;
     assert.deepEqual(choice, { mode: 'kingdoms', spec: { seed: 101, controller: 'policy', preset: 'atlas',
-      locations: [original, second], scenario: 'balanced' } });
+      locations: [original, second], scenario: 'balanced', kind: 'realm' } });
     term.clean();
   } finally {
     term.key('q');
     await start;
   }
 
-  const world = createWorld(config, choice.spec);
+  // The seven colonies' controls (the realm reborn has its own suite, test_kingdoms_realm.js).
+  const world = createWorld(config, { ...choice.spec, kind: 'colonies' });
   const { atlas, sites } = world.plan;
   assert(atlas.width > sites[0].bounds.width && atlas.height > sites[0].bounds.height);
   assert(Math.abs(sites[0].location.x - sites[1].location.x) >= atlas.gridWidth);

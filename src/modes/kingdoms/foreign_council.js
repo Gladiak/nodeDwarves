@@ -220,8 +220,9 @@ function reachable(world, a, b, lots = 0) {
   return findRoutePath(world, a, b, lots);
 }
 
-// The ranked barters the actor could propose this round, one per partner, best coverage first.
-function tradeProposals(world, frame, actorId) {
+// The ranked barters the actor could propose this round, one per partner, best coverage first (the partner
+// `prefer` names first, a realm player's pick).
+function tradeProposals(world, frame, actorId, prefer = null) {
   const { settings, offers } = world.market;
   const diplomacy = world.market.diplomacy;
   const partners = new Set(diplomacy ? pactPartners(diplomacy, actorId) : []);
@@ -239,17 +240,21 @@ function tradeProposals(world, frame, actorId) {
     if (barter) list.push({ ...barter, receiverId: partner.id, pact: partners.has(partner.id) });
   }
   // Best coverage first; a pact partner first among equals; then the partners' order in the world.
-  return list.sort((a, b) => b.covered - a.covered || Number(b.pact) - Number(a.pact));
+  const first = prefer?.action === 'proposeTrade' ? prefer.targetId : undefined;
+  return list.sort((a, b) => Number(b.receiverId === first) - Number(a.receiverId === first)
+    || b.covered - a.covered || Number(b.pact) - Number(a.pact));
 }
 
 // The first offer addressed to the actor that it could legally accept now (pact partners' offers first,
 // then creation order), and whether it covers a shortage.
-function acceptableOffer(world, frame, actorId) {
+function acceptableOffer(world, frame, actorId, prefer = null) {
   const diplomacy = world.market.diplomacy;
   const partners = new Set(diplomacy ? pactPartners(diplomacy, actorId) : []);
+  const first = prefer?.offerId;
   const offers = world.market.offers.filter((offer) => offer.receiverId === actorId && offer.createdTick < world.tick
     && offer.expiresTick > world.tick && frame.views.has(offer.senderId))
-    .sort((a, b) => Number(partners.has(b.senderId)) - Number(partners.has(a.senderId)) || a.id - b.id);
+    .sort((a, b) => Number(b.id === first) - Number(a.id === first)
+      || Number(partners.has(b.senderId)) - Number(partners.has(a.senderId)) || a.id - b.id);
   for (const offer of offers) {
     if (!reachable(world, offer.senderId, actorId)) continue;
     const from = frame.views.get(offer.senderId);
@@ -314,7 +319,7 @@ function aidLots(world, frame, request) {
 }
 
 // The actor's route under the highest tension it may contest now, or null.
-function contestableRoute(world, actorId) {
+function contestableRoute(world, actorId, prefer = null) {
   const diplomacy = world.market.diplomacy;
   const { settings } = diplomacy;
   const contests = Object.values(diplomacy.routes).filter((state) => state.stage === 'contest').length;
@@ -324,22 +329,23 @@ function contestableRoute(world, actorId) {
     return route.endpoints.includes(actorId) && state.stage === 'calm' && state.tension >= settings.tensionThreshold
       && world.tick >= state.cooldownUntil && routeStatus(world, route) === 'open'
       && !activePact(diplomacy, route.endpoints[0], route.endpoints[1]);
-  }).sort((a, b) => diplomacy.routes[b.id].tension - diplomacy.routes[a.id].tension || (a.id < b.id ? -1 : 1))[0] || null;
+  }).sort((a, b) => Number(b.id === prefer?.routeId) - Number(a.id === prefer?.routeId)
+    || diplomacy.routes[b.id].tension - diplomacy.routes[a.id].tension || (a.id < b.id ? -1 : 1))[0] || null;
 }
 
 // The eight candidates of one active hold, slot by slot, each with its `valid` flag (the mask) and the exact
 // parameters the resolver will check again.
-function candidatesFor(world, frame, actorId) {
+function candidatesFor(world, frame, actorId, prefer = null) {
   const diplomacy = world.market.diplomacy;
   const base = (slot, extra) => ({ slot, action: SLOTS[slot], valid: false, id: `${frame.tick}:${actorId}:${slot}`, ...extra });
   const list = [base(0, { valid: true })];
-  const proposals = tradeProposals(world, frame, actorId);
+  const proposals = tradeProposals(world, frame, actorId, prefer);
   for (const index of [0, 1]) {
     const proposal = proposals[index];
     list.push(base(1 + index, proposal ? { valid: true, targetId: proposal.receiverId, give: proposal.give,
       want: proposal.want, covered: proposal.covered } : {}));
   }
-  const acceptable = acceptableOffer(world, frame, actorId);
+  const acceptable = acceptableOffer(world, frame, actorId, prefer);
   list.push(base(3, acceptable ? { valid: true, offerId: acceptable.offer.id, targetId: acceptable.offer.senderId,
     useful: acceptable.useful } : {}));
   if (!diplomacy) {
@@ -348,15 +354,18 @@ function candidatesFor(world, frame, actorId) {
   }
   const pactTarget = world.kingdoms.filter((hold) => hold.id !== actorId && pactEligible(world, actorId, hold.id)
     && !diplomacy.pactOffers.some((offer) => offer.members.includes(actorId) && offer.members.includes(hold.id)))
-    .sort((a, b) => relation(diplomacy, b.id, actorId).trust - relation(diplomacy, a.id, actorId).trust
+    .sort((a, b) => Number(prefer?.action === 'proposePact' && b.id === prefer.targetId)
+      - Number(prefer?.action === 'proposePact' && a.id === prefer.targetId)
+      || relation(diplomacy, b.id, actorId).trust - relation(diplomacy, a.id, actorId).trust
       || (a.id < b.id ? -1 : 1))[0];
   list.push(base(4, pactTarget ? { valid: true, targetId: pactTarget.id } : {}));
   const pactOffer = diplomacy.pactOffers.filter((offer) => offer.partnerId === actorId && offer.createdTick < world.tick
-    && pactEligible(world, offer.proposerId, actorId)).sort((a, b) => a.id - b.id)[0];
+    && pactEligible(world, offer.proposerId, actorId))
+    .sort((a, b) => Number(b.id === prefer?.pactOfferId) - Number(a.id === prefer?.pactOfferId) || a.id - b.id)[0];
   list.push(base(5, pactOffer ? { valid: true, pactOfferId: pactOffer.id, targetId: pactOffer.proposerId } : {}));
   // Slot 6 answers a request addressed to the actor if there is one, else asks for aid when in need.
   const request = diplomacy.requests.filter((item) => item.donorId === actorId && item.createdTick < world.tick)
-    .sort((a, b) => a.id - b.id)[0];
+    .sort((a, b) => Number(b.id === prefer?.requestId) - Number(a.id === prefer?.requestId) || a.id - b.id)[0];
   if (request) {
     const lots = aidLots(world, frame, request);
     list.push(base(6, { action: 'acceptAid', valid: lots > 0, requestId: request.id, targetId: request.requesterId,
@@ -367,23 +376,47 @@ function candidatesFor(world, frame, actorId) {
     list.push(base(6, donor ? { action: 'requestAid', valid: true, targetId: donor.id, good: need.good, lots: need.lots }
       : { action: 'requestAid' }));
   }
-  const route = contestableRoute(world, actorId);
+  const route = contestableRoute(world, actorId, prefer);
   list.push(base(7, route ? { valid: true, routeId: route.id,
     targetId: route.endpoints[0] === actorId ? route.endpoints[1] : route.endpoints[0] } : {}));
   return list;
 }
 
-// The rules council's choice among valid candidates: answer aid, sign pacts, accept useful trades, ask for
-// aid, propose pacts, contest a tense route, and propose a trade only in its proposing turn.
-function rulesChoice(frame, actorId, candidates) {
+// The rules council's priorities: answer aid, sign pacts, accept useful trades, ask for aid, propose pacts,
+// contest a tense route, and propose a trade only in its proposing turn.
+const RULES = Object.freeze({ order: Object.freeze(['acceptAid', 'acceptPact', 'acceptTrade', 'requestAid', 'proposePact',
+  'contestRoute', 'proposeTrade']), proposeEveryRound: false, acceptAnyTrade: false });
+
+// The rules of a hold: a realm world's neighbour plays its character (`kingdoms.realm.characters`: its priorities,
+// whether it proposes every round and accepts trades it does not need), every other hold the council's rules.
+function holdRules(world, actorId) {
+  const character = kingdom(world, actorId)?.neighbour?.character;
+  const rule = character ? world.realm?.config?.kingdoms?.realm?.characters?.[character] : null;
+  return rule ? { ...RULES, ...rule } : RULES;
+}
+
+// The slot one priority names among the candidates, or null when it cannot be played.
+function prioritySlot(priority, frame, actorId, candidates, rule) {
   const valid = (slot) => candidates[slot].valid;
-  if (valid(6) && candidates[6].action === 'acceptAid') return 6;
-  if (valid(5)) return 5;
-  if (valid(3) && candidates[3].useful) return 3;
-  if (valid(6)) return 6;
-  if (valid(4)) return 4;
-  if (valid(7)) return 7;
-  if (valid(1) && frame.proposers.has(actorId)) return 1;
+  switch (priority) {
+    case 'acceptAid': return valid(6) && candidates[6].action === 'acceptAid' ? 6 : null;
+    case 'acceptPact': return valid(5) ? 5 : null;
+    case 'acceptTrade': return valid(3) && (candidates[3].useful || rule.acceptAnyTrade) ? 3 : null;
+    case 'requestAid': return valid(6) && candidates[6].action === 'requestAid' ? 6 : null;
+    case 'proposePact': return valid(4) ? 4 : null;
+    case 'contestRoute': return valid(7) ? 7 : null;
+    case 'proposeTrade': return valid(1) && (rule.proposeEveryRound || frame.proposers.has(actorId)) ? 1 : null;
+    default: return null;
+  }
+}
+
+// The rules' choice among valid candidates: the first priority of `rule` (the council's by default) that can be
+// played, else nothing. A candidate in `skip` (by slot) is passed over.
+function rulesChoice(frame, actorId, candidates, rule = RULES, skip = null) {
+  for (const priority of rule.order) {
+    const slot = prioritySlot(priority, frame, actorId, candidates, rule);
+    if (slot !== null && !skip?.has(slot)) return slot;
+  }
   return 0;
 }
 
@@ -479,7 +512,7 @@ function applyIntent(world, frame, intent, involved) {
     }
     case 'contestRoute': {
       const route = world.market.routes.find(({ id }) => id === candidate.routeId);
-      if (!route || contestableRoute(world, actorId)?.id !== route.id) return 'stale';
+      if (!route || contestableRoute(world, actorId, world.realm ? { routeId: route.id } : null)?.id !== route.id) return 'stale';
       startContest(world, route, actorId, 'tension');
       return 'done';
     }
@@ -491,7 +524,7 @@ function applyIntent(world, frame, intent, involved) {
 // Every active hold's chosen slot among its frame-time candidates. `choose(actorId, candidates, frame)` returns
 // a slot (the rules council when omitted); an invalid choice is a contract error.
 function chooseIntents(world, frame, choose, candidatesByActor = null) {
-  const pick = choose || ((actorId, candidates) => rulesChoice(frame, actorId, candidates));
+  const pick = choose || ((actorId, candidates) => rulesChoice(frame, actorId, candidates, holdRules(world, actorId)));
   const intents = [];
   for (const actorId of frame.order) {
     if (!frame.views.has(actorId)) continue;
@@ -532,18 +565,21 @@ function resolveIntents(world, frame, intents) {
   return outcomes;
 }
 
-// One foreign round: the round's upkeep, one frame, every active hold's candidates and mask, the choices
-// (`choose`, the rules council when omitted) and the resolution.
-function foreignRound(world, choose) {
+// One foreign round: the round's upkeep, one frame, every active hold's candidates and mask (a hold's trade
+// proposals to its `prefer` partner first), the choices (`choose`, the rules council when omitted) and the
+// resolution.
+function foreignRound(world, choose, prefer = null) {
   if (world.market.diplomacy) roundUpkeep(world);
   const frame = roundFrame(world);
   const candidates = new Map();
-  for (const actorId of frame.order) if (frame.views.has(actorId)) candidates.set(actorId, candidatesFor(world, frame, actorId));
+  for (const actorId of frame.order) {
+    if (frame.views.has(actorId)) candidates.set(actorId, candidatesFor(world, frame, actorId, prefer?.[actorId] ?? null));
+  }
   const intents = chooseIntents(world, frame, choose, candidates);
   return { frame, intents, outcomes: resolveIntents(world, frame, intents) };
 }
 
 module.exports = {
-  ORDER, SLOTS, barrierUpkeep, candidatesFor, chooseIntents, foreignRound, onAidDelivered, onBarterDelivered,
+  ORDER, RULES, SLOTS, barrierUpkeep, holdRules, candidatesFor, chooseIntents, foreignRound, onAidDelivered, onBarterDelivered,
   onDeparture, onOfferExpired, pactEligible, resolveIntents, roundFrame, roundUpkeep, rulesChoice, startContest,
 };

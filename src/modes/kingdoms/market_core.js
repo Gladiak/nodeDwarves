@@ -88,8 +88,10 @@ function stockView(kingdom, settings, good) {
   const { target, winter, need } = holdReserveFacts(kingdom, good);
   const vital = good === 'food' || good === 'water';
   const reserveRatio = vital && winter ? settings.winterReserveRatio : settings.reserveRatio;
-  const reserve = Math.max(target * reserveRatio, vital ? need * settings.vitalReserveTicks : 0);
-  const desired = Math.max(target * settings.demandRatio, vital ? need * (settings.vitalDesiredTicks || 0) : 0);
+  // A realm world's neighbour keeps the reserve and the stock its character wants (thinner or thicker).
+  const scale = kingdom.neighbour?.reserveScale ?? 1;
+  const reserve = scale * Math.max(target * reserveRatio, vital ? need * settings.vitalReserveTicks : 0);
+  const desired = scale * Math.max(target * settings.demandRatio, vital ? need * (settings.vitalDesiredTicks || 0) : 0);
   const stock = holdStocks(kingdom)[good];
   const acceptanceLimit = Math.max(reserve, desired, target * settings.acceptDemandRatio);
   return { reserve, stock, surplus: Math.floor(stock - Math.max(desired, reserve)), shortage: Math.floor(desired - stock),

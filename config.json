@@ -31,6 +31,39 @@
       "display.cartography.enabled": false
     },
     "controller": "policy",
+    "realm": {
+      "enabled": true,
+      "updateEveryTicks": 20,
+      "neighbour": {
+        "needPerDwarf": { "food": 0.00438, "water": 0.00649, "wood": 0.0003, "stone": 0.0003 },
+        "desired": { "months": { "food": 15.5, "water": 5 }, "perDwarf": { "wood": 0.55, "stone": 0.55 } },
+        "regulation": { "gain": 3, "min": 0.5, "max": 2.2 },
+        "seasonal": ["food", "wood"],
+        "land": {
+          "food": { "from": "farmland", "base": 0.95, "slope": 0.1 },
+          "water": { "from": "water", "base": 0.9, "slope": 0.15 },
+          "wood": { "from": "forest", "base": 0.7, "slope": 0.5 },
+          "stone": { "from": "rock", "base": 0.7, "slope": 0.5 }
+        },
+        "growthPerYear": 0.37,
+        "growthSpread": 0.12,
+        "settleTicks": 600,
+        "capacity": { "base": 800, "landWeight": 0.6, "meanBar": 0.55, "min": 150 },
+        "comfortMonths": 3,
+        "hungerLossPerYear": 0.25
+      },
+      "characters": {
+        "merchant": { "reserveScale": 0.7, "proposeEveryRound": true, "acceptAnyTrade": true,
+          "order": ["acceptAid", "acceptPact", "acceptTrade", "requestAid", "proposeTrade", "proposePact", "contestRoute"] },
+        "cautious": { "reserveScale": 1.4, "proposeEveryRound": false, "acceptAnyTrade": false,
+          "order": ["acceptAid", "acceptTrade", "requestAid", "acceptPact", "proposeTrade"] },
+        "proud": { "reserveScale": 1, "proposeEveryRound": false, "acceptAnyTrade": false,
+          "order": ["contestRoute", "acceptPact", "acceptTrade", "proposePact", "proposeTrade"] },
+        "generous": { "reserveScale": 0.85, "proposeEveryRound": false, "acceptAnyTrade": true,
+          "order": ["acceptAid", "acceptPact", "acceptTrade", "proposePact", "requestAid", "proposeTrade", "contestRoute"] }
+      },
+      "player": { "enabled": true, "envoys": true, "envoySeconds": 12 }
+    },
     "atlas": {
       "width": 512,
       "height": 192,
@@ -2044,6 +2077,17 @@
       "frame_ms": 160,
       "rune_period_ms": 4200,
       "twinkle_share": 0.12
+    },
+    "kingdoms_realm": {
+      "banner_width": 30,
+      "card_min_width": 40,
+      "envoy_width": 74,
+      "characters": {
+        "merchant": { "icon": "$", "color": "menu_bar_wood" },
+        "cautious": { "icon": "▲", "color": "menu_bar_water" },
+        "proud": { "icon": "!", "color": "report_bad" },
+        "generous": { "icon": "♥", "color": "report_good" }
+      }
     },
     "kingdoms_report": {
       "history_every_ticks": 200,

@@ -88,8 +88,9 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 - 📊 **Readable at a glance**: the dashboard in the corner shows the season, the dwarves and the vital counters; the
   Colony Report (`h`) explains what pulls the colony down, what holds it up and what next year looks like, with marks
   that read without colour (▲ ▼ !) and a colour-blind palette.
-- 🏰 **The Seven Kingdoms**: seven holds on one World map, trading food, water, wood and stone by caravan, signing
-  pacts, asking for aid and quarrelling over roads.
+- 🏰 **The Seven Kingdoms**: your realm, a whole colony, among six neighbouring kingdoms with a character each, on
+  one World map: trade food, water, wood and stone by caravan, sign pacts, ask for aid and quarrel over roads, or
+  let the council answer the envoys for you (or the original seven colonies side by side).
 
 ## The start menu 🏔️
 
@@ -144,11 +145,20 @@ to the deep (each in `display.desktop.effects`).
 ## The Seven Kingdoms 🏰
 
 Press `k` in the start menu. **New world** founds seven holds on a 512×192 landscape: place each one on the map (the
-side panel judges its farmland, water, forest and rock) or press `A` to place them all. Pick the seed, the scenario
-(**Balanced**, **Regional crisis**, **Border dispute**, **Famine**) and the government (the trained AI or the council).
+side panel judges its farmland, water, forest and rock) or press `A` to place them all. Pick the kind of world, the
+seed, the scenario (**Balanced**, **Regional crisis**, **Border dispute**, **Famine**) and the government (the
+trained AI or the council).
 
-Each hold plays like a classic colony, with its own panels (`h`, `e`, `i`, `g`, `w`); Tab moves to the next hold
-and Esc shows the whole world with its routes and caravans. `M` opens the market (caravans, routes, goods, diplomacy
+👑 **The realm reborn** (the default kind): the first hold is your realm, a whole classic colony, and the six others
+are neighbouring kingdoms, each with a character: the **merchant** trades all the time, the **cautious** keeps thick
+reserves, the **proud** contests a tense road, the **generous** answers a cry for help. The world map shows them as
+banner cards with their people, stores and trust. `C` opens the council hall: pick the realm's next move (a trade,
+a pact, a request for aid, a contested road) or leave it to the council, browse the neighbours' cards and open a
+neighbour's page with its town, land and dealings. When a neighbour sends an envoy the game pauses: `A` accepts,
+`R` refuses, `D` lets the council decide. A realm world plays as fast as a single colony.
+
+🏰 **Seven colonies**: the original mode, kept as it was. Each hold plays like a classic colony, with its own panels
+(`h`, `e`, `i`, `g`, `w`); Tab moves to the next hold and Esc shows the whole world with its routes and caravans. `M` opens the market (caravans, routes, goods, diplomacy
 and the chronicle of who did what to whom) and `R` the world report, a card per hold. The holds trade on their own,
 come to trust each other and sign pacts, ask for aid in a famine and contest a tense road until a truce. The holds
 run on worker threads, tick for tick like a single thread, and a World map saves itself every 600 world ticks.
@@ -222,7 +232,7 @@ signing and need no Apple account or signing secrets.
   `guild/`, `narrative/`); `src/state/` the world's creation and terrain; `src/session/` saves, versions and the Annals' pages.
 - `src/render/`, `src/runtime/`, `src/telemetry/`: the map, panels, menus, the Annals and the Colony Report;
   `locales/` the translations.
-- `src/modes/kingdoms/`, `src/render/kingdoms/`: the Seven Kingdoms.
+- `src/modes/kingdoms/`, `src/render/kingdoms/`: the Seven Kingdoms (the realm reborn's neighbours, diplomacy and views included).
 - `src/ai/`, `ai_server.js`, `python/`: policy inference, reward and the PPO trainer.
 - `scripts/` (tests, validators, training, benchmarks, tools) and `experiments/` (measurement tools).
 - `models/`: the promoted policy and the candidate registry; `assets/`: screenshots, the icon and the map's font.

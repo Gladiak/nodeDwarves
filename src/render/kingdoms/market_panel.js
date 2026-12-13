@@ -200,16 +200,18 @@ function goodsTab(ctx, width) {
   return rows;
 }
 
-// The market chronicle, newest first: tick, icon, kind, the holds and goods involved.
-function chronicleTab(ctx) {
+// The market chronicle, newest first: tick, icon, kind, the holds and goods involved (only the events `filter`
+// keeps, when given).
+function chronicleTab(ctx, width = 0, filter = null) {
   const { world, label, hold, pair } = ctx;
   const { market } = world;
-  if (!market.chronicle.length) return [[seg(label('no_events'), 'menu_muted')]];
+  const events = filter ? market.chronicle.filter(filter) : market.chronicle;
+  if (!events.length) return filter ? [] : [[seg(label('no_events'), 'menu_muted')]];
   const routeNames = (ids) => ids.map((id) => market.routes.find((route) => route.id === id)).filter(Boolean)
     .map((route) => route.endpoints.map((id) => ctx.names[id]).join(' ↔ ')).join(', ');
   const amounts = (balance) => GOODS.filter((good) => balance[good]).map((good) => `${balance[good]} ${ctx.goodName(good)}`).join(' · ') || '0';
   const tickWidth = String(world.tick).length;
-  return market.chronicle.slice().reverse().map((event) => {
+  return events.slice().reverse().map((event) => {
     const [icon, key] = EVENT_ICON[event.type] || ['·', 'menu_muted'];
     const head = [seg(String(event.tick).padStart(tickWidth), 'menu_muted'), seg(` ${icon} `, key),
       seg(label(`ev_${event.type}`).padEnd(10), key === 'menu_muted' ? 'menu_muted' : 'menu_heading'), seg(' ')];
@@ -330,4 +332,9 @@ function buildMarketPanel(world, config, width, tab, scroll) {
   };
 }
 
-module.exports = { MARKET_TABS: TABS, buildMarketPanel, marketTab };
+// The chronicle's rows of the events `filter` keeps, newest first (a realm's dealings), empty when none.
+function marketChronicle(world, config, filter) {
+  return chronicleTab(context(world, config), 0, filter);
+}
+
+module.exports = { MARKET_TABS: TABS, buildMarketPanel, marketChronicle, marketTab };

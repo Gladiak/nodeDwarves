@@ -5,6 +5,13 @@ const { createTerrain, buildTerrainFromGrid } = require('../../state/terrain');
 const { createSessionRandom, withSessionRandom } = require('../../session/session_random');
 
 const WATER = new Set(['river', 'lake', 'water', 'marsh']);
+// Share of the footprint that makes a full bar: a site with this much of a resource is already rich in it.
+const QUALITY = [
+  { id: 'farmland', target: 0.5, weights: { fertile: 1, food: 1, pasture: 0.7, plain: 0.6, grass: 0.6, steppe: 0.3 } },
+  { id: 'water', target: 0.08, weights: { river: 1, lake: 1, marsh: 0.5 } },
+  { id: 'forest', target: 0.25, weights: { forest: 1 } },
+  { id: 'rock', target: 0.2, weights: { stone: 1, mountain: 1, scarp: 1, hill: 0.5 } },
+];
 
 function createWorldAtlas(config, seed) {
   const { width = 512, height = 192, gridWidth = 120, gridHeight = 40 } = config.kingdoms.atlas || {};
@@ -152,7 +159,25 @@ function buildAtlasTerrain(config, runtime, atlas, site) {
   return buildTerrainFromGrid(config, runtime, { seed: site.seed, types, elevation });
 }
 
+// What the ground of a footprint offers: each resource's share of the window and its bar (share over target);
+// read by the site picker and by the neighbours' land (neighbour.js).
+function siteQuality(atlas, bounds) {
+  const counts = {};
+  let total = 0;
+  for (let y = Math.max(0, bounds.y); y < Math.min(atlas.height, bounds.y + bounds.height); y += 1) {
+    const row = atlas.terrain.types[y];
+    for (let x = Math.max(0, bounds.x); x < Math.min(atlas.width, bounds.x + bounds.width); x += 1) {
+      counts[row[x]] = (counts[row[x]] || 0) + 1;
+      total += 1;
+    }
+  }
+  return QUALITY.map(({ id, target, weights }) => {
+    const share = total ? Object.entries(weights).reduce((sum, [type, weight]) => sum + (counts[type] || 0) * weight, 0) / total : 0;
+    return { id, share, bar: Math.min(1, share / target) };
+  });
+}
+
 module.exports = {
   HOLD_NAMES, atlasDigest, atlasHoldCount, atlasSiteBounds, autoAtlasSites, createWorldAtlas, atlasSiteIssue, closestAtlasSite,
-  suggestAtlasSite, buildAtlasPlan, buildAtlasTerrain,
+  suggestAtlasSite, buildAtlasPlan, buildAtlasTerrain, QUALITY, siteQuality,
 };

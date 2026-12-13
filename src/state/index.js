@@ -3020,4 +3020,4 @@ function getLifeStage(ageTicks, aging) {
   return 'adult';
 }
 
-module.exports = { createInitialState, fitStateToGrid };
+module.exports = { createInitialState, fitStateToGrid, getResourceMapScale };

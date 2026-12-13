@@ -8,7 +8,7 @@ theory behind it, what the game already holds, each proposed section in depth, h
 sketch, code and measurement plans, a staged order and the user's open decisions.
 
 It started as an analysis with proposals; on 2026-12-12 the user chose the order of the sections and closed
-thirteen of its fifteen decisions (sections 11 and 12); stage 1, the Annals, was built on 2026-12-13 (E277). Each section becomes an open step in `DEVELOPMENT.md` when
+thirteen of its fifteen decisions (sections 11 and 12); stage 1, the Annals, was built on 2026-12-13 (E277), and stage 2, the Seven Kingdoms reborn, the same day (E280). Each section becomes an open step in `DEVELOPMENT.md` when
 its turn comes and is measured there with the usual protocol (rules fixed before the run, a switch off until
 measured, a reduced test first, then the complete set). Glyphs, panels and map looks are shown as previews and
 chosen with the user before any rendering code is written. Numbers from the game are measured (section 2) or
@@ -710,6 +710,16 @@ a neighbour's population and months of food should stay inside the bands of the 
 run, a design target). The realm is judged on cheap checks: survival, vitals, trades and pacts on 12 worlds at 8,000
 and 20,000 ticks, one colony each, minutes rather than hours. No training anywhere.
 
+**Built** (2026-12-13, E280, `DEVELOPMENT.md`). The views were chosen from previews: the neighbours as banner cards
+around the realm on the world map, the council hall (`c`: the round's valid moves with the rules' pick and the
+player's, the neighbours as cards, a neighbour's page with its town, land, people, character, trust, pact and
+dealings, the realm's dealings) and the envoy (a neighbour's offer, pact or aid request pausing the game: accept,
+refuse, or leave it to the council, which answers by itself after a few seconds). The neighbours follow
+`kingdoms.realm.neighbour` and the four characters above, each an order of the foreign council's rules and a reserve
+scale (`kingdoms.realm.characters`, renamed *merchant*, *cautious*, *proud*, *generous*). Calibration on the 12
+reduced worlds: 69 of 72 neighbours inside the full holds' bands; a realm world of 8,000 ticks in 10-18 s against
+about 100 s for seven full holds. The seven-colony mode stays as the menu's second kind of world (decision 13).
+
 ## 6. How the sections fit together
 
 ```
@@ -889,7 +899,7 @@ The order is the user's (2026-12-12):
 | Stage | Content | Ring | Value | Cost | Note |
 |---|---|---|---|---|---|
 | 1 | the Annals | 2 | medium-high (closes the loop, keeps the studio's maps) | low | no game change; built (E277, 2026-12-13) |
-| 2 | the Seven Kingdoms reborn: the abstract town (the neighbour model) and its calibration, the realm, the player's diplomacy, characters | 2 (the World map is not the measured game) | high (the World map becomes playable and cheap) | medium-high | the current mode stays frozen; barter as today |
+| 2 | the Seven Kingdoms reborn: the abstract town (the neighbour model) and its calibration, the realm, the player's diplomacy, characters | 2 (the World map is not the measured game) | high (the World map becomes playable and cheap) | medium-high | the current mode stays frozen; barter as today; built (E280, 2026-12-13) |
 | 3 | the Merchants | 1 | high | high | `TRADE.md` stages in their own order, on the abstract town of stage 2; coin enters here |
 | 4 | the House, part 1: parent links, house names, the house book, the camera, heirs | 2 | high | medium | a game version for the saved fields; decision 1 settled here |
 | 5 | the House, part 2: the family plan and its cards | 2 | high (the first player verbs in Classic) | medium | the plan page and the cards previewed first |
@@ -922,7 +932,7 @@ their section.
 | 10 | Who runs the household economy of sandbox, Forge and realm colonies? | the player's choice, the champion by default; always the champion; always the council | the player's choice at the founding, the champion by default |
 | 11 | The sections' names in the game | as here; working names chosen with the previews | as here: the Annals (*Le Cronache*), the House (*La Casata*), private life (*Vita privata*), the Ancestors' Spirit (*Lo Spirito degli Antenati*), the Forge (*La Forgia*), the Merchants (*I Mercanti*), the Colony Lab (*Il Laboratorio*), the Seven Kingdoms (*Le Sette Terre*) |
 | 12 | The Seven Kingdoms' future | A, freeze; B, full salvage with the 20 settings measured on the holds; C, one realm and six neighbours | C, built second; the current mode frozen until then |
-| 13 | Once C exists, does the seven-colony mode stay? | frozen and playable; retired (its saves would need a loader kept) | open: decided when C exists; recommended frozen and playable |
+| 13 | Once C exists, does the seven-colony mode stay? | frozen and playable; retired (its saves would need a loader kept) | open: C exists since E280 and the mode is kept frozen and playable ("Seven colonies" in the menu's Kind of world), as recommended, until the user decides |
 | 14 | Who conducts the realm's diplomacy? | the player, the rules when silent; the rules, watched; only the player | the player, the rules when the player is silent |
 | 15 | Do the neighbours barter or pay in coin? | barter first, coin with `TRADE.md` stage 1; coin from the start | barter first; coin with the Merchants, next in the order |
 

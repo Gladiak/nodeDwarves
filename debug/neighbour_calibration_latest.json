@@ -1,0 +1,1522 @@
+{
+ "summary": {
+  "neighbours": 72,
+  "passed": 69,
+  "populationShare": 0.9859208523592086,
+  "foodShare": 0.9628995433789953
+ },
+ "worlds": [
+  {
+   "seed": 4182529063,
+   "scenario": "balanced",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.4133,
+      "water": 0.0235,
+      "forest": 0.1196,
+      "rock": 0.0693
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.372837896725592,
+      24.57408917455009
+     ],
+     "final": {
+      "full": 344,
+      "neighbour": 177
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.4593,
+      "water": 0.0516,
+      "forest": 0.0867,
+      "rock": 0.041
+     },
+     "populationShare": 1,
+     "foodShare": 0.958904109589041,
+     "foodBand": [
+      7.839353007176523,
+      18.781060223025996
+     ],
+     "final": {
+      "full": 237,
+      "neighbour": 289
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.2965,
+      "water": 0.0302,
+      "forest": 0.0844,
+      "rock": 0.2579
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.13457367092317,
+      22.01927994550016
+     ],
+     "final": {
+      "full": 290,
+      "neighbour": 315
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.3357,
+      "water": 0.0422,
+      "forest": 0.164,
+      "rock": 0.2132
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      9.724144487876869,
+      26.001343912536505
+     ],
+     "final": {
+      "full": 326,
+      "neighbour": 252
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.4696,
+      "water": 0.0194,
+      "forest": 0.0831,
+      "rock": 0.062
+     },
+     "populationShare": 1,
+     "foodShare": 0.9178082191780822,
+     "foodBand": [
+      10.285148980334503,
+      26.39212980852683
+     ],
+     "final": {
+      "full": 277,
+      "neighbour": 252
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.3651,
+      "water": 0.122,
+      "forest": 0.2096,
+      "rock": 0.0248
+     },
+     "populationShare": 1,
+     "foodShare": 0.9452054794520548,
+     "foodBand": [
+      9.932459975705507,
+      23.102605596792255
+     ],
+     "final": {
+      "full": 180,
+      "neighbour": 295
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 2713072362,
+   "scenario": "regional_crisis",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.3456,
+      "water": 0.2394,
+      "forest": 0.1623,
+      "rock": 0.0009
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.298401516204065,
+      20.76744388139064
+     ],
+     "final": {
+      "full": 282,
+      "neighbour": 202
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.32,
+      "water": 0.0097,
+      "forest": 0.0521,
+      "rock": 0.2606
+     },
+     "populationShare": 0.4520547945205479,
+     "foodShare": 0.958904109589041,
+     "foodBand": [
+      7.540366517833625,
+      23.305085592968023
+     ],
+     "final": {
+      "full": 352,
+      "neighbour": 133
+     },
+     "passed": false
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.4228,
+      "water": 0,
+      "forest": 0.026,
+      "rock": 0.1336
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.056023897678992,
+      18.519383700144328
+     ],
+     "final": {
+      "full": 240,
+      "neighbour": 261
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.3186,
+      "water": 0,
+      "forest": 0.0171,
+      "rock": 0.2201
+     },
+     "populationShare": 1,
+     "foodShare": 0.9452054794520548,
+     "foodBand": [
+      9.53407853448004,
+      22.93916778401908
+     ],
+     "final": {
+      "full": 166,
+      "neighbour": 250
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.5027,
+      "water": 0,
+      "forest": 0.0342,
+      "rock": 0.0524
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      6.286947816260833,
+      19.733651892320246
+     ],
+     "final": {
+      "full": 260,
+      "neighbour": 252
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.3025,
+      "water": 0.1725,
+      "forest": 0.2152,
+      "rock": 0.0345
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.426627430883748,
+      21.430913190283988
+     ],
+     "final": {
+      "full": 275,
+      "neighbour": 213
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 3752946312,
+   "scenario": "border_dispute",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.4494,
+      "water": 0.0382,
+      "forest": 0.1688,
+      "rock": 0.0319
+     },
+     "populationShare": 1,
+     "foodShare": 0.9863013698630136,
+     "foodBand": [
+      10.354653808434547,
+      25.8134044396542
+     ],
+     "final": {
+      "full": 303,
+      "neighbour": 169
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.1688,
+      "water": 0.0575,
+      "forest": 0.0288,
+      "rock": 0.3591
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.114126002887957,
+      21.000518173514905
+     ],
+     "final": {
+      "full": 306,
+      "neighbour": 262
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.3349,
+      "water": 0.0396,
+      "forest": 0.0875,
+      "rock": 0.1794
+     },
+     "populationShare": 1,
+     "foodShare": 0.9726027397260274,
+     "foodBand": [
+      9.381242701339689,
+      21.589170308304162
+     ],
+     "final": {
+      "full": 232,
+      "neighbour": 291
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.2982,
+      "water": 0.0342,
+      "forest": 0.116,
+      "rock": 0.2056
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.555745430155502,
+      21.644581799324513
+     ],
+     "final": {
+      "full": 303,
+      "neighbour": 356
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.4414,
+      "water": 0.0688,
+      "forest": 0.214,
+      "rock": 0.0049
+     },
+     "populationShare": 1,
+     "foodShare": 0.9452054794520548,
+     "foodBand": [
+      8.953420368638078,
+      23.745375161937012
+     ],
+     "final": {
+      "full": 396,
+      "neighbour": 205
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.2569,
+      "water": 0.0167,
+      "forest": 0.0348,
+      "rock": 0.2508
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      6.963988995509595,
+      20.172583155780778
+     ],
+     "final": {
+      "full": 257,
+      "neighbour": 373
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 3358579839,
+   "scenario": "famine",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.2605,
+      "water": 0.0571,
+      "forest": 0.1167,
+      "rock": 0.2392
+     },
+     "populationShare": 1,
+     "foodShare": 0.9863013698630136,
+     "foodBand": [
+      7.837145900774198,
+      23.760570762646225
+     ],
+     "final": {
+      "full": 340,
+      "neighbour": 250
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.4436,
+      "water": 0.0381,
+      "forest": 0.1256,
+      "rock": 0.0404
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.0989694602165745,
+      20.811139538307575
+     ],
+     "final": {
+      "full": 320,
+      "neighbour": 348
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.4238,
+      "water": 0.0586,
+      "forest": 0.1152,
+      "rock": 0.0515
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      6.24195855968295,
+      23.79201276347497
+     ],
+     "final": {
+      "full": 158,
+      "neighbour": 267
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.3416,
+      "water": 0.0418,
+      "forest": 0.1525,
+      "rock": 0.1727
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.631651631716784,
+      23.119173106663727
+     ],
+     "final": {
+      "full": 295,
+      "neighbour": 243
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.4045,
+      "water": 0.0068,
+      "forest": 0.0833,
+      "rock": 0.1319
+     },
+     "populationShare": 1,
+     "foodShare": 0.726027397260274,
+     "foodBand": [
+      8.314819150506478,
+      21.546313009559398
+     ],
+     "final": {
+      "full": 262,
+      "neighbour": 175
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.2508,
+      "water": 0.0832,
+      "forest": 0.1398,
+      "rock": 0.2239
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.2024111846456655,
+      22.687774996449576
+     ],
+     "final": {
+      "full": 212,
+      "neighbour": 281
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 1349734889,
+   "scenario": "balanced",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.2218,
+      "water": 0.2586,
+      "forest": 0.1467,
+      "rock": 0.0931
+     },
+     "populationShare": 1,
+     "foodShare": 0.8904109589041096,
+     "foodBand": [
+      8.527651994374189,
+      21.82665805853615
+     ],
+     "final": {
+      "full": 361,
+      "neighbour": 359
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.3405,
+      "water": 0.043,
+      "forest": 0.1367,
+      "rock": 0.1288
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      9.076277173952239,
+      24.21964877088517
+     ],
+     "final": {
+      "full": 353,
+      "neighbour": 223
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.3946,
+      "water": 0.076,
+      "forest": 0.2235,
+      "rock": 0.031
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.525967706861193,
+      23.536632710003705
+     ],
+     "final": {
+      "full": 315,
+      "neighbour": 352
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.4245,
+      "water": 0.0178,
+      "forest": 0.0875,
+      "rock": 0.095
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      6.8198192300238905,
+      20.874960772866206
+     ],
+     "final": {
+      "full": 245,
+      "neighbour": 192
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.3723,
+      "water": 0.0553,
+      "forest": 0.1267,
+      "rock": 0.08
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.55457521947289,
+      22.616948403571076
+     ],
+     "final": {
+      "full": 358,
+      "neighbour": 214
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.3515,
+      "water": 0.0741,
+      "forest": 0.189,
+      "rock": 0.0877
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.492337935990319,
+      21.513852380154045
+     ],
+     "final": {
+      "full": 314,
+      "neighbour": 264
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 163627978,
+   "scenario": "regional_crisis",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.3015,
+      "water": 0.1475,
+      "forest": 0.125,
+      "rock": 0.0827
+     },
+     "populationShare": 1,
+     "foodShare": 0.6164383561643836,
+     "foodBand": [
+      10.568901551203409,
+      25.45617452455399
+     ],
+     "final": {
+      "full": 296,
+      "neighbour": 275
+     },
+     "passed": false
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.3055,
+      "water": 0.047,
+      "forest": 0.0646,
+      "rock": 0.2089
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      5.86938962641775,
+      20.248748681615737
+     ],
+     "final": {
+      "full": 146,
+      "neighbour": 186
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.4461,
+      "water": 0.0099,
+      "forest": 0.091,
+      "rock": 0.061
+     },
+     "populationShare": 1,
+     "foodShare": 0.9452054794520548,
+     "foodBand": [
+      8.934706004652899,
+      25.134432887608963
+     ],
+     "final": {
+      "full": 297,
+      "neighbour": 252
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.3436,
+      "water": 0.0342,
+      "forest": 0.1377,
+      "rock": 0.1234
+     },
+     "populationShare": 1,
+     "foodShare": 0.9863013698630136,
+     "foodBand": [
+      10.0296314221044,
+      26.58057552238888
+     ],
+     "final": {
+      "full": 276,
+      "neighbour": 160
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.253,
+      "water": 0.0332,
+      "forest": 0.116,
+      "rock": 0.198
+     },
+     "populationShare": 1,
+     "foodShare": 0.8767123287671232,
+     "foodBand": [
+      10.528559072723464,
+      27.18273916764821
+     ],
+     "final": {
+      "full": 336,
+      "neighbour": 386
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.3976,
+      "water": 0.053,
+      "forest": 0.0973,
+      "rock": 0.0892
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.839563283930826,
+      22.71027814513297
+     ],
+     "final": {
+      "full": 286,
+      "neighbour": 236
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 3576945179,
+   "scenario": "border_dispute",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.2515,
+      "water": 0.1711,
+      "forest": 0.1258,
+      "rock": 0.1093
+     },
+     "populationShare": 1,
+     "foodShare": 0.863013698630137,
+     "foodBand": [
+      10.096291604489785,
+      22.29916916632355
+     ],
+     "final": {
+      "full": 269,
+      "neighbour": 153
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.3576,
+      "water": 0.0005,
+      "forest": 0.0267,
+      "rock": 0.158
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      6.2982366518267,
+      17.59748311881163
+     ],
+     "final": {
+      "full": 187,
+      "neighbour": 202
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.3101,
+      "water": 0.0205,
+      "forest": 0.0379,
+      "rock": 0.1766
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.339384241975056,
+      20.38899006243928
+     ],
+     "final": {
+      "full": 256,
+      "neighbour": 243
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.364,
+      "water": 0.0008,
+      "forest": 0.0275,
+      "rock": 0.1625
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.693093836198246,
+      20.60025631979018
+     ],
+     "final": {
+      "full": 282,
+      "neighbour": 315
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.3736,
+      "water": 0.0221,
+      "forest": 0.1202,
+      "rock": 0.14
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      9.531771890578089,
+      22.245606676861343
+     ],
+     "final": {
+      "full": 291,
+      "neighbour": 207
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.2935,
+      "water": 0.1374,
+      "forest": 0.22,
+      "rock": 0.1029
+     },
+     "populationShare": 1,
+     "foodShare": 0.9863013698630136,
+     "foodBand": [
+      9.679186827043987,
+      24.791001397935993
+     ],
+     "final": {
+      "full": 327,
+      "neighbour": 219
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 3529379641,
+   "scenario": "famine",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.4427,
+      "water": 0.0315,
+      "forest": 0.1017,
+      "rock": 0.077
+     },
+     "populationShare": 0.7945205479452054,
+     "foodShare": 0.7534246575342466,
+     "foodBand": [
+      9.023476879934737,
+      22.358809033843084
+     ],
+     "final": {
+      "full": 335,
+      "neighbour": 151
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.424,
+      "water": 0,
+      "forest": 0.0271,
+      "rock": 0.1404
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.181853734466412,
+      21.6096442439636
+     ],
+     "final": {
+      "full": 211,
+      "neighbour": 159
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.2994,
+      "water": 0.0384,
+      "forest": 0.0771,
+      "rock": 0.157
+     },
+     "populationShare": 1,
+     "foodShare": 0.958904109589041,
+     "foodBand": [
+      10.731632467189268,
+      27.245992094052934
+     ],
+     "final": {
+      "full": 159,
+      "neighbour": 216
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.4248,
+      "water": 0.0169,
+      "forest": 0.0992,
+      "rock": 0.0767
+     },
+     "populationShare": 1,
+     "foodShare": 0.9726027397260274,
+     "foodBand": [
+      8.939285287509707,
+      22.41381879397844
+     ],
+     "final": {
+      "full": 354,
+      "neighbour": 229
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.4191,
+      "water": 0.0153,
+      "forest": 0.0858,
+      "rock": 0.0754
+     },
+     "populationShare": 1,
+     "foodShare": 0.7945205479452054,
+     "foodBand": [
+      8.481050415644555,
+      23.032507179680124
+     ],
+     "final": {
+      "full": 363,
+      "neighbour": 357
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.3641,
+      "water": 0.0154,
+      "forest": 0.06,
+      "rock": 0.1436
+     },
+     "populationShare": 1,
+     "foodShare": 0.9863013698630136,
+     "foodBand": [
+      8.33891384499445,
+      23.326128708894952
+     ],
+     "final": {
+      "full": 327,
+      "neighbour": 195
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 677342007,
+   "scenario": "balanced",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.4361,
+      "water": 0.0681,
+      "forest": 0.2598,
+      "rock": 0.0016
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.0302454006205615,
+      20.31574532661153
+     ],
+     "final": {
+      "full": 224,
+      "neighbour": 223
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.5096,
+      "water": 0.0465,
+      "forest": 0.1369,
+      "rock": 0.0015
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.4176512321652055,
+      28.434186055779307
+     ],
+     "final": {
+      "full": 265,
+      "neighbour": 205
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.1696,
+      "water": 0.0204,
+      "forest": 0.0463,
+      "rock": 0.3782
+     },
+     "populationShare": 1,
+     "foodShare": 0.9726027397260274,
+     "foodBand": [
+      9.174972617853895,
+      24.688748317300877
+     ],
+     "final": {
+      "full": 302,
+      "neighbour": 301
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.4257,
+      "water": 0.0605,
+      "forest": 0.0865,
+      "rock": 0.0734
+     },
+     "populationShare": 1,
+     "foodShare": 0.9315068493150684,
+     "foodBand": [
+      8.513042922982953,
+      22.517333373646768
+     ],
+     "final": {
+      "full": 343,
+      "neighbour": 398
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.2988,
+      "water": 0.0972,
+      "forest": 0.1042,
+      "rock": 0.1477
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.237673156556406,
+      20.362035355188294
+     ],
+     "final": {
+      "full": 191,
+      "neighbour": 251
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.4281,
+      "water": 0.0842,
+      "forest": 0.1973,
+      "rock": 0.0269
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.36614144919455,
+      22.041681717700442
+     ],
+     "final": {
+      "full": 285,
+      "neighbour": 223
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 718698102,
+   "scenario": "regional_crisis",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.1505,
+      "water": 0.4617,
+      "forest": 0.1544,
+      "rock": 0.0395
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.505973287847622,
+      22.373087258154936
+     ],
+     "final": {
+      "full": 200,
+      "neighbour": 190
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.3875,
+      "water": 0.0503,
+      "forest": 0.1242,
+      "rock": 0.0842
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      6.907860414790973,
+      24.328012632843926
+     ],
+     "final": {
+      "full": 322,
+      "neighbour": 243
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.35,
+      "water": 0.0071,
+      "forest": 0.0635,
+      "rock": 0.1482
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.448104329254289,
+      22.374063677519267
+     ],
+     "final": {
+      "full": 175,
+      "neighbour": 192
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.2605,
+      "water": 0.056,
+      "forest": 0.1735,
+      "rock": 0.1854
+     },
+     "populationShare": 0.7397260273972602,
+     "foodShare": 0.9726027397260274,
+     "foodBand": [
+      8.902916805212454,
+      24.450594916253817
+     ],
+     "final": {
+      "full": 328,
+      "neighbour": 147
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.2737,
+      "water": 0.1356,
+      "forest": 0.1546,
+      "rock": 0.1321
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.859819195740522,
+      25.33872776463136
+     ],
+     "final": {
+      "full": 354,
+      "neighbour": 224
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.3578,
+      "water": 0.0407,
+      "forest": 0.1173,
+      "rock": 0.087
+     },
+     "populationShare": 1,
+     "foodShare": 0.8767123287671232,
+     "foodBand": [
+      10.551858257830538,
+      26.540041565277704
+     ],
+     "final": {
+      "full": 306,
+      "neighbour": 340
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 3025860921,
+   "scenario": "border_dispute",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.2944,
+      "water": 0.22,
+      "forest": 0.1848,
+      "rock": 0.0444
+     },
+     "populationShare": 1,
+     "foodShare": 0.6986301369863014,
+     "foodBand": [
+      7.7504401250962225,
+      20.884944558209856
+     ],
+     "final": {
+      "full": 348,
+      "neighbour": 215
+     },
+     "passed": false
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.4802,
+      "water": 0.0429,
+      "forest": 0.1219,
+      "rock": 0.0193
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      6.256029716218515,
+      20.946805374004818
+     ],
+     "final": {
+      "full": 223,
+      "neighbour": 268
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.4754,
+      "water": 0.0372,
+      "forest": 0.0985,
+      "rock": 0.0309
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.356490010533252,
+      22.440261711615126
+     ],
+     "final": {
+      "full": 236,
+      "neighbour": 425
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.227,
+      "water": 0.0254,
+      "forest": 0.0231,
+      "rock": 0.2769
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      9.105372503422233,
+      24.03792681280621
+     ],
+     "final": {
+      "full": 331,
+      "neighbour": 273
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.0256,
+      "water": 0.0127,
+      "forest": 0.0002,
+      "rock": 0.6393
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      6.399226912734109,
+      21.354587535124434
+     ],
+     "final": {
+      "full": 142,
+      "neighbour": 186
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.3574,
+      "water": 0.0458,
+      "forest": 0.1327,
+      "rock": 0.0894
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      7.554872998554819,
+      22.676566140274854
+     ],
+     "final": {
+      "full": 314,
+      "neighbour": 243
+     },
+     "passed": true
+    }
+   ]
+  },
+  {
+   "seed": 936942529,
+   "scenario": "famine",
+   "neighbours": [
+    {
+     "name": "Stonepeak",
+     "land": {
+      "farmland": 0.2773,
+      "water": 0.0867,
+      "forest": 0.276,
+      "rock": 0.1168
+     },
+     "populationShare": 1,
+     "foodShare": 0.9452054794520548,
+     "foodBand": [
+      10.252694396735247,
+      26.071384504085906
+     ],
+     "final": {
+      "full": 311,
+      "neighbour": 177
+     },
+     "passed": true
+    },
+    {
+     "name": "Deepforge",
+     "land": {
+      "farmland": 0.4586,
+      "water": 0.0217,
+      "forest": 0.0892,
+      "rock": 0.0411
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.409606776558467,
+      21.545979250194623
+     ],
+     "final": {
+      "full": 289,
+      "neighbour": 212
+     },
+     "passed": true
+    },
+    {
+     "name": "Greenhall",
+     "land": {
+      "farmland": 0.4742,
+      "water": 0.019,
+      "forest": 0.0604,
+      "rock": 0.0558
+     },
+     "populationShare": 1,
+     "foodShare": 0.9863013698630136,
+     "foodBand": [
+      7.305066073945687,
+      24.384462045488032
+     ],
+     "final": {
+      "full": 262,
+      "neighbour": 190
+     },
+     "passed": true
+    },
+    {
+     "name": "Frostheim",
+     "land": {
+      "farmland": 0.4111,
+      "water": 0.0325,
+      "forest": 0.1,
+      "rock": 0.0859
+     },
+     "populationShare": 1,
+     "foodShare": 0.9726027397260274,
+     "foodBand": [
+      8.18898317342395,
+      21.47076222022104
+     ],
+     "final": {
+      "full": 263,
+      "neighbour": 182
+     },
+     "passed": true
+    },
+    {
+     "name": "Goldvault",
+     "land": {
+      "farmland": 0.3872,
+      "water": 0.0849,
+      "forest": 0.1088,
+      "rock": 0.0743
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.016551001910338,
+      24.38082314445742
+     ],
+     "final": {
+      "full": 328,
+      "neighbour": 213
+     },
+     "passed": true
+    },
+    {
+     "name": "Bloodstone",
+     "land": {
+      "farmland": 0.3743,
+      "water": 0.0207,
+      "forest": 0.0877,
+      "rock": 0.1163
+     },
+     "populationShare": 1,
+     "foodShare": 1,
+     "foodBand": [
+      8.174703182002562,
+      26.10734011193083
+     ],
+     "final": {
+      "full": 349,
+      "neighbour": 401
+     },
+     "passed": true
+    }
+   ]
+  }
+ ]
+}

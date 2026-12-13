@@ -79,4 +79,4 @@ function getClimateNeedFactor(state, config) {
   return getClimateSettings(config).harshWinterNeed;
 }
 
-module.exports = { getClimateSettings, updateClimate, getClimateIndex, getClimateNeedFactor };
+module.exports = { getClimateSettings, updateClimate, getClimateIndex, getClimateNeedFactor, drawYear };

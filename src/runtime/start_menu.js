@@ -284,7 +284,8 @@ function buildWorldItems(worlds, nowMs, config, previewOf = () => undefined) {
         title: name,
         badge: world.recovered ? { text: t(config, 'menu.slot.from_backup'), color: 'alert_warning' }
           : { text: `v${world.gameVersion || GAME_VERSION}`, color: 'menu_muted' },
-        subtitle: `${scenario} ${DOT} ${controller} ${DOT} ${worldDate(world.tick, config)}`,
+        subtitle: [world.kind === 'realm' ? tr('kind_realm') : '', scenario, controller, worldDate(world.tick, config)]
+          .filter(Boolean).join(` ${DOT} `),
         text: tr('holds_standing', { active: world.active, total: world.holds.length }),
         ...kingdomsMapFields(previewOf(world), t(config, 'menu.slot.seed', { seed: world.seed }), config),
         rows: holdRows(world.holds.map((hold) => hold.name),
@@ -343,7 +344,8 @@ function showStartMenu(config, settings, options = {}) {
   const kingdomsEnabled = isKingdomsEnabled(config);
   let screen = kingdomsEnabled && options.initialScreen === 'kingdoms' ? 'kingdoms' : 'main';
   const previousDraft = options.kingdomsDraft;
-  let kingdomsDraft = previousDraft ? { seed: previousDraft.seed, controller: previousDraft.controller } : null;
+  let kingdomsDraft = previousDraft ? { seed: previousDraft.seed, controller: previousDraft.controller,
+    ...(previousDraft.kind ? { kind: previousDraft.kind } : {}) } : null;
   let atlasState;
   // Seeds rolled away with → (or R), so ← steps back through them.
   const seedHistory = [];
@@ -399,10 +401,13 @@ function showStartMenu(config, settings, options = {}) {
     } else if (screen === 'kingdoms') {
       title = tr('menu.kingdoms.title');
       kingdomsDraft ||= { seed: drawSeed(), controller: liveConfig.kingdoms?.controller === 'council' ? 'council' : 'policy' };
+      // The kind of world: the realm reborn (one colony among six neighbours) when it is offered, else seven colonies.
+      if (!realmOffered()) delete kingdomsDraft.kind;
+      else kingdomsDraft.kind ||= 'realm';
       items = kingdomsItems();
       const action = items[selected]?.action;
       if (action === 'seed') keys = seedEntry === null ? KINGDOMS_SEED_KEYS : SEED_KEYS;
-      else keys = action === 'scenario' || action === 'controller' ? KINGDOMS_SETTING_KEYS : KINGDOMS_KEYS;
+      else keys = action === 'scenario' || action === 'controller' || action === 'kind' ? KINGDOMS_SETTING_KEYS : KINGDOMS_KEYS;
     } else if (screen === 'kingdoms_load') {
       title = tr('menu.kingdoms.archive');
       items = buildWorldItems(worlds, Date.now(), liveConfig, (world) => kingdomsPreview(savedWorldPreviewJob(liveConfig, world)));
@@ -515,6 +520,8 @@ function showStartMenu(config, settings, options = {}) {
     holds: atlasHoldCount(liveConfig), width: KINGDOMS_MAP_COLUMNS, height: KINGDOMS_MAP_ROWS });
   // A cached Seven Kingdoms preview: the result, null when it could not be drawn, undefined while surveyed.
   const kingdomsPreview = (job) => kingdomsPreviewCache.get(job.key);
+  // Whether the menu offers the realm reborn beside the seven colonies (`kingdoms.realm.enabled`).
+  const realmOffered = () => liveConfig.kingdoms?.realm?.enabled === true;
   // The Seven Kingdoms screen: play (continue, new world), the next world's settings changed in place with
   // ←→ and the archive; every new-world row shows the same card, the world those settings found.
   const kingdomsItems = () => {
@@ -524,12 +531,13 @@ function showStartMenu(config, settings, options = {}) {
     if (!scenarios.includes(worldScenario)) worldScenario = 'balanced';
     const scenarioLabel = tr(`scenario_${worldScenario}`);
     const controllerLabel = kingdomsDraft.controller === 'policy' ? tr('policy') : tr('council');
+    const kindLabel = kingdomsDraft.kind ? tr(`kind_${kingdomsDraft.kind}`) : '';
     const seedCaption = t(liveConfig, 'menu.slot.seed', { seed: kingdomsDraft.seed });
     const draft = kingdomsPreview(draftPreviewJob());
     const names = HOLD_NAMES.slice(0, total);
     const newWorldCard = (text) => ({
       title: tr('new_world'), badge: { text: scenarioLabel, color: 'menu_value' },
-      subtitle: `${seedCaption} ${DOT} ${controllerLabel}`, text,
+      subtitle: [kindLabel, seedCaption, controllerLabel].filter(Boolean).join(` ${DOT} `), text,
       ...kingdomsMapFields(draft, tr('suggested_sites'), liveConfig),
       rows: holdRows(names, names.map((_, index) => (draft?.sites[index]
         ? tr(`region_${regionOf(draft, draft.sites[index])}`) : ''))),
@@ -558,6 +566,7 @@ function showStartMenu(config, settings, options = {}) {
       continueItem,
       { label: tr('new_world'), action: 'atlas', group: groups.play, hint: tr('holds_count', { count: total }),
         detail: tr('new_world_text', { count: total }), card: newWorldCard(tr('new_world_text', { count: total })) },
+      ...(kingdomsDraft.kind ? [setting('kind', tr('kind'), kindLabel, tr(`kind_${kingdomsDraft.kind}_detail`))] : []),
       setting('seed', tr('seed'), seedEntry === null ? String(kingdomsDraft.seed) : `${seedEntry}_`, tr('seed_detail')),
       setting('scenario', tr('scenario'), scenarioLabel, tr(`scenario_${worldScenario}_detail`)),
       setting('controller', tr('controller'), controllerLabel,
@@ -606,6 +615,8 @@ function showStartMenu(config, settings, options = {}) {
       worldScenario = scenarios[(scenarios.indexOf(worldScenario) + direction + scenarios.length) % scenarios.length];
     } else if (action === 'controller') {
       kingdomsDraft = { ...kingdomsDraft, controller: kingdomsDraft.controller === 'council' ? 'policy' : 'council' };
+    } else if (action === 'kind' && kingdomsDraft.kind) {
+      kingdomsDraft = { ...kingdomsDraft, kind: kingdomsDraft.kind === 'realm' ? 'colonies' : 'realm' };
     }
   };
   // The size a scenario card's map is drawn at: the save preview's, grown on a large screen (`scenarioMapSize`).
@@ -898,7 +909,10 @@ function showStartMenu(config, settings, options = {}) {
         if (item.action === 'seed') { seedEntry = ''; return; }
         if (item.action === 'continue_world') { openWorld(latestWorld); return; }
         if (item.action === 'world_archive') { screen = 'kingdoms_load'; selected = 0; requestKingdomsPreviews(); return; }
-        if (item.action === 'scenario' || item.action === 'controller') { changeKingdomsSetting(item.action, 1); return; }
+        if (item.action === 'scenario' || item.action === 'controller' || item.action === 'kind') {
+          changeKingdomsSetting(item.action, 1);
+          return;
+        }
         try {
           if (item.action === 'atlas') {
             const surveyed = kingdomsPreview(draftPreviewJob())?.atlas;

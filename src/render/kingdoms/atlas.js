@@ -5,10 +5,12 @@ const { clamp, padRight } = require('../../utils');
 const { updateSeason } = require('../../simulation/season');
 const { localFrame } = require('./local_frame');
 const { buildGridBase } = require('../map/grid');
-const { getColorConfig, applyColor } = require('../colors');
+const { getColorConfig, applyColor, dimCell } = require('../colors');
 const { dashboardRect, framedView, mapCells, worldViewKeys } = require('./view_frame');
 const { holdBadge, holdOutline } = require('./hold_marks');
 const { drawKingdomPanel, openPanel, panelKeys, speedLabel } = require('./trade');
+const { drawBanners, drawEnvoy } = require('./realm_view');
+const { paintCell } = require('./panel_kit');
 const { routeStatus } = require('../../modes/kingdoms/market');
 const { holdPopulation, holdTick, isHoldActive } = require('../../modes/kingdoms/hold');
 const { resolveDayNight, nightTerrainCell } = require('../map/day_night');
@@ -102,8 +104,9 @@ function holdMark(index, selected, colors) {
 // Draw a geographically reduced view of a running world as rows of cells, preserving the game's terrain glyphs
 // and palette, with the routes and the caravans on them and every hold in its colour: with `boxes`, its
 // footprint outlined (double lines for the selected hold, muted once extinct) and its numbered badge with its
-// name, as on the site picker; otherwise its number alone.
-function overview(atlas, config, colors, width, height, locations, world, selected = -1, boxes = false) {
+// name, as on the site picker; otherwise its number alone. A realm world's neighbours are drawn as banners
+// (realm_view.js, with the population samples of `history`) and only the realm is boxed.
+function overview(atlas, config, colors, width, height, locations, world, selected = -1, boxes = false, history = null) {
   const grid = atlasGrid(atlas, config, colors, world ? world.tick : 1);
   const screenX = (x) => clamp(Math.floor(x * width / atlas.width), 0, width - 1);
   const screenY = (y) => clamp(Math.floor(y * height / atlas.height), 0, height - 1);
@@ -137,10 +140,11 @@ function overview(atlas, config, colors, width, height, locations, world, select
     });
   });
   const kingdoms = world ? world.kingdoms : [];
+  const realm = Boolean(world?.realm);
   if (boxes) {
     kingdoms.forEach((kingdom, index) => {
       const { bounds } = kingdom;
-      if (!bounds) return;
+      if (!bounds || (realm && index > 0)) return;
       const rect = { left: screenX(bounds.x), right: screenX(bounds.x + bounds.width - 1),
         top: screenY(bounds.y), bottom: screenY(bounds.y + bounds.height - 1) };
       holdOutline(cells, rect, isHoldActive(kingdom) ? `hold_${index + 1}` : 'menu_muted', colors, index === selected);
@@ -149,9 +153,13 @@ function overview(atlas, config, colors, width, height, locations, world, select
   for (const key of wagons) cells[Math.floor(key / width)][key % width] = applyColor('◆', 'menu_heading', colors);
   locations.forEach((site, index) => {
     const [x, y] = [screenX(site.x), screenY(site.y)];
+    if (realm && index > 0 && boxes) return;
     if (boxes) holdBadge(cells, x, y, index, colors, kingdoms[index] ? kingdoms[index].name : '');
     else cells[y][x] = holdMark(index, index === selected, colors);
   });
+  if (realm && boxes) {
+    drawBanners(cells, world, config, (char, key, bg) => paintCell(colors, char, key, bg), screenX, screenY, selected, history);
+  }
   return cells;
 }
 
@@ -205,6 +213,20 @@ function colonyView(atlas, site, frame, config, colors, width, height, view, now
   return cells;
 }
 
+// A realm world's envoy (2A) over the map, dimmed as under a panel; true when one was drawn.
+function envoyOver(cells, world, view, config, colors) {
+  if (!view.envoy || !world.realm) return false;
+  const dim = Number(config.startup?.menu?.background_dim ?? 0.5);
+  for (const row of cells) row.forEach((cell, x) => { row[x] = dimCell(cell, dim); });
+  return drawEnvoy(cells, world, config, (char, key, bg) => paintCell(colors, char, key, bg), view.envoy);
+}
+
+// The envoy's keys: accept, refuse, leave it to the council.
+function envoyKeys(config) {
+  const tr = (id) => t(config, `menu.kingdoms.realm.${id}`);
+  return [['A', tr('key_accept')], ['R', tr('key_refuse')], ['D', tr('key_council')]]; // Esc answers as D does.
+}
+
 // The view's facts in the top border, shared by the frame and its layers.
 function atlasFacts(world, view, config) {
   const selected = world.kingdoms[view.selected];
@@ -243,26 +265,29 @@ function renderAtlasLayers(world, view, config, width, height, nowMs, worldSize)
     map = colonyView(atlas, selected, frame, config, colors, Math.max(8, worldSize.width), Math.max(4, worldSize.height), view, nowMs);
     focus = { id: `hold-${view.selected}`, x: map.village.x, y: map.village.y };
   } else {
-    map = overview(atlas, config, colors, atlas.width, atlas.height, locations, world, view.selected, view.boxes !== false);
+    map = overview(atlas, config, colors, atlas.width, atlas.height, locations, world, view.selected, view.boxes !== false, view.history);
     const site = locations[view.selected] || { x: Math.floor(atlas.width / 2), y: Math.floor(atlas.height / 2) };
     focus = { id: `world-${view.selected}`, x: site.x, y: site.y };
   }
   const out = {};
   if (panel) {
     drawKingdomPanel(cells, world, view, config, colors);
-    framedView(cells, { title: tr('atlas'), facts, dashboard: null, keys: panelKeys(config, panel, paused), paused,
+    const envoy = drawEnvoy(cells, world, config, (char, key, bg) => paintCell(colors, char, key, bg), view.envoy);
+    framedView(cells, { title: tr('atlas'), facts, dashboard: null,
+      keys: envoy ? envoyKeys(config) : panelKeys(config, panel, paused, view), paused,
       notice: view.message }, config, colors, width, height, out);
   } else {
+    const envoy = drawEnvoy(cells, world, config, (char, key, bg) => paintCell(colors, char, key, bg), view.envoy);
     framedView(cells, {
       title: frame ? tr('atlas_local', { name: selected.name }) : tr('atlas'),
       facts,
-      dashboard: frame ? frame.dashboard : null,
-      panel: frame ? frame.panel || null : null,
-      keys: worldViewKeys(config, { local: Boolean(frame), paused, report: true, market: Boolean(world.market),
-        saving: view.saving }),
+      dashboard: frame && !envoy ? frame.dashboard : null,
+      panel: frame && !envoy ? frame.panel || null : null,
+      keys: envoy ? envoyKeys(config) : worldViewKeys(config, { local: Boolean(frame), paused, report: true,
+        market: Boolean(world.market), saving: view.saving, council: Boolean(world.realm) }),
       paused,
       notice: view.message,
-      legend: view.legend || null,
+      legend: envoy ? null : view.legend || null,
     }, config, colors, width, height, out);
   }
   return { ui: createScreen(width, out.lines), map, origin: { x: 1, y: 1 }, area: { width: mapWidth, height: mapHeight },
@@ -290,26 +315,29 @@ function renderAtlasFrame(world, view, config, width, height, nowMs, out = null)
   const panel = openPanel(world, view);
   if (panel) {
     const cells = overview(atlas, config, colors, mapWidth, mapHeight, world.plan.sites.map((site) => site.location), world,
-      view.selected, view.boxes !== false);
+      view.selected, view.boxes !== false, view.history);
     drawKingdomPanel(cells, world, view, config, colors);
-    return framedView(cells, { title: tr('atlas'), facts, dashboard: null, keys: panelKeys(config, panel, paused), paused,
+    const envoy = envoyOver(cells, world, view, config, colors);
+    return framedView(cells, { title: tr('atlas'), facts, dashboard: null,
+      keys: envoy ? envoyKeys(config) : panelKeys(config, panel, paused, view), paused,
       notice: view.message }, config, colors, width, height, out);
   }
   // A pooled world passes the frame its worker drew; a serial world draws the live colony here.
   const frame = view.local ? view.frame || localFrame(selected.session, view.time, nowMs, selected.name, view.holdPanel) : null;
   const cells = view.local ? colonyView(atlas, selected, frame, config, colors, mapWidth, mapHeight, view, nowMs)
     : overview(atlas, config, colors, mapWidth, mapHeight, world.plan.sites.map((site) => site.location), world,
-      view.selected, view.boxes !== false);
+      view.selected, view.boxes !== false, view.history);
+  const envoy = envoyOver(cells, world, view, config, colors);
   return framedView(cells, {
     title: view.local ? tr('atlas_local', { name: selected.name }) : tr('atlas'),
     facts,
-    dashboard: frame ? frame.dashboard : null,
-    panel: frame ? frame.panel || null : null,
-    keys: worldViewKeys(config, { local: view.local, paused, report: true, market: Boolean(world.market),
-      saving: view.saving }),
+    dashboard: frame && !envoy ? frame.dashboard : null,
+    panel: frame && !envoy ? frame.panel || null : null,
+    keys: envoy ? envoyKeys(config) : worldViewKeys(config, { local: view.local, paused, report: true,
+      market: Boolean(world.market), saving: view.saving, council: Boolean(world.realm) }),
     paused,
     notice: view.message,
-    legend: view.legend || null,
+    legend: envoy ? null : view.legend || null,
   }, config, colors, width, height, out);
 }
 

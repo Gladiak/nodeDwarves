@@ -62,6 +62,7 @@ const SUITES = [
   'scripts/test/test_kingdoms_contracts.js',
   'scripts/test/test_kingdoms_trade.js',
   'scripts/test/test_kingdoms_diplomacy.js',
+  'scripts/test/test_kingdoms_realm.js',
   'scripts/test/test_kingdoms_world.js',
   'scripts/test/test_kingdoms_executor.js',
 ];

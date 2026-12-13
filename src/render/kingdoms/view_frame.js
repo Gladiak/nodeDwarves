@@ -141,6 +141,7 @@ function worldViewKeys(config, options) {
   if (options.local) {
     // Inside a hold its own panels come first, as in the Classic game, then the world's.
     keys.push(['h', hud('report')], ['e', hud('events')], ['i', hud('dwarves')]);
+    if (options.council) keys.push(['c', t(config, 'menu.kingdoms.realm.key_council_hall')]);
     if (options.report) keys.push(['r', tr('key_world_report')]);
     if (options.market) keys.push(['m', tr('key_market')]);
     keys.push(['[ ]', hud('speed')], ['l', hud('legend')], ['g', hud('guild')], ['w', hud('league')]);
@@ -148,6 +149,7 @@ function worldViewKeys(config, options) {
     return keys;
   }
   keys.push(['[ ]', hud('speed')]);
+  if (options.council) keys.push(['c', t(config, 'menu.kingdoms.realm.key_council_hall')]);
   if (options.report) keys.push(['r', hud('report')]);
   keys.push(['l', hud('legend')], ['o', tr('key_boxes')]);
   if (options.market) keys.push(['m', tr('key_market')]);

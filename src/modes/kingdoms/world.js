@@ -1,12 +1,13 @@
 'use strict';
 
-const { randomBytes } = require('node:crypto');
+const { createHash, randomBytes } = require('node:crypto');
 const { createGameSession, advanceGameSession } = require('../../session/game_session');
 const { buildRuntime } = require('../../runtime');
 const { loadPolicy } = require('../../ai_policy');
 const { buildAtlasPlan, buildAtlasTerrain } = require('./atlas');
 const { advanceMarket, createMarket } = require('./market');
 const { isHoldActive } = require('./hold');
+const { advanceNeighbour, createNeighbour } = require('./neighbour');
 const {
   ExecutorFault, advanceBlock, attachExecutor, isPooled, maybeCheckpoint, restoreCheckpoint,
 } = require('./executor');
@@ -89,6 +90,63 @@ function colonyConfig(config) {
   return local;
 }
 
+function isRealmEnabled(config) {
+  return config.kingdoms?.realm?.enabled === true;
+}
+
+// Whether a founding choice makes a realm world: `kind` 'realm' with the realm offered (`kingdoms.realm.enabled`);
+// a choice without a kind (the tools, saves before the realm) founds seven colonies.
+function isRealmSpec(config, spec = {}) {
+  if (spec.kind !== undefined && spec.kind !== 'realm' && spec.kind !== 'colonies') throw new Error('Unknown Seven Kingdoms kind.');
+  if (spec.kind === 'realm' && !isRealmEnabled(config)) throw new Error('The Seven Kingdoms reborn are off in this configuration.');
+  return spec.kind === 'realm';
+}
+
+// The realm's colony keeps every Classic rule (no `kingdoms.colonyOverrides`); only the Age end stays off, as the
+// world owns the clock.
+function realmColonyConfig(config) {
+  return { ...config, endgame: { ...config.endgame, enabled: false } };
+}
+
+// The part of the config a realm world's neighbours read, kept with the world (a save keeps the values it was
+// founded with, as a colony keeps its config).
+function neighbourConfig(config) {
+  const { stockpile, targets, targetsPerCapita, decayPerTick, mapScale } = config.resources;
+  return structuredClone({ seasons: config.seasons, climate: config.climate, dwarves: { count: config.dwarves.count },
+    resources: { stockpile, targets, targetsPerCapita, decayPerTick, mapScale },
+    kingdoms: { realm: config.kingdoms.realm } });
+}
+
+// The characters of the six neighbours: the list `kingdoms.realm.characters` dealt in an order drawn from the world
+// seed, so every character appears before one repeats.
+function dealCharacters(config, seed, count) {
+  const ids = Object.keys(config.kingdoms.realm.characters || {}).sort();
+  if (!ids.length) return Array.from({ length: count }, () => null);
+  const rank = (id) => parseInt(createHash('sha256').update(`${seed}:${id}`).digest('hex').slice(0, 8), 16);
+  const order = ids.slice().sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
+  return Array.from({ length: count }, (_, index) => order[index % order.length]);
+}
+
+// A realm world (`kingdoms.realm`, LIFE_SIM.md 5.8): the first site is the player's realm, a whole Classic colony;
+// the others are neighbours of a few numbers (neighbour.js). It always runs on this thread.
+function createRealmWorld(config, plan, runtime, policy) {
+  const characters = dealCharacters(config, plan.seed, plan.sites.length - 1);
+  const nconfig = neighbourConfig(config);
+  const kingdoms = plan.sites.map((site, index) => {
+    if (index === 0) {
+      const terrain = buildAtlasTerrain(config, runtime, plan.atlas, site);
+      return { ...site, session: createGameSession(realmColonyConfig(config), runtime, { scenarioId: 'free', seed: site.seed,
+        policy, terrain }) };
+    }
+    return { ...site, ...createNeighbour(nconfig, plan, site, characters[index - 1]) };
+  });
+  const world = { id: randomBytes(12).toString('hex'), spec: { ...worldSpec(plan), kind: 'realm' }, plan, kingdoms, tick: 0,
+    realm: { config: nconfig } };
+  const market = createMarket(config, plan);
+  if (market) world.market = market;
+  return world;
+}
+
 // Found a world in this thread (the founding is serial in every mode), then hand it to the executor of
 // `kingdoms.executor` (or `executor` overrides); `test` reaches the executor contracts only. Every hold's
 // foreign council plays the rules (`world.foreignChoose`, when set, picks the slots instead).
@@ -96,6 +154,7 @@ function createWorld(config, spec, { executor = {}, test } = {}) {
   const plan = buildWorldPlan(config, spec);
   const runtime = buildLocalRuntime(config, plan);
   const policy = plan.controller === 'policy' ? loadDomesticPolicy(config.ai?.runtime?.policyPath) : null;
+  if (isRealmSpec(config, spec)) return attachExecutor(createRealmWorld(config, plan, runtime, policy), config, executor, test);
   const localConfig = colonyConfig(config);
   const kingdoms = plan.sites.map((site) => {
     const terrain = buildAtlasTerrain(localConfig, runtime, plan.atlas, site);
@@ -115,15 +174,17 @@ function worldSpec(plan) {
     locations: plan.sites.map(({ location }) => ({ ...location })), scenario: plan.scenario };
 }
 
-// The serial oracle: every colony one tick, then the regional books, tick after tick.
+// The serial oracle: every colony one tick (a realm world's neighbours too), then the regional books, tick after
+// tick.
 function advanceSerial(world, ticks) {
   for (let index = 0; index < ticks; index += 1) {
-    if (world.kingdoms.every(({ session }) => session.state.dwarves.length === 0)) {
+    if (world.kingdoms.every((kingdom) => !isHoldActive(kingdom))) {
       if (world.market) advanceMarket(world);
       break;
     }
-    for (const { session } of world.kingdoms) {
-      if (session.state.dwarves.length > 0) advanceGameSession(session);
+    for (const kingdom of world.kingdoms) {
+      if (kingdom.neighbour) advanceNeighbour(world.realm.config, kingdom, world.tick + 1);
+      else if (kingdom.session.state.dwarves.length > 0) advanceGameSession(kingdom.session);
     }
     world.tick += 1;
     if (world.market) advanceMarket(world);
@@ -178,7 +239,7 @@ function advanceWorld(world, ticks = 1) {
 }
 
 module.exports = {
-  colonyConfig,
+  colonyConfig, isRealmEnabled, isRealmSpec, realmColonyConfig,
   advanceWorld, atlasScenarios, buildLocalRuntime, buildWorldPlan, createWorld, isKingdomsEnabled, isWorldSeed,
   loadDomesticPolicy, worldSpec,
 };

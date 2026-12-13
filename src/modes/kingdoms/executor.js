@@ -194,7 +194,8 @@ function setCheckpoint(world, blocks) {
 // summaries; the founding boundary is its first checkpoint. `test` carries fault, order, delay and duplicate
 // rules for the executor contracts only.
 function attachExecutor(world, config, overrides = {}, test = {}) {
-  const settings = executorSettings(config, overrides);
+  // A realm world (one colony and six neighbours) always runs on the serial oracle: there is one colony to tick.
+  const settings = executorSettings(config, world.realm ? { ...overrides, mode: 'serial' } : overrides);
   // A world already on the pool brings its colonies back to this thread before changing executor.
   if (isPooled(world)) {
     const sessions = collectSessions(world);
@@ -286,8 +287,9 @@ function collectSessions(world) {
 function captureColonies(world) {
   if (!isPooled(world)) {
     const sessions = world.kingdoms.map(({ session }) => session);
-    return { policy: sharedPolicy(sessions),
-      blocks: world.kingdoms.map(({ id, session }) => ({ id, bytes: encodeColony(session), sha256: null })) };
+    // A realm world's neighbours have no colony; their books travel in the save's realm block.
+    return { policy: sharedPolicy(sessions), blocks: world.kingdoms.filter(({ session }) => session)
+      .map(({ id, session }) => ({ id, bytes: encodeColony(session), sha256: null })) };
   }
   const blocks = snapshotBlocks(world, { hash: true });
   setCheckpoint(world, blocks);

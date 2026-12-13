@@ -44,7 +44,7 @@ function summarizeWorld(world, reason) {
   const holds = world.kingdoms.map((kingdom) => ({ name: kingdom.name, population: holdPopulation(kingdom) }));
   return {
     id: world.id, preset: world.plan.preset, scenario: world.plan.scenario || null, seed: world.plan.seed,
-    controller: world.plan.controller, tick: world.tick, holds,
+    controller: world.plan.controller, tick: world.tick, holds, ...(world.realm ? { kind: 'realm' } : {}),
     population: holds.reduce((sum, { population }) => sum + population, 0),
     active: holds.filter(({ population }) => population > 0).length,
     trades: world.market?.totals.trades || 0, reason,
@@ -86,6 +86,8 @@ function captureWorld(world, reason = 'manual') {
     { kind: 'market', bytes: v8.serialize(world.market || null), sha256: null },
     ...(policy ? [policyBlock(policy)] : []),
     ...colonies.map(({ id, bytes, sha256 }) => ({ kind: 'colony', id, bytes, sha256 })),
+    // A realm world's neighbours, their settings and the player's state of play, in one block.
+    ...(world.realm ? [{ kind: 'realm', bytes: v8.serialize(realmPayload(world)), sha256: null }] : []),
   ];
   const { atlas } = world.plan;
   const body = {
@@ -102,6 +104,12 @@ function captureWorld(world, reason = 'manual') {
     world: { id: world.id, tick: world.tick, kingdoms: world.kingdoms.map(({ id, name, seed }) => ({ id, name, seed })) },
   };
   return { id: world.id, tick: world.tick, body, blocks };
+}
+
+// A realm world's own state: its settings and the player's (world.realm) and every neighbour's books.
+function realmPayload(world) {
+  return { realm: world.realm, neighbours: world.kingdoms.filter((kingdom) => kingdom.neighbour)
+    .map(({ id, neighbour, summary, outbox }) => ({ id, neighbour, summary, outbox: outbox || [] })) };
 }
 
 // Hash the blocks the capture left unhashed, one block per step (the background writer yields between steps).
@@ -148,7 +156,7 @@ function verifyEnvelope(envelope) {
   const expected = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');
   if (typeof checksum !== 'string' || checksum !== expected) throw new Error('World save checksum mismatch.');
   const blocksValid = body.schemaVersion === 1 ? typeof body.data === 'string'
-    : Array.isArray(body.blocks) && body.blocks.every(({ kind, bytes, sha256 }) => ['market', 'policy', 'colony'].includes(kind)
+    : Array.isArray(body.blocks) && body.blocks.every(({ kind, bytes, sha256 }) => ['market', 'policy', 'colony', 'realm'].includes(kind)
       && Number.isSafeInteger(bytes) && bytes >= 0 && /^[a-f0-9]{64}$/.test(sha256 || ''))
       && body.world && Array.isArray(body.world.kingdoms);
   if (!blocksValid || !body.summary || !body.spec || !body.atlas
@@ -199,8 +207,16 @@ function payloadOf(text, body) {
   const shared = policy ? v8.deserialize(policy.bytes) : null;
   const colonies = new Map(decoded.filter(({ entry }) => entry.kind === 'colony')
     .map(({ entry, bytes }) => [entry.id, decodeColony(bytes, shared)]));
+  const realmBlock = decoded.find(({ entry }) => entry.kind === 'realm');
+  const realm = realmBlock ? v8.deserialize(realmBlock.bytes) : null;
+  const neighbours = new Map((realm?.neighbours || []).map((entry) => [entry.id, entry]));
   return { id: body.world.id, tick: body.world.tick, market: market ? v8.deserialize(market.bytes) : null,
-    kingdoms: body.world.kingdoms.map(({ id, name, seed }) => ({ id, name, seed, session: colonies.get(id) })) };
+    realm: realm ? realm.realm : null,
+    kingdoms: body.world.kingdoms.map(({ id, name, seed }) => {
+      const neighbour = neighbours.get(id);
+      return neighbour ? { id, name, seed, neighbour: neighbour.neighbour, summary: neighbour.summary, outbox: neighbour.outbox }
+        : { id, name, seed, session: colonies.get(id) };
+    }) };
 }
 
 // Rebuild the plan from the saved choice on the saved atlas size, check that the geography is the one the
@@ -232,8 +248,16 @@ function decodeWorld(text, config, options = {}) {
   delete defaults.kingdoms;
   const kingdoms = plan.sites.map((site, index) => {
     const saved = payload.kingdoms[index];
-    if (!saved || saved.id !== site.id || saved.seed !== site.seed || saved.name !== site.name || !saved.session) {
+    if (!saved || saved.id !== site.id || saved.seed !== site.seed || saved.name !== site.name
+        || !(saved.session || (payload.realm && saved.neighbour && saved.summary))) {
       throw new Error('World save holds do not match the world plan.');
+    }
+    // A realm world's neighbour: its books as saved, at the world's tick.
+    if (saved.neighbour) {
+      if (!Number.isSafeInteger(saved.summary.tick) || saved.summary.tick > payload.tick) {
+        throw new Error('World save neighbours are not at the world tick.');
+      }
+      return { ...site, neighbour: saved.neighbour, summary: saved.summary, outbox: Array.isArray(saved.outbox) ? saved.outbox : [] };
     }
     const { session } = upgradeSession(saved.session, gameVersion, { defaults });
     validateGameSession(session);
@@ -252,6 +276,7 @@ function decodeWorld(text, config, options = {}) {
   }
   const world = { id: payload.id, spec: body.spec, plan, kingdoms, tick: payload.tick };
   if (payload.market) world.market = upgradeMarket(payload.market);
+  if (payload.realm) world.realm = payload.realm;
   // Learned foreign councils were removed (E180) before any was promoted; a world founded with one cannot be
   // played as it was, so it is refused rather than silently given the rules.
   if (body.spec.foreign) throw new Error('This world was founded with a learned foreign council, which this version no longer plays.');

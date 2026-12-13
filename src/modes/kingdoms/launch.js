@@ -7,8 +7,10 @@ const { panelScrollLimit, reportGridColumns } = require('../../render/kingdoms/t
 const { MARKET_TABS } = require('../../render/kingdoms/market_panel');
 const {
   changeSpeedLevel, consumeSimulationAdvance, createTimeControls, getLoopDelayMs,
-  getSimulationTicksPerFrame, getTimeControlsSnapshot, queueSingleStep, toggleManualPause,
+  getSimulationTicksPerFrame, getTimeControlsSnapshot, queueSingleStep, setManualPause, toggleManualPause,
 } = require('../../runtime/time_controls');
+const { answerEnvoy, liveEnvoys, setPick } = require('./realm_diplomacy');
+const { COUNCIL_TABS, councilItems, movePickAt } = require('../../render/kingdoms/realm_view');
 const { advanceWorld } = require('./world');
 const { holdPopulation, isHoldActive } = require('./hold');
 const { isPooled, kingdomFrame, kingdomPanelKey } = require('./executor');
@@ -40,6 +42,12 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
   let legendPage = 0;
   let boxes = true;
   let reportOpen = false;
+  // A realm world (LIFE_SIM.md 5.8): the council hall (c) with its tab, cursor and the neighbour's page open, and
+  // the envoy in view with the time it came and whether it paused the game.
+  const realm = Boolean(world.realm && world.market?.diplomacy);
+  let councilOpen = false;
+  let council = { tab: 0, cursor: 0, page: null };
+  let envoyState = { key: null, start: 0, paused: false };
   // The market's tab and the open panel's scroll; each hold's population sampled for the report's trend
   // (presentation only, never saved).
   let marketTab = 0;
@@ -135,7 +143,8 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       const [mapWidth, mapHeight] = mapSize();
       const holdPanel = local && openHoldPanel(holdUi) ? { ui: holdUi, width: mapWidth, height: mapHeight } : null;
       const view = { local, selected, ended, time: { ...time, rate: measuredRate(time) }, marketOpen, reportOpen, message,
-        saving, boxes, legend: legendOpen ? { page: legendPage } : null, marketTab, panelScroll, history, holdPanel };
+        saving, boxes, legend: legendOpen ? { page: legendPage } : null, marketTab, panelScroll, history, holdPanel,
+        councilOpen, council, envoy: envoyView(now) };
       // A pooled world's hold in view is drawn by its worker; only the frame's text crosses threads.
       if (local && isPooled(world)) view.frame = kingdomFrame(world, selected, view.time, now, holdPanel);
       const width = output.columns || 80;
@@ -155,6 +164,91 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       }
       output.write('\x1b[H' + renderKingdomsFrame(world, view, config, width, height, now));
     };
+    // The realm's player settings; the envoy waiting (the first of the queue), its key and its time left: an
+    // envoy pauses the game until the player answers or, after `envoySeconds`, the council does.
+    const playerSettings = () => world.realm?.config?.kingdoms?.realm?.player || {};
+    const currentEnvoy = () => (realm && playerSettings().enabled && playerSettings().envoys ? liveEnvoys(world)[0] || null : null);
+    const envoyView = (now) => {
+      for (let guard = 0; guard < 16; guard += 1) {
+        const envoy = currentEnvoy();
+        if (!envoy) {
+          if (envoyState.paused) setManualPause(controls, false);
+          envoyState = { key: null, start: 0, paused: false };
+          return null;
+        }
+        const key = `${envoy.kind}:${envoy.offerId ?? envoy.pactOfferId ?? envoy.requestId}`;
+        if (envoyState.key !== key) {
+          envoyState = { ...envoyState, key, start: now };
+          if (!envoyState.paused && !getTimeControlsSnapshot(controls, now)?.paused) {
+            setManualPause(controls, true);
+            envoyState.paused = true;
+          }
+        }
+        const total = Math.max(1, Number(playerSettings().envoySeconds) || 12) * 1000;
+        const remaining = total - (now - envoyState.start);
+        if (remaining > 0) return { remaining, total };
+        answerEnvoy(world, 'council');
+      }
+      return null;
+    };
+    // Visit a hold: the realm's own map, or a neighbour's page in the council hall.
+    const visit = (index) => {
+      if (realm && index > 0) {
+        councilOpen = true; marketOpen = false; reportOpen = false; legendOpen = false; local = false;
+        council = { tab: 1, cursor: index - 1, page: index };
+        return;
+      }
+      local = true;
+    };
+    // The council hall's keys; true when the key was its own.
+    const councilKey = (key) => {
+      const [mapWidth] = mapSize();
+      const items = councilItems(world, config, { council }, Math.max(10, mapWidth - 9));
+      const step = (delta) => { council = { ...council, cursor: Math.max(0, Math.min(items.count - 1, council.cursor + delta)) }; };
+      const tabTo = (delta) => { council = { tab: (council.tab + delta + COUNCIL_TABS.length) % COUNCIL_TABS.length, cursor: 0, page: null }; };
+      const say = (text) => { notice = { text, until: Date.now() + NOTICE_MS }; };
+      if (key === '\x1b') {
+        if (Number.isInteger(council.page)) council = { ...council, page: null };
+        else councilOpen = false;
+        return true;
+      }
+      if (key === '\t' || key === '\x1b[Z') { tabTo(key === '\t' ? 1 : -1); return true; }
+      if (Number.isInteger(council.page)) {
+        const count = world.kingdoms.length - 1;
+        if (key === '\x1b[C' || key === '\x1b[D') {
+          const page = ((council.page - 1 + (key === '\x1b[C' ? 1 : -1) + count) % count) + 1;
+          council = { ...council, page, cursor: page - 1 };
+          return true;
+        }
+        const target = world.kingdoms[council.page];
+        if (key.toLowerCase() === 't' || key.toLowerCase() === 'p') {
+          const action = key.toLowerCase() === 't' ? 'proposeTrade' : 'proposePact';
+          setPick(world, { action, targetId: target.id });
+          say(t(config, `menu.kingdoms.realm.pick_${action}`, { name: target.name }));
+          return true;
+        }
+        return false;
+      }
+      if (council.tab === 1) {
+        const columns = Math.max(1, items.columns);
+        if (key === '\x1b[C' || key === '\x1b[D') { step(key === '\x1b[C' ? 1 : -1); return true; }
+        if (key === '\x1b[A' || key === '\x1b[B') { step(key === '\x1b[B' ? columns : -columns); return true; }
+        if (key === '\r' || key === '\n') { if (items.count) council = { ...council, page: council.cursor + 1 }; return true; }
+        return false;
+      }
+      if (key === '\x1b[C' || key === '\x1b[D') { tabTo(key === '\x1b[C' ? 1 : -1); return true; }
+      if (council.tab === 0) {
+        if (key === '\x1b[A' || key === '\x1b[B') { step(key === '\x1b[B' ? 1 : -1); return true; }
+        if (key === '\r' || key === '\n') {
+          const move = movePickAt(world, council.cursor);
+          if (!move) return true;
+          setPick(world, move.chosen ? null : move.pick);
+          say(t(config, move.chosen ? 'menu.kingdoms.realm.pick_cleared' : 'menu.kingdoms.realm.pick_set'));
+          return true;
+        }
+      }
+      return false;
+    };
     // A hold's local view in the window: the desktop world's map area (display.desktop.world without its frame).
     const layerWorldSize = () => {
       const size = config.display?.desktop?.world || {};
@@ -163,7 +257,8 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
     // A press on the overview's map (the atlas's own cells): the hold whose footprint holds the cell, else the
     // nearest site within a few cells; a press on the selected hold visits it.
     const pressMap = (event) => {
-      if (!event || event.kind !== 'cell' || local || marketOpen || reportOpen || legendOpen || leaving) return;
+      if (!event || event.kind !== 'cell' || local || marketOpen || reportOpen || legendOpen || councilOpen || leaving
+        || envoyState.key) return;
       const x = Math.floor(Number(event.x));
       const y = Math.floor(Number(event.y));
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -178,7 +273,7 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       }
       if (index < 0) return;
       exitUntil = 0;
-      if (index === selected) local = true;
+      if (index === selected) visit(index);
       else showHold(index);
       redraw();
     };
@@ -231,6 +326,7 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       if (leaving || stopped) return;
       try {
         const now = Date.now();
+        envoyView(now);
         const advancing = consumeSimulationAdvance(controls, now);
         if (advancing) {
           advanceWorld(world, getSimulationTicksPerFrame(controls, now));
@@ -247,6 +343,21 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
     const handleKey = (key) => {
       if (leaving) return;
       if (key === '\u0003' || key.toLowerCase() === 'q') { leave('quit'); return; }
+      // An envoy waits for an answer: A accepts, R refuses, D or Esc leave it to the council; nothing else.
+      if (envoyState.key && currentEnvoy()) {
+        const answer = { a: 'accept', r: 'refuse', d: 'council', '\x1b': 'council' }[key.length === 1 ? key.toLowerCase() : key];
+        if (answer) {
+          answerEnvoy(world, answer);
+          envoyState = { ...envoyState, key: null };
+        }
+        return;
+      }
+      if (realm && key.toLowerCase() === 'c') {
+        councilOpen = !councilOpen; marketOpen = false; reportOpen = false; legendOpen = false; closeHoldPanels(holdUi);
+        if (councilOpen) { local = false; council = { tab: 0, cursor: 0, page: null }; }
+        return;
+      }
+      if (councilOpen && councilKey(key)) return;
       if (key === '\x1b') {
         if (legendOpen) { legendOpen = false; return; }
         if (marketOpen || reportOpen) { marketOpen = false; reportOpen = false; return; }
@@ -277,12 +388,14 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
         else if (Math.abs(step) === 1) selected = (next + count) % count;
         return;
       }
-      if (reportOpen && (key === '\r' || key === '\n')) { reportOpen = false; local = true; return; }
+      if (reportOpen && (key === '\r' || key === '\n')) { reportOpen = false; visit(selected); return; }
       // The hold's own panels (h, e, i, w, g) open over its map, from the overview too; while one is open it
       // takes the arrows, Enter, Backspace and f, and every other key keeps its world meaning.
       if (isHoldPanelKey(key)) {
+        // A realm world's panels are the realm's own: its neighbours have no colony.
+        if (realm && selected !== 0) selected = 0;
         local = true;
-        legendOpen = false; marketOpen = false; reportOpen = false;
+        legendOpen = false; marketOpen = false; reportOpen = false; councilOpen = false;
         panelKey(key);
         return;
       }
@@ -290,17 +403,22 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       // The legend (l) pages with ←→ while it is open; the market and the report close it.
       if (legendOpen && (key === '\x1b[C' || key === '\x1b[D')) { legendPage += key === '\x1b[C' ? 1 : -1; return; }
       if (key.toLowerCase() === 'l') {
-        legendOpen = !legendOpen; legendPage = 0; marketOpen = false; reportOpen = false; closeHoldPanels(holdUi);
+        legendOpen = !legendOpen; legendPage = 0; marketOpen = false; reportOpen = false; councilOpen = false; closeHoldPanels(holdUi);
       }
       else if (key.toLowerCase() === 'o') boxes = !boxes;
       else if (key.toLowerCase() === 'm' && world.market) {
-        marketOpen = !marketOpen; reportOpen = false; legendOpen = false; panelScroll = 0; closeHoldPanels(holdUi);
+        marketOpen = !marketOpen; reportOpen = false; legendOpen = false; councilOpen = false; panelScroll = 0; closeHoldPanels(holdUi);
       }
       else if (key.toLowerCase() === 'r') {
-        reportOpen = !reportOpen; marketOpen = false; legendOpen = false; closeHoldPanels(holdUi);
+        reportOpen = !reportOpen; marketOpen = false; legendOpen = false; councilOpen = false; closeHoldPanels(holdUi);
       }
       else if (key.toLowerCase() === 's' && saving) save('manual', Date.now());
-      else if (key === '\r' || key === '\n') local = true;
+      else if (key === '\r' || key === '\n') visit(selected);
+      else if (key === '\t' && realm) {
+        // In a realm world Tab walks the neighbours' banners on the World map.
+        selected = (selected + 1) % world.kingdoms.length;
+        local = false;
+      }
       else if (key === '\t') {
         showHold((selected + 1) % world.kingdoms.length);
         local = true;
@@ -308,6 +426,7 @@ function playKingdoms(world, config, { input = process.stdin, output = process.s
       else if (key === ' ') toggleManualPause(controls);
       else if (key === '.' && queueSingleStep(controls)) frame();
       else if (key === '[' || key === ']') changeSpeedLevel(controls, key === '[' ? -1 : 1);
+      else if ((key === '\x1b[A' || key === '\x1b[B') && realm && local) return;
       else if (key === '\x1b[A' || key === '\x1b[B') {
         const delta = key === '\x1b[A' ? -1 : 1;
         showHold((selected + delta + world.kingdoms.length) % world.kingdoms.length);

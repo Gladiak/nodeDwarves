@@ -548,9 +548,11 @@ async function flowContracts(directory) {
   first.term.key('\x1b[A\r'); // Continue without a saved world explains why and stays on the screen.
   assert.match(first.term.frame(), /Nessun mondo salvato/);
   first.term.key('\x1b[B'); // Back on New world.
+  first.term.key('\x1b[B\x1b[C'); // Kind of world: the realm reborn -> seven colonies.
+  assert.match(first.term.frame(), /Sette colonie/);
   first.term.key('\x1b[B\x1b[B\r'); // Scenario: Balanced -> Regional crisis.
   assert.match(first.term.frame(), /Scenario +Crisi regionale/);
-  first.term.key('\x1b[A\x1b[A\r');
+  first.term.key('\x1b[A\x1b[A\x1b[A\r');
   assert.match(first.term.frame(), /MAPPA DEL MONDO/);
   assert.match(first.term.frame(), / 1\/7 +1 +Ironhold/);
   first.term.key('\r');
@@ -565,6 +567,7 @@ async function flowContracts(directory) {
   first.term.clean();
   assert.equal(choice.spec.preset, 'atlas');
   assert.equal(choice.spec.scenario, 'regional_crisis');
+  assert.equal(choice.spec.kind, 'colonies');
   assert.equal(choice.spec.locations.length, 7);
 
   const world = createWorld(config, choice.spec);
