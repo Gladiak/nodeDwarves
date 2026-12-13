@@ -350,13 +350,12 @@ function validateWeatherClock() {
   assert(getTimeControlsSnapshot(controls, 10000).weatherMs === 2000, 'The weather clock ran during a story hold.');
 
   // Both weather styles: particles (glyphs, compared without colours) and the atmosphere (colour only: clouds
-  // drifting and rain rings on the water, compared with colours).
+  // drifting, compared with colours).
   for (const style of ['particles', 'atmosphere']) {
     const world = loadConfig();
     world.display.terrain.seed = 222;
     world.display.weather_effects.enabled = true;
     world.display.weather_effects.style = style;
-    world.display.map_animations.enabled = false;
     if (world.display.day_night) world.display.day_night.enabled = false;
     const runtime = buildRuntime({ width: 80, height: 24 });
     const state = createInitialState(world, runtime);

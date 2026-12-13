@@ -384,7 +384,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       timeControls: getTimeControlsSnapshot(timeControls, nowMs),
       menuAvailable: isMenuAvailable(fileConfig),
       tip: visibleTip(nowMs),
-      // Presentation clock for map animations (water motion); wall-clock, never the simulation tick.
+      // Presentation clock for the map's weather, night and torches; wall-clock, never the simulation tick.
       animationMs: nowMs,
     };
     // A host that draws the map and the interface apart (the desktop window, DESKTOP.md step 5) gets the two layers.

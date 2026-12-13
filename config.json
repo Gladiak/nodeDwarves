@@ -335,20 +335,10 @@
         ]
       },
       {
-        "id": "map_animations",
-        "label": "Map animations",
-        "path": "display.map_animations.enabled",
-        "detail": "Rivers shimmer downstream and lakes ripple while you play. Colour only: every symbol stays where it is.",
-        "choices": [
-          { "label": "On", "value": true },
-          { "label": "Off", "value": false }
-        ]
-      },
-      {
         "id": "weather_effects",
         "label": "Weather on the map",
         "path": "display.weather_effects.enabled",
-        "detail": "Clouds large and small drift by, rain rings the water, grass dries in a drought, frost and snow cover meadows and trees in the cold. Colour only: every symbol stays where it is.",
+        "detail": "Clouds large and small drift by, grass dries in a drought, frost and snow cover meadows and trees in the cold. Colour only: every symbol stays where it is.",
         "choices": [
           { "label": "On", "value": true },
           { "label": "Off", "value": false }
@@ -1113,18 +1103,6 @@
       "wander_radius": 3,
       "wander_ticks": 80
     },
-    "map_animations": {
-      "enabled": true,
-      "water": {
-        "enabled": true,
-        "types": ["river", "lake", "sea"],
-        "amplitude": 0.16,
-        "steps": 4,
-        "wavelength": 7,
-        "river_speed": 2,
-        "lake_speed": 0.6
-      }
-    },
     "weather_effects": {
       "enabled": true,
       "style": "atmosphere",
@@ -1142,8 +1120,8 @@
         "snow_tree_color": [240, 250, 230],
         "types": {
           "clear": { "cover": 0.2, "bank_cover": 0.3, "shadow": 0.22, "wind": [0.8, 0.15] },
-          "rain": { "cover": 0.35, "bank_cover": 0.4, "shadow": 0.24, "wind": [1.6, 0.3], "ripple": 0.35 },
-          "storm": { "cover": 0.4, "bank_cover": 0.6, "shadow": 0.32, "wind": [4, 0.9], "ripple": 0.5 },
+          "rain": { "cover": 0.35, "bank_cover": 0.4, "shadow": 0.24, "wind": [1.6, 0.3] },
+          "storm": { "cover": 0.4, "bank_cover": 0.6, "shadow": 0.32, "wind": [4, 0.9] },
           "drought": { "cover": 0, "shadow": 0, "wind": [0, 0], "parch": 0.5 },
           "cold": { "cover": 0.3, "bank_cover": 0.4, "shadow": 0.2, "wind": [0.6, 0.2], "snow_drop": 0.22, "frost": 0.6, "snow_trees": 0 }
         }
@@ -1479,7 +1457,7 @@
         "spring": { "glyph": "~", "color": [178, 236, 220], "background": [40, 104, 108] },
         "sinkhole": { "glyph": "\u25cb", "color": [226, 244, 255], "background": [52, 104, 150] }
       },
-      "water": { "ripple": 0.12, "ripple_seconds": 2.8, "stream_marks": 0.55, "pool_marks": 0.25, "spring_marks": 0.5, "reflect": 0.45, "drop_glyph": "\u00b0", "drip_color": [150, 200, 236], "steam_color": [206, 206, 216], "damp_radius": 4, "damp_share": 0.12, "steam_share": 0.14, "spray_share": 0.45 }
+      "water": { "stream_marks": 0.55, "pool_marks": 0.25, "spring_marks": 0.5, "reflect": 0.45, "drop_glyph": "\u00b0", "drip_color": [150, 200, 236], "steam_color": [206, 206, 216], "damp_radius": 4, "damp_share": 0.12, "steam_share": 0.14, "spray_share": 0.45 }
     },
     "day_night": {
       "enabled": true,
@@ -1502,6 +1480,7 @@
       "dwarf_brightness": 0.34,
       "spark_share": 0.1,
       "ground_keep": 0.4,
+      "flicker": { "enabled": true, "amplitude": 0.16, "hz": 1.4, "road_amplitude": 0.18, "road_hz": 1.6, "scale_x": 5, "scale_y": 2.5 },
       "village_light": { "radius": 11, "strength": 1 },
       "road_light": { "radius": 2.5, "strength": 0.45 },
       "lights": {

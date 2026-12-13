@@ -263,7 +263,7 @@ function hillShape(terrain) {
 }
 
 // The style of one cell: `glyph` (null keeps the terrain's), `fg` (null keeps the terrain's colour; `mix` towards the
-// background; `key` a palette colour, `moves` with the water's motion, `light` towards the rock's light colour),
+// background; `key` a palette colour, `light` towards the rock's light colour),
 // `bg` (a palette background key), `water` (frozen in winter: the ice colour and the ice background), `hill` (the
 // pronounced glyph keeps the full colour: `top` is that variant). `id` names the colour recipe; `key`, its number
 // among the plan's recipes, indexes the draw-time cache.
@@ -332,8 +332,8 @@ function buildPlan(terrain, config, settings) {
         if (t === 'lake' || t === 'water') {
           const edge = n8(x, y, (u) => u && !WATER.has(u) && u !== 'river');
           const bg = edge ? 'carto_lake_edge_bg' : 'carto_lake_bg';
-          if (n > w.waveCluster && r < w.waveShare) set(i, { glyph: G.wave, fg: { key: edge ? 'carto_wave' : 'carto_wave_dim', moves: true }, bg, water: true });
-          else if (edge && r < w.rippleShare) set(i, { glyph: G.ripple, fg: { key: 'carto_wave', moves: true }, bg, water: true });
+          if (n > w.waveCluster && r < w.waveShare) set(i, { glyph: G.wave, fg: { key: edge ? 'carto_wave' : 'carto_wave_dim' }, bg, water: true });
+          else if (edge && r < w.rippleShare) set(i, { glyph: G.ripple, fg: { key: 'carto_wave' }, bg, water: true });
           else set(i, { glyph: ' ', bg, water: true });
         } else if (t === 'sea') {
           const depth = seaDepthAt(terrain, config, x, y) || 1;
@@ -344,8 +344,8 @@ function buildPlan(terrain, config, settings) {
           const shore = n8(x, y, (u) => u && u !== 'sea');
           const wave = w.seaWaves[band] || [1, 0];
           const waveKey = ['carto_wave', 'carto_wave', 'carto_wave_dim', 'carto_wave_deep'][band];
-          if (shore && r < w.foamShare) set(i, { glyph: G.wave, fg: { key: 'carto_foam', moves: true }, bg, water: true });
-          else if (n > wave[0] && r < wave[1]) set(i, { glyph: band === 0 ? G.wave : G.ripple, fg: { key: waveKey, moves: true }, bg, water: true });
+          if (shore && r < w.foamShare) set(i, { glyph: G.wave, fg: { key: 'carto_foam' }, bg, water: true });
+          else if (n > wave[0] && r < wave[1]) set(i, { glyph: band === 0 ? G.wave : G.ripple, fg: { key: waveKey }, bg, water: true });
           else set(i, { glyph: ' ', bg, water: true });
         } else if (t === 'marsh') {
           if (r < w.marshWaves) set(i, { glyph: G.wave, fg: { key: 'carto_wave_dim' }, bg: 'carto_marsh_bg' });
@@ -367,9 +367,9 @@ function buildPlan(terrain, config, settings) {
       const wet = (u) => settings.rivers.connects.has(u);
       const wide = settings.rivers.wide && [[-1, -1], [1, -1], [-1, 1], [1, 1]]
         .some(([dx, dy]) => wet(type(x + dx, y)) && wet(type(x, y + dy)) && wet(type(x + dx, y + dy)));
-      if (wide) set(i, { fg: { key: 'carto_wave', moves: true }, bg: 'carto_lake_bg', water: true });
-      else if (network.upstream[i] >= network.mainCut) set(i, { fg: { key: 'carto_main_river', moves: true }, bg: 'carto_lake_bg', water: true });
-      else set(i, { fg: { key: 'carto_brook', moves: true }, water: true });
+      if (wide) set(i, { fg: { key: 'carto_wave' }, bg: 'carto_lake_bg', water: true });
+      else if (network.upstream[i] >= network.mainCut) set(i, { fg: { key: 'carto_main_river' }, bg: 'carto_lake_bg', water: true });
+      else set(i, { fg: { key: 'carto_brook' }, water: true });
     }
     for (const i of network.springs) set(i, { glyph: G.spring, fg: { key: 'carto_spring' } });
     for (const i of network.falls) set(i, { glyph: G.falls, fg: { key: 'carto_falls' }, bg: 'carto_lake_edge_bg' });
@@ -496,13 +496,12 @@ function paletteRgb(colors, key) {
 }
 
 // The colour codes (foreground and background) of a styled cell. `code` is the colour the terrain layer would use,
-// `colorKey` its palette key (frozen water ends in `_ice`), `motion` the water motion factor of the cell (0 still),
-// `moving(code, factor)` the water motion's colour function.
-function styleCodes(view, style, code, colorKey, motion, moving) {
+// `colorKey` its palette key (frozen water ends in `_ice`).
+function styleCodes(view, style, code, colorKey) {
   const frozen = style.water && typeof colorKey === 'string' && colorKey.includes('_ice');
   let bucket = view.cache[style.key];
   if (!bucket) { bucket = new Map(); view.cache[style.key] = bucket; }
-  const cacheKey = frozen ? `${code}|ice` : motion ? `${code}|${motion}` : code;
+  const cacheKey = frozen ? `${code}|ice` : code;
   const hit = bucket.get(cacheKey);
   if (hit !== undefined) return hit;
   const { colors, background } = view;
@@ -511,7 +510,7 @@ function styleCodes(view, style, code, colorKey, motion, moving) {
   else if (style.fg && style.fg.key) {
     const base = colors.map[style.fg.key];
     if (base) {
-      let rgb = foregroundRgb(style.fg.moves && motion && moving ? moving(base, motion) : base, true);
+      let rgb = foregroundRgb(base, true);
       if (rgb && style.fg.mix) rgb = mix(rgb, background, style.fg.mix);
       if (rgb && style.fg.light) rgb = mix(rgb, paletteRgb(colors, 'carto_rock_light') || rgb, style.fg.light);
       fg = rgb ? rgbCode(rgb, 38) : base;
@@ -531,14 +530,14 @@ function styleCodes(view, style, code, colorKey, motion, moving) {
 
 // One terrain cell drawn by the cartography: `symbol` and `code` are what the terrain layer would draw, `pronounced`
 // whether a hill's glyph is the pronounced one. Returns null when the plan leaves the cell as it is.
-function cartographyCell(view, x, y, { symbol, code, colorKey, motion = 0, moving = null, pronounced = false }) {
+function cartographyCell(view, x, y, { symbol, code, colorKey, pronounced = false }) {
   if (!view || x < 0 || y < 0 || x >= view.plan.width || y >= view.plan.height) return null;
   const style = view.plan.styles[y * view.plan.width + x];
   if (!style) return null;
   const glyph = style.glyph === null ? symbol : style.glyph;
   // A hill drawn pronounced keeps its full colour.
   const effective = style.top && (pronounced || style.glyph !== null) ? style.top : style;
-  const { fg, bg } = styleCodes(view, effective, code, colorKey, motion, moving);
+  const { fg, bg } = styleCodes(view, effective, code, colorKey);
   if (!fg && !bg) return glyph;
   return `${fg}${bg}${glyph}${view.colors.reset}`;
 }

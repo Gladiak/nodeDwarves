@@ -17,7 +17,7 @@ const { livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require(
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { boatsView, atSea, weirsView, iceHolesView, inOpenWater } = require('./map/fishery_view');
 const { getColorConfig, applyColor } = require('./colors');
-const { resolveDayNight, applyDayNight, nightPanelColors, lightMap } = require('./map/day_night');
+const { resolveDayNight, applyDayNight, nightPanelColors, frameLight } = require('./map/day_night');
 const { resolveUnderrealmView, applyUnderrealmView, isRevealedOpenCell } = require('./map/underrealm_view');
 const { resolveWeatherAtmosphere, applyWeatherClouds } = require('./map/weather_atmosphere');
 const { resolveWeatherEffects, weatherParticleCell } = require('./map/weather_effects');
@@ -682,13 +682,11 @@ function renderMapLayer(state, config, runtime, options = {}) {
   const colors = getColorConfig(config);
   const emptySymbol = symbols.empty || '.';
 
-  // Weather as atmosphere (display.weather_effects.style "atmosphere"): with rain rings the grid records its water
-  // cells, so the rings fall only on water still in view once the gameplay glyphs are drawn.
+  // Weather as atmosphere (display.weather_effects.style "atmosphere"): its clouds are drawn over the composed map.
   const atmosphere = colors.enabled === false || getActiveUnderrealmDepth(state) > 0 ? null
     : resolveWeatherAtmosphere(config, state, options.animationMs, options.timeControls);
-  const waterCells = atmosphere && atmosphere.ripple > 0 ? new Map() : null;
   const grid = buildGridBase(state, config, runtime, colors, emptySymbol,
-    { animationMs: options.animationMs, timeControls: options.timeControls, waterLayer: waterCells });
+    { animationMs: options.animationMs, timeControls: options.timeControls });
   const structurePositions = new Set();
   const dwarfPositions = new Set();
   let storyActorPositions = new Map();
@@ -834,12 +832,6 @@ function renderMapLayer(state, config, runtime, options = {}) {
       }
     }
 
-    // The water cells no gameplay glyph covers, for the rain rings.
-    const rainWater = waterCells ? [...waterCells].filter(([index, cell]) => {
-      const row = grid[Math.floor(index / runtime.gridWidth)];
-      const text = row && row[index % runtime.gridWidth];
-      return text !== undefined && String(text).replace(/\x1b\[[0-9;]*m/g, '') === cell.symbol;
-    }).map(([index]) => index) : null;
     // Night and clouds come after the story focus overlay below, so a focused dwarf darkens like every figure.
     surfaceLight = () => {
       if (cartography) keepGround(grid, terrainLayer, runtime.gridWidth, runtime.gridHeight, config);
@@ -856,7 +848,7 @@ function renderMapLayer(state, config, runtime, options = {}) {
           glow,
         });
         if (!glow) {
-          const light = lightMap(state, night.settings, runtime.gridWidth, runtime.gridHeight);
+          const light = frameLight(state, night, runtime.gridWidth, runtime.gridHeight);
           effects.light = Uint8Array.from(light, (value) => Math.round(255 * value));
           const { glowBackground, nightBackground, glowStrength } = night.settings;
           effects.glow = { color: glowBackground.map((value, k) => value - nightBackground[k]), strength: glowStrength,
@@ -869,7 +861,6 @@ function renderMapLayer(state, config, runtime, options = {}) {
           width: runtime.gridWidth,
           height: runtime.gridHeight,
           darkness: night ? night.darkness : 0,
-          water: rainWater,
           shade: effects ? effects.shade : null,
         });
       }

@@ -5,7 +5,6 @@ const {
   buildSeasonalColorContext,
   resolveSeasonalTerrainColorKey,
 } = require("./seasonal_colors");
-const { resolveWaterMotion, waterMotionFactor, waterColorCode } = require("./water_motion");
 const { resolveWeatherEffects, applyWeatherEffects } = require("./weather_effects");
 const { resolveWeatherAtmosphere, weatherSnowDrop, groundCell } = require("./weather_atmosphere");
 const { ruinsView, ruinCell, ruinColorCode } = require("./ruins");
@@ -840,7 +839,7 @@ function getRiverSymbol(
 }
 
 // Build the base grid with terrain or empty symbols.
-// `presentation.animationMs` is the wall-clock presentation time of an animated game frame (water motion,
+// `presentation.animationMs` is the wall-clock presentation time of an animated game frame (the
 // weather); without it the map is drawn still. `presentation.timeControls` (the time controls' snapshot) stops
 // the weather while the game is paused.
 function buildGridBase(state, config, runtime, colors, emptySymbol, presentation = {}) {
@@ -897,31 +896,18 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
     );
 
   const reliefDrawing = underrealmViewActive ? null : getReliefDrawing(terrain, terrainConfig);
-  const waterMotion = underrealmViewActive || !colors || colors.enabled === false
-    ? null
-    : resolveWaterMotion(config, presentation && presentation.animationMs);
   const weatherEffects = underrealmViewActive || !colors || colors.enabled === false
     ? null
     : resolveWeatherEffects(config, state, presentation && presentation.animationMs, presentation && presentation.timeControls);
   const weatherOpen = weatherEffects ? new Uint8Array(width * height) : null;
-  // Weather as atmosphere (display.weather_effects style "atmosphere"): rain rings and dried grass drawn into the
+  // Weather as atmosphere (display.weather_effects style "atmosphere"): dried grass and frost drawn into the
   // terrain layer, the snow line brought down by cold weather (`presentation.snowDrop` when the caller resolved it).
   const weatherGround = underrealmViewActive || !colors || colors.enabled === false
     ? null
     : resolveWeatherAtmosphere(config, state, presentation && presentation.animationMs, presentation && presentation.timeControls);
-  // Optional record of the water cells that map animations move (`presentation.waterLayer`, a Map filled with
-  // cell index -> { type, colorKey, symbol }), so a cached still grid can be animated cell by cell later
-  // (the world around a colony in the Seven Kingdoms local view). Read-only: the grid drawn is unchanged.
-  const waterLayer = !underrealmViewActive && presentation && presentation.waterLayer instanceof Map
-    ? presentation.waterLayer
-    : null;
   // Optional record of the ruin cells (`presentation.ruinLayer`, a Set of cell indexes), so the weather drawn later
   // on a cached grid leaves them alone as it does here. Read-only: the grid drawn is unchanged.
   const ruinLayer = presentation && presentation.ruinLayer instanceof Set ? presentation.ruinLayer : null;
-  const waterLayerTypes = waterLayer
-    ? new Set((display.map_animations && display.map_animations.water && display.map_animations.water.types)
-      || ["river", "lake"])
-    : null;
   const reliefMountainSymbols = terrainConfig.mountainSymbols || {};
   const reliefHillSymbols = terrainConfig.hillSymbols || {};
   // Altitude belts (display.terrain.belts): conifers, alpine meadow and snow by height, on the surface only.
@@ -1139,29 +1125,17 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
         }
         // Roads are gameplay glyphs: never shaded, never animated.
         const reliefShade = reliefDrawing && !roadDrawn ? reliefDrawing.shade[terrainY * reliefDrawing.width + terrainX] : 0;
-        const waterMoving = waterMotion && !roadDrawn && colorKey && !colorKey.includes("_ice")
-          && colors.map && colors.map[colorKey] && waterMotion.types.has(type);
-        if (waterLayer && !roadDrawn && colorKey && !colorKey.includes("_ice") && colors.map && colors.map[colorKey]
-          && waterLayerTypes.has(type)) {
-          waterLayer.set(y * width + x, { type, colorKey, symbol });
-        }
-        const motionFactor = waterMoving ? waterMotionFactor(waterMotion, terrain, type, terrainX, terrainY) : 0;
         const mapped = cartography && !roadDrawn
           ? cartographyCell(cartography, terrainX, terrainY, {
             symbol,
-            code: colorKey && colors.map ? colors.map[colorKey] && (waterMoving
-              ? waterColorCode(colors.map[colorKey], motionFactor)
-              : reliefShade !== 0 ? shadeColorCode(colors.map[colorKey], reliefShade) : colors.map[colorKey]) : null,
+            code: colorKey && colors.map ? colors.map[colorKey] && (reliefShade !== 0
+              ? shadeColorCode(colors.map[colorKey], reliefShade) : colors.map[colorKey]) : null,
             colorKey,
-            motion: motionFactor,
-            moving: waterMotion ? waterColorCode : null,
             pronounced: hillPronounced,
           })
           : null;
         if (mapped !== null) {
           grid[y][x] = mapped;
-        } else if (waterMoving) {
-          grid[y][x] = `${waterColorCode(colors.map[colorKey], motionFactor)}${symbol}${colors.reset}`;
         } else if (colorKey && reliefShade !== 0 && colors && colors.enabled !== false && colors.map && colors.map[colorKey]) {
           grid[y][x] = `${shadeColorCode(colors.map[colorKey], reliefShade)}${symbol}${colors.reset}`;
         } else {

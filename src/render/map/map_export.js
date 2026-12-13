@@ -101,7 +101,7 @@ function applyLanguage(source, options) {
 }
 
 // The export's config: the map alone at `options.width` x `options.height` cells (no header, footer, frame,
-// dashboard, ribbon, focus cues, weather particles or water shimmer), colours on with the export's palette,
+// dashboard, ribbon, focus cues, weather particles), colours on with the export's palette,
 // and the world seed `options.seedOverride` when given.
 function buildExportConfig(source, options) {
   const cloned = JSON.parse(JSON.stringify(source));
@@ -120,9 +120,8 @@ function buildExportConfig(source, options) {
   // Map only: no frame or key bar, no dashboard (the whole grid is land), no story ribbon or focus cues.
   cloned.display.frame = { ...(cloned.display.frame || {}), enabled: false };
   cloned.display.mapInset = { ...(cloned.display.mapInset || {}), enabled: false };
-  // Still pictures: no weather particles or water shimmer (the night render passes a clock for the dark).
+  // Still pictures: no weather (the night render passes a clock for the dark).
   if (cloned.display.weather_effects) cloned.display.weather_effects = { ...cloned.display.weather_effects, enabled: false };
-  if (cloned.display.map_animations) cloned.display.map_animations = { ...cloned.display.map_animations, enabled: false };
   if (cloned.display.storyRibbon) cloned.display.storyRibbon = { ...cloned.display.storyRibbon, enabled: false };
   if (cloned.display.storyFocusOverlay) cloned.display.storyFocusOverlay = { ...cloned.display.storyFocusOverlay, enabled: false };
   cloned.display.colors = cloned.display.colors || {};

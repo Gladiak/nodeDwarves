@@ -81,8 +81,8 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
   massifs, passes, valley woods, alpine meadows and snow lines that follow the seasons. The same seed always gives
   the same world.
 - 🗺️ **A map drawn like a map**: quiet land, the sea in depth bands, rivers with their springs and falls, stippled
-  cliffs, ruins, cart tracks and footpaths, fields that change with the seasons, day and night with lantern light,
-  clouds drifting with the wind. **Options** switches back to the classic look.
+  cliffs, ruins, cart tracks and footpaths, fields that change with the seasons, day and night with flickering lantern
+  light, clouds drifting with the wind. **Options** switches back to the classic look.
 - 📜 **Stories that really happened**: a Story Director follows the events that matter, the Event Log names who did
   what where, each dwarf keeps a biography, and every Age writes its Chronicle (`c` exports it as Markdown and JSON).
 - 📊 **Readable at a glance**: the dashboard in the corner shows the season, the dwarves and the vital counters; the
@@ -110,9 +110,9 @@ Esc goes back.
   and the Chronicle's facts year by year; `n` shows its notable dwarves and their deeds, `e` writes the book as
   Markdown with each Age's map as a picture (in `chronicles/books/`). Pages are written with every save and at the
   end of every Age, and stay when a save is deleted.
-- ⚙️ **Options** (←/→): 🇬🇧 English or 🇮🇹 Italiano, speed, colours and theme, a colour-blind palette, map animations,
-  weather, day and night, ruins, tracks and footpaths, the map's look and glyphs, autosave and the tips for new
-  players. They never change the simulation.
+- ⚙️ **Options** (←/→): 🇬🇧 English or 🇮🇹 Italiano, speed, colours and theme, a colour-blind palette, weather, day and
+  night, ruins, tracks and footpaths, the map's look and glyphs, autosave and the tips for new players. They never
+  change the simulation.
 
 A new colony's world is as large as your terminal; on one larger than 190×60 its rivers and its walkers' pace grow
 with it, so a large valley plays like the measured one. A colony founded in the window is the measured 190×60 world,

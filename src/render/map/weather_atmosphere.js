@@ -7,9 +7,6 @@
 //     keep their colours and only gain contrast: broad banks (`bank_scale`, a darker heart, drifting more slowly)
 //     that shade a good part of the map, and small clouds between them (`cloud_scale`, domain-warped noise, a slow
 //     field making some larger and some smaller); they fade out as the night falls (no cloud shadows by night);
-//   - rain rings: each river and lake cell still showing its water lights up briefly at its own moment, a light
-//     flash on its background towards the water's colour (the water's glyph colour never changes: the water
-//     palette sits too close to the land's for a brighter glyph), fading out by night like the clouds;
 //   - the land, drawn into the terrain layer before the gameplay glyphs and the night (so the night darkens it like
 //     any land): in a drought whole patches of grass turning to straw, in the cold patches of frost on the grass and
 //     of snow on the trees, spreading as the weather lasts and going again as it ends;
@@ -66,7 +63,6 @@ function resolveWeatherAtmosphere(config, state, animationMs, timeControls = nul
     cover: clamp01(num(look.cover, 0)),
     shadow: clamp01(num(look.shadow, 0)),
     wind,
-    ripple: clamp01(num(look.ripple, 0)),
     parch: clamp01(num(look.parch, 0)),
     frost: clamp01(num(look.frost, 0)),
     snowTrees: clamp01(num(look.snow_trees, 0)),
@@ -170,32 +166,6 @@ function groundCell(cell, terrain, atmosphere, x, y) {
   return color ? `\u001b[38;2;${toCode(color)}m${strip(cell)}\u001b[0m` : cell;
 }
 
-// A rain ring on one water cell at map position (x, y) (the glyph and its colour kept, reverse video left alone):
-// about once every two seconds, at the cell's own moment, its background flashes towards the water's colour by up
-// to `ripple` and fades back.
-const ringCache = new Map();
-function ringCell(cell, atmosphere, x, y) {
-  if (!atmosphere || atmosphere.ripple <= 0) return cell;
-  const phase = (atmosphere.seconds * 0.5 + hash2(x, y, 5)) % 1;
-  if (phase >= 0.12) return cell;
-  const flicker = Math.round(atmosphere.ripple * (1 - phase / 0.12) * 8) / 8;
-  if (flicker <= 0) return cell;
-  const text = String(cell);
-  if (/\x1b\[(?:[0-9;]*;)?7(?:;[0-9;]*)?m/.test(text)) return cell;
-  const key = `${flicker}|${text}`;
-  const cached = ringCache.get(key);
-  if (cached !== undefined) return cached;
-  const fg = foregroundRgb(text, true);
-  if (!fg) return cell;
-  const match = /48;2;(\d+);(\d+);(\d+)/.exec(text);
-  const bg = match ? match.slice(1, 4).map(Number) : atmosphere.background;
-  const ring = bg.map((v, i) => v + (fg[i] - v) * flicker);
-  const out = `\u001b[38;2;${toCode(fg)}m\u001b[48;2;${toCode(ring)}m${strip(text)}\u001b[0m`;
-  if (ringCache.size > 8192) ringCache.clear();
-  ringCache.set(key, out);
-  return out;
-}
-
 // The cloud shadow on one cell's background (the theme background when it has none); glyph and colour kept,
 // reverse-video cells (the lens cursor) left as they are.
 const cellCache = new Map();
@@ -217,7 +187,7 @@ function cloudCell(cell, atmosphere, shadow) {
   return out;
 }
 
-// The atmosphere's clouds and rain rings at the night's `darkness` (0 by day): they fade out as the night falls, so
+// The atmosphere's clouds at the night's `darkness` (0 by day): they fade out as the night falls, so
 // the night keeps its own even backgrounds and lantern light.
 function atNight(atmosphere, darkness) {
   const d = clamp01(num(darkness, 0));
@@ -225,7 +195,6 @@ function atNight(atmosphere, darkness) {
   return {
     ...atmosphere,
     shadow: Math.round(atmosphere.shadow * (1 - d) * 50) / 50,
-    ripple: Math.round(atmosphere.ripple * (1 - d) * 50) / 50,
   };
 }
 
@@ -235,20 +204,13 @@ function cloudAt(cell, atmosphere, x, y) {
   return atmosphere && atmosphere.shadow > 0 ? cloudCell(cell, atmosphere, cloudShadow(atmosphere, x, y)) : cell;
 }
 
-// Draw the rain rings on the water cells still showing their water (`context.water`, cell indexes y * width + x)
-// and the clouds over the composed surface map, after the gameplay glyphs and the night (`darkness`). With
+// Draw the clouds over the composed surface map, after the gameplay glyphs and the night (`darkness`). With
 // `context.shade` (a Uint8Array of width * height, the desktop window's soft clouds, DESKTOP.md step 9) each cell's
 // cloud darkness (0-255) goes there instead and the cells keep their colours.
 function applyWeatherClouds(grid, atmosphere, context) {
   const look = atNight(atmosphere, context.darkness);
   if (!look) return grid;
   const { width, height } = context;
-  if (look.ripple > 0 && context.water) {
-    for (const index of context.water) {
-      const x = index % width; const y = Math.floor(index / width);
-      if (grid[y] && grid[y][x] !== undefined) grid[y][x] = ringCell(grid[y][x], look, x, y);
-    }
-  }
   if (look.shadow <= 0 || look.cover <= 0) return grid;
   if (context.shade) {
     for (let y = 0; y < height; y += 1) {
@@ -270,5 +232,5 @@ function applyWeatherClouds(grid, atmosphere, context) {
 }
 
 module.exports = {
-  resolveWeatherAtmosphere, weatherSnowDrop, groundCell, ringCell, applyWeatherClouds, cloudAt, atNight, cloudShadow, parched, inPatch, GRASS, TREES,
+  resolveWeatherAtmosphere, weatherSnowDrop, groundCell, applyWeatherClouds, cloudAt, atNight, cloudShadow, parched, inPatch, GRASS, TREES,
 };

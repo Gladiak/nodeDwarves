@@ -8,8 +8,7 @@
 // hostiles) share the hollow face ☺, the dwarves keep the full one ☻, and in every theme each character's
 // colour stays apart from the dwarves, the story focus colours, the delvers and the other characters. Distances are OKLab Delta E x 100 (below 5 two colours are
 // hard to tell apart); ANSI 16 colours are measured on a typical dark-terminal palette, since terminals differ.
-// Water motion (`display.map_animations.water`) is checked at its brightest and darkest frame, and the
-// animated map is checked on a real world: colour only, same clock same frame, no clock no motion, no RNG.
+// Water is drawn still (E278): on a real world without weather the map is the same at every clock, and no RNG.
 // Weather on the map (`display.weather_effects`) drawn as particles: each weather's glyph is a CP437 character
 // no map symbol uses, and on a real world it touches only terrain cells (never roads), never changes a
 // terrain colour, draws the same frame for the same clock, nothing without a clock or with the option off,
@@ -37,10 +36,9 @@ const path = require('path');
 const { loadConfig } = require('../../src/config');
 const { getResolvedDisplayColors, getColorConfig, foregroundRgb, hasBackgroundColor } = require('../../src/render/colors');
 const { buildGridBase } = require('../../src/render/map/grid');
-const { resolveWaterMotion, waterColorCode } = require('../../src/render/map/water_motion');
 const { normalizeWeatherLook } = require('../../src/render/map/weather_effects');
 const { resolveWeatherAtmosphere } = require('../../src/render/map/weather_atmosphere');
-const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors, applyDayNight } = require('../../src/render/map/day_night');
+const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors, applyDayNight, lightMap, frameLight, flickerAt } = require('../../src/render/map/day_night');
 const { renderFrame } = require('../../src/render');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
@@ -66,7 +64,6 @@ const GLYPH_MIN = 6;         // gameplay glyph vs any terrain colour of the seas
 const CONTRAST_MIN = 3;      // gameplay glyph vs the dark terminal background (WCAG ratio)
 const ROAD_MOUNTAIN_MIN = 10;
 const FIGURE_MIN = 12;       // a hollow-face character vs the dwarves, the story focus colours, the delvers and each other
-const WATER_MOTION_GROUP_MIN = 8; // moving water at its extremes vs open land, forest and rock
 // The dark terminal background the palette is drawn on: the active theme's own (`display.themes.<id>.background`),
 // or a typical dark terminal.
 const activeTheme = ((config.display || {}).themes || {})[(config.display || {}).theme] || {};
@@ -271,30 +268,6 @@ for (const themeId of Object.keys((config.display || {}).themes || {})) {
   }
 }
 
-// Water motion: at its brightest and darkest frame water stays apart from the other terrain groups and
-// from every gameplay glyph, in every season.
-const motion = resolveWaterMotion(config, 0);
-if (motion && motion.amplitude > 0) {
-  const lit = (key, factor) => foregroundRgb(waterColorCode(map[key], factor), true);
-  for (const season of config.seasons.order) {
-    const terrain = seasonTerrain(season);
-    for (const water of ['river', 'lake'].filter((name) => motion.types.has(name))) {
-      for (const factor of [-motion.amplitude, motion.amplitude]) {
-        const moving = lit(terrain[water], factor);
-        for (const [name, key] of Object.entries(terrain)) {
-          if (GROUPS.water.includes(name)) continue;
-          const d = deltaE(moving, rgbOf(key));
-          check(d >= WATER_MOTION_GROUP_MIN, `${season}: moving ${water} (${factor}) close to ${name} (${d.toFixed(1)} < ${WATER_MOTION_GROUP_MIN})`);
-        }
-        for (const key of GAMEPLAY) {
-          const d = deltaE(moving, rgbOf(key));
-          check(d >= GLYPH_MIN, `${season}: ${key} blends into moving ${water} (${d.toFixed(1)} < ${GLYPH_MIN})`);
-        }
-      }
-    }
-  }
-}
-
 // Weather particles: glyphs of their own, so a particle never reads as a map symbol.
 const weatherTypes = Object.entries((config.display.weather_effects || {}).types || {})
   .map(([type, raw]) => [type, normalizeWeatherLook(raw)]).filter(([, look]) => look);
@@ -421,8 +394,8 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
   check(apart >= TRAIL_APART_MIN, `cart tracks and footpaths share a colour (${apart.toFixed(1)} < ${TRAIL_APART_MIN})`);
 }
 
-// The animated map on a real world: no clock draws the still map, the same clock the same frame, another
-// clock changes only the colour of river and lake tiles (never a glyph), and drawing never calls Math.random.
+// Still water on a real world (E278): without weather the map is the same with no clock and at any clock, rivers,
+// lakes and the sea included, and drawing never calls Math.random.
 {
   const world = loadConfig(configPath);
   world.display.terrain.seed = 222;
@@ -430,39 +403,23 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
   const runtime = { gridWidth: 150, gridHeight: 45 };
   const state = createInitialState(world, runtime);
   const palette = getColorConfig(world);
-  const strip = (cell) => String(cell).replace(/\x1b\[[0-9;]*m/g, '');
   const draw = (presentation) => buildGridBase(state, world, runtime, palette, '.', presentation);
   const random = Math.random;
   let randomCalls = 0;
   Math.random = () => { randomCalls += 1; return random(); };
-  let still; let unclocked; let first; let again; let later; let disabled;
+  let still; let first; let later;
   try {
-    unclocked = draw({});
-    first = draw({ animationMs: 1000 });
-    again = draw({ animationMs: 1000 });
-    later = draw({ animationMs: 1600 });
-    world.display.map_animations.enabled = false;
-    disabled = draw({ animationMs: 1600 });
     still = draw();
+    first = draw({ animationMs: 1000 });
+    later = draw({ animationMs: 1600 });
   } finally {
     Math.random = random;
   }
   const same = (a, b) => a.every((row, y) => row.every((cell, x) => cell === b[y][x]));
-  check(randomCalls === 0, `drawing the animated map called Math.random ${randomCalls} times`);
-  check(same(still, unclocked) && same(still, disabled), 'a map without a clock or with map animations off is not the still map');
-  check(same(first, again), 'the same presentation clock drew two different frames');
-  let moved = 0;
-  for (let y = 0; y < runtime.gridHeight; y += 1) {
-    for (let x = 0; x < runtime.gridWidth; x += 1) {
-      const type = state.terrain.types[y] && state.terrain.types[y][x];
-      check(strip(later[y][x]) === strip(still[y][x]), `water motion changed the glyph at ${x},${y}`);
-      if (later[y][x] !== first[y][x]) {
-        moved += 1;
-        check(type === 'river' || type === 'lake', `water motion changed a ${type} tile at ${x},${y}`);
-      }
-    }
-  }
-  check(moved > 0, 'water never moves between two presentation times');
+  check(randomCalls === 0, `drawing the map called Math.random ${randomCalls} times`);
+  check(same(still, first) && same(still, later), 'the map without weather changed with the presentation clock');
+  const water = state.terrain.types.some((row) => row.some((type) => type === 'river' || type === 'lake' || type === 'sea'));
+  check(water, 'the still-water world has no water to check');
 }
 
 // Weather particles on a real world: each weather touches only terrain cells (never roads), changes a cell only
@@ -471,7 +428,6 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
 {
   const world = loadConfig(configPath);
   world.display.terrain.seed = 222;
-  world.display.map_animations.enabled = false;
   world.display.weather_effects.style = 'particles';
   const runtime = { gridWidth: 150, gridHeight: 45 };
   const state = createInitialState(world, runtime);
@@ -520,7 +476,7 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
 // Weather as atmosphere: the straw a drought gives the grass and the frost the cold gives it, in every season the
 // weather can come, stay apart from the other terrain groups and from every gameplay glyph; snow on the trees is a
 // cover like the belts' snowfield (forest and open land may both turn pale), apart from water, rock, the frost and
-// every gameplay glyph; every gameplay glyph stays readable under the darkest cloud shadow (rain rings and clouds
+// every gameplay glyph; every gameplay glyph stays readable under the darkest cloud shadow (clouds
 // change backgrounds only).
 {
   const world = loadConfig(configPath);
@@ -568,7 +524,6 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
 {
   const world = loadConfig(configPath);
   world.display.terrain.seed = 222;
-  world.display.map_animations.enabled = false;
   world.display.day_night.enabled = false;
   world.display.weather_effects.style = 'atmosphere';
   world.startup.tips.enabled = false;
@@ -621,7 +576,7 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
       check(fgOf(on) === fgOf(before), `${type} atmosphere: the colour of the glyph at ${x},${y} changed`);
     }
   }
-  // By night the clouds and rain rings fade out: a storm draws the same night as no weather at all.
+  // By night the clouds fade out: a storm draws the same night as no weather at all.
   world.display.day_night.enabled = true;
   const cycle = normalizeDayNight(world);
   const tick = state.tick;
@@ -633,14 +588,13 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
   world.display.weather_effects.enabled = true;
   state.tick = tick;
   check(stormNight.includes('48;2;'), 'storm night: no night drawn');
-  check(stormNight === plainNight, 'storm night: clouds or rain rings drawn at night');
+  check(stormNight === plainNight, 'storm night: clouds drawn at night');
 }
 
 // Day and night on a real world, drawn by the full renderer (buildings, dwarves, panels).
 {
   const world = loadConfig(configPath);
   world.display.terrain.seed = 222;
-  world.display.map_animations.enabled = false;
   world.display.weather_effects.enabled = false;
   world.startup.tips.enabled = false;
   const settings = normalizeDayNight(world);
@@ -788,6 +742,69 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
   check(dark > 0, 'no dark land far from the village at night');
   check(roadCells > 0, 'no road drawn at night');
   check(dimmed === figures.size, `only ${dimmed} of the ${figures.size} field, herd, merchant and story-focused dwarf cells drawn at night`);
+  // The lanterns' flicker (E279): at other clocks the night keeps every glyph and every building's colour, the roads
+  // stay gold and readable and the land far from light stays as it is, while the lit cells breathe; each cell keeps
+  // between 1 - amplitude and all of its light (the window's light field too); with the flicker off two clocks draw
+  // the same night; no Math.random.
+  {
+    const flicker = settings.flicker;
+    check(Boolean(flicker), 'the lanterns do not flicker in the default config');
+    const clocks = [1000, 1600, 2300, 3700, 5200];
+    let frames;
+    let flickerCalls = 0;
+    const nativeRandom2 = Math.random;
+    Math.random = () => { flickerCalls += 1; return nativeRandom2(); };
+    try { frames = clocks.map((ms) => draw(nightTick, { animationMs: ms, timeControls: normal })); } finally { Math.random = nativeRandom2; }
+    check(flickerCalls === 0, `the flicker called Math.random ${flickerCalls} times`);
+    check(new Set(frames).size > 1, 'the lanterns never flicker between two clocks');
+    let breathing = 0;
+    const unlit = lightMap(state, settings, runtime.gridWidth, runtime.gridHeight);
+    for (const frame of frames) {
+      const lines = frame.split('\n');
+      for (let y = 0; y < runtime.gridHeight; y += 1) {
+        const n = parse(lines[top + y]);
+        const d = parse(offLines[top + y]);
+        const first = parse(nightLines[top + y]);
+        for (let x = 0; x < runtime.gridWidth; x += 1) {
+          const a = n[1 + x]; const b = d[1 + x]; const f = first[1 + x];
+          if (!a || !b || !f) continue;
+          check(a.ch === b.ch, `the flicker changed the glyph at ${x},${y}`);
+          if (b.bg || !a.bg || a.ch === ' ' || underInset(x, y)) continue;
+          const at = `${x},${y}`;
+          if (structures.has(at)) check(String(a.fg) === String(b.fg), `the flicker changed the building at ${at}`);
+          else if (isRoad(x, y)) {
+            check(a.fg[0] > a.fg[1] && a.fg[1] > a.fg[2], `the road at ${at} is not gold while it flickers (${a.fg})`);
+            check(contrast(a.fg, a.bg) >= CONTRAST_MIN, `the road at ${at} is unreadable while it flickers`);
+          }
+          if (unlit[y * runtime.gridWidth + x] === 0) check(String(a.bg) === String(f.bg), `the flicker lit the dark land at ${at}`);
+          if (String(a.bg) !== String(f.bg)) breathing += 1;
+        }
+      }
+    }
+    check(breathing > 0, 'no lit cell breathes with the flicker');
+    const width = runtime.gridWidth; const height = runtime.gridHeight;
+    const still = lightMap(state, settings, width, height);
+    const most = Math.max(flicker.amplitude, flicker.roadAmplitude);
+    for (const ms of clocks) {
+      const light = frameLight(state, { settings, darkness: 1, seconds: ms / 1000 }, width, height);
+      let inside = true;
+      for (let i = 0; i < light.length; i += 1) {
+        if (light[i] > still[i] + 1e-6 || light[i] < still[i] * (1 - most) - 1e-6) inside = false;
+      }
+      check(inside, `the flickering light leaves its bounds at ${ms} ms`);
+    }
+    for (let t = 0; t < 40; t += 0.37) {
+      const k = flickerAt(flicker, t, 61, 19, false);
+      check(k <= 1 && k >= 1 - flicker.amplitude && k === flickerAt(flicker, t, 61, 19, false), `the flicker at ${t.toFixed(2)} s is out of bounds or unstable (${k})`);
+    }
+    world.display.day_night.flicker.enabled = false;
+    const calmA = draw(nightTick, { animationMs: 1000, timeControls: normal });
+    const calmB = draw(nightTick, { animationMs: 3700, timeControls: normal });
+    world.display.day_night.flicker.enabled = true;
+    check(calmA === calmB, 'the night changes with the clock with the flicker off');
+    check(frameLight(state, { settings: normalizeDayNight({ ...world, display: { ...world.display, day_night: { ...world.display.day_night, flicker: { enabled: false } } } }), darkness: 1, seconds: 2 }, width, height) === lightMap(state, settings, width, height),
+      'the window gets a flickering light with the flicker off');
+  }
   // A foreground ending in 40-47 (38;2;80;138;43, the thinned forest) is not the background 43: it darkens.
   check(!hasBackgroundColor('\x1b[38;2;80;138;43m♣\x1b[0m') && hasBackgroundColor('\x1b[43m♣') && hasBackgroundColor('\x1b[38;2;1;2;3m\x1b[48;2;4;5;6m♣'),
     'a foreground colour was read as a background');
@@ -1083,4 +1100,4 @@ if (failures.length) {
   console.error(`Map clarity: FAIL\n  - ${failures.join('\n  - ')}`);
   process.exit(1);
 }
-console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower glyph_sets unique_glyphs ruin_glyphs ruin_colours trail_glyphs trail_colours water_motion animated_map weather_glyphs weather_map weather_atmosphere day_night altitude_belts spring_blossom underrealm_view cartography`);
+console.log(`Map clarity: PASS ${config.seasons.order.join(' ')} terrain_groups gameplay_glyphs contrast roads watchtower glyph_sets unique_glyphs ruin_glyphs ruin_colours trail_glyphs trail_colours still_water weather_glyphs weather_map weather_atmosphere day_night lantern_flicker altitude_belts spring_blossom underrealm_view cartography`);

@@ -50,8 +50,8 @@ function buildSeasonalColorContext(state, config, terrain, colors) {
       : {};
   const fromPalette = { ...fromPaletteBase, ...fromPalettePreset };
   const toPalette = { ...toPaletteBase, ...toPalettePreset };
-  // Frozen lakes and rivers (`waterCrossing`, FISHING.md 14.3) take the ice colours, which the water motion and the
-  // rain rings leave alone; the thaw breaks the ice up patch by patch as the next season comes in.
+  // Frozen lakes and rivers (`waterCrossing`, FISHING.md 14.3) take the ice colours; the thaw breaks the ice up patch
+  // by patch as the next season comes in.
   const crossing = getWaterCrossingSettings(config);
   if (isFrozenSeason(crossing, prevName)) Object.assign(fromPalette, crossing.ice.colors);
   if (isFrozenSeason(crossing, currentName)) Object.assign(toPalette, crossing.ice.colors);

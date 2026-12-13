@@ -31,17 +31,9 @@
         "forge_default": "Forgia classica"
       }
     },
-    "map_animations": {
-      "label": "Animazioni della mappa",
-      "detail": "I fiumi scintillano verso valle e i laghi si increspano mentre giochi. Solo colore: ogni simbolo resta al suo posto.",
-      "choices": {
-        "true": "Sì",
-        "false": "No"
-      }
-    },
     "weather_effects": {
       "label": "Meteo sulla mappa",
-      "detail": "Passano nuvole grandi e piccole, la pioggia increspa l'acqua, l'erba secca nella siccità, col freddo brina sui prati e neve sugli alberi. Solo colori: ogni simbolo resta al suo posto.",
+      "detail": "Passano nuvole grandi e piccole, l'erba secca nella siccità, col freddo brina sui prati e neve sugli alberi. Solo colori: ogni simbolo resta al suo posto.",
       "choices": {
         "true": "Sì",
         "false": "No"

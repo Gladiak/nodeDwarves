@@ -100,7 +100,7 @@ function readLeafParent(root, parts) {
 // Presentation sections of a colony's display config: palettes and map effects only (never grid size, inset
 // size or terrain, which shape the world). A loaded colony takes them from the current config, so a theme or
 // colour change reaches old saves; the Options choices are applied on top (displayChoices).
-const PRESENTATION_KEYS = ['themes', 'colors', 'colorblind', 'day_night', 'weather_effects', 'map_animations', 'ruins', 'trails', 'underrealm_view', 'cartography'];
+const PRESENTATION_KEYS = ['themes', 'colors', 'colorblind', 'day_night', 'weather_effects', 'ruins', 'trails', 'underrealm_view', 'cartography'];
 
 // Replace a loaded colony's presentation sections with the current config's, in place, its map glyph
 // table (`symbols`) and every terrain glyph a glyph set touches (`display.glyph_sets`), so a glyph change (the other

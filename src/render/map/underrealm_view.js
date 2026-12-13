@@ -9,7 +9,7 @@
 // the presentation clock, never `Math.random`, and changes neither the state nor the simulation; caches are keyed by
 // the terrain object and the settings. The cells a gameplay glyph covers keep their glyph and colour and only take
 // the floor's background. Water (E202): the river, deep pools, hot springs and the sinkhole in their own glyphs and
-// colours, rippling on the presentation clock (colour only) and catching the torches' light, with dripping water
+// colours, still, catching the torches' light, with dripping water
 // along the walls (more in the granite), damp floor by the pools, steam over the hot springs and spray around the
 // sinkhole drawn on the cave floor.
 
@@ -146,8 +146,6 @@ function resolveUnderrealmView(config) {
     crystalSeconds: Math.max(0.2, num(animation.crystal_seconds, 3.5)),
     torchFlicker: clamp01(num(animation.torch_flicker, 0.08)),
     water: {
-      ripple: clamp01(num(water.ripple, 0.12)),
-      rippleSeconds: Math.max(0.2, num(water.ripple_seconds, 2.8)),
       marks: {
         stream: clamp01(num(water.stream_marks, 0.55)),
         pool: clamp01(num(water.pool_marks, 0.25)),
@@ -462,16 +460,13 @@ function waterBackground(view, type, floorBg, level, glowColor) {
   return glowColor ? mix(bg, scale(glowColor, 0.55), level * 0.25) : bg;
 }
 
-// One water cell: its glyph on a share of the cells (fixed per cell), its colour rippling on the presentation clock
-// and catching the light's colour.
-function paintWater(view, type, x, y, floorBg, level, bright, glowColor, seconds) {
+// One water cell: its glyph on a share of the cells (fixed per cell), its colour catching the light's colour.
+function paintWater(view, type, x, y, floorBg, level, bright, glowColor) {
   const settings = view.water;
   const feature = view.features[type];
   if (type === 'sinkhole') return paint(feature.glyph, feature.color, feature.background);
-  const ripple = seconds === null || settings.ripple <= 0 ? 0
-    : settings.ripple * Math.sin((seconds / settings.rippleSeconds) * Math.PI * 2 - x * 0.35 + cellHash(x, y, 17) * 2);
   const glyph = cellHash(x, y, 19) < settings.marks[type] ? feature.glyph : ' ';
-  let fg = type === 'spring' ? scale(feature.color, 1 + ripple) : scale(feature.color, (0.75 + 0.25 * bright) * (1 + ripple));
+  let fg = type === 'spring' ? scale(feature.color, 1) : scale(feature.color, 0.75 + 0.25 * bright);
   if (glowColor) fg = mix(fg, glowColor, level * settings.reflect);
   return paint(glyph, fg, waterBackground(view, type, floorBg, level, glowColor));
 }
@@ -540,7 +535,7 @@ function applyUnderrealmView(grid, terrainLayer, context) {
       const floorBg = scale(floorBackground(view, stratum, level, lights.color[i]), 1 - view.floor.occlusion * (1 - shape.openness[i]));
       if (WATER.has(type)) {
         row[gx] = covered ? underlay(row[gx], waterBackground(view, type, floorBg, level, lights.color[i]))
-          : paintWater(view, type, x, y, floorBg, level, bright, lights.color[i], seconds);
+          : paintWater(view, type, x, y, floorBg, level, bright, lights.color[i]);
         continue;
       }
       if (covered) { row[gx] = underlay(row[gx], floorBg); continue; }

@@ -9,7 +9,8 @@
 // sky): a long day, a shorter night and a slow, soft dusk and dawn between them; the renderer only reads the
 // state. It is drawn only in a live game (a presentation clock is given), never in exports, the menu atlas
 // or below ground, and the map stays in daylight when a whole day would pass in under `min_cycle_seconds`
-// of wall time (no flashing at the high speeds).
+// of wall time (no flashing at the high speeds). The lanterns flicker (`flicker`, E279): on the presentation clock
+// each pool of light breathes a little, slowly and softly, the roads' lights on their own, colour only.
 
 const { foregroundRgb, hasBackgroundColor } = require('../colors');
 
@@ -33,6 +34,24 @@ function lightSetting(raw) {
   const radius = clampNumber(raw.radius, 0, 40, 0);
   const strength = clampNumber(raw.strength, 0, 1, 0);
   return radius > 0 && strength > 0 ? { radius, strength } : null;
+}
+
+// The lanterns' flicker (`flicker`): how much light a pool loses at most (`amplitude`, the roads' `road_amplitude`),
+// how fast it breathes (`hz`, `road_hz`, cycles a second) and the size of a pool that breathes as one (`scale_x`
+// columns, `scale_y` rows); null when off.
+function flickerSetting(raw) {
+  if (!raw || typeof raw !== 'object' || raw.enabled === false) return null;
+  const amplitude = clampNumber(raw.amplitude, 0, 1, 0.16);
+  const roadAmplitude = clampNumber(raw.road_amplitude, 0, 1, 0.18);
+  if (amplitude <= 0 && roadAmplitude <= 0) return null;
+  return {
+    amplitude,
+    hz: clampNumber(raw.hz, 0.01, 20, 1.4),
+    roadAmplitude,
+    roadHz: clampNumber(raw.road_hz, 0.01, 20, 1.6),
+    scaleX: clampNumber(raw.scale_x, 0.5, 100, 5),
+    scaleY: clampNumber(raw.scale_y, 0.5, 100, 2.5),
+  };
 }
 
 // Day and night settings with the active colour theme's own (`display.themes.<id>.day_night`: backgrounds and
@@ -80,6 +99,7 @@ function normalizeDayNight(config) {
     sparkShare: clampNumber(raw.spark_share, 0, 1, 0.1),
     groundKeep: clampNumber(raw.ground_keep, 0, 1, 0),
     panelBackground: Array.isArray(raw.panel_background) ? rgbSetting(raw.panel_background, [30, 32, 48]) : null,
+    flicker: flickerSetting(raw.flicker),
     villageLight: lightSetting(raw.village_light),
     roadLight: lightSetting(raw.road_light),
     lights,
@@ -122,7 +142,7 @@ function resolveDayNight(config, state, options = {}) {
   const rate = ticksPerSecond(options.timeControls);
   if (rate && settings.cycleTicks / rate < settings.minCycleSeconds) return null;
   const darkness = darknessAt(settings, state && state.tick);
-  return darkness > 0 ? { settings, darkness } : null;
+  return darkness > 0 ? { settings, darkness, seconds: options.animationMs / 1000 } : null;
 }
 
 // Deterministic hash in [0, 1) of a cell, for the scattered window lights.
@@ -180,6 +200,55 @@ function lightMap(state, settings, width, height) {
   lightCache.key = key;
   lightCache.map = map;
   return map;
+}
+
+// Deterministic hash in [0, 1) of a lattice point in space and time (`salt` keeps the layers apart).
+function latticeHash(x, y, t, salt) {
+  let h = Math.imul(x + 7 * salt, 374761393) ^ Math.imul(y + 13, 668265263) ^ Math.imul(t + 101, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+const easeCell = (u) => u * u * (3 - 2 * u);
+// Value noise in [0, 1], smooth in space and time.
+function valueNoise(x, y, t, salt) {
+  const ix = Math.floor(x); const iy = Math.floor(y); const it = Math.floor(t);
+  const fx = easeCell(x - ix); const fy = easeCell(y - iy); const ft = easeCell(t - it);
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const plane = (c) => lerp(lerp(latticeHash(ix, iy, c, salt), latticeHash(ix + 1, iy, c, salt), fx),
+    lerp(latticeHash(ix, iy + 1, c, salt), latticeHash(ix + 1, iy + 1, c, salt), fx), fy);
+  return lerp(plane(it), plane(it + 1), ft);
+}
+
+// The share of its light a cell keeps at `seconds` (1 still, down to 1 - amplitude): two octaves of value noise,
+// pools of lantern light breathing as one; a road's lights breathe on their own (`road`).
+function flickerAt(flicker, seconds, x, y, road) {
+  const amplitude = road ? flicker.roadAmplitude : flicker.amplitude;
+  if (amplitude <= 0) return 1;
+  const hz = road ? flicker.roadHz : flicker.hz;
+  const n = 0.65 * valueNoise(x / flicker.scaleX, y / flicker.scaleY, seconds * hz, road ? 3 : 1)
+    + 0.35 * valueNoise(x / (flicker.scaleX * 0.6), y / (flicker.scaleY * 0.6), seconds * hz * 2, road ? 4 : 2);
+  return 1 - amplitude * Math.min(1, Math.max(0, (n - 0.2) / 0.6));
+}
+
+// The light of this frame: the light map with the lanterns' flicker (`night.seconds`, the presentation clock), or
+// the light map itself when the flicker is off. Pure on the light map, the roads and the clock.
+function frameLight(state, night, width, height) {
+  const light = lightMap(state, night.settings, width, height);
+  const flicker = night.settings.flicker;
+  if (!flicker || !Number.isFinite(night.seconds)) return light;
+  const roads = state.roads && state.roads.types && state.roads.width === width && state.roads.height === height
+    ? state.roads.types : null;
+  const out = new Float32Array(light.length);
+  for (let y = 0; y < height; y += 1) {
+    const roadRow = roads && roads[y];
+    for (let x = 0; x < width; x += 1) {
+      const index = y * width + x;
+      const value = light[index];
+      out[index] = value > 0 ? value * flickerAt(flicker, night.seconds, x, y, Boolean(roadRow && roadRow[x])) : 0;
+    }
+  }
+  return out;
 }
 
 const mix = (a, b, t) => {
@@ -260,7 +329,8 @@ function applyDayNight(grid, base, night, context) {
   const { state, width, height, structures, particle } = context;
   const keep = context.keep || new Set();
   const { settings, darkness } = night;
-  const light = lightMap(state, settings, width, height);
+  const still = lightMap(state, settings, width, height);
+  const light = frameLight(state, night, width, height);
   const roads = state.roads && state.roads.types && state.roads.width === width ? state.roads.types : null;
   const nodes = new Set((state.nodes || []).map((node) => `${node.x},${node.y}`));
   const fields = new Set();
@@ -282,7 +352,9 @@ function applyDayNight(grid, base, night, context) {
         else kind = roads && roads[y] && roads[y][x] ? 'road' : 'land';
       } else if (nodes.has(at)) kind = 'land';
       const lit = light[y * width + x];
-      const spark = kind === 'land' && lit > 0.3 && cellHash(x, y) < settings.sparkShare * lit;
+      // The window lights stay lit while their lantern breathes (from the still light map).
+      const steady = still[y * width + x];
+      const spark = kind === 'land' && steady > 0.3 && cellHash(x, y) < settings.sparkShare * steady;
       // A glyph standing on a ground with its own background (the cartography's, kept under it) darkens it like the land.
       const ground = kind !== 'land' && base[y] !== undefined && hasBackgroundColor(String(base[y][x])) && hasBackgroundColor(String(cell));
       row[x] = nightCell(cell, kind, settings, darkness, lit, spark, ground, context.glow === false ? 0 : lit);
@@ -314,5 +386,6 @@ function nightPanelColors(colors, night) {
 }
 
 module.exports = {
-  resolveDayNight, applyDayNight, normalizeDayNight, darknessAt, lightMap, nightPanelColors, nightTerrainCell,
+  resolveDayNight, applyDayNight, normalizeDayNight, darknessAt, lightMap, frameLight, flickerAt, nightPanelColors,
+  nightTerrainCell,
 };

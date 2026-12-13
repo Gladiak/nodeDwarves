@@ -407,15 +407,17 @@ function surroundingsContracts(baseConfig) {
   const unlit = new Set(outside);
   assert.equal(unlit.size, 1, 'the surroundings share one unlit night background');
   assert(inside.some((background) => unlit.has(background)), 'the colony\'s unlit land and its surroundings match');
-  // Water shimmers and the colony's weather falls on the surroundings too, on the presentation clock only.
+  // The water around the colony is still (E278); the colony's weather falls on the surroundings, on the
+  // presentation clock only.
   const glyphOf = (cell) => cell.replace(/\x1b\[[0-9;]*m/g, '');
   const still = around(draw(undefined));
   assert.deepEqual(around(draw(undefined)), still, 'the surroundings are still without a clock');
-  const [early, late] = [around(draw(1000)), around(draw(1700))];
-  assert(early.some((cell, index) => cell !== late[index] && glyphOf(cell) === glyphOf(late[index])),
-    'water around the colony shimmers with the clock');
   const { state } = world.kingdoms[0].session;
   const weather = state.weather;
+  state.weather = { ...weather, type: 'clear', duration: 200, ticksRemaining: 100 };
+  const [early, late] = [around(draw(1000)), around(draw(1700))];
+  state.weather = weather;
+  assert.deepEqual(late, early, 'the water around the colony moves with the clock');
   if (config.display.weather_effects.style === 'particles') {
     state.weather = { ...weather, type: 'rain' };
     const { glyph } = config.display.weather_effects.types.rain;

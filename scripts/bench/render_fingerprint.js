@@ -37,7 +37,7 @@ const { buildAgeSummary } = require(path.join(ROOT, 'src', 'render', 'map', 'tra
 const { buildCurrentChronicleSnapshot } = require(path.join(ROOT, 'src', 'simulation', 'narrative', 'chronicle'));
 const panels = require(path.join(ROOT, 'src', 'runtime', 'panel_state'));
 
-// The presentation clock every clocked frame is drawn at (water motion, weather, the guild gate's torches).
+// The presentation clock every clocked frame is drawn at (weather, night, the guild gate's torches).
 const CLOCK_MS = 1234567;
 
 // Parse --key value options.
