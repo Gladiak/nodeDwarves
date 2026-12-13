@@ -134,6 +134,21 @@ have had without the interruption. Finished cycles and verdicts are never redone
 the settings it started with (`config.json`, the recipe and the champion); after a change it starts over, and
 the log says `restarting it` instead of `resuming it`.
 
+### On another machine
+
+`experiments/runs/` is git-ignored. To go on with a session elsewhere, a few of its files are added to git with
+`git add -f`:
+- the session's `loop.json` (cycles, verdicts, patience and the line's leader, under `leader.file`);
+- its `train.log`;
+- the leader's policy and trainer state (`c<nn>_<kind>/p.json` and `p.state.pt`).
+
+The champion is already in `models/`. On the other machine, install Node 26 (`.nvmrc`), run `npm install` and
+`npm run ai:bootstrap` (the pinned torch and numpy versions), then the same resume command. The first cycle
+rebuilds the snapshot banks and the scorecard cache (`.cache/`), about half an hour more. A finished session carries
+over whole. An interrupted cycle resumes only where it ran, because its run folder holds the trainer's last update.
+After a training, commit `loop.json`, `train.log`, `debug/ai_train_latest.json`, `models/registry.jsonl` and, when
+the leader changed, the new leader's two files.
+
 ## 4. Reading the console
 
 The console shows only what you need: the plan, one health line per stage and every 15 minutes, and one

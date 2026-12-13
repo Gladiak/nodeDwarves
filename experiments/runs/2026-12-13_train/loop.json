@@ -1,0 +1,155 @@
+{
+  "session": "experiments/runs/2026-12-13_train",
+  "sessionDir": "/Users/gladiak/ProgettiLavoro/nodeDwarves/experiments/runs/2026-12-13_train",
+  "pid": 8013,
+  "status": "finished",
+  "stopReason": "2 cycles done",
+  "startedAt": "2026-12-13T02:18:32.438Z",
+  "resumedAt": "2026-12-13T04:14:51.858Z",
+  "hours": 3.5,
+  "patience": 4,
+  "cycle": [
+    "continue",
+    "focus",
+    "continue",
+    "focus",
+    "fresh"
+  ],
+  "cycles": [
+    {
+      "cycle": 1,
+      "kind": "continue",
+      "rep": 157,
+      "dir": "experiments/runs/2026-12-13_train/c01_continue",
+      "startedAt": "2026-12-13T02:22:24.224Z",
+      "from": "models/policy_best.json",
+      "trainingSeconds": 1666,
+      "episodes": 290,
+      "lineage": {
+        "ok": true,
+        "lower": 192.76437916052623,
+        "mean": -329.975,
+        "spanPop": 6.063809332256892,
+        "reasons": []
+      },
+      "leader": true,
+      "verdict": "fail",
+      "lowerBound": -39.20062,
+      "progress": true,
+      "rppVsAgainst": -0.00922,
+      "ageEndVsAgainst": -170.56,
+      "reasons": [
+        "no clear gain at 20k (the Age ends 171 ticks sooner, needs 200 sooner)",
+        "8k not played: the 20k test failed first"
+      ],
+      "hours": 1.082
+    },
+    {
+      "cycle": 2,
+      "kind": "focus",
+      "rep": 158,
+      "dir": "experiments/runs/2026-12-13_train/c02_focus",
+      "startedAt": "2026-12-13T03:27:25.513Z",
+      "from": "experiments/runs/2026-12-13_train/c01_continue/p.json",
+      "trainingSeconds": 865,
+      "episodes": 146,
+      "lineage": {
+        "ok": true,
+        "lower": 121.27482953506465,
+        "mean": -246.075,
+        "spanPop": 7.619909756165926,
+        "reasons": []
+      },
+      "leader": false,
+      "verdict": "fail",
+      "lowerBound": 140.00091,
+      "progress": false,
+      "rppVsAgainst": -0.01402,
+      "ageEndVsAgainst": -360.38,
+      "reasons": [
+        "better at 20k on the fixed games (the Age ends 360 ticks sooner, at least 140 sooner at 1 SE, +6.2 dwarves over the common span), but:",
+        "no clear gain at fresh 20k (the Age ends 170 ticks sooner, needs 200 sooner)",
+        "fresh 8k not played: the fresh 20k test failed first"
+      ],
+      "hours": 0.776
+    },
+    {
+      "cycle": 3,
+      "kind": "continue",
+      "rep": 159,
+      "dir": "experiments/runs/2026-12-13_train/c03_continue",
+      "startedAt": "2026-12-13T04:18:34.781Z",
+      "from": "experiments/runs/2026-12-13_train/c01_continue/p.json",
+      "trainingSeconds": 1800,
+      "episodes": 290,
+      "lineage": {
+        "ok": false,
+        "lower": -207.16563081045985,
+        "mean": 91.65,
+        "spanPop": -14.815748298703806,
+        "reasons": [
+          "20k Age end 92 ticks, short of 0 sooner",
+          "20k Age end upper bound 207 ticks >= 0",
+          "20k spanPop worse beyond 1 SE: delta -14.8157, upper bound -7.6215 < 0"
+        ]
+      },
+      "leader": false,
+      "verdict": "fail",
+      "lowerBound": -49.89997,
+      "progress": false,
+      "rppVsAgainst": -0.01383,
+      "ageEndVsAgainst": -93,
+      "reasons": [
+        "no clear gain at 20k (the Age ends 93 ticks sooner, needs 200 sooner)",
+        "8k not played: the 20k test failed first"
+      ],
+      "hours": 0.938
+    },
+    {
+      "cycle": 4,
+      "kind": "focus",
+      "rep": 160,
+      "dir": "experiments/runs/2026-12-13_train/c04_focus",
+      "startedAt": "2026-12-13T05:14:55.343Z",
+      "from": "experiments/runs/2026-12-13_train/c01_continue/p.json",
+      "trainingSeconds": 848,
+      "episodes": 146,
+      "lineage": {
+        "ok": false,
+        "lower": -108.06000806952575,
+        "mean": -12.05,
+        "spanPop": -10.131042490078432,
+        "reasons": [
+          "20k Age end upper bound 108 ticks >= 0",
+          "20k spanPop worse beyond 1 SE: delta -10.1310, upper bound -4.3162 < 0"
+        ]
+      },
+      "leader": false,
+      "verdict": "fail",
+      "lowerBound": -10.46736,
+      "progress": false,
+      "rppVsAgainst": -0.01392,
+      "ageEndVsAgainst": -204.38,
+      "reasons": [
+        "gain at 20k not certain yet (the Age ends 204 ticks sooner, but it could still be later: lower bound -10)",
+        "8k not played: the 20k test failed first"
+      ],
+      "hours": 0.499
+    }
+  ],
+  "stale": 3,
+  "current": null,
+  "models": "models",
+  "leader": {
+    "file": "experiments/runs/2026-12-13_train/c01_continue/p.json",
+    "name": "train/c01_continue",
+    "lower": 192.76437916052623,
+    "mean": -329.975,
+    "spanPop": 6.063809332256892,
+    "againstSha": "481aa5869b41ff7c",
+    "cycle": 1
+  },
+  "logFile": "experiments/runs/2026-12-13_train/train.log",
+  "resumedWith": 2,
+  "finishedAt": "2026-12-13T05:44:55.629Z"
+}

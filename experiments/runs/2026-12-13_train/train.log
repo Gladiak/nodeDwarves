@@ -1,0 +1,222 @@
+Training for 6 h (until about 09:18), champion continue/c03_continue
+Plan (estimates; at the end of the time a running cycle is paused and resumed at the next call):
+  cycle 1 continue ~1 h 38 min: continues the champion, builds its start snapshots first
+  cycle 2 focus ~1 h 21 min: continues the champion, more games in its weak scenarios, builds its start snapshots first
+Machine: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto), Node 26.14.0
+Full log: experiments/runs/2026-12-13_train/train.log  |  stop: Ctrl-C  |  resume: npm run ai:train -- --session experiments/runs/2026-12-13_train --hours <h>
+[ai:train] node scripts/ai/ai_preflight.js 
+[preflight] ok   config      recipe v2-base, gate on 20k, guards extinctions/avoidableRate
+[preflight] ok   incumbent   12 heads, 97 features, 10 ticks per decision
+[preflight] ok   registry    88 entries (88 lines)
+[preflight] ok   trainer     [test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=6.4e-08) policy_round_trip expand_policy(+3 inputs)
+[preflight] ok   determinism two micro trainings gave identical weights
+[preflight] PASS: report in debug/ai_preflight_latest.json
+
+[ai:train] cycle 1: continue, rep 157, against the champion
+[03:22] Cycle 1/2 continue started: continues the champion, about 1 h 38 min
+[ai:train] node scripts/ai/ai_preflight.js --quick
+[preflight] ok   config      recipe v2-base, gate on 20k, guards extinctions/avoidableRate
+[preflight] ok   incumbent   12 heads, 97 features, 10 ticks per decision
+[preflight] ok   registry    88 entries (88 lines)
+[preflight] ok   trainer     [test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=5.3e-08) policy_round_trip expand_policy(+3 inputs)
+[preflight] PASS: report in debug/ai_preflight_latest.json
+[ai:train] node scripts/ai/train_recipe.js --out experiments/runs/2026-12-13_train/c01_continue --rep 157 --from models/policy_best.json --set phases.0.episodes=240 --set phases.0.lr=0.0001 --set phases.0.lrFinal=0.00005 --set phases.0.entropyCoef=0.002 --set phases.0.difficultyStart=1
+[recipe] building snapshot bank .cache/snapshot_bank/4fa59dfd813e1ed2 (gate plan, 16 games, policy share 0.5, 6 scenarios)
+[03:22] cycle 1/2 continue | building start snapshots (0/16 games) | cycle ~1 h 38 min left, budget 5 h 56 min left
+[bank] game 7/16 done
+[bank] game 2/16 done
+[bank] game 4/16 done
+[bank] game 9/16 done
+[bank] game 10/16 done
+[bank] game 6/16 done
+[bank] game 8/16 done
+[bank] game 1/16 done
+[bank] game 3/16 done
+[bank] game 5/16 done
+[bank] game 12/16 done
+[bank] game 11/16 done
+[bank] game 13/16 done
+[bank] game 14/16 done
+[bank] game 15/16 done
+[bank] game 16/16 done
+[bank] 320 snapshots, 139.0 MB in /Users/gladiak/ProgettiLavoro/nodeDwarves/.cache/snapshot_bank/4fa59dfd813e1ed2
+[recipe] hardware: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto), Node 26.14.0
+[03:31] cycle 1/2 continue | training foundation 0% (0/240 episodes) | health OK (no log window yet) | cycle ~1 h 14 min left, budget 5 h 47 min left
+[03:33] cycle 1/2 continue | training foundation 4% (10/240 episodes) | health OK (update size 0.030, value fit 0.94, colonies lost 0%) | cycle ~1 h 13 min left, budget 5 h 45 min left
+[03:48] cycle 1/2 continue | training foundation 66% (160/240 episodes) | health OK (update size 0.035, value fit 0.98, colonies lost 0%) | cycle ~35 min left, budget 5 h 30 min left
+[recipe] foundation 1549s ppo[kl=0.0154 clip=0.236 v=0.0040 pg=-0.0343 ent=17.4924 ev=0.993 stop=0 nkl=0.0000]
+[03:57] cycle 1/2 continue | training finetune 20% (10/50 episodes) | health OK (update size 0.020, value fit 0.99, colonies lost 0%) | cycle ~23 min left, budget 5 h 21 min left
+[recipe] finetune 117s ppo[kl=0.0132 clip=0.195 v=0.0023 pg=-0.0312 ent=17.4799 ev=0.993 stop=0 nkl=0.0000]
+[03:59] cycle 1/2 continue | judging the candidate | cycle ~1 h 1 min left, budget 5 h 19 min left
+[04:03] cycle 1/2 continue | judging the candidate | cycle ~57 min left, budget 5 h 15 min left
+[scorecard] 20k council: 16 games in 337s
+[scorecard] 20k experiments/runs/2026-12-13_train/c01_continue/p.json: 16 games in 270s
+[scorecard] 20k models/policy_best.json: 16 games in 279s
+[04:18] cycle 1/2 continue | judging the candidate (20k champion done) | cycle ~42 min left, budget 5 h left
+[scorecard] 20k-confirm experiments/runs/2026-12-13_train/c01_continue/p.json: 24 games in 376s
+[scorecard] 20k-confirm models/policy_best.json: 24 games in 434s
+[registry] train/c01_continue: fail vs models/policy_best.json
+[ai:train] cycle 1 continue: FAIL in 1.08 h; no-progress streak 0/4
+  - no clear gain at 20k (the Age ends 171 ticks sooner, needs 200 sooner)
+  - 8k not played: the 20k test failed first
+[04:27] NOT PROMOTED cycle 1 continue in 1 h 5 min: the champion stays
+    vs the champion to the first Age end: the Age ends 171 ticks sooner, +1.3 dwarves over the common span, avoidable deaths +1.8 per game
+    no clear gain at 20k (the Age ends 171 ticks sooner, needs 200 sooner)
+    8k not played: the 20k test failed first
+    NEW LEADER of the line: the Age ends 330 ticks sooner, at least 193 sooner at 1 SE, +6.1 dwarves over the common span; the next cycles continue it
+
+[ai:train] cycle 2: focus, rep 158, against the champion
+[04:27] Cycle 2/2 focus started: continues the leader (train/c01_continue) with more games in its weak scenarios, about 1 h 8 min
+[ai:train] node scripts/ai/ai_preflight.js --quick
+[preflight] ok   config      recipe v2-base, gate on 20k, guards extinctions/avoidableRate
+[preflight] ok   incumbent   12 heads, 97 features, 10 ticks per decision
+[preflight] ok   registry    89 entries (89 lines)
+[preflight] ok   trainer     [test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=5.7e-08) policy_round_trip expand_policy(+3 inputs)
+[preflight] PASS: report in debug/ai_preflight_latest.json
+[ai:train] node scripts/ai/train_recipe.js --out experiments/runs/2026-12-13_train/c02_focus --rep 158 --from experiments/runs/2026-12-13_train/c01_continue/p.json --set phases.0.episodes=96 --set phases.0.lr=0.0001 --set phases.0.lrFinal=0.00005 --set phases.0.entropyCoef=0.002 --set phases.0.difficultyStart=1 --set scenarioFocus.strength=1
+[recipe] building snapshot bank .cache/snapshot_bank/88877164f87af695 (gate plan, 16 games, policy share 0.5, 19 scenarios)
+[04:27] cycle 2/2 focus | building start snapshots (0/16 games) | cycle ~1 h 8 min left, budget 4 h 51 min left
+[bank] game 3/16 done
+[bank] game 8/16 done
+[bank] game 7/16 done
+[bank] game 6/16 done
+[bank] game 1/16 done
+[bank] game 4/16 done
+[bank] game 9/16 done
+[bank] game 2/16 done
+[04:33] cycle 2/2 focus | building start snapshots (8/16 games) | cycle ~1 h 2 min left, budget 4 h 45 min left
+[bank] game 10/16 done
+[bank] game 5/16 done
+[bank] game 11/16 done
+[bank] game 14/16 done
+[bank] game 16/16 done
+[bank] game 12/16 done
+[bank] game 13/16 done
+[bank] game 15/16 done
+[bank] 320 snapshots, 166.3 MB in /Users/gladiak/ProgettiLavoro/nodeDwarves/.cache/snapshot_bank/88877164f87af695
+[04:38] cycle 2/2 focus | finding the champion's weak scenarios | cycle ~57 min left, budget 4 h 40 min left
+[scorecard] focus experiments/runs/2026-12-13_train/c01_continue/p.json: 16 games in 162s
+[scorecard] focus council: 16 games in 116s
+[recipe] scenario focus (strength 1): baseline x2, governance_pressure x1.7042, full_sim x1.62257
+[recipe] hardware: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto), Node 26.14.0
+[04:42] cycle 2/2 focus | training foundation 0% (0/96 episodes) | health OK (no log window yet) | cycle ~48 min left, budget 4 h 36 min left
+[04:48] cycle 2/2 focus | training foundation 41% (40/96 episodes) | health OK (update size 0.027, value fit 0.98, colonies lost 0%) | cycle ~36 min left, budget 4 h 30 min left
+[recipe] foundation 743s ppo[kl=0.0225 clip=0.268 v=0.0057 pg=-0.0172 ent=17.4667 ev=0.986 stop=1 nkl=0.0000]
+[04:55] cycle 2/2 focus | training finetune 2% (1/50 episodes) | health OK (colonies lost 0%) | cycle ~39 min left, budget 4 h 23 min left
+[recipe] finetune 122s ppo[kl=0.0289 clip=0.373 v=0.0025 pg=-0.0476 ent=17.4642 ev=0.991 stop=1 nkl=0.0000]
+[04:57] cycle 2/2 focus | judging the candidate | cycle ~38 min left, budget 4 h 21 min left
+[scorecard] 20k experiments/runs/2026-12-13_train/c02_focus/p.json: 16 games in 281s
+[05:03] cycle 2/2 focus | judging the candidate (20k candidate done) | cycle ~32 min left, budget 4 h 15 min left
+[scorecard] 20k-confirm experiments/runs/2026-12-13_train/c02_focus/p.json: 24 games in 363s
+[scorecard] 20k-confirm models/policy_best.json: 24 games in 375s
+[registry] train/c02_focus: fail vs models/policy_best.json
+[ai:train] cycle 2 focus: FAIL in 0.78 h; no-progress streak 1/4
+  - better at 20k on the fixed games (the Age ends 360 ticks sooner, at least 140 sooner at 1 SE, +6.2 dwarves over the common span), but:
+  - no clear gain at fresh 20k (the Age ends 170 ticks sooner, needs 200 sooner)
+  - fresh 8k not played: the fresh 20k test failed first
+[05:14] NOT PROMOTED cycle 2 focus in 47 min: the champion stays
+    vs the champion to the first Age end: the Age ends 360 ticks sooner, +6.2 dwarves over the common span, avoidable deaths +0.1 per game
+    better at 20k on the fixed games (the Age ends 360 ticks sooner, at least 140 sooner at 1 SE, +6.2 dwarves over the common span), but:
+    no clear gain at fresh 20k (the Age ends 170 ticks sooner, needs 200 sooner)
+    fresh 8k not played: the fresh 20k test failed first
+    line: the Age ends 246 ticks sooner, at least 121 sooner at 1 SE, +7.6 dwarves over the common span; the leader stays (not above the leader (train/c01_continue))
+    1 of 4 cycles in a row without progress (the loop stops at 4)
+Done in 1 h 56 min: 2 cycles, no promotion (2 cycles done). Champion: continue/c03_continue. Details: npm run ai:status
+Training for 3 h 30 min (until about 08:44), champion continue/c03_continue
+Plan (estimates; at the end of the time a running cycle is paused and resumed at the next call):
+  cycle 3 continue ~1 h 13 min: continues the leader (train/c01_continue), builds its start snapshots first
+  cycle 4 focus ~44 min: continues the leader (train/c01_continue), more games in its weak scenarios
+Machine: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto), Node 26.14.0
+Full log: experiments/runs/2026-12-13_train/train.log  |  stop: Ctrl-C  |  resume: npm run ai:train -- --session experiments/runs/2026-12-13_train --hours <h>
+[ai:train] node scripts/ai/ai_preflight.js 
+[preflight] ok   config      recipe v2-base, gate on 20k, guards extinctions/avoidableRate
+[preflight] ok   incumbent   12 heads, 97 features, 10 ticks per decision
+[preflight] ok   registry    90 entries (90 lines)
+[preflight] ok   trainer     [test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=6.4e-08) policy_round_trip expand_policy(+3 inputs)
+[preflight] ok   determinism two micro trainings gave identical weights
+[preflight] PASS: report in debug/ai_preflight_latest.json
+
+[ai:train] cycle 3: continue, rep 159, against the champion
+[05:18] Cycle 3/4 continue started: continues the leader (train/c01_continue), about 1 h 13 min
+[ai:train] node scripts/ai/ai_preflight.js --quick
+[preflight] ok   config      recipe v2-base, gate on 20k, guards extinctions/avoidableRate
+[preflight] ok   incumbent   12 heads, 97 features, 10 ticks per decision
+[preflight] ok   registry    90 entries (90 lines)
+[preflight] ok   trainer     [test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=7.9e-08) policy_round_trip expand_policy(+3 inputs)
+[preflight] PASS: report in debug/ai_preflight_latest.json
+[ai:train] node scripts/ai/train_recipe.js --out experiments/runs/2026-12-13_train/c03_continue --rep 159 --from experiments/runs/2026-12-13_train/c01_continue/p.json --set phases.0.episodes=240 --set phases.0.lr=0.0001 --set phases.0.lrFinal=0.00005 --set phases.0.entropyCoef=0.002 --set phases.0.difficultyStart=1
+[recipe] building snapshot bank .cache/snapshot_bank/b3fea9f04554752d (gate plan, 16 games, policy share 0.5, 6 scenarios)
+[05:18] cycle 3/4 continue | building start snapshots (0/16 games) | cycle ~1 h 13 min left, budget 3 h 26 min left
+[bank] game 7/16 done
+[bank] game 9/16 done
+[bank] game 4/16 done
+[bank] game 8/16 done
+[bank] game 6/16 done
+[bank] game 1/16 done
+[bank] game 2/16 done
+[bank] game 3/16 done
+[bank] game 10/16 done
+[bank] game 5/16 done
+[bank] game 11/16 done
+[bank] game 13/16 done
+[bank] game 14/16 done
+[bank] game 15/16 done
+[bank] game 12/16 done
+[bank] game 16/16 done
+[bank] 320 snapshots, 142.3 MB in /Users/gladiak/ProgettiLavoro/nodeDwarves/.cache/snapshot_bank/b3fea9f04554752d
+[recipe] hardware: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto), Node 26.14.0
+[05:28] cycle 3/4 continue | training foundation 0% (0/240 episodes) | health OK (no log window yet) | cycle ~1 h 14 min left, budget 3 h 17 min left
+[05:29] cycle 3/4 continue | training foundation 4% (10/240 episodes) | health OK (update size 0.027, value fit 0.99, colonies lost 0%) | cycle ~58 min left, budget 3 h 15 min left
+[05:44] cycle 3/4 continue | training foundation 62% (150/240 episodes) | health OK (update size 0.019, value fit 0.99, colonies lost 0%) | cycle ~35 min left, budget 3 h left
+[recipe] foundation 1650s ppo[kl=0.0152 clip=0.207 v=0.0072 pg=-0.0248 ent=17.4855 ev=0.982 stop=0 nkl=0.0000]
+[05:56] cycle 3/4 continue | training finetune 2% (1/50 episodes) | health OK (colonies lost 0%) | cycle ~48 min left, budget 2 h 49 min left
+[recipe] finetune 150s ppo[kl=0.0227 clip=0.369 v=0.0023 pg=-0.0324 ent=17.4694 ev=0.991 stop=0 nkl=0.0000]
+[05:58] cycle 3/4 continue | judging the candidate | cycle ~33 min left, budget 2 h 47 min left
+[05:59] cycle 3/4 continue | judging the candidate | cycle ~32 min left, budget 2 h 45 min left
+[scorecard] 20k experiments/runs/2026-12-13_train/c03_continue/p.json: 16 games in 254s
+[scorecard] 20k-confirm experiments/runs/2026-12-13_train/c03_continue/p.json: 24 games in 383s
+[06:14] cycle 3/4 continue | judging the candidate (20k-confirm candidate done) | cycle ~17 min left, budget 2 h 30 min left
+[scorecard] 20k-confirm models/policy_best.json: 24 games in 379s
+[registry] train/c03_continue: fail vs models/policy_best.json
+[ai:train] cycle 3 continue: FAIL in 0.94 h; no-progress streak 2/4
+  - no clear gain at 20k (the Age ends 93 ticks sooner, needs 200 sooner)
+  - 8k not played: the 20k test failed first
+[06:14] NOT PROMOTED cycle 3 continue in 56 min: the champion stays
+    vs the champion to the first Age end: the Age ends 93 ticks sooner, -19.4 dwarves over the common span, avoidable deaths +1.1 per game
+    no clear gain at 20k (the Age ends 93 ticks sooner, needs 200 sooner)
+    8k not played: the 20k test failed first
+    line: the Age ends 92 ticks later, up to 207 later at 1 SE, -14.8 dwarves over the common span; the leader stays (20k Age end 92 ticks, short of 0 sooner; 20k Age end upper bound 207 ticks >= 0; 20k spanPop worse beyond 1 SE: delta -14.8157, upper bound -7.6215 < 0)
+    2 of 4 cycles in a row without progress (the loop stops at 4)
+
+[ai:train] cycle 4: focus, rep 160, against the champion
+[06:14] Cycle 4/4 focus started: continues the leader (train/c01_continue) with more games in its weak scenarios, about 45 min
+[ai:train] node scripts/ai/ai_preflight.js --quick
+[preflight] ok   config      recipe v2-base, gate on 20k, guards extinctions/avoidableRate
+[preflight] ok   incumbent   12 heads, 97 features, 10 ticks per decision
+[preflight] ok   registry    91 entries (91 lines)
+[preflight] ok   trainer     [test:trainer-v2] PASS episode_specs_pure seed_independence guardrails zero_update_ratio(max=0.0e+00) snapshot_window train_serve_parity(max_diff=6.8e-08) policy_round_trip expand_policy(+3 inputs)
+[preflight] PASS: report in debug/ai_preflight_latest.json
+[ai:train] node scripts/ai/train_recipe.js --out experiments/runs/2026-12-13_train/c04_focus --rep 160 --from experiments/runs/2026-12-13_train/c01_continue/p.json --set phases.0.episodes=96 --set phases.0.lr=0.0001 --set phases.0.lrFinal=0.00005 --set phases.0.entropyCoef=0.002 --set phases.0.difficultyStart=1 --set scenarioFocus.strength=1
+[recipe] scenario focus (strength 1): baseline x2, governance_pressure x1.7042, full_sim x1.62257
+[recipe] hardware: Apple M4 Pro, 8 performance + 4 efficiency cores, 24 GB: 9 training workers, 10 evaluation workers (auto), Node 26.14.0
+[06:15] cycle 4/4 focus | training foundation 0% (0/96 episodes) | health OK (no log window yet) | cycle ~48 min left, budget 2 h 30 min left
+[recipe] foundation 719s ppo[kl=0.0210 clip=0.297 v=0.0058 pg=-0.0215 ent=17.4845 ev=0.984 stop=1 nkl=0.0000]
+[06:27] cycle 4/4 focus | training finetune 20% (10/50 episodes) | health OK (update size 0.018, value fit 0.99, colonies lost 0%) | cycle ~23 min left, budget 2 h 17 min left
+[recipe] finetune 129s ppo[kl=0.0249 clip=0.391 v=0.0022 pg=-0.0371 ent=17.4953 ev=0.992 stop=0 nkl=0.0000]
+[06:29] cycle 4/4 focus | judging the candidate | cycle ~30 min left, budget 2 h 16 min left
+[06:29] cycle 4/4 focus | judging the candidate | cycle ~30 min left, budget 2 h 15 min left
+[scorecard] 20k experiments/runs/2026-12-13_train/c04_focus/p.json: 16 games in 246s
+[scorecard] 20k-confirm experiments/runs/2026-12-13_train/c04_focus/p.json: 24 games in 343s
+[06:44] cycle 4/4 focus | judging the candidate (20k-confirm candidate done) | cycle ~15 min left, budget 2 h left
+[scorecard] 20k-confirm models/policy_best.json: 24 games in 359s
+[registry] train/c04_focus: fail vs models/policy_best.json
+[ai:train] cycle 4 focus: FAIL in 0.50 h; no-progress streak 3/4
+  - gain at 20k not certain yet (the Age ends 204 ticks sooner, but it could still be later: lower bound -10)
+  - 8k not played: the 20k test failed first
+[06:44] NOT PROMOTED cycle 4 focus in 30 min: the champion stays
+    vs the champion to the first Age end: the Age ends 204 ticks sooner, -6.4 dwarves over the common span, avoidable deaths +0.4 per game
+    gain at 20k not certain yet (the Age ends 204 ticks sooner, but it could still be later: lower bound -10)
+    8k not played: the 20k test failed first
+    line: the Age ends 12 ticks sooner, up to 108 later at 1 SE, -10.1 dwarves over the common span; the leader stays (20k Age end upper bound 108 ticks >= 0; 20k spanPop worse beyond 1 SE: delta -10.1310, upper bound -4.3162 < 0)
+    3 of 4 cycles in a row without progress (the loop stops at 4)
+Done in 1 h 30 min: 2 cycles, no promotion (2 cycles done). Champion: continue/c03_continue. Details: npm run ai:status
