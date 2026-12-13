@@ -9,6 +9,7 @@
 
 const path = require('path');
 const { app, BrowserWindow, Menu, MessageChannelMain, utilityProcess, ipcMain } = require('electron');
+const iconPath = path.join(__dirname, '..', 'assets', 'nodedwarves-icon.png');
 
 const argv = process.argv.slice(app.isPackaged ? 1 : 2).filter((arg) => arg !== '.');
 const smokeIndex = argv.indexOf('--smoke');
@@ -77,6 +78,7 @@ function createWindow() {
     minHeight: 400,
     backgroundColor: '#24273a',
     title: 'NodeDwarves',
+    icon: iconPath,
     show: !smokeDir,
     paintWhenInitiallyHidden: true,
     // The smoke test measures the camera on a 4K picture, larger than most screens.
@@ -109,6 +111,7 @@ ipcMain.on('window', (event, action) => {
 });
 
 app.whenReady().then(() => {
+  if (app.dock) app.dock.setIcon(iconPath);
   buildMenu();
   createWindow();
 });

@@ -208,6 +208,7 @@ new colony; `--ai FILE` picks a policy for it (loaded games keep their own).
 🖥️ **The desktop window** (in progress, `DESKTOP.md`): the same game in a window of its own, drawn cell by cell on
 the GPU with the map font built in, so no terminal or font install is needed and the window fills any screen; on a
 large screen the new colony's map preview and the map studio's grow with it (on a large terminal too).
+Its pixel-art dwarf miner icon marks the window and, on macOS, the Dock. ⛏️
 
 ```bash
 npm --prefix desktop install   # once: Electron, only in desktop/ (npm install of the game never downloads it)
@@ -517,7 +518,8 @@ Milestone checks: `node scripts/validate/validate_save_continuity.js` (uninterru
 - `debug/`: current JSON validation and comparison reports.
 - `chronicles/`: generated Chronicle exports (git-ignored).
 - `maps/`: exported maps and the map studio's pictures (git-ignored).
-- `assets/`: the README's screenshots and, in `fonts/`, the map's font (DejaVu Sans Mono, with its licence).
+- `assets/`: the README's screenshots, the desktop dwarf miner icon (`nodedwarves-icon.png`, with a macOS
+  `.icns` version), and, in `fonts/`, the map's font (DejaVu Sans Mono, with its licence).
 - `saves/`: local colony checkpoints, backups and menu preferences (git-ignored).
 - `.cache/`: local snapshot banks and scorecard results, rebuilt on demand (git-ignored).
 

@@ -635,7 +635,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `debug/headless_benchmark_candidate.json`, `debug/headless_benchmark_diff.json`: latest canonical `4 x 8000` candidate and its cached-baseline comparison.
 - `chronicles/`: git-ignored deterministic Markdown/JSON Chronicle exports created on demand.
 - `maps/`: git-ignored map exports and the map studio's pictures (`maps/studio/`).
-- `assets/`: the README's screenshots (`NodeDwarves_<n>.png`) and `assets/fonts/`, the shipped map font: DejaVu Sans Mono 2.37 regular and bold, unmodified, with its licence (`LICENSE`, Bitstream Vera and public domain), installed by `npm run font:install` and embedded in map exports.
+- `assets/`: the README's screenshots (`NodeDwarves_<n>.png`), the desktop dwarf miner icon (`nodedwarves-icon.png`, 1024x1024 with alpha, used by the window and the macOS Dock; `nodedwarves-icon.icns`, the multi-resolution macOS version), and `assets/fonts/`, the shipped map font: DejaVu Sans Mono 2.37 regular and bold, unmodified, with its licence (`LICENSE`, Bitstream Vera and public domain), installed by `npm run font:install` and embedded in map exports.
 ## Config-first changes
 
 - Add new parameters to `config.json` with sensible defaults.
