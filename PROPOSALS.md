@@ -153,12 +153,12 @@ along a finished road.
 | trail cells: share of all steps, steps a cell | 2.0%, 38 | 3.8%, 78 |
 | other open land: steps a cell | 42 | 51 |
 | trail cells walked at all | 75% | 67% |
-| time waiting out slow ground (corrected in section 7) | 3.4% of the colony's surface time (mountains 2.6%, marsh 0.4%, lakes 0.3%) | 1.8% (mountains 1.0%, lakes 0.5%, marsh 0.2%) |
+| delay paid on slow ground (corrected in section 7) | 1.4% of the colony's surface time (mountains 0.6%, marsh 0.4%, lakes 0.3%) | 0.9% (lakes 0.4%, mountains 0.2%, marsh 0.2%) |
 | of it on trail cells | 0.0% | 0.0% |
 
 The first count of this row took every step onto a lake as a swim, the frozen lakes of winter included, and put
-lakes at 58-70% of the slow ground; the trace of section 7 (ticks 6,000-14,000, waiting ticks counted as they fall)
-gives the row above.
+lakes at 58-70% of the slow ground (8.0% and 4.9% of the walking time); the trace of section 7 (ticks
+10,000-12,000, each slow cell's delay counted once, when it is paid) gives the row above.
 
 The roads carry six times the steps of open land; the trails no more than the land around them: the dwarves reach
 the outlying buildings by many nearby lines (the field's crowding and temperature spread them), and the trails were
@@ -175,8 +175,8 @@ trails avoid slow ground by design, so they cross almost none of the time the dw
    fingerprint, the champion and the council rescored). Expected effect on outcomes: none, to be confirmed.
 2. *Faster on a trail.* A trail is improved ground: stepping stones at a ford, a causeway over a marsh, steps cut on a
    slope. The gain is bounded by the slow ground the trails cross, today nothing; even laid straight through it, slow
-   ground costs 1.8-5.4% of a dwarf's time on the surface, most of it on the mountains (section 7), and a trail could
-   win a part of that at most. A faster pace on open land (two cells a tick on a road or a
+   ground costs 0.8-1.4% of a dwarf's time on the surface (section 7), and a trail could win a part of that at
+   most. A faster pace on open land (two cells a tick on a road or a
    trail) is the only change large enough to matter (perhaps 1.5-2.5% of the colony's time), but it touches the
    engine's core: occupancy, beasts faster than a dwarf, flight to shelter, drowning per cell stepped, patrols; a game
    change measured like any other, and it would not cure the longer Ages of the large worlds (E263-E267), which come
@@ -188,8 +188,8 @@ trails avoid slow ground by design, so they cross almost none of the time the dw
 
 **Recommendation.** Keep the trails as scenery. If the aim is that the walkers look as if they use them, way 1 is the
 cheapest coherent step, measured with the usual protocol (snapshot A/B first, expected neutral). If the aim is a
-gameplay effect, the time the dwarves lose is on the mountains, not on the trails; the lakes, first suspected, cost
-little (section 7).
+gameplay effect, slow ground of every kind costs the colony about 1% of its time (sections 7 and 8), so no improved
+ground can pay.
 
 ## 7. Passages over the lakes (study of 2026-12-13, E271)
 
@@ -211,9 +211,10 @@ lake and marsh tiles themselves (`resources.terrainAllowed.water`), so they step
 | lake cells | 840 | 418 | 192 | 416 |
 | dwarves on the surface (mean) | 444 | 484 | 449 | 519 |
 | share of the surface time moving | 23.7% | 26.4% | 34.6% | 27.8% |
-| waiting out slow ground | 3.49% | 3.39% | 1.79% | 5.38% |
-| of which on mountains | 2.95% | 2.58% | 1.04% | 4.81% |
-| of which swimming lakes | 0.36% | 0.28% | 0.49% | 0.13% |
+| delay paid on slow ground (ticks 10,000-12,000) | 0.79% | 1.40% | 0.86% | 0.77% |
+| of which swimming lakes | 0.36% | 0.33% | 0.38% | 0.20% |
+| of which on mountains | 0.26% | 0.59% | 0.24% | 0.34% |
+| of which in the marsh | 0.13% | 0.37% | 0.17% | 0.10% |
 | lake cells swum into | 3,135 | 3,177 | 3,909 | 1,921 |
 | frozen lake and river cells walked | 9,707 | 11,583 | 12,563 | 17,434 |
 | swim time spent by water gatherers | 90% | 85% | 94% | 77% |
@@ -227,8 +228,10 @@ lake and marsh tiles themselves (`resources.terrainAllowed.water`), so they step
 edge and back. The bridge planner, counting those dips, has been turning the busiest edge cells into piers (up to 53
 bridges on one lake of 72 cells). Real crossings are short (one or two cells at the median) and take 0.04-0.06% of the
 colony's surface time. In winter the frozen lakes are shortcuts, walked three to nine times as often as the open lakes
-are swum. No dwarf drowned swimming. The slow ground that matters is the mountains, where the stone gatherers and the
-miners stand (1.0-4.8% of the surface time), ten times the lakes.
+are swum. No dwarf drowned swimming. All slow ground together costs the colony 0.8-1.4% of its surface time; the lakes
+and the mountains about the same share of it. (A first version of this table counted every tick a dwarf stood on a
+slow cell with its delay still to pay, so a miner at work on a mountain counted as waiting, and put the mountains at
+1.0-4.8%, ten times the lakes; the delay is paid once, when the dwarf moves on.)
 
 **The upper bound.** Every lake crossed as if bridged (`waterCrossing.swimDelay` 0, drowning unchanged), set D every
 fourth game (12, the council, 190x60, to the first Age end) against E267's rows of the same games (replay checked:
@@ -241,14 +244,34 @@ nothing to cross does not bring the Age's end sooner.
 **Passages considered, each bounded by the trace.**
 
 1. *Water drawn from the shore.* A gatherer at a lake stands on the land beside it. It removes the dips, at most
-   0.09-0.43% of the surface time; a small change to the gathering targets, but it changes every game.
+   0.13-0.40% of the surface time; a small change to the gathering targets, but it changes every game.
 2. *Causeways planned whole.* A project like the canals: the busiest line across a lake laid cell by cell in stone.
    At most 0.04-0.06% of the surface time, below anything a test can see.
 3. *A quicker bridge planner.* Fewer uses to qualify, more frequent plans: inside the same bound as 1 and 2 together.
 4. *Ferries from the jetties.* For the same few crossings, with boats, crews and their risk: no.
 
 **Recommendation.** No passage over the lakes: the upper bound shows no gain, and the existing bridges already serve
-the busiest edges. If the aim is to make the colony quicker on foot, the mountains are ten times the lakes, and the
-same upper-bound test (the mountains' movement delay at 0) would tell in about a quarter of an hour whether paths or
-stairs on the mountains could pay. If the aim is the look, way 1 of section 6 and the shore drawing are the
+the busiest edges. The mountains, measured the same way, are section 8. If the aim is the look, way 1 of section 6 and the shore drawing are the
 coherent steps, each a measured game change.
+
+## 8. Paths over the mountains (study of 2026-12-13, E273)
+
+Section 7's first count made the mountains ten times the lakes; the user asked to measure them the same way. A
+mountain cell costs a walker one tick more than open land (`display.terrain.movementDelay.mountain` 1; marsh 1, rock
+faces 3), paid once, when the walker moves on.
+
+**Who pays it.** In the trace of four colonies (ticks 10,000-12,000, the colonies of section 7) the mountains cost
+0.24-0.59% of the surface time. Of the mountain cells entered, 41-68% were entered by dwarves with no job at the moment
+(going home or to their next task), 4-44% by water gatherers whose way to the water crosses mountain cells, and 3-24% by
+miners. A miner pays the tick once per trip to the mine, not for the time it works there.
+
+**The upper bound.** Mountains walked like open land by every walker (`display.terrain.movementDelay.mountain` 0;
+marsh, rock faces and water unchanged), with the set, the reference and the rule of section 7, fixed before the run.
+Result: the Age ended 91 ticks later (SE 414, median +201, sooner in 6 of 12; standard +562, SE 359; hard -380, SE
+732), 15 more dwarves over the common span (SE 7), avoidable deaths -0.003 per 100 dwarf-years (SE 0.018), the deepest
+floor 0.42 shallower (SE 0.29), no extinction, every Age ended. Not promising.
+
+**What both bounds say.** Free mountains and free lakes each bring a dozen more dwarves (about two SE) and nothing
+sooner: a quicker walk feeds the colony a little but does not bring its Age to an end. The Age's pace is set by the
+mines, the armory and the descent (E267's diagnosis), not by the ground between them. No mountain paths, stairs or
+tunnels for gameplay; the slow ground is part of the landscape, as the trails are.
