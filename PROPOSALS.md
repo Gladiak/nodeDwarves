@@ -153,8 +153,12 @@ along a finished road.
 | trail cells: share of all steps, steps a cell | 2.0%, 38 | 3.8%, 78 |
 | other open land: steps a cell | 42 | 51 |
 | trail cells walked at all | 75% | 67% |
-| walking time lost to slow ground | 8.0% (lakes swum 58% of it, mountains 23%, marsh 15%) | 4.9% (lakes 70%, mountains 15%, marsh 11%) |
+| time waiting out slow ground (corrected in section 7) | 3.4% of the colony's surface time (mountains 2.6%, marsh 0.4%, lakes 0.3%) | 1.8% (mountains 1.0%, lakes 0.5%, marsh 0.2%) |
 | of it on trail cells | 0.0% | 0.0% |
+
+The first count of this row took every step onto a lake as a swim, the frozen lakes of winter included, and put
+lakes at 58-70% of the slow ground; the trace of section 7 (ticks 6,000-14,000, waiting ticks counted as they fall)
+gives the row above.
 
 The roads carry six times the steps of open land; the trails no more than the land around them: the dwarves reach
 the outlying buildings by many nearby lines (the field's crowding and temperature spread them), and the trails were
@@ -171,8 +175,8 @@ trails avoid slow ground by design, so they cross almost none of the time the dw
    fingerprint, the champion and the council rescored). Expected effect on outcomes: none, to be confirmed.
 2. *Faster on a trail.* A trail is improved ground: stepping stones at a ford, a causeway over a marsh, steps cut on a
    slope. The gain is bounded by the slow ground the trails cross, today nothing; even laid straight through it, slow
-   ground is 5-8% of the walking time and walking about a fifth of a dwarf's time, so at most 1-1.5% of the colony's
-   time, most of it swimming lakes, which no trail crosses. A faster pace on open land (two cells a tick on a road or a
+   ground costs 1.8-5.4% of a dwarf's time on the surface, most of it on the mountains (section 7), and a trail could
+   win a part of that at most. A faster pace on open land (two cells a tick on a road or a
    trail) is the only change large enough to matter (perhaps 1.5-2.5% of the colony's time), but it touches the
    engine's core: occupancy, beasts faster than a dwarf, flight to shelter, drowning per cell stepped, patrols; a game
    change measured like any other, and it would not cure the longer Ages of the large worlds (E263-E267), which come
@@ -184,8 +188,67 @@ trails avoid slow ground by design, so they cross almost none of the time the dw
 
 **Recommendation.** Keep the trails as scenery. If the aim is that the walkers look as if they use them, way 1 is the
 cheapest coherent step, measured with the usual protocol (snapshot A/B first, expected neutral). If the aim is a
-gameplay effect, the time the dwarves lose is in swimming lakes and climbing mountains, not on the trails. The
-existing bridges (`waterCrossing.bridges`) already count fords and swims alike, but raise one cell every 50 ticks on
-the busiest crossing, with uses halved every 800 ticks: a lake swum along many nearby lines may never gather a whole
-line of them, and swimming still takes 58-70% of the slow-ground time in these colonies. Why, and whether a causeway
-planned whole across the lakes the colony crosses most would pay, is the lever worth studying.
+gameplay effect, the time the dwarves lose is on the mountains, not on the trails; the lakes, first suspected, cost
+little (section 7).
+
+## 7. Passages over the lakes (study of 2026-12-13, E271)
+
+Section 6 first pointed at the lakes as the place where the dwarves lose time, and the user asked for a study of
+passages over them (causeways, bridges, ferries). A trace of four colonies (seeds 2800001, 2800003, 2800026, 2800040,
+190x60, the council, replayed from tick 6,000 to 14,000; every surface dwarf-tick, the ticks spent waiting out a slow
+cell by its kind, every run of lake cells a dwarf swam with its job, entry and exit) and an upper-bound test answer
+it: the lakes cost the colony little, and no passage over them can pay.
+
+**How water is crossed today.** A lake cell costs a swimmer 4 ticks more than land (`waterCrossing.swimDelay`), a river
+1 (`fordDelay`); in winter both are frozen and walked like land. Each lake cell swum carries a small drowning risk
+(`swim.risk`, 3 to 15 in a million in the seasons the lakes are open). The travel fields know these times, so a dwarf swims only when going
+round is slower. Every cell forded or swum adds a use, halved every 800 ticks; every 50 ticks the busiest cell with 12
+uses gets a bridge on the road builders' queue (2 wood and 1 stone), walked dry. Water gatherers draw from the river,
+lake and marsh tiles themselves (`resources.terrainAllowed.water`), so they step into the water to fill their buckets.
+
+| | 2800001 | 2800003 | 2800026 | 2800040 |
+|---|---|---|---|---|
+| lake cells | 840 | 418 | 192 | 416 |
+| dwarves on the surface (mean) | 444 | 484 | 449 | 519 |
+| share of the surface time moving | 23.7% | 26.4% | 34.6% | 27.8% |
+| waiting out slow ground | 3.49% | 3.39% | 1.79% | 5.38% |
+| of which on mountains | 2.95% | 2.58% | 1.04% | 4.81% |
+| of which swimming lakes | 0.36% | 0.28% | 0.49% | 0.13% |
+| lake cells swum into | 3,135 | 3,177 | 3,909 | 1,921 |
+| frozen lake and river cells walked | 9,707 | 11,583 | 12,563 | 17,434 |
+| swim time spent by water gatherers | 90% | 85% | 94% | 77% |
+| swim time in dips (in and out on the same side) | 87% | 79% | 87% | 67% |
+| swim time in crossings | 12% | 18% | 12% | 30% |
+| crossing length in lake cells (median, 90th percentile, longest) | 2, 4, 12 | 2, 6, 20 | 1, 4, 8 | 2, 4, 11 |
+| bridges on lakes, tick 6,000 to 14,000 | 16 to 72 | 1 to 34 | 4 to 79 | 0 to 5 |
+| drowned swimming | 0 | 0 | 0 | 0 |
+
+**What it shows.** Most of the time in the lakes is not crossing them: it is water gatherers stepping into the lake's
+edge and back. The bridge planner, counting those dips, has been turning the busiest edge cells into piers (up to 53
+bridges on one lake of 72 cells). Real crossings are short (one or two cells at the median) and take 0.04-0.06% of the
+colony's surface time. In winter the frozen lakes are shortcuts, walked three to nine times as often as the open lakes
+are swum. No dwarf drowned swimming. The slow ground that matters is the mountains, where the stone gatherers and the
+miners stand (1.0-4.8% of the surface time), ten times the lakes.
+
+**The upper bound.** Every lake crossed as if bridged (`waterCrossing.swimDelay` 0, drowning unchanged), set D every
+fourth game (12, the council, 190x60, to the first Age end) against E267's rows of the same games (replay checked:
+game 2800001 equal season by season). Rule fixed before the run: promising if the Age ends sooner by more than one SE
+with no new extinction or Age not ended and no fewer dwarves or more avoidable deaths beyond 2 SE. Result: the Age
+ended 234 ticks later (SE 290, median +516, sooner in 5 of 12), 11 more dwarves over the common span (SE 6), avoidable
+deaths +0.011 per 100 dwarf-years (SE 0.017), no extinction, every Age ended. Not promising: even a lake that costs
+nothing to cross does not bring the Age's end sooner.
+
+**Passages considered, each bounded by the trace.**
+
+1. *Water drawn from the shore.* A gatherer at a lake stands on the land beside it. It removes the dips, at most
+   0.09-0.43% of the surface time; a small change to the gathering targets, but it changes every game.
+2. *Causeways planned whole.* A project like the canals: the busiest line across a lake laid cell by cell in stone.
+   At most 0.04-0.06% of the surface time, below anything a test can see.
+3. *A quicker bridge planner.* Fewer uses to qualify, more frequent plans: inside the same bound as 1 and 2 together.
+4. *Ferries from the jetties.* For the same few crossings, with boats, crews and their risk: no.
+
+**Recommendation.** No passage over the lakes: the upper bound shows no gain, and the existing bridges already serve
+the busiest edges. If the aim is to make the colony quicker on foot, the mountains are ten times the lakes, and the
+same upper-bound test (the mountains' movement delay at 0) would tell in about a quarter of an hour whether paths or
+stairs on the mountains could pay. If the aim is the look, way 1 of section 6 and the shore drawing are the
+coherent steps, each a measured game change.
