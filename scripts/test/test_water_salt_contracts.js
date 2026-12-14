@@ -21,7 +21,7 @@ const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const { renderFrame } = require('../../src/render');
 const { getTerrainMoveDelay } = require('../../src/simulation/land/terrain');
-const { getWaterCrossingSettings, isThinIce } = require('../../src/simulation/land/ice');
+const { getWaterCrossingSettings, isThinIce, onBridge } = require('../../src/simulation/land/ice');
 const { updateWaterCrossing, planBridges } = require('../../src/simulation/people/water_crossing');
 const { handleRaidPanic } = require('../../src/simulation/people/dwarf_actions');
 const { addSalt, takeSalt, saltStock, herdSaltReserve } = require('../../src/simulation/economy/salt');
@@ -236,12 +236,15 @@ function checkOn() {
   // A dwarf the map draws (it draws a bounded number of them, the story's first).
   const swimmer = selectPriorityVisibleDwarves(state, config).find((dwarf) => !dwarf.guildPartyId) || state.dwarves[0];
   let water = null;
-  state.terrain.types.forEach((row, y) => row.forEach((type, x) => { if (!water && type === 'river' && x < 60 && y > 15 && !state.roads.types[y][x]) water = { x, y }; }));
+  state.terrain.types.forEach((row, y) => row.forEach((type, x) => { if (!water && type === 'river' && x < 60 && y > 15 && !state.roads.types[y][x] && !onBridge(state, x, y)) water = { x, y }; }));
   assert.ok(water, 'the world has a river to swim');
   const saved = { x: swimmer.x, y: swimmer.y, season: state.season };
   Object.assign(swimmer, water);
   state.season = summer.season;
-  const frame = String(renderFrame(state, config, runtime));
+  // Drawn without the story's focus, whose emphasis tints the cells around what it follows.
+  const unfocused = { ...state };
+  delete unfocused.story;
+  const frame = String(renderFrame(unfocused, config, runtime));
   assert.ok(frame.includes(colors.map.dwarf_in_water), 'a dwarf in open water is drawn on its water background');
   Object.assign(swimmer, { x: saved.x, y: saved.y });
   state.season = saved.season;

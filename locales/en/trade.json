@@ -87,7 +87,11 @@
     "days_value": "{days} d",
     "closed": "closed",
     "home": "Home",
-    "home_note": "our price"
+    "home_note": "our price",
+    "fair": "fair",
+    "famine": "famine",
+    "war": "war",
+    "toll": "toll ▲"
   },
   "detail": {
     "title": "{town}, {kind} to the {side}, {days} days by {way}",
@@ -100,7 +104,12 @@
     "traded": "Our trade with it: {sold} ¤ sold, {bought} ¤ bought.",
     "closed_in": "Its way closes in {seasons}.",
     "faction": "Home of the {faction}: reputation {reputation}%, a better price the higher it is.",
-    "merchant_side": "Its merchant comes from the {side} edge."
+    "merchant_side": "Its merchant comes from the {side} edge.",
+    "event_fair": "A fair this season: its crowds pay more for every good.",
+    "event_toll": "It raised its toll for our caravans by {percent}%, for {seasons} more seasons.",
+    "event_embargo": "At war: its roads are closed to us for {seasons} more seasons.",
+    "event_famine": "Famine: its fields failed and food is dear there, for {seasons} more seasons.",
+    "goodwill": "Its goodwill towards us: {goodwill}% (famines answered or refused), a better price the higher it is."
   },
   "way_section": "ON THE WAY",
   "caravan": "caravan of the {camp}: {units} {good} on the way",
@@ -136,7 +145,8 @@
     "who_caravan": "caravan, {town}",
     "who_ship": "ship, {town}",
     "who_mercenaries": "mercenaries",
-    "who_imports": "rare ore, {town}"
+    "who_imports": "rare ore, {town}",
+    "who_relief": "famine relief, {town}"
   },
   "sign": "{town} {days} d",
   "sign_closed": "{town} closed",
@@ -184,7 +194,8 @@
     "ships_rank": "Ships sail once the merchant house is a Company.",
     "tally": "Trips {trips}, voyages {voyages}, robbed {robbed}, ships lost {lost}, carriers dead {deaths}.",
     "last_trips": "LAST TRIPS",
-    "no_trips": "No trip yet."
+    "no_trips": "No trip yet.",
+    "brigands": "brigands on the road (+{percent}% robbery a leg)"
   },
   "house": {
     "off": "There is no merchant house in this game (trade.house.enabled).",

@@ -559,9 +559,23 @@ export work out of the raid seasons (`trade.export.raidSeasons`). Its complete t
 hair (the avoidable rate up 0.007 per 100 dwarf-years, SE 0.006, carried by one stalled colony). The user adopted it
 as the evidence stands on 2026-12-14: the five switches are on since game 4.1.0 (off on the World map's holds).
 
+4. **Stage 4** (E285, the user's choices of 2026-12-14: both parts, behind two switches, judged by one complete test;
+   raids more often and stronger, within a cap; a famine answered by the council's rule): `trade.wealthRaids`, the
+   treasury and the stores at base prices per dwarf above 300 crowns raising the surface raids' chance and the beasts'
+   number (the named factor `wealth`, each up to twice at the cap, `wealth.js`), and brigands settling for two seasons
+   on the road the caravans walked most (`trade_risks.js`, their robbery added by `caravans.js`); `trade.townEvents`,
+   a town raising its toll, a war's embargo closing it, a famine cutting its makers and calling for grain (the council
+   sends a lot of provisions from what it may sell at the base price for the town's goodwill, which narrows its spread,
+   and refusing costs a little), fairs in spring and autumn when a town wants more and pays more; the Markets tab's days
+   column and the town's detail show the event and goodwill, the Routes tab the brigands. Its complete test (96 games)
+   raised the surface raids 1.13 times with 0.4 more raid deaths a game and the avoidable rate unchanged (-0.006,
+   SE 0.006), but the Age ended 191 ticks later (SE 116, all of it in the hard scenarios) with 2.6 fewer dwarves over
+   the common span (SE 1.8), past two rules fixed before the run; the user adopted it as the evidence stands
+   (2026-12-14): both switches on.
+
 ## 13. Open decisions for the user
 
-Decided by the user on 2026-12-13: 1, 2, 3 and 8 (the column "Decided"); the others stay open.
+Decided by the user on 2026-12-13: 1, 2, 3 and 8, and on 2026-12-14: 5 (the column "Decided"); the others stay open.
 
 | # | Question | Options | Recommended | Decided |
 |---|---|---|---|---|
@@ -569,7 +583,7 @@ Decided by the user on 2026-12-13: 1, 2, 3 and 8 (the column "Decided"); the oth
 | 2 | May money buy what ends an Age (rare minerals, artifacts)? | no; yes at ruinous prices; yes | no: the Age is earned in the Underrealm and the ruins | yes, at ruinous prices (stage 3; under the lode the Age ends with the ore mined, so bought minerals do not end it) |
 | 3 | May food be sold? | never; cured food above the reserve; any food above the reserve | cured food above the reserve | cured food (provisions) above the reserve |
 | 4 | How do caravans carry? | carriers only; pack animals from the herds; bought animals | carriers and pack animals from the herds where there are herds | open |
-| 5 | Does wealth draw raiders? | yes (stage 4); no | yes, measured as its own stage | open |
+| 5 | Does wealth draw raiders? | yes (stage 4); no | yes, measured as its own stage | yes, more often and stronger, within a cap (stage 4, built in E285 with the towns' events; a famine's call answered by the council's rule) |
 | 6 | May money buy immigrants? | no; yes (craftsmen joining) | not at first: growth comes from births | open |
 | 7 | Households and wages, ever? | later (stage 6); never | decide after stage 3 | open |
 | 8 | The coin's name? | crowns, marks, thalers, other | to choose (the Warrior League already has "marks") | crowns (*corone*) |

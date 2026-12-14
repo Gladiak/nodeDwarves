@@ -14,7 +14,8 @@ const { clamp } = require('../../utils');
 const { wrapLine } = require('../format');
 const { seg, rowLength, fitRow, spreadRow, rowToLine, sectionRule, shareBar, buildCard } = require('../guild/guild_visuals');
 const { homePrice, sellFloor, sellable, shortfall, reputationOf } = require('../../simulation/economy/coin_trade');
-const { isTownClosed, moneySettings, quote, townPrice, townSettings } = require('../../simulation/economy/towns');
+const { isTownClosed, moneySettings, quote, townEvent, townPrice, townSettings } = require('../../simulation/economy/towns');
+const { seasonOf } = require('../../simulation/economy/trade_risks');
 const { caravansOn } = require('../../simulation/economy/caravans');
 const { houseOn } = require('../../simulation/economy/merchant_house');
 const { houseLines, routeLines } = require('./trade_tabs');
@@ -25,7 +26,15 @@ const TABS = ['markets', 'routes', 'books', 'house'];
 const WHO_KEYS = {
   merchant: 'trade.books.who_merchant', camps: 'trade.books.who_camps', caravan: 'trade.books.who_caravan',
   ship: 'trade.books.who_ship', mercenaries: 'trade.books.who_mercenaries', imports: 'trade.books.who_imports',
+  relief: 'trade.books.who_relief',
 };
+
+// A town's event in the Markets table's days column (the Merchants' stage 4): its word and colour, or null.
+const EVENT_CELLS = { fair: ['trade.markets.fair', 'report_good'], famine: ['trade.markets.famine', 'report_watch'],
+  embargo: ['trade.markets.war', 'report_watch'], toll: ['trade.markets.toll', 'report_watch'] };
+// A town's event in its detail: what it means for our trade.
+const EVENT_FACTS = { fair: 'trade.detail.event_fair', famine: 'trade.detail.event_famine', embargo: 'trade.detail.event_embargo',
+  toll: 'trade.detail.event_toll' };
 
 // The tabs this game shows: Routes with the caravans on, House with the merchant house on.
 function tradeTabs(config) {
@@ -203,12 +212,14 @@ function marketTable(state, config, width) {
     const closed = isTownClosed(config, state, town);
     const isSelected = selected && town.id === selected.id;
     const way = `${WAY_ICONS[town.way] || '·'} ${t(config, `trade.ways.${town.way}`)}`;
-    const days = closed ? t(config, 'trade.markets.closed') : t(config, 'trade.markets.days_value', { days: town.days });
+    const event = townEvent(config, town);
+    const cell = event ? EVENT_CELLS[event.type] : null;
+    const days = cell ? t(config, cell[0]) : closed ? t(config, 'trade.markets.closed') : t(config, 'trade.markets.days_value', { days: town.days });
     return [
       seg(isSelected ? '▶ ' : '  ', 'menu_heading'),
       seg(town.name.slice(0, 12).padEnd(13), isSelected ? 'menu_selected' : 'menu_value'),
       seg(way.slice(0, 10).padEnd(11), 'menu_text'),
-      seg(days.slice(0, 8).padEnd(9), closed ? 'report_watch' : 'menu_text'),
+      seg(days.slice(0, 8).padEnd(9), cell ? cell[1] : closed ? 'report_watch' : 'menu_text'),
       ...columns.map((good) => {
         const mark = scarcityMark(config, town, good);
         const key = closed ? 'menu_muted' : best[good] === town.id ? 'report_good' : 'menu_text';
@@ -246,6 +257,12 @@ function townDetail(state, config, town, width) {
     const label = ((config.externalCamps.factions || {})[town.factionId] || {}).label || town.factionId;
     facts.push(t(config, 'trade.detail.faction', { faction: label.replace(/ Encampment$/, ''), reputation: Math.round(reputationOf(state, town) * 100) }));
   }
+  const event = townEvent(config, town);
+  if (event) {
+    const seasons = Math.max(1, event.until - seasonOf(config, state.tick));
+    facts.push(t(config, EVENT_FACTS[event.type], { seasons, percent: Math.round(Number(event.extra || 0) * 100) }));
+  }
+  if (Number(town.goodwill || 0) !== 0) facts.push(t(config, 'trade.detail.goodwill', { goodwill: Math.round(Number(town.goodwill) * 100) }));
   facts.push(t(config, 'trade.detail.merchant_side', { side }));
   const leftWidth = 54;
   const rightWidth = Math.max(0, width - leftWidth - 3);

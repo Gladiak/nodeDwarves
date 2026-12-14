@@ -81,6 +81,7 @@
     "myth_awakened": "Mito risvegliato: {label}",
     "myth_faded": "Mito svanito: {label}",
     "tradition_formed": "Nasce una tradizione: {label}",
+    "raid_started_wealth": "Incursione: le belve entrano nella valle, attirate dalla ricchezza della rocca",
     "raid_started": "Incursione: le belve entrano nella valle",
     "raid_no_losses": "Fine incursione: nessuna perdita",
     "raid_slain_loot": "Fine incursione: {n} uccisi, bottino {goods}",
@@ -212,7 +213,18 @@
     "post_built": "Eretto l'emporio sulla strada del villaggio",
     "mercenaries_hired": "Mercenari assoldati per la stagione ({n} corone)",
     "rare_bought": "Comprato {goods} a prezzo rovinoso ({n} corone)",
-    "upgrade_bought": "Comprato {goods} per i miglioramenti ({n} corone)"
+    "upgrade_bought": "Comprato {goods} per i miglioramenti ({n} corone)",
+    "brigands_settled": "Briganti si appostano sulla strada per {town}",
+    "brigands_gone": "La strada per {town} è di nuovo sicura",
+    "toll_raised": "{town} alza il suo pedaggio",
+    "embargo": "La guerra chiude le strade per {town}",
+    "embargo_lifted": "Le strade per {town} si riaprono",
+    "famine_relief": "Carestia a {town}: il consiglio manda {goods} ({n} corone)",
+    "famine_refused": "Carestia a {town}: la colonia non ha grano da cedere",
+    "fair_spring": "{town} tiene la sua fiera di primavera",
+    "fair_autumn": "{town} tiene la sua fiera d'autunno",
+    "fair_summer": "{town} tiene la sua fiera d'estate",
+    "fair_winter": "{town} tiene la sua fiera d'inverno"
   },
   "phrases": {
     "first_hold": "Prima Rocca",

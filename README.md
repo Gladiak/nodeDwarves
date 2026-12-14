@@ -79,7 +79,8 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 - 💰 **Trade and money**: a treasury in crowns, five towns beyond the map's edge whose prices follow what they lack,
   caravans on the trade roads and ships at sea (robbers and storms included), work for export, mercenaries in the
   raid seasons and a merchant house rising through seven ranks; the council keeps what the colony needs and what the
-  next upgrades take.
+  next upgrades take. Wealth has a price: a rich hold draws more beasts and brigands to its busiest road, and the towns
+  raise tolls, go to war, starve (the council may send grain for their goodwill) and hold fairs. 🎪
 - 🧭 **Ventures**: the Explorers' Guild sends parties of idle dwarves on missions off the map, the Warrior League
   holds tournaments, merchants and outside camps trade, and the ruins of a lost civilization hold artifacts.
 - 🏔️ **Every world its own**: twelve kinds, from a sea coast with islands to a plateau cut by canyons, with

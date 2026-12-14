@@ -9,7 +9,7 @@
 
 const { seg, rowLength, fitRow, spreadRow, rowToLine, sectionRule, shareBar, buildCard } = require('../guild/guild_visuals');
 const { wrapLine } = require('../format');
-const { caravanSettings, caravansOn, holdReason, tradingPost, wayTo } = require('../../simulation/economy/caravans');
+const { brigandsChance, caravanSettings, caravansOn, holdReason, tradingPost, wayTo } = require('../../simulation/economy/caravans');
 const { houseEffects, houseOn, ranksOf } = require('../../simulation/economy/merchant_house');
 const { t } = require('../../i18n');
 
@@ -120,8 +120,11 @@ function routeTable(state, config, width) {
     const mode = !route.mode ? t(config, 'trade.routes.mode.none') : t(config, `trade.routes.mode.${route.mode}`);
     const sell = route.sell.map((entry) => `${goodName(config, entry.good)} ${formatNumber(config, entry.units)}`).join(', ');
     const buy = route.buy.map((entry) => `${goodName(config, entry.good)} ${formatNumber(config, entry.units)}`).join(', ');
+    const brigands = route.mode === 'land' ? brigandsChance(state, config, town) : 0;
+    const warning = brigands > 0 ? t(config, 'trade.routes.brigands', { percent: Math.round(brigands * 100) }) : '';
     const plan = !route.open ? t(config, 'trade.markets.closed')
-      : [sell && t(config, 'trade.routes.sells', { goods: sell }), buy && t(config, 'trade.routes.buys', { goods: buy })].filter(Boolean).join('; ') || t(config, 'trade.routes.nothing');
+      : [warning, sell && t(config, 'trade.routes.sells', { goods: sell }), buy && t(config, 'trade.routes.buys', { goods: buy })].filter(Boolean).join('; ')
+        || t(config, 'trade.routes.nothing');
     const isBest = route.open && route.mode && best > 0 && num(route.worth) === best;
     const left = [
       seg(isBest ? '▶ ' : '  ', 'menu_heading'),

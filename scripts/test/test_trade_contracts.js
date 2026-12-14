@@ -22,6 +22,13 @@
 // The fix round (E283): what the next upgrade takes kept before any sale (and nothing for a structure at its top level),
 // fresh food bought only with less than `buyFoodMonths` in store, the next upgrade's iron bought from the treasury into
 // the stores and the ledger.
+// Stage 4 (`trade.wealthRaids`, `trade.townEvents`, on since E285): off, no risks or town events, no `wealth` factor on the raids;
+// the wealth's pull (none up to `reference` crowns a dwarf, capped at `maxExcess`); on a seeded game the books, stores,
+// towns' stocks and purses as before, every event of a known kind and length, a town at war closed, goodwill within
+// [-1, 1], brigands only on a town the caravans walked to, the `wealth` factor on the raids, the same seed the same
+// risks; a famine answered from a surplus (the stores, the town, the treasury's books and the ledger) and refused
+// without one; turning the events off clears them; the Markets and Routes tabs with every event at three sizes in
+// English and Italian; the stage's messages translated.
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
@@ -40,6 +47,10 @@ const { buildLegendSections } = require('../../src/render/panels/legend');
 const { sellFloor, shortfall } = require('../../src/simulation/economy/coin_trade');
 const { updateSpending } = require('../../src/simulation/economy/trade_spending');
 const { nextUpgradeNeeds } = require('../../src/simulation/economy/upgrade_needs');
+const { wealthPull } = require('../../src/simulation/economy/wealth');
+const { updateTradeRisks } = require('../../src/simulation/economy/trade_risks');
+const { isTownClosed, townEvent } = require('../../src/simulation/economy/towns');
+const { brigandsChance } = require('../../src/simulation/economy/caravans');
 
 const SEED = 2800001;
 const TICKS = 4000;
@@ -396,6 +407,205 @@ function checkStageEvents() {
   }
 }
 
+// Stage 4 off: no risks, no town events, no `wealth` factor on the raids; the wealth's pull by its settings.
+function checkStage4Off() {
+  const defaults = loadConfig();
+  assert.equal(defaults.trade.wealthRaids.enabled, true, 'wealth raids on since E285');
+  assert.equal(defaults.trade.townEvents.enabled, true, 'town events on since E285');
+  const config = gameConfig(true, true);
+  config.trade.wealthRaids.enabled = false;
+  config.trade.townEvents.enabled = false;
+  const state = play(config, 2400);
+  assert.equal(state.trade.risks, undefined, 'no risks with stage 4 off');
+  assert(state.trade.towns.every((town) => !('event' in town) && !('goodwill' in town)), 'no town event or goodwill with stage 4 off');
+  const factors = (((state.modifierLedger || {}).raidChance || {}).colony || {}).factors || {};
+  assert(!('wealth' in factors), 'no wealth factor on the raids with stage 4 off');
+  assert.equal(wealthPull(state, config), null, 'no pull with the switch off');
+  const on = structuredClone(config);
+  on.trade.wealthRaids.enabled = true;
+  on.trade.townEvents.enabled = true;
+  const settings = on.trade.wealthRaids;
+  const probe = { stockpile: {}, dwarves: Array.from({ length: 10 }, (_, i) => ({ id: i })), trade: { coins: 0 } };
+  probe.trade.coins = settings.reference * 10;
+  const even = wealthPull(probe, on);
+  assert(even.excess === 0 && even.chance === 1 && even.strength === 1, 'no pull at the reference');
+  probe.trade.coins = settings.reference * 10 * 1.4;
+  const rich = wealthPull(probe, on);
+  assert(Math.abs(rich.excess - 0.4) < 1e-9 && Math.abs(rich.chance - (1 + settings.chanceSlope * 0.4)) < 1e-9, 'the pull grows with the excess');
+  probe.trade.coins = settings.reference * 10 * 50;
+  const capped = wealthPull(probe, on);
+  assert.equal(capped.excess, settings.maxExcess, 'the excess capped');
+  assert(Math.abs(capped.strength - (1 + settings.strengthSlope * settings.maxExcess)) < 1e-9, 'the strength capped');
+}
+
+function stage4Config() {
+  const config = gameConfig(true, true);
+  config.trade.wealthRaids.enabled = true;
+  config.trade.townEvents.enabled = true;
+  return config;
+}
+
+// Stage 4 on a seeded game: the books as before, events of known kinds and lengths, brigands where caravans walk.
+function checkStage4() {
+  const config = stage4Config();
+  const events = config.trade.townEvents;
+  const money = config.trade.money;
+  const kinds = new Set(['toll', 'embargo', 'famine', 'fair']);
+  const seen = new Set();
+  const state = play(config, STAGE_TICKS, (current, tick) => {
+    const trade = current.trade;
+    const books = money.startPurse + trade.total.income - trade.total.expense;
+    assert(Math.abs(books - trade.coins) < 1e-6, `tick ${tick}: treasury ${trade.coins} equals the books ${books}`);
+    for (const [good, units] of Object.entries(current.stockpile)) assert(units >= -1e-9, `tick ${tick}: ${good} ${units} in store`);
+    for (const town of trade.towns) {
+      for (const [good, units] of Object.entries(town.stock)) assert(units >= 0, `tick ${tick}: ${town.name} ${good} ${units}`);
+      assert(town.purse >= 0, `tick ${tick}: ${town.name}'s purse`);
+      const goodwill = Number(town.goodwill || 0);
+      assert(goodwill >= -1 && goodwill <= 1, `tick ${tick}: ${town.name}'s goodwill ${goodwill}`);
+      const event = town.event;
+      if (!event) continue;
+      assert(kinds.has(event.type), `tick ${tick}: ${town.name}'s event ${event.type}`);
+      seen.add(event.type);
+      const length = event.until - event.since;
+      if (event.type === 'fair') assert.equal(length, 1, 'a fair lasts its season');
+      else {
+        const [low, high] = events[event.type].seasons;
+        assert(length >= low && length <= high, `tick ${tick}: ${event.type} lasts ${length} seasons`);
+      }
+      if (event.type === 'embargo') assert(isTownClosed(config, current, town), `tick ${tick}: ${town.name} at war is closed`);
+      if (event.type === 'toll') assert.equal(event.extra, events.toll.extra, 'the toll\'s rise');
+    }
+    const brigands = trade.risks && trade.risks.brigands;
+    if (brigands) {
+      const town = trade.towns.find((entry) => entry.id === brigands.townId);
+      assert(town, `tick ${tick}: brigands on a known road`);
+      assert.equal(brigands.until - brigands.since, config.trade.wealthRaids.brigands.seasons, 'the brigands\' stay');
+      assert(brigandsChance(current, config, town) > 0, `tick ${tick}: the brigands raise that road's robbery`);
+      for (const other of trade.towns) if (other !== town) assert.equal(brigandsChance(current, config, other), 0, 'brigands on one road only');
+    }
+  });
+  const stats = state.trade.risks.stats;
+  assert(stats.fair >= 1 && stats.toll + stats.embargo + stats.famine >= 1, `events drawn: ${JSON.stringify(stats)}`);
+  assert(seen.has('fair'), 'a fair held');
+  const factors = (((state.modifierLedger || {}).raidChance || {}).colony || {}).factors || {};
+  assert(Number(factors.wealth) >= 1, 'the wealth factor on the raids');
+  const replay = play(config, STAGE_TICKS);
+  assert.deepEqual(replay.trade.risks, state.trade.risks, 'the same seed keeps the same risks');
+  assert.deepEqual(replay.trade.towns, state.trade.towns, 'the same seed keeps the same towns');
+  return { config, state };
+}
+
+// A famine answered from a surplus and refused without one; the events cleared once turned off.
+function checkFamine({ config, state }) {
+  const famineConfig = structuredClone(config);
+  const events = famineConfig.trade.townEvents;
+  events.toll.chance = 0;
+  events.embargo.chance = 0;
+  events.famine.chance = 1;
+  events.fair.seasons = [];
+  famineConfig.trade.wealthRaids.enabled = false;
+  const relief = events.famine.relief;
+  const answered = structuredClone(state);
+  for (const town of answered.trade.towns) {
+    delete town.event;
+    town.goodwill = 0;
+    town.purse = 1e6;
+  }
+  answered.trade.risks.season = -1;
+  answered.stockpile[relief.good] = sellFloor(answered, famineConfig, relief.good) + relief.lot * answered.trade.towns.length + 10;
+  const coins = answered.trade.coins;
+  const stock = answered.stockpile[relief.good];
+  const original = Math.random;
+  Math.random = mulberry32(7);
+  try { updateTradeRisks(answered, famineConfig); } finally { Math.random = original; }
+  const towns = answered.trade.towns;
+  assert(towns.every((town) => town.event && town.event.type === 'famine'), 'every town in famine');
+  assert(towns.every((town) => Math.abs(town.goodwill - relief.goodwill) < 1e-9), 'every famine answered raises goodwill');
+  assert.equal(answered.stockpile[relief.good], stock - relief.lot * towns.length, 'the relief out of the stores');
+  const price = famineConfig.trade.money.base[relief.good] * relief.priceRatio;
+  assert(Math.abs(answered.trade.coins - coins - price * relief.lot * towns.length) < 1e-6, 'the relief paid at the fair price');
+  const books = famineConfig.trade.money.startPurse + answered.trade.total.income - answered.trade.total.expense;
+  assert(Math.abs(books - answered.trade.coins) < 1e-6, 'the treasury still the books');
+  assert.equal(answered.trade.ledger[answered.trade.ledger.length - 1].who, 'relief', 'the relief in the ledger');
+  const refused = structuredClone(state);
+  for (const town of refused.trade.towns) {
+    delete town.event;
+    town.goodwill = 0;
+  }
+  refused.trade.risks.season = -1;
+  refused.stockpile[relief.good] = 0;
+  Math.random = mulberry32(7);
+  try { updateTradeRisks(refused, famineConfig); } finally { Math.random = original; }
+  assert(refused.trade.towns.every((town) => Math.abs(town.goodwill - events.famine.refusedGoodwill) < 1e-9), 'a famine refused lowers goodwill');
+  const offConfig = structuredClone(config);
+  offConfig.trade.townEvents.enabled = false;
+  offConfig.trade.wealthRaids.enabled = false;
+  withoutRandom(() => updateTradeRisks(answered, offConfig));
+  assert.equal(answered.trade.risks, undefined, 'the risks cleared once off');
+  assert(answered.trade.towns.every((town) => !('event' in town) && !('goodwill' in town)), 'the town events cleared once off');
+  assert(answered.trade.towns.every((town) => townEvent(config, { ...town, event: { type: 'fair' } }) && !townEvent(offConfig, { ...town, event: { type: 'fair' } })),
+    'a town event read only with the switch on');
+}
+
+// The Markets and Routes tabs with every kind of event and brigands, at three sizes in English and Italian.
+function checkStage4Views({ config, state }) {
+  const view = structuredClone(state);
+  const types = ['fair', 'famine', 'embargo', 'toll'];
+  view.trade.towns.forEach((town, index) => {
+    if (index < types.length) town.event = { type: types[index], since: view.trade.risks.season, until: view.trade.risks.season + 2, extra: types[index] === 'toll' ? 0.1 : undefined };
+    town.goodwill = index === 0 ? 0.3 : -0.1;
+  });
+  const road = view.trade.towns[4] || view.trade.towns[0];
+  view.trade.risks.brigands = { townId: road.id, since: view.trade.risks.season, until: view.trade.risks.season + 2 };
+  const before = JSON.stringify(view);
+  const tabs = tradeTabs(config);
+  for (const [columns, rows] of SIZES) {
+    const size = buildRuntime(config.display, { columns, rows });
+    for (const lang of ['en', 'it']) {
+      const panelConfig = structuredClone(config);
+      panelConfig.display.language = lang;
+      for (const town of view.trade.towns) {
+        for (const id of ['markets', 'routes']) {
+          const shown = { ...view, ui: { ...(view.ui || {}), tradePanel: { open: true, tab: tabs.indexOf(id), town: town.id, scroll: 0 } } };
+          const panel = withoutRandom(() => buildTradePanel(shown, panelConfig, size));
+          assert(panel, `${columns}x${rows} ${lang} ${id}: the panel`);
+          const text = panel.lines.map((line) => (typeof line === 'string' ? line : line.text)).join('\n');
+          panel.lines.forEach((line, index) => {
+            const row = typeof line === 'string' ? line : line.text;
+            assert(Array.from(row).length <= panel.width, `${columns}x${rows} ${lang} ${id}: row ${index} wider than the panel`);
+          });
+          const raw = text.match(RAW);
+          assert(!raw, `${columns}x${rows} ${lang} ${id}: raw key ${raw && raw[0]}`);
+          if (id === 'markets' && rows >= 40) assert(text.includes(lang === 'it' ? 'fiera' : 'fair'), `${columns}x${rows} ${lang}: the fair in the Markets table`);
+        }
+      }
+    }
+  }
+  assert.equal(JSON.stringify(view), before, 'drawing stage 4 changed the state');
+}
+
+// Stage 4's messages in Italian.
+function checkStage4Events() {
+  const config = loadConfig();
+  config.display.language = 'it';
+  const messages = [
+    "Raid: beasts enter the valley, drawn by the hold's wealth",
+    'Brigands settle on the road to Brackenford',
+    'The road to Brackenford is safe again',
+    'Brackenford raises its toll',
+    'War closes the roads to Brackenford',
+    'The roads to Brackenford open again',
+    'Famine in Brackenford: the council sends 150 provisions (1500 crowns)',
+    'Famine in Brackenford: the colony has no grain to spare',
+    'Brackenford holds its spring fair',
+    'Brackenford holds its autumn fair',
+  ];
+  for (const message of messages) {
+    const text = translateEventText(message, config);
+    assert(text !== message && !/crowns|provisions|Brigands|Famine|raises|holds its|War closes|wealth/.test(text), `translated: ${text}`);
+  }
+}
+
 function main() {
   checkOff();
   checkStagesOff();
@@ -406,6 +616,11 @@ function main() {
   checkEvents();
   checkStageViews(checkStages());
   checkStageEvents();
+  checkStage4Off();
+  const stage4 = checkStage4();
+  checkFamine(stage4);
+  checkStage4Views(stage4);
+  checkStage4Events();
   console.log('trade contracts: ok');
 }
 

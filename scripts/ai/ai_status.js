@@ -65,9 +65,13 @@ function explain(entry) {
   const baseline = entry.baseline;
   if (gate.path === 'baseline' && baseline) {
     const d = baseline.primary.vsAgainst;
+    // With the Age mode the first number is the Age end and the population over the common span (E238).
+    const level = ageMode(rule) && d.ageEnd && d.spanPop
+      ? `${ageShift(-d.ageEnd.mean)}, ${signed(d.spanPop.mean, 1)} dwarves over the common span`
+      : `reward per tick ${signed(d.rpp.mean, 4)}, second-half population ${signed(d.latePop.mean, 1)}`;
     return [`not clearly better than the council at ${rule.horizon}, but not worse than the council over all ${baseline.primary.games} games `
-      + `(${baseline.primary.fixed} fixed + ${baseline.primary.fresh} fresh): reward per tick ${signed(d.rpp.mean, 4)}, `
-      + `second-half population ${signed(d.latePop.mean, 1)}, avoidable deaths ${signed(d.avoidable.mean, 1)} per game`,
+      + `(${baseline.primary.fixed} fixed + ${baseline.primary.fresh} fresh): ${level}, `
+      + `avoidable deaths ${signed(d.avoidable.mean, 1)} per game`,
     `${baseline.guard ? `and no more extinctions or avoidable deaths at ${rule.guardHorizon} over all ${baseline.guard.games} games; ` : ''}`
       + 'it becomes the base champion every later candidate must beat'];
   }

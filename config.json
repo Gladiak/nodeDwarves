@@ -2909,6 +2909,14 @@
         "trade.mercenaries": "notable",
         "trade.upgrade_bought": "notable",
         "trade.rare_bought": "notable",
+        "trade.brigands": "notable",
+        "trade.brigands_gone": "notable",
+        "trade.toll": "notable",
+        "trade.embargo": "notable",
+        "trade.embargo_lifted": "notable",
+        "trade.famine_relief": "notable",
+        "trade.famine_refused": "notable",
+        "trade.fair": "notable",
         "combat.ruins_expedition_started": "notable",
         "combat.ruins_expedition_succeeded": "major",
         "combat.ruins_expedition_failed": "major",
@@ -2976,6 +2984,7 @@
         "underrealm.gate_discovered": "major",
         "underrealm.lift_completed": "major",
         "underrealm.rare_resource_found": "notable",
+        "underrealm.delver_oath_failed": "notable",
         "wildlife.hunt_death": "major",
         "fishery.treasure_crate": "ambient",
         "fishery.treasure_chest": "notable",
@@ -5590,6 +5599,30 @@
         { "id": "royal", "points": 350000, "maxActive": 3 }
       ],
       "storyLimit": 12
+    },
+    "wealthRaids": {
+      "enabled": true,
+      "reference": 300,
+      "maxExcess": 1,
+      "chanceSlope": 0.5,
+      "strengthSlope": 0.5,
+      "brigands": { "chance": 0.15, "seasons": 2, "minTrips": 3, "extra": 0.06 }
+    },
+    "townEvents": {
+      "enabled": true,
+      "toll": { "chance": 0.05, "seasons": [2, 4], "extra": 0.1 },
+      "embargo": { "chance": 0.03, "seasons": [1, 2] },
+      "famine": {
+        "chance": 0.04,
+        "seasons": [1, 2],
+        "goods": ["food", "provisions"],
+        "stockShare": 0.3,
+        "make": 0.3,
+        "relief": { "good": "provisions", "lot": 150, "priceRatio": 1, "goodwill": 0.3 },
+        "refusedGoodwill": -0.1
+      },
+      "fair": { "seasons": ["spring", "autumn"], "demand": 1.5 },
+      "goodwillDecayPerYear": 0.2
     }
   },
   "preservation": {

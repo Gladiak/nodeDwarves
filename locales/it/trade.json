@@ -87,7 +87,11 @@
     "days_value": "{days} g",
     "closed": "chiusa",
     "home": "Casa",
-    "home_note": "nostro prezzo"
+    "home_note": "nostro prezzo",
+    "fair": "fiera",
+    "famine": "carestia",
+    "war": "guerra",
+    "toll": "pedaggio▲"
   },
   "detail": {
     "title": "{town}, {kind} a {side}, {days} giorni per {way}",
@@ -100,7 +104,12 @@
     "traded": "Il nostro commercio con lei: {sold} ¤ vendute, {bought} ¤ comprate.",
     "closed_in": "La sua via chiude in {seasons}.",
     "faction": "Patria della {faction}: reputazione {reputation}%, prezzi migliori quanto più è alta.",
-    "merchant_side": "Il suo mercante arriva dal bordo {side}."
+    "merchant_side": "Il suo mercante arriva dal bordo {side}.",
+    "event_fair": "Una fiera in questa stagione: la sua folla paga di più ogni bene.",
+    "event_toll": "Ha alzato il pedaggio per le nostre carovane del {percent}%, per altre {seasons} stagioni.",
+    "event_embargo": "In guerra: le sue strade ci sono chiuse per altre {seasons} stagioni.",
+    "event_famine": "Carestia: i suoi campi hanno fallito e il cibo vi è caro, per altre {seasons} stagioni.",
+    "goodwill": "La sua benevolenza verso di noi: {goodwill}% (carestie aiutate o rifiutate), prezzi migliori quanto più è alta."
   },
   "way_section": "IN VIAGGIO",
   "caravan": "carovana della {camp}: {units} {good} in arrivo",
@@ -136,7 +145,8 @@
     "who_caravan": "carovana, {town}",
     "who_ship": "nave, {town}",
     "who_mercenaries": "mercenari",
-    "who_imports": "minerale raro, {town}"
+    "who_imports": "minerale raro, {town}",
+    "who_relief": "soccorso per la carestia, {town}"
   },
   "sign": "{town} {days} g",
   "sign_closed": "{town} chiusa",
@@ -184,7 +194,8 @@
     "ships_rank": "Le navi salpano quando la casata diventa una Compagnia.",
     "tally": "Viaggi {trips}, traversate {voyages}, rapine {robbed}, navi perdute {lost}, portatori morti {deaths}.",
     "last_trips": "ULTIMI VIAGGI",
-    "no_trips": "Ancora nessun viaggio."
+    "no_trips": "Ancora nessun viaggio.",
+    "brigands": "briganti sulla strada (+{percent}% di furto a tratto)"
   },
   "house": {
     "off": "In questa partita non c'è una casata mercantile (trade.house.enabled).",

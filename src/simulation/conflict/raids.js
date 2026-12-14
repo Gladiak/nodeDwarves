@@ -19,6 +19,7 @@ const { shuffleInPlace } = require('../random');
 const { isAdult } = require('../people/life_stages');
 const { guildFactor } = require('../guild/guild_effects');
 const { mercenaryFactor } = require('../economy/mercenaries');
+const { wealthPull } = require('../economy/wealth');
 const { moveDwarf, moveTowardsStep, findEdgeWalkablePosition, findAnyWalkablePosition, worldStepsThisTick } = require('../people/movement');
 const { interceptStrike } = require('./patrols');
 
@@ -102,9 +103,11 @@ function updateRaidStart(state, config, runtime) {
   const chanceConfig = raidConfig.chance || {};
   const chanceMin = clamp(Number(chanceConfig.min ?? 0), 0, 1);
   const chanceMax = clamp(Number(chanceConfig.max ?? chanceMin), 0, 1);
-  const chance = clamp(composeModifiers(state, config, 'raidChance', 'colony', lerp(chanceMin, chanceMax, difficulty), [
-    ['world', getWorldFactor(state, 'raidChance')],
-  ]), 0, 1);
+  // A rich colony draws raiders (`trade.wealthRaids`, the Merchants' stage 4): the factor `wealth`, only with the switch on.
+  const pull = wealthPull(state, config);
+  const factors = [['world', getWorldFactor(state, 'raidChance')]];
+  if (pull) factors.push(['wealth', pull.chance]);
+  const chance = clamp(composeModifiers(state, config, 'raidChance', 'colony', lerp(chanceMin, chanceMax, difficulty), factors), 0, 1);
   if (Math.random() >= chance) {
     return;
   }
@@ -121,12 +124,14 @@ function startRaid(state, config, runtime, raidConfig, seasonIndex) {
   raidState.ticksRemaining = duration;
   raidState.duration = duration;
   raidState.lastSeasonIndex = seasonIndex;
-  raidState.beasts = spawnRaidBeasts(state, runtime, raidConfig);
+  const pull = wealthPull(state, config);
+  raidState.beasts = spawnRaidBeasts(state, runtime, raidConfig, pull ? pull.strength : 1);
   raidState.spawned = raidState.beasts.length;
   raidState.seasonName = state.season ? state.season.name : null;
   state.raid = raidState;
   raidStats.count = Number(raidStats.count || 0) + 1;
-  emitSurfaceRaidStarted(state, config, raidState, 'Raid: beasts enter the valley');
+  const drawn = pull && pull.excess > 0;
+  emitSurfaceRaidStarted(state, config, raidState, drawn ? "Raid: beasts enter the valley, drawn by the hold's wealth" : 'Raid: beasts enter the valley');
 }
 
 // Advance raid state and conclude when the timer ends.
@@ -489,7 +494,8 @@ function addRaidLoot(raidStats, stolen) {
 }
 
 // Spawn raid beasts based on population size.
-function spawnRaidBeasts(state, runtime, raidConfig) {
+// `strength` (the wealth's pull, 1 without it) scales the count and its maximum.
+function spawnRaidBeasts(state, runtime, raidConfig, strength = 1) {
   if (!runtime || runtime.gridWidth <= 0 || runtime.gridHeight <= 0) {
     return [];
   }
@@ -498,8 +504,8 @@ function spawnRaidBeasts(state, runtime, raidConfig) {
   const maxCount = Math.max(minCount, Number(beastConfig.max ?? minCount));
   const perPop = Math.max(1, Number(beastConfig.perPop ?? 15));
   const population = Math.max(0, state.dwarves.length);
-  let count = Math.round(population / perPop);
-  count = clamp(count, minCount, maxCount);
+  let count = Math.round(population / perPop * strength);
+  count = clamp(count, minCount, strength === 1 ? maxCount : Math.round(maxCount * strength));
 
   const beasts = [];
   for (let i = 0; i < count; i += 1) {

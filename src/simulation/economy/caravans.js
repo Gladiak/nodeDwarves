@@ -27,7 +27,7 @@ const { clearDeadSocialLinks } = require('../culture/social_drama');
 const { resolveDwarfIdentity } = require('../../identity/dwarf_identity');
 const { buildSecondaryActor, buildSettlementActor, emitSecondaryEvent } = require('../narrative/secondary_events');
 const { buyFromTown, homePrice, reputationOf, sellToTown, sellable, shortfall } = require('./coin_trade');
-const { isTownClosed, moneySettings, quote, seaSide, townSettings } = require('./towns');
+const { isTownClosed, moneySettings, quote, seaSide, townEvent, townSettings } = require('./towns');
 const { recordDeal } = require('./treasury');
 const { tradeRoad } = require('./trade_roads');
 const { addPoints, foundHouse, houseEffects, tellStory } = require('./merchant_house');
@@ -146,14 +146,26 @@ registerTaskProvider({
 });
 
 // The margins a caravan trades at: sales lose the toll (cut by the house's leagues) and gain the house's better
-// spread; purchases gain the spread.
-function margins(state, config) {
+// spread; purchases gain the spread. A town that raised its toll (`trade.townEvents.toll`, the Merchants' stage 4)
+// adds its rise to the toll.
+function margins(state, config, town = null) {
   const settings = caravanSettings(config);
   const effects = houseEffects(state, config);
+  const event = townEvent(config, town);
+  const toll = num(settings.toll) + (event && event.type === 'toll' ? num(event.extra) : 0);
   return {
-    sell: num(settings.toll) * (1 - effects.tollCut) - effects.spreadCut,
+    sell: toll * (1 - effects.tollCut) - effects.spreadCut,
     buy: -effects.spreadCut,
   };
+}
+
+// The brigands' extra robbery chance on one leg to `town` (`trade.wealthRaids.brigands`, the Merchants' stage 4:
+// a band settled on the busiest road), cut by the house's escort; 0 elsewhere or with the switch off.
+function brigandsChance(state, config, town) {
+  const wealth = config.trade && config.trade.wealthRaids;
+  const brigands = state.trade && state.trade.risks && state.trade.risks.brigands;
+  if (!wealth || wealth.enabled !== true || !brigands || !town || brigands.townId !== town.id) return 0;
+  return num(wealth.brigands.extra) * houseEffects(state, config).escort / 2;
 }
 
 // Whether a ship may sail now: ships on, allowed by the house, a jetty to sail from.
@@ -186,7 +198,6 @@ function planRoutes(state, config) {
   const caravans = ensureCaravans(state);
   const post = tradingPost(state);
   const money = moneySettings(config);
-  const margin = margins(state, config);
   const premium = Math.max(0, num(settings.minPremium, 1.1));
   const towns = state.trade.towns.map((town) => ({ town, mode: wayTo(state, config, town, post), open: !isTownClosed(config, state, town) }));
   const usable = towns.filter((entry) => entry.mode && entry.open);
@@ -198,7 +209,7 @@ function planRoutes(state, config) {
     let best = null;
     for (const entry of usable) {
       const lot = Math.min(units, tripCapacity(settings, entry.mode));
-      const price = quote(config, entry.town, good, lot, 'sell', reputationOf(state, entry.town)) * (1 - margin.sell);
+      const price = quote(config, entry.town, good, lot, 'sell', reputationOf(state, entry.town)) * (1 - margins(state, config, entry.town).sell);
       if (price >= home * premium && (!best || price > best.price)) best = { entry, price, lot };
     }
     if (best) orders.get(best.entry.town.id).sell.push({ good, units: best.lot, price: best.price });
@@ -210,7 +221,7 @@ function planRoutes(state, config) {
     let best = null;
     for (const entry of usable) {
       const lot = Math.min(units, tripCapacity(settings, entry.mode));
-      const price = quote(config, entry.town, good, lot, 'buy', reputationOf(state, entry.town)) * (1 + margin.buy);
+      const price = quote(config, entry.town, good, lot, 'buy', reputationOf(state, entry.town)) * (1 + margins(state, config, entry.town).buy);
       if (price <= cap && (!best || price < best.price)) best = { entry, price, lot };
     }
     if (best) orders.get(best.entry.town.id).buy.push({ good, units: best.lot, price: best.price });
@@ -226,6 +237,9 @@ function planRoutes(state, config) {
       worth += units * sale.price;
     }
     for (const want of order.buy) worth += Math.max(0, homePrice(state, config, want.good) - want.price) * want.units;
+    // Brigands on the road: the council counts the share of the cargo they may take on the two legs.
+    const brigands = entry.mode === 'land' ? brigandsChance(state, config, entry.town) : 0;
+    if (brigands > 0) worth *= 1 - Math.min(1, 2 * brigands * num((settings.robbery || {}).cargoShare));
     return { townId: entry.town.id, mode: entry.mode, open: entry.open, sell: order.sell, buy: order.buy, worth: Math.round(worth) };
   });
 }
@@ -448,6 +462,11 @@ function robberyChance(state, config, settings) {
   return (num(robbery.base, 0.02) + num(robbery.raiderCamp, 0.04) * raiders) * houseEffects(state, config).escort / 2;
 }
 
+// One leg's robbery chance on the road to `town`: the roads' own and the brigands' on that road.
+function legRobberyChance(state, config, settings, town) {
+  return robberyChance(state, config, settings) + brigandsChance(state, config, town);
+}
+
 // The risks of one leg: robbers on the road, a storm at sea. True when the trip ends here (the ship lost, every
 // carrier dead).
 function runRisk(state, config, settings, caravan, town) {
@@ -466,7 +485,7 @@ function runRisk(state, config, settings, caravan, town) {
     return true;
   }
   const robbery = settings.robbery || {};
-  if (Math.random() >= robberyChance(state, config, settings)) return false;
+  if (Math.random() >= legRobberyChance(state, config, settings, town)) return false;
   caravan.robbed = true;
   caravans.stats.robbed += 1;
   const goods = caravan.phase === 'out' ? caravan.cargo : caravan.bought;
@@ -486,7 +505,7 @@ function runRisk(state, config, settings, caravan, town) {
 // The caravan at its town: the Kontor's goods and the cargo sold (cut to a fair price where the house keeps a
 // Kontor, the rest left there), the purchases bought into the cargo's free room.
 function trade(state, config, settings, caravan, town) {
-  const margin = margins(state, config);
+  const margin = margins(state, config, town);
   const effects = houseEffects(state, config);
   const house = state.trade.house;
   const kontor = effects.kontor && house ? (house.kontore[town.id] || (house.kontore[town.id] = {})) : null;
@@ -629,5 +648,6 @@ function roadIndex(caravan) {
 }
 
 module.exports = {
-  caravanSettings, caravansOn, ensureCaravans, holdReason, planRoutes, roadIndex, seaSide, shipJetty, tradingPost, updateCaravans, wayTo,
+  brigandsChance, caravanSettings, caravansOn, ensureCaravans, holdReason, planRoutes, roadIndex, seaSide, shipJetty, tradingPost, updateCaravans,
+  wayTo,
 };

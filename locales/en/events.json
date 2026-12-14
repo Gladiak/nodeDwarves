@@ -81,6 +81,7 @@
     "myth_awakened": "Myth awakened: {label}",
     "myth_faded": "Myth faded: {label}",
     "tradition_formed": "Tradition formed: {label}",
+    "raid_started_wealth": "Raid: beasts enter the valley, drawn by the hold's wealth",
     "raid_started": "Raid: beasts enter the valley",
     "raid_no_losses": "Raid ended: no losses",
     "raid_slain_loot": "Raid ended: {n} slain, loot {goods}",
@@ -212,7 +213,18 @@
     "post_built": "Trading post raised by the village road",
     "mercenaries_hired": "Mercenaries hired for the season ({n} crowns)",
     "rare_bought": "Bought {goods} at a ruinous price ({n} crowns)",
-    "upgrade_bought": "Bought {goods} for the upgrades ({n} crowns)"
+    "upgrade_bought": "Bought {goods} for the upgrades ({n} crowns)",
+    "brigands_settled": "Brigands settle on the road to {town}",
+    "brigands_gone": "The road to {town} is safe again",
+    "toll_raised": "{town} raises its toll",
+    "embargo": "War closes the roads to {town}",
+    "embargo_lifted": "The roads to {town} open again",
+    "famine_relief": "Famine in {town}: the council sends {goods} ({n} crowns)",
+    "famine_refused": "Famine in {town}: the colony has no grain to spare",
+    "fair_spring": "{town} holds its spring fair",
+    "fair_autumn": "{town} holds its autumn fair",
+    "fair_summer": "{town} holds its summer fair",
+    "fair_winter": "{town} holds its winter fair"
   },
   "phrases": {
     "first_hold": "First Hold",

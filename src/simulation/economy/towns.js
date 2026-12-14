@@ -131,8 +131,18 @@ function balanceStock(config, town, good) {
   return Math.max(0, wantedStock(config, town, good) * (1 - gap));
 }
 
-// Whether a town's way is closed in the current season (passes and the sea in winter).
+// A town's event in force (`trade.townEvents`, the Merchants' stage 4: a toll raised, an embargo, a famine, a fair),
+// or null; none with the switch off, whatever a save holds.
+function townEvent(config, town) {
+  const events = config && config.trade && config.trade.townEvents;
+  if (!events || events.enabled !== true || !town || !town.event) return null;
+  return town.event;
+}
+
+// Whether a town's way is closed in the current season (passes and the sea in winter, or a war's embargo).
 function isTownClosed(config, state, town) {
+  const event = townEvent(config, town);
+  if (event && event.type === 'embargo') return true;
   const way = townSettings(config).ways[town.way] || {};
   const season = state && state.season ? state.season.name : null;
   return Array.isArray(way.closed) && way.closed.includes(season);
@@ -143,7 +153,10 @@ function townPrice(config, town, good, stock = town.stock[good]) {
   const money = moneySettings(config);
   const base = num((money.base || {})[good]);
   const elasticity = num(ownValue(money.elasticity, good), num((money.elasticity || {}).default, 1));
-  const wanted = wantedStock(config, town, good);
+  const event = townEvent(config, town);
+  // A fair's crowds want more of every good, so it pays more.
+  const fair = event && event.type === 'fair' ? Number(config.trade.townEvents.fair.demand) : 1;
+  const wanted = wantedStock(config, town, good) * fair;
   const bounds = money.priceRatio || { min: 0.3, max: 6 };
   const ratio = wanted > 0 ? Math.pow(wanted / Math.max(1e-6, stock), elasticity) : 1;
   return base * Math.min(num(bounds.max, 6), Math.max(num(bounds.min, 0.3), ratio));
@@ -176,6 +189,9 @@ function advanceTowns(config, state, towns) {
   const { gain, min, max } = settings.regulation;
   const share = every / yearTicksOf(config);
   for (const town of towns) {
+    // A famine: the town's fields fail, its makers of the famine's goods make a share of their output.
+    const event = townEvent(config, town);
+    const famine = event && event.type === 'famine' ? config.trade.townEvents.famine : null;
     for (const good of goodsOf(config)) {
       const demand = num((settings.demandPerTick || {})[good]) * town.size;
       const wanted = wantedStock(config, town, good);
@@ -184,7 +200,8 @@ function advanceTowns(config, state, towns) {
       const ratio = Math.min(max, Math.max(min, 1 + gain * gap));
       const season = seasonal.has(good) && seasonName ? num((modifiers[seasonName] || {}).gatherYield, 1) / meanYield : 1;
       const weather = good === 'food' ? num(climate, 1) : 1;
-      const made = demand * ratio * makeFactor(config, town.kind, good) * season * weather;
+      const failed = famine && famine.goods.includes(good) ? Number(famine.make) : 1;
+      const made = demand * ratio * makeFactor(config, town.kind, good) * season * weather * failed;
       town.stock[good] = Math.max(0, stock + (made - demand) * every);
     }
     const purseYear = num(settings.purseYear) * town.size;
@@ -193,6 +210,6 @@ function advanceTowns(config, state, towns) {
 }
 
 module.exports = {
-  advanceTowns, drawTowns, isMoneyOn, isRareGood, isTownClosed, moneySettings, quote, seaSide, townPrice,
+  advanceTowns, drawTowns, isMoneyOn, isRareGood, isTownClosed, moneySettings, quote, seaSide, townEvent, townPrice,
   townSettings, wantedStock, yearTicksOf,
 };

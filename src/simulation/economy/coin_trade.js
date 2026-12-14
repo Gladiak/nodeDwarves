@@ -99,10 +99,13 @@ function homePrice(state, config, good) {
 }
 
 // A faction's reputation with the colony (the contracts' books), -1..1.
+// With the towns' events on (the Merchants' stage 4) a town's goodwill (a famine answered or refused) adds to it.
+// (`town.goodwill`, kept only while the events are on: `trade_risks.js` clears it when they are turned off).
 function reputationOf(state, town) {
+  if (!town) return 0;
   const reputations = state.contracts && state.contracts.reputations;
-  if (!town || !town.factionId || !reputations) return 0;
-  return Math.max(-1, Math.min(1, num(reputations[town.factionId])));
+  const faction = town.factionId && reputations ? num(reputations[town.factionId]) : 0;
+  return Math.max(-1, Math.min(1, faction + num(town.goodwill)));
 }
 
 // Sell up to `amount` of `good` to `town` for `kind`, cut to what its purse pays; the units and coins sold. With

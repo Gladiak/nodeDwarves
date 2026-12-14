@@ -77,6 +77,7 @@ const { updateCoastalWater } = require('./economy/coastal_water');
 const { updateGuild } = require('./guild/explorers_guild');
 const { updateTrade } = require('./economy/coin_trade');
 const { updateCaravans } = require('./economy/caravans');
+const { updateTradeRisks } = require('./economy/trade_risks');
 const { updateSpending } = require('./economy/trade_spending');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
@@ -111,6 +112,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('updateClimate', () => updateClimate(state, config));
   // The Merchants (TRADE.md stage 1, `trade.money`): the treasury's year and the towns beyond the map; off by default.
   inStream('updateTrade', () => updateTrade(state, config));
+  inStream('updateTradeRisks', () => updateTradeRisks(state, config));
   inStream('updateWarriors', () => updateWarriors(state, config, resolvedAction));
   inStream('updateWeather', () => updateWeather(state, config));
   measureFlow(state, 'raids', () => inStream('updateRaidStart', () => updateRaidStart(state, config, runtime)));
