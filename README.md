@@ -4,10 +4,11 @@ NodeDwarves is an autonomous dwarf-colony simulator drawn in characters, in your
 Found a hold, watch it react to shortages, raids and crises, and tune it like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-**v4.1.0 — Crowns and Caravans** brings the Merchants and money to the hold. 💰 The council sells what the colony has to spare to five
-towns beyond the map's edge for crowns, buys what it lacks, sends caravans and ships, and spends the treasury on the
-next upgrades of the mines and tools. Its merchant house climbs from a Shop to a Royal house. Press `t` for the
-trade panel. 🐫⛵ v4.0.0 brought the Annals (`A` in the start menu), the desktop app for macOS, Windows and Linux,
+**v4.2.0 — Fairs and Famines** gives wealth a price. 🎪 A rich hold draws more and stronger raids and brigands to its
+busiest trade road, and the towns beyond the map's edge raise tolls, go to war, starve and hold fairs; the council
+sends grain to a town in famine and the town remembers it. Births no longer stall when the harvest falls just short.
+v4.1.0 brought the Merchants and money: the council trades with five towns for crowns, sends caravans and ships, and
+spends the treasury on the colony's upgrades (`t` for the trade panel). 💰🐫⛵ v4.0.0 brought the Annals (`A` in the start menu), the desktop app for macOS, Windows and Linux,
 and cart tracks and footpaths. Earlier releases and their notes are on the
 [releases page](https://github.com/Gladiak/nodeDwarves/releases).
 

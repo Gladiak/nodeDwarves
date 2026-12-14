@@ -35,7 +35,7 @@ or `FISHING.md 14.4` into the third, `LODE.md 13.2` into the fourth, and `DESKTO
 
 Contents:
 1. Goal and game specification
-2. Where the game stands (v4.1.0)
+2. Where the game stands (v4.2.0)
 3. Measurement protocol
 4. What is known (summary of the archive)
 5. Open steps
@@ -74,7 +74,20 @@ Avoidable deaths: every death except old age (starvation, thirst, cold, disease,
 ruins expeditions, hunting accidents, guild missions; `AVOIDABLE_CAUSES` in `src/ai/outcome_reward.js`). Every
 life counts: an avoidable death must cost more than a new life can earn (E73).
 
-## 2. Where the game stands (v4.1.0)
+## 2. Where the game stands (v4.2.0)
+
+Game 4.2.0 "Fairs and Famines" (2026-12-14) is the 4.1.0 game below with the Merchants' stage 4 (E285, `TRADE.md`)
+and a round of maintenance (E286). Wealth has consequences: a rich hold draws more and stronger surface raids (each
+at most 1.5 times) and brigands to its caravans' busiest road, and the towns raise tolls, go to war, starve (the
+council sends grain from what it may sell, for their goodwill) and hold fairs; its complete test kept the avoidable
+rate and the food but ended the Age 191 ticks later (SE 116, in the hard scenarios) with 2.6 fewer dwarves over the
+common span (SE 1.8), and the user adopted it as the evidence stands. The maintenance drops the inert saved fields of
+the E215 pass (a migration), frees the map corner the removed landmarks kept unbuildable and lets the births' store
+term fade in as the real food supply nears the need (`demography.prosperity.storeFade` 0.05) instead of jumping in at
+1: its complete test passed every rule (the Age end 113 ticks sooner, SE 133; 2.6 more dwarves over the common span,
+SE 2.2), and the colony that stalled at that cliff in E283 ended its Age 10,000 ticks sooner with 18 fewer avoidable
+deaths. Colonies saved in 4.1.0 load with stage 4 and the faded store term from the defaults; the World map's holds
+keep the trade off.
 
 Game 4.1.0 "Crowns and Caravans" (2026-12-14) is the 4.0.0 game below with the Merchants (`TRADE.md`, E281-E283)
 switched on: a treasury in crowns, five towns beyond the map's edge with prices from scarcity, the council's trade
@@ -87,15 +100,6 @@ evidence stands. The champion and the preset tiers were not rescored with trade 
 unchanged; the trade is the council's). Colonies saved before 4.1.0 trade from their next tick (a migration turns the
 switches on); the World map's holds keep them off (`kingdoms.colonyOverrides`), the realm's colony, with every Classic
 rule, trades too. The map's cart tracks and footpaths are trodden out from their sources a step at a time (E284).
-Since then (E285) wealth has consequences: a rich hold draws more and stronger surface raids and brigands to its
-caravans' busiest road, and the towns raise tolls, go to war, starve (the council sends grain for their goodwill) and
-hold fairs; its complete test kept the avoidable rate and the food but ended the Age 191 ticks later (SE 116, in the
-hard scenarios) with 2.6 fewer dwarves over the common span (SE 1.8), and the user adopted it as the evidence stands.
-Game 4.2.0 (in preparation, E286) drops the inert saved fields of the E215 maintenance pass (a migration), frees the
-map corner the removed landmarks kept unbuildable and lets the births' store term fade in as the real food supply
-nears the need (`demography.prosperity.storeFade` 0.05) instead of jumping in at 1: its complete test passed every
-rule (the Age end 113 ticks sooner, SE 133; 2.6 more dwarves over the common span, SE 2.2) and the colony that stalled
-at that cliff in E283 ended its Age 10,000 ticks sooner with 18 fewer avoidable deaths.
 
 Game 4.0.0 (2026-12-13) is the 3.8.1 game in a window of its own (`DESKTOP.md`, E256-E276: an Electron app for
 macOS, Windows and Linux drawing the game cell by cell, the map under a camera, the mouse, the window's own look,
@@ -991,6 +995,7 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-14 | E285 | The Merchants' stage 4: wealth draws the surface raids (more often and with more beasts, each at most 1.5 times) and brigands to the caravans' busiest road; the towns raise tolls, go to war, starve (the council sends grain from what it may sell, at the base price, for the town's goodwill) and hold fairs. Its complete test kept the avoidable rate and the food, but the Age ended 191 ticks later (SE 116, in the hard scenarios) with 2.6 fewer dwarves over the common span (SE 1.8), past two rules fixed before the run. |
 | 2026-12-14 | E285 | The user adopted the Merchants' stage 4 as the E285 evidence stands ("Adotta così"): `trade.wealthRaids` and `trade.townEvents` on, off on the World map's holds with the money; the save shape unchanged, so no new game version (a colony of 4.1.0 gains both switches from the defaults). The simulation fingerprint's reference changes with them. The Age-mode gate's baseline verdict now speaks of the Age end (`ai_status.js`, a wording gap the changed game showed in the recipe contracts). |
 | 2026-12-14 | E286 | Game 4.2.0's maintenance: the inert saved fields of E215 dropped by a migration, the map corner freed, and the births' store term faded in over the last 5% of the real food supply below the need (`demography.prosperity.storeFade` 0.05) instead of jumping in at 1. Green on every rule of the complete test; the colony that stalled at the cliff ends its Age 10,000 ticks sooner. |
+| 2026-12-14 | E285-E286 | Game 4.2.0 "Fairs and Famines" released (the user: "Prepara la release 4.2.0 e crea il tag"): the Merchants' stage 4 and the maintenance of E286; tag v4.2.0, the packages built and published by `.github/workflows/release.yml`. |
 
 ## Desktop release workflow
 
