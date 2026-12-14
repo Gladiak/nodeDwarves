@@ -22,6 +22,7 @@ const { applyGlyphSet } = require('../../src/session/glyph_set');
 const trails = require('../../src/render/map/trails');
 const { tileInfo, lensTranslator } = require('../../src/render/lens/lens_text');
 const { buildLegendSections } = require('../../src/render/panels/legend');
+const { recordTrailBirths } = require('../../src/simulation/economy/trail_births');
 
 const CONFIG_PATH = path.join(__dirname, '..', '..', 'config.json');
 const SEEDS = [101, 222, 8888, 4242];
@@ -350,8 +351,86 @@ function validateText() {
   assert.equal(trails.trailAt(state, offConfig, cell % plan.width, Math.floor(cell / plan.width)), null, 'the lens names trails with the option off');
 }
 
+// The trails' growth (`display.trails.growth`): the simulation records when each source appeared (a source standing
+// when the record began drawn whole), and a trail grows from its source a cell every `ticks_per_cell`, its newest
+// `trodden_ticks` of cells trodden (the trodden glyph in the faint colour), the rest of the plan's glyphs; nothing
+// with the growth off; pure, free of Math.random and of state changes.
+function validateGrowth() {
+  const { config, state } = layout(SEEDS[0]);
+  const growth = config.display.trails.growth;
+  const plan = trails.getTrailsPlan(state, config);
+  assert.equal(trails.trailsView(state, config), plan, 'without a record every trail is whole');
+  // The recorder: the sources standing at its first call whole, a new one born at its tick, a gone one forgotten.
+  state.structureCounter = state.structures.length;
+  state.tick = 0;
+  recordTrailBirths(state, config);
+  const keys = Object.keys(state.trails.born).sort();
+  assert.deepEqual(keys, ['s:fishing_hut_1', 's:sawmill_1', 's:watchtower_1', 'v:1', 'v:2', 's:farm_1'].sort(), 'the sources recorded');
+  assert(Object.values(state.trails.born).every((tick) => tick === null), 'sources standing at the first record are whole');
+  assert.equal(trails.trailsView(state, config).glyphs.size, plan.glyphs.size, 'whole trails drawn whole');
+  state.tick = 40;
+  state.structures.push({ id: 'lodge_9', type: 'lodge', x: 0, y: 0 });
+  state.structureCounter += 1;
+  recordTrailBirths(state, config);
+  assert.equal(state.trails.born['s:lodge_9'], 40, 'a new source born at its tick');
+  state.structures.pop();
+  state.structureCounter += 1;
+  recordTrailBirths(state, config);
+  assert(!('s:lodge_9' in state.trails.born), 'a source gone forgotten');
+  const offConfig = configFor(SEEDS[0], (c) => { c.display.trails.growth.enabled = false; });
+  const bare = { ...state, trails: undefined };
+  recordTrailBirths(bare, offConfig);
+  assert.equal(bare.trails, undefined, 'no record with the growth off');
+  // Every trail born at tick 100: at each later tick a prefix of each trail, trodden at its tip.
+  const born = Object.fromEntries(Object.keys(state.trails.born).map((key) => [key, 100]));
+  state.trails = { signature: 'contract', born };
+  const pace = { track: growth.ticks_per_cell.track, footpath: growth.ticks_per_cell.footpath };
+  const longest = Math.max(...[...plan.leads.values()].map((lead) => lead.index));
+  const random = Math.random;
+  Math.random = () => { throw new Error('the growth drew Math.random'); };
+  try {
+    let sawTrodden = false;
+    let sawHidden = false;
+    for (const elapsed of [0, 7, 20, 45, 90, 160, longest * Math.max(pace.track, pace.footpath) + growth.trodden_ticks]) {
+      state.tick = 100 + elapsed;
+      const before = stateDigest(state);
+      const view = trails.trailsView(state, config);
+      assert.equal(trails.trailsView(state, config), view, 'the same tick the same view');
+      for (const [cell, lead] of plan.leads) {
+        const kind = plan.kind[cell] === trails.KIND_TRACK ? 'track' : 'footpath';
+        const age = elapsed - lead.index * pace[kind];
+        const glyph = view.glyphs.get(cell);
+        if (age < 0) {
+          sawHidden = true;
+          assert(!glyph && !view.kind[cell], `cell ${cell} drawn ${-age} ticks before its trail reaches it`);
+        } else if (age < growth.trodden_ticks) {
+          if (!plan.glyphs.has(cell)) continue;
+          sawTrodden = true;
+          assert.equal(glyph.symbol, growth.trodden_symbol, `cell ${cell} not trodden`);
+          assert.equal(glyph.colorKey, trails.TRODDEN_KEYS[plan.kind[cell]], `cell ${cell} not in the trodden colour`);
+        } else {
+          assert.equal(glyph, plan.glyphs.get(cell), `cell ${cell} not whole once trodden long enough`);
+        }
+      }
+      assert.equal(stateDigest(state), before, 'the growth changed the state');
+    }
+    assert(sawTrodden && sawHidden, 'the growth never showed a trodden tip or an unreached cell');
+    assert.equal(trails.trailsView(state, config).glyphs.size, plan.glyphs.size, 'grown trails drawn whole');
+    state.tick = 110;
+    assert.equal(trails.trailsView(state, offConfig), trails.getTrailsPlan(state, offConfig), 'the growth off draws the plan');
+  } finally {
+    Math.random = random;
+  }
+  for (const [language, word] of [['en', 'TroddenTrail'], ['it', 'Sentiero appena calpestato']]) {
+    const legend = JSON.stringify(buildLegendSections(configFor(SEEDS[0], (c) => { c.display.language = language; }), { color: false }));
+    assert(legend.includes(word), `${language}: the legend misses the trodden trail`);
+  }
+  assert(!JSON.stringify(buildLegendSections(offConfig, { color: false })).includes('TroddenTrail'), 'the trodden trail in the legend with the growth off');
+}
+
 validateSettings();
 const totals = validatePlans();
 validateDrawing();
 validateText();
-console.log(`Trails contracts: PASS settings classic_cp437 tracks(${totals.track}) footpaths(${totals.footpath}) joined served ground pure cached stable draw_only_plan off underground lens legend RNG_purity read_only`);
+validateGrowth();
+console.log(`Trails contracts: PASS settings classic_cp437 tracks(${totals.track}) footpaths(${totals.footpath}) joined served ground pure cached stable draw_only_plan off underground lens legend growth RNG_purity read_only`);

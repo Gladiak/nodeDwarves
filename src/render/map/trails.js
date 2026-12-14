@@ -39,6 +39,20 @@ function cost(value) {
 }
 
 // Normalized settings, or null when the trails are off.
+// The trails' growth (`display.trails.growth`): ticks a cell for each kind, how long a new cell stays trodden and its
+// glyph; null when off (every trail drawn whole).
+function growthOf(raw) {
+  if (!raw || raw.enabled !== true) return null;
+  const pace = raw.ticks_per_cell || {};
+  const symbol = typeof raw.trodden_symbol === 'string' && raw.trodden_symbol.length ? raw.trodden_symbol : null;
+  if (!symbol) return null;
+  return {
+    pace: { [KIND_TRACK]: Math.max(0, Number(pace.track) || 0), [KIND_FOOTPATH]: Math.max(0, Number(pace.footpath) || 0) },
+    trodden: Math.max(0, Number(raw.trodden_ticks) || 0),
+    symbol,
+  };
+}
+
 function trailsSettings(config) {
   const raw = config && config.display && config.display.trails;
   if (!raw || raw.enabled !== true) return null;
@@ -72,6 +86,7 @@ function trailsSettings(config) {
       terrain,
     },
     fordTerrain: stringList(raw.ford_terrain),
+    growth: growthOf(raw.growth),
   };
   if (settings.tracks && !settings.tracks.symbols) settings.tracks = null;
   if (settings.footpaths && !settings.footpaths.symbols) settings.footpaths = null;
@@ -231,15 +246,16 @@ function planTrails(input, settings) {
     if (base === undefined) return Infinity;
     return 1 + base + (entry ? settings.costs.field : 0);
   };
-  // Lay the walk's cells as `trailKind`, recording what they serve; a cell already a trail keeps its kind.
+  // Lay the walk's cells as `trailKind`, recording what they serve, the source they start from and how far along
+  // the walk each lies (the trail grows from its source in that order); a cell already a trail keeps its kind.
   const lay = (cells, trailKind, serves) => {
-    for (const cell of cells) {
-      if (network[cell] || building.has(cell)) continue;
+    cells.forEach((cell, index) => {
+      if (network[cell] || building.has(cell)) return;
       if (!kind[cell]) {
         kind[cell] = trailKind;
-        leads.set(cell, serves);
+        leads.set(cell, { ...serves, index });
       }
-    }
+    });
   };
   const villages = [...input.villages]
     .filter((village) => village && village.center && Number.isFinite(village.center.x) && Number.isFinite(village.center.y))
@@ -251,16 +267,16 @@ function planTrails(input, settings) {
       const cell = village.center.y * width + village.center.x;
       if (cell < 0 || cell >= size) continue;
       if (nearMarked(roadsOnly, width, height, cell, settings.tracks.villageReach)) network[cell] = 1;
-      else loose.push(cell);
+      else loose.push({ cell, source: `v:${village.id}` });
     }
     const trackStep = stepCost(new Set([KIND_TRACK]));
     const isTrackGoal = (cell) => Boolean(network[cell]) || kind[cell] === KIND_TRACK;
     // A village with no road near it joins the nearest road, village or track; once reached for, it joins the network
     // itself, so the next one may end there.
-    for (const start of loose) {
+    for (const { cell: start, source } of loose) {
       const cells = walk(width, height, start, trackStep, isTrackGoal, settings.tracks.maxCost);
       if (cells) {
-        lay(cells, KIND_TRACK, { type: 'village' });
+        lay(cells, KIND_TRACK, { type: 'village', source });
         anchors.add(start);
         anchors.add(cells[cells.length - 1]);
       }
@@ -274,7 +290,7 @@ function planTrails(input, settings) {
       if (nearMarked(network, width, height, start, reach) || nearMarked(kind, width, height, start, reach)) continue;
       const cells = walk(width, height, start, trackStep, isTrackGoal, settings.tracks.maxCost);
       if (!cells) continue;
-      lay(cells, KIND_TRACK, { type: entry.type });
+      lay(cells, KIND_TRACK, { type: entry.type, source: `s:${entry.id}` });
       anchors.add(start);
     }
   } else {
@@ -298,7 +314,7 @@ function planTrails(input, settings) {
       if (nearMarked(network, width, height, start, reach) || nearMarked(kind, width, height, start, reach)) continue;
       const cells = walk(width, height, start, pathStep, isPathGoal, settings.footpaths.maxCost);
       if (!cells) continue;
-      lay(cells, KIND_FOOTPATH, { type: entry.type });
+      lay(cells, KIND_FOOTPATH, { type: entry.type, source: `s:${entry.id}` });
       anchors.add(start);
       anchors.add(cells[cells.length - 1]);
     }
@@ -364,9 +380,47 @@ function getTrailsPlan(state, config) {
   return plan;
 }
 
-// The trails as drawn this frame (the plan), or null when off.
+// The trails as they have grown by this tick: each trail drawn from its source as far as `ticks_per_cell` has taken
+// it since the source appeared (`state.trails.born`, recorded by the simulation), its newest `trodden_ticks` of cells
+// only trodden (the trodden glyph in the trail's faint colour). A source without a birth tick (it stood before the
+// record began) has its trail whole. Pure on the plan, the tick and the births; cached per plan for the latest tick.
+const grownCache = new WeakMap();
+const TRODDEN_KEYS = { [KIND_TRACK]: 'trail_trodden_track', [KIND_FOOTPATH]: 'trail_trodden_footpath' };
+
+function grownView(plan, state, settings) {
+  const growth = settings.growth;
+  const record = state && state.trails;
+  const born = record && record.born;
+  if (!growth || !born) return plan;
+  const tick = Number(state.tick || 0);
+  const key = `${tick}|${record.signature}`;
+  const cached = grownCache.get(plan);
+  if (cached && cached.key === key) return cached.view;
+  let kind = null;
+  let glyphs = null;
+  plan.leads.forEach((lead, cell) => {
+    const start = lead && Object.prototype.hasOwnProperty.call(born, lead.source) ? born[lead.source] : null;
+    if (start === null || start === undefined) return;
+    const cellKind = plan.kind[cell];
+    const age = tick - Number(start) - lead.index * (growth.pace[cellKind] || 0);
+    if (age >= growth.trodden) return;
+    if (!glyphs) { glyphs = new Map(plan.glyphs); kind = Uint8Array.from(plan.kind); }
+    if (age < 0) {
+      glyphs.delete(cell);
+      kind[cell] = 0;
+      return;
+    }
+    if (glyphs.has(cell)) glyphs.set(cell, { symbol: growth.symbol, colorKey: TRODDEN_KEYS[cellKind], kind: cellKind, trodden: true });
+  });
+  const view = glyphs ? { ...plan, kind, glyphs } : plan;
+  grownCache.set(plan, { key, view });
+  return view;
+}
+
+// The trails as drawn this frame (the plan, grown to this tick), or null when off.
 function trailsView(state, config) {
-  return getTrailsPlan(state, config);
+  const plan = getTrailsPlan(state, config);
+  return plan ? grownView(plan, state, trailsSettings(config)) : plan;
 }
 
 // What the map draws at a cell: { symbol, colorKey, kind } or null (no trail, or a ford where the river shows).
@@ -392,7 +446,14 @@ function trailsLegendEntries(config) {
   const out = [];
   if (settings.tracks) out.push([settings.tracks.symbols.horizontal, 'cart track', COLOR_KEYS[KIND_TRACK]]);
   if (settings.footpaths) out.push([settings.footpaths.symbols.horizontal, 'footpath', COLOR_KEYS[KIND_FOOTPATH]]);
+  if (settings.growth) out.push([settings.growth.symbol, 'trodden trail', TRODDEN_KEYS[settings.footpaths ? KIND_FOOTPATH : KIND_TRACK]]);
   return out;
+}
+
+// The trodden glyph and its colour keys of the trails' growth, or null when off (for the map clarity contract).
+function troddenLook(config) {
+  const settings = trailsSettings(config);
+  return settings && settings.growth ? { symbol: settings.growth.symbol, colorKeys: Object.values(TRODDEN_KEYS) } : null;
 }
 
 // Every glyph the trails can draw, by kind (for the map clarity contract).
@@ -407,5 +468,5 @@ function trailsGlyphs(config) {
 
 module.exports = {
   lineGlyph, symbolsOf, trailsSettings, planTrails, getTrailsPlan, trailsView, trailCell, trailAt, trailsLegendEntries, trailsGlyphs,
-  COLOR_KEYS, KIND_TRACK, KIND_FOOTPATH,
+  troddenLook, COLOR_KEYS, TRODDEN_KEYS, KIND_TRACK, KIND_FOOTPATH,
 };

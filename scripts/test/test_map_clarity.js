@@ -44,7 +44,7 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { altitudeBelts, snowlineNow, beltLook } = require('../../src/render/map/altitude_belts');
 const { ruinsGlyphs, ruinColorCode, COLOR_KEYS: RUIN_COLOR_KEYS, TRACE_KEY: RUIN_TRACE_KEY } = require('../../src/render/map/ruins');
-const { trailsGlyphs, COLOR_KEYS: TRAIL_COLOR_KEYS } = require('../../src/render/map/trails');
+const { trailsGlyphs, troddenLook, COLOR_KEYS: TRAIL_COLOR_KEYS } = require('../../src/render/map/trails');
 const { cartographyGlyphs, isRockStipple, PALETTE_KEYS: CARTO_KEYS } = require('../../src/render/map/cartography');
 const { applyGlyphSet } = require('../../src/session/glyph_set');
 const { readFont } = require('../tools/font_cmap');
@@ -392,6 +392,23 @@ for (const key of Object.values(TRAIL_COLOR_KEYS)) {
   const [track, footpath] = Object.values(TRAIL_COLOR_KEYS);
   const apart = deltaE(rgbOf(track), rgbOf(footpath));
   check(apart >= TRAIL_APART_MIN, `cart tracks and footpaths share a colour (${apart.toFixed(1)} < ${TRAIL_APART_MIN})`);
+}
+// A growing trail's trodden tip (`display.trails.growth`): a CP437 glyph in every glyph set, in colours readable on a
+// dark terminal and apart from the roads' (its glyph, not its colour, tells it from the whole trail).
+for (const setId of glyphSetIds) {
+  const look = troddenLook(setConfigs[setId]);
+  if (!look) continue;
+  check(CP437.has(look.symbol), `${setId}: the trodden trail's ${look.symbol} is not a CP437 character`);
+}
+{
+  const look = troddenLook(config);
+  for (const key of look ? look.colorKeys : []) {
+    assert.ok(rgbOf(key), `${key} has no colour`);
+    const ratio = contrast(rgbOf(key), BACKGROUND);
+    check(ratio >= CONTRAST_MIN, `${key} too dark on a dark terminal (contrast ${ratio.toFixed(1)} < ${CONTRAST_MIN})`);
+    const fromRoad = deltaE(rgbOf(key), rgbOf('terrain_road'));
+    check(fromRoad >= TRAIL_APART_MIN, `${key} looks like a road (${fromRoad.toFixed(1)} < ${TRAIL_APART_MIN})`);
+  }
 }
 
 // Still water on a real world (E278): without weather the map is the same with no clock and at any clock, rivers,

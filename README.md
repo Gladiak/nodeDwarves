@@ -86,7 +86,7 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
   massifs, passes, valley woods, alpine meadows and snow lines that follow the seasons. The same seed always gives
   the same world.
 - 🗺️ **A map drawn like a map**: quiet land, the sea in depth bands, rivers with their springs and falls, stippled
-  cliffs, ruins, cart tracks and footpaths, fields that change with the seasons, day and night with flickering lantern
+  cliffs, ruins, cart tracks and footpaths trodden out a step at a time, fields that change with the seasons, day and night with flickering lantern
   light, clouds drifting with the wind. **Options** switches back to the classic look.
 - 📜 **Stories that really happened**: a Story Director follows the events that matter, the Event Log names who did
   what where, each dwarf keeps a biography, and every Age writes its Chronicle (`c` exports it as Markdown and JSON).

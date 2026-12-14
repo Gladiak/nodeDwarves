@@ -113,7 +113,9 @@ const MIGRATIONS = [
   // caravans and ships, work for export, what money buys and the merchant house. A 4.0.0 colony has no `trade`
   // section and gains it from the defaults on load (switched on); one saved with the switches off (a development
   // build) has them turned on here (`RELEASE_4_1_SWITCHES`). The new saved state (`state.trade`, a dwarf's
-  // `tradeCaravanId`) is created on the first tick that needs it, so nothing else in the graph needs lifting.
+  // `tradeCaravanId`) is created on the first tick that needs it, so nothing else in the graph needs lifting. The
+  // trails' births (`state.trails`, `display.trails.growth`) start on a loaded colony's first tick with every source
+  // standing then drawn whole.
   { to: '4.1.0', migrate: (session) => {
     const config = session && session.config;
     if (!config || !config.trade) return;
@@ -126,7 +128,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '4.1.0', digest: 'f4ec88dc169f77be' };
+const SESSION_SHAPE = { version: '4.1.0', digest: '697ab617a488eb02' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

@@ -145,7 +145,8 @@
     "waterfall": "Cascata",
     "trading_post": "Emporio",
     "trade_road": "Via commerciale",
-    "trading_ship": "Nave mercantile"
+    "trading_ship": "Nave mercantile",
+    "trodden_trail": "Sentiero appena calpestato"
   },
   "export": {
     "untitled": "Colonia senza nome",

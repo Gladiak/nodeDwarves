@@ -39,6 +39,7 @@ const { updateSchism, getSchismModifier } = require('./culture/schism');
 const { updateSocialDrama } = require('./culture/social_drama');
 const { updateVillages } = require('./economy/villages');
 const { updateRoads } = require('./economy/roads');
+const { recordTrailBirths } = require('./economy/trail_births');
 const { updateUnderrealm } = require('./conflict/underrealm');
 const { updateWarriors } = require('./conflict/warriors');
 const { updateWorldEvents, getWorldEventModifier } = require('./conflict/world_events');
@@ -231,6 +232,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   if (!options.suppressEndgameReset) {
     measureFlow(state, 'cycleReset', () => inStream('maybeHandleEndgameReset', () => maybeHandleEndgameReset(state, config, runtime)));
   }
+  recordTrailBirths(state, config);
   trackPopulationPeak(state);
   endProductionTick(state, config);
 }
