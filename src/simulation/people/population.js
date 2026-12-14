@@ -709,11 +709,6 @@ function attemptConceptions(state, config, reproduction) {
     0,
     1,
   );
-  // The stock and crowding factors of the old birth rule are gone (both 1 since game v2); their sums stay in the
-  // saved statistics.
-  // inert since the maintenance pass (E215); dropped at the next game version
-  stats.resourceFactorSum = Number(stats.resourceFactorSum || 0) + 1;
-  stats.crowdingFactorSum = Number(stats.crowdingFactorSum || 0) + 1;
   stats.moraleFactorSum = Number(stats.moraleFactorSum || 0) + moraleFactor;
   stats.seasonFactorSum = Number(stats.seasonFactorSum || 0) + seasonFactor;
   stats.chanceSum = Number(stats.chanceSum || 0) + chance;

@@ -11,11 +11,6 @@ const { getStockpileRatio, hasInputs, consumeInputs } = require('./resources');
 const { getHousingNeed } = require('../people/housing');
 const { isBrackishCell } = require('../../state/sea');
 
-// The map corner the removed landmark system kept unbuildable (E215): its repair turned every unset landmark
-// site into (0, 0) and reserved the cells within its radius 1. Kept so the game stays bit-identical; to be
-// freed at the next game version.
-const RESERVED_CORNER = 1;
-
 // Clone a cost map while keeping only positive numeric values.
 function cloneCost(cost) {
   const result = {};
@@ -2215,9 +2210,6 @@ function isBuildableCell(state, runtime, x, y, purpose = null) {
   }
   const lastConfig = state && state.lastConfig ? state.lastConfig : {};
   if (isTempleFootprintCell(state, lastConfig, x, y)) {
-    return false;
-  }
-  if (x <= RESERVED_CORNER && y <= RESERVED_CORNER) {
     return false;
   }
   if (!isSpawnableTile(state, x, y)) {

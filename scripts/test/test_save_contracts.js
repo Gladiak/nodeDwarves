@@ -293,6 +293,12 @@ function gameVersionContracts() {
   }
   const before41 = upgradeSession({ config: {}, state: {} }, '4.0.0', { gameVersion: '4.1.0', defaults: baseConfig }).session;
   assert.equal(before41.config.trade.money.enabled, baseConfig.trade.money.enabled, 'a 4.0.0 colony gains trade from the defaults');
+  // 4.2.0: the inert fields of the maintenance pass dropped, the other birth statistics kept.
+  const inert = { config: {}, state: { houseStorage: null, landmarks: { order: [] },
+    reproductionStats: { resourceFactorSum: 3, crowdingFactorSum: 3, moraleFactorSum: 2 } } };
+  upgradeSession(inert, '4.1.0', { gameVersion: '4.2.0' });
+  assert.ok(!('houseStorage' in inert.state) && !('landmarks' in inert.state), '4.2.0 drops houseStorage and the landmarks');
+  assert.deepEqual(inert.state.reproductionStats, { moraleFactorSum: 2 }, '4.2.0 drops the old birth factors only');
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,

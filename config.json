@@ -5736,7 +5736,8 @@
       "forageCap": 0.3,
       "realized": true,
       "realizedTicks": 2400,
-      "floorFadeBelow": 0.8
+      "floorFadeBelow": 0.8,
+      "storeFade": 0.05
     }
   },
   "workPlan": {

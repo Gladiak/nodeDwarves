@@ -943,8 +943,6 @@ function buildDebugInfo(state, config, metrics) {
       fertileAdultsPerTick: avg(reproduction.fertileAdults),
       pregnanciesPerTick: avg(reproduction.pregnancies),
       cooldownsPerTick: avg(reproduction.cooldowns),
-      resourceFactor: avg(reproduction.resourceFactorSum),
-      crowdingFactor: avg(reproduction.crowdingFactorSum),
       moraleFactor: avg(reproduction.moraleFactorSum),
       seasonFactor: avg(reproduction.seasonFactorSum),
       chance: avg(reproduction.chanceSum),

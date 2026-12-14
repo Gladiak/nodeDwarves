@@ -1,6 +1,6 @@
 {
   "name": "nodedwarves-desktop",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "private": true,
   "description": "NodeDwarves in a desktop window (DESKTOP.md): Electron shell, WebGL2 cell renderer, the game in a utility process.",
   "main": "main.js",

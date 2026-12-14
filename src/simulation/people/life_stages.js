@@ -27,6 +27,8 @@ function getDemographySettings(config) {
     // colony is over its capacity (zero at `floorFadeBelow`).
     realizedTicks: Math.max(1, num(prosperity.realizedTicks, 1)),
     floorFadeBelow: Math.min(1, Math.max(0, num(prosperity.floorFadeBelow, 0))),
+    // The births' store term fades in over this band of the real supply below the need instead of jumping in at 1.
+    storeFade: Math.min(1, Math.max(0, Number(prosperity.storeFade) || 0)),
     freeLandUse: Math.max(0, num(prosperity.freeLandUse, 0.6)),
     landRefresh: Math.max(1, Math.floor(num(prosperity.landRefreshTicks, 100))),
     forageCap: Math.max(0, num(prosperity.forageCap, 0.5)),

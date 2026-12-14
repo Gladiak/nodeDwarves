@@ -204,7 +204,13 @@ function computeProsperity(state, config) {
   const future = state.dwarves && state.dwarves.length > 0
     ? Math.max(1, state.dwarves.length / Math.max(1e-9, getNeedPopulation(state, config))) : 1;
   realizedSupply /= future;
-  const realizedFood = realizedSupply < 1 ? realizedSupply : realizedSupply + settings.reserveWeight * Math.min(1, storeYears);
+  // The store term comes in as the real supply reaches the need: at once at 1 with `storeFade` 0 (E71), or growing
+  // over the band `storeFade` below it, so a colony whose harvests fall just short of its need is not cut off from
+  // its stores (the births' cliff of E283).
+  const storeShare = settings.storeFade > 0
+    ? Math.min(1, Math.max(0, (realizedSupply - (1 - settings.storeFade)) / settings.storeFade))
+    : (realizedSupply < 1 ? 0 : 1);
+  const realizedFood = realizedSupply + storeShare * settings.reserveWeight * Math.min(1, storeYears);
   // Water is fetched on demand, so its measured supply follows consumption, not capacity: water keeps the land term.
   const capacity = Math.min(
     future > 1 ? (foodCapacity - settings.reserveWeight * Math.min(1, storeYears)) / future + settings.reserveWeight * Math.min(1, storeYears) : foodCapacity,

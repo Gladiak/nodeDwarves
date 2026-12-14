@@ -1835,7 +1835,6 @@ function createInitialState(config, runtime, terrain = createTerrain(config, run
   const chronicle = createChronicleState(0);
   const worldLegacy = createWorldLegacyState();
   const epicConflict = createEpicConflictState();
-  const landmarks = createInertLandmarkState();
 
   const state = {
     tick: 0,
@@ -1847,8 +1846,6 @@ function createInitialState(config, runtime, terrain = createTerrain(config, run
     merchantStats,
     contracts,
     weather,
-    // House storage was removed (never adopted); the field stays null so saved states keep their shape.
-    houseStorage: null,
     raid,
     raidStats,
     tools,
@@ -1870,7 +1867,6 @@ function createInitialState(config, runtime, terrain = createTerrain(config, run
     chronicle,
     worldLegacy,
     epicConflict,
-    landmarks,
     places: createPlaceRegistry(),
     roads,
     temple,
@@ -1971,8 +1967,6 @@ function createInitialState(config, runtime, terrain = createTerrain(config, run
       pregnancies: 0,
       cooldowns: 0,
       // inert since the maintenance pass (E215); dropped at the next game version
-      resourceFactorSum: 0,
-      crowdingFactorSum: 0,
       moraleFactorSum: 0,
       seasonFactorSum: 0,
       chanceSum: 0,
@@ -2783,27 +2777,6 @@ function syncTerrainToGrid(state, runtime, config) {
     state.roads = createRoadState(config, runtime);
   }
   syncUnderrealmToGrid(state, runtime, config);
-}
-
-// The landmarks' saved record as the removed landmark system (off since game v2) left it after its first
-// tick: its repair turned every unset site into (0, 0) (see RESERVED_CORNER in economy/structures.js).
-// inert since the maintenance pass (E215); dropped at the next game version
-function createInertLandmarkState() {
-  const record = (id, label) => ({
-    id, kind: id, label, stage: 0, condition: 'planned', site: { x: 0, y: 0 }, placeId: null, structureId: null,
-    completedAtTick: 0, lastBuildTick: 0, lastConditionTick: 0, lastDamageSeverity: 0, restoredUntilTick: 0,
-  });
-  return {
-    schemaVersion: 1,
-    order: ['great_hall', 'warrior_arena', 'legendary_forge'],
-    byId: {
-      great_hall: record('great_hall', 'Great Hall'),
-      warrior_arena: record('warrior_arena', 'Warrior Arena'),
-      legendary_forge: record('legendary_forge', 'Legendary Forge'),
-    },
-    maxActive: 3,
-    stats: { stagesBuilt: 0, completed: 0, damaged: 0, abandoned: 0, restored: 0 },
-  };
 }
 
 // Sync underrealm layer data to the current runtime grid size.
