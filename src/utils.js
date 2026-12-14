@@ -58,8 +58,15 @@ function padRight(value, width) {
   return str + ' '.repeat(width - length);
 }
 
+// A sparse config map's value for `key`, or undefined when the map does not name it (an `in` check, so a key
+// config.json leaves out on purpose is never read).
+function ownValue(map, key) {
+  return map && typeof map === 'object' && key in map ? map[key] : undefined;
+}
+
 module.exports = {
   clamp,
+  ownValue,
   padRight,
   sliceVisible,
   stripAnsi,

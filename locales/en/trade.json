@@ -1,0 +1,229 @@
+{
+  "title": "TRADE",
+  "off": "No coins change hands in this colony: money and the towns beyond the map's edge are off in this game (trade.money.enabled).",
+  "coin_one": "crown",
+  "coin_other": "crowns",
+  "coin_symbol": "¤",
+  "tabs": {
+    "markets": "Markets",
+    "books": "Books",
+    "routes": "Routes",
+    "house": "House"
+  },
+  "header": {
+    "treasury": "Treasury",
+    "year": "this year",
+    "merchant_here": "merchant from {town} here: {deals} deals, {coins} ¤",
+    "merchant_due": "merchant due in {ticks} ticks",
+    "merchant_none": "no merchant on the way",
+    "for_sale": "For sale:",
+    "wanted": "Wanted:",
+    "nothing": "nothing"
+  },
+  "goods": {
+    "food": "food",
+    "water": "water",
+    "provisions": "provisions",
+    "beer": "beer",
+    "wood": "wood",
+    "stone": "stone",
+    "iron": "iron",
+    "mithril": "mithril",
+    "adamantio": "adamantium",
+    "mana_crystal": "mana crystal",
+    "embersteel": "embersteel",
+    "ironshade": "ironshade",
+    "void_shard": "void shard",
+    "rare": "rare ore",
+    "mercenaries": "mercenaries"
+  },
+  "goods_short": {
+    "food": "food",
+    "water": "water",
+    "provisions": "provis.",
+    "beer": "beer",
+    "wood": "wood",
+    "stone": "stone",
+    "iron": "iron",
+    "rare": "rare"
+  },
+  "ways": {
+    "road": "road",
+    "pass": "pass",
+    "river": "river",
+    "sea": "sea"
+  },
+  "kinds": {
+    "forest": "forest town",
+    "mountain": "mountain town",
+    "river": "river town",
+    "plains": "plains town",
+    "port": "port"
+  },
+  "sides": {
+    "north": "north",
+    "south": "south",
+    "east": "east",
+    "west": "west"
+  },
+  "seasons": {
+    "spring": "spring",
+    "summer": "summer",
+    "autumn": "autumn",
+    "winter": "winter"
+  },
+  "seasons_short": {
+    "spring": "Spr",
+    "summer": "Sum",
+    "autumn": "Aut",
+    "winter": "Win"
+  },
+  "markets": {
+    "section": "THE TOWNS BEYOND THE MAP",
+    "explain": "What each town pays for a unit (crowns). Green: the best buyer of a good we can sell. ▲ the town lacks it, ▼ it has plenty. The home row is what a unit is worth to us.",
+    "town": "Town",
+    "way": "Way",
+    "days": "Days",
+    "days_value": "{days} d",
+    "closed": "closed",
+    "home": "Home",
+    "home_note": "our price"
+  },
+  "detail": {
+    "title": "{town}, {kind} to the {side}, {days} days by {way}",
+    "good": "Good",
+    "home": "home",
+    "pays": "pays",
+    "asks": "asks",
+    "ours": "to sell",
+    "purse": "Its purse: {left} ¤ left of {year} a year.",
+    "traded": "Our trade with it: {sold} ¤ sold, {bought} ¤ bought.",
+    "closed_in": "Its way closes in {seasons}.",
+    "faction": "Home of the {faction}: reputation {reputation}%, a better price the higher it is.",
+    "merchant_side": "Its merchant comes from the {side} edge."
+  },
+  "way_section": "ON THE WAY",
+  "caravan": "caravan of the {camp}: {units} {good} on the way",
+  "rules_section": "THE COUNCIL'S RULES",
+  "rules": {
+    "sells": "Sells only above what it keeps: {keeps}.",
+    "rare_keep": "every rare ore {units}",
+    "buys": "Buys only what runs short of its target: {goods}; never above {ratio} times a good's usual price, never more than {share}% of the treasury at once.",
+    "food": "Cured food is sold only while all the food in store lasts {months} months."
+  },
+  "books": {
+    "treasury": "Treasury",
+    "income": "Income this year",
+    "expense": "Expense this year",
+    "balance": "Balance",
+    "per_dwarf": "{coins} ¤ a dwarf",
+    "first_year": "the first year",
+    "last_year": "last year {coins} ¤",
+    "income_by_good": "INCOME BY GOOD",
+    "expense_by_good": "EXPENSE BY GOOD",
+    "ledger": "THE LEDGER",
+    "ledger_empty": "No deal yet.",
+    "when": "{season} y{year}",
+    "who_merchant": "merchant of {town}",
+    "who_camps": "camp caravan, {town}",
+    "sold": "sold {goods}",
+    "bought": "bought {goods}",
+    "how": "HOW TRADE GOES",
+    "pays": "Trade pays: {coins} ¤ over the year, mostly from {goods}.",
+    "costs": "Trade costs more than it brings: {coins} ¤ over the year.",
+    "food_bought": "{units} food bought from the towns over the year.",
+    "food_none": "No food bought from the towns over the year.",
+    "who_caravan": "caravan, {town}",
+    "who_ship": "ship, {town}",
+    "who_mercenaries": "mercenaries",
+    "who_imports": "rare ore, {town}"
+  },
+  "sign": "{town} {days} d",
+  "sign_closed": "{town} closed",
+  "routes": {
+    "off": "The colony sends no caravans of its own in this game (trade.caravans.enabled).",
+    "on_road": "ON THE ROAD",
+    "caravan_to": "Caravan to {town}: {carriers} carriers, {animals} pack animals",
+    "ship_to": "Ship {ship} to {town}: {crew} hands",
+    "phase": {
+      "out": "on the way, {ticks} ticks",
+      "market": "at the market, {ticks} ticks",
+      "back": "coming home, {ticks} ticks",
+      "recalled": "recalled home"
+    },
+    "carries": "carries {goods}",
+    "brings": "brings {goods}",
+    "coins": "{coins} ¤",
+    "was_robbed": "robbed on the road",
+    "no_post": "No trading post yet: the council raises one once the colony has {population} dwarves.",
+    "hold": {
+      "levy": "No caravan leaves while the food levy holds.",
+      "raid": "No caravan leaves during a raid.",
+      "food": "No caravan leaves while food in store runs low.",
+      "water": "No caravan leaves while drink in store runs low.",
+      "robbers": "No caravan leaves while raiders make the roads unsafe.",
+      "none": "No route is worth a trip right now: the caravans wait for a surplus or a better price.",
+      "waiting": "A route is worth the trip: the caravan waits for idle hands or a free ship."
+    },
+    "routes": "THE ROUTES",
+    "by": "By",
+    "plan": "What a caravan would do",
+    "mode": {
+      "land": "land",
+      "ship": "ship",
+      "none": "no way"
+    },
+    "sells": "sell {goods}",
+    "buys": "buy {goods}",
+    "nothing": "nothing worth the trip",
+    "explain": "▶ the next trip. A caravan leaves when a route brings at least {profit} ¤ more than the goods are worth at home.",
+    "post_section": "THE TRADING POST",
+    "post_at": "The trading post stands at {x},{y}; the gold road leads from it to the map's edge.",
+    "at_once": "Caravans on the road at once: {count}.",
+    "ships": "Trading ships: {names}.",
+    "ships_rank": "Ships sail once the merchant house is a Company.",
+    "tally": "Trips {trips}, voyages {voyages}, robbed {robbed}, ships lost {lost}, carriers dead {deaths}.",
+    "last_trips": "LAST TRIPS",
+    "no_trips": "No trip yet."
+  },
+  "house": {
+    "off": "There is no merchant house in this game (trade.house.enabled).",
+    "none": "No merchant house yet: it is founded by the leader of the colony's first caravan.",
+    "name": "House {name}",
+    "head": "head {head}",
+    "founded": "founded {when}",
+    "to_next": "To {name}:",
+    "top": "The house stands at the top: {points} ¤ traded.",
+    "explain": "Every crown a caravan or a ship trades counts towards the next rank; each rank keeps what the ones below it gave.",
+    "ranks_section": "THE RANKS",
+    "kontore": "KONTORE IN THE TOWNS",
+    "kontore_rank": "Kontore, where unsold goods wait for a better price, open at the rank of Kontor.",
+    "kontore_empty": "No goods wait in the Kontore.",
+    "story_section": "THE HOUSE'S STORY",
+    "ranks": {
+      "shop": "Shop",
+      "bank": "Bank",
+      "kontor": "Kontor",
+      "company": "Company",
+      "guild": "Guild",
+      "league": "League",
+      "royal": "Royal house"
+    },
+    "gifts": {
+      "spread": "prices {percent}% better",
+      "kontor": "Kontore in the towns",
+      "ships": "trading ships",
+      "caravans": "{count} caravans at once",
+      "escort": "robbery {percent}% rarer",
+      "toll": "tolls cut by {percent}%",
+      "start": "the first caravan"
+    },
+    "story": {
+      "founded": "{name} founds the house on the road to {town}.",
+      "rank": "The house becomes {numeral} {name}.",
+      "ship": "The ship {name} is launched.",
+      "ship_lost": "The ship {name} is lost at sea with {count} hands.",
+      "robbed": "A caravan is robbed on the road to {town}."
+    }
+  }
+}

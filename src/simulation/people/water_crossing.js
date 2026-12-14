@@ -25,7 +25,7 @@ const MESSAGES = {
 
 function onSurface(dwarf) {
   const below = dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false && Number(dwarf.underrealmDuty.depth || 0) > 0;
-  return !dwarf.expedition && !dwarf.guildPartyId && !below;
+  return !dwarf.expedition && !dwarf.guildPartyId && !dwarf.tradeCaravanId && !below;
 }
 
 function ensureCrossingState(state) {

@@ -7,6 +7,7 @@ const { getSeasonModifier } = require("../season");
 const { getAlchemyMultiplier } = require("./alchemy");
 const { createGatherJob, getStockpileTarget, hasInputs, consumeInputs } = require("./resources");
 const { createBreweryBuildJob } = require("./structures");
+const { getStructureLevelConfig, getStructureUpgradeCost } = require("./upgrade_needs");
 
 const BUILD_CLASS_ORDER = ["housing", "economy", "defense", "special"];
 
@@ -689,33 +690,6 @@ function assignToolUpgradeJob(
   applyClanBuildTicks(job, dwarf, config, state);
   dwarf.job = job;
   state.jobs.push(job);
-}
-
-// Resolve a structure level config entry for upgrades.
-function getStructureLevelConfig(structConfig, level) {
-  if (!structConfig || !structConfig.levels) {
-    return null;
-  }
-  const levels = structConfig.levels;
-  return levels[level] || levels[String(level)] || null;
-}
-
-// Compute upgrade costs for a structure level.
-function getStructureUpgradeCost(structConfig, levelConfig, currentLevel) {
-  if (levelConfig && levelConfig.upgradeCost) {
-    return levelConfig.upgradeCost;
-  }
-  const baseCost = structConfig.upgradeBaseCost || {};
-  const scale = Math.max(1, Number(structConfig.upgradeCostScale || 1));
-  const factor = Math.pow(scale, Math.max(0, currentLevel - 1));
-  const cost = {};
-  for (const [resource, amount] of Object.entries(baseCost)) {
-    const scaled = Math.max(0, Number(amount || 0) * factor);
-    if (scaled > 0) {
-      cost[resource] = Math.ceil(scaled);
-    }
-  }
-  return cost;
 }
 
 // Compute upgrade ticks for a structure level.

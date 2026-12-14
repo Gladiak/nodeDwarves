@@ -146,7 +146,7 @@ function lensGoHome(lens, state, runtime) {
 
 // Dwarves on the surface map (Explorers' Guild parties are off the map).
 function surfaceDwarves(state) {
-  return (Array.isArray(state && state.dwarves) ? state.dwarves : []).filter((dwarf) => dwarf && !dwarf.guildPartyId);
+  return (Array.isArray(state && state.dwarves) ? state.dwarves : []).filter((dwarf) => dwarf && !dwarf.guildPartyId && !dwarf.tradeCaravanId);
 }
 
 // The surface dwarves standing on a cell, in spawn order.

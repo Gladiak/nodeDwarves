@@ -9,7 +9,7 @@ const { getSaveSettings, getEngineFingerprint } = require('../../session/persist
 const { loadConfig } = require('../../config');
 const { GAME_VERSION, getSaveVersion, assertLoadable, upgradeSession } = require('../../session/game_version');
 const { atlasDigest } = require('./atlas');
-const { buildWorldPlan } = require('./world');
+const { buildWorldPlan, colonyConfig, realmColonyConfig } = require('./world');
 const { captureColonies } = require('./executor');
 const { blockHash, decodeColony } = require('./colony_block');
 const { holdPopulation } = require('./hold');
@@ -244,7 +244,10 @@ function decodeWorld(text, config, options = {}) {
       || payload.id !== body.summary.id || !Number.isSafeInteger(payload.tick) || payload.tick < 0) {
     throw new Error('Incomplete world save.');
   }
-  const defaults = { ...(options.defaults || loadConfig()) };
+  // The keys a saved hold lacks come from its own rules: a hold's colonyOverrides (so a switch the Classic game turns on
+  // and the holds keep off, the Merchants' of 4.1.0, stays off in a hold saved before it), a realm colony's Classic rules.
+  const base = options.defaults || loadConfig();
+  const defaults = { ...(payload.realm ? realmColonyConfig(base) : colonyConfig(base)) };
   delete defaults.kingdoms;
   const kingdoms = plan.sites.map((site, index) => {
     const saved = payload.kingdoms[index];

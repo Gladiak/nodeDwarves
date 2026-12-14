@@ -158,7 +158,8 @@
     "boats": "{count} barche, {out} in mare",
     "lit": "acceso",
     "unlit": "spento: niente legna da bruciare",
-    "cistern": "{amount}/{capacity} acqua"
+    "cistern": "{amount}/{capacity} acqua",
+    "trading_post": "{active} carovane in viaggio · tesoro {coins} ¤"
   },
   "crop": {
     "idle": "campo spoglio",
@@ -199,7 +200,8 @@
     "lighthouse": "Faro",
     "saltern": "Saline",
     "cistern": "Cisterna",
-    "still": "Distillatore"
+    "still": "Distillatore",
+    "trading_post": "Emporio"
   },
   "resources": {
     "food": "cibo",
@@ -274,7 +276,8 @@
     "farm": "bada alla mandria",
     "herd": "bada alla mandria",
     "canal": "scava un canale",
-    "outpost": "costruisce un avamposto"
+    "outpost": "costruisce un avamposto",
+    "trading_post": "costruisce un emporio"
   },
   "dwarf": {
     "hunger": "fame",
@@ -433,7 +436,9 @@
     "salt": "Sale in magazzino",
     "distilled": "Acqua distillata",
     "crossing": "Attraversamento",
-    "weir": "Nassa"
+    "weir": "Nassa",
+    "trade_trips": "Viaggi",
+    "trade_house": "Casata mercantile"
   },
   "lines": {
     "farming": "agricoltura",
@@ -471,7 +476,8 @@
     "lighthouse": "La sua luce guida le barche a casa nelle tempeste e di notte, così se ne perdono meno; brucia legna.",
     "saltern": "L'acqua di mare evapora in vasche basse nei mesi caldi e asciutti e lascia il sale per conservare il pesce.",
     "cistern": "Una vasca di pietra che si riempie dai tetti quando piove: acqua che nessun pozzo o fiume dà.",
-    "still": "Fa bollire l'acqua di mare e ne condensa acqua dolce: costa molta legna, si usa quando manca da bere."
+    "still": "Fa bollire l'acqua di mare e ne condensa acqua dolce: costa molta legna, si usa quando manca da bere.",
+    "trading_post": "Dove le carovane della colonia caricano e scaricano; la strada d'oro porta da qui alle città oltre la mappa."
   },
   "belts": {
     "lowland": "fascia basale",

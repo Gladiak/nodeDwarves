@@ -1,6 +1,6 @@
 'use strict';
 
-// UI state of the in-game panels (Colony Report, Event Log, dwarf inspect, Warrior League, Explorers' Guild,
+// UI state of the in-game panels (Colony Report, Event Log, dwarf inspect, Warrior League, Explorers' Guild, trade,
 // legend and save notice) kept in `state.ui`: opening one closes the others, and the arrow keys page, scroll
 // or select inside the open one. Shared by the Classic loop (app.js) and the Seven Kingdoms hold view, which
 // runs the same helpers on an app-side `ui` beside a colony's state. UI only: no game state, no RNG.
@@ -8,6 +8,7 @@
 const { listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('../render/guild/guild_panel');
 const { getTelemetryPanelPageCount, moveTelemetryPanelScroll } = require('../telemetry/telemetry_panel');
 const { getSpawnOrderedIds } = require('../identity/dwarf_lore');
+const { townList, tradePanelMaxScroll, tradeTabs } = require('../render/trade/trade_panel');
 
 const EVENT_LOG_FILTERS = ['all', 'drama'];
 
@@ -116,6 +117,7 @@ function openInspect(state) {
   state.ui.telemetryPanel.open = false;
   state.ui.warriorPanel.open = false;
   closeGuildPanel(state);
+  closeTradePanel(state);
   state.ui.eventLog.open = false;
   closeSaveMap(state);
   state.ui.inspect.ids = getSpawnOrderedIds(state.dwarves || []);
@@ -145,6 +147,7 @@ function toggleLegend(state) {
     state.ui.telemetryPanel.open = false;
     state.ui.warriorPanel.open = false;
     closeGuildPanel(state);
+    closeTradePanel(state);
     state.ui.eventLog.open = false;
     closeSaveMap(state);
   }
@@ -178,6 +181,7 @@ function toggleTelemetryPanel(state) {
     state.ui.legend.open = false;
     state.ui.warriorPanel.open = false;
     closeGuildPanel(state);
+    closeTradePanel(state);
     state.ui.eventLog.open = false;
     closeSaveMap(state);
   }
@@ -212,6 +216,64 @@ function ensureGuildPanelState(state) {
   }
 }
 
+// Trade panel state (UI only, `trade.money`): open, the tab (Markets, Books), the selected town and the Books' scroll.
+function ensureTradePanelState(state) {
+  if (!state.ui) state.ui = {};
+  if (!state.ui.tradePanel) state.ui.tradePanel = { open: false, tab: 0, town: null, scroll: 0 };
+}
+
+// Close the trade panel.
+function closeTradePanel(state) {
+  if (state.ui && state.ui.tradePanel) state.ui.tradePanel.open = false;
+}
+
+// Open or close the trade panel ([t]); opening closes the other panels.
+function toggleTradePanel(state) {
+  ensureTradePanelState(state);
+  ensureTelemetryPanelState(state);
+  ensureInspectState(state);
+  ensureLegendState(state);
+  ensureWarriorPanelState(state);
+  ensureEventLogState(state);
+  ensureSaveMapState(state);
+  if (state.ui.tradePanel.open) {
+    closeTradePanel(state);
+    return;
+  }
+  state.ui.tradePanel.open = true;
+  state.ui.tradePanel.scroll = 0;
+  state.ui.inspect.open = false;
+  state.ui.legend.open = false;
+  state.ui.telemetryPanel.open = false;
+  state.ui.warriorPanel.open = false;
+  state.ui.eventLog.open = false;
+  closeGuildPanel(state);
+  closeSaveMap(state);
+}
+
+// Arrow keys on the trade panel: left and right change the tab; up and down select a town on Markets and scroll
+// the other tabs. False when the panel is closed.
+function moveTradePanel(state, config, runtime, dx, dy) {
+  const panel = state.ui && state.ui.tradePanel;
+  if (!panel || !panel.open) return false;
+  const tabs = tradeTabs(config);
+  if (dx) {
+    panel.tab = clampIndex((Number(panel.tab) || 0) + dx, tabs.length);
+    panel.tabId = tabs[panel.tab];
+    panel.scroll = 0;
+    return true;
+  }
+  if (tabs[panel.tab] !== 'markets') {
+    panel.scroll = Math.max(0, Math.min(tradePanelMaxScroll(state, config, runtime), (Number(panel.scroll) || 0) + dy));
+    return true;
+  }
+  const towns = townList(state);
+  if (!towns.length) return true;
+  const current = Math.max(0, towns.findIndex((town) => town.id === panel.town));
+  panel.town = towns[clampIndex(current + dy, towns.length)].id;
+  return true;
+}
+
 // Close the Explorers' Guild panel.
 function closeGuildPanel(state) {
   if (state.ui && state.ui.guildPanel) {
@@ -232,10 +294,12 @@ function toggleGuildPanel(state) {
   const next = !state.ui.guildPanel.open;
   if (!next) {
     closeGuildPanel(state);
+    closeTradePanel(state);
     return;
   }
   state.ui.guildPanel.open = true;
   state.ui.guildPanel.detail = null;
+  closeTradePanel(state);
   state.ui.inspect.open = false;
   state.ui.legend.open = false;
   state.ui.telemetryPanel.open = false;
@@ -317,6 +381,7 @@ function toggleEventLogPanel(state) {
     state.ui.telemetryPanel.open = false;
     state.ui.warriorPanel.open = false;
     closeGuildPanel(state);
+    closeTradePanel(state);
     closeSaveMap(state);
   }
 }
@@ -401,6 +466,6 @@ module.exports = {
   ensureInspectState, ensureLegendState, ensureTelemetryPanelState, ensureWarriorPanelState, ensureEventLogState,
   ensureSaveMapState, ensureGuildPanelState, openInspect, closeInspect, toggleLegend, toggleInspect,
   toggleTelemetryPanel, toggleWarriorPanel, closeGuildPanel, toggleGuildPanel, moveGuildSelection, clampIndex,
-  openGuildDetail, closeGuildDetail, toggleEventLogPanel, moveEventLogOffset, cycleEventLogFilter,
+  openGuildDetail, closeGuildDetail, ensureTradePanelState, closeTradePanel, toggleTradePanel, moveTradePanel, toggleEventLogPanel, moveEventLogOffset, cycleEventLogFilter,
   normalizeEventLogFilter, moveTelemetryPanelPage, moveInspect, closeSaveMap, moveTelemetryPanelScroll,
 };

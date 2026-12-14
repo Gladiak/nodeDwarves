@@ -15,7 +15,8 @@
 // - Shifts: mine, logging-camp and brewery work lasts `shiftTicks`, then the dwarf is free again; a shift
 //   ends at once when its inputs are gone (grain, forest).
 // - Gathering: providers food and water; builders, delvers and (in peacetime) guards wood and stone, then
-//   spare builders and guards food and water.
+//   spare builders and guards food and water; with `trade.export` a share of the hands still idle gather the export
+//   goods (`trade_export.js`).
 // Old wells, managed structures and the stock-triggered paths are not used. RNG-free.
 
 const { assignV2Tasks } = require('./v2_tasks');
@@ -34,6 +35,7 @@ const {
 } = require('./structures');
 const { createTempleBuildJob } = require('../culture/temple');
 const { lodeActive, surfaceVeinsDry } = require('./lode');
+const { exportHands, exportShortages } = require('./trade_export');
 
 const SHIFT_TYPES = new Set(['mine', 'sawmill', 'brewery']);
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -351,6 +353,15 @@ function planWork(state, config, runtime, action) {
   J.assignProportionalShortageJobs(state, materials, gatherers, createJob, commitJob);
   // Nobody stands idle while food or water is short: spare builders and guards forage and fetch water.
   if (!levy) J.assignProportionalShortageJobs(state, food, idle.filter((dwarf) => !dwarf.job && helps(dwarf)), createJob, commitJob);
+  // 6. Work for export (`trade.export`, the Merchants' stage 3): a share of the hands still idle gather the goods
+  // the towns pay well for.
+  if (safe) {
+    const exports = exportShortages(state, config);
+    if (exports.length) {
+      const left = idle.filter((dwarf) => !dwarf.job && helps(dwarf));
+      J.assignProportionalShortageJobs(state, exports, left.slice(0, exportHands(config, left.length)), createJob, commitJob);
+    }
+  }
 }
 
 // E176 (`waterWorks.gatherCost`): while a planned well waits for its materials, each of them is gathered up to

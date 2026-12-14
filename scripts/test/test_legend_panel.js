@@ -118,7 +118,7 @@ function validateArrowDispatch() {
   const runtime = { gridWidth: 58, gridHeight: 12 };
   // On a terminal host the panels are laid out on the world's grid (`panelRuntime` in src/runtime/game_app.js).
   const context = { state, config, runtime, panelRuntime: () => runtime, moveLegendPage,
-    getTransitionState: () => null, ensureEventLogState: () => {}, moveTelemetryPanelScroll: () => false, moveGuildSelection: () => false, tour: null, noteTourKey: () => false,
+    getTransitionState: () => null, ensureEventLogState: () => {}, moveTelemetryPanelScroll: () => false, moveGuildSelection: () => false, moveTradePanel: () => false, tour: null, noteTourKey: () => false,
     shiftUnderrealmDepth: () => { depthChanges += 1; },
     // The lens is closed here: its key handler (defined above handleInput in src/runtime/game_app.js) takes no key.
     lens: { open: false }, handleLensKey: () => 0 };

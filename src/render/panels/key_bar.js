@@ -26,11 +26,11 @@ function resolveKeyBarKeys(state, options = {}) {
 }
 
 // The keys the wheel sends over the open panel (DESKTOP.md step 7): up and down where the panel scrolls or selects with
-// the up and down arrows (Colony Report, Event Log, Explorers' Guild), the page keys in the legend; null otherwise.
+// the up and down arrows (Colony Report, Event Log, Explorers' Guild, trade), the page keys in the legend; null otherwise.
 function panelWheelKeys(state) {
   const ui = (state && state.ui) || {};
   if (ui.transition && ui.transition.active) return null;
-  if (isOpen(ui, 'telemetryPanel') || isOpen(ui, 'guildPanel')) return { up: '\x1b[A', down: '\x1b[B' };
+  if (isOpen(ui, 'telemetryPanel') || isOpen(ui, 'guildPanel') || isOpen(ui, 'tradePanel')) return { up: '\x1b[A', down: '\x1b[B' };
   // The Event Log's up arrow goes to older entries, further down its list: the wheel turned down.
   if (isOpen(ui, 'eventLog')) return { up: '\x1b[B', down: '\x1b[A' };
   if (isOpen(ui, 'legend')) return { up: '\x1b[D', down: '\x1b[C' };
@@ -56,6 +56,7 @@ function resolveKeyIds(state, options) {
       ? [['Esc', 'back'], ['←→', 'mission'], ['↑↓', 'scroll'], ['g', 'close']]
       : [['←↑↓→', 'select'], ['Enter', 'profile'], ['g', 'close']];
   }
+  if (isOpen(ui, 'tradePanel')) return [['←→', 'pages'], ['↑↓', (ui.tradePanel.tabId || (Number(ui.tradePanel.tab) ? 'books' : 'markets')) === 'markets' ? 'select' : 'scroll'], ['t', 'close']];
   const paused = Boolean(options.timeControls && options.timeControls.paused);
   if (options.lens && options.lens.open) return lensKeys(state, options.lens, paused);
   const keys = [['Space', paused ? 'resume' : 'pause']];
@@ -65,6 +66,7 @@ function resolveKeyIds(state, options) {
   if (underrealm.enabled && Number(underrealm.maxUnlockedDepth || 0) > 0) keys.push(['↑↓', 'depth']);
   keys.push(['w', 'league']);
   if (state && state.guild) keys.push(['g', 'guild']);
+  if (state && state.trade) keys.push(['t', 'trade']);
   keys.push(['s', 'save']);
   if (options.menuAvailable) keys.push(['Esc', 'menu']);
   return keys;
@@ -74,7 +76,7 @@ function resolveKeyIds(state, options) {
 // cursor, the tints, time and closing.
 function lensKeys(state, lens, paused) {
   const dwarfHere = (state && Array.isArray(state.dwarves) ? state.dwarves : [])
-    .some((dwarf) => dwarf && !dwarf.guildPartyId && dwarf.x === lens.x && dwarf.y === lens.y);
+    .some((dwarf) => dwarf && !dwarf.guildPartyId && !dwarf.tradeCaravanId && dwarf.x === lens.x && dwarf.y === lens.y);
   // Most useful first: the bar drops keys from the end on narrow terminals, and closing must stay in view.
   if (lens.detail) {
     const keys = [['←↑↓→', 'move'], ['d', 'summary'], ['Tab', 'next_item'], ['x', 'close']];

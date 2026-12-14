@@ -14,6 +14,9 @@ const { getStockpileTarget } = require('./resources');
 const { getWorldEventModifier } = require('../conflict/world_events');
 const { getExternalCampModifier } = require('../conflict/external_camps');
 const { isBuildableCell, findVillageBuildSpot } = require('./structures');
+const { merchantCoinDeal, townForSide } = require('./coin_trade');
+const { isMoneyOn, moneySettings } = require('./towns');
+const { recordDeal } = require('./treasury');
 
 const MERCHANT_SIDES = ['north', 'south', 'west', 'east'];
 
@@ -40,6 +43,12 @@ function updateMerchant(state, config, runtime, action) {
   }
 
   if (merchant.phase === 'entering') {
+    // A coin merchant held on his way in trades where he stands.
+    if (merchant.coinLog && walkedTooLong(config, merchant)) {
+      merchant.phase = 'trading';
+      merchant.walkTicks = 0;
+      return;
+    }
     if (!merchant.target) {
       merchant.target = findMerchantStopSpot(state, runtime) || { x: merchant.x, y: merchant.y };
     }
@@ -66,6 +75,10 @@ function updateMerchant(state, config, runtime, action) {
   }
 
   if (merchant.phase === 'exiting') {
+    if (merchant.coinLog && walkedTooLong(config, merchant)) {
+      finalizeMerchantVisit(state, config, merchant);
+      return;
+    }
     if (!merchant.exitTarget) {
       const fallbackSide = merchant.exitSide || pickMerchantSide();
       merchant.exitTarget = findEdgeSpawnPosition(state, runtime, fallbackSide);
@@ -76,6 +89,12 @@ function updateMerchant(state, config, runtime, action) {
     }
     moveTowards(merchant, merchant.exitTarget, runtime, state, config);
   }
+}
+
+// One more tick on the way for a coin merchant; true past `trade.money.merchant.walkTicks`.
+function walkedTooLong(config, merchant) {
+  merchant.walkTicks = Number(merchant.walkTicks || 0) + 1;
+  return merchant.walkTicks > Math.max(1, Number(moneySettings(config).merchant.walkTicks || 0));
 }
 
 // Ensure merchant state exists and has valid fields.
@@ -183,6 +202,17 @@ function spawnMerchant(state, config, runtime, merchant) {
   merchant.tradesMax = maxTrades;
   merchant.tradeCount = 0;
   merchant.tradeLog = {};
+  // With money (the Merchants' stage 1) the merchant comes from the town beyond his side and trades for coin.
+  if (isMoneyOn(config) && state.trade) {
+    const town = townForSide(state, config, entrySide);
+    merchant.townId = town ? town.id : null;
+    merchant.coinLog = { sold: {}, bought: {}, coins: 0 };
+    // He goes home the way he came, and never walks the map for longer than `walkTicks` each way: the merchant's
+    // step is greedy and a lake or a ridge in his way would hold him (and the colony's trade) for good.
+    merchant.exitSide = entrySide;
+    merchant.exitTarget = { x: entryPosition.x, y: entryPosition.y };
+    merchant.walkTicks = 0;
+  }
 
   merchant.nextSpawnTick = scheduleNextMerchantSpawnTick(state.tick, merchantConfig);
 
@@ -195,6 +225,7 @@ function startMerchantExit(state, runtime, merchant) {
     return;
   }
   merchant.phase = 'exiting';
+  if (merchant.coinLog) merchant.walkTicks = 0;
   if (!merchant.exitTarget) {
     const exitSide = merchant.exitSide || pickMerchantSide();
     merchant.exitTarget = findEdgeSpawnPosition(state, runtime, exitSide);
@@ -203,7 +234,7 @@ function startMerchantExit(state, runtime, merchant) {
 
 // Finalize the merchant visit and reset state.
 function finalizeMerchantVisit(state, config, merchant) {
-  const summary = buildMerchantTradeSummary(merchant.tradeLog, 2);
+  const summary = merchant.coinLog ? coinSummary(state, config, merchant) : buildMerchantTradeSummary(merchant.tradeLog, 2);
   emitMerchantEvent(state, config, merchant, 'departed', 'Merchant departed');
   if (summary) {
     emitMerchantEvent(state, config, merchant, 'trade_summary', summary);
@@ -221,6 +252,27 @@ function finalizeMerchantVisit(state, config, merchant) {
   merchant.tradesMax = 0;
   merchant.tradeCount = 0;
   merchant.tradeLog = null;
+  if (merchant.coinLog) {
+    merchant.coinLog = null;
+    merchant.townId = null;
+    merchant.walkTicks = 0;
+  }
+}
+
+// The visit's deals in coin: one ledger entry and the Event Log's summary ("" when nothing changed hands).
+function coinSummary(state, config, merchant) {
+  const log = merchant.coinLog;
+  const town = state.trade ? state.trade.towns.find((entry) => entry.id === merchant.townId) : null;
+  const list = (goods) => Object.entries(goods).map(([good, units]) => `${good} ${units}`).join(', ');
+  const sold = list(log.sold);
+  const bought = list(log.bought);
+  if (!sold && !bought) return '';
+  const name = town ? town.name : 'afar';
+  const coins = Math.round(log.coins);
+  if (state.trade) recordDeal(state, config, { who: 'merchant', town: name, sold: { ...log.sold }, bought: { ...log.bought }, coins });
+  const signed = `${coins >= 0 ? '+' : ''}${coins}`;
+  if (sold && bought) return `Merchant from ${name}: sold ${sold}, bought ${bought} (${signed} crowns)`;
+  return sold ? `Merchant from ${name}: sold ${sold} (${signed} crowns)` : `Merchant from ${name}: bought ${bought} (${signed} crowns)`;
 }
 
 // Emit one merchant visit fact while the committed visit snapshot is still available.
@@ -284,11 +336,34 @@ function findMerchantStopSpot(state, runtime) {
 
 // Attempt a merchant trade and apply it if valid.
 function attemptMerchantTrade(state, config, merchant, action) {
+  if (merchant.coinLog) return attemptCoinTrade(state, config, merchant);
   const trade = findMerchantTradeOption(state, config, action);
   if (!trade) {
     return false;
   }
   applyMerchantTrade(state, merchant, trade);
+  return true;
+}
+
+// One deal for coin at the merchant's town (the Merchants' stage 1).
+function attemptCoinTrade(state, config, merchant) {
+  const town = state.trade ? state.trade.towns.find((entry) => entry.id === merchant.townId) : null;
+  const deal = merchantCoinDeal(state, config, town);
+  if (!deal) {
+    merchant.tradesRemaining = 0;
+    return false;
+  }
+  const log = merchant.coinLog;
+  const part = deal.sold || deal.bought;
+  const side = deal.sold ? log.sold : log.bought;
+  side[part.good] = (side[part.good] || 0) + part.units;
+  log.coins += deal.sold ? part.coins : -part.coins;
+  merchant.tradesRemaining = Math.max(0, Number(merchant.tradesRemaining || 0) - 1);
+  merchant.tradeCount = Number(merchant.tradeCount || 0) + 1;
+  const stats = ensureMerchantStats(state);
+  stats.trades = Number(stats.trades || 0) + 1;
+  const book = deal.sold ? stats.given : stats.received;
+  book[part.good] = Number(book[part.good] || 0) + part.units;
   return true;
 }
 

@@ -142,7 +142,10 @@
     "weir": "Nassa",
     "ice_fishing_hole": "Buco per la pesca nel ghiaccio",
     "spring": "Sorgente",
-    "waterfall": "Cascata"
+    "waterfall": "Cascata",
+    "trading_post": "Emporio",
+    "trade_road": "Via commerciale",
+    "trading_ship": "Nave mercantile"
   },
   "export": {
     "untitled": "Colonia senza nome",

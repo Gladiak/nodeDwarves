@@ -18,6 +18,7 @@ const { getSchismModifier } = require('../culture/schism');
 const { shuffleInPlace } = require('../random');
 const { isAdult } = require('../people/life_stages');
 const { guildFactor } = require('../guild/guild_effects');
+const { mercenaryFactor } = require('../economy/mercenaries');
 const { moveDwarf, moveTowardsStep, findEdgeWalkablePosition, findAnyWalkablePosition, worldStepsThisTick } = require('../people/movement');
 const { interceptStrike } = require('./patrols');
 
@@ -158,7 +159,7 @@ function finishRaid(state, config, raidState) {
   // Explorers' Guild parties are off the map, and with `raids.shelterBelow` (E198) delvers on Underrealm duty are below
   // ground (they skip the run home): neither victims nor defenders of the valley.
   const shelterBelow = raidConfig.shelterBelow === true;
-  const present = state.dwarves.filter((dwarf) => !dwarf.guildPartyId && !(shelterBelow && onUnderrealmDuty(dwarf)));
+  const present = state.dwarves.filter((dwarf) => !dwarf.guildPartyId && !dwarf.tradeCaravanId && !(shelterBelow && onUnderrealmDuty(dwarf)));
 
   for (const dwarf of present) {
     const home = dwarf.homeId ? houseMap.get(dwarf.homeId) : null;
@@ -285,7 +286,7 @@ function computeRaidDefense(state, config, raidConfig, present) {
 }
 
 // The raid's death factor before the beasts shot down: the difficulty's death rate, cut by the defense, the myths,
-// alchemy, the schism, the camps, the contracts and the guild's raider watch (unclamped).
+// alchemy, the schism, the camps, the contracts, the guild's raider watch and hired mercenaries (unclamped).
 function raidDeathFactor(state, config, raidConfig, totalDefense, difficulty) {
   const deathConfig = raidConfig.deathRate || {};
   const deathMin = clamp(Number(deathConfig.min ?? 0), 0, 1);
@@ -301,7 +302,8 @@ function raidDeathFactor(state, config, raidConfig, totalDefense, difficulty) {
     * getSchismModifier(state, 'raidDeathRate', 1)
     * externalDeathMultiplier
     * (1 - contractReduction)
-    * guildFactor(state, config, 'raider_watch', 'surface');
+    * guildFactor(state, config, 'raider_watch', 'surface')
+    * mercenaryFactor(state, config);
 }
 
 // The settings of raids of place (`raids.spatial`, off until measured).
@@ -344,7 +346,7 @@ function exposedDwarves(state, settings) {
   const houses = new Map(houseList.map((house) => [house.id, house]));
   const cells = settings.shelterAnyHouse ? new Set(houseList.map((house) => `${house.x},${house.y}`)) : null;
   return state.dwarves.filter((dwarf) => {
-    if (dwarf.guildPartyId || dwarf.expedition || dwarf.patrol || onUnderrealmDuty(dwarf)) return false;
+    if (dwarf.guildPartyId || dwarf.tradeCaravanId || dwarf.expedition || dwarf.patrol || onUnderrealmDuty(dwarf)) return false;
     if (cells) return !cells.has(`${dwarf.x},${dwarf.y}`);
     const home = dwarf.homeId ? houses.get(dwarf.homeId) : null;
     return !(home && dwarf.x === home.x && dwarf.y === home.y);
@@ -381,7 +383,7 @@ function updateSpatialRaid(state, config, runtime, raidState, settings) {
     if (beast.cooldown > 0) continue;
     beast.cooldown = settings.strikeCooldown;
     if (interceptStrike(state, config, beast, prey)) continue;
-    const present = state.dwarves.filter((dwarf) => !dwarf.guildPartyId && !(raidConfig.shelterBelow === true && onUnderrealmDuty(dwarf)));
+    const present = state.dwarves.filter((dwarf) => !dwarf.guildPartyId && !dwarf.tradeCaravanId && !(raidConfig.shelterBelow === true && onUnderrealmDuty(dwarf)));
     const totalDefense = computeRaidDefense(state, config, raidConfig, present);
     const chance = clamp(settings.strikeChance * raidDeathFactor(state, config, raidConfig, totalDefense, getRaidDifficulty(config, state)), 0, 1);
     if (Math.random() >= chance) continue;

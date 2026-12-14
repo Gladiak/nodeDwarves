@@ -12,6 +12,8 @@ const {
 const { randomBetween } = require('../random');
 const { isSpawnableTile } = require('../land/terrain');
 const { getEdgePositions } = require('../people/movement');
+const { campCoinDeal } = require('../economy/coin_trade');
+const { isMoneyOn } = require('../economy/towns');
 
 const CAMP_ROLES = ['trade', 'militia', 'raider'];
 const MAP_SIDES = ['north', 'south', 'west', 'east'];
@@ -573,6 +575,10 @@ function runCampRoleTick(state, config, runtime, action, externalConfig, externa
 
 // Execute one trade-camp exchange based on surplus/shortage ratios.
 function runTradeCampTick(state, config, runtime, externalConfig, externalState, camp, tick) {
+  if (isMoneyOn(config) && state.trade) {
+    runCoinTradeCampTick(state, config, runtime, externalConfig, externalState, camp, tick);
+    return;
+  }
   const tradeConfig = externalConfig.trade;
   const deal = resolveTradeCampDeal(state, config, tradeConfig, camp);
   if (!deal) {
@@ -624,6 +630,85 @@ function runTradeCampTick(state, config, runtime, externalConfig, externalState,
       ],
     );
   }
+}
+
+// A trade camp's deal for coin (the Merchants' stage 1): the surplus sold and the shortest good bought at the
+// faction's town's prices; the goods bought travel by the camp's caravan when one can leave (and may be
+// intercepted), else they are added at once.
+function runCoinTradeCampTick(state, config, runtime, externalConfig, externalState, camp, tick) {
+  const tradeConfig = externalConfig.trade;
+  const amount = Math.round(tradeConfig.baseTradeAmount * (0.7 + Math.random() * 0.6));
+  const deal = campCoinDeal(state, config, camp.factionId, amount);
+  if (!deal) {
+    return;
+  }
+  const roleStats = externalState.stats.byRole.trade;
+  camp.tradeActions = Number(camp.tradeActions || 0) + 1;
+  roleStats.actions = Number(roleStats.actions || 0) + 1;
+  if (deal.sold) {
+    roleStats.given[deal.sold.good] = Number(roleStats.given[deal.sold.good] || 0) + deal.sold.units;
+  }
+  if (deal.bought) {
+    const caravan = dispatchCoinCaravan(state, runtime, externalConfig, externalState, camp, deal.bought, tick);
+    if (caravan) {
+      camp.caravanDispatches = Number(camp.caravanDispatches || 0) + 1;
+      roleStats.caravanDispatches = Number(roleStats.caravanDispatches || 0) + 1;
+      externalState.stats.caravans.dispatched = Number(externalState.stats.caravans.dispatched || 0) + 1;
+    } else {
+      state.stockpile[deal.bought.good] = Math.max(0, Number(state.stockpile[deal.bought.good] || 0) + deal.bought.units);
+      roleStats.received[deal.bought.good] = Number(roleStats.received[deal.bought.good] || 0) + deal.bought.units;
+    }
+  }
+  if (camp.tradeActions === 1 || camp.tradeActions % tradeConfig.eventEveryTrades === 0) {
+    const coins = Math.round((deal.sold ? deal.sold.coins : 0) - (deal.bought ? deal.bought.coins : 0));
+    const signed = `${coins >= 0 ? '+' : ''}${coins}`;
+    const sold = deal.sold ? `${deal.sold.good} ${deal.sold.units}` : '';
+    const bought = deal.bought ? `${deal.bought.good} ${deal.bought.units}` : '';
+    const message = sold && bought
+      ? `Trade camp: ${camp.factionLabel} sold ${sold}, bought ${bought} (${signed} crowns)`
+      : `Trade camp: ${camp.factionLabel} ${sold ? `sold ${sold}` : `bought ${bought}`} (${signed} crowns)`;
+    emitCampEvent(state, config, camp, 'trade_completed', message, [
+      ...(deal.sold ? buildResourceConsequences({ [deal.sold.good]: deal.sold.units }, -1) : []),
+      ...(deal.bought ? buildResourceConsequences({ [deal.bought.good]: deal.bought.units }) : []),
+    ]);
+  }
+}
+
+// A camp caravan carrying goods bought for coin (payload exactly what was bought), or null when none can leave.
+function dispatchCoinCaravan(state, runtime, externalConfig, externalState, camp, bought, tick) {
+  const caravanConfig = externalConfig.caravans;
+  if (!caravanConfig || caravanConfig.enabled !== true || tick < Number(camp.nextCaravanTick || 0)) {
+    return null;
+  }
+  const activeCaravans = Array.isArray(externalState.caravans) ? externalState.caravans : [];
+  if (activeCaravans.length >= caravanConfig.maxConcurrent
+    || activeCaravans.filter((entry) => entry && String(entry.campId || '') === String(camp.id || '')).length >= caravanConfig.maxPerCamp) {
+    return null;
+  }
+  const villageCenter = getCampVillageCenter(state, runtime);
+  const caravan = {
+    id: `caravan_${Math.max(1, Number(externalState.caravanCounter || 1))}`,
+    campId: camp.id,
+    campLabel: camp.factionLabel,
+    factionId: camp.factionId,
+    role: camp.role,
+    phase: 'to_village',
+    x: Math.floor(Number(camp.x || 0)),
+    y: Math.floor(Number(camp.y || 0)),
+    originX: Math.floor(Number(camp.x || 0)),
+    originY: Math.floor(Number(camp.y || 0)),
+    targetX: Math.floor(Number(villageCenter.x || 0)),
+    targetY: Math.floor(Number(villageCenter.y || 0)),
+    receiveResource: bought.good,
+    receiveAmount: bought.units,
+    stepEveryTicks: Math.max(1, Number(caravanConfig.stepEveryTicks || 2)),
+    stepCooldown: 0,
+    dispatchedTick: tick,
+  };
+  externalState.caravanCounter = Number(externalState.caravanCounter || 1) + 1;
+  externalState.caravans.push(caravan);
+  camp.nextCaravanTick = tick + Math.max(1, Number(caravanConfig.dispatchIntervalTicks || 1));
+  return caravan;
 }
 
 // Spend only the give side of a trade deal at caravan dispatch.

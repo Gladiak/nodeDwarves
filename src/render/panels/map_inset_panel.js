@@ -247,6 +247,7 @@ function collectInsetFacts(state, config, themeState, options) {
     timeToken: resolveTimeControlsToken(options.timeControls),
     timeControls: options.timeControls || null,
     lode: lodeView(state, config),
+    coins: state && state.trade ? Math.round(Number(state.trade.coins) || 0) : null,
   };
   facts.alertState = resolveInsetAlertState(state, facts);
   return facts;
@@ -348,13 +349,15 @@ function buildInsetRows(facts, width, focusCritical) {
   const ages = ageOptions.find((option) => head.length + option.length <= width);
   const weatherLabel = tr(`hud.inset.weather.${slugKey(facts.weatherToken === 'Clear' ? 'Clear sky' : facts.weatherToken)}`, null,
     facts.weatherToken === 'Clear' ? 'Clear sky' : facts.weatherToken);
-  // Weather, the view, the depths opened and the lode's way to the Age's end; the view and then the depths give way
-  // when the row is too narrow, the lode stays.
+  // Weather, the view, the depths opened, the lode's way to the Age's end and, with money, the treasury; the view and
+  // then the depths give way when the row is too narrow, the lode and the treasury stay.
   const weatherPart = { text: weatherLabel, colorKey: facts.weatherColorKey };
   const viewPart = { text: facts.view, colorKey: 'menu_text' };
   const deepPart = facts.deep ? { text: tr('hud.inset.deep', { deep: facts.deep }), colorKey: alertState.deepRaidActive ? STATUS_COLOR.bad : 'menu_text' } : null;
   const lodePart = facts.lode ? { text: tr('hud.inset.lode', { pct: Math.floor(100 * facts.lode.progress) }), colorKey: 'menu_value' } : null;
-  const weatherOptions = [[weatherPart, viewPart, deepPart, lodePart], [weatherPart, deepPart, lodePart], [weatherPart, lodePart]]
+  const coinPart = facts.coins === null ? null : { text: tr('hud.inset.coins', { coins: facts.coins.toLocaleString(tr('guild.number_locale')) }), colorKey: 'menu_heading' };
+  const weatherOptions = [[weatherPart, viewPart, deepPart, lodePart, coinPart], [weatherPart, deepPart, lodePart, coinPart],
+    [weatherPart, lodePart, coinPart], [weatherPart, coinPart]]
     .map((parts) => parts.filter(Boolean));
   const weather = weatherOptions.find((parts) => parts.reduce((sum, part, index) => sum + part.text.length + (index ? 3 : 0), 0) <= width)
     || weatherOptions[weatherOptions.length - 1];

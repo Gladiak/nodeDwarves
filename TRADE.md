@@ -527,18 +527,52 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 Sea trade enters stage 2 once the `salt-sea` boats are measured; before it, stage 2 is land caravans only. The
 `salt-sea` branch is best merged first, so salt and cured fish exist as goods.
 
+### 12.1 The build order the user chose (2026-12-13)
+
+The user chose from previews (made outside the game on a played coast colony, seed 2,800,001 at tick 10,155): the
+trade panel's **Markets** tab as a ledger table (towns by goods, green where a sale pays, ▲ wanted and ▼ plentiful,
+the home prices as a row, the selected town in detail below), **both** map looks (a caravan of carriers and pack
+animals with a trading ship at sea, and carts on the trade roads marked in gold with signposts on the map frame's
+edge naming each town and its days), and **both** the **Books** tab (treasury tiles with a sparkline, income and
+expense by kind, the ledger, plain-language rows) and the **House** tab (the house's seven ranks, the bars to the
+next one, its Kontore and its story). The stages are built in their order, each behind a switch of its own; stage 1
+was measured alone on the reduced set (three steps, E281), then the user asked (2026-12-13) to finish stages 2 and 3
+and judge all three with one complete test, every switch off against every switch on:
+
+1. **Stage 1** (stages 0 and 1 together): the home prices, the treasury, the towns beyond the map's edge, the
+   visiting merchant and the trade camps trading for coin at their towns' prices, the trade panel on `t` with the
+   Markets and Books tabs, the treasury row on the dashboard and the Colony Report's rows. Behind `trade.money`.
+2. **Stage 2**: the trading post, the colony's caravans and ships on the map (both looks), the routes the council
+   runs, the Routes tab. Behind `trade.caravans` (`caravans.js`, `trade_roads.js`, `render/map/trade_view.js`).
+3. **Stage 3**: export work, what money buys (rare minerals at ruinous prices included, decision 2), the house's
+   ranks and the House tab. Behind `trade.export`, `trade.spending` and `trade.house` (`trade_export.js`,
+   `trade_spending.js`, `mercenaries.js`, `merchant_house.js`, `render/trade/trade_tabs.js`). Left for later: the
+   commissions, the guild's supplies and a trade line of experience for the carriers (open step 21).
+
+The complete test failed (E281): the treasury piled up crowns, the council sold the iron and stone the mines' next
+levels needed, and provisions sold below the store the births read cost dwarves. The fix round (E283) keeps what the
+next upgrades take before any sale (`trade.money.keep.upgrades`, `upgrade_needs.js`), keeps two years of provisions
+and buys provisions below a year and fresh food below six months, spends the treasury on what the next upgrades lack
+(`trade.spending.upgrades`, rare ores at four times their price), holds the caravans while a raider camp makes the
+roads unsafe (`dispatch.maxRobbery`), lets highwaymen take goods but no lives (`robbery.deathsNeedRaiders`) and keeps
+export work out of the raid seasons (`trade.export.raidSeasons`). Its complete test passed every rule but one by a
+hair (the avoidable rate up 0.007 per 100 dwarf-years, SE 0.006, carried by one stalled colony). The user adopted it
+as the evidence stands on 2026-12-14: the five switches are on since game 4.1.0 (off on the World map's holds).
+
 ## 13. Open decisions for the user
 
-| # | Question | Options | Recommended |
-|---|---|---|---|
-| 1 | Who runs the trade? | the council by rule, watched by the player; the player from the start (a trade panel with orders); the policy | the council first (measurable, no fresh training), the player's route editor as stage 5 |
-| 2 | May money buy what ends an Age (rare minerals, artifacts)? | no; yes at ruinous prices; yes | no: the Age is earned in the Underrealm and the ruins |
-| 3 | May food be sold? | never; cured food above the reserve; any food above the reserve | cured food above the reserve |
-| 4 | How do caravans carry? | carriers only; pack animals from the herds; bought animals | carriers and pack animals from the herds where there are herds |
-| 5 | Does wealth draw raiders? | yes (stage 4); no | yes, measured as its own stage |
-| 6 | May money buy immigrants? | no; yes (craftsmen joining) | not at first: growth comes from births |
-| 7 | Households and wages, ever? | later (stage 6); never | decide after stage 3 |
-| 8 | The coin's name? | crowns, marks, thalers, other | to choose (the Warrior League already has "marks") |
+Decided by the user on 2026-12-13: 1, 2, 3 and 8 (the column "Decided"); the others stay open.
+
+| # | Question | Options | Recommended | Decided |
+|---|---|---|---|---|
+| 1 | Who runs the trade? | the council by rule, watched by the player; the player from the start (a trade panel with orders); the policy | the council first (measurable, no fresh training), the player's route editor as stage 5 | the council |
+| 2 | May money buy what ends an Age (rare minerals, artifacts)? | no; yes at ruinous prices; yes | no: the Age is earned in the Underrealm and the ruins | yes, at ruinous prices (stage 3; under the lode the Age ends with the ore mined, so bought minerals do not end it) |
+| 3 | May food be sold? | never; cured food above the reserve; any food above the reserve | cured food above the reserve | cured food (provisions) above the reserve |
+| 4 | How do caravans carry? | carriers only; pack animals from the herds; bought animals | carriers and pack animals from the herds where there are herds | open |
+| 5 | Does wealth draw raiders? | yes (stage 4); no | yes, measured as its own stage | open |
+| 6 | May money buy immigrants? | no; yes (craftsmen joining) | not at first: growth comes from births | open |
+| 7 | Households and wages, ever? | later (stage 6); never | decide after stage 3 | open |
+| 8 | The coin's name? | crowns, marks, thalers, other | to choose (the Warrior League already has "marks") | crowns (*corone*) |
 
 ## 14. Sources
 

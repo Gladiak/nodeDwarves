@@ -1,0 +1,229 @@
+{
+  "title": "COMMERCIO",
+  "off": "In questa colonia non corrono monete: il denaro e le città oltre il bordo della mappa sono spenti in questa partita (trade.money.enabled).",
+  "coin_one": "corona",
+  "coin_other": "corone",
+  "coin_symbol": "¤",
+  "tabs": {
+    "markets": "Mercati",
+    "books": "Libri",
+    "routes": "Rotte",
+    "house": "Casata"
+  },
+  "header": {
+    "treasury": "Tesoro",
+    "year": "quest'anno",
+    "merchant_here": "mercante di {town} qui: {deals} affari, {coins} ¤",
+    "merchant_due": "mercante atteso tra {ticks} tick",
+    "merchant_none": "nessun mercante in arrivo",
+    "for_sale": "In vendita:",
+    "wanted": "Cerchiamo:",
+    "nothing": "niente"
+  },
+  "goods": {
+    "food": "cibo",
+    "water": "acqua",
+    "provisions": "conserve",
+    "beer": "birra",
+    "wood": "legno",
+    "stone": "pietra",
+    "iron": "ferro",
+    "mithril": "mithril",
+    "adamantio": "adamantio",
+    "mana_crystal": "cristallo di mana",
+    "embersteel": "acciaio di brace",
+    "ironshade": "ferrombra",
+    "void_shard": "scheggia del vuoto",
+    "rare": "minerali rari",
+    "mercenaries": "mercenari"
+  },
+  "goods_short": {
+    "food": "cibo",
+    "water": "acqua",
+    "provisions": "conserve",
+    "beer": "birra",
+    "wood": "legno",
+    "stone": "pietra",
+    "iron": "ferro",
+    "rare": "rari"
+  },
+  "ways": {
+    "road": "strada",
+    "pass": "passo",
+    "river": "fiume",
+    "sea": "mare"
+  },
+  "kinds": {
+    "forest": "città di bosco",
+    "mountain": "città di montagna",
+    "river": "città di fiume",
+    "plains": "città di pianura",
+    "port": "porto"
+  },
+  "sides": {
+    "north": "nord",
+    "south": "sud",
+    "east": "est",
+    "west": "ovest"
+  },
+  "seasons": {
+    "spring": "primavera",
+    "summer": "estate",
+    "autumn": "autunno",
+    "winter": "inverno"
+  },
+  "seasons_short": {
+    "spring": "Pri",
+    "summer": "Est",
+    "autumn": "Aut",
+    "winter": "Inv"
+  },
+  "markets": {
+    "section": "LE CITTÀ OLTRE LA MAPPA",
+    "explain": "Quanto paga ogni città per un'unità (corone). In verde: chi compra meglio un bene che possiamo vendere. ▲ alla città manca, ▼ ne ha in abbondanza. La riga di casa dice quanto vale per noi un'unità.",
+    "town": "Città",
+    "way": "Via",
+    "days": "Giorni",
+    "days_value": "{days} g",
+    "closed": "chiusa",
+    "home": "Casa",
+    "home_note": "nostro prezzo"
+  },
+  "detail": {
+    "title": "{town}, {kind} a {side}, {days} giorni per {way}",
+    "good": "Bene",
+    "home": "casa",
+    "pays": "paga",
+    "asks": "chiede",
+    "ours": "da vendere",
+    "purse": "La sua borsa: {left} ¤ rimaste di {year} l'anno.",
+    "traded": "Il nostro commercio con lei: {sold} ¤ vendute, {bought} ¤ comprate.",
+    "closed_in": "La sua via chiude in {seasons}.",
+    "faction": "Patria della {faction}: reputazione {reputation}%, prezzi migliori quanto più è alta.",
+    "merchant_side": "Il suo mercante arriva dal bordo {side}."
+  },
+  "way_section": "IN VIAGGIO",
+  "caravan": "carovana della {camp}: {units} {good} in arrivo",
+  "rules_section": "LE REGOLE DEL CONSIGLIO",
+  "rules": {
+    "sells": "Vende solo oltre ciò che tiene: {keeps}.",
+    "rare_keep": "ogni minerale raro {units}",
+    "buys": "Compra solo ciò che scende sotto l'obiettivo: {goods}; mai oltre {ratio} volte il prezzo solito, mai più del {share}% del tesoro alla volta.",
+    "food": "Le conserve si vendono solo finché tutto il cibo in magazzino basta per {months} mesi."
+  },
+  "books": {
+    "treasury": "Tesoro",
+    "income": "Entrate dell'anno",
+    "expense": "Uscite dell'anno",
+    "balance": "Saldo",
+    "per_dwarf": "{coins} ¤ a nano",
+    "first_year": "il primo anno",
+    "last_year": "l'anno scorso {coins} ¤",
+    "income_by_good": "ENTRATE PER BENE",
+    "expense_by_good": "USCITE PER BENE",
+    "ledger": "IL REGISTRO",
+    "ledger_empty": "Ancora nessun affare.",
+    "when": "{season} a{year}",
+    "who_merchant": "mercante di {town}",
+    "who_camps": "carovana del campo, {town}",
+    "sold": "venduto {goods}",
+    "bought": "comprato {goods}",
+    "how": "COME VA IL COMMERCIO",
+    "pays": "Il commercio rende: {coins} ¤ nell'anno, soprattutto da {goods}.",
+    "costs": "Il commercio costa più di quanto porta: {coins} ¤ nell'anno.",
+    "food_bought": "{units} di cibo comprato dalle città nell'anno.",
+    "food_none": "Nessun cibo comprato dalle città nell'anno.",
+    "who_caravan": "carovana, {town}",
+    "who_ship": "nave, {town}",
+    "who_mercenaries": "mercenari",
+    "who_imports": "minerale raro, {town}"
+  },
+  "sign": "{town} {days} g",
+  "sign_closed": "{town} chiusa",
+  "routes": {
+    "off": "In questa partita la colonia non manda carovane proprie (trade.caravans.enabled).",
+    "on_road": "IN VIAGGIO",
+    "caravan_to": "Carovana per {town}: {carriers} portatori, {animals} bestie da soma",
+    "ship_to": "Nave {ship} per {town}: {crew} marinai",
+    "phase": {
+      "out": "in cammino, {ticks} tick",
+      "market": "al mercato, {ticks} tick",
+      "back": "sulla via di casa, {ticks} tick",
+      "recalled": "richiamata a casa"
+    },
+    "carries": "porta {goods}",
+    "brings": "riporta {goods}",
+    "coins": "{coins} ¤",
+    "was_robbed": "derubata per strada",
+    "no_post": "Ancora nessun emporio: il consiglio ne costruisce uno quando la colonia conta {population} nani.",
+    "hold": {
+      "levy": "Nessuna carovana parte finché vale la leva del cibo.",
+      "raid": "Nessuna carovana parte durante un'incursione.",
+      "food": "Nessuna carovana parte mentre il cibo in magazzino scarseggia.",
+      "water": "Nessuna carovana parte mentre le bevande in magazzino scarseggiano.",
+      "robbers": "Nessuna carovana parte finché i predoni rendono insicure le strade.",
+      "none": "Nessuna rotta vale il viaggio adesso: le carovane aspettano un'eccedenza o un prezzo migliore.",
+      "waiting": "Una rotta vale il viaggio: la carovana aspetta braccia libere o una nave."
+    },
+    "routes": "LE ROTTE",
+    "by": "Via",
+    "plan": "Che cosa farebbe una carovana",
+    "mode": {
+      "land": "terra",
+      "ship": "nave",
+      "none": "nessuna"
+    },
+    "sells": "vende {goods}",
+    "buys": "compra {goods}",
+    "nothing": "niente che valga il viaggio",
+    "explain": "▶ il prossimo viaggio. Una carovana parte quando una rotta frutta almeno {profit} ¤ più di quanto valgono le merci a casa.",
+    "post_section": "L'EMPORIO",
+    "post_at": "L'emporio sorge in {x},{y}; da lì la strada d'oro porta al bordo della mappa.",
+    "at_once": "Carovane in viaggio insieme: {count}.",
+    "ships": "Navi mercantili: {names}.",
+    "ships_rank": "Le navi salpano quando la casata diventa una Compagnia.",
+    "tally": "Viaggi {trips}, traversate {voyages}, rapine {robbed}, navi perdute {lost}, portatori morti {deaths}.",
+    "last_trips": "ULTIMI VIAGGI",
+    "no_trips": "Ancora nessun viaggio."
+  },
+  "house": {
+    "off": "In questa partita non c'è una casata mercantile (trade.house.enabled).",
+    "none": "Ancora nessuna casata mercantile: la fonda il capo della prima carovana della colonia.",
+    "name": "Casata {name}",
+    "head": "capo {head}",
+    "founded": "fondata {when}",
+    "to_next": "Verso {name}:",
+    "top": "La casata è in cima: {points} ¤ commerciate.",
+    "explain": "Ogni corona commerciata da una carovana o da una nave conta per il rango successivo; ogni rango conserva quello che davano i precedenti.",
+    "ranks_section": "I RANGHI",
+    "kontore": "FONDACI NELLE CITTÀ",
+    "kontore_rank": "I fondaci, dove le merci invendute aspettano un prezzo migliore, si aprono al rango di Fondaco.",
+    "kontore_empty": "Nessuna merce aspetta nei fondaci.",
+    "story_section": "LA STORIA DELLA CASATA",
+    "ranks": {
+      "shop": "Bottega",
+      "bank": "Banco",
+      "kontor": "Fondaco",
+      "company": "Compagnia",
+      "guild": "Gilda",
+      "league": "Lega",
+      "royal": "Casa reale"
+    },
+    "gifts": {
+      "spread": "prezzi migliori del {percent}%",
+      "kontor": "fondaci nelle città",
+      "ships": "navi mercantili",
+      "caravans": "{count} carovane insieme",
+      "escort": "rapine più rare del {percent}%",
+      "toll": "pedaggi ridotti del {percent}%",
+      "start": "la prima carovana"
+    },
+    "story": {
+      "founded": "{name} fonda la casata sulla via per {town}.",
+      "rank": "La casata diventa {numeral} {name}.",
+      "ship": "Varata la nave {name}.",
+      "ship_lost": "La nave {name} è perduta in mare con {count} marinai.",
+      "robbed": "Una carovana è derubata sulla via per {town}."
+    }
+  }
+}

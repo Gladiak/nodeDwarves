@@ -93,7 +93,7 @@ function canWork(dwarf, config) {
 // Explorers' Guild members away count as able adults at work even off the map (EVIDENCE.md 6.1 rule); the
 // job assignment itself still uses `canWork`, which leaves everyone away out.
 function workforceState(dwarf, config) {
-  if (dwarf && (dwarf.guildPartyId || dwarf.patrol) && isAdult(dwarf, config)) return 'busy';
+  if (dwarf && (dwarf.guildPartyId || dwarf.tradeCaravanId || dwarf.patrol) && isAdult(dwarf, config)) return 'busy';
   if (!canWork(dwarf, config)) return null;
   return dwarf.job ? 'busy' : 'idle';
 }

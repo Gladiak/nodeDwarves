@@ -16,6 +16,8 @@ const { renderEpicConflicts } = require('./map/epic_conflicts');
 const { livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { boatsView, atSea, weirsView, iceHolesView, inOpenWater } = require('./map/fishery_view');
+const { caravansView, shipsView, tradeRoadGlyphs, tradeRoadsView, tradeSignposts } = require('./map/trade_view');
+const { t } = require('../i18n');
 const { getColorConfig, applyColor } = require('./colors');
 const { resolveDayNight, applyDayNight, nightPanelColors, frameLight } = require('./map/day_night');
 const { resolveUnderrealmView, applyUnderrealmView, isRevealedOpenCell } = require('./map/underrealm_view');
@@ -30,6 +32,7 @@ const { canShowTip, buildTipPanel, applyTipPanel } = require('./panels/tip_panel
 const { buildInspectPanel, applyInspectPanel } = require('./panels/inspect');
 const { buildWarriorPanel, applyWarriorPanel } = require('./panels/warrior_panel');
 const { buildGuildPanel, applyGuildPanel } = require('./guild/guild_panel');
+const { buildTradePanel, applyTradePanel } = require('./trade/trade_panel');
 const { buildSavePanel, applySavePanel } = require('./panels/save_panel');
 const { buildEventLogPanel, applyEventLogPanel } = require('./panels/event_log_panel');
 const { applyTransitionMask, buildTransitionPanel, applyTransitionPanel } = require('./map/transition');
@@ -669,9 +672,63 @@ function renderUnderrealmLifts(grid, state, config, colors, depth) {
   drawUnderrealmLiftMarker(grid, downCell, lockedSymbol, 'underrealm_lift_locked', colors);
 }
 
+// The map frame's top edge, with the trade's signposts (`trade.caravans`, the look 2B): one sign for each side of the
+// map naming its towns and their days, an arrow pointing the way (north and south signs over the column their road
+// or the ship's lane leaves by, the west's from the left, the east's from the right), as many as fit.
+function signedTopLine(state, config, frameSymbols, width, colors) {
+  const horizontal = String(frameSymbols.horizontal);
+  const plain = `${frameSymbols.topLeft}${horizontal.repeat(width)}${frameSymbols.topRight}`;
+  const signs = state && !(getActiveUnderrealmDepth(state) > 0) ? tradeSignposts(state, config) : [];
+  if (!signs.length) return applyColor(plain, 'frame', colors);
+  const arrows = { north: '▲', south: '▼', west: '◄', east: '►' };
+  const placed = [];
+  const free = (start, length) => start >= 1 && start + length <= width - 1
+    && placed.every((sign) => start + length + 1 <= sign.start || start >= sign.start + sign.length + 1);
+  let west = 2;
+  let east = width - 2;
+  for (const side of ['north', 'south', 'west', 'east']) {
+    const group = signs.filter((entry) => entry.side === side);
+    if (!group.length) continue;
+    const names = group.map((sign) => (sign.closed
+      ? t(config, 'trade.sign_closed', { town: sign.town.name })
+      : t(config, 'trade.sign', { town: sign.town.name, days: sign.town.days })));
+    const xs = group.map((sign) => sign.x).filter((x) => Number.isFinite(x));
+    const closed = group.every((sign) => sign.closed);
+    // As many of the side's towns as fit in a third of the edge.
+    let shown = names.length;
+    let label = '';
+    while (shown > 0) {
+      label = `╡ ${arrows[side]} ${names.slice(0, shown).join(' · ')} ╞`;
+      if ([...label].length <= Math.max(12, Math.floor(width / 3))) break;
+      shown -= 1;
+    }
+    if (!shown) continue;
+    const length = [...label].length;
+    let start;
+    if (side === 'west') start = west;
+    else if (side === 'east') start = east - length;
+    else start = Math.round((xs.length ? xs.reduce((sum, x) => sum + x, 0) / xs.length : width / 2) - length / 2);
+    if (side === 'north' || side === 'south') start = Math.max(1, Math.min(width - 1 - length, start));
+    if (!free(start, length)) continue;
+    placed.push({ start, length, label, closed });
+    if (side === 'west') west = start + length + 1;
+    if (side === 'east') east = start - 1;
+  }
+  placed.sort((a, b) => a.start - b.start);
+  let line = applyColor(String(frameSymbols.topLeft), 'frame', colors);
+  let at = 0;
+  for (const sign of placed) {
+    if (sign.start > at) line += applyColor(horizontal.repeat(sign.start - at), 'frame', colors);
+    line += applyColor(sign.label, sign.closed ? 'frame' : 'trading_post', colors);
+    at = sign.start + sign.length;
+  }
+  if (at < width) line += applyColor(horizontal.repeat(width - at), 'frame', colors);
+  return line + applyColor(String(frameSymbols.topRight), 'frame', colors);
+}
+
 // Render a full frame including map, telemetry overlays, header, and footer.
 // Single-tile building types drawn with their configured glyph rather than the one stored at build time.
-const CONFIGURED_GLYPH_TYPES = new Set(['watchtower', 'ruins', 'alchemy_lab', 'lodge', 'granary', 'latrine', 'hospital', 'outpost', 'workshop', 'sawmill',
+const CONFIGURED_GLYPH_TYPES = new Set(['watchtower', 'ruins', 'alchemy_lab', 'lodge', 'granary', 'latrine', 'hospital', 'trading_post', 'outpost', 'workshop', 'sawmill',
   'mine', 'brewery', 'mithril_forge', 'armory', 'well', 'farm', 'canal']);
 
 // The map layer of a frame (DESKTOP.md step 5): the world's grid of cell strings (terrain, buildings, figures, the
@@ -765,6 +822,24 @@ function renderMapLayer(state, config, runtime, options = {}) {
     renderExternalCamps(grid, state, config, colors, symbols);
     renderEpicConflicts(grid, state, config, colors);
 
+    // The trade roads (`trade.caravans`): the road's own glyphs in gold, the stretches off the roads in the cart
+    // tracks' lines; never over a building.
+    const tradeRoads = tradeRoadsView(state, config);
+    if (tradeRoads.length) {
+      const offRoad = tradeRoadGlyphs(state, config, tradeRoads);
+      const roadTypes = state.roads && state.roads.types;
+      for (const { cells } of tradeRoads) {
+        for (const cell of cells) {
+          const at = `${cell.x},${cell.y}`;
+          if (!grid[cell.y] || grid[cell.y][cell.x] === undefined || structurePositions.has(at)) continue;
+          const onRoad = Boolean(roadTypes && roadTypes[cell.y] && roadTypes[cell.y][cell.x]);
+          if (!onRoad && state.terrain.types[cell.y][cell.x] === 'river') continue;
+          const glyph = onRoad ? String(grid[cell.y][cell.x]).replace(/\x1b\[[0-9;]*m/g, '') : offRoad.get(at);
+          if (glyph) grid[cell.y][cell.x] = applyColor(glyph, 'trade_road', colors);
+        }
+      }
+    }
+
     // Boats (fishing): in port by their jetty or out on the sea with their crews (who are on board, not drawn).
     for (const boat of boatsView(state, config)) {
       if (!grid[boat.y] || grid[boat.y][boat.x] === undefined) continue;
@@ -787,7 +862,7 @@ function renderMapLayer(state, config, runtime, options = {}) {
     const visibleDwarves = selectPriorityVisibleDwarves(state, config);
     for (const dwarf of visibleDwarves) {
       // Explorers' Guild parties are off the map, and crews at sea are on their boat.
-      if (dwarf.guildPartyId || atSea(dwarf)) continue;
+      if (dwarf.guildPartyId || dwarf.tradeCaravanId || atSea(dwarf)) continue;
       const draw = resolveDwarfRenderPosition(
         dwarf,
         state.structures,
@@ -801,6 +876,23 @@ function renderMapLayer(state, config, runtime, options = {}) {
         dwarfPositions.add(`${draw.x},${draw.y}`);
         storyActorPositions.set(String(dwarf.id), { x: draw.x, y: draw.y });
       }
+    }
+
+    // The colony's caravans on their trade roads and its trading ships (`trade.caravans`); over a field, never over a
+    // building.
+    const tradeParts = { carrier: [symbols.dwarf || '@', 'trade_caravan'], animal: [symbols.trade_animal || 'a', 'trade_animal'], cart: [symbols.trade_cart || 'c', 'trade_cart'] };
+    const fieldCells = new Set((state.structures || []).filter((entry) => entry.type === 'field').map((entry) => `${entry.x},${entry.y}`));
+    for (const part of caravansView(state, config)) {
+      const at = `${part.x},${part.y}`;
+      if (!grid[part.y] || grid[part.y][part.x] === undefined || (structurePositions.has(at) && !fieldCells.has(at))) continue;
+      const [glyph, key] = tradeParts[part.part];
+      grid[part.y][part.x] = applyColor(glyph, key, colors);
+      dwarfPositions.add(at);
+    }
+    for (const ship of shipsView(state, config)) {
+      if (!grid[ship.y] || grid[ship.y][ship.x] === undefined) continue;
+      grid[ship.y][ship.x] = applyColor(symbols.trade_ship || 'S', 'trade_ship', colors);
+      nightKeep.add(`${ship.x},${ship.y}`);
     }
 
     // Wild herds (display.wild_herds): columns on their routes, grazing or resting on their seasonal ranges in
@@ -984,6 +1076,11 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
     applyGuildPanel(grid, guildPanel, panelColors, config);
   }
 
+  const tradePanel = buildTradePanel(state, config, runtime);
+  if (tradePanel) {
+    applyTradePanel(grid, tradePanel, panelColors, config);
+  }
+
   const inspectPanel = buildInspectPanel(state, config, runtime);
   if (inspectPanel) {
     applyInspectPanel(grid, inspectPanel, panelColors, config);
@@ -1012,11 +1109,7 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
   }
 
   if (frameEnabled) {
-    const topLine = applyColor(
-      `${frameSymbols.topLeft}${frameSymbols.horizontal.repeat(runtime.gridWidth)}${frameSymbols.topRight}`,
-      'frame',
-      colors,
-    );
+    const topLine = signedTopLine(state, config, frameSymbols, runtime.gridWidth, colors);
     lines.push({ text: formatMapLine(topLine, '', runtime) });
   }
 
@@ -1029,7 +1122,7 @@ function drawUiLayer(grid, state, config, runtime, map, options = {}) {
 
   // The open panel's places a pointer can press (report tabs, guild cards, Event Log entries; DESKTOP.md step 7),
   // from its content lines and columns to the screen's cells.
-  let hits = !options.hits ? [] : [telemetryPanel, guildPanel, eventLogPanel].filter(Boolean).flatMap((panel) => (panel.hits || [])
+  let hits = !options.hits ? [] : [telemetryPanel, guildPanel, tradePanel, eventLogPanel].filter(Boolean).flatMap((panel) => (panel.hits || [])
     .map((hit) => ({ x: gridLeft + panel.x + CONTENT_START + hit.start, y: gridTop + panel.y + 1 + hit.line,
       width: Math.max(1, hit.end - hit.start), height: 1, input: hit.input })));
   if (frameEnabled) {

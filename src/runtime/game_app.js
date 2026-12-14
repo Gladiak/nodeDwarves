@@ -33,7 +33,7 @@ const { eventLogEntryAt } = require('../render/panels/event_log_panel');
 const {
   ensureInspectState, ensureLegendState, ensureTelemetryPanelState, ensureWarriorPanelState, ensureEventLogState,
   ensureSaveMapState, openInspect, toggleLegend, toggleInspect, toggleTelemetryPanel, toggleWarriorPanel, closeGuildPanel,
-  toggleGuildPanel, moveGuildSelection, openGuildDetail, closeGuildDetail, toggleEventLogPanel, moveEventLogOffset,
+  toggleGuildPanel, toggleTradePanel, moveTradePanel, moveGuildSelection, openGuildDetail, closeGuildDetail, toggleEventLogPanel, moveEventLogOffset,
   cycleEventLogFilter, moveTelemetryPanelPage, moveInspect, closeSaveMap, moveTelemetryPanelScroll,
 } = require('./panel_state');
 const { loadPolicy } = require('../ai_policy');
@@ -303,7 +303,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   // Close any open overlay; returns true when one was open.
   function closeOverlays(state) {
     const ui = state.ui || {};
-    const open = ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'guildPanel', 'eventLog'].filter((key) => ui[key] && ui[key].open);
+    const open = ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'guildPanel', 'tradePanel', 'eventLog'].filter((key) => ui[key] && ui[key].open);
     for (const key of open) ui[key].open = false;
     return open.length > 0;
   }
@@ -1040,6 +1040,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     state.ui.telemetryPanel.open = false;
     state.ui.warriorPanel.open = false;
     if (state.ui.guildPanel) state.ui.guildPanel.open = false;
+    if (state.ui.tradePanel) state.ui.tradePanel.open = false;
     state.ui.eventLog.open = false;
     closeSaveMap(state);
     session.controller.currentAction = null;
@@ -1165,7 +1166,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
   // Whether any in-game overlay panel is open (the lens keys wait while one is).
   function overlayOpen(state) {
     const ui = state.ui || {};
-    return ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'guildPanel', 'eventLog'].some((key) => ui[key] && ui[key].open);
+    return ['inspect', 'legend', 'telemetryPanel', 'warriorPanel', 'guildPanel', 'tradePanel', 'eventLog'].some((key) => ui[key] && ui[key].open);
   }
 
   // Open the lens ([x]) over the map, pausing the game when the option asks for it and the player has not paused.
@@ -1346,6 +1347,11 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
         i += 1;
         continue;
       }
+      if ((char === 't' || char === 'T') && state.trade) {
+        toggleTradePanel(state);
+        i += 1;
+        continue;
+      }
       if (char === '\r' || char === '\n') {
         ensureEventLogState(state);
         if (state.ui.eventLog.open && !(state.ui.guildPanel && state.ui.guildPanel.open)) jumpLensToEvent();
@@ -1398,6 +1404,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
         const seq = text.slice(i, i + 3);
         if (seq === '\u001b[A') {
           if (moveGuildSelection(state, config, panelRuntime(), 0, -1)) { i += 3; continue; }
+          if (moveTradePanel(state, config, panelRuntime(), 0, -1)) { i += 3; continue; }
           if (moveLegendPage(state, config, panelRuntime(), -1)) { i += 3; continue; }
           ensureEventLogState(state);
           if (state.ui.eventLog.open) {
@@ -1412,6 +1419,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
         }
         if (seq === '\u001b[B') {
           if (moveGuildSelection(state, config, panelRuntime(), 0, 1)) { i += 3; continue; }
+          if (moveTradePanel(state, config, panelRuntime(), 0, 1)) { i += 3; continue; }
           if (moveLegendPage(state, config, panelRuntime(), 1)) { i += 3; continue; }
           ensureEventLogState(state);
           if (state.ui.eventLog.open) {
@@ -1426,6 +1434,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
         }
         if (seq === '\u001b[C') {
           if (moveGuildSelection(state, config, panelRuntime(), 1, 0)) { i += 3; continue; }
+          if (moveTradePanel(state, config, panelRuntime(), 1, 0)) { i += 3; continue; }
           if (moveLegendPage(state, config, panelRuntime(), 1)) { i += 3; continue; }
           ensureEventLogState(state);
           if (state.ui.eventLog.open) {
@@ -1448,6 +1457,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
         }
         if (seq === '\u001b[D') {
           if (moveGuildSelection(state, config, panelRuntime(), -1, 0)) { i += 3; continue; }
+          if (moveTradePanel(state, config, panelRuntime(), -1, 0)) { i += 3; continue; }
           if (moveLegendPage(state, config, panelRuntime(), -1)) { i += 3; continue; }
           ensureEventLogState(state);
           if (state.ui.eventLog.open) {

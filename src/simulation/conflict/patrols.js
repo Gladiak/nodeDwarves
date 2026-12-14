@@ -81,7 +81,7 @@ function onUnderrealm(dwarf) {
 // A guard able to patrol: an adult of the guards on the map, well, not studying and not injured.
 function canPatrol(dwarf, config) {
   if (dwarf.caste !== 'guards' || !isAdult(dwarf, config)) return false;
-  if (dwarf.sick || dwarf.scholar || dwarf.expedition || dwarf.guildPartyId || onUnderrealm(dwarf)) return false;
+  if (dwarf.sick || dwarf.scholar || dwarf.expedition || dwarf.guildPartyId || dwarf.tradeCaravanId || onUnderrealm(dwarf)) return false;
   const warrior = dwarf.warrior;
   return !(warrior && (warrior.retired === true || (warrior.injury && num(warrior.injury.recoveryTicks) > 0)));
 }
@@ -98,7 +98,7 @@ function workAreas(state, settings, config) {
   const range = num(config.structures && config.structures.watchtower && config.structures.watchtower.raid && config.structures.watchtower.raid.range);
   const blocks = new Map();
   for (const dwarf of state.dwarves) {
-    if (!dwarf.job || dwarf.patrol || dwarf.guildPartyId || dwarf.expedition || onUnderrealm(dwarf)) continue;
+    if (!dwarf.job || dwarf.patrol || dwarf.guildPartyId || dwarf.tradeCaravanId || dwarf.expedition || onUnderrealm(dwarf)) continue;
     const near = centres.some((centre) => Math.abs(centre.x - dwarf.x) + Math.abs(centre.y - dwarf.y) <= settings.villageRadius);
     if (near) continue;
     const bx = Math.floor(dwarf.x / settings.areaCell);

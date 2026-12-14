@@ -91,6 +91,14 @@ function livingLegendEntries(config) {
     const crossing = config.waterCrossing || {};
     if (crossing.enabled === true && crossing.ice && crossing.ice.holes === true) entries.push([s.ice_hole, 'ice fishing hole', 'ice_hole']);
   }
+  // The colony's trade (`trade.caravans`, TRADE.md 7): the trading post, its roads, caravans and ships.
+  const trade = config.trade || {};
+  if (trade.money && trade.money.enabled === true && trade.caravans && trade.caravans.enabled === true) {
+    const track = (((config.display || {}).trails || {}).tracks || {}).symbols || {};
+    entries.push([s.trading_post, 'trading post', 'trading_post'], [track.vertical || '|', 'trade road', 'trade_road'],
+      [`${s.dwarf || ''}${s.trade_animal || ''}${s.trade_cart || ''}`, 'trade caravan', 'trade_caravan']);
+    if (trade.caravans.ships && trade.caravans.ships.enabled === true) entries.push([s.trade_ship, 'trading ship', 'trade_ship']);
+  }
   const coastal = config.coastalWater || {};
   if (coastal.enabled === true && coastal.cistern && coastal.cistern.enabled === true) entries.push([s.cistern, 'cistern', 'cistern']);
   if (coastal.enabled === true && coastal.still && coastal.still.enabled === true) entries.push([s.still, 'still', 'still']);

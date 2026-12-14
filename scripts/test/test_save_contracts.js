@@ -284,6 +284,15 @@ function gameVersionContracts() {
   assert.equal(lifted.zonation.hillMargin, relief.zonation.hillMargin, 'with the hill pastures from the defaults');
   assert.equal(lifted.massifs.enabled, relief.massifs.enabled, 'the massifs come from the defaults');
   assert.equal(lifted.woods.enabled, relief.woods.enabled, 'and the woods');
+  // 4.1.0: the Merchants on in a colony saved with them off, from the defaults in one saved before them.
+  const merchants = { config: { trade: { money: { enabled: false }, caravans: { enabled: false }, export: { enabled: false },
+    spending: { enabled: false }, house: { enabled: false } } }, state: {} };
+  upgradeSession(merchants, '4.0.0', { gameVersion: '4.1.0', defaults: baseConfig });
+  for (const key of ['money', 'caravans', 'export', 'spending', 'house']) {
+    assert.equal(merchants.config.trade[key].enabled, true, `4.1.0 turns trade.${key} on`);
+  }
+  const before41 = upgradeSession({ config: {}, state: {} }, '4.0.0', { gameVersion: '4.1.0', defaults: baseConfig }).session;
+  assert.equal(before41.config.trade.money.enabled, baseConfig.trade.money.enabled, 'a 4.0.0 colony gains trade from the defaults');
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,

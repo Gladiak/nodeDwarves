@@ -74,6 +74,9 @@ const { updatePatrols } = require('./conflict/patrols');
 const { updateSeafaring } = require('./economy/seafaring');
 const { updateCoastalWater } = require('./economy/coastal_water');
 const { updateGuild } = require('./guild/explorers_guild');
+const { updateTrade } = require('./economy/coin_trade');
+const { updateCaravans } = require('./economy/caravans');
+const { updateSpending } = require('./economy/trade_spending');
 
 const BUILD_CLASS_ORDER = ['housing', 'economy', 'defense', 'special'];
 
@@ -105,6 +108,8 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   const endgameDifficulty = inStream('updateEndgameDifficulty', () => updateEndgameDifficulty(state, config));
   inStream('updateSeason', () => updateSeason(state, config));
   inStream('updateClimate', () => updateClimate(state, config));
+  // The Merchants (TRADE.md stage 1, `trade.money`): the treasury's year and the towns beyond the map; off by default.
+  inStream('updateTrade', () => updateTrade(state, config));
   inStream('updateWarriors', () => updateWarriors(state, config, resolvedAction));
   inStream('updateWeather', () => updateWeather(state, config));
   measureFlow(state, 'raids', () => inStream('updateRaidStart', () => updateRaidStart(state, config, runtime)));
@@ -185,6 +190,10 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   measureFlow(state, 'ruins', () => inStream('updateRuins', () => updateRuins(state, config, runtime, resolvedAction)));
   // Explorers' Guild (EVIDENCE.md 6.1): recalls, parties on the road, the board and dispatch; off by default.
   inStream('updateGuild', () => updateGuild(state, config));
+  // The Merchants' stages 2 and 3 (`trade.caravans`, `trade.spending`): the colony's caravans and ships, then what
+  // the treasury buys; off by default.
+  inStream('updateCaravans', () => updateCaravans(state, config, runtime));
+  inStream('updateSpending', () => updateSpending(state, config));
   measureFlow(state, 'sieges', () => inStream('updateEpicConflicts', () => updateEpicConflicts(state, config)));
   inStream('assignHousing', () => assignHousing(state, config));
   inStream('updateRelationships', () => updateRelationships(state, config));

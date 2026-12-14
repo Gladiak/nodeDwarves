@@ -4,10 +4,11 @@ NodeDwarves is an autonomous dwarf-colony simulator drawn in characters, in your
 Found a hold, watch it react to shortages, raids and crises, and tune it like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-**v4.0.0 — Glass and Granite** includes the Annals. Press `A` in the start menu to revisit your colonies' Ages,
-read their Chronicles, meet notable dwarves and export a colony's book with its maps. 📜 The desktop app for macOS,
-Windows and Linux brings a zoomable map, a built-in font and mouse controls. Cart tracks and footpaths connect
-outlying villages and buildings. 🖥️🪟🛤️ Earlier releases and their notes are on the
+**v4.1.0 — Crowns and Caravans** brings the Merchants and money to the hold. 💰 The council sells what the colony has to spare to five
+towns beyond the map's edge for crowns, buys what it lacks, sends caravans and ships, and spends the treasury on the
+next upgrades of the mines and tools. Its merchant house climbs from a Shop to a Royal house. Press `t` for the
+trade panel. 🐫⛵ v4.0.0 brought the Annals (`A` in the start menu), the desktop app for macOS, Windows and Linux,
+and cart tracks and footpaths. Earlier releases and their notes are on the
 [releases page](https://github.com/Gladiak/nodeDwarves/releases).
 
 ## Screenshots 📸
@@ -75,6 +76,10 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 - ⛏️ **The lode and the Age**: an Age ends when the colony has worked out its mountain's ore, half in the surface
   veins and the rest deep in the Underrealm, carved floor by floor in its own rock, with water, crystals, magma and
   deep raids. A panel sums up each Age, and the next hold inherits its legacy: heroes, memorials and institutions.
+- 💰 **Trade and money**: a treasury in crowns, five towns beyond the map's edge whose prices follow what they lack,
+  caravans on the trade roads and ships at sea (robbers and storms included), work for export, mercenaries in the
+  raid seasons and a merchant house rising through seven ranks; the council keeps what the colony needs and what the
+  next upgrades take.
 - 🧭 **Ventures**: the Explorers' Guild sends parties of idle dwarves on missions off the map, the Warrior League
   holds tournaments, merchants and outside camps trade, and the ruins of a lost civilization hold artifacts.
 - 🏔️ **Every world its own**: twelve kinds, from a sea coast with islands to a plateau cut by canyons, with
@@ -127,7 +132,7 @@ Your first game opens with seven tips; press the key a tip suggests, or `Tab` to
 - ⏯️ `Space` pause, `[` / `]` speed (`0.5x` to `100x`), `.` one tick
 - 💾 `s` save, `Esc` close a panel (twice with none open: save and back to the menu)
 - 📡 `h` Colony Report (←/→ pages, ↑/↓ scroll), `e` Event Log (`f` filter), `i` dwarves, `w` Warrior League,
-  `g` Explorers' Guild, `l` legend, `o` map overlays
+  `g` Explorers' Guild, `t` trade (markets, routes, books, the merchant house), `l` legend, `o` map overlays
 - 🔎 `x` the lens: a cursor over the map naming the tile, what stands on it, the dwarves there and **why** something
   is off (a full house, a dry well, an untended field). Arrows move it, `Tab` jumps to the next dwarf or building,
   `f` follows a dwarf, `1`-`6` tint the map (fertility, water, forest, pasture, danger, a dwarf's way to work), `d`

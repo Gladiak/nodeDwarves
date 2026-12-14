@@ -360,6 +360,13 @@ function structureInfo(structure, state, config, tr) {
     details.push([tr('lens.detail.granaries'), String(granaries)]);
     const preserved = Number(state.preservation && state.preservation.stats && state.preservation.stats.preserved);
     if (Number.isFinite(preserved)) details.push([tr('lens.detail.preserved_total'), num(Math.round(preserved))]);
+  } else if (type === 'trading_post') {
+    const caravans = (state.trade && state.trade.caravans) || null;
+    const active = caravans ? caravans.active.length : 0;
+    facts.push(tr('lens.here.trading_post', { active, coins: num(Math.round(Number(state.trade && state.trade.coins) || 0)) }));
+    if (caravans) details.push([tr('lens.detail.trade_trips'), num(caravans.stats.trips + caravans.stats.voyages)]);
+    const house = state.trade && state.trade.house;
+    if (house) details.push([tr('lens.detail.trade_house'), house.name]);
   } else if (type === 'hospital') {
     const hospitals = (state.structures || []).filter((entry) => entry && entry.type === 'hospital').length;
     const beds = hospitals * Math.max(0, Number(config.health && config.health.hospital && config.health.hospital.beds) || 0);

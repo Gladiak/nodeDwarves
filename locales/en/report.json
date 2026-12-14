@@ -104,7 +104,8 @@
     "starvation": "starvation",
     "disease": "disease",
     "guild": "guild",
-    "warriorLeague": "warrior league"
+    "warriorLeague": "warrior league",
+    "trade": "trade roads"
   },
   "avoidable_causes": {
     "starvation": "starvation",
@@ -114,7 +115,8 @@
     "hunt": "hunting",
     "warriorLeague": "the League",
     "disease": "disease",
-    "guild": "guild missions"
+    "guild": "guild missions",
+    "trade": "the trade roads"
   },
   "factors": {
     "environment": "environment",
@@ -210,7 +212,8 @@
     "lode_surface": "Surface",
     "lode_deep": "Below",
     "lode_pace": "Pace",
-    "lode_end": "Age's end"
+    "lode_end": "Age's end",
+    "trade": "Trade"
   },
   "common": {
     "no_dwarves": "No dwarves left.",
@@ -477,7 +480,11 @@
     "coastal_water_brackish": "Salt water has risen under some wells: they rest until rain refills the lens.",
     "salt": "{count} in store (target {target})",
     "salt_good": "Enough salt for the herds' licks and to cure meat and fish.",
-    "salt_short": "The herds go short of salt and give less: mine or rake more."
+    "salt_short": "The herds go short of salt and give less: mine or rake more.",
+    "trade": "¤ {coins}, {balance} this year",
+    "trade_quiet": "No deal yet this year.",
+    "trade_costs": "Trade costs more than it brings: the council buys what runs short.",
+    "trade_pays": "Trade pays, mostly from {good}."
   },
   "buildings": {
     "house_one": "{count} house",

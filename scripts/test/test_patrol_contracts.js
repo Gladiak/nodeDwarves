@@ -41,6 +41,8 @@ function gameConfig(on, busy = false) {
   config.display.terrain = { ...(config.display.terrain || {}), seed: SEED };
   config.raids.spatial.enabled = on;
   config.raids.patrols.enabled = on;
+  // The Merchants (game 4.1.0) change the seeded game; the patrols' fights are pinned on the game without them.
+  for (const key of ['money', 'caravans', 'export', 'spending', 'house']) config.trade[key].enabled = false;
   if (busy) {
     config.raids.chance = { min: 1, max: 1 };
     config.raids.minSeasonsBetween = 0;

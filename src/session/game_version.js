@@ -32,6 +32,11 @@ const RELEASE_3_8_KEEP = {
 // the release's whole terrain, not massifs and woods without their hill pastures and montane forest.
 const RELEASE_3_8_1_SWITCHES = ['display.terrain.relief.zonation.enabled'];
 
+// The Merchants' switches the 4.1.0 release turns on in saved colonies (TRADE.md, E281-E283).
+const RELEASE_4_1_SWITCHES = [
+  'trade.money.enabled', 'trade.caravans.enabled', 'trade.export.enabled', 'trade.spending.enabled', 'trade.house.enabled',
+];
+
 // Set a dotted config path, creating the objects on the way.
 function setPath(config, path, value) {
   const keys = path.split('.');
@@ -104,6 +109,16 @@ const MIGRATIONS = [
   // worlds that play like the measured one (E267, nothing changes up to 190x60). No saved state is added and no saved
   // value changes: a 3.8 colony plays on as it was.
   { to: '4.0.0', migrate: () => {} },
+  // 4.1.0: the Merchants (TRADE.md, E281-E283): money, the council's trade with the towns beyond the map's edge,
+  // caravans and ships, work for export, what money buys and the merchant house. A 4.0.0 colony has no `trade`
+  // section and gains it from the defaults on load (switched on); one saved with the switches off (a development
+  // build) has them turned on here (`RELEASE_4_1_SWITCHES`). The new saved state (`state.trade`, a dwarf's
+  // `tradeCaravanId`) is created on the first tick that needs it, so nothing else in the graph needs lifting.
+  { to: '4.1.0', migrate: (session) => {
+    const config = session && session.config;
+    if (!config || !config.trade) return;
+    for (const path of RELEASE_4_1_SWITCHES) setPath(config, path, true);
+  } },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -111,7 +126,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '4.0.0', digest: '0f5d21d4bb3e7d96' };
+const SESSION_SHAPE = { version: '4.1.0', digest: 'f4ec88dc169f77be' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

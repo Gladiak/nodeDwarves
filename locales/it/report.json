@@ -104,7 +104,8 @@
     "starvation": "fame",
     "disease": "malattia",
     "guild": "gilda",
-    "warriorLeague": "lega dei guerrieri"
+    "warriorLeague": "lega dei guerrieri",
+    "trade": "vie commerciali"
   },
   "avoidable_causes": {
     "starvation": "fame",
@@ -114,7 +115,8 @@
     "hunt": "caccia",
     "warriorLeague": "la Lega",
     "disease": "malattia",
-    "guild": "missioni di gilda"
+    "guild": "missioni di gilda",
+    "trade": "le vie commerciali"
   },
   "factors": {
     "environment": "ambiente",
@@ -210,7 +212,8 @@
     "lode_surface": "Superficie",
     "lode_deep": "Profondo",
     "lode_pace": "Ritmo",
-    "lode_end": "Fine dell'era"
+    "lode_end": "Fine dell'era",
+    "trade": "Commercio"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -477,7 +480,11 @@
     "coastal_water_brackish": "L'acqua salata è risalita sotto alcuni pozzi: riposano finché la pioggia non ricarica la falda.",
     "salt": "{count} in magazzino (obiettivo {target})",
     "salt_good": "Sale a sufficienza per le mandrie e per conservare carne e pesce.",
-    "salt_short": "Alle mandrie manca il sale e rendono meno: estraetene o raccoglietene di più."
+    "salt_short": "Alle mandrie manca il sale e rendono meno: estraetene o raccoglietene di più.",
+    "trade": "¤ {coins}, {balance} quest'anno",
+    "trade_quiet": "Ancora nessun affare quest'anno.",
+    "trade_costs": "Il commercio costa più di quanto porta: il consiglio compra ciò che manca.",
+    "trade_pays": "Il commercio rende, soprattutto con {good}."
   },
   "buildings": {
     "house_one": "{count} casa",

@@ -57,7 +57,7 @@ const { raidAlarm, raidShelter } = require('../conflict/raids');
 // Process the dwarf's per-tick action (panic, job, or idle).
 function processDwarfAction(dwarf, state, config, runtime, legacyEffects) {
   // Explorers' Guild parties are off the map until they come home.
-  if (dwarf && dwarf.guildPartyId) {
+  if (dwarf && (dwarf.guildPartyId || dwarf.tradeCaravanId)) {
     return;
   }
   if (dwarf && dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false) {

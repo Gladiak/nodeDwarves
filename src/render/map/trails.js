@@ -406,6 +406,6 @@ function trailsGlyphs(config) {
 }
 
 module.exports = {
-  trailsSettings, planTrails, getTrailsPlan, trailsView, trailCell, trailAt, trailsLegendEntries, trailsGlyphs,
+  lineGlyph, symbolsOf, trailsSettings, planTrails, getTrailsPlan, trailsView, trailCell, trailAt, trailsLegendEntries, trailsGlyphs,
   COLOR_KEYS, KIND_TRACK, KIND_FOOTPATH,
 };

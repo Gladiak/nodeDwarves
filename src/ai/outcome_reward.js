@@ -20,7 +20,7 @@
 const { getPopulationPeak } = require('../simulation/people/population');
 const { lodeView } = require('../simulation/economy/lode');
 
-const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease', 'guild', 'drowning'];
+const AVOIDABLE_CAUSES = ['starvation', 'raid', 'deepRaid', 'ruins', 'hunt', 'warriorLeague', 'disease', 'guild', 'drowning', 'trade'];
 
 const DEFAULTS = {
   population: 1,

@@ -346,6 +346,7 @@ function collectColonyFacts(state, config, context = {}) {
     fishery: describeFishery(safeState, config),
     salt: describeSalt(safeState, config),
     coastalWater: describeCoastalWater(safeState, config),
+    trade: describeTrade(safeState),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
     beds,
@@ -1007,6 +1008,27 @@ function assessSalt(salt, tr) {
   return { label: tr('report.rows.salt'), status: STATUS_GOOD, value, note: tr('report.economy.salt_good') };
 }
 
+// The treasury's facts (`trade.money`): the coins and the year's income and expense (the last year's while the new
+// one is young), the main good sold; null with money off.
+function describeTrade(state) {
+  const trade = state && state.trade;
+  if (!trade || !trade.year) return null;
+  const sum = (map) => Object.values(map || {}).reduce((total, value) => total + Number(value || 0), 0);
+  const year = trade.lastYear && sum(trade.year.income) + sum(trade.year.expense) === 0 ? trade.lastYear : trade.year;
+  const top = Object.entries(year.sold || {}).sort((a, b) => b[1].coins - a[1].coins)[0];
+  return { coins: Math.round(Number(trade.coins) || 0), income: Math.round(sum(year.income)), expense: Math.round(sum(year.expense)), top: top ? top[0] : null };
+}
+
+// The Economy page's trade row: the treasury and the year's balance in plain words.
+function assessTrade(trade, tr) {
+  const balance = trade.income - trade.expense;
+  const value = tr('report.economy.trade', { coins: trade.coins, balance: `${balance >= 0 ? '+' : ''}${balance}` });
+  if (trade.income + trade.expense === 0) return { label: tr('report.rows.trade'), status: STATUS_INFO, value, note: tr('report.economy.trade_quiet') };
+  if (balance < 0) return { label: tr('report.rows.trade'), status: STATUS_WATCH, value, note: tr('report.economy.trade_costs') };
+  return { label: tr('report.rows.trade'), status: STATUS_GOOD, value,
+    note: tr('report.economy.trade_pays', { good: trade.top ? tr(`trade.goods.${trade.top}`) : '—' }) };
+}
+
 // The Economy page's fishery row: the stocks against what the waters hold, and fish's share of the food.
 function assessFishery(fishery, tr) {
   const ratio = fishery.stock / fishery.capacity;
@@ -1082,6 +1104,7 @@ function buildEconomyPage(facts, config) {
   if (facts.fishery) productionRows.push(assessFishery(facts.fishery, tr));
   if (facts.salt) productionRows.push(assessSalt(facts.salt, tr));
   if (facts.coastalWater) productionRows.push(assessCoastalWater(facts.coastalWater, tr));
+  if (facts.trade) productionRows.push(assessTrade(facts.trade, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });
   }

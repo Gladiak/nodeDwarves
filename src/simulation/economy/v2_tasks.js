@@ -25,7 +25,7 @@ const providers = new Map();
 // cycles were broken), so the order never depends on which module happens to be required first. A provider not
 // listed comes after these, in registration order.
 const PROVIDER_ORDER = ['farm', 'canal', 'herd', 'hunt', 'fish', 'weir', 'preserve', 'sanitation', 'hospital', 'outpost', 'water',
-  'sail', 'saltworks', 'coastal'];
+  'sail', 'saltworks', 'coastal', 'trading_post'];
 let orderedCache = null;
 
 // Register (or replace) a task provider.

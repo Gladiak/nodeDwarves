@@ -391,6 +391,8 @@ function runWorker() {
   // the state and its counters).
   let hunting = null;
   let fishery = null;
+  // The Merchants' trade of the first Age (`trade.money`): the treasury, its income and expense, goods sold and bought.
+  let trade = null;
   // Surface raids of the first Age and, with `raids.patrols`, the guards' patrols (fights, beasts slain, guards fallen).
   let raids = null;
   const after = tracker.hooks.after;
@@ -398,6 +400,7 @@ function runWorker() {
     if (!Number(state.cycleStats && state.cycleStats.count || 0) && Number(state.tick || 0) % SAMPLE === 0) {
       hunting = huntingSummary(state);
       fishery = fisherySummary(state, config);
+      trade = tradeSummary(state);
       raids = { count: Number((state.raidStats && state.raidStats.count) || 0), deaths: Number((state.raidStats && state.raidStats.deaths) || 0),
         ...(state.patrols ? { patrols: { ...state.patrols } } : {}) };
     }
@@ -409,7 +412,25 @@ function runWorker() {
     final_pop: summary.final_pop, avoidable_deaths: summary.avoidable_deaths, mean_pop_second_half: summary.mean_pop_second_half,
     extinction_tick: summary.extinction_tick, outcome_score: summary.outcome_score, births: summary.births, deaths: summary.deaths },
   stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons),
-  ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}), ...(fishery ? { fishery } : {}), ...(raids ? { raids } : {}) });
+  ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}), ...(fishery ? { fishery } : {}), ...(raids ? { raids } : {}),
+  ...(trade ? { trade } : {}) });
+}
+
+// The treasury and its books so far (TRADE.md stages 1-3): coins, income and expense (by kind), every good's units
+// and coins sold and bought, and with their switches the caravans' tally, the merchant house's rank and the
+// mercenaries hired; null with money off.
+function tradeSummary(state) {
+  const record = state.trade;
+  if (!record || !record.total) return null;
+  const round = (map) => Object.fromEntries(Object.entries(map || {}).map(([good, entry]) => [good, { units: Math.round(entry.amount), coins: Math.round(entry.coins) }]));
+  const caravans = record.caravans ? { ...record.caravans.stats, ships: record.caravans.ships.length, shipsBuilt: record.caravans.shipsBuilt } : null;
+  const house = record.house ? { rank: record.house.rank, points: Math.round(record.house.points) } : null;
+  const mercenaries = record.mercenaries ? { hired: record.mercenaries.hired, paid: Math.round(record.mercenaries.paid) } : null;
+  const rounded = (map) => Object.fromEntries(Object.entries(map || {}).map(([kind, coins]) => [kind, Math.round(Number(coins) || 0)]));
+  const byKind = { income: rounded(record.total.incomeByKind), expense: rounded(record.total.expenseByKind) };
+  return { coins: Math.round(record.coins), income: Math.round(record.total.income), expense: Math.round(record.total.expense),
+    sold: round(record.total.sold), bought: round(record.total.bought), byKind,
+    ...(caravans ? { caravans } : {}), ...(house ? { house } : {}), ...(mercenaries ? { mercenaries } : {}) };
 }
 
 // Wild herds and hunting so far (E195): food hunted (at the ranges too) against the fields' harvest,
