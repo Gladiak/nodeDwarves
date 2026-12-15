@@ -28,10 +28,16 @@ git show 64c9ee0:PROPOSALS.md   # proposals for a more stimulating game; the stu
 git show 64c9ee0:BALANCE.md     # labour and balance on game 3.7.0: who works, who stands idle, proposals B1-B6 (E222-E223)
 ```
 
+```bash
+git show 7383b13:TRADE.md       # trade and money: the Merchants' design, stages 1-4 as built and measured (E281-E285, games 4.1.0-4.2.0)
+git show 7383b13:LIFE_SIM.md    # the life-sim sandbox analysis: the Annals and the Seven Kingdoms reborn as built (E277, E280)
+```
+
 Tags in code comments and `AGENTS.md` point into those archives: `EVIDENCE.md E<n>` or `EVIDENCE.md 6.1` (the
 guild plan) into the first, `STRATEGY.md G1 V3`, `E69` (up to E121) or `plan X` into the second, `FISHING.md 13`
-or `FISHING.md 14.4` into the third, `LODE.md 13.2` into the fourth, and `DESKTOP.md step 8`, `PROPOSALS.md 2.2` and
-`BALANCE.md` B1 into the last three. New evidence rows here continue from E158.
+or `FISHING.md 14.4` into the third, `LODE.md 13.2` into the fourth, `DESKTOP.md step 8`, `PROPOSALS.md 2.2` and
+`BALANCE.md` B1 into the next three, and `TRADE.md 5.3` or `LIFE_SIM.md 5.8` into the last two. New evidence rows here
+continue from E158.
 
 Contents:
 1. Goal and game specification
@@ -602,8 +608,8 @@ are in the evidence rows (section 7) and the archives.
     test and the export on GitHub's Windows, macOS and Linux runners with the unpacked apps), signing
     and notarization should the app go public beyond the releases page (`DESKTOP.md` decision 10.6), and the
     dashboard's runes on a system with no font that draws them.
-21. The life-sim sandbox (`LIFE_SIM.md`, the user's order and decisions of 2026-12-12, its sections 11 and 12), in this
-    order:
+21. The life-sim sandbox (`LIFE_SIM.md`, archived in git at 7383b13; the user's order and decisions of 2026-12-12, its
+    sections 11 and 12), in this order:
     1. the Annals;
     2. the Seven Kingdoms reborn (one whole Classic realm among six abstract neighbours plugged into the existing
        market and diplomacy, the player's diplomacy, barter first, the seven-colony mode frozen meanwhile);
@@ -633,7 +639,22 @@ are in the evidence rows (section 7) and the archives.
     (`demography.prosperity.storeFade`). Stage 4, wealth with consequences (raids and brigands drawn by wealth, the towns' tolls, wars, famines and
     fairs), was built and adopted on 2026-12-14 (E285) though its complete test ended the Age 191 ticks later in the
     hard scenarios; which of its two switches costs the Age is not measured. The Merchants' stages 5-7 (the player's
-    routes, households and wages, coins on the World map) stay open. The next section is the House.
+    routes, households and wages, coins on the World map) were left open.
+    Closed on 2026-12-15 (the user): the House, private life, the Forge, the Ancestors' Spirit and the Colony Lab are
+    dropped (no lore, Houses or sandbox work), and `TRADE.md` and `LIFE_SIM.md` are archived at 7383b13. Left from
+    `TRADE.md`, not planned: the player's routes, households and wages, coins on the World map, commissions, the
+    guild's supplies, a trade line of experience and pack animals from the herds. Immigrants and the parent links in
+    the saved dwarf record moved to `REALISM.md` (R8). The colony's realism is open step 22.
+22. Realism in the Classic colony (`REALISM.md`, written 2026-12-15 on game 4.2.0 at the user's request; lore, Houses
+    and the player's verbs out of scope). A scratch survey of three council games (seeds 2,800,001, 2,800,002 and
+    2,900,001 to 12,000 ticks) found the colony's year inverted (idle share 0.70-0.81 in summer, 0.46-0.50 in winter),
+    0-1.3% of the sown fields ever rotting, a latrine one cell from a well in every game, no homeless adult in winter
+    (so `health.coldLoss` never applies) and 97-99% of the deaths of old age. Proposed stages, each a separate measured
+    change behind its own switch and run by the council's rules: probe counters first (no game change), then water and
+    disease (R1), the farming calendar (R2: summer tending, the harvest window, hay and sheaves), diet (R3), daylight
+    (R4), floods and fires (R6), predators (R7, after step 12's stage 3), warmth (R5), life and death (R8, a decision on
+    specification S2 first) and stores of place (R9, its own design document). Open decisions in `REALISM.md` section
+    12; nothing built yet.
 
 ## 6. Tuning surface
 
@@ -996,6 +1017,7 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-14 | E285 | The user adopted the Merchants' stage 4 as the E285 evidence stands ("Adotta così"): `trade.wealthRaids` and `trade.townEvents` on, off on the World map's holds with the money; the save shape unchanged, so no new game version (a colony of 4.1.0 gains both switches from the defaults). The simulation fingerprint's reference changes with them. The Age-mode gate's baseline verdict now speaks of the Age end (`ai_status.js`, a wording gap the changed game showed in the recipe contracts). |
 | 2026-12-14 | E286 | Game 4.2.0's maintenance: the inert saved fields of E215 dropped by a migration, the map corner freed, and the births' store term faded in over the last 5% of the real food supply below the need (`demography.prosperity.storeFade` 0.05) instead of jumping in at 1. Green on every rule of the complete test; the colony that stalled at the cliff ends its Age 10,000 ticks sooner. |
 | 2026-12-14 | E285-E286 | Game 4.2.0 "Fairs and Famines" released (the user: "Prepara la release 4.2.0 e crea il tag"): the Merchants' stage 4 and the maintenance of E286; tag v4.2.0, the packages built and published by `.github/workflows/release.yml`. |
+| 2026-12-15 | - | `REALISM.md` written (open step 22: the Classic colony's realism, nine staged proposals from a scratch survey of three council games); the life-sim direction closed by the user (no lore, Houses or sandbox work): `TRADE.md` (the Merchants, built) and `LIFE_SIM.md` (the Annals and the Seven Kingdoms reborn, built; the rest dropped) archived in git at 7383b13. |
 
 ## Desktop release workflow
 

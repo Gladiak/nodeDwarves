@@ -26,15 +26,15 @@ This file defines how to implement new features in a consistent, stable way.
   surface, evidence rows and decision log) and
   `TRAINING.md` (the training guide: routine, commands, console output and how to read it, hardware,
   theory and best practices; keep it aligned with `ai:train`'s output and the `ai.training` settings).
-  Other Markdown files may be added when they serve a lasting purpose (today `TRADE.md`, the trade and money
-  analysis, and `LIFE_SIM.md`, the life-sim sandbox analysis);
+  Other Markdown files may be added when they serve a lasting purpose (today `REALISM.md`, the Classic colony's
+  realism analysis);
   each is listed in the project structure below. A design document whose plan is built and released is archived
   in git (deleted, with its last commit named below and in `DEVELOPMENT.md`), and its open remainder moves to an
   open step in `DEVELOPMENT.md`. Measurements and evidence still go to `DEVELOPMENT.md`, and
   scripts write JSON reports.
 - Every simulation, reward, action/observation or training-recipe change is measured with the
   `DEVELOPMENT.md` protocol and recorded there (evidence row + decision log) in the same change set.
-- Seven documents are archived in git: `STRATEGY.md` (2026-12-03, `git show 350f27d:STRATEGY.md`, E1-E121 and
+- Nine documents are archived in git: `STRATEGY.md` (2026-12-03, `git show 350f27d:STRATEGY.md`, E1-E121 and
   the game v2 plans), `EVIDENCE.md` (2026-12-05, `git show e7c6c35:EVIDENCE.md`, E122-E157, the Explorers'
   Guild plan and the full decision log to v3.3.0), `FISHING.md` (2026-12-12, `git show 19a7d4a:FISHING.md`,
   fishing, the sea, salt, coastal water, weirs, ice and swimming, built in games 3.6.0 and 3.7.0) and `LODE.md`
@@ -42,10 +42,13 @@ This file defines how to implement new features in a consistent, stable way.
   game 4.0.0, `DESKTOP.md` (`git show 64c9ee0:DESKTOP.md`, the native desktop window's plan, built in E256-E276),
   `PROPOSALS.md` (`git show 64c9ee0:PROPOSALS.md`, proposals for a more stimulating game and the studies of walking the
   trails, the lakes and the mountains, E271-E273) and `BALANCE.md` (`git show 64c9ee0:BALANCE.md`, the labour and balance
-  analysis of game 3.7.0, E222-E223). Tags such as
+  analysis of game 3.7.0, E222-E223), and, archived on 2026-12-15 after game 4.2.0, `TRADE.md` (`git show
+  7383b13:TRADE.md`, trade and money in the Classic colony, the Merchants' stages 1-4 built in E281-E285) and
+  `LIFE_SIM.md` (`git show 7383b13:LIFE_SIM.md`, the life-sim sandbox analysis: the Annals and the Seven Kingdoms
+  reborn built in E277 and E280, its other sections dropped by the user). Tags such as
   `STRATEGY.md G1 V3`, `E69` or `plan X` point to the first, `EVIDENCE.md E<n>` or `EVIDENCE.md 6.1` to the
   second, `FISHING.md 13` or `FISHING.md 14.4` to the third, `LODE.md 13.2` to the fourth, and `DESKTOP.md step 8`,
-  `PROPOSALS.md 2.2` or `BALANCE.md` B1 to the last three, in this file, the other documents and code comments; new evidence rows in `DEVELOPMENT.md` continue from E158.
+  `PROPOSALS.md 2.2` or `BALANCE.md` B1 to the next three, and `TRADE.md 5.3` or `LIFE_SIM.md 5.8` to the last two, in this file, the other documents and code comments; new evidence rows in `DEVELOPMENT.md` continue from E158.
 - Update `README.md` only for player-facing or command changes; keep formulas and numbers in `DEVELOPMENT.md`.
 - Keep the project structure below, README's Project layout and the files on disk aligned whenever
   files or folders are added, renamed, moved or removed.
@@ -70,8 +73,7 @@ This file defines how to implement new features in a consistent, stable way.
 - `AGENTS.md`: contributor and agent guidelines.
 - `DEVELOPMENT.md`: game specification, where the game stands (v4.2.0), measurement protocol, a summary of what is known, open steps, tuning surface, evidence rows from E158 and decision log (replaced `EVIDENCE.md`, archived at commit e7c6c35, which had replaced `STRATEGY.md`, archived at commit 350f27d).
 - `TRAINING.md`: training guide: routine, npm commands, annotated console output, hardware auto-sensing, theory and best practices.
-- `TRADE.md`: design analysis for trade and money in the Classic colony (a treasury in coins, prices from scarcity, abstract towns beyond the map's edge, the colony's caravans and ships, automatic routes run by the council, work for export, what wealth buys, the merchant house's ranks, wealth drawing raiders, households and wages as an optional last stage), with the game's evidence (a survey of today's trade and surpluses), real-world sources, its impacts on the current game, the look, a config sketch, code and measurement plans, staged order and the user's decisions (2026-12-13: the council trades, coins are crowns, cured food above the reserve is sold, money may buy what ends an Age at ruinous prices; the build order of section 12.1); stage 1, money with the merchant and the camps and the trade panel, built in E281; the three stages fixed in E283 and on since game 4.1.0; stage 4, wealth with consequences, on since E285 (game 4.2.0).
-- `LIFE_SIM.md`: design analysis for turning the Classic colony into a life-sim sandbox without long training runs (the player as the colony's author and ancestor with expressive verbs, never the policy's competitor; three rings keeping the measured game safe): the theory (story generators, self-determination, software toys, a camera for attachment), the story material the game already holds and a survey of lives, families and generations, then eight sections (the House, a family named and followed across generations, steered by a family plan and a few cards; the Annals, a start-menu hall of every colony and Age; private life, wants, aspirations, leisure and moods; the Ancestors' Spirit, gifts and sandbox trials; the Forge, a world and rules editor with storytellers and share codes; the Merchants of `TRADE.md`; the Colony Lab; the Seven Kingdoms reborn without training, one whole Classic realm among six abstract neighbours plugged into the existing market and diplomacy, with the player's diplomacy and rivals' characters), how they fit together, a config sketch, code and measurement plans, staged order and the user's decisions of 2026-12-12 (the order of the sections, thirteen of fifteen design decisions; open step 21 in `DEVELOPMENT.md`); stage 1, the Annals, built in E277; stage 2, the Seven Kingdoms reborn, built in E280.
+- `REALISM.md`: design analysis for the Classic colony's realism (written 2026-12-15 on game 4.2.0; lore, Houses and the player's verbs out of scope): a scratch survey of the colony's year (summer the idlest season, harvests never lost, latrines beside wells, cold without effect, deaths of old age only, one store for every village), real-world evidence and the game's scale (a tick about 11 hours, lives compressed about ten times), and nine staged proposals, each behind its own switch and run by the council's rules: water and disease (R1), the farming calendar (R2), diet (R3), daylight (R4), warmth (R5), floods and fires (R6), predators (R7), life and death (R8), stores of place (R9); config sketch, code and measurement plans, order and the decisions left to the user (open step 22 in `DEVELOPMENT.md`).
 - `locales/`: one folder per language (`en`, `it`), one JSON file per namespace (`menu`, `content`, `calendar`, `hud`, `legend`, `panels`, `notices`, `guild`, `report` (Colony Report), `telemetry` (Warrior League and Technical rows), `events` (event texts translated at draw time), `lore` (the dwarf sheet's lore pools), `lens` (the lens panel)); `en` holds every key the code uses, other languages every English key plus the config-driven ones.
 - `ai_server.js`: JS inference bridge for training.
 

@@ -1,0 +1,557 @@
+# Realism in the Classic colony
+
+Design analysis written on 2026-12-15 on game 4.2.0, after the user asked to push the realism of the single colony
+(the Classic game). It looks for the places where the colony stops behaving like a pre-industrial community and
+proposes systems that close the gap. Lore, families, Houses and the player's verbs are out of scope (the user,
+2026-12-15). This is an analysis with proposals, not a decision. A stage the user adopts becomes an open step in
+`DEVELOPMENT.md` and is measured there with the usual protocol: rules fixed before the run, a switch that stays off
+until measured, a reduced test first, then the complete set. Glyphs, panels and map looks are shown as previews and
+chosen with the user before any rendering code is written.
+
+As in `FISHING.md` and `TRADE.md` (both archived in git, at 19a7d4a and 7383b13), realism is the rule for every
+number. A mechanic starts from how pre-industrial communities worked, with the source or the arithmetic given, and
+only then is scaled to the game. A rule with no real counterpart is marked as a design choice.
+
+Contents:
+1. Summary
+2. Evidence from the game
+3. Evidence from the real world, and the game's scale
+4. Design principles
+5. The design, system by system
+6. Impacts on the current game
+7. The look: map, lens, report
+8. Config sketch
+9. Code plan
+10. Measurement plan
+11. Stages and order
+12. Open decisions for the user
+13. Sources
+
+---
+
+## 1. Summary
+
+- **The colony's year runs backwards.** In three council games (section 2.2), summer is the idlest season, with
+  0.70-0.81 of the able adults idle. Winter is the busiest, at 0.46-0.50. A farming community works hardest from
+  haymaking to the harvest and rests in winter. In the game the fields need almost no summer work, because summer
+  tending is off (`agriculture.tend.workTicks` 0), the herds need no hay, and the grain is food the moment it is
+  harvested. A ripe field that nobody harvests rots, but only 0-1.3% of the sown fields ever rot, so the harvest is
+  never a race against the weather.
+- **Water and waste never meet.** Every game had a latrine one cell from a well. Between a third and nine tenths of
+  the latrines stood within three cells of one. The colony drinks 63-83% of its water from wells, yet disease reads
+  only crowding, the latrine count and hunger. The most common killer of pre-industrial settlements, faecal
+  contamination of drinking water, is absent.
+- **Food is one number.** Fields give 70-73% of the food and the farm herds 21-26%. Gathering from the land gives
+  2-6%, fish about 1% and hunting 0.4-0.6%. Measured in calories, fishing and hunting look useless. In a real diet
+  they mattered for protein and for getting through late winter. Nothing in the game reads the variety of what
+  dwarves eat.
+- **Cold does nothing.** Winter cold harms only dwarves without a home (`health.coldLoss`), and no adult was
+  homeless in any winter sample. Houses need no fuel, dwarves need no clothes, and a harsh winter only raises
+  hunger (`weather.states.cold`).
+- **Dwarves die only of old age.** Old age caused 97-99% of the deaths in every game. No dwarf dies in infancy, in
+  childbirth, in a flood or in a fire. Disasters of place (floods, fires, wolves) do not exist. The only threats of
+  place are the raiding beasts.
+- **One store feeds every village.** Six to eight villages, the farthest 57-88 cells from the founding one, all
+  draw from one global stockpile. Roads carry walkers, never goods.
+- **The proposal** has nine stages, each a separate measured change behind its own switch, run by the council's
+  rules (no training): water and disease (R1), the farming calendar (R2), diet (R3), daylight and the working day
+  (R4), warmth (R5), disasters of place (R6), predators (R7), life and death (R8) and stores of place (R9). R1-R3
+  are cheap and build on systems that already exist. R4 and R6 are the most visible. R8 needs a decision on the
+  specification first. R9 changes the whole economy and needs a design pass of its own.
+- **One lesson from the archive shapes every stage.** Winter fuel was removed because it delayed the Age without
+  making the colony safer (open step 1). The survey suggests one reason: it added work in winter, the colony's
+  busiest season. Every stage here puts its work where the colony has the most slack (summer, autumn), and gives
+  every threat a remedy the council can build. A realism that only costs will fail the efficiency rule, and it
+  should.
+
+## 2. Evidence from the game
+
+### 2.1 How the colony lives today
+
+| Area | What the game does | Where |
+|---|---|---|
+| Needs | hunger and thirst only; meals, raw food, water and beer relieve them | `needs`, `consumption` |
+| Health | falls with hunger, thirst and winter cold for the homeless; outbreaks from crowding, the latrine deficit and hunger; spread among housemates; marsh nearby adds risk | `people/health.js`, `health.outbreak`, `health.sanitation` |
+| Water | wells dug near the village core, each tapping a water node; rivers and lakes gathered directly; coastal wells turn brackish when overdrawn | `economy/water_works.js`, `economy/coastal_water.js` |
+| Farming | fields sown in spring, grown by the weather, harvested in autumn; a ripe field left in winter rots; summer tending exists but is off; fertility, fallow, irrigation | `land/agriculture.js`, `agriculture.tend` |
+| Herds | grazing, logistic growth, summer hill pastures, winter losses for herds left up; no fodder | `land/herding.js` |
+| Food stores | fresh food and provisions, spoilage, granaries, preserving to a winter reserve, salt | `land/preservation.js`, `economy/salt.js` |
+| Seasons and weather | 200 ticks a season; climate years with droughts and harsh winters; weather states with yield and need factors | `seasons`, `land/climate.js`, `weather` |
+| Day and night | on the map only (presentation): a day cycle of 200 ticks, lanterns, darker land | `render/map/day_night.js` |
+| Cold | a homeless dwarf loses health in winter; nothing else | `health.coldLoss` |
+| Deaths | old age between `oldAgeStart` and `maxAge`; starvation; disease; raids, deep raids, hunting, ruins, guild, drowning, trade | `people/population.js`, `people/deaths.js` |
+| Births | prosperity from land food capacity and stores; gestation 50 ticks; no risk to mother or child | `people/demography.js`, `population.reproduction` |
+| Stores | one global stockpile (257 reads of `state.stockpile` in `src/simulation`) | `economy/resources.js` |
+| Tools | one colony-wide tool level | `tools` |
+
+### 2.2 The colony's year (scratch survey)
+
+A read-only survey written for this analysis: a scratch script on `experiments/challenge_probe.js` `runEpisode`
+hooks, nothing kept in the repository. Council play of the standard game with the endgame on, seeds 2,800,001,
+2,800,002 (set D) and 2,900,001 (the fresh set), game 4.2.0, 12,000 ticks each (about 45 s a game). Every 20 ticks
+it counted the able adults busy or idle by season (`life_stages.workforceState`), and at the end it read the
+fields' books, deaths by cause, the production ledger's totals and the positions of wells, latrines and villages.
+
+| Measure | 2,800,001 | 2,900,001 | 2,800,002 |
+|---|---:|---:|---:|
+| Dwarves at tick 12,000 | 696 | 622 | 869 |
+| Idle share, spring | 0.65 | 0.42 | 0.50 |
+| Idle share, summer | **0.81** | **0.71** | **0.80** |
+| Idle share, autumn | 0.51 | 0.40 | 0.61 |
+| Idle share, winter | 0.50 | 0.50 | 0.46 |
+| Gathering, share of winter work | 0.57 | 0.54 | 0.62 |
+| Fields sown / rotted | 668 / 7 | 902 / 12 | 919 / 0 |
+| Food: fields, farm herds | 73%, 21% | 70%, 26% | 72%, 21% |
+| Food: land, fish, hunting | 4.4%, 1.0%, 0.35% | 2.4%, 1.2%, 0.59% | 5.7%, 0.9%, 0.62% |
+| Water: wells, rivers and lakes | 83%, 17% | 73%, 27% | 63%, 36% |
+| Wells / latrines | 73 / 10 | 70 / 9 | 62 / 13 |
+| Latrines within 3 (5) cells of a well | 6 (9) of 10 | 8 (8) of 9 | 4 (6) of 13 |
+| Closest latrine to a well | 1 cell | 1 cell | 1 cell |
+| Deaths of old age / all deaths | 132 / 133 | 115 / 118 | 128 / 131 |
+| Adults homeless in winter samples | 0% | 0% | 0% |
+| Villages; farthest from the first | 6; 88 cells | 6; 57 cells | 8; 83 cells |
+
+Read with care: three games, no pairing, a council colony. The direction is the same in all three.
+
+### 2.3 Hooks the design can use
+
+- **Task framework** (`economy/v2_tasks.js`): new work becomes visible dwarf jobs through a provider added to
+  `PROVIDER_ORDER`, such as haymaking, threshing, carting or fire fighting.
+- **Modifier ledger** (`simulation/modifier_ledger.js`): named factors on gather yield, need decay, birth chance and
+  raid chance, such as `daylight` or `diet`.
+- **Production ledger** (`economy/production_ledger.js`): food by source, the basis of a diet score without
+  splitting the food resource.
+- **Health** (`people/health.js`): per-dwarf health, outbreaks with a seed share and home spread, immunity,
+  hospitals. A contaminated well is one more seed of an outbreak.
+- **Map layers** (`simulation/map_layers.js`): elevation, water distance, fertility, forest. Floods read elevation
+  and the river network; fires read forest density.
+- **Climate** (`land/climate.js`): drought and harsh-winter years drawn a year ahead (the elders' omen). Disasters
+  can follow them, and the omen gives the council time to answer.
+- **Wild herds** (`land/hunting.js`, `land/wild_ranges.js`): routes, ranges and stocks. Predators follow the prey.
+- **Deaths** (`people/deaths.js` `recordDeaths`) and the avoidable list (`AVOIDABLE_CAUSES` in
+  `src/ai/outcome_reward.js`).
+- **Narrative boundaries** (`narrative/secondary_events.js`): floods, fires and outbreaks as structured events in
+  the Event Log and the Chronicle, translated in `locales/*/events.json`.
+- **Lens and Colony Report**: one row per cause, with a status and a sentence.
+
+### 2.4 What was tried before
+
+| Attempt | Result | Lesson |
+|---|---|---|
+| Winter fuel (four reduced rounds, open step 1) | idle down by up to 0.25, the Age later, the colony no safer; removed | work added in the busiest season costs the Age; a need must come with a reason the colony is safer for meeting it |
+| A gathering floor at the safe months of food and water | a larger colony, more raid deaths, the Age about 830 ticks later; removed | more stores alone do not make a colony safer |
+| Upgrade-first houses with apartment households (E152) | idle down 8-9 points, two late famines and three 20% drops in the hard tier; not adopted | long work must be released by the levy |
+| Hill forest zonation, variant B (E185) | villages boxed in by forest, more raid deaths; not adopted | terrain realism changes where villages can grow |
+| Wild herds on ranges (E195-E196) | turned on by the user's decision without the complete set | realism can be adopted for the game's sake, with the evidence recorded |
+| Raids of place, water crossings (E218-E219) | the credibility release; surface-raid deaths fell | a threat of place with a remedy of place (the bell, patrols) works |
+
+### 2.5 What other games taught
+
+- **Farthest Frontier** (Crate Entertainment, 2022): dysentery from contaminated water, diet variety that lowers
+  disease, wells and latrines placed with care, house fires, wolves and bears. It is the closest model for R1, R3,
+  R6 and R7. The lesson is that every threat comes with a building that answers it (a well away from the outhouse,
+  a fire well, a hunter's camp), so the player learns the cause by seeing the remedy work.
+- **Banished** (Shining Rock, 2014): firewood and coats from leather and wool, diet variety for health, the
+  harvest lost when not gathered before winter. Its lesson is that a single missed harvest is a real crisis.
+- **Dwarf Fortress**: miasma from rotting matter, contamination tracked on tiles, and a deep model that costs a lot
+  of machine time. Its lesson is to keep each system a few numbers per building or per season, never per tile per
+  tick.
+- **RimWorld**: food poisoning from the cook's skill and hygiene, light and sleep schedules. Its lesson is that a
+  daily rhythm reads well on screen but needs its own time scale (section 3.2).
+
+## 3. Evidence from the real world, and the game's scale
+
+### 3.1 Facts
+
+- **The farming year.** The labours of the months in medieval calendars (for example the *Tres Riches Heures du Duc
+  de Berry*, about 1412-1416) show haymaking in June, the grain harvest in July and August, sowing and the vintage in
+  autumn, the pig slaughter in late autumn, and threshing, mending and feasting in winter. Manors called extra
+  labour services at harvest (boon works), because the harvest needed more hands than any other season.
+- **The harvest window.** Ripe grain left in the field loses yield. It shatters (drops its seed), lodges (falls flat
+  in wind and rain) and sprouts in the ear in wet weather. Every farming society treated the harvest as a race
+  against the weather.
+- **Hay and the winter herd.** A herd overwinters on stored fodder. In northern Europe the number of animals kept
+  through winter was set by the hay made in summer, and the surplus was slaughtered in late autumn.
+- **Water and waste.** John Snow traced the London cholera outbreak of 1854 to the Broad Street pump, a well a few
+  metres from a cesspit (*On the Mode of Communication of Cholera*, 1855). Today the Sphere humanitarian standard
+  asks for pit latrines at least 30 metres from any groundwater source. Waterborne disease (dysentery, typhoid,
+  cholera) was among the main killers in pre-industrial settlements.
+- **Wells in a drought.** Shallow wells follow the water table, which falls in a dry year and recovers with rain.
+  Deeper wells cost more labour and hold through droughts.
+- **Diet.** In pre-industrial Europe grain gave most of the calories (often three quarters or more). Meat, fish,
+  dairy and vegetables gave protein, fat and vitamins. Scurvy appears after about one to three months without
+  vitamin C, a classic late-winter and long-voyage disease.
+- **Daylight.** At 45 degrees north a day lasts about 15.5 hours at midsummer and under 9 hours at midwinter, so
+  outdoor work time at midwinter is less than 60% of midsummer's. Pre-industrial work followed daylight, and winter
+  work moved indoors.
+- **Fire.** Towns of timber and thatch burned often. London required stone party walls after its fires (the
+  building assizes of 1189 and 1212), and the Great Fire of 1666 is the best-known case. Bucket chains from wells
+  and the demolition of houses to make firebreaks were the remedies.
+- **Floods.** Floodplains are the most fertile land and the most exposed. The St. Mary Magdalene flood of 1342
+  carried away soil across central Europe. Settlements kept their houses above the flood line and their fields on
+  the plain.
+- **Wolves.** French parish records show wolf attacks on livestock and people for centuries, most often in hard
+  winters, near forests and on shepherds and children alone (Jean-Marc Moriceau, *Histoire du mechant loup*, 2007).
+  Dogs, folds at night and the community's hunts were the remedies.
+- **Mortality.** In early modern Europe about a fifth to a quarter of children died before their first birthday,
+  and about 1-1.5% of births killed the mother (England, parish register studies, Wrigley and Schofield). Adult
+  mortality rose with age roughly as Gompertz's law says, doubling about every eight years (Gompertz, 1825).
+
+### 3.2 The game's scale (derived)
+
+| Quantity | In the game | Real equivalent |
+|---|---|---|
+| A year | 800 ticks | 365 days |
+| A tick | 1 | about 11 hours |
+| A season | 200 ticks | about 91 days |
+| The map's day cycle | 200 ticks (presentation only) | one season: a convention of the map, not a day |
+| Coming of age | 600 ticks | 0.75 years |
+| The longest life | 7,600 ticks | 9.5 years |
+| A generation (survey of `LIFE_SIM.md` 2.4) | about 2,800 ticks | 3.5 years |
+
+Two consequences follow. A tick is about half a day, so a literal day and night (sleeping at home each night) cannot
+be simulated at this scale. Daylight can only enter as a seasonal share of a tick's work (R4). Lives are compressed
+about ten times against the year. The user kept that compression (`LIFE_SIM.md` decision 7, childhood kept short),
+so R8 scales mortality risks per life stage, never per calendar year. The map has no fixed scale in metres either.
+Distances below (a latrine three cells from a well, a fire spreading to the next house) are design choices, marked
+as such.
+
+## 4. Design principles
+
+1. **A cause the player can see, a remedy the colony can build.** Each threat (a fouled well, a lost harvest, a
+   fire) shows its cause on the map and in the lens, and has an answer among the colony's structures or work. A
+   threat with no remedy is noise.
+2. **Work goes where the slack is.** New work falls in summer and autumn, where up to 81% of the able adults stand
+   idle, and is released by the levy (open step 2). Winter work is indoor work that replaces gathering.
+3. **The council decides.** New decisions are council rules (`src/simulation/council/`), so no training is needed.
+   The policy's inputs stay as they are. A new observation, if a rescore asks for one, is grafted (`AGENTS.md`).
+4. **A few numbers per building or per season.** No per-tile per-tick model. Every system is timed in the reduced
+   test.
+5. **Switches, ledger, boundaries.** One config block per stage with an `enabled` switch, off until measured.
+   Economic effects through named ledger factors, deaths through `recordDeaths`, events through the narrative
+   boundaries.
+6. **The efficiency rule judges.** Section 3 of `DEVELOPMENT.md`: the Age end not later beyond one SE, no
+   catastrophe, the second-half population not down beyond one SE. Deaths are the diagnosis. A realistic system
+   that fails the rule is held, and the user decides (as with the herds, E196).
+7. **The time scale stays.** Ages, lives and seasons keep their lengths. Realism comes from what happens inside them.
+8. **Out of scope:** lore, families as Houses, aspirations, the player's verbs, sandbox tools.
+
+## 5. The design, system by system
+
+### 5.1 R1, water and disease
+
+**Contamination.** A well is fouled when a latrine, or optionally a graveyard or a farm's fold, stands within
+`reach` cells of it (design choice: 3 cells), or upstream of it on the same river within `riverReach` cells. A
+fouled well keeps working. It seeds dysentery: each outbreak check adds a seed chance per fouled well in use, scaled
+by the share of the colony that drinks from it. The disease uses the existing outbreak model (sick ticks, home
+spread, immunity, the hospital), so deaths stay the cause `disease`. River water drawn downstream of a village
+carries a smaller seed (design choice: half).
+
+**Siting.** The latrine site search (`health.js` `findSite`) and the well site search (`water_works.js`) both skip
+cells within `reach` of the other. This is the remedy, and it is cheap. A colony that siting cannot satisfy (a
+crowded core) moves its latrines outward, as real towns moved their cesspits and tanneries downstream.
+
+**The water table.** In a drought year a shallow well yields less (the factor `droughtYield`, applied to its node's
+regrowth). A well raised in level (open step 6, "deeper wells") holds its yield. The council raises the wells of
+the villages whose water ran short in the last drought. With the omen it raises them a year ahead.
+
+**What the colony learns.** In the first games the council's old siting fouls wells and an outbreak follows. The
+siting rule stops new fouling. Fouled wells are reported in the lens and the Colony Report, and the council moves a
+latrine (demolish and rebuild) when an outbreak traces back to a well. The measured question is whether the
+remedy wins back what the threat costs.
+
+### 5.2 R2, the farming calendar
+
+Three parts, each its own switch, that bring the work curve back to a farming year:
+
+1. **Summer tending on** (`agriculture.tend.workTicks` above 0, W2 already built): weeding and guarding the crop.
+   An untended field yields `untendedYield` (0.7 today). This is the cheapest part: the code exists.
+2. **Haymaking**: in summer the farms' meadows are mown as `hay` tasks into a hay store (a herding record, not a
+   stockpile resource). In winter each herd eats hay. Animals without hay are slaughtered in late autumn into
+   provisions (a real practice) or lose weight and milk (the herd's yield falls). Herds then follow the summer's
+   work, and a dry summer, with less hay, shrinks the winter herd.
+3. **The harvest window**: a ripe field loses yield for every tick past `windowTicks` after ripening (shattering).
+   In rain and storm it loses more (lodging, sprouting). The council moves the levy forward at harvest, so all
+   hands go to the fields (manorial boon work). Optionally the harvest goes into sheaves (a share of the harvest
+   kept as unthreshed grain) that the colony threshes in winter as indoor work into food. This replaces part of
+   the winter gathering with real winter work, and keeps food from being instant at harvest.
+
+Expected: summer idle down from 0.71-0.81, autumn harvest work concentrated, winter gathering partly replaced by
+threshing, a few percent of the harvest lost in wet autumns and none in a well-run dry one.
+
+### 5.3 R3, diet
+
+**A variety score, not five resources.** Splitting `food` into grain, meat, fish, dairy and greens would touch every
+reader of the stockpile. Instead, at each season's end the production ledger's food by source over the season
+gives the shares of four groups: grain (`field`), dairy and meat (`farm`), meat and fish (`lodge`, `fishery`, salted
+fish and meat), greens (`terrain` gathering in spring and summer). Provisions eaten in winter carry the group of
+the source they came from (a share kept per source in the provisions record).
+
+**Deficiency.** A season whose diet lacks a group below `minShare` (design choice: 5% for the protein group, 2% for
+greens outside winter) raises a deficiency level that lowers health a little each tick (like `coldLoss`) and raises
+the outbreak mortality (the frail die more). A long late winter on grain alone is the typical case: scurvy in all
+but name. Salted fish and meat, dairy from the herds and the spring's first greens end it.
+
+**What it changes.** Hunting, fishing, the herds and salt keep their calorie shares, but now they also protect the
+colony's health. The council keeps a protein share in its plans (the herds' share of the food need, the hunting
+quota, preserving salted meat before winter). The Colony Report shows the diet as four bars.
+
+### 5.4 R4, daylight and the working day
+
+**A seasonal factor on outdoor work.** Daylight hours by season from the world's latitude (a design value per
+world, from `world_profile.js`, default 45 degrees north): 1.0 at midsummer and about 0.6 at midwinter, eased
+across the seasons. It enters the modifier ledger as the factor `daylight` on the gather ticks of
+outdoor work (gathering, fields, building, logging, herding). Mines, the brewery, the workshop, threshing (R2) and
+the Underrealm are indoor work and do not read it. A climate drawn per game (open step 10) can move the latitude.
+
+**Why it is realistic and cheap.** It is one factor per season. It makes winter the season of indoor work, as in the
+calendars. It also puts a real cost on building in winter, so the council's plan should move construction to the
+long days.
+
+**The map's day.** The map's day cycle stays a presentation convention (200 ticks, one season). A
+decision for the user: whether the map's nights should get longer in winter and shorter in summer (presentation
+only), so the window shows what the factor does.
+
+### 5.5 R5, warmth
+
+Lower priority, because winter fuel failed once (section 2.4). It returns only with a reason the colony is safer for
+meeting it:
+
+- **Clothing from wool and hides.** Herds give wool (a herding yield), hunting gives hides, and the workshop makes
+  clothing as indoor winter work. A dwarf without warm clothing loses health in cold weather (the existing
+  `coldLoss`, now also read outdoors) and is more likely to fall sick. Clothing wears out over a year or two (design
+  choice). Surplus clothing is an export good for the Merchants' towns (`trade_export.js`).
+- **Fuel only where it is cold.** House fuel in winter only on cold worlds and above the altitude belts' montane
+  line (`render/map/altitude_belts.js` reads the same elevation), scaled by the harsh-winter years. It is not a
+  universal need.
+
+Judged first on its own reduced test. If it fails like winter fuel did, it stays out.
+
+### 5.6 R6, disasters of place
+
+**Floods.** In spring (snowmelt) and in very wet years (climate index high, storms), river cells overflow onto the
+floodplain: the cells within `plainReach` of a river and less than `riseHeight` above it on the elevation layer. A
+flood lowers the year's yield of fields under it (silt raises their fertility the next year, as on the Nile), damages
+buildings (repair work) and can drown dwarves caught on the plain (the existing `drowning` cause). Remedies: houses
+sited above the flood line (a siting rule for houses and granaries), dykes along the busiest stretch as a task
+(design choice), the alarm bell.
+
+**Fires.** A house fire starts with a small chance per house per winter tick, raised by the house's level (more
+hearths), wood construction and a drought year. It spreads to neighbouring houses within `spread` cells (design
+choice: 1) unless dwarves fight it. The fire is fought as a task by the nearest able adults, with water from the
+nearest well (a bucket chain: the distance to the well sets the speed). A burnt house loses its level and its
+residents need beds. Forest fires in drought years burn the forest layer (it regrows, `ecology.js`), threaten
+logging camps and can drive the wild herds. Remedies: a well near the houses (R1's siting keeps wells near houses
+and away from latrines, which fits), stone upgrades (a house of level 4 or more counts as stone, design choice),
+firebreaks between village blocks (the field districts' lanes already leave some).
+
+**Deaths.** Floods use `drowning`; fires add the avoidable cause `fire`. Both are rare by design (calibrated to well
+below one death a game for a well-run colony) and appear in the Event Log and the Chronicle.
+
+### 5.7 R7, predators
+
+Wolves live where the wild herds range (`wild_ranges.js`), in packs whose number follows the prey. In a harsh winter
+or when the herds are hunted down, packs come to the farms. They take animals from herds left out at night, and very
+rarely attack a lone dwarf far from the villages (cause: a new avoidable cause `predator`, or the user may keep them
+to livestock only, decision 7). Remedies: a fold at each farm (a cheap upgrade), shepherds' dogs (a herd level), the
+guards' patrols (`conflict/patrols.js`, extended to the farms in winter), and a hunt of the pack as a guild-style
+party when it keeps returning. The surface raids' beasts stay as they are: predators are the land's own pressure,
+the raids are the enemy's.
+
+This builds on open step 12's stage 3 (the wild herds against the farm herds) and should come after it.
+
+### 5.8 R8, life and death
+
+Needs decision 8 before any code, because it touches specification S2.
+
+- **A mortality curve.** Adult deaths follow a Gompertz-Makeham curve over the life stages instead of a flat
+  window between `oldAgeStart` and `maxAge`. A few adults die of natural causes in their prime, most die old. The
+  median life stays where it is (calibrated to today's median age at death, 6,610-6,740 ticks).
+- **Birth and infancy.** A small risk at each birth for mother and child, lowered by a hospital (`health.hospital`)
+  and by the mother's health. A child's risk falls with its age stage and rises with the colony's hunger, disease
+  and diet (R3). Calibration is a design choice. The real values (a fifth to a quarter of infants, 1-1.5% of
+  mothers) would make deaths the colony's main event and swamp the measured game, so they would be scaled down a
+  lot.
+- **Orphans and widows.** A child whose parents died is taken in by a household (needs parent links in the saved
+  dwarf record, a game version and a migration, `LIFE_SIM.md` 2.3). A widowed adult may pair again. No story layer
+  is built on top.
+- **Migration.** Newcomers arrive when the colony is prosperous and short of hands (a few adults at the spring or
+  autumn fair, `trade.townEvents`). Some families leave after a famine or a disaster. It joins the colony to the
+  towns beyond the map's edge.
+
+**The specification question.** Are infant and childbirth deaths natural (like old age) or avoidable? If avoidable,
+they enter `AVOIDABLE_CAUSES` and the reward. They would then dominate the avoidable rate, and the S2 bound (at most
+1.0 per 100 dwarf-years) would need to be read again. If natural, the colony is not judged for them, but a hospital
+and a good diet still lower them, which the efficiency rule rewards through the population.
+
+### 5.9 R9, stores of place
+
+The most realistic change and the largest. Each village keeps its own store (its granaries, its woodpile, its well
+water). A dwarf eats and drinks from the store of the village they live in. Goods move between villages by carts on
+the roads (a `cart` task with a load and a travel time) when the council's transfer rule sees one village short and
+another in surplus. A remote outpost then depends on its road, and a road cut by a flood (R6) or held by brigands
+(the Merchants' stage 4) leaves a village hungry while another is full. The production ledger, the work plan, the
+levy, trade and the Colony Report all read the global stockpile today (257 reads in `src/simulation`), so R9 needs
+its own design document, a migration path (one store as the special case of one village) and probably a refactor
+with an identical fingerprint before any game change. It is listed here so the other stages do not close the door
+on it.
+
+## 6. Impacts on the current game
+
+| Area | What changes | Risk | Answer |
+|---|---|---|---|
+| Labour | summer and autumn work (tending, hay, harvest window), winter threshing and clothing | the Age later if work is added where hands are short | work in the slack seasons, released by the levy; idle by season reported |
+| Food | harvest losses in wet autumns, slaughter of unfed animals, threshing delay | less food, famine in a bad year | the levy at harvest, provisions reserve unchanged, food sufficiency watched |
+| Health | dysentery (R1), deficiency (R3), cold (R5) | more disease deaths, a higher avoidable rate | each threat has a remedy; deaths reported as the diagnosis |
+| Avoidable deaths | new causes `fire`, `predator` (R6, R7); R8 maybe infant and maternal | the reward and S2 move | causes added to `AVOIDABLE_CAUSES` only by the user's decision; the reward unchanged until a measured step |
+| Building | siting rules (latrines, wells, houses above floods), fire repairs, dykes, folds | villages with less room, slower growth | rules fall back to the old site when nothing else is in reach (as the 25-cell searches do) |
+| Council | rules for siting, the levy at harvest, wells raised before droughts, protein in the plan, fire fighting | the council's tuning disturbed | each rule fixed before the run, measured with its stage |
+| AI policy | the game it plays changes; its inputs do not | the champion may play worse | champion and council rescored after an adopted stage; a graft if a rescore asks for a new input |
+| Saves | new state (hay store, diet record, fire damage, parent links) | old saves | game version bump, migration, `SESSION_SHAPE` pinned; switches on in loaded colonies only by a migration |
+| World map | none | holds diverge from Classic | every switch off in `kingdoms.colonyOverrides` |
+| Performance | per-season passes (diet, contamination), rare events (fires, floods) | small | timed in the reduced test (ticks per second within 2%); R9 timed separately |
+| Interface | lens rows, report rows, Event Log, legend, map marks | layout at 80x24, translations | tested at 80x24, 120x40 and 180x56 in English and Italian |
+
+## 7. The look: map, lens, report
+
+Previews first; these are proposals.
+
+- **Map**: a fouled well tinted (lens tint, not a new glyph), haystacks by the farms in summer and autumn, sheaves on
+  harvested fields until threshed, flood water drawn over the plain during a flood, a burnt house as rubble until
+  rebuilt, wolf tracks near a farm after an attack. Every glyph checked by `test_map_clarity.js`.
+- **Lens**: on a well, "fouled by the latrine 2 cells west" or "holds in a drought (level 2)"; on a field, "ripe for 6
+  ticks, losing yield in the rain"; on a house, "stone, safe from fire"; a new tint for water safety (wells and
+  latrines, the reach drawn).
+- **Colony Report**: Economy page rows for the harvest (lost share, sheaves left), hay (months for the herds); People
+  page rows for the diet (four bars), water safety (fouled wells, dysentery cases), warmth; a disasters row (floods,
+  fires, attacks this year). Each with a status and one sentence.
+- **Event Log and Chronicle**: outbreaks traced to a well, a harvest saved or lost, a fire fought, a flood, a pack
+  driven off.
+
+## 8. Config sketch
+
+Values are first guesses, every switch off.
+
+```json
+{
+  "health": {
+    "waterQuality": { "enabled": false, "reach": 3, "riverReach": 12, "riverShare": 0.5, "seedPerFouledWell": 0.01,
+      "sources": ["latrine"], "droughtYield": 0.6, "deepWellLevel": 2 },
+    "diet": { "enabled": false, "groups": { "grain": ["field"], "herd": ["farm"], "wild": ["lodge", "fishery"],
+      "greens": ["terrain"] }, "minShare": { "herd": 0.05, "wild": 0.0, "greens": 0.02 },
+      "deficiencyLoss": 0.01, "mortalityFactor": 1.5 },
+    "warmth": { "enabled": false, "clothingYears": 1.5, "coldOutdoors": true, "fuel": { "enabled": false,
+      "minBelt": "montane", "woodPerHouseLevel": 0.002 } }
+  },
+  "agriculture": {
+    "calendar": { "enabled": false, "windowTicks": 40, "lossPerTick": 0.004, "wetFactor": 2.5,
+      "sheaves": { "enabled": false, "share": 0.5, "threshTicks": 10 }, "levyAtHarvest": true }
+  },
+  "herding": { "hay": { "enabled": false, "perAnimal": 1, "mowTicks": 12, "slaughterUnfed": true } },
+  "seasons": { "daylight": { "enabled": false, "latitude": 45, "indoorJobs": ["mine", "brewery", "workshop", "thresh"] } },
+  "disasters": {
+    "enabled": false,
+    "floods": { "enabled": false, "plainReach": 3, "riseHeight": 0.04, "springChance": 0.15, "fertilityGain": 0.1 },
+    "fires": { "enabled": false, "chancePerHouseTick": 0.00002, "stoneLevel": 4, "spread": 1, "droughtFactor": 3 }
+  },
+  "wildlife": { "predators": { "enabled": false, "packPerPrey": 0.02, "harshWinterFactor": 3, "attackDwarves": false } },
+  "population": {
+    "mortality": { "enabled": false, "gompertzSlope": 0.0009, "makeham": 0.00001 },
+    "birthRisk": { "enabled": false, "mother": 0.001, "infant": 0.01, "hospitalFactor": 0.5 },
+    "migration": { "enabled": false, "inPerFair": 2, "outAfterFamine": 0.02 }
+  }
+}
+```
+
+## 9. Code plan
+
+| Stage | New modules | Changed modules | Contracts |
+|---|---|---|---|
+| R1 | `people/water_quality.js` (pure: fouled wells, siting test, drought yield) | `people/health.js` (seed), `economy/water_works.js` (siting, drought yield), the council (raise wells before a drought) | `test_realism_water_contracts.js`: off identical, fouling by reach and river, siting never inside reach, outbreak seeded, drought yield, lens and report in English and Italian |
+| R2 | `land/farm_calendar.js` (window losses, sheaves), a `hay` provider in `land/herding.js`, a `thresh` provider | `land/agriculture.js`, `land/herding.js`, `economy/work_plan.js` (levy at harvest), `economy/v2_tasks.js` `PROVIDER_ORDER` | window losses by weather, hay books, slaughter, threshing, levy release, replay |
+| R3 | `people/diet.js` (seasonal shares, deficiency) | `land/preservation.js` (provisions' source shares), `people/health.js` | shares from the ledger, deficiency only below the bounds, no `Math.random` |
+| R4 | none (a ledger factor) | `simulation/season.js` or `modifier_ledger.js`, the job pace | factor per season, indoor jobs exempt, off identical |
+| R5 | `people/warmth.js` | `people/health.js`, `land/herding.js` (wool), the workshop | clothing books, cold outdoors, fuel only on cold land |
+| R6 | `land/floods.js`, `economy/fires.js` | `people/water_crossing.js` (flood drowning), `land/ecology.js` (forest fires), structures (damage, repair) | floodplain from the layers, fire spread and fighting, deaths booked once, replay |
+| R7 | `land/predators.js` | `land/herding.js`, `conflict/patrols.js` | packs follow prey, attacks in harsh winters, folds and patrols reduce them |
+| R8 | none | `people/population.js` (deaths, births, parent links), `people/demography.js`, `session/game_version.js` | curve keeps the median life, birth risk, orphans placed, migration bounded |
+| R9 | own design document | most of `economy/` | refactor first with an identical fingerprint |
+
+Every new module imports lower layers only, deaths go through `recordDeaths`, and each switch off keeps the
+simulation fingerprint IDENTICAL. Every new string goes into `locales/en` and `locales/it`.
+
+## 10. Measurement plan
+
+Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before each run.
+
+- **Identity.** Each switch off: `sim_fingerprint` IDENTICAL.
+- **Probe counters first (no game change).** `experiments/solidity_probe.js` gains a realism block: idle share by
+  season, the fields' rotted share, fouled wells and latrines within reach, dysentery outbreaks, the diet's group
+  shares by season, fires and floods, predator attacks. Today's game is measured with it before any stage, as the
+  reference rows.
+- **Reduced test first**: set D every 4th game (12 games), council, to the first Age end, both arms on one frozen
+  copy, paired per game. Promising when the stage's own target moves the right way and none of the efficiency
+  rule's vetoes fails (no extinction, famine or new 20% drop; Ages ended not fewer; the Age end not later beyond one
+  SE; the second-half population not down beyond one SE). Targets:
+  - R1: fouled wells at the Age end down to near zero after siting; disease deaths reported.
+  - R2: summer idle share down by at least 0.15; rotted or lost harvest between 1% and 5% over the Age; hungry or
+    thirsty at most 1%.
+  - R3: deficiency seasons rare in a well-run colony (at most one in ten winters) and the protein share above the
+    bound in the median game.
+  - R4: construction moved towards summer (the share of build work in winter down); the Age end not later beyond
+    one SE.
+  - R6: fire and flood deaths together under 0.5 a game on average; buildings lost reported.
+  - R7: livestock lost reported; dwarves attacked at most 0.2 a game if attacks are on.
+- **Complete set** (set D and the fresh set, 48 games each) only for a promising stage, then the champion and the
+  council rescored and the preset tiers rechecked.
+- **Time.** Each stage's runs are timed on one game first and announced with an estimate.
+
+## 11. Stages and order
+
+| Order | Stage | Value | Cost | Note |
+|---|---|---|---|---|
+| 0 | probe counters | knowledge | low | no game change |
+| 1 | R1 water and disease | high (cause and remedy the player sees) | low | builds on health and wells |
+| 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves |
+| 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | after R2 (provisions' sources) |
+| 4 | R4 daylight | medium | low | one factor; the map's nights a presentation choice |
+| 5 | R6 disasters | high to watch | medium | floods and fires apart |
+| 6 | R7 predators | medium | medium | after open step 12, stage 3 |
+| 7 | R5 warmth | medium | medium | only with a safety reason; may stay out |
+| 8 | R8 life and death | high for realism | medium | decision 8 first |
+| 9 | R9 stores of place | very high | very high | its own design document |
+
+## 12. Open decisions for the user
+
+| # | Question | Options | Recommended |
+|---|---|---|---|
+| 1 | The order of the stages | as section 11; another | as section 11, R1 first |
+| 2 | What fouls a well | latrines only; plus graveyards and folds | latrines first, the others later |
+| 3 | The farming calendar's parts | tending only; plus the harvest window; plus hay and sheaves | all three, each with its own switch and test |
+| 4 | Diet | a variety score from the ledger; food split into kinds | the score |
+| 5 | Daylight | seasons only; a latitude per world; also longer winter nights on the map | a latitude per world, the map's nights to preview |
+| 6 | Warmth | clothing only; clothing and fuel on cold land; nothing | clothing first, fuel only if it passes |
+| 7 | Predators | livestock only; also lone dwarves | livestock first |
+| 8 | Infant and childbirth deaths | none; natural; avoidable (S2 read again) | natural, scaled down, lowered by the hospital and diet |
+| 9 | Migration | none; newcomers at fairs and leavers after famines | yes, bounded |
+| 10 | Stores of place | a design document now; later; never | later, after R1-R4 |
+| 11 | Death causes added to the avoidable list (`fire`, `predator`) | yes; no | yes, with the reward unchanged until measured |
+
+## 13. Sources
+
+- John Snow, *On the Mode of Communication of Cholera*, 2nd ed. (London, 1855): the Broad Street pump.
+- Sphere Association, *The Sphere Handbook: Humanitarian Charter and Minimum Standards in Humanitarian Response*
+  (Geneva, 2018), water supply, sanitation and hygiene: latrines and groundwater sources.
+- E.A. Wrigley and R.S. Schofield, *The Population History of England 1541-1871* (Cambridge, 1981), and E.A.
+  Wrigley et al., *English Population History from Family Reconstitution 1580-1837* (Cambridge, 1997): infant and
+  maternal mortality.
+- Benjamin Gompertz, "On the nature of the function expressive of the law of human mortality", *Philosophical
+  Transactions of the Royal Society* 115 (1825).
+- Jean-Marc Moriceau, *Histoire du mechant loup: 3000 attaques sur l'homme en France, XVe-XXe siecle* (Paris, 2007).
+- The *Tres Riches Heures du Duc de Berry* (about 1412-1416), the labours of the months.
+- Kenneth J. Carpenter, *The History of Scurvy and Vitamin C* (Cambridge, 1986).
+- Games: Farthest Frontier (Crate Entertainment, 2022), Banished (Shining Rock Software, 2014), Dwarf Fortress (Bay
+  12 Games), RimWorld (Ludeon Studios).
+- The game's own evidence: the scratch survey of section 2.2 (three council games, seeds 2,800,001, 2,800,002 and
+  2,900,001, 12,000 ticks, game 4.2.0); `DEVELOPMENT.md` sections 2 and 5 (open steps 1, 2, 6, 10, 12, 17);
+  `LIFE_SIM.md` 2.4-2.5 for lives and the pace of a life (archived: `git show 7383b13:LIFE_SIM.md`).

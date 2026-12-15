@@ -224,9 +224,8 @@ signing and need no Apple account or signing secrets.
 - [DEVELOPMENT.md](DEVELOPMENT.md): the game's specification, where it stands, the measurement protocol, open steps
   and the evidence behind every change.
 - [TRAINING.md](TRAINING.md): how to train the AI.
-- [LIFE_SIM.md](LIFE_SIM.md): the road ahead 🏡: the Annals of every colony, the Seven Kingdoms reborn as one realm
-  among six neighbours, the Merchants and a family to follow across the generations.
-- [TRADE.md](TRADE.md): money, caravans and towns beyond the map's edge 💰, the Merchants' design.
+- [REALISM.md](REALISM.md): a more lifelike colony 🌾: fouled wells, the race to the harvest, diet, daylight, floods,
+  fires and wolves, staged proposals.
 - [AGENTS.md](AGENTS.md): contributor and agent rules, and the full project structure.
 - `config.json`: every tunable value, the single source of truth.
 
