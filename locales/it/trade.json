@@ -1,24 +1,11 @@
 {
   "title": "COMMERCIO",
   "off": "In questa colonia non corrono monete: il denaro e le città oltre il bordo della mappa sono spenti in questa partita (trade.money.enabled).",
-  "coin_one": "corona",
-  "coin_other": "corone",
-  "coin_symbol": "¤",
   "tabs": {
-    "markets": "Mercati",
-    "books": "Libri",
-    "routes": "Rotte",
-    "house": "Casata"
-  },
-  "header": {
-    "treasury": "Tesoro",
-    "year": "quest'anno",
-    "merchant_here": "mercante di {town} qui: {deals} affari, {coins} ¤",
-    "merchant_due": "mercante atteso tra {ticks} tick",
-    "merchant_none": "nessun mercante in arrivo",
-    "for_sale": "In vendita:",
-    "wanted": "Cerchiamo:",
-    "nothing": "niente"
+    "books": "Conti",
+    "house": "Casata",
+    "today": "Oggi",
+    "towns": "Città"
   },
   "goods": {
     "food": "cibo",
@@ -36,16 +23,6 @@
     "void_shard": "scheggia del vuoto",
     "rare": "minerali rari",
     "mercenaries": "mercenari"
-  },
-  "goods_short": {
-    "food": "cibo",
-    "water": "acqua",
-    "provisions": "conserve",
-    "beer": "birra",
-    "wood": "legno",
-    "stone": "pietra",
-    "iron": "ferro",
-    "rare": "rari"
   },
   "ways": {
     "road": "strada",
@@ -78,24 +55,9 @@
     "autumn": "Aut",
     "winter": "Inv"
   },
-  "markets": {
-    "section": "LE CITTÀ OLTRE LA MAPPA",
-    "explain": "Quanto paga ogni città per un'unità (corone). In verde: chi compra meglio un bene che possiamo vendere. ▲ alla città manca, ▼ ne ha in abbondanza. La riga di casa dice quanto vale per noi un'unità.",
-    "town": "Città",
-    "way": "Via",
-    "days": "Giorni",
-    "days_value": "{days} g",
-    "closed": "chiusa",
-    "home": "Casa",
-    "home_note": "nostro prezzo",
-    "fair": "fiera",
-    "famine": "carestia",
-    "war": "guerra",
-    "toll": "pedaggio▲"
-  },
   "detail": {
     "title": "{town}, {kind} a {side}, {days} giorni per {way}",
-    "good": "Bene",
+    "good": "Merce",
     "home": "casa",
     "pays": "paga",
     "asks": "chiede",
@@ -105,31 +67,14 @@
     "closed_in": "La sua via chiude in {seasons}.",
     "faction": "Patria della {faction}: reputazione {reputation}%, prezzi migliori quanto più è alta.",
     "merchant_side": "Il suo mercante arriva dal bordo {side}.",
-    "event_fair": "Una fiera in questa stagione: la sua folla paga di più ogni bene.",
+    "event_fair": "Una fiera in questa stagione: la sua folla paga di più ogni merce.",
     "event_toll": "Ha alzato il pedaggio per le nostre carovane del {percent}%, per altre {seasons} stagioni.",
     "event_embargo": "In guerra: le sue strade ci sono chiuse per altre {seasons} stagioni.",
     "event_famine": "Carestia: i suoi campi hanno fallito e il cibo vi è caro, per altre {seasons} stagioni.",
-    "goodwill": "La sua benevolenza verso di noi: {goodwill}% (carestie aiutate o rifiutate), prezzi migliori quanto più è alta."
-  },
-  "way_section": "IN VIAGGIO",
-  "caravan": "carovana della {camp}: {units} {good} in arrivo",
-  "rules_section": "LE REGOLE DEL CONSIGLIO",
-  "rules": {
-    "sells": "Vende solo oltre ciò che tiene: {keeps}.",
-    "rare_keep": "ogni minerale raro {units}",
-    "buys": "Compra solo ciò che scende sotto l'obiettivo: {goods}; mai oltre {ratio} volte il prezzo solito, mai più del {share}% del tesoro alla volta.",
-    "food": "Le conserve si vendono solo finché tutto il cibo in magazzino basta per {months} mesi."
+    "goodwill": "La sua benevolenza verso di noi: {goodwill}% (carestie aiutate o rifiutate), prezzi migliori quanto più è alta.",
+    "explain": "Prezzi in corone per un'unità. Casa: quanto vale un'unità per noi. Verde: la città paga di più. Da vendere: quanto il consiglio potrebbe vendere oltre ciò che tiene. Esc o Backspace torna alle città."
   },
   "books": {
-    "treasury": "Tesoro",
-    "income": "Entrate dell'anno",
-    "expense": "Uscite dell'anno",
-    "balance": "Saldo",
-    "per_dwarf": "{coins} ¤ a nano",
-    "first_year": "il primo anno",
-    "last_year": "l'anno scorso {coins} ¤",
-    "income_by_good": "ENTRATE PER BENE",
-    "expense_by_good": "USCITE PER BENE",
     "ledger": "IL REGISTRO",
     "ledger_empty": "Ancora nessun affare.",
     "when": "{season} a{year}",
@@ -137,34 +82,49 @@
     "who_camps": "carovana del campo, {town}",
     "sold": "venduto {goods}",
     "bought": "comprato {goods}",
-    "how": "COME VA IL COMMERCIO",
-    "pays": "Il commercio rende: {coins} ¤ nell'anno, soprattutto da {goods}.",
-    "costs": "Il commercio costa più di quanto porta: {coins} ¤ nell'anno.",
-    "food_bought": "{units} di cibo comprato dalle città nell'anno.",
-    "food_none": "Nessun cibo comprato dalle città nell'anno.",
     "who_caravan": "carovana, {town}",
     "who_ship": "nave, {town}",
     "who_mercenaries": "mercenari",
-    "who_imports": "minerale raro, {town}",
-    "who_relief": "soccorso per la carestia, {town}"
+    "who_imports": "acquisti per le migliorie, {town}",
+    "who_relief": "soccorso per la carestia, {town}",
+    "this_year": "QUEST'ANNO",
+    "earned": "incassato",
+    "spent": "speso",
+    "even": "Quest'anno il commercio va circa in pari.",
+    "more_in": "Quest'anno il commercio ha incassato {coins} corone più di quanto è costato.",
+    "more_out": "Quest'anno il commercio è costato {coins} corone più di quanto ha incassato.",
+    "year_sold": "Venduto di più: {goods}.",
+    "year_bought": "Comprato di più: {goods}.",
+    "since": "DALLA FONDAZIONE",
+    "since_down": "Il commercio ha incassato {earned} corone e ne ha spese {spent}: la cassa è partita con {start} e ora ne ha {coins}.",
+    "since_up": "Il commercio ha incassato {earned} corone e ne ha spese {spent}: la cassa è partita con {start} e ora ne ha {coins}.",
+    "come_from": "DA DOVE VENGONO LE CORONE",
+    "go_to": "DOVE VANNO LE CORONE",
+    "none_yet": "ancora nulla",
+    "kinds": {
+      "merchant": "il mercante in visita",
+      "camps": "le carovane degli accampamenti",
+      "caravans": "le nostre carovane",
+      "ships": "le nostre navi",
+      "imports": "acquisti per le migliorie",
+      "relief": "aiuti per le carestie",
+      "services": "mercenari"
+    },
+    "in_short": "IN BREVE",
+    "best_sold": "Quel che si vende meglio: {good}.",
+    "upgrades_cost": "Quel che costa di più: gli acquisti per le migliorie.",
+    "spends_more": "Dalla fondazione il commercio è costato più di quanto ha incassato.",
+    "quiet": "Il commercio è fermo."
   },
   "sign": "{town} {days} g",
   "sign_closed": "{town} chiusa",
   "routes": {
-    "off": "In questa partita la colonia non manda carovane proprie (trade.caravans.enabled).",
-    "on_road": "IN VIAGGIO",
-    "caravan_to": "Carovana per {town}: {carriers} portatori, {animals} bestie da soma",
-    "ship_to": "Nave {ship} per {town}: {crew} marinai",
     "phase": {
       "out": "in cammino, {ticks} tick",
       "market": "al mercato, {ticks} tick",
       "back": "sulla via di casa, {ticks} tick",
       "recalled": "richiamata a casa"
     },
-    "carries": "porta {goods}",
-    "brings": "riporta {goods}",
-    "coins": "{coins} ¤",
-    "was_robbed": "derubata per strada",
     "no_post": "Ancora nessun emporio: il consiglio ne costruisce uno quando la colonia conta {population} nani.",
     "hold": {
       "levy": "Nessuna carovana parte finché vale la leva del cibo.",
@@ -174,28 +134,7 @@
       "robbers": "Nessuna carovana parte finché i predoni rendono insicure le strade.",
       "none": "Nessuna rotta vale il viaggio adesso: le carovane aspettano un'eccedenza o un prezzo migliore.",
       "waiting": "Una rotta vale il viaggio: la carovana aspetta braccia libere o una nave."
-    },
-    "routes": "LE ROTTE",
-    "by": "Via",
-    "plan": "Che cosa farebbe una carovana",
-    "mode": {
-      "land": "terra",
-      "ship": "nave",
-      "none": "nessuna"
-    },
-    "sells": "vende {goods}",
-    "buys": "compra {goods}",
-    "nothing": "niente che valga il viaggio",
-    "explain": "▶ il prossimo viaggio. Una carovana parte quando una rotta frutta almeno {profit} ¤ più di quanto valgono le merci a casa.",
-    "post_section": "L'EMPORIO",
-    "post_at": "L'emporio sorge in {x},{y}; da lì la strada d'oro porta al bordo della mappa.",
-    "at_once": "Carovane in viaggio insieme: {count}.",
-    "ships": "Navi mercantili: {names}.",
-    "ships_rank": "Le navi salpano quando la casata diventa una Compagnia.",
-    "tally": "Viaggi {trips}, traversate {voyages}, rapine {robbed}, navi perdute {lost}, portatori morti {deaths}.",
-    "last_trips": "ULTIMI VIAGGI",
-    "no_trips": "Ancora nessun viaggio.",
-    "brigands": "briganti sulla strada (+{percent}% di furto a tratto)"
+    }
   },
   "house": {
     "off": "In questa partita non c'è una casata mercantile (trade.house.enabled).",
@@ -235,6 +174,142 @@
       "ship": "Varata la nave {name}.",
       "ship_lost": "La nave {name} è perduta in mare con {count} marinai.",
       "robbed": "Una carovana è derubata sulla via per {town}."
+    }
+  },
+  "status": {
+    "good": "va bene",
+    "watch": "attenzione",
+    "bad": "problema"
+  },
+  "crowns_one": "{value} corona",
+  "crowns_other": "{value} corone",
+  "intro": "Il commercio lo fa il consiglio, da solo.",
+  "intro_more": "Qui vedi che cosa fa e come va.",
+  "today": {
+    "treasury": "LA CASSA",
+    "trend": {
+      "falling": "sta calando",
+      "rising": "sta crescendo",
+      "steady": "è stabile"
+    },
+    "years_ago_one": "un anno fa",
+    "years_ago_other": "{count} anni fa",
+    "seasons_ago_one": "una stagione fa",
+    "seasons_ago_other": "{count} stagioni fa",
+    "now": "oggi",
+    "why": "Perché:",
+    "no_deal": "Ancora nessun affare: la cassa ha ancora la borsa della fondazione.",
+    "why_falling": "il consiglio spende più di quanto il commercio incassa, soprattutto per {where}.",
+    "why_rising": "il commercio incassa più di quanto costa, soprattutto grazie a {from}.",
+    "spend_rule": "Non spende mai tutto: ogni acquisto usa al più il {share}% della cassa.",
+    "sells": "IL CONSIGLIO VENDE",
+    "sell_why": "ne abbiamo {units} più di quanto il consiglio tiene, e {town} paga {ratio}.",
+    "sell_closed": "ne abbiamo {units} più di quanto il consiglio tiene, ma ogni via per le città è chiusa.",
+    "sell_none": "Niente per ora: tutto ciò che è in magazzino è sotto quanto il consiglio tiene.",
+    "ratio_more": "{count} volte il suo valore per noi",
+    "ratio_same": "circa quanto vale per noi",
+    "ratio_less": "meno di quanto vale per noi, ma nessuna città paga di più",
+    "kept": "Il resto lo tiene: {goods} sono tutti sotto quanto il consiglio tiene.",
+    "buys": "IL CONSIGLIO COMPRA",
+    "buy_food": "tutto il cibo in magazzino dura meno di {months} mesi; ne mancano {units}.",
+    "buy_target": "è sotto quanto serve alla colonia; ne mancano {units}.",
+    "buy_cheap": "{town} chiede meno di quanto vale per noi.",
+    "buy_none": "Niente per ora: i magazzini hanno quanto serve alla colonia.",
+    "buy_upgrades": "Compra anche in città il legno, la pietra, il ferro e il minerale raro che mancano alle prossime migliorie.",
+    "no_town": "nessuna città aperta",
+    "on_the_way": "IN VIAGGIO",
+    "merchant_here": "Il mercante di {town} è al villaggio",
+    "merchant_deals": "{deals} affari finora, {coins} corone per noi",
+    "merchant_due": "Il prossimo mercante arriva tra {ticks} tick",
+    "caravan_to": "La nostra carovana per {town}",
+    "ship_to": "La nostra nave {ship} per {town}",
+    "camp_coming": "Sta arrivando una carovana dei {camp}",
+    "camp_brings": "porta {units} {good}",
+    "caravans_home": "Le nostre carovane sono a casa",
+    "nobody": "Nessuno è in viaggio."
+  },
+  "kinds_spent": {
+    "merchant": "ciò che compra dal mercante in visita",
+    "camps": "ciò che portano le carovane degli accampamenti",
+    "caravans": "ciò che le nostre carovane comprano in città",
+    "ships": "ciò che le nostre navi comprano in città",
+    "imports": "il legno, la pietra, il ferro e il minerale raro che mancano alle migliorie, comprati in città",
+    "relief": "gli aiuti per le carestie",
+    "services": "la paga dei mercenari"
+  },
+  "kinds_earned": {
+    "merchant": "il mercante in visita",
+    "camps": "le carovane degli accampamenti",
+    "caravans": "le nostre carovane",
+    "ships": "le nostre navi",
+    "imports": "gli acquisti",
+    "relief": "il grano mandato alle città in carestia",
+    "services": "i servizi"
+  },
+  "news": {
+    "title": "NOTIZIE DALLE CITTÀ",
+    "none": "Nessuna notizia: le città sono tranquille.",
+    "famine": {
+      "head": "Carestia a {town}",
+      "means": "Se il cibo avanza, il consiglio gliene vende e ci guadagna la sua amicizia."
+    },
+    "embargo": {
+      "head": "{town} è in guerra",
+      "means": "Le sue strade ci restano chiuse finché la guerra non finisce."
+    },
+    "toll": {
+      "head": "{town} ha alzato il pedaggio del {percent}%",
+      "means": "Per un po' le nostre carovane ne riportano meno."
+    },
+    "fair": {
+      "head": "Fiera a {town}",
+      "means": "In questa stagione la sua folla paga di più ogni merce."
+    },
+    "closed": {
+      "head": "La via per {town} è chiusa",
+      "means": "Niente commercio con lei finché non cambia la stagione."
+    },
+    "brigands": {
+      "head": "Briganti sulla strada per {town}",
+      "means": "Su quella strada le nostre carovane vengono derubate più spesso."
+    },
+    "trust": {
+      "head": "I {faction} si fidano di noi",
+      "means": "{town} ci fa prezzi migliori."
+    }
+  },
+  "towns": {
+    "intro": "Ogni città oltre il bordo della mappa, prima quella con cui il consiglio commercia di più.",
+    "way": "{days} giorni a {side}, per {way}",
+    "so_far": "finora",
+    "crowns": "corone",
+    "sells": "il consiglio le vende",
+    "buys": "il consiglio le compra",
+    "nothing": "niente di recente",
+    "worth_knowing": "da sapere",
+    "enter": "↑↓ scegli una città, Invio mostra tutti i suoi prezzi.",
+    "note": {
+      "famine": "Carestia: se il cibo avanza, il consiglio gliene vende e ci guadagna la sua amicizia.",
+      "embargo": "In guerra: le sue strade ci sono chiuse.",
+      "toll": "Ha alzato il pedaggio del {percent}%: le nostre carovane ne riportano meno.",
+      "fair": "Fiera in questa stagione: paga di più ogni merce.",
+      "closed": "{way} non si percorre in questa stagione.",
+      "brigands": "Briganti sulla sua strada: le carovane vengono derubate più spesso.",
+      "trust": "I {faction} si fidano di noi: prezzi migliori.",
+      "merchant": "Il suo mercante è ora al villaggio.",
+      "closes": "{way} non si percorre in {seasons}."
+    },
+    "by": {
+      "road": "strada",
+      "pass": "il passo",
+      "river": "il fiume",
+      "sea": "mare"
+    },
+    "way_name": {
+      "road": "La strada",
+      "pass": "Il passo",
+      "river": "Il fiume",
+      "sea": "La rotta per mare"
     }
   }
 }

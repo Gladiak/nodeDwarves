@@ -56,7 +56,11 @@ function resolveKeyIds(state, options) {
       ? [['Esc', 'back'], ['←→', 'mission'], ['↑↓', 'scroll'], ['g', 'close']]
       : [['←↑↓→', 'select'], ['Enter', 'profile'], ['g', 'close']];
   }
-  if (isOpen(ui, 'tradePanel')) return [['←→', 'pages'], ['↑↓', (ui.tradePanel.tabId || (Number(ui.tradePanel.tab) ? 'books' : 'markets')) === 'markets' ? 'select' : 'scroll'], ['t', 'close']];
+  if (isOpen(ui, 'tradePanel')) {
+    if (ui.tradePanel.detail) return [['Esc', 'back'], ['↑↓', 'scroll'], ['t', 'close']];
+    const tab = ui.tradePanel.tabId || (Number(ui.tradePanel.tab) ? null : 'today');
+    return tab === 'towns' ? [['←→', 'pages'], ['↑↓', 'select'], ['Enter', 'prices'], ['t', 'close']] : [['←→', 'pages'], ['↑↓', 'scroll'], ['t', 'close']];
+  }
   const paused = Boolean(options.timeControls && options.timeControls.paused);
   if (options.lens && options.lens.open) return lensKeys(state, options.lens, paused);
   const keys = [['Space', paused ? 'resume' : 'pause']];

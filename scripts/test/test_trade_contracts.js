@@ -8,16 +8,18 @@
 // that ask more than they pay and rise as a town's stock falls. On a seeded game: the treasury never negative and
 // always the founding purse plus the income less the expense, the stores and the towns' stocks and purses never
 // negative, the ledger and the history bounded, the coin merchant never on his way longer than `walkTicks`, the
-// same seed the same books. The panel's two tabs, the dashboard and the report at 80x24, 120x40 and 180x56 in
-// English and Italian: every row the screen's width, no raw key or placeholder, no Math.random, the state unchanged.
+// same seed the same books. The panel's tabs (Today, Towns, a town's prices, Books; E287), the dashboard and the report
+// at 80x24, 120x40 and 180x56 in English and Italian: every row the screen's width, no raw key or placeholder, no
+// Math.random, the state unchanged. The panel's keys: the arrows choose a town on Towns, Enter shows its prices, Esc
+// goes back, the key bar says so; the Ledger names the upgrades' purchases as such.
 // The coin messages translated.
 // Stages 2 and 3 (`trade.caravans`, `trade.export`, `trade.spending`, `trade.house`), each off until measured: off, no
-// caravan, house or mercenary state and the panel's two tabs. On a seeded game with every stage on: the trading post
+// caravan, house or mercenary state and no House tab. On a seeded game with every stage on: the trading post
 // raised, caravans leaving and coming home, never more on the road than the house allows, every carrier off the map
 // (away, in the job pool of none) and in exactly one caravan, the treasury still the books, the house's rank never
 // falling and always its points' rank, the same seed the same trade. The map shows the post, the gold road's signposts
-// and no carrier walking the village; the legend names the post. The Routes and House tabs at 80x24, 120x40 and
-// 180x56 in English and Italian: every row inside the panel, no raw key or placeholder, no Math.random. The
+// and no carrier walking the village; the legend names the post. Every tab (the caravans on Today) at 80x24, 120x40
+// and 180x56 in English and Italian: every row inside the panel, no raw key or placeholder, no Math.random. The
 // caravans', ships', house's and spending's messages translated.
 // The fix round (E283): what the next upgrade takes kept before any sale (and nothing for a structure at its top level),
 // fresh food bought only with less than `buyFoodMonths` in store, the next upgrade's iron bought from the treasury into
@@ -27,8 +29,8 @@
 // towns' stocks and purses as before, every event of a known kind and length, a town at war closed, goodwill within
 // [-1, 1], brigands only on a town the caravans walked to, the `wealth` factor on the raids, the same seed the same
 // risks; a famine answered from a surplus (the stores, the town, the treasury's books and the ledger) and refused
-// without one; turning the events off clears them; the Markets and Routes tabs with every event at three sizes in
-// English and Italian; the stage's messages translated.
+// without one; turning the events off clears them; the Today and Towns tabs and the towns' prices with every event at
+// three sizes in English and Italian; the stage's messages translated.
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
@@ -42,7 +44,8 @@ const { resolveKeyBarKeys } = require('../../src/render/panels/key_bar');
 const { buildColonyReport } = require('../../src/telemetry/colony_report');
 const { drawTowns, quote, townPrice } = require('../../src/simulation/economy/towns');
 const { houseEffects, rankFor } = require('../../src/simulation/economy/merchant_house');
-const { buildTradePanel, tradeTabs } = require('../../src/render/trade/trade_panel');
+const { buildTradePanel, tradeTabs, townList } = require('../../src/render/trade/trade_panel');
+const { closeTradeDetail, moveTradePanel, openTradeDetail } = require('../../src/runtime/panel_state');
 const { buildLegendSections } = require('../../src/render/panels/legend');
 const { sellFloor, shortfall } = require('../../src/simulation/economy/coin_trade');
 const { updateSpending } = require('../../src/simulation/economy/trade_spending');
@@ -185,13 +188,14 @@ function checkViews() {
     assert(state.trade, `${columns}x${rows}: trade state`);
     const keys = resolveKeyBarKeys(state, { config: session.config }).map(([key]) => key);
     assert(keys.includes('t'), 'the trade key on the bar with money on');
-    for (const view of [null, 0, 1]) {
+    // The map alone, then Today, Towns, a town's prices (Enter on Towns) and Books.
+    for (const view of [null, 0, 1, 'prices', 2]) {
       const frames = {};
       for (const lang of ['en', 'it']) {
         const panelConfig = structuredClone(session.config);
         panelConfig.display.language = lang;
         const ui = structuredClone(state.ui || {});
-        if (view !== null) ui.tradePanel = { open: true, tab: view, town: null, scroll: 0 };
+        if (view !== null) ui.tradePanel = { open: true, tab: view === 'prices' ? 1 : view, town: null, detail: view === 'prices', scroll: 0 };
         const before = JSON.stringify(state);
         const text = withoutRandom(() => stripAnsi(renderFrame({ ...state, ui }, panelConfig, runtime, {
           timeControls: { enabled: true, paused: true, pauseReason: 'manual', selectedLabel: '1x' },
@@ -244,7 +248,7 @@ function checkStagesOff() {
   const state = play(config, 1200);
   assert(state.trade && !state.trade.caravans && !state.trade.house && !state.trade.mercenaries, 'no stage 2-3 state with the stages off');
   assert(!(state.structures || []).some((entry) => entry.type === 'trading_post'), 'no trading post with the caravans off');
-  assert.deepEqual(tradeTabs(config), ['markets', 'books'], 'the two tabs with the stages off');
+  assert.deepEqual(tradeTabs(config), ['today', 'towns', 'books'], 'no House tab with the stages off');
 }
 
 // The fix round (E283): what the next upgrades take stays home and is bought when the stores lack it; fresh food is
@@ -338,7 +342,7 @@ function checkStages() {
   return { config, state };
 }
 
-// The map, the legend and the Routes and House tabs with every stage on.
+// The map, the legend and every tab (a town's prices too) with every stage on, the caravans on Today.
 function checkStageViews({ config, state }) {
   const runtime = buildRuntime({ ...config.display, autoSize: false, width: 190, height: 60 }, { columns: 190, rows: 60 });
   const before = JSON.stringify(state);
@@ -350,15 +354,16 @@ function checkStageViews({ config, state }) {
   const legend = withoutRandom(() => JSON.stringify(buildLegendSections(config, { color: false })));
   assert(/Trading ?Post/i.test(legend), 'the legend names the trading post');
   const tabs = tradeTabs(config);
-  assert.deepEqual(tabs, ['markets', 'routes', 'books', 'house'], 'the four tabs with every stage on');
+  assert.deepEqual(tabs, ['today', 'towns', 'books', 'house'], 'the four tabs with every stage on');
   for (const [columns, rows] of SIZES) {
     const size = buildRuntime(config.display, { columns, rows });
     for (const lang of ['en', 'it']) {
       const panelConfig = structuredClone(config);
       panelConfig.display.language = lang;
-      for (const id of ['routes', 'house']) {
+      for (const id of ['today', 'towns', 'prices', 'books', 'house']) {
         for (const scroll of [0, 999]) {
-          const view = { ...state, ui: { ...(state.ui || {}), tradePanel: { open: true, tab: tabs.indexOf(id), town: null, scroll } } };
+          const tab = tabs.indexOf(id === 'prices' ? 'towns' : id);
+          const view = { ...state, ui: { ...(state.ui || {}), tradePanel: { open: true, tab, town: null, detail: id === 'prices', scroll } } };
           const panel = withoutRandom(() => buildTradePanel(view, panelConfig, size));
           assert(panel, `${columns}x${rows} ${lang} ${id}: the panel`);
           const text = panel.lines.map((line) => (typeof line === 'string' ? line : line.text)).join('\n');
@@ -373,6 +378,47 @@ function checkStageViews({ config, state }) {
     }
   }
   assert(JSON.stringify(state) === before, 'drawing the tabs changed the state');
+}
+
+// The panel's keys (E287) on a game with every stage on: left and right walk the tabs, up and down choose a town on
+// Towns in the tab's order, Enter shows its prices and Esc goes back, Enter does nothing on another tab; the key bar
+// names the keys that work; the Ledger names the upgrades' purchases as such (never as rare ore).
+function checkPanelKeys({ config, state }) {
+  const runtime = buildRuntime(config.display, { columns: 120, rows: 40 });
+  const view = structuredClone(state);
+  view.ui = { ...(view.ui || {}), tradePanel: { open: true, tab: 0, town: null, detail: false, scroll: 0 } };
+  const panel = view.ui.tradePanel;
+  const keysNow = () => resolveKeyBarKeys(view, { config }).map(([key]) => key);
+  assert(!openTradeDetail(view, config), 'Enter opens nothing on Today');
+  assert(!keysNow().includes('Enter'), 'no Enter on the key bar on Today');
+  moveTradePanel(view, config, runtime, 1, 0);
+  assert.equal(tradeTabs(config)[panel.tab], 'towns', 'right to Towns');
+  assert(keysNow().includes('Enter'), 'Enter on the key bar on Towns');
+  const towns = townList(view, config);
+  assert(towns.length >= 2, 'towns to choose from');
+  moveTradePanel(view, config, runtime, 0, 1);
+  assert.equal(panel.town, towns[1].id, 'down chooses the second town');
+  assert(openTradeDetail(view, config) && panel.detail, 'Enter shows its prices');
+  assert(keysNow().includes('Esc'), 'Esc on the key bar on the prices');
+  const shown = withoutRandom(() => buildTradePanel(view, config, runtime));
+  assert(shown.lines.map((line) => (typeof line === 'string' ? line : line.text)).join('\n').includes(towns[1].name), 'the prices are the chosen town\'s');
+  moveTradePanel(view, config, runtime, 0, 1);
+  assert.equal(panel.town, towns[1].id, 'the arrows scroll the prices, the town stays');
+  assert(closeTradeDetail(view) && !panel.detail, 'Esc goes back to the towns');
+  assert(!closeTradeDetail(view), 'Esc on the towns closes nothing more');
+  openTradeDetail(view, config);
+  moveTradePanel(view, config, runtime, 1, 0);
+  assert(!panel.detail, 'a new tab leaves the prices');
+  for (const lang of ['en', 'it']) {
+    const ledgerConfig = structuredClone(config);
+    ledgerConfig.display.language = lang;
+    const books = { ...view, trade: { ...view.trade, ledger: [{ tick: 400, who: 'imports', town: 'Thornby', sold: {}, bought: { wood: 4 }, coins: -26 }] } };
+    books.ui = { ...view.ui, tradePanel: { open: true, tab: tradeTabs(config).indexOf('books'), town: null, detail: false, scroll: 0 } };
+    const text = withoutRandom(() => buildTradePanel(books, ledgerConfig, buildRuntime(config.display, { columns: 180, rows: 56 })))
+      .lines.map((line) => (typeof line === 'string' ? line : line.text)).join('\n');
+    assert(text.includes(lang === 'it' ? 'acquisti per le migliorie, Thornby' : 'upgrade purchases, Thornby'), `${lang}: the upgrades' purchases in the Ledger`);
+    assert(!/rare ore, Thornby|minerale raro, Thornby/.test(text), `${lang}: no rare ore for an upgrade purchase`);
+  }
 }
 
 // The stages' messages in Italian.
@@ -547,7 +593,8 @@ function checkFamine({ config, state }) {
     'a town event read only with the switch on');
 }
 
-// The Markets and Routes tabs with every kind of event and brigands, at three sizes in English and Italian.
+// The Today and Towns tabs and every town's prices with every kind of event and brigands, at three sizes in English
+// and Italian.
 function checkStage4Views({ config, state }) {
   const view = structuredClone(state);
   const types = ['fair', 'famine', 'embargo', 'toll'];
@@ -565,8 +612,9 @@ function checkStage4Views({ config, state }) {
       const panelConfig = structuredClone(config);
       panelConfig.display.language = lang;
       for (const town of view.trade.towns) {
-        for (const id of ['markets', 'routes']) {
-          const shown = { ...view, ui: { ...(view.ui || {}), tradePanel: { open: true, tab: tabs.indexOf(id), town: town.id, scroll: 0 } } };
+        for (const id of ['today', 'towns', 'prices']) {
+          const tab = tabs.indexOf(id === 'prices' ? 'towns' : id);
+          const shown = { ...view, ui: { ...(view.ui || {}), tradePanel: { open: true, tab, town: town.id, detail: id === 'prices', scroll: 0 } } };
           const panel = withoutRandom(() => buildTradePanel(shown, panelConfig, size));
           assert(panel, `${columns}x${rows} ${lang} ${id}: the panel`);
           const text = panel.lines.map((line) => (typeof line === 'string' ? line : line.text)).join('\n');
@@ -576,7 +624,8 @@ function checkStage4Views({ config, state }) {
           });
           const raw = text.match(RAW);
           assert(!raw, `${columns}x${rows} ${lang} ${id}: raw key ${raw && raw[0]}`);
-          if (id === 'markets' && rows >= 40) assert(text.includes(lang === 'it' ? 'fiera' : 'fair'), `${columns}x${rows} ${lang}: the fair in the Markets table`);
+          if (id === 'prices' && rows >= 40 && town.event && town.event.type === 'fair') assert(/fiera|fair/i.test(text), `${columns}x${rows} ${lang}: the fair in its town's prices`);
+          if (id === 'towns' && rows >= 40 && town.event && town.event.type === 'fair') assert(/fiera|fair/i.test(text), `${columns}x${rows} ${lang}: the fair on its town's card`);
         }
       }
     }
@@ -614,7 +663,9 @@ function main() {
   checkBooks();
   checkViews();
   checkEvents();
-  checkStageViews(checkStages());
+  const stages = checkStages();
+  checkStageViews(stages);
+  checkPanelKeys(stages);
   checkStageEvents();
   checkStage4Off();
   const stage4 = checkStage4();

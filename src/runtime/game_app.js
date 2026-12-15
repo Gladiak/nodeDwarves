@@ -33,7 +33,7 @@ const { eventLogEntryAt } = require('../render/panels/event_log_panel');
 const {
   ensureInspectState, ensureLegendState, ensureTelemetryPanelState, ensureWarriorPanelState, ensureEventLogState,
   ensureSaveMapState, openInspect, toggleLegend, toggleInspect, toggleTelemetryPanel, toggleWarriorPanel, closeGuildPanel,
-  toggleGuildPanel, toggleTradePanel, moveTradePanel, moveGuildSelection, openGuildDetail, closeGuildDetail, toggleEventLogPanel, moveEventLogOffset,
+  toggleGuildPanel, toggleTradePanel, moveTradePanel, openTradeDetail, closeTradeDetail, moveGuildSelection, openGuildDetail, closeGuildDetail, toggleEventLogPanel, moveEventLogOffset,
   cycleEventLogFilter, moveTelemetryPanelPage, moveInspect, closeSaveMap, moveTelemetryPanelScroll,
 } = require('./panel_state');
 const { loadPolicy } = require('../ai_policy');
@@ -1355,12 +1355,12 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       if (char === '\r' || char === '\n') {
         ensureEventLogState(state);
         if (state.ui.eventLog.open && !(state.ui.guildPanel && state.ui.guildPanel.open)) jumpLensToEvent();
-        else openGuildDetail(state, config);
+        else if (!openTradeDetail(state, config)) openGuildDetail(state, config);
         i += 1;
         continue;
       }
       if (char === '\u007f' || char === '\b') {
-        closeGuildDetail(state);
+        if (!closeTradeDetail(state)) closeGuildDetail(state);
         i += 1;
         continue;
       }
@@ -1394,7 +1394,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
       }
       if (char === '\u001b' && text[i + 1] !== '[' && text[i + 1] !== 'O') {
         // A lone Esc (not the start of an arrow-key sequence): back from a guild mission detail first.
-        if (closeGuildDetail(state)) { i += 1; continue; }
+        if (closeGuildDetail(state) || closeTradeDetail(state)) { i += 1; continue; }
         handleMenuEscape();
         if (!running) return;
         i += 1;

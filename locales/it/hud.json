@@ -34,7 +34,8 @@
     "follow": "Segui",
     "unfollow": "Smetti di seguire",
     "tints": "Colori",
-    "show_on_map": "Mostra sulla mappa"
+    "show_on_map": "Mostra sulla mappa",
+    "prices": "Prezzi"
   },
   "paused": "IN PAUSA",
   "tip_heading": "CONSIGLIO {index}/{count}",

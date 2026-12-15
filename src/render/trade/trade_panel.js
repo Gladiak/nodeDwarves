@@ -1,51 +1,51 @@
 'use strict';
 
-// The trade panel ([t], `trade.money`, TRADE.md 7 and 12.1, the Merchants' stage 1), in the start menu's look: a
-// tab bar (Markets, Books), a header with the treasury, the year's balance, the merchant and what the colony has
-// to sell and lacks; the Markets tab as a ledger table of the towns beyond the map's edge by goods (what each town
-// pays a unit, the best buyer of a good the colony can sell in green, ▲ a town short of it, ▼ a town that has
-// plenty), the home prices as a row, the selected town in detail, the merchant and the camps' caravans on the way
-// and the council's rules; the Books tab with the treasury, the year's income and expense and the balance as tiles,
-// income and expense by good, the ledger of the latest deals and plain-language rows. Read-only: no RNG, no
-// state writes (the tab, the selected town and the scroll live in `state.ui.tradePanel`).
+// The trade panel ([t], `trade.money`), a report of what the council does with the colony's trade (E287, the look E
+// the user chose on 2026-12-15: the council trades by itself, so the panel tells what it does and why, in words, and
+// gives no advice). Three tabs and the merchant house's: Today (the treasury and why it moves, what the council sells
+// and to which town, what it buys and from which, the trade on the way and the towns' news, each with a status dot),
+// Towns (each town in a few words, the one the council trades with most first: its way, what the council sells it and
+// buys from it lately, the crowns traded so far and one thing worth knowing; Enter opens the selected town's prices),
+// Books (the year's crowns in and out, the books since the founding by kind, the latest deals and a few words on how
+// trade goes) and House (`trade_tabs.js`). Read-only: no RNG, no state writes (the tab, the selected town, the price
+// view and the scroll live in `state.ui.tradePanel`).
 
 const { buildFramedBox, applyFramedPanel } = require('../panels/panel_frame');
 const { clamp } = require('../../utils');
 const { wrapLine } = require('../format');
-const { seg, rowLength, fitRow, spreadRow, rowToLine, sectionRule, shareBar, buildCard } = require('../guild/guild_visuals');
-const { homePrice, sellFloor, sellable, shortfall, reputationOf } = require('../../simulation/economy/coin_trade');
-const { isTownClosed, moneySettings, quote, townEvent, townPrice, townSettings } = require('../../simulation/economy/towns');
+const { seg, rowLength, fitRow, spreadRow, rowToLine, sectionRule } = require('../guild/guild_visuals');
+const { homePrice, sellable, reputationOf } = require('../../simulation/economy/coin_trade');
+const { quote, townEvent, townSettings } = require('../../simulation/economy/towns');
 const { seasonOf } = require('../../simulation/economy/trade_risks');
-const { caravansOn } = require('../../simulation/economy/caravans');
+const { caravansOn, caravanSettings, holdReason } = require('../../simulation/economy/caravans');
 const { houseOn } = require('../../simulation/economy/merchant_house');
-const { houseLines, routeLines } = require('./trade_tabs');
+const { houseLines, tripBar, waitingText } = require('./trade_tabs');
+const { bookFacts, buyFacts, newsFacts, panelSettings, sellFacts, townsByTrade, treasuryFacts, worstStatus } = require('./trade_story');
 const { t } = require('../../i18n');
 
-const TABS = ['markets', 'routes', 'books', 'house'];
+const TABS = ['today', 'towns', 'books', 'house'];
+const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 // Who made a deal in the ledger, by the treasury's `who`.
 const WHO_KEYS = {
   merchant: 'trade.books.who_merchant', camps: 'trade.books.who_camps', caravan: 'trade.books.who_caravan',
   ship: 'trade.books.who_ship', mercenaries: 'trade.books.who_mercenaries', imports: 'trade.books.who_imports',
   relief: 'trade.books.who_relief',
 };
-
-// A town's event in the Markets table's days column (the Merchants' stage 4): its word and colour, or null.
-const EVENT_CELLS = { fair: ['trade.markets.fair', 'report_good'], famine: ['trade.markets.famine', 'report_watch'],
-  embargo: ['trade.markets.war', 'report_watch'], toll: ['trade.markets.toll', 'report_watch'] };
-// A town's event in its detail: what it means for our trade.
+// A status's dot colour.
+const DOT_KEYS = { good: 'report_good', watch: 'report_watch', bad: 'report_bad', quiet: 'menu_muted' };
+// A town's event in its price view: what it means for our trade.
 const EVENT_FACTS = { fair: 'trade.detail.event_fair', famine: 'trade.detail.event_famine', embargo: 'trade.detail.event_embargo',
   toll: 'trade.detail.event_toll' };
+// The news's icons and their colours.
+const NEWS_ICONS = { famine: ['!', 'report_bad'], embargo: ['✗', 'report_bad'], toll: ['▲', 'report_watch'], fair: ['♦', 'report_good'],
+  closed: ['▲', 'report_watch'], brigands: ['!', 'report_bad'], trust: ['♥', 'menu_bar_food'] };
 
-// The tabs this game shows: Routes with the caravans on, House with the merchant house on.
+const blank = () => ({ text: '', colorKey: null });
+
+// The tabs this game shows: House with the merchant house on.
 function tradeTabs(config) {
-  return TABS.filter((id) => (id !== 'routes' || caravansOn(config)) && (id !== 'house' || houseOn(config)));
+  return TABS.filter((id) => id !== 'house' || houseOn(config));
 }
-const RARE = ['mithril', 'adamantio', 'mana_crystal', 'embersteel', 'ironshade', 'void_shard'];
-// Market columns by importance (dropped from the end on narrow panels); `rare` is the rare minerals' mean.
-const COLUMNS = ['provisions', 'stone', 'iron', 'rare', 'wood', 'food', 'beer', 'water'];
-const COLUMN_WIDTH = 9;
-const WAY_ICONS = { road: '═', pass: '▲', river: '~', sea: '≈' };
-const SPARK = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
 
 function formatNumber(config, value) {
   return Math.round(Number(value) || 0).toLocaleString(t(config, 'guild.number_locale'));
@@ -57,8 +57,15 @@ function signed(config, value) {
 }
 
 function goodName(config, good) {
-  if (good === 'rare') return t(config, 'trade.goods.rare');
   return t(config, `trade.goods.${good}`);
+}
+
+function goodNames(config, goods) {
+  return goods.map((good) => goodName(config, good)).join(', ');
+}
+
+function crowns(config, value) {
+  return t(config, 'trade.crowns', { count: Math.round(num(value)), value: formatNumber(config, value) });
 }
 
 // The panel's geometry: as the guild's (90% of the map's width, 82% of its height, centred).
@@ -75,48 +82,56 @@ function panelStateOf(state) {
   return state && state.ui ? state.ui.tradePanel : null;
 }
 
-// The towns in the panel's order (nearest first) and the selected one.
-function townList(state) {
-  return state.trade ? [...state.trade.towns].sort((a, b) => a.days - b.days || a.name.localeCompare(b.name)) : [];
+// The towns in the Towns tab's order (the one the council trades with most first).
+function townList(state, config) {
+  return state.trade ? townsByTrade(state, config).map((entry) => entry.town) : [];
 }
 
-function selectedTown(state) {
-  const towns = townList(state);
+function selectedTown(state, config) {
+  const towns = townList(state, config);
   const panel = panelStateOf(state) || {};
   return towns.find((town) => town.id === panel.town) || towns[0] || null;
 }
 
-// What a town pays a unit of `good` (the rare column: the mean over the rare minerals).
-function bidOf(state, config, town, good) {
-  if (good === 'rare') {
-    const bids = RARE.map((entry) => quote(config, town, entry, 1, 'sell', reputationOf(state, town)));
-    return bids.reduce((sum, value) => sum + value, 0) / bids.length;
+// --- drawing pieces ------------------------------------------------------------------------------------------
+
+// A text wrapped to `width` as rows, the first after `lead` and the others indented as far.
+function wrapRows(text, width, key = 'menu_text', lead = null) {
+  const indent = lead ? rowLength(lead) : 0;
+  return wrapLine(text, Math.max(1, width - indent)).map((part, index) => [
+    ...(lead ? (index ? [seg(' '.repeat(indent))] : lead) : []), seg(part, key),
+  ]);
+}
+
+// A framed block: a rounded border, a status dot and a title on its top edge, rows inside; double and gold when
+// selected.
+function block(title, status, rows, width, selected = false) {
+  const inner = Math.max(1, width - 4);
+  const edge = selected ? 'menu_heading' : 'menu_divider';
+  const [tl, tr, bl, br, h, v] = selected ? ['╔', '╗', '╚', '╝', '═', '║'] : ['╭', '╮', '╰', '╯', '─', '│'];
+  const head = [seg(`${tl}${h} `, edge), seg('● ', DOT_KEYS[status] || 'menu_muted'), seg(title, 'menu_heading'), seg(' ', edge)];
+  const top = fitRow([...head, seg(h.repeat(Math.max(0, width - 1 - rowLength(head))), edge), seg(tr, edge)], width);
+  const body = rows.map((row) => [seg(`${v} `, edge), ...fitRow(row, inner), seg(` ${v}`, edge)]);
+  const bottom = [seg(`${bl}${h.repeat(Math.max(0, width - 2))}${br}`, edge)];
+  return [top, ...body, bottom];
+}
+
+// Two columns of rows side by side.
+function besideRows(left, right, leftWidth, rightWidth, gap = 2) {
+  const rows = [];
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
+    rows.push([...fitRow(left[i] || [], leftWidth), seg(' '.repeat(gap)), ...fitRow(right[i] || [], rightWidth)]);
   }
-  return quote(config, town, good, 1, 'sell', reputationOf(state, town));
+  return rows;
 }
 
-function homeOf(state, config, good) {
-  if (good === 'rare') return RARE.reduce((sum, entry) => sum + homePrice(state, config, entry), 0) / RARE.length;
-  return homePrice(state, config, good);
+// An arrow of `length` cells from a good to a town (out: the council sells) or back (in: it buys).
+function arrow(length, out, key) {
+  const shaft = '━'.repeat(Math.max(1, length - 1));
+  return seg(out ? `${shaft}►` : `◄${shaft}`, key);
 }
 
-function canSell(state, config, good) {
-  if (good === 'rare') return RARE.some((entry) => sellable(state, config, entry) > 0);
-  return sellable(state, config, good) > 0;
-}
-
-// ▲ when a town lacks a good (its price well above the base), ▼ when it has plenty.
-function scarcityMark(config, town, good) {
-  const goods = good === 'rare' ? RARE : [good];
-  const base = goods.reduce((sum, entry) => sum + Number((moneySettings(config).base || {})[entry] || 0), 0);
-  const price = goods.reduce((sum, entry) => sum + townPrice(config, town, entry), 0);
-  if (base <= 0) return ' ';
-  if (price >= base * 1.5) return '▲';
-  if (price <= base / 1.5) return '▼';
-  return ' ';
-}
-
-// --- the header ----------------------------------------------------------------------------------------------
+// --- the tab line --------------------------------------------------------------------------------------------
 
 function tabLine(config, tabIndex, width) {
   const tabsShown = tradeTabs(config);
@@ -124,127 +139,299 @@ function tabLine(config, tabIndex, width) {
   const spans = [];
   const tabs = [];
   const title = `${t(config, 'trade.title')}   `;
-  if (title.length + 12 * tabsShown.length < width) {
+  const tabWords = tabsShown.map((id) => t(config, `trade.tabs.${id}`));
+  if (title.length + tabWords.reduce((sum, word) => sum + word.length + 5, 0) < width) {
     text = title;
     spans.push({ start: 0, end: title.trimEnd().length, colorKey: 'menu_heading' });
   }
   tabsShown.forEach((id, index) => {
     if (index) text += ' ';
     const start = text.length;
-    text += ` ${t(config, `trade.tabs.${id}`)} `;
+    text += `  ${tabWords[index]}  `;
     spans.push({ start, end: text.length, colorKey: index === tabIndex ? 'menu_selected' : 'menu_muted' });
     tabs.push({ start, end: text.length, delta: index - tabIndex });
   });
+  // The status dots' legend on the right, when it fits.
+  const legend = [['good', 'trade.status.good'], ['watch', 'trade.status.watch'], ['bad', 'trade.status.bad']]
+    .map(([status, key]) => [status, ` ${t(config, key)}`]);
+  const legendLength = legend.reduce((sum, [, word]) => sum + 1 + word.length + 3, 0) - 3;
+  if (text.length + 4 + legendLength <= width) {
+    let at = width - legendLength;
+    text = text.padEnd(at);
+    legend.forEach(([status, word], index) => {
+      spans.push({ start: at, end: at + 1, colorKey: DOT_KEYS[status] });
+      spans.push({ start: at + 1, end: at + 1 + word.length, colorKey: 'menu_muted' });
+      text += `●${word}${index < legend.length - 1 ? '   ' : ''}`;
+      at = text.length;
+    });
+  }
   return { text, colorKey: null, spans, tabs };
 }
 
-function merchantPhrase(state, config) {
+// --- Today ---------------------------------------------------------------------------------------------------
+
+function treasuryBlock(state, config, width) {
+  const facts = treasuryFacts(state, config);
+  const inner = width - 4;
+  const trendKey = facts.trend === 'falling' ? 'report_bad' : facts.trend === 'rising' ? 'report_good' : 'menu_muted';
+  const rows = [[seg(crowns(config, facts.coins), 'menu_value'), seg('  ·  ', 'menu_divider'), seg(t(config, `trade.today.trend.${facts.trend}`), trendKey)]];
+  const history = state.trade.history || [];
+  if (history.length >= 2) {
+    const thenLabel = facts.yearsAgo > 0 ? t(config, 'trade.today.years_ago', { count: facts.yearsAgo })
+      : t(config, 'trade.today.seasons_ago', { count: history.length - 1 });
+    const nowLabel = t(config, 'trade.today.now');
+    const labelWidth = Math.max(thenLabel.length, nowLabel.length) + 2;
+    const barWidth = Math.max(4, inner - labelWidth - 10);
+    const top = Math.max(1, facts.then, facts.coins);
+    const bar = (label, value, key) => [seg(label.padEnd(labelWidth), 'menu_muted'),
+      seg('█'.repeat(Math.max(1, Math.round(value / top * barWidth))), key), seg(`  ${formatNumber(config, value)}`, 'menu_muted')];
+    rows.push([], bar(thenLabel, facts.then, 'menu_bar_food'), bar(nowLabel, facts.coins, facts.status === 'bad' ? 'report_bad' : facts.status === 'watch' ? 'report_watch' : 'menu_bar_food'));
+  }
+  rows.push([]);
+  const why = seg(`${t(config, 'trade.today.why')} `, 'menu_heading');
+  if (!facts.earned && !facts.spent) rows.push(...wrapRows(t(config, 'trade.today.no_deal'), inner, 'menu_muted'));
+  else if ((facts.trend === 'falling' || facts.yearBalance < 0) && facts.topExpense) {
+    rows.push(...wrapRows(t(config, 'trade.today.why_falling', { where: t(config, `trade.kinds_spent.${facts.topExpense}`) }), inner, 'menu_text', [why]));
+  } else if (facts.topIncome) {
+    rows.push(...wrapRows(t(config, 'trade.today.why_rising', { from: t(config, `trade.kinds_earned.${facts.topIncome}`) }), inner, 'menu_text', [why]));
+  }
+  rows.push(...wrapRows(t(config, 'trade.today.spend_rule', { share: facts.spendShare }), inner, 'menu_muted'));
+  return block(t(config, 'trade.today.treasury'), facts.status, rows, width);
+}
+
+// How a town's price compares with what a unit is worth at home, in words.
+function ratioWords(config, ratio) {
+  if (ratio >= 1.75) return t(config, 'trade.today.ratio_more', { count: Math.round(ratio) });
+  if (ratio >= 0.85) return t(config, 'trade.today.ratio_same');
+  return t(config, 'trade.today.ratio_less');
+}
+
+function goodArrow(config, good, town, out, inner) {
+  const name = goodName(config, good);
+  const place = town ? town.name : t(config, 'trade.today.no_town');
+  const length = clamp(inner - name.length - place.length - 6, 4, 24);
+  return [seg(name, 'menu_value'), seg('  '), arrow(length, out, out ? 'menu_bar_food' : 'report_watch'), seg('  '), seg(place, town ? 'menu_value' : 'menu_muted')];
+}
+
+function sellBlock(state, config, width) {
+  const facts = sellFacts(state, config);
+  const inner = width - 4;
+  const shown = Math.max(1, num(panelSettings(config).sells_shown, 2));
+  const rows = [];
+  const why = seg(`${t(config, 'trade.today.why')} `, 'menu_heading');
+  facts.goods.slice(0, shown).forEach((entry, index) => {
+    if (index) rows.push([]);
+    rows.push(goodArrow(config, entry.good, entry.town, true, inner));
+    const reason = entry.town
+      ? t(config, 'trade.today.sell_why', { units: formatNumber(config, entry.units), town: entry.town.name, ratio: ratioWords(config, entry.ratio) })
+      : t(config, 'trade.today.sell_closed', { units: formatNumber(config, entry.units) });
+    rows.push(...wrapRows(reason, inner, 'menu_text', [why]));
+  });
+  if (!facts.goods.length) rows.push(...wrapRows(t(config, 'trade.today.sell_none'), inner, 'menu_muted'));
+  if (facts.kept.length) {
+    rows.push([]);
+    rows.push(...wrapRows(t(config, 'trade.today.kept', { goods: goodNames(config, facts.kept.slice(0, 6)) }), inner, 'menu_muted'));
+  }
+  return block(t(config, 'trade.today.sells'), facts.goods.length ? 'good' : 'quiet', rows, width);
+}
+
+function buyBlock(state, config, width) {
+  const goods = buyFacts(state, config);
+  const inner = width - 4;
+  const shown = Math.max(1, num(panelSettings(config).buys_shown, 2));
+  const rows = [];
+  const why = seg(`${t(config, 'trade.today.why')} `, 'menu_heading');
+  goods.slice(0, shown).forEach((entry, index) => {
+    if (index) rows.push([]);
+    rows.push(goodArrow(config, entry.good, entry.town, false, inner));
+    let reason = entry.months > 0
+      ? t(config, 'trade.today.buy_food', { months: entry.months, units: formatNumber(config, entry.units) })
+      : t(config, 'trade.today.buy_target', { units: formatNumber(config, entry.units) });
+    if (entry.town && entry.cheap) reason += ` ${t(config, 'trade.today.buy_cheap', { town: entry.town.name })}`;
+    rows.push(...wrapRows(reason, inner, 'menu_text', [why]));
+  });
+  if (!goods.length) rows.push(...wrapRows(t(config, 'trade.today.buy_none'), inner, 'menu_muted'));
+  if (state.trade && config.trade.spending && config.trade.spending.enabled) {
+    rows.push([]);
+    rows.push(...wrapRows(t(config, 'trade.today.buy_upgrades'), inner, 'menu_muted'));
+  }
+  return block(t(config, 'trade.today.buys'), goods.length ? 'watch' : 'good', rows, width);
+}
+
+// The merchant: here (his town, deals and crowns) or due.
+function merchantRows(state, config, inner) {
   const merchant = state.merchant;
   if (merchant && merchant.phase && merchant.phase !== 'idle') {
     const town = state.trade.towns.find((entry) => entry.id === merchant.townId);
     const log = merchant.coinLog || { coins: 0 };
-    return t(config, 'trade.header.merchant_here', { town: town ? town.name : '—', deals: merchant.tradeCount || 0, coins: signed(config, log.coins) });
+    return [
+      ...wrapRows(t(config, 'trade.today.merchant_here', { town: town ? town.name : '—' }), inner, 'menu_value', [seg('☻ ', 'menu_heading')]),
+      ...wrapRows(t(config, 'trade.today.merchant_deals', { deals: merchant.tradeCount || 0, coins: signed(config, log.coins) }), inner, 'menu_muted', [seg('  ')]),
+    ];
   }
   const due = merchant && Number.isFinite(merchant.nextSpawnTick) ? Math.max(0, merchant.nextSpawnTick - state.tick) : null;
-  return due === null ? t(config, 'trade.header.merchant_none') : t(config, 'trade.header.merchant_due', { ticks: due });
+  if (due === null) return [];
+  return wrapRows(t(config, 'trade.today.merchant_due', { ticks: due }), inner, 'menu_muted', [seg('☻ ', 'menu_muted')]);
 }
 
-function headerLines(state, config, width) {
-  const trade = state.trade;
-  const year = trade.year;
-  const income = Object.values(year.income).reduce((sum, value) => sum + value, 0);
-  const expense = Object.values(year.expense).reduce((sum, value) => sum + value, 0);
-  const first = [
-    seg('¤ ', 'menu_heading'), seg(`${t(config, 'trade.header.treasury')} `, 'menu_muted'),
-    seg(`${formatNumber(config, trade.coins)} ${t(config, 'trade.coin', { count: Math.round(trade.coins) })}`, 'menu_value'),
-    seg(`   ${t(config, 'trade.header.year')} `, 'menu_muted'), seg(signed(config, income - expense), income >= expense ? 'report_good' : 'report_bad'),
-    seg(`   ${merchantPhrase(state, config)}`, 'menu_muted'),
-  ];
-  const forSale = moneySettings(config).sell
-    .map((good) => ({ good, units: sellable(state, config, good) })).filter((entry) => entry.units > 0)
-    .sort((a, b) => b.units - a.units).slice(0, 4)
-    .map((entry) => `${goodName(config, entry.good)} ${formatNumber(config, entry.units)}`);
-  const wanted = moneySettings(config).buy
-    .map((good) => ({ good, units: shortfall(state, config, good) })).filter((entry) => entry.units > 0)
-    .map((entry) => `${goodName(config, entry.good)} ${formatNumber(config, entry.units)}`);
-  const second = [
-    seg(`${t(config, 'trade.header.for_sale')} `, 'menu_muted'),
-    seg(forSale.length ? forSale.join(' · ') : t(config, 'trade.header.nothing'), forSale.length ? 'menu_value' : 'menu_muted'),
-    seg(`   ${t(config, 'trade.header.wanted')} `, 'menu_muted'),
-    seg(wanted.length ? wanted.join(' · ') : t(config, 'trade.header.nothing'), wanted.length ? 'report_watch' : 'menu_muted'),
-  ];
-  return [rowToLine(fitRow(first, width)), rowToLine(fitRow(second, width))];
-}
-
-// --- Markets -------------------------------------------------------------------------------------------------
-
-function columnsFor(width) {
-  const fixed = 2 + 13 + 11 + 9;
-  const room = Math.max(0, Math.floor((width - fixed) / COLUMN_WIDTH));
-  return COLUMNS.slice(0, Math.max(2, Math.min(COLUMNS.length, room)));
-}
-
-function priceCell(text, mark, key, markKey) {
-  return [seg(text.padStart(COLUMN_WIDTH - 2), key), seg(mark, markKey), seg(' ')];
-}
-
-function marketTable(state, config, width) {
-  const columns = columnsFor(width);
-  const towns = townList(state);
-  const selected = selectedTown(state);
-  const best = {};
-  for (const good of columns) {
-    if (!canSell(state, config, good)) continue;
-    let top = null;
-    for (const town of towns) {
-      if (isTownClosed(config, state, town)) continue;
-      const bid = bidOf(state, config, town, good);
-      if (!top || bid > top.bid) top = { id: town.id, bid };
-    }
-    if (top) best[good] = top.id;
+function wayBlock(state, config, width) {
+  const inner = width - 4;
+  const groups = [merchantRows(state, config, inner)];
+  const caravans = caravansOn(config) && state.trade.caravans ? state.trade.caravans : null;
+  const marketTicks = num(caravans ? caravanSettings(config).marketTicks : 0, 8);
+  for (const caravan of (caravans ? caravans.active : [])) {
+    const town = state.trade.towns.find((entry) => entry.id === caravan.townId);
+    const name = town ? town.name : '—';
+    const title = caravan.kind === 'ship' ? t(config, 'trade.today.ship_to', { ship: caravan.shipName || '—', town: name })
+      : t(config, 'trade.today.caravan_to', { town: name });
+    const phase = t(config, `trade.routes.phase.${caravan.recalled ? 'recalled' : caravan.phase}`, { ticks: Math.max(0, num(caravan.phaseTicks)) });
+    groups.push([
+      ...wrapRows(title, inner, 'menu_value', [seg(caravan.kind === 'ship' ? 'Ü ' : '♞ ', 'trading_post')]),
+      [seg('  '), ...tripBar(caravan, Math.max(6, Math.min(40, inner - 2)), marketTicks)],
+      ...wrapRows(phase, inner, caravan.recalled ? 'report_bad' : 'menu_muted', [seg('  ')]),
+    ]);
   }
-  const head = [seg('  '), seg(t(config, 'trade.markets.town').padEnd(13), 'menu_heading'), seg(t(config, 'trade.markets.way').padEnd(11), 'menu_heading'),
-    seg(t(config, 'trade.markets.days').padEnd(9), 'menu_heading'),
-    ...columns.map((good) => seg(t(config, `trade.goods_short.${good}`).slice(0, COLUMN_WIDTH - 2).padStart(COLUMN_WIDTH - 2).padEnd(COLUMN_WIDTH), 'menu_heading'))];
-  const home = [seg('  '), seg(t(config, 'trade.markets.home').padEnd(13), 'menu_value'), seg(t(config, 'trade.markets.home_note').padEnd(20), 'menu_muted'),
-    ...columns.map((good) => priceCell(formatNumber(config, homeOf(state, config, good)), ' ', 'menu_muted', null)).flat()];
-  const rows = towns.map((town) => {
-    const closed = isTownClosed(config, state, town);
-    const isSelected = selected && town.id === selected.id;
-    const way = `${WAY_ICONS[town.way] || '·'} ${t(config, `trade.ways.${town.way}`)}`;
-    const event = townEvent(config, town);
-    const cell = event ? EVENT_CELLS[event.type] : null;
-    const days = cell ? t(config, cell[0]) : closed ? t(config, 'trade.markets.closed') : t(config, 'trade.markets.days_value', { days: town.days });
-    return [
-      seg(isSelected ? '▶ ' : '  ', 'menu_heading'),
-      seg(town.name.slice(0, 12).padEnd(13), isSelected ? 'menu_selected' : 'menu_value'),
-      seg(way.slice(0, 10).padEnd(11), 'menu_text'),
-      seg(days.slice(0, 8).padEnd(9), cell ? cell[1] : closed ? 'report_watch' : 'menu_text'),
-      ...columns.map((good) => {
-        const mark = scarcityMark(config, town, good);
-        const key = closed ? 'menu_muted' : best[good] === town.id ? 'report_good' : 'menu_text';
-        return priceCell(formatNumber(config, bidOf(state, config, town, good)), mark, key, mark === '▲' ? 'report_watch' : 'menu_muted');
-      }).flat(),
-    ];
+  const camps = ((state.externalCamps && state.externalCamps.caravans) || []).filter((caravan) => caravan.phase === 'to_village');
+  for (const caravan of camps.slice(0, 2)) {
+    groups.push([
+      ...wrapRows(t(config, 'trade.today.camp_coming', { camp: String(caravan.campLabel || '').replace(/ Encampment$/, '') }), inner, 'menu_value', [seg('♞ ', 'menu_heading')]),
+      ...wrapRows(t(config, 'trade.today.camp_brings', { units: formatNumber(config, caravan.receiveAmount), good: goodName(config, caravan.receiveResource) }), inner, 'menu_muted', [seg('  ')]),
+    ]);
+  }
+  let status = 'good';
+  if (caravans && !caravans.active.length) {
+    const held = Boolean(holdReason(state, config, caravanSettings(config)));
+    if (held) status = 'watch';
+    groups.push([
+      ...wrapRows(t(config, 'trade.today.caravans_home'), inner, held ? 'report_bad' : 'menu_value', [seg('✗ ', held ? 'report_bad' : 'menu_muted')]),
+      ...wrapRows(waitingText(state, config), inner, 'menu_muted', [seg('  ')]),
+    ]);
+  }
+  const rows = [];
+  groups.filter((group) => group.length).forEach((group, index) => {
+    if (index) rows.push([]);
+    rows.push(...group);
   });
-  return { head, home, rows };
+  if (!rows.length) rows.push(...wrapRows(t(config, 'trade.today.nobody'), inner, 'menu_muted'));
+  return block(t(config, 'trade.today.on_the_way'), status, rows, width);
 }
 
+// One item of the towns' news: its headline and what it means.
+function newsWords(config, item) {
+  const params = { town: item.town.name, percent: item.percent || 0, faction: item.faction || '' };
+  return [t(config, `trade.news.${item.kind}.head`, params), t(config, `trade.news.${item.kind}.means`, params)];
+}
+
+function newsBlock(state, config, width) {
+  const inner = width - 4;
+  const news = newsFacts(state, config);
+  const shown = news.slice(0, Math.max(1, num(panelSettings(config).news_shown, 4)));
+  const rows = [];
+  shown.forEach((item, index) => {
+    if (index) rows.push([]);
+    const [icon, key] = NEWS_ICONS[item.kind] || ['·', 'menu_muted'];
+    const [head, means] = newsWords(config, item);
+    rows.push(...wrapRows(head, inner, 'menu_value', [seg(`${icon} `, key)]));
+    rows.push(...wrapRows(means, inner, 'menu_muted', [seg('  ')]));
+  });
+  if (!shown.length) rows.push(...wrapRows(t(config, 'trade.news.none'), inner, 'menu_muted'));
+  return block(t(config, 'trade.news.title'), worstStatus(shown), rows, width);
+}
+
+function todayLines(state, config, width) {
+  const two = width >= num(panelSettings(config).two_columns_min_width, 110);
+  const leftWidth = two ? Math.floor(width * 0.58) : width;
+  const rightWidth = two ? width - leftWidth - 2 : width;
+  const left = [...treasuryBlock(state, config, leftWidth), [], ...sellBlock(state, config, leftWidth), [], ...buyBlock(state, config, leftWidth)];
+  const right = [...wayBlock(state, config, rightWidth), [], ...newsBlock(state, config, rightWidth)];
+  const rows = two ? besideRows(left, right, leftWidth, rightWidth) : [...left, [], ...right];
+  return rows.map((row) => rowToLine(fitRow(row, width)));
+}
+
+// --- Towns ---------------------------------------------------------------------------------------------------
+
+function wayWords(config, town) {
+  return t(config, 'trade.towns.way', { days: town.days, side: t(config, `trade.sides.${town.side}`), way: t(config, `trade.towns.by.${town.way}`) });
+}
+
+function noteWords(config, note) {
+  if (!note) return '';
+  const seasons = Array.isArray(note.seasons) ? note.seasons.map((season) => t(config, `trade.seasons.${season}`)).join(', ') : '';
+  const params = { town: note.town.name, way: t(config, `trade.towns.way_name.${note.town.way}`), seasons, percent: note.percent || 0, faction: note.faction || '' };
+  return t(config, `trade.towns.note.${note.kind}`, params);
+}
+
+// One town's card: its name and way, the crowns traded so far, what the council sells it and buys from it lately and
+// one thing worth knowing.
+function townCard(config, facts, width, selected) {
+  const inner = width - 4;
+  const town = facts.town;
+  const name = [seg(town.name.toUpperCase(), selected ? 'menu_selected' : 'menu_value'), seg('   '), seg(wayWords(config, town), 'menu_muted')];
+  const sofar = [seg(`${t(config, 'trade.towns.so_far')}  `, 'menu_muted'), seg('▲ ', 'menu_bar_food'), seg(formatNumber(config, facts.sold), 'menu_value'),
+    seg('   ▼ ', 'report_watch'), seg(formatNumber(config, facts.bought), 'menu_value'), seg(` ${t(config, 'trade.towns.crowns')}`, 'menu_muted')];
+  const label = (key) => t(config, key);
+  const labelWidth = Math.max(label('trade.towns.sells').length, label('trade.towns.buys').length) + 3;
+  const goods = (list) => (list.length ? goodNames(config, list) : t(config, 'trade.towns.nothing'));
+  const sells = [seg(label('trade.towns.sells').padEnd(labelWidth), 'menu_muted'), seg(goods(facts.recent.sold), facts.recent.sold.length ? 'menu_bar_food' : 'menu_muted')];
+  const buys = [seg(label('trade.towns.buys').padEnd(labelWidth), 'menu_muted'), seg(goods(facts.recent.bought), facts.recent.bought.length ? 'report_watch' : 'menu_muted')];
+  const note = noteWords(config, facts.note);
+  const rows = [];
+  if (rowLength(name) + rowLength(sofar) + 4 <= inner) rows.push(spreadRow(name, sofar, inner));
+  else rows.push(name, sofar);
+  const half = Math.floor(inner * 0.5);
+  if (inner >= 100) {
+    const right = note ? wrapRows(note, inner - half - 2, 'menu_text') : [];
+    rows.push(...besideRows([sells, buys], note ? [[seg(t(config, 'trade.towns.worth_knowing'), 'menu_muted')], ...right] : [], half, inner - half - 2));
+  } else {
+    rows.push(sells, buys);
+    if (note) rows.push(...wrapRows(note, inner, 'menu_text', [seg('· ', 'menu_muted')]));
+  }
+  return block(town.name, facts.status, rows, width, selected).map((row, index) => (index === 0 ? cardTop(config, facts, width, selected) : row));
+}
+
+// A card's top edge: only the status dot (the name stands inside, larger).
+function cardTop(config, facts, width, selected) {
+  const edge = selected ? 'menu_heading' : 'menu_divider';
+  const [tl, tr, h] = selected ? ['╔', '╗', '═'] : ['╭', '╮', '─'];
+  const head = [seg(`${tl}${h} `, edge), seg('●', DOT_KEYS[facts.status] || 'menu_muted'), seg(' ', edge)];
+  return fitRow([...head, seg(h.repeat(Math.max(0, width - 1 - rowLength(head))), edge), seg(tr, edge)], width);
+}
+
+// The Towns tab's lines and each card's first line and height (for the selection and the pointer).
+function townsLines(state, config, width) {
+  const facts = townsByTrade(state, config);
+  const selected = selectedTown(state, config);
+  const lines = wrapRows(t(config, 'trade.towns.intro'), width, 'menu_muted').map((row) => rowToLine(fitRow(row, width)));
+  const cards = [];
+  facts.forEach((entry) => {
+    lines.push(blank());
+    const card = townCard(config, entry, width, selected && entry.town.id === selected.id);
+    cards.push({ start: lines.length, height: card.length, town: entry.town });
+    card.forEach((row) => lines.push(rowToLine(fitRow(row, width))));
+  });
+  lines.push(blank(), ...wrapRows(t(config, 'trade.towns.enter'), width, 'menu_muted').map((row) => rowToLine(fitRow(row, width))));
+  return { lines, cards };
+}
+
+// The selected town's prices (Enter on the Towns tab): what it pays and asks against a unit's worth at home, and
+// its facts.
 function townDetail(state, config, town, width) {
   const kind = t(config, `trade.kinds.${town.kind}`);
   const side = t(config, `trade.sides.${town.side}`);
   const title = t(config, 'trade.detail.title', { town: town.name, kind, side, days: town.days, way: t(config, `trade.ways.${town.way}`) });
   const lines = [rowToLine(sectionRule(title, width))];
-  const goods = ['provisions', 'stone', 'iron', 'wood', 'food', 'beer', 'mithril', 'void_shard'];
-  const left = [[seg(t(config, 'trade.detail.good').padEnd(16), 'menu_heading'), seg(t(config, 'trade.detail.home').padStart(7), 'menu_heading'),
+  const goods = ['provisions', 'stone', 'iron', 'wood', 'food', 'beer', 'water', 'mithril', 'void_shard'];
+  const left = [[seg(t(config, 'trade.detail.good').padEnd(19), 'menu_heading'), seg(t(config, 'trade.detail.home').padStart(7), 'menu_heading'),
     seg(t(config, 'trade.detail.pays').padStart(9), 'menu_heading'), seg(t(config, 'trade.detail.asks').padStart(9), 'menu_heading'),
     seg(t(config, 'trade.detail.ours').padStart(11), 'menu_heading')]];
   for (const good of goods) {
     const units = sellable(state, config, good);
-    left.push([seg(goodName(config, good).slice(0, 15).padEnd(16), 'menu_text'), seg(formatNumber(config, homePrice(state, config, good)).padStart(7), 'menu_muted'),
-      seg(formatNumber(config, quote(config, town, good, 1, 'sell', reputationOf(state, town))).padStart(9), 'menu_value'),
+    const home = homePrice(state, config, good);
+    const bid = quote(config, town, good, 1, 'sell', reputationOf(state, town));
+    left.push([seg(goodName(config, good).slice(0, 18).padEnd(19), 'menu_text'), seg(formatNumber(config, home).padStart(7), 'menu_muted'),
+      seg(formatNumber(config, bid).padStart(9), bid > home ? 'report_good' : 'menu_value'),
       seg(formatNumber(config, quote(config, town, good, 1, 'buy', reputationOf(state, town))).padStart(9), 'menu_text'),
-      seg((units > 0 ? formatNumber(config, units) : '—').padStart(11), units > 0 ? 'report_good' : 'menu_muted')]);
+      seg((units > 0 ? formatNumber(config, units) : '—').padStart(11), units > 0 ? 'menu_bar_food' : 'menu_muted')]);
   }
   const purseYear = Number(townSettings(config).purseYear || 0) * town.size;
   const facts = [
@@ -264,7 +451,7 @@ function townDetail(state, config, town, width) {
   }
   if (Number(town.goodwill || 0) !== 0) facts.push(t(config, 'trade.detail.goodwill', { goodwill: Math.round(Number(town.goodwill) * 100) }));
   facts.push(t(config, 'trade.detail.merchant_side', { side }));
-  const leftWidth = 54;
+  const leftWidth = 57;
   const rightWidth = Math.max(0, width - leftWidth - 3);
   const right = rightWidth >= 20 ? facts.flatMap((fact) => wrapLine(fact, rightWidth).map((text) => [seg(text, 'menu_text')])) : [];
   const count = Math.max(left.length, right.length);
@@ -273,129 +460,60 @@ function townDetail(state, config, town, width) {
     lines.push(rowToLine(fitRow(row, width)));
   }
   if (rightWidth < 20) facts.forEach((fact) => wrapLine(fact, width).forEach((text) => lines.push(rowToLine(fitRow([seg(text, 'menu_text')], width)))));
+  lines.push(blank(), ...wrapRows(t(config, 'trade.detail.explain'), width, 'menu_muted').map((row) => rowToLine(fitRow(row, width))));
   return lines;
-}
-
-function onTheWay(state, config, width) {
-  const lines = [rowToLine(sectionRule(t(config, 'trade.way_section'), width))];
-  lines.push(rowToLine(fitRow([seg('☻ ', 'menu_heading'), seg(merchantPhrase(state, config), 'menu_text')], width)));
-  for (const caravan of ((state.trade.caravans && state.trade.caravans.active) || []).slice(0, 3)) {
-    const town = state.trade.towns.find((entry) => entry.id === caravan.townId);
-    const text = caravan.kind === 'ship'
-      ? t(config, 'trade.routes.ship_to', { ship: caravan.shipName || '—', town: town ? town.name : '—', crew: caravan.memberIds.length })
-      : t(config, 'trade.routes.caravan_to', { town: town ? town.name : '—', carriers: caravan.memberIds.length, animals: Number(caravan.animals) || 0 });
-    lines.push(rowToLine(fitRow([seg(caravan.kind === 'ship' ? 'Ü ' : '♞ ', 'trading_post'), seg(text, 'menu_text')], width)));
-  }
-  const caravans = ((state.externalCamps && state.externalCamps.caravans) || []).filter((caravan) => caravan.phase === 'to_village');
-  for (const caravan of caravans.slice(0, 3)) {
-    lines.push(rowToLine(fitRow([seg('♞ ', 'menu_heading'), seg(t(config, 'trade.caravan', {
-      camp: String(caravan.campLabel || '').replace(/ Encampment$/, ''), good: goodName(config, caravan.receiveResource), units: formatNumber(config, caravan.receiveAmount),
-    }), 'menu_text')], width)));
-  }
-  return lines;
-}
-
-function rulesSection(state, config, width) {
-  const lines = [rowToLine(sectionRule(t(config, 'trade.rules_section'), width))];
-  const keeps = moneySettings(config).sell.filter((good) => !RARE.includes(good))
-    .map((good) => `${goodName(config, good)} ${formatNumber(config, sellFloor(state, config, good))}`);
-  keeps.push(t(config, 'trade.rules.rare_keep', { units: formatNumber(config, sellFloor(state, config, 'mithril')) }));
-  const money = moneySettings(config);
-  const rules = [
-    t(config, 'trade.rules.sells', { keeps: keeps.join(', ') }),
-    t(config, 'trade.rules.food', { months: Number((money.keep || {}).foodMonths) || 0 }),
-    t(config, 'trade.rules.buys', { goods: money.buy.map((good) => goodName(config, good)).join(', '), ratio: Number(money.buyMaxRatio) || 0,
-      share: Math.round(100 * (Number(money.spendShare) || 0)) }),
-  ];
-  for (const text of rules) {
-    wrapLine(text, width).forEach((part) => lines.push(rowToLine(fitRow([seg(part, 'menu_text')], width))));
-  }
-  return lines;
-}
-
-// The Markets tab in `room` rows: the table always, then the selected town, the trade on the way and the council's
-// rules while they fit; the explanation only when everything else does.
-function marketLines(state, config, width, room) {
-  const { head, home, rows } = marketTable(state, config, width);
-  const blank = { text: '', colorKey: null };
-  const explain = wrapLine(t(config, 'trade.markets.explain'), width).map((text) => rowToLine(fitRow([seg(text, 'menu_muted')], width)));
-  const table = [rowToLine(fitRow(head, width)), rowToLine(fitRow(home, width)), ...rows.map((row) => rowToLine(fitRow(row, width)))];
-  const town = selectedTown(state);
-  const extras = [town ? townDetail(state, config, town, width) : [], onTheWay(state, config, width), rulesSection(state, config, width)];
-  const lines = [rowToLine(sectionRule(t(config, 'trade.markets.section'), width))];
-  const fixed = 1 + table.length + extras.reduce((sum, block) => sum + block.length + 1, 0);
-  if (fixed + explain.length <= room) lines.push(...explain);
-  const tableStart = lines.length + 2;
-  lines.push(...table);
-  for (const block of extras) {
-    if (!block.length) continue;
-    if (lines.length + 1 + block.length > room && block !== extras[0]) break;
-    lines.push(blank, ...block);
-  }
-  return { lines, tableStart, townCount: rows.length };
 }
 
 // --- Books ---------------------------------------------------------------------------------------------------
 
-function sparkText(values, width) {
-  if (!values.length) return '';
-  const shown = values.slice(-width);
-  const low = Math.min(...shown);
-  const high = Math.max(...shown);
-  return shown.map((value) => SPARK[high > low ? Math.round((value - low) / (high - low) * (SPARK.length - 1)) : 3]).join('');
+function yearBlock(state, config, width) {
+  const facts = bookFacts(state, config);
+  const inner = width - 4;
+  const earned = t(config, 'trade.books.earned');
+  const spent = t(config, 'trade.books.spent');
+  const labelWidth = Math.max(earned.length, spent.length) + 2;
+  const top = Math.max(1, facts.income, facts.expense);
+  const barWidth = Math.max(4, Math.min(60, inner - labelWidth - 16));
+  const bar = (label, value, key) => [seg(label.padEnd(labelWidth), 'menu_muted'), seg('█'.repeat(Math.max(value > 0 ? 1 : 0, Math.round(value / top * barWidth))), key),
+    seg(`  ${crowns(config, value)}`, 'menu_value')];
+  const rows = [bar(earned, facts.income, 'menu_bar_food'), bar(spent, facts.expense, 'report_bad'), []];
+  const net = facts.income - facts.expense;
+  const even = Math.abs(net) <= Math.max(5, 0.05 * top);
+  const sentence = even ? t(config, 'trade.books.even') : net > 0 ? t(config, 'trade.books.more_in', { coins: formatNumber(config, net) })
+    : t(config, 'trade.books.more_out', { coins: formatNumber(config, -net) });
+  const parts = [sentence];
+  if (facts.sold.length) parts.push(t(config, 'trade.books.year_sold', { goods: goodNames(config, facts.sold) }));
+  if (facts.bought.length) parts.push(t(config, 'trade.books.year_bought', { goods: goodNames(config, facts.bought) }));
+  rows.push(...wrapRows(parts.join(' '), inner, 'menu_text'));
+  return block(t(config, 'trade.books.this_year'), even || net >= 0 ? 'good' : 'watch', rows, width);
 }
 
-function bookTiles(state, config, width) {
-  const trade = state.trade;
-  const sum = (map) => Object.values(map || {}).reduce((total, value) => total + value, 0);
-  const income = sum(trade.year.income);
-  const expense = sum(trade.year.expense);
-  const last = trade.lastYear ? sum(trade.lastYear.income) - sum(trade.lastYear.expense) : null;
-  const dwarves = Math.max(1, (state.dwarves || []).length);
-  const columns = width >= 96 ? 4 : 2;
-  const gap = 2;
-  const tileWidth = Math.floor((width - gap * (columns - 1)) / columns);
-  const coin = t(config, 'trade.coin_symbol');
-  const tiles = [
-    buildCard({ width: tileWidth, icon: '¤', title: t(config, 'trade.books.treasury'), rows: [
-      [seg(`${formatNumber(config, trade.coins)} ${coin}`, 'menu_value')],
-      [seg(sparkText(trade.history.map((entry) => entry.coins), tileWidth - 4), 'menu_bar_wood')]], tone: 'menu_heading' }),
-    buildCard({ width: tileWidth, icon: '▲', title: t(config, 'trade.books.income'), rows: [
-      [seg(`${formatNumber(config, income)} ${coin}`, 'report_good')],
-      [seg(t(config, 'trade.books.per_dwarf', { coins: (income / dwarves).toFixed(1) }), 'menu_muted')]], tone: 'report_good' }),
-    buildCard({ width: tileWidth, icon: '▼', title: t(config, 'trade.books.expense'), rows: [
-      [seg(`${formatNumber(config, expense)} ${coin}`, 'report_bad')],
-      [seg(Object.entries(trade.year.bought).map(([good]) => goodName(config, good)).join(', ') || t(config, 'trade.header.nothing'), 'menu_muted')]], tone: 'report_bad' }),
-    buildCard({ width: tileWidth, icon: '±', title: t(config, 'trade.books.balance'), rows: [
-      [seg(`${signed(config, income - expense)} ${coin}`, income >= expense ? 'report_good' : 'report_bad')],
-      [seg(last === null ? t(config, 'trade.books.first_year') : t(config, 'trade.books.last_year', { coins: signed(config, last) }), 'menu_muted')]], tone: 'menu_heading' }),
-  ];
-  const lines = [];
-  for (let start = 0; start < tiles.length; start += columns) {
-    const group = tiles.slice(start, start + columns);
-    for (let row = 0; row < group[0].length; row += 1) {
-      const parts = [];
-      group.forEach((tile, index) => {
-        if (index) parts.push(seg(' '.repeat(gap)));
-        parts.push(...tile[row]);
-      });
-      lines.push(rowToLine(fitRow(parts, width)));
-    }
-  }
-  return lines;
+function kindBars(config, entries, width, key) {
+  const top = Math.max(1, ...entries.map(([, value]) => value));
+  const valueWidth = 16;
+  const barWidth = Math.max(4, width - valueWidth);
+  const rows = [];
+  entries.forEach(([kind, value], index) => {
+    if (index) rows.push([]);
+    rows.push([seg(t(config, `trade.books.kinds.${kind}`), 'menu_text')]);
+    rows.push([seg('█'.repeat(Math.max(1, Math.round(value / top * barWidth))), key), seg(`  ${formatNumber(config, value)}`, 'menu_value')]);
+  });
+  if (!entries.length) rows.push([seg(t(config, 'trade.books.none_yet'), 'menu_muted')]);
+  return rows;
 }
 
-function byGoodLines(config, title, map, width, key) {
-  const entries = Object.entries(map || {}).sort((a, b) => b[1].coins - a[1].coins).slice(0, 5);
-  const top = Math.max(1, ...entries.map(([, entry]) => entry.coins));
-  const lines = [sectionRule(title, width)];
-  if (!entries.length) lines.push(fitRow([seg(t(config, 'trade.header.nothing'), 'menu_muted')], width));
-  const bar = Math.max(4, width - 30);
-  for (const [good, entry] of entries) {
-    lines.push(fitRow([seg(goodName(config, good).slice(0, 13).padEnd(14), 'menu_text'), ...shareBar(entry.coins / top, bar, key),
-      seg(` ${formatNumber(config, entry.coins)} ¤`.padStart(12), 'menu_value')], width));
-  }
-  return lines;
+function foundingBlocks(state, config, width) {
+  const facts = bookFacts(state, config);
+  const status = treasuryFacts(state, config).status;
+  const intro = wrapRows(t(config, facts.spent > facts.earned ? 'trade.books.since_down' : 'trade.books.since_up', {
+    earned: formatNumber(config, facts.earned), spent: formatNumber(config, facts.spent), start: formatNumber(config, facts.start), coins: formatNumber(config, facts.coins),
+  }), width, 'menu_text').map((row) => rowToLine(fitRow(row, width)));
+  const two = width >= 90;
+  const columnWidth = two ? Math.floor((width - 2) / 2) : width;
+  const inBlock = block(t(config, 'trade.books.come_from'), 'good', kindBars(config, facts.incomeByKind, columnWidth - 4, 'menu_bar_food'), columnWidth);
+  const outBlock = block(t(config, 'trade.books.go_to'), status, kindBars(config, facts.expenseByKind, columnWidth - 4, 'report_bad'), columnWidth);
+  const rows = two ? besideRows(inBlock, outBlock, columnWidth, width - columnWidth - 2) : [...inBlock, [], ...outBlock];
+  return [rowToLine(sectionRule(t(config, 'trade.books.since'), width)), ...intro, blank(), ...rows.map((row) => rowToLine(fitRow(row, width)))];
 }
 
 function seasonLabel(config, tick) {
@@ -422,43 +540,28 @@ function ledgerLines(state, config, width) {
   return lines;
 }
 
-function howItGoes(state, config, width) {
-  const trade = state.trade;
-  const sum = (map) => Object.values(map || {}).reduce((total, value) => total + value, 0);
-  const year = trade.year;
-  const balance = sum(year.income) - sum(year.expense);
-  const top = Object.entries(year.sold).sort((a, b) => b[1].coins - a[1].coins).slice(0, 2).map(([good]) => goodName(config, good));
-  const food = year.bought.food ? year.bought.food.amount : 0;
-  const rows = [
-    balance >= 0
-      ? ['▲', 'report_good', t(config, 'trade.books.pays', { coins: signed(config, balance), goods: top.join(', ') || t(config, 'trade.header.nothing') })]
-      : ['▼', 'report_watch', t(config, 'trade.books.costs', { coins: signed(config, balance) })],
-    ['·', 'menu_muted', food > 0 ? t(config, 'trade.books.food_bought', { units: formatNumber(config, food) }) : t(config, 'trade.books.food_none')],
-  ];
-  const lines = [rowToLine(sectionRule(t(config, 'trade.books.how', {}), width))];
-  for (const [mark, key, text] of rows) {
-    wrapLine(text, width - 2).forEach((part, index) => lines.push(rowToLine(fitRow([seg(index ? '  ' : `${mark} `, key), seg(part, 'menu_text')], width))));
+function inShort(state, config, width) {
+  const facts = bookFacts(state, config);
+  const treasury = treasuryFacts(state, config);
+  const rows = [];
+  if (facts.bestSold) rows.push(['▲', 'menu_bar_food', t(config, 'trade.books.best_sold', { good: goodName(config, facts.bestSold) })]);
+  if (facts.spent > facts.earned) {
+    rows.push(['▼', 'report_bad', treasury.topExpense === 'imports' ? t(config, 'trade.books.upgrades_cost') : t(config, 'trade.books.spends_more')]);
   }
+  if (caravansOn(config) && state.trade.caravans && !state.trade.caravans.active.length) rows.push(['·', 'menu_muted', waitingText(state, config)]);
+  if (!rows.length) rows.push(['·', 'menu_muted', t(config, 'trade.books.quiet')]);
+  const lines = [rowToLine(sectionRule(t(config, 'trade.books.in_short'), width))];
+  rows.forEach(([mark, key, text]) => wrapRows(text, width, 'menu_text', [seg(`${mark} `, key)]).forEach((row) => lines.push(rowToLine(fitRow(row, width)))));
   return lines;
 }
 
 function bookLines(state, config, width) {
-  const lines = [...bookTiles(state, config, width), { text: '', colorKey: null }];
-  const half = Math.floor((width - 3) / 2);
-  const income = byGoodLines(config, t(config, 'trade.books.income_by_good'), state.trade.year.sold, width >= 90 ? half : width, 'menu_bar_food');
-  const expense = byGoodLines(config, t(config, 'trade.books.expense_by_good'), state.trade.year.bought, width >= 90 ? half : width, 'menu_bar_stone');
-  if (width >= 90) {
-    for (let i = 0; i < Math.max(income.length, expense.length); i += 1) {
-      lines.push(rowToLine(fitRow([...(income[i] || fitRow([], half)), seg('   '), ...(expense[i] || [])], width)));
-    }
-  } else {
-    [...income, ...expense].forEach((row) => lines.push(rowToLine(row)));
-  }
-  lines.push({ text: '', colorKey: null });
-  lines.push(...ledgerLines(state, config, width));
-  lines.push({ text: '', colorKey: null });
-  lines.push(...howItGoes(state, config, width));
-  return lines;
+  return [
+    ...yearBlock(state, config, width).map((row) => rowToLine(fitRow(row, width))), blank(),
+    ...foundingBlocks(state, config, width), blank(),
+    ...ledgerLines(state, config, width), blank(),
+    ...inShort(state, config, width),
+  ];
 }
 
 // --- the panel -----------------------------------------------------------------------------------------------
@@ -467,49 +570,63 @@ function closedLines(config, width) {
   return wrapLine(t(config, 'trade.off'), width).map((text) => rowToLine(fitRow([seg(text, 'menu_muted')], width)));
 }
 
-// The content lines, the tab line's tabs and the table's place (for the pointer).
+function separator() {
+  return { text: '', colorKey: null, separator: true };
+}
+
+// The content lines, the tab line's tabs, the town cards' places (for the pointer) and the scroll limit.
 function buildTradePanelLines(state, config, width, height) {
   const panel = panelStateOf(state) || {};
   const tabsShown = tradeTabs(config);
   const tabIndex = clamp(Math.floor(Number(panel.tab) || 0), 0, tabsShown.length - 1);
   const tabId = tabsShown[tabIndex];
   const tabs = tabLine(config, tabIndex, width);
-  if (!state.trade) return { lines: [tabs, separator(), ...closedLines(config, width)], tabs, table: null };
-  const top = [tabs, ...headerLines(state, config, width), separator()];
+  if (!state.trade) return { lines: [tabs, separator(), ...closedLines(config, width)], tabs, cards: null, maxScroll: 0 };
+  // The intro: both sentences on a tall panel (wrapped), the first alone on a short one.
+  const sentences = height >= 30 ? [t(config, 'trade.intro'), t(config, 'trade.intro_more')] : [t(config, 'trade.intro')];
+  const intro = wrapLine(sentences.join(' '), width).map((text) => rowToLine(fitRow([seg(text, 'menu_value')], width)));
+  const top = [tabs, separator(), ...intro, blank()];
   const room = Math.max(1, height - top.length);
   let body;
-  let table = null;
-  if (tabId === 'markets') {
-    const markets = marketLines(state, config, width, room);
-    body = markets.lines;
-    table = { start: top.length + markets.tableStart, count: markets.townCount };
-  } else if (tabId === 'routes') {
-    body = routeLines(state, config, width);
+  let cards = null;
+  let scroll;
+  if (tabId === 'towns' && panel.detail) {
+    const town = selectedTown(state, config);
+    body = town ? townDetail(state, config, town, width) : [];
+  } else if (tabId === 'towns') {
+    const built = townsLines(state, config, width);
+    body = built.lines;
+    // The selected card kept in view: the scroll follows the selection.
+    const selected = selectedTown(state, config);
+    const card = built.cards.find((entry) => selected && entry.town.id === selected.id) || built.cards[0];
+    const maxScroll = Math.max(0, body.length - room);
+    scroll = card ? clamp(card.start + card.height - room, 0, Math.min(maxScroll, Math.max(0, card.start - 1))) : 0;
+    cards = built.cards.map((entry) => ({ ...entry, start: entry.start - scroll + top.length }));
   } else if (tabId === 'house') {
     body = houseLines(state, config, width);
-  } else {
+  } else if (tabId === 'books') {
     body = bookLines(state, config, width);
+  } else {
+    body = todayLines(state, config, width);
   }
-  const maxScroll = tabId === 'markets' ? 0 : Math.max(0, body.length - room);
-  const scroll = clamp(Math.floor(Number(panel.scroll) || 0), 0, maxScroll);
-  return { lines: [...top, ...body.slice(scroll, scroll + room)], tabs, table, maxScroll };
+  const maxScroll = tabId === 'towns' && !panel.detail ? 0 : Math.max(0, body.length - room);
+  if (scroll === undefined) scroll = clamp(Math.floor(Number(panel.scroll) || 0), 0, maxScroll);
+  return { lines: [...top, ...body.slice(scroll, scroll + room)], tabs, cards, maxScroll, tabId };
 }
 
-function separator() {
-  return { text: '', colorKey: null, separator: true };
-}
-
-// The places a pointer can press: the tabs (the arrow keys that reach them) and the town rows (up or down to them).
-function tradeHits(state, built) {
+// The places a pointer can press: the tabs (the arrow keys that reach them) and the town cards (up or down to them,
+// Enter on the selected one).
+function tradeHits(state, config, built, height) {
   const hits = (built.tabs.tabs || []).filter((tab) => tab.delta !== 0).map((tab) => ({ line: 0, start: tab.start, end: tab.end,
     input: (tab.delta > 0 ? '\x1b[C' : '\x1b[D').repeat(Math.abs(tab.delta)) }));
-  if (built.table) {
-    const towns = townList(state);
-    const current = Math.max(0, towns.findIndex((town) => town.id === (selectedTown(state) || {}).id));
-    towns.forEach((town, index) => {
-      if (index === current) return;
+  if (built.cards) {
+    const towns = townList(state, config);
+    const current = Math.max(0, towns.findIndex((town) => town.id === (selectedTown(state, config) || {}).id));
+    built.cards.forEach((card) => {
+      const index = towns.findIndex((town) => town.id === card.town.id);
       const delta = index - current;
-      hits.push({ line: built.table.start + index, start: 0, end: 40, input: (delta > 0 ? '\x1b[B' : '\x1b[A').repeat(Math.abs(delta)) });
+      const input = delta === 0 ? '\r' : (delta > 0 ? '\x1b[B' : '\x1b[A').repeat(Math.abs(delta));
+      for (let line = Math.max(card.start, 0); line < Math.min(card.start + card.height, height); line += 1) hits.push({ line, start: 0, end: 400, input });
     });
   }
   return hits;
@@ -525,7 +642,7 @@ function buildTradePanel(state, config, runtime) {
   while (lines.length < geometry.innerHeight) lines.push({ text: '', colorKey: null });
   return {
     lines: buildFramedBox(lines.map((entry) => clipLine(entry, geometry.contentWidth)), geometry.innerWidth, geometry.contentWidth),
-    hits: tradeHits(state, built),
+    hits: tradeHits(state, config, built, geometry.innerHeight),
     x: Math.max(0, Math.floor((geometry.gridWidth - geometry.width) / 2)),
     y: Math.max(0, Math.floor((geometry.gridHeight - geometry.height) / 2)),
     width: geometry.width,
@@ -540,7 +657,7 @@ function clipLine(entry, width) {
   return { ...entry, text: text.slice(0, width), spans };
 }
 
-// The Books tab's scroll limit at this size (0 on the Markets tab).
+// The open tab's scroll limit at this size (0 on the Towns tab, whose scroll follows the selection).
 function tradePanelMaxScroll(state, config, runtime) {
   const geometry = panelGeometry(runtime);
   return buildTradePanelLines(state, config, geometry.contentWidth, geometry.innerHeight).maxScroll || 0;

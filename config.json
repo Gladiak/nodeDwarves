@@ -2107,6 +2107,14 @@
       "history_every_ticks": 200,
       "history_samples": 24
     },
+    "trade_panel": {
+      "two_columns_min_width": 110,
+      "sells_shown": 2,
+      "buys_shown": 2,
+      "news_shown": 4,
+      "falling_share": 0.5,
+      "trust_reputation": 0.5
+    },
     "guild_panel": {
       "card_min_width": 44,
       "card_gap": 2,

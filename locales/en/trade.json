@@ -1,24 +1,11 @@
 {
   "title": "TRADE",
   "off": "No coins change hands in this colony: money and the towns beyond the map's edge are off in this game (trade.money.enabled).",
-  "coin_one": "crown",
-  "coin_other": "crowns",
-  "coin_symbol": "¤",
   "tabs": {
-    "markets": "Markets",
     "books": "Books",
-    "routes": "Routes",
-    "house": "House"
-  },
-  "header": {
-    "treasury": "Treasury",
-    "year": "this year",
-    "merchant_here": "merchant from {town} here: {deals} deals, {coins} ¤",
-    "merchant_due": "merchant due in {ticks} ticks",
-    "merchant_none": "no merchant on the way",
-    "for_sale": "For sale:",
-    "wanted": "Wanted:",
-    "nothing": "nothing"
+    "house": "House",
+    "today": "Today",
+    "towns": "Towns"
   },
   "goods": {
     "food": "food",
@@ -36,16 +23,6 @@
     "void_shard": "void shard",
     "rare": "rare ore",
     "mercenaries": "mercenaries"
-  },
-  "goods_short": {
-    "food": "food",
-    "water": "water",
-    "provisions": "provis.",
-    "beer": "beer",
-    "wood": "wood",
-    "stone": "stone",
-    "iron": "iron",
-    "rare": "rare"
   },
   "ways": {
     "road": "road",
@@ -78,21 +55,6 @@
     "autumn": "Aut",
     "winter": "Win"
   },
-  "markets": {
-    "section": "THE TOWNS BEYOND THE MAP",
-    "explain": "What each town pays for a unit (crowns). Green: the best buyer of a good we can sell. ▲ the town lacks it, ▼ it has plenty. The home row is what a unit is worth to us.",
-    "town": "Town",
-    "way": "Way",
-    "days": "Days",
-    "days_value": "{days} d",
-    "closed": "closed",
-    "home": "Home",
-    "home_note": "our price",
-    "fair": "fair",
-    "famine": "famine",
-    "war": "war",
-    "toll": "toll ▲"
-  },
   "detail": {
     "title": "{town}, {kind} to the {side}, {days} days by {way}",
     "good": "Good",
@@ -109,27 +71,10 @@
     "event_toll": "It raised its toll for our caravans by {percent}%, for {seasons} more seasons.",
     "event_embargo": "At war: its roads are closed to us for {seasons} more seasons.",
     "event_famine": "Famine: its fields failed and food is dear there, for {seasons} more seasons.",
-    "goodwill": "Its goodwill towards us: {goodwill}% (famines answered or refused), a better price the higher it is."
-  },
-  "way_section": "ON THE WAY",
-  "caravan": "caravan of the {camp}: {units} {good} on the way",
-  "rules_section": "THE COUNCIL'S RULES",
-  "rules": {
-    "sells": "Sells only above what it keeps: {keeps}.",
-    "rare_keep": "every rare ore {units}",
-    "buys": "Buys only what runs short of its target: {goods}; never above {ratio} times a good's usual price, never more than {share}% of the treasury at once.",
-    "food": "Cured food is sold only while all the food in store lasts {months} months."
+    "goodwill": "Its goodwill towards us: {goodwill}% (famines answered or refused), a better price the higher it is.",
+    "explain": "Prices in crowns for one unit. Home: what a unit is worth to us. Green: the town pays more than that. To sell: what the council could sell above what it keeps. Esc or Backspace goes back to the towns."
   },
   "books": {
-    "treasury": "Treasury",
-    "income": "Income this year",
-    "expense": "Expense this year",
-    "balance": "Balance",
-    "per_dwarf": "{coins} ¤ a dwarf",
-    "first_year": "the first year",
-    "last_year": "last year {coins} ¤",
-    "income_by_good": "INCOME BY GOOD",
-    "expense_by_good": "EXPENSE BY GOOD",
     "ledger": "THE LEDGER",
     "ledger_empty": "No deal yet.",
     "when": "{season} y{year}",
@@ -137,34 +82,49 @@
     "who_camps": "camp caravan, {town}",
     "sold": "sold {goods}",
     "bought": "bought {goods}",
-    "how": "HOW TRADE GOES",
-    "pays": "Trade pays: {coins} ¤ over the year, mostly from {goods}.",
-    "costs": "Trade costs more than it brings: {coins} ¤ over the year.",
-    "food_bought": "{units} food bought from the towns over the year.",
-    "food_none": "No food bought from the towns over the year.",
     "who_caravan": "caravan, {town}",
     "who_ship": "ship, {town}",
     "who_mercenaries": "mercenaries",
-    "who_imports": "rare ore, {town}",
-    "who_relief": "famine relief, {town}"
+    "who_imports": "upgrade purchases, {town}",
+    "who_relief": "famine relief, {town}",
+    "this_year": "THIS YEAR",
+    "earned": "earned",
+    "spent": "spent",
+    "even": "Trade about breaks even this year.",
+    "more_in": "Trade brought in {coins} crowns more than it cost this year.",
+    "more_out": "Trade cost {coins} crowns more than it brought in this year.",
+    "year_sold": "Sold most: {goods}.",
+    "year_bought": "Bought most: {goods}.",
+    "since": "SINCE THE FOUNDING",
+    "since_down": "Trade has earned {earned} crowns and spent {spent}: the treasury started with {start} and now holds {coins}.",
+    "since_up": "Trade has earned {earned} crowns and spent {spent}: the treasury started with {start} and now holds {coins}.",
+    "come_from": "WHERE THE CROWNS COME FROM",
+    "go_to": "WHERE THE CROWNS GO",
+    "none_yet": "nothing yet",
+    "kinds": {
+      "merchant": "the visiting merchant",
+      "camps": "the camps' caravans",
+      "caravans": "our caravans",
+      "ships": "our ships",
+      "imports": "purchases for the upgrades",
+      "relief": "famine relief",
+      "services": "mercenaries"
+    },
+    "in_short": "IN SHORT",
+    "best_sold": "What sells best: {good}.",
+    "upgrades_cost": "What costs most: the purchases for the upgrades.",
+    "spends_more": "Trade has cost more than it brought in since the founding.",
+    "quiet": "Trade is quiet."
   },
   "sign": "{town} {days} d",
   "sign_closed": "{town} closed",
   "routes": {
-    "off": "The colony sends no caravans of its own in this game (trade.caravans.enabled).",
-    "on_road": "ON THE ROAD",
-    "caravan_to": "Caravan to {town}: {carriers} carriers, {animals} pack animals",
-    "ship_to": "Ship {ship} to {town}: {crew} hands",
     "phase": {
       "out": "on the way, {ticks} ticks",
       "market": "at the market, {ticks} ticks",
       "back": "coming home, {ticks} ticks",
       "recalled": "recalled home"
     },
-    "carries": "carries {goods}",
-    "brings": "brings {goods}",
-    "coins": "{coins} ¤",
-    "was_robbed": "robbed on the road",
     "no_post": "No trading post yet: the council raises one once the colony has {population} dwarves.",
     "hold": {
       "levy": "No caravan leaves while the food levy holds.",
@@ -174,28 +134,7 @@
       "robbers": "No caravan leaves while raiders make the roads unsafe.",
       "none": "No route is worth a trip right now: the caravans wait for a surplus or a better price.",
       "waiting": "A route is worth the trip: the caravan waits for idle hands or a free ship."
-    },
-    "routes": "THE ROUTES",
-    "by": "By",
-    "plan": "What a caravan would do",
-    "mode": {
-      "land": "land",
-      "ship": "ship",
-      "none": "no way"
-    },
-    "sells": "sell {goods}",
-    "buys": "buy {goods}",
-    "nothing": "nothing worth the trip",
-    "explain": "▶ the next trip. A caravan leaves when a route brings at least {profit} ¤ more than the goods are worth at home.",
-    "post_section": "THE TRADING POST",
-    "post_at": "The trading post stands at {x},{y}; the gold road leads from it to the map's edge.",
-    "at_once": "Caravans on the road at once: {count}.",
-    "ships": "Trading ships: {names}.",
-    "ships_rank": "Ships sail once the merchant house is a Company.",
-    "tally": "Trips {trips}, voyages {voyages}, robbed {robbed}, ships lost {lost}, carriers dead {deaths}.",
-    "last_trips": "LAST TRIPS",
-    "no_trips": "No trip yet.",
-    "brigands": "brigands on the road (+{percent}% robbery a leg)"
+    }
   },
   "house": {
     "off": "There is no merchant house in this game (trade.house.enabled).",
@@ -235,6 +174,142 @@
       "ship": "The ship {name} is launched.",
       "ship_lost": "The ship {name} is lost at sea with {count} hands.",
       "robbed": "A caravan is robbed on the road to {town}."
+    }
+  },
+  "status": {
+    "good": "going well",
+    "watch": "watch",
+    "bad": "trouble"
+  },
+  "crowns_one": "{value} crown",
+  "crowns_other": "{value} crowns",
+  "intro": "The council trades by itself.",
+  "intro_more": "Here you see what it does and how it goes.",
+  "today": {
+    "treasury": "THE TREASURY",
+    "trend": {
+      "falling": "falling",
+      "rising": "rising",
+      "steady": "steady"
+    },
+    "years_ago_one": "a year ago",
+    "years_ago_other": "{count} years ago",
+    "seasons_ago_one": "a season ago",
+    "seasons_ago_other": "{count} seasons ago",
+    "now": "today",
+    "why": "Why:",
+    "no_deal": "No deal yet: the treasury still holds the founding purse.",
+    "why_falling": "the council spends more than trade brings in, most of all on {where}.",
+    "why_rising": "trade brings in more than it costs, mostly from {from}.",
+    "spend_rule": "It never spends it all: a single purchase takes at most {share}% of the treasury.",
+    "sells": "THE COUNCIL SELLS",
+    "sell_why": "we have {units} more than the council keeps, and {town} pays {ratio}.",
+    "sell_closed": "we have {units} more than the council keeps, but every way to the towns is closed.",
+    "sell_none": "Nothing for now: everything in store is below what the council keeps.",
+    "ratio_more": "{count} times what it is worth to us",
+    "ratio_same": "about what it is worth to us",
+    "ratio_less": "less than it is worth to us, but no town pays more",
+    "kept": "The rest stays home: {goods} are all below what the council keeps.",
+    "buys": "THE COUNCIL BUYS",
+    "buy_food": "all the food in store lasts less than {months} months; {units} are missing.",
+    "buy_target": "it runs below what the colony needs; {units} are missing.",
+    "buy_cheap": "{town} asks less than it is worth to us.",
+    "buy_none": "Nothing for now: the stores hold what the colony needs.",
+    "buy_upgrades": "It also buys in the towns the wood, stone, iron and rare ore the next upgrades lack.",
+    "no_town": "no town open",
+    "on_the_way": "ON THE WAY",
+    "merchant_here": "The merchant of {town} is at the village",
+    "merchant_deals": "{deals} deals so far, {coins} crowns for us",
+    "merchant_due": "The next merchant arrives in {ticks} ticks",
+    "caravan_to": "Our caravan to {town}",
+    "ship_to": "Our ship {ship} to {town}",
+    "camp_coming": "A caravan of the {camp} is coming",
+    "camp_brings": "it brings {units} {good}",
+    "caravans_home": "Our caravans are at home",
+    "nobody": "Nobody is on the way."
+  },
+  "kinds_spent": {
+    "merchant": "what it buys from the visiting merchant",
+    "camps": "what the camps' caravans bring",
+    "caravans": "what our caravans buy in the towns",
+    "ships": "what our ships buy in the towns",
+    "imports": "the wood, stone, iron and rare ore the upgrades lack, bought in the towns",
+    "relief": "famine relief",
+    "services": "the mercenaries' pay"
+  },
+  "kinds_earned": {
+    "merchant": "the visiting merchant",
+    "camps": "the camps' caravans",
+    "caravans": "our caravans",
+    "ships": "our ships",
+    "imports": "purchases",
+    "relief": "grain sent to towns in famine",
+    "services": "services"
+  },
+  "news": {
+    "title": "NEWS FROM THE TOWNS",
+    "none": "No news: the towns are quiet.",
+    "famine": {
+      "head": "Famine in {town}",
+      "means": "If food is left over, the council sells it some and wins its goodwill."
+    },
+    "embargo": {
+      "head": "{town} is at war",
+      "means": "Its roads are closed to us until the war ends."
+    },
+    "toll": {
+      "head": "{town} raised its toll by {percent}%",
+      "means": "Our caravans bring home less from it for a while."
+    },
+    "fair": {
+      "head": "Fair in {town}",
+      "means": "Its crowds pay more for every good this season."
+    },
+    "closed": {
+      "head": "The way to {town} is closed",
+      "means": "No trade with it until the season changes."
+    },
+    "brigands": {
+      "head": "Brigands on the road to {town}",
+      "means": "Our caravans are robbed more often on that road."
+    },
+    "trust": {
+      "head": "The {faction} trust us",
+      "means": "{town} gives us better prices."
+    }
+  },
+  "towns": {
+    "intro": "Every town beyond the map's edge, the one the council trades with most first.",
+    "way": "{days} days to the {side}, by {way}",
+    "so_far": "so far",
+    "crowns": "crowns",
+    "sells": "the council sells it",
+    "buys": "the council buys from it",
+    "nothing": "nothing lately",
+    "worth_knowing": "worth knowing",
+    "enter": "↑↓ choose a town, Enter shows all its prices.",
+    "note": {
+      "famine": "Famine: if food is left over, the council sells it some and wins its goodwill.",
+      "embargo": "At war: its roads are closed to us.",
+      "toll": "It raised its toll by {percent}%: our caravans bring home less.",
+      "fair": "A fair this season: it pays more for every good.",
+      "closed": "{way} cannot be travelled this season.",
+      "brigands": "Brigands on its road: caravans are robbed more often.",
+      "trust": "The {faction} trust us: better prices.",
+      "merchant": "Its merchant is at the village now.",
+      "closes": "{way} cannot be travelled in {seasons}."
+    },
+    "by": {
+      "road": "road",
+      "pass": "the pass",
+      "river": "river",
+      "sea": "sea"
+    },
+    "way_name": {
+      "road": "The road",
+      "pass": "The pass",
+      "river": "The river",
+      "sea": "The sea route"
     }
   }
 }

@@ -34,7 +34,8 @@
     "follow": "Follow",
     "unfollow": "Stop following",
     "tints": "Tints",
-    "show_on_map": "Show on map"
+    "show_on_map": "Show on map",
+    "prices": "Prices"
   },
   "paused": "PAUSED",
   "tip_heading": "TIP {index}/{count}",

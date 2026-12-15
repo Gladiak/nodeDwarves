@@ -216,10 +216,11 @@ function ensureGuildPanelState(state) {
   }
 }
 
-// Trade panel state (UI only, `trade.money`): open, the tab (Markets, Books), the selected town and the Books' scroll.
+// Trade panel state (UI only, `trade.money`): open, the tab (Today, Towns, Books, House), the selected town, whether
+// its prices are shown and the scroll.
 function ensureTradePanelState(state) {
   if (!state.ui) state.ui = {};
-  if (!state.ui.tradePanel) state.ui.tradePanel = { open: false, tab: 0, town: null, scroll: 0 };
+  if (!state.ui.tradePanel) state.ui.tradePanel = { open: false, tab: 0, town: null, detail: false, scroll: 0 };
 }
 
 // Close the trade panel.
@@ -242,6 +243,7 @@ function toggleTradePanel(state) {
   }
   state.ui.tradePanel.open = true;
   state.ui.tradePanel.scroll = 0;
+  state.ui.tradePanel.detail = false;
   state.ui.inspect.open = false;
   state.ui.legend.open = false;
   state.ui.telemetryPanel.open = false;
@@ -251,8 +253,8 @@ function toggleTradePanel(state) {
   closeSaveMap(state);
 }
 
-// Arrow keys on the trade panel: left and right change the tab; up and down select a town on Markets and scroll
-// the other tabs. False when the panel is closed.
+// Arrow keys on the trade panel: left and right change the tab; up and down select a town on Towns (and scroll a
+// town's prices) and scroll the other tabs. False when the panel is closed.
 function moveTradePanel(state, config, runtime, dx, dy) {
   const panel = state.ui && state.ui.tradePanel;
   if (!panel || !panel.open) return false;
@@ -261,16 +263,38 @@ function moveTradePanel(state, config, runtime, dx, dy) {
     panel.tab = clampIndex((Number(panel.tab) || 0) + dx, tabs.length);
     panel.tabId = tabs[panel.tab];
     panel.scroll = 0;
+    panel.detail = false;
     return true;
   }
-  if (tabs[panel.tab] !== 'markets') {
+  if (tabs[panel.tab] !== 'towns' || panel.detail) {
     panel.scroll = Math.max(0, Math.min(tradePanelMaxScroll(state, config, runtime), (Number(panel.scroll) || 0) + dy));
     return true;
   }
-  const towns = townList(state);
+  const towns = townList(state, config);
   if (!towns.length) return true;
   const current = Math.max(0, towns.findIndex((town) => town.id === panel.town));
   panel.town = towns[clampIndex(current + dy, towns.length)].id;
+  return true;
+}
+
+// Enter on the trade panel's Towns tab: the selected town's prices. False when nothing opens.
+function openTradeDetail(state, config) {
+  const panel = state.ui && state.ui.tradePanel;
+  if (!panel || !panel.open || panel.detail || tradeTabs(config)[panel.tab] !== 'towns') return false;
+  const towns = townList(state, config);
+  if (!towns.length) return false;
+  if (!towns.some((town) => town.id === panel.town)) panel.town = towns[0].id;
+  panel.detail = true;
+  panel.scroll = 0;
+  return true;
+}
+
+// Esc or Backspace on a town's prices: back to the towns.
+function closeTradeDetail(state) {
+  const panel = state.ui && state.ui.tradePanel;
+  if (!panel || !panel.open || !panel.detail) return false;
+  panel.detail = false;
+  panel.scroll = 0;
   return true;
 }
 
@@ -466,6 +490,6 @@ module.exports = {
   ensureInspectState, ensureLegendState, ensureTelemetryPanelState, ensureWarriorPanelState, ensureEventLogState,
   ensureSaveMapState, ensureGuildPanelState, openInspect, closeInspect, toggleLegend, toggleInspect,
   toggleTelemetryPanel, toggleWarriorPanel, closeGuildPanel, toggleGuildPanel, moveGuildSelection, clampIndex,
-  openGuildDetail, closeGuildDetail, ensureTradePanelState, closeTradePanel, toggleTradePanel, moveTradePanel, toggleEventLogPanel, moveEventLogOffset, cycleEventLogFilter,
+  openGuildDetail, closeGuildDetail, ensureTradePanelState, closeTradePanel, toggleTradePanel, moveTradePanel, openTradeDetail, closeTradeDetail, toggleEventLogPanel, moveEventLogOffset, cycleEventLogFilter,
   normalizeEventLogFilter, moveTelemetryPanelPage, moveInspect, closeSaveMap, moveTelemetryPanelScroll,
 };

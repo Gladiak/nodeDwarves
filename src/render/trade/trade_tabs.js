@@ -1,15 +1,13 @@
 'use strict';
 
-// The trade panel's Routes and House tabs (TRADE.md 12.1, the Merchants' stages 2 and 3; the looks 2A, 2B and 3B the
-// user chose). Routes: the colony's caravans and ships on their way as trip bars (out, market, back), the route to
-// each town (by land or by ship, what it would sell and buy and what it is worth), the trading post and the ships,
-// why the next caravan waits, the last trips and the tally. House: the merchant house's name and head, the rank
-// ladder, the way to the next rank, the ranks as cards (what each gives, held or next), the Kontore (goods kept in
-// the towns) and the house's story. Read-only, RNG-free.
+// The trade panel's House tab and the caravans' pieces its Today tab draws (TRADE.md 12.1, the Merchants' stages 2
+// and 3; the look 3B the user chose): a caravan's trip bar (out, market, back), why the next caravan waits, and the
+// House tab: the merchant house's name and head, the rank ladder, the way to the next rank, the ranks as cards
+// (what each gives, held or next), the Kontore (goods kept in the towns) and the house's story. Read-only, RNG-free.
 
 const { seg, rowLength, fitRow, spreadRow, rowToLine, sectionRule, shareBar, buildCard } = require('../guild/guild_visuals');
 const { wrapLine } = require('../format');
-const { brigandsChance, caravanSettings, caravansOn, holdReason, tradingPost, wayTo } = require('../../simulation/economy/caravans');
+const { caravanSettings, holdReason, tradingPost } = require('../../simulation/economy/caravans');
 const { houseEffects, houseOn, ranksOf } = require('../../simulation/economy/merchant_house');
 const { t } = require('../../i18n');
 
@@ -19,11 +17,6 @@ const blank = () => ({ text: '', colorKey: null });
 
 function formatNumber(config, value) {
   return Math.round(Number(value) || 0).toLocaleString(config.display && config.display.language === 'it' ? 'it-IT' : 'en-US');
-}
-
-function signed(config, value) {
-  const rounded = Math.round(Number(value) || 0);
-  return `${rounded >= 0 ? '+' : '−'}${formatNumber(config, Math.abs(rounded))}`;
 }
 
 function goodName(config, good) {
@@ -67,33 +60,6 @@ function tripBar(caravan, width, marketTicks) {
   return cells;
 }
 
-function caravanLines(state, config, width) {
-  const caravans = state.trade.caravans;
-  const lines = [rowToLine(sectionRule(t(config, 'trade.routes.on_road'), width))];
-  if (!caravans.active.length) {
-    lines.push(...textLines(waitingText(state, config), width, 'menu_muted'));
-    return lines;
-  }
-  const marketTicks = num(caravanSettings(config).marketTicks, 8);
-  for (const caravan of caravans.active) {
-    const town = state.trade.towns.find((entry) => entry.id === caravan.townId);
-    const name = town ? town.name : '—';
-    const title = caravan.kind === 'ship'
-      ? t(config, 'trade.routes.ship_to', { ship: caravan.shipName || '—', town: name, crew: caravan.memberIds.length })
-      : t(config, 'trade.routes.caravan_to', { town: name, carriers: caravan.memberIds.length, animals: num(caravan.animals) });
-    const phase = t(config, `trade.routes.phase.${caravan.recalled ? 'recalled' : caravan.phase}`, { ticks: Math.max(0, num(caravan.phaseTicks)) });
-    lines.push(rowToLine(spreadRow([seg(caravan.kind === 'ship' ? 'Ü ' : '♞ ', 'trading_post'), seg(title, 'menu_value')], [seg(phase, caravan.recalled ? 'report_bad' : 'menu_muted')], width)));
-    lines.push(rowToLine(fitRow([seg('  '), ...tripBar(caravan, Math.max(8, Math.min(60, width - 4)), marketTicks)], width)));
-    const cargo = caravan.phase === 'out' ? goodsList(config, caravan.cargo) : goodsList(config, caravan.bought);
-    const parts = [];
-    if (cargo) parts.push(t(config, caravan.phase === 'out' ? 'trade.routes.carries' : 'trade.routes.brings', { goods: cargo }));
-    if (caravan.phase !== 'out') parts.push(t(config, 'trade.routes.coins', { coins: signed(config, num(caravan.coinsIn) - num(caravan.coinsOut)) }));
-    if (caravan.robbed) parts.push(t(config, 'trade.routes.was_robbed'));
-    if (parts.length) lines.push(...textLines(parts.join(' · '), width, 'menu_text', '  '));
-  }
-  return lines;
-}
-
 // Why no caravan is on the road (or the next one waits).
 function waitingText(state, config) {
   if (!tradingPost(state)) return t(config, 'trade.routes.no_post', { population: num((caravanSettings(config).post || {}).minPopulation, 40) });
@@ -102,87 +68,6 @@ function waitingText(state, config) {
   const profit = num((caravanSettings(config).dispatch || {}).minProfit, 400);
   const worth = state.trade.caravans.routes.some((route) => route.mode && route.open && num(route.worth) >= profit);
   return t(config, worth ? 'trade.routes.hold.waiting' : 'trade.routes.hold.none');
-}
-
-function routeTable(state, config, width) {
-  const caravans = state.trade.caravans;
-  const lines = [rowToLine(sectionRule(t(config, 'trade.routes.routes'), width))];
-  const best = Math.max(0, ...caravans.routes.map((route) => (route.open && route.mode ? num(route.worth) : 0)));
-  const nameWidth = 14;
-  const modeWidth = 10;
-  lines.push(rowToLine(fitRow([
-    seg(t(config, 'trade.markets.town').padEnd(nameWidth), 'menu_muted'),
-    seg(t(config, 'trade.routes.by').padEnd(modeWidth), 'menu_muted'),
-    seg(t(config, 'trade.routes.plan'), 'menu_muted'),
-  ], width)));
-  for (const town of state.trade.towns) {
-    const route = caravans.routes.find((entry) => entry.townId === town.id) || { mode: wayTo(state, config, town, tradingPost(state)), sell: [], buy: [], worth: 0, open: true };
-    const mode = !route.mode ? t(config, 'trade.routes.mode.none') : t(config, `trade.routes.mode.${route.mode}`);
-    const sell = route.sell.map((entry) => `${goodName(config, entry.good)} ${formatNumber(config, entry.units)}`).join(', ');
-    const buy = route.buy.map((entry) => `${goodName(config, entry.good)} ${formatNumber(config, entry.units)}`).join(', ');
-    const brigands = route.mode === 'land' ? brigandsChance(state, config, town) : 0;
-    const warning = brigands > 0 ? t(config, 'trade.routes.brigands', { percent: Math.round(brigands * 100) }) : '';
-    const plan = !route.open ? t(config, 'trade.markets.closed')
-      : [warning, sell && t(config, 'trade.routes.sells', { goods: sell }), buy && t(config, 'trade.routes.buys', { goods: buy })].filter(Boolean).join('; ')
-        || t(config, 'trade.routes.nothing');
-    const isBest = route.open && route.mode && best > 0 && num(route.worth) === best;
-    const left = [
-      seg(isBest ? '▶ ' : '  ', 'menu_heading'),
-      seg(String(town.name).slice(0, nameWidth - 2).padEnd(nameWidth - 2), isBest ? 'menu_selected' : 'menu_value'),
-      seg(mode.padEnd(modeWidth), route.mode ? 'menu_text' : 'menu_muted'),
-      seg(plan, route.open ? 'menu_text' : 'menu_muted'),
-    ];
-    const right = route.open && num(route.worth) > 0 ? [seg(`${formatNumber(config, route.worth)} ¤`, isBest ? 'report_good' : 'menu_muted')] : [];
-    lines.push(rowToLine(spreadRow(left, right, width)));
-  }
-  lines.push(...textLines(t(config, 'trade.routes.explain', { profit: formatNumber(config, num((caravanSettings(config).dispatch || {}).minProfit, 400)) }), width, 'menu_muted'));
-  return lines;
-}
-
-function fleetLines(state, config, width) {
-  const caravans = state.trade.caravans;
-  const lines = [rowToLine(sectionRule(t(config, 'trade.routes.post_section'), width))];
-  const post = tradingPost(state);
-  const effects = houseEffects(state, config);
-  const facts = [
-    post ? t(config, 'trade.routes.post_at', { x: post.x, y: post.y }) : t(config, 'trade.routes.no_post', { population: num((caravanSettings(config).post || {}).minPopulation, 40) }),
-    t(config, 'trade.routes.at_once', { count: effects.maxActive }),
-  ];
-  if (caravans.ships.length) facts.push(t(config, 'trade.routes.ships', { names: caravans.ships.map((ship) => ship.name).join(', ') }));
-  else if (!effects.ships) facts.push(t(config, 'trade.routes.ships_rank'));
-  const stats = caravans.stats;
-  facts.push(t(config, 'trade.routes.tally', { trips: stats.trips, voyages: stats.voyages, robbed: stats.robbed, lost: stats.lost, deaths: stats.deaths }));
-  facts.forEach((fact) => lines.push(...textLines(fact, width, 'menu_text', '· ')));
-  return lines;
-}
-
-function tripLog(state, config, width) {
-  const caravans = state.trade.caravans;
-  const lines = [rowToLine(sectionRule(t(config, 'trade.routes.last_trips'), width))];
-  const entries = [...(caravans.log || [])].reverse();
-  if (!entries.length) lines.push(rowToLine(fitRow([seg(t(config, 'trade.routes.no_trips'), 'menu_muted')], width)));
-  for (const entry of entries) {
-    const parts = [];
-    if (goodsList(config, entry.sold)) parts.push(t(config, 'trade.books.sold', { goods: goodsList(config, entry.sold) }));
-    if (goodsList(config, entry.bought)) parts.push(t(config, 'trade.books.bought', { goods: goodsList(config, entry.bought) }));
-    if (entry.recalled) parts.push(t(config, 'trade.routes.phase.recalled', { ticks: 0 }));
-    if (entry.robbed) parts.push(t(config, 'trade.routes.was_robbed'));
-    const who = t(config, entry.kind === 'ship' ? 'trade.books.who_ship' : 'trade.books.who_caravan', { town: entry.town });
-    const left = [seg(entry.kind === 'ship' ? 'Ü ' : '♞ ', 'trading_post'), seg(`${who}: `, 'menu_value'), seg(parts.join('; ') || t(config, 'trade.routes.nothing'), 'menu_text')];
-    lines.push(rowToLine(spreadRow(left, [seg(`${signed(config, entry.coins)} ¤`, entry.coins >= 0 ? 'report_good' : 'report_bad')], width)));
-  }
-  return lines;
-}
-
-// The Routes tab's lines (scrolled by the panel).
-function routeLines(state, config, width) {
-  if (!caravansOn(config) || !state.trade.caravans) return textLines(t(config, 'trade.routes.off'), width, 'menu_muted');
-  return [
-    ...caravanLines(state, config, width), blank(),
-    ...routeTable(state, config, width), blank(),
-    ...fleetLines(state, config, width), blank(),
-    ...tripLog(state, config, width),
-  ];
 }
 
 // --- House ---------------------------------------------------------------------------------------------------
@@ -313,4 +198,4 @@ function houseLines(state, config, width) {
   return lines;
 }
 
-module.exports = { houseLines, routeLines };
+module.exports = { houseLines, tripBar, waitingText };

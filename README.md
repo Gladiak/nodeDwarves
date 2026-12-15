@@ -81,7 +81,9 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
   caravans on the trade roads and ships at sea (robbers and storms included), work for export, mercenaries in the
   raid seasons and a merchant house rising through seven ranks; the council keeps what the colony needs and what the
   next upgrades take. Wealth has a price: a rich hold draws more beasts and brigands to its busiest road, and the towns
-  raise tolls, go to war, starve (the council may send grain for their goodwill) and hold fairs. 🎪
+  raise tolls, go to war, starve (the council may send grain for their goodwill) and hold fairs. 🎪 The council
+  trades by itself; the trade panel (`t`) tells in plain words what it sells and buys today and why, how the
+  treasury goes, each town's dealings with the colony and the year's books.
 - 🧭 **Ventures**: the Explorers' Guild sends parties of idle dwarves on missions off the map, the Warrior League
   holds tournaments, merchants and outside camps trade, and the ruins of a lost civilization hold artifacts.
 - 🏔️ **Every world its own**: twelve kinds, from a sea coast with islands to a plateau cut by canyons, with
@@ -134,7 +136,7 @@ Your first game opens with seven tips; press the key a tip suggests, or `Tab` to
 - ⏯️ `Space` pause, `[` / `]` speed (`0.5x` to `100x`), `.` one tick
 - 💾 `s` save, `Esc` close a panel (twice with none open: save and back to the menu)
 - 📡 `h` Colony Report (←/→ pages, ↑/↓ scroll), `e` Event Log (`f` filter), `i` dwarves, `w` Warrior League,
-  `g` Explorers' Guild, `t` trade (markets, routes, books, the merchant house), `l` legend, `o` map overlays
+  `g` Explorers' Guild, `t` trade (today, the towns with Enter for a town's prices, the books, the merchant house), `l` legend, `o` map overlays
 - 🔎 `x` the lens: a cursor over the map naming the tile, what stands on it, the dwarves there and **why** something
   is off (a full house, a dry well, an untended field). Arrows move it, `Tab` jumps to the next dwarf or building,
   `f` follows a dwarf, `1`-`6` tint the map (fertility, water, forest, pasture, danger, a dwarf's way to work), `d`
