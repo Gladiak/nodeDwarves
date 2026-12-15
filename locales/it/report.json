@@ -213,7 +213,8 @@
     "lode_deep": "Profondo",
     "lode_pace": "Ritmo",
     "lode_end": "Fine dell'era",
-    "trade": "Commercio"
+    "trade": "Commercio",
+    "water_quality": "Acqua pulita"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -484,7 +485,11 @@
     "trade": "¤ {coins}, {balance} quest'anno",
     "trade_quiet": "Ancora nessun affare quest'anno.",
     "trade_costs": "Il commercio costa più di quanto porta: il consiglio compra ciò che manca.",
-    "trade_pays": "Il commercio rende, soprattutto con {good}."
+    "trade_pays": "Il commercio rende, soprattutto con {good}.",
+    "water_quality": "{fouled} pozzi contaminati su {wells}, {deep} approfonditi",
+    "water_quality_fouled": "Una latrina sta accanto a un pozzo: chi beve lì si ammala ({count} focolai dall'acqua finora).",
+    "water_quality_drought": "Anno di siccità: i pozzi poco profondi danno meno finché non vengono approfonditi.",
+    "water_quality_good": "Nessuna latrina contamina un pozzo."
   },
   "buildings": {
     "house_one": "{count} casa",

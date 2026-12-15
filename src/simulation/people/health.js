@@ -23,6 +23,7 @@ const { hasInputs, consumeInputs } = require('../economy/resources');
 const { getLeverSetting } = require('../council/levers');
 const { getTechniqueFactor, addPractice } = require('./knowledge');
 const { guildFactor } = require('../guild/guild_effects');
+const { waterQualitySettings, waterThreat, foulingSources, siteGuard } = require('./water_quality');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -205,6 +206,22 @@ function infect(state, dwarf, settings, record) {
   return true;
 }
 
+// REALISM.md R1: the season's water outbreak. The threat (`water_quality.js` `waterThreat`) is kept in
+// `record.water` for the lens and the report; an outbreak is seeded among the dwarves who drink fouled water and, when
+// a fouled well is among their sources, traced to the wells (the council then moves the latrines that foul them).
+function waterOutbreak(state, config, quality, settings, record, tick) {
+  const threat = waterThreat(state, config, quality);
+  record.water = { ...(record.water || {}), fouledWells: threat.fouledWells, wellShare: +threat.wellShare.toFixed(4),
+    riverShare: +threat.riverShare.toFixed(4), chance: +threat.chance.toFixed(4) };
+  if (!(threat.chance > 0) || !threat.drinkers.length || !(Math.random() < threat.chance)) return;
+  record.stats.outbreaks += 1;
+  record.stats.waterOutbreaks = num(record.stats.waterOutbreaks) + 1;
+  if (!record.outbreak) record.outbreak = { startedTick: tick };
+  if (threat.wellShare > 0) record.water.traced = true;
+  const seeds = Math.max(1, Math.ceil(threat.drinkers.length * settings.seedShare));
+  for (let n = 0; n < seeds; n += 1) infect(state, threat.drinkers[Math.floor(Math.random() * threat.drinkers.length)], settings, record);
+}
+
 function updateHealth(state, config, runtime) {
   const settings = getHealthSettings(config);
   const record = ensureHealthState(state);
@@ -224,6 +241,9 @@ function updateHealth(state, config, runtime) {
         const seeds = Math.max(1, Math.ceil(population * settings.seedShare));
         for (let n = 0; n < seeds; n += 1) infect(state, state.dwarves[Math.floor(Math.random() * state.dwarves.length)], settings, record);
       }
+      // REALISM.md R1: fouled water seeds its own outbreak among the dwarves who drink it (a draw only with the switch on).
+      const quality = waterQualitySettings(config);
+      if (quality.enabled) waterOutbreak(state, config, quality, settings, record, tick);
     }
   }
   if (tick % settings.interval !== 0) return;
@@ -276,10 +296,13 @@ function updateHealth(state, config, runtime) {
   if (tick % (settings.interval * 10) === 0) {
     record.planned = record.planned.filter((site) => isBuildableCell(state, runtime, site.x, site.y));
     const wanted = Math.ceil(state.dwarves.length / perLatrine(state, settings));
-    if (settings.levels.enabled) {
-      planLatrineLevels(state, runtime, settings, record, wanted);
+    const quality = waterQualitySettings(config);
+    if (quality.enabled && planLatrineMove(state, config, runtime, settings, quality, record)) {
+      // A latrine moved away from a well this round; the plan goes on at the next.
+    } else if (settings.levels.enabled) {
+      planLatrineLevels(state, runtime, settings, record, wanted, latrineSiting(state, config));
     } else if (record.planned.length === 0 && latrines(state).length < wanted) {
-      const best = findSite(state, runtime, record, settings.siteRadius);
+      const best = findLatrineSite(state, runtime, record, settings, latrineSiting(state, config));
       if (best) record.planned.push(best);
     }
     planHospital(state, runtime, settings, record);
@@ -290,7 +313,7 @@ function updateHealth(state, config, runtime) {
 // (the nearest to the village centre among equals) is raised, and only when every latrine is at its maximum is a
 // new one built. One raise or one site at a time; a raise whose latrine is gone is dropped. `record.raises` exists
 // only with the switch on.
-function planLatrineLevels(state, runtime, settings, record, wanted) {
+function planLatrineLevels(state, runtime, settings, record, wanted, siting = null) {
   const built = latrines(state);
   record.raises = (record.raises || []).filter((id) => built.some((structure) => structure.id === id && latrineLevel(structure) < settings.levels.levelMax));
   if (record.planned.length > 0 || record.raises.length > 0) return;
@@ -304,12 +327,44 @@ function planLatrineLevels(state, runtime, settings, record, wanted) {
     record.raises.push(raisable[0].id);
     return;
   }
-  const best = findSite(state, runtime, record, settings.siteRadius);
+  const best = findLatrineSite(state, runtime, record, settings, siting);
   if (best) record.planned.push(best);
 }
 
-// Nearest buildable non-fertile cell 3 to `radius` steps from the village centre, apart from planned sites.
-function findSite(state, runtime, record, radius) {
+// REALISM.md R1 siting: with water quality on, a latrine keeps `reach` from every well, the planned well site and the
+// rivers, and the search widens to `latrineMaxRadius` once none is left within `siteRadius`; null when off.
+function latrineSiting(state, config) {
+  const quality = waterQualitySettings(config);
+  if (!quality.enabled || !quality.siting) return null;
+  const planned = state.waterWorks && state.waterWorks.planned ? [state.waterWorks.planned] : [];
+  return { guard: siteGuard(state, ['well'], planned, quality.reach, true), maxRadius: quality.latrineMaxRadius };
+}
+
+// A latrine site: `findSite` within `siteRadius`, with R1's siting the guard and the wider search.
+function findLatrineSite(state, runtime, record, settings, siting) {
+  const best = findSite(state, runtime, record, settings.siteRadius, siting && siting.guard);
+  if (best || !siting || !(siting.maxRadius > settings.siteRadius)) return best;
+  return findSite(state, runtime, record, siting.maxRadius, siting.guard);
+}
+
+// REALISM.md R1: once an outbreak was traced to a fouled well (`record.water.traced`), the council moves the latrines
+// that foul a well, one at a time: a new site is planned (`moves` names the latrine it replaces) and the old latrine
+// comes down when the new one is built, which takes its level. True when a move was planned this round.
+function planLatrineMove(state, config, runtime, settings, quality, record) {
+  if (!quality.relocate || !quality.siting || !(record.water && record.water.traced)) return false;
+  if (record.planned.some((site) => site.moves)) return true;
+  if (record.planned.length > 0 || (record.raises || []).length > 0) return false;
+  const fouling = foulingSources(state, quality.reach, quality.sources).filter((structure) => structure.type === 'latrine');
+  if (!fouling.length) return false;
+  const best = findLatrineSite(state, runtime, record, settings, latrineSiting(state, config));
+  if (!best) return false;
+  record.planned.push({ ...best, moves: fouling[0].id });
+  return true;
+}
+
+// Nearest buildable non-fertile cell 3 to `radius` steps from the village centre, apart from planned sites (and, with
+// a `guard`, from the cells it refuses).
+function findSite(state, runtime, record, radius, guard = null) {
   const center = getVillageCenter(state, runtime) || { x: 0, y: 0 };
   const taken = new Set([...record.planned, ...(record.hospitalPlanned || [])].map((site) => `${site.x},${site.y}`));
   let best = null;
@@ -323,6 +378,7 @@ function findSite(state, runtime, record, radius) {
       const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
       if (!type || type === 'fertile') continue;
       if (!isBuildableCell(state, runtime, x, y)) continue;
+      if (guard && guard(x, y)) continue;
       best = { x, y };
       bestDistance = distance;
     }
@@ -415,8 +471,17 @@ registerTaskProvider({
       if (!hasInputs(state.stockpile, settings.buildCost)) return;
       consumeInputs(state.stockpile, settings.buildCost);
     }
-    state.structures.push(createStructure(state, config, 'latrine', site.x, site.y));
+    const latrine = createStructure(state, config, 'latrine', site.x, site.y);
+    state.structures.push(latrine);
     record.stats.built += 1;
+    // REALISM.md R1: a moved latrine comes down once its new site stands, and the new one takes its level.
+    const moved = site.moves ? latrines(state).find((structure) => structure.id === site.moves) : null;
+    if (moved) {
+      if (latrineLevel(moved) > 1) latrine.level = latrineLevel(moved);
+      state.structures = state.structures.filter((structure) => structure !== moved);
+      record.raises = record.raises ? record.raises.filter((id) => id !== moved.id) : record.raises;
+      record.stats.moved = num(record.stats.moved) + 1;
+    }
   },
 });
 

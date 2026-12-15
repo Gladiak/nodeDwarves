@@ -14,6 +14,7 @@ const { getTempleOutputMultiplier } = require('../culture/temple');
 const { getSchismModifier } = require('../culture/schism');
 const { getWorldEventModifier, getWorldEventTargetBoost } = require('../conflict/world_events');
 const { getTerrainResourceRatio } = require('../land/terrain');
+const { waterQualitySettings, wellYieldFactor } = require('../people/water_quality');
 const { pickTerrainResourceTarget } = require('../land/terrain_targets');
 
 // Regenerate resource nodes based on config, season, and weather multipliers.
@@ -53,6 +54,13 @@ function regenerateNodes(state, config) {
   // the whole-unit floor drops (a winter drought floors a well's 5 x 0.25 x 0.72 = 0.9 to nothing).
   const regenScale = regenConfig.scale && typeof regenConfig.scale === 'object' ? regenConfig.scale : null;
   const fractional = Array.isArray(regenConfig.fractional) && regenConfig.fractional.length ? new Set(regenConfig.fractional) : null;
+  // REALISM.md R1, the water table: in a drought year a shallow well regrows at `droughtYield` (the named factor
+  // `drought` of `wellRegen`), a deepened well holds its yield; only with water quality on.
+  const quality = waterQualitySettings(config);
+  const droughtYear = quality.enabled && Boolean(state.climate && state.climate.current && state.climate.current.drought);
+  const wellsAt = droughtYear
+    ? new Map((state.structures || []).filter((s) => s && s.type === 'well').map((s) => [`${s.x},${s.y}`, s])) : null;
+  if (droughtYear) composeModifiers(state, config, 'wellRegen', 'water', 1, [['drought', quality.droughtYield]]);
 
   for (const node of state.nodes) {
     // Cisterns fill only from the rain (coastal_water.js).
@@ -77,6 +85,7 @@ function regenerateNodes(state, config) {
     } else {
       baseDelta *= multiplier * weatherRegen * mythRegen * schismNodeRegen;
     }
+    if (wellsAt && node.source === 'well') baseDelta *= wellYieldFactor(state, quality, wellsAt.get(`${node.x},${node.y}`));
 
     let nodeDelta = Math.floor(baseDelta);
     if (node.source === 'field') {

@@ -5723,6 +5723,31 @@
       },
       "buildTicks": 120,
       "siteRadius": 10
+    },
+    "waterQuality": {
+      "enabled": false,
+      "reach": 3,
+      "riverReach": 12,
+      "riverShare": 0.5,
+      "seedPerFouledWell": 0.6,
+      "sources": [
+        "latrine"
+      ],
+      "drinkReach": 12,
+      "siting": true,
+      "latrineMaxRadius": 20,
+      "relocate": true,
+      "droughtYield": 0.6,
+      "deepWellLevel": 2,
+      "deepen": {
+        "enabled": true,
+        "cost": {
+          "wood": 6,
+          "stone": 8
+        },
+        "ticks": 40,
+        "omenBelow": 0.85
+      }
     }
   },
   "demography": {

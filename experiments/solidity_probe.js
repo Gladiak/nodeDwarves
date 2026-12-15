@@ -7,6 +7,8 @@ every season, then judges four axes with the thresholds fixed with the user befo
   self-sufficiency  food and drink produced against need in the worst season of each year, food months in store
   workforce         able adults against the labor asked, dependants per adult
   advance           Underrealm depth, ruins, expeditions, artifacts, cycle ends (measured only)
+  realism           REALISM.md stage 0, measured only: idle by season, fields rotted, outbreaks (from wells too),
+                    wells fouled by a latrine, food by source, deaths by cause
 Population is reported only. Measurement only: it never writes models/ or config.json, and the tracker only reads
 the state (a tracked game is identical to an untracked one).
 
@@ -99,7 +101,10 @@ function drinkTotal(state, beerWeight) {
 function createTracker(config, profile, stopAtCycle) {
   const sim = { lifeStages: require(path.join(ROOT, 'src', 'simulation', 'people', 'life_stages')),
     castes: require(path.join(ROOT, 'src', 'simulation', 'people', 'castes')),
-    tasks: require(path.join(ROOT, 'src', 'simulation', 'economy', 'v2_tasks')) };
+    tasks: require(path.join(ROOT, 'src', 'simulation', 'economy', 'v2_tasks')),
+    water: require(path.join(ROOT, 'src', 'simulation', 'people', 'water_quality')) };
+  // REALISM.md stage 0: the reach at which a latrine fouls a well, read with the switch off too.
+  const foulReach = sim.water.waterQualitySettings(config).reach || 3;
   const { resolveYearTicks } = require(path.join(ROOT, 'src', 'telemetry', 'vitals'));
   const yearTicks = resolveYearTicks(config);
   const consumption = config.consumption || {};
@@ -124,10 +129,18 @@ function createTracker(config, profile, stopAtCycle) {
     started: Number(state.ruins && state.ruins.stats && state.ruins.stats.started || 0),
     won: Number(state.ruins && state.ruins.stats && state.ruins.stats.successes || 0),
     lost: Number(state.ruins && state.ruins.stats && state.ruins.stats.failures || 0),
+    // REALISM.md stage 0: fields sown and rotted, outbreaks (from a fouled well too) and food produced by source.
+    sown: Number(state.agriculture && state.agriculture.stats && state.agriculture.stats.sown || 0),
+    rotted: Number(state.agriculture && state.agriculture.stats && state.agriculture.stats.rotted || 0),
+    outbreaks: Number(state.health && state.health.stats && state.health.stats.outbreaks || 0),
+    waterOutbreaks: Number(state.health && state.health.stats && state.health.stats.waterOutbreaks || 0),
+    foodBy: { ...((state.production && state.production.totals && state.production.totals.produced
+      && state.production.totals.produced.food) || {}) },
   });
   const openSeason = (index) => ({ s: index, n: 0, pop: 0, adults: 0, children: 0, elders: 0, able: 0, busy: 0, open: 0,
     distress: 0, hungry: 0, thirsty: 0, levy: 0, needFood: 0, needDrink: 0, food: 0, drink: 0, avoidable: 0, deaths: {}, births: 0,
-    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, houses: 0, structures: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0, explorers: 0, rank: null, boons: {} });
+    expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, houses: 0, structures: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0, explorers: 0, rank: null, boons: {},
+    name: null, sown: 0, rotted: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {}, fouled: 0, fouling: 0, latrines: 0 });
   const seenParties = new WeakSet();
   const guild = {};
   const partyMin = Math.max(1, Math.floor(Number(config.ruins && config.ruins.expedition && config.ruins.expedition.partySizeMin || 1)));
@@ -151,7 +164,8 @@ function createTracker(config, profile, stopAtCycle) {
         // A cycle end replaces the state: its counters start again from zero.
         milestones.cycles.push(tick);
         cycle = cycleNow;
-        last = { deaths: {}, births: 0, food: 0, drink: 0, brewed: 0, drawn: 0, started: 0, won: 0, lost: 0 };
+        last = { deaths: {}, births: 0, food: 0, drink: 0, brewed: 0, drawn: 0, started: 0, won: 0, lost: 0,
+          sown: 0, rotted: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {} };
       }
       if (last) {
         for (const [cause, count] of Object.entries(now.deaths)) {
@@ -169,6 +183,11 @@ function createTracker(config, profile, stopAtCycle) {
         cur.expeditions += counter(now.started, last.started);
         cur.won += counter(now.won, last.won);
         cur.lost += counter(now.lost, last.lost);
+        for (const key of ['sown', 'rotted', 'outbreaks', 'waterOutbreaks']) cur[key] += Math.max(0, counter(now[key], last[key]));
+        for (const [source, value] of Object.entries(now.foodBy)) {
+          const delta = Math.max(0, counter(Number(value) || 0, Number(last.foodBy[source] || 0)));
+          if (delta > 0) cur.foodBy[source] = (cur.foodBy[source] || 0) + delta;
+        }
       }
       last = now;
       const depth = Number(state.underrealm && state.underrealm.maxUnlockedDepth || 0);
@@ -232,6 +251,11 @@ function createTracker(config, profile, stopAtCycle) {
       cur.drinkMonths = Number(need.water) > 0 ? drink / (Number(need.water) * monthTicks) : null;
       cur.beerMonths = Number(need.water) > 0 ? Math.max(0, Number(stock.beer || 0)) * beerWeight / (Number(need.water) * monthTicks) : null;
       cur.wells = (state.structures || []).filter((structure) => structure.type === 'well').length;
+      // REALISM.md stage 0: the season's name, the wells fouled by a latrine and the latrines fouling one.
+      cur.name = state.season && state.season.name ? state.season.name : cur.name;
+      cur.fouled = sim.water.fouledWells(state, foulReach).length;
+      cur.fouling = sim.water.foulingSources(state, foulReach).length;
+      cur.latrines = (state.structures || []).filter((structure) => structure.type === 'latrine').length;
       // Map crowding (EVIDENCE.md 6.2): houses and all structures standing at the last sample.
       cur.houses = (state.structures || []).filter((structure) => structure.type === 'house').length;
       cur.structures = (state.structures || []).length;
@@ -361,8 +385,32 @@ function judgeGame(tracker, episode) {
     lost: seasons.reduce((a, s) => a + s.lost, 0), ruinsDeaths: Number(deaths.ruins || 0), deepRaidDeaths: Number(deaths.deepRaid || 0) };
   const second = pops.filter(([tick]) => tick > ticks / 2).map(([, pop]) => pop);
   const population = { secondHalf: mean(second), peak: Math.max(0, ...pops.map(([, pop]) => pop)), final: pops.length ? pops[pops.length - 1][1] : 0 };
-  return { ticks, stability, selfSufficiency, workforce, advance, population,
+  return { ticks, stability, selfSufficiency, workforce, advance, population, realism: realismSummary(seasons),
     solid: stability.pass && selfSufficiency.pass && workforce.pass };
+}
+
+// REALISM.md stage 0, measured only: the idle share of the able adults by season, the fields rotted against the
+// fields sown, outbreaks (and those a fouled well seeded), the wells fouled by a latrine and the latrines fouling a
+// well at the last sample, the food produced by source, and the deaths by cause.
+function realismSummary(seasons) {
+  const idle = {};
+  for (const name of ['spring', 'summer', 'autumn', 'winter']) {
+    const list = seasons.filter((s) => s.name === name && s.able > 0);
+    const able = list.reduce((a, s) => a + s.able, 0);
+    idle[name] = able > 0 ? +((able - list.reduce((a, s) => a + s.busy, 0)) / able).toFixed(4) : null;
+  }
+  const sum = (key) => seasons.reduce((a, s) => a + (Number(s[key]) || 0), 0);
+  const food = {};
+  for (const s of seasons) for (const [source, value] of Object.entries(s.foodBy || {})) food[source] = (food[source] || 0) + value;
+  const foodTotal = Object.values(food).reduce((a, b) => a + b, 0);
+  const deaths = {};
+  for (const s of seasons) for (const [cause, count] of Object.entries(s.deaths || {})) deaths[cause] = (deaths[cause] || 0) + count;
+  const last = seasons.length ? seasons[seasons.length - 1] : {};
+  return { idle, sown: sum('sown'), rotted: sum('rotted'), rottedShare: sum('sown') > 0 ? +(sum('rotted') / sum('sown')).toFixed(4) : null,
+    outbreaks: sum('outbreaks'), waterOutbreaks: sum('waterOutbreaks'), fouled: Number(last.fouled || 0), fouling: Number(last.fouling || 0),
+    wells: Number(last.wells || 0), latrines: Number(last.latrines || 0),
+    food: Object.fromEntries(Object.entries(food).sort((a, b) => b[1] - a[1]).map(([source, value]) => [source, +(foodTotal > 0 ? value / foodTotal : 0).toFixed(4)])),
+    deaths };
 }
 
 // Compact season rows for later reading.
@@ -378,7 +426,9 @@ function seasonRows(seasons) {
       wells: s.wells, houses: s.houses, structures: s.structures, settlements: s.settlements, upgrades: s.upgrades, sites: s.sites, lodges: s.lodges, parties: s.parties, members: s.members, short: s.short,
       // Avoidable deaths by cause and the guild rank at the last sample (stage 2 sizing, EVIDENCE.md 6.1).
       causes: Object.fromEntries(Object.entries(s.deaths || {}).filter(([cause, count]) => count > 0 && AVOIDABLE.includes(cause))), rank: s.rank,
-      boons: Object.fromEntries(Object.entries(s.boons || {}).map(([mission, count]) => [mission, +(count / k).toFixed(2)])) };
+      boons: Object.fromEntries(Object.entries(s.boons || {}).map(([mission, count]) => [mission, +(count / k).toFixed(2)])),
+      // REALISM.md stage 0.
+      name: s.name, sown: s.sown, rotted: s.rotted, outbreaks: s.outbreaks, waterOutbreaks: s.waterOutbreaks, fouled: s.fouled, fouling: s.fouling, latrines: s.latrines };
   });
 }
 
@@ -395,6 +445,8 @@ function runWorker() {
   let trade = null;
   // Surface raids of the first Age and, with `raids.patrols`, the guards' patrols (fights, beasts slain, guards fallen).
   let raids = null;
+  // REALISM.md R1 of the first Age: water outbreaks, whether one was traced to a well, latrines moved, wells deepened.
+  let water = null;
   // The wealth's pull on the raids (`trade.wealthRaids`, E285): the mean and the highest chance factor of the first Age.
   const { wealthPull } = require(path.join(ROOT, 'src', 'simulation', 'economy', 'wealth'));
   const pull = { samples: 0, chance: 0, max: 1, perDwarf: 0 };
@@ -404,6 +456,7 @@ function runWorker() {
       hunting = huntingSummary(state);
       fishery = fisherySummary(state, config);
       trade = tradeSummary(state);
+      water = waterSummary(state);
       const wealth = wealthPull(state, config);
       if (wealth) {
         pull.samples += 1;
@@ -423,7 +476,7 @@ function runWorker() {
     extinction_tick: summary.extinction_tick, outcome_score: summary.outcome_score, births: summary.births, deaths: summary.deaths },
   stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons),
   ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}), ...(fishery ? { fishery } : {}), ...(raids ? { raids } : {}),
-  ...(trade ? { trade } : {}),
+  ...(trade ? { trade } : {}), ...(water ? { water } : {}),
   ...(pull.samples ? { wealth: { chance: +(pull.chance / pull.samples).toFixed(4), max: +pull.max.toFixed(4), perDwarf: Math.round(pull.perDwarf / pull.samples) } } : {}) });
 }
 
@@ -443,6 +496,18 @@ function tradeSummary(state) {
   return { coins: Math.round(record.coins), income: Math.round(record.total.income), expense: Math.round(record.total.expense),
     sold: round(record.total.sold), bought: round(record.total.bought), byKind,
     ...(caravans ? { caravans } : {}), ...(house ? { house } : {}), ...(mercenaries ? { mercenaries } : {}), ...(risks ? { risks } : {}) };
+}
+
+// Water quality so far (REALISM.md R1): water outbreaks, traced, latrines moved, wells deepened and deep, and whether
+// the water ran short in a drought; null while none of it happened.
+function waterSummary(state) {
+  const health = state.health || {};
+  const works = state.waterWorks || {};
+  const out = { waterOutbreaks: Number(health.stats && health.stats.waterOutbreaks || 0), traced: Boolean(health.water && health.water.traced),
+    moved: Number(health.stats && health.stats.moved || 0), deepened: Number(works.stats && works.stats.deepened || 0),
+    deepWells: (state.structures || []).filter((s) => s.type === 'well' && Number(s.level || 1) >= 2).length,
+    droughtShort: works.droughtShort === true };
+  return Object.values(out).some(Boolean) ? out : null;
 }
 
 // Wild herds and hunting so far (E195): food hunted (at the ranges too) against the fields' harvest,
@@ -579,6 +644,12 @@ function report(files) {
       console.log(`  advance: depth ${fmt(g((j) => j.advance.maxDepth))}, expeditions ${fmt(g((j) => j.advance.expeditions), 1)} (won ${fmt(g((j) => j.advance.won), 1)}, lost ${fmt(g((j) => j.advance.lost), 1)}), `
         + `rooms ${fmt(g((j) => Object.keys(j.advance.roomTicks).length), 1)}, artifacts ${fmt(g((j) => Object.keys(j.advance.artifactTicks).length), 1)}, `
         + `cycle ends ${list.filter((r) => r.judged.advance.cycleEnds.length > 0).length}/${list.length}, ruins deaths ${fmt(g((j) => j.advance.ruinsDeaths), 1)}`);
+      const idleOf = (name) => fmt(g((j) => (j.realism ? j.realism.idle[name] : null)));
+      console.log(`  realism (stage 0): idle spring ${idleOf('spring')}, summer ${idleOf('summer')}, autumn ${idleOf('autumn')}, winter ${idleOf('winter')}; `
+        + `rotted ${fmt(g((j) => (j.realism ? j.realism.rottedShare : null)), 4)} of sown; outbreaks ${fmt(g((j) => (j.realism ? j.realism.outbreaks : null)), 1)} `
+        + `(from wells ${fmt(g((j) => (j.realism ? j.realism.waterOutbreaks : null)), 1)}); fouled wells ${fmt(g((j) => (j.realism ? j.realism.fouled : null)), 1)} `
+        + `of ${fmt(g((j) => (j.realism ? j.realism.wells : null)), 1)}, latrines fouling ${fmt(g((j) => (j.realism ? j.realism.fouling : null)), 1)} `
+        + `of ${fmt(g((j) => (j.realism ? j.realism.latrines : null)), 1)}; disease deaths ${fmt(g((j) => (j.realism ? Number(j.realism.deaths.disease || 0) : null)), 2)}`);
       console.log(`  population (reported only): second half ${fmt(g((j) => j.population.secondHalf), 1)}, peak ${fmt(g((j) => j.population.peak), 1)}, final ${fmt(g((j) => j.population.final), 1)}`);
     }
   }

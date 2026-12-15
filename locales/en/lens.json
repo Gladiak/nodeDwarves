@@ -308,7 +308,12 @@
     "idle_levy": "Idle while the food levy calls every hand",
     "well_brackish": "Salt water has risen under the well: it gives nothing until rain refills the lens",
     "fish_scarce": "Fished out: the catch is poor until the stock grows back",
-    "lighthouse_dark": "The lighthouse is dark: no wood in store"
+    "lighthouse_dark": "The lighthouse is dark: no wood in store",
+    "well_fouled_one": "A latrine one cell away fouls this well: those who drink here fall ill with dysentery",
+    "well_fouled_other": "A latrine {count} cells away fouls this well: those who drink here fall ill with dysentery",
+    "well_drought": "Drought year: this shallow well gives {pct}% of its water",
+    "latrine_fouls_one": "This latrine stands too close to a well and fouls it",
+    "latrine_fouls_other": "This latrine stands too close to {count} wells and fouls them"
   },
   "themes": {
     "fertility": {
@@ -438,7 +443,10 @@
     "crossing": "Crossing",
     "weir": "Weir",
     "trade_trips": "Trips",
-    "trade_house": "Merchant house"
+    "trade_house": "Merchant house",
+    "well_depth": "Depth",
+    "well_deep": "deepened: holds its water in a drought",
+    "well_shallow": "shallow: gives less in a drought"
   },
   "lines": {
     "farming": "farming",

@@ -308,7 +308,12 @@
     "idle_levy": "Senza lavoro mentre il prelievo chiama tutti",
     "well_brackish": "L'acqua salata è risalita sotto il pozzo: non dà nulla finché la pioggia non ricarica la falda",
     "fish_scarce": "Pesca eccessiva: il pescato resta scarso finché il pesce non si riproduce",
-    "lighthouse_dark": "Il faro è spento: niente legna in magazzino"
+    "lighthouse_dark": "Il faro è spento: niente legna in magazzino",
+    "well_fouled_one": "Una latrina a una cella contamina il pozzo: chi beve qui si ammala di dissenteria",
+    "well_fouled_other": "Una latrina a {count} celle contamina il pozzo: chi beve qui si ammala di dissenteria",
+    "well_drought": "Anno di siccità: questo pozzo poco profondo dà il {pct}% della sua acqua",
+    "latrine_fouls_one": "Questa latrina è troppo vicina a un pozzo e lo contamina",
+    "latrine_fouls_other": "Questa latrina è troppo vicina a {count} pozzi e li contamina"
   },
   "themes": {
     "fertility": {
@@ -438,7 +443,10 @@
     "crossing": "Attraversamento",
     "weir": "Nassa",
     "trade_trips": "Viaggi",
-    "trade_house": "Casata mercantile"
+    "trade_house": "Casata mercantile",
+    "well_depth": "Profondità",
+    "well_deep": "approfondito: regge la siccità",
+    "well_shallow": "poco profondo: in siccità dà meno"
   },
   "lines": {
     "farming": "agricoltura",

@@ -260,6 +260,25 @@ siting rule stops new fouling. Fouled wells are reported in the lens and the Col
 latrine (demolish and rebuild) when an outbreak traces back to a well. The measured question is whether the
 remedy wins back what the threat costs.
 
+**As built (2026-12-15, `people/water_quality.js`, E289).** Latrines are the only fouling source (decision 2, the
+recommendation). Where the sketch was open, the build chose:
+
+- Each dwarf drinks from the source nearest its home: a well, or a fresh river or lake cell within `drinkReach` 12.
+- The season's water outbreak has the chance `1 - prod(1 - seedPerFouledWell x share)`. Here `share` is the part of
+  the colony drinking from each fouled well, and river water counts at `riverShare` of the seed.
+  `seedPerFouledWell` is 0.6, the chance for a fouled well the whole colony drinks from. The sketch's 0.01 per check
+  would not be seen against the base chance of 0.06.
+- An outbreak is seeded among the drinkers, and counted in `waterOutbreaks`.
+- A fouled river is followed downhill on the elevation layer.
+- The siting rule has its own switch (`siting`), so the threat can be measured without its remedy. With the rule on:
+  - latrines also keep `reach` from rivers;
+  - the latrine search widens to `latrineMaxRadius` 20;
+  - a moved latrine keeps its level.
+- The council deepens shallow wells as `water` tasks (`deepen`: wood 6, stone 8, 40 ticks), once the colony's water
+  ran short in a drought, while the year is a drought or the omen is below 0.85. Deepening on the omen alone spent
+  the stone of 20-99 wells an Age (E289's first run).
+- A deepened well holds its regrowth. A shallow one regrows at `droughtYield` (the factor `drought` of `wellRegen`).
+
 ### 5.2 R2, the farming calendar
 
 Three parts, each its own switch, that bring the work curve back to a farming year:
@@ -435,8 +454,10 @@ Values are first guesses, every switch off.
 ```json
 {
   "health": {
-    "waterQuality": { "enabled": false, "reach": 3, "riverReach": 12, "riverShare": 0.5, "seedPerFouledWell": 0.01,
-      "sources": ["latrine"], "droughtYield": 0.6, "deepWellLevel": 2 },
+    "waterQuality": { "enabled": false, "reach": 3, "riverReach": 12, "riverShare": 0.5, "seedPerFouledWell": 0.6,
+      "sources": ["latrine"], "drinkReach": 12, "siting": true, "latrineMaxRadius": 20, "relocate": true,
+      "droughtYield": 0.6, "deepWellLevel": 2, "deepen": { "enabled": true, "cost": { "wood": 6, "stone": 8 },
+      "ticks": 40, "omenBelow": 0.85 } },
     "diet": { "enabled": false, "groups": { "grain": ["field"], "herd": ["farm"], "wild": ["lodge", "fishery"],
       "greens": ["terrain"] }, "minShare": { "herd": 0.05, "wild": 0.0, "greens": 0.02 },
       "deficiencyLoss": 0.01, "mortalityFactor": 1.5 },
@@ -510,8 +531,8 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 
 | Order | Stage | Value | Cost | Note |
 |---|---|---|---|---|
-| 0 | probe counters | knowledge | low | no game change |
-| 1 | R1 water and disease | high (cause and remedy the player sees) | low | builds on health and wells |
+| 0 | probe counters | knowledge | low | no game change; built and measured (E288) |
+| 1 | R1 water and disease | high (cause and remedy the player sees) | low | builds on health and wells; built behind its switch, reduced test E289 |
 | 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves |
 | 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | after R2 (provisions' sources) |
 | 4 | R4 daylight | medium | low | one factor; the map's nights a presentation choice |
@@ -526,7 +547,7 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 | # | Question | Options | Recommended |
 |---|---|---|---|
 | 1 | The order of the stages | as section 11; another | as section 11, R1 first |
-| 2 | What fouls a well | latrines only; plus graveyards and folds | latrines first, the others later |
+| 2 | What fouls a well | latrines only; plus graveyards and folds | latrines first, the others later (taken: latrines only, 2026-12-15) |
 | 3 | The farming calendar's parts | tending only; plus the harvest window; plus hay and sheaves | all three, each with its own switch and test |
 | 4 | Diet | a variety score from the ledger; food split into kinds | the score |
 | 5 | Daylight | seasons only; a latitude per world; also longer winter nights on the map | a latitude per world, the map's nights to preview |

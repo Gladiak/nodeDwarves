@@ -19,6 +19,7 @@ const { fieldDisplayStage } = require('../map/living_map');
 const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
 const { getHealthSettings, latrineLevel, sanitationCapacity } = require('../../simulation/people/health');
+const { waterQualitySettings, fouledWells, wellLevel } = require('../../simulation/people/water_quality');
 const { lodeView } = require('../../simulation/economy/lode');
 const { slugKey, maybeT } = require('../../i18n');
 const { resolveYearTicks } = require('../../telemetry/vitals');
@@ -409,6 +410,22 @@ function structureInfo(structure, state, config, tr) {
   if (type === 'well') {
     const water = Number(state.stockpile && state.stockpile.water);
     if (Number.isFinite(water)) details.push([tr('lens.detail.colony_store'), `${tr('lens.resources.water')} ${num(Math.round(water))}`]);
+  }
+  // REALISM.md R1: a well fouled by a latrine, a deepened well, a latrine fouling a well (with water quality on).
+  const quality = waterQualitySettings(config);
+  if (quality.enabled && (type === 'well' || type === 'latrine')) {
+    const fouled = fouledWells(state, quality.reach, quality.sources);
+    if (type === 'well') {
+      const entry = fouled.find((item) => item.well.id === structure.id);
+      const deep = wellLevel(structure) >= quality.deepWellLevel;
+      details.push([tr('lens.detail.well_depth'), tr(deep ? 'lens.detail.well_deep' : 'lens.detail.well_shallow'), VALUE]);
+      if (entry) reasons.push({ status: 'bad', text: tr('lens.why.well_fouled', { count: entry.sources[0].distance }) });
+      const drought = Boolean(state.climate && state.climate.current && state.climate.current.drought);
+      if (drought && !deep) reasons.push({ status: 'watch', text: tr('lens.why.well_drought', { pct: pct(quality.droughtYield) }) });
+    } else {
+      const near = fouled.map((item) => item.sources.find((source) => source.source.id === structure.id)).filter(Boolean);
+      if (near.length) reasons.push({ status: 'bad', text: tr('lens.why.latrine_fouls', { count: near.length }) });
+    }
   }
   // Fishing and the coast (FISHING.md 6.5).
   if (type === 'well') {

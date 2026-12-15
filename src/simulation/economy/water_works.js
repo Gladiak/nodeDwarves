@@ -11,6 +11,7 @@ const { createStructure, getVillageCenter, isBuildableCell } = require('./struct
 const { hasInputs, consumeInputs, createResourceNode } = require('./resources');
 const { potentialWaterPerTick } = require('../people/demography');
 const { isBrackishCell } = require('../../state/sea');
+const { waterQualitySettings, siteGuard, wellLevel } = require('../people/water_quality');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -45,6 +46,8 @@ function updateWaterWorks(state, config, runtime) {
   const settings = getWaterWorksSettings(config);
   if (Number(state.tick || 0) % settings.planInterval !== 0) return;
   const record = ensureWaterWorksState(state);
+  const quality = waterQualitySettings(config);
+  if (quality.enabled) planDeepening(state, runtime, quality, record);
   if (record.planned && !isBuildableCell(state, runtime, record.planned.x, record.planned.y)) record.planned = null;
   if (record.planned) return;
   const need = num(state.production && state.production.needPerTick && state.production.needPerTick.water);
@@ -52,13 +55,42 @@ function updateWaterWorks(state, config, runtime) {
   const wells = (state.structures || []).filter((s) => s.type === 'well').length;
   if (wells >= settings.maxWells) return;
   if (potentialWaterPerTick(state, config) >= need * settings.coverage) return;
-  record.planned = pickWellSite(state, config, runtime, settings, settings.siteRadius)
-    || (settings.maxSiteRadius > settings.siteRadius ? pickWellSite(state, config, runtime, settings, settings.maxSiteRadius) : null);
+  // REALISM.md R1 siting: with water quality on, a well keeps `reach` from every latrine and planned latrine site.
+  const health = state.health || {};
+  const guard = quality.enabled && quality.siting ? siteGuard(state, quality.sources, health.planned || [], quality.reach) : null;
+  record.planned = pickWellSite(state, config, runtime, settings, settings.siteRadius, guard)
+    || (settings.maxSiteRadius > settings.siteRadius ? pickWellSite(state, config, runtime, settings, settings.maxSiteRadius, guard) : null);
+}
+
+// REALISM.md R1, the water table: once the colony's water ran short in a drought (a thirsty dwarf in a drought year,
+// `record.droughtShort`), the council deepens the shallow wells (one at a time, the shallowest nearest a village centre
+// first) while the year is a drought or the elders' omen foretells a dry one (`deepen.omenBelow`, a year ahead). A
+// colony whose water never ran short deepens nothing (E289: deepening on the omen alone spent the stone of 20-99 wells
+// an Age and slowed the hard tier's Age end). Fields written only with the switch on.
+function planDeepening(state, runtime, quality, record) {
+  const climate = state.climate || {};
+  const drought = Boolean(climate.current && climate.current.drought);
+  if (drought && (state.dwarves || []).some((dwarf) => num(dwarf.needs && dwarf.needs.thirst) >= 0.6)) record.droughtShort = true;
+  const wells = (state.structures || []).filter((s) => s.type === 'well');
+  if (record.deepening && !wells.some((s) => s.id === record.deepening && wellLevel(s) < quality.deepWellLevel)) record.deepening = null;
+  const wanted = quality.deepen.enabled && record.droughtShort === true
+    && (drought || (Number.isFinite(Number(climate.omen)) && Number(climate.omen) < quality.deepen.omenBelow));
+  if (!wanted) {
+    if (record.deepening) record.deepening = null;
+    return;
+  }
+  if (record.deepening) return;
+  const centers = Array.isArray(state.villages) && state.villages.length
+    ? state.villages.map((v) => v.center).filter(Boolean) : [getVillageCenter(state, runtime)].filter(Boolean);
+  const reach = (s) => Math.min(Infinity, ...centers.map((c) => Math.abs(s.x - c.x) + Math.abs(s.y - c.y)));
+  const shallow = wells.filter((s) => wellLevel(s) < quality.deepWellLevel)
+    .sort((a, b) => (wellLevel(a) - wellLevel(b)) || (reach(a) - reach(b)) || String(a.id).localeCompare(String(b.id)));
+  record.deepening = shallow.length ? shallow[0].id : null;
 }
 
 // The best well site within `radius` of a village centre: off fertile land and water, buildable, away from natural
 // sources (E70), spread from other wells, then closest to the centre; null when none is left.
-function pickWellSite(state, config, runtime, settings, radius) {
+function pickWellSite(state, config, runtime, settings, radius, guard = null) {
   const centers = Array.isArray(state.villages) && state.villages.length
     ? state.villages.map((v) => v.center).filter(Boolean) : [getVillageCenter(state, runtime)].filter(Boolean);
   let best = null;
@@ -71,6 +103,7 @@ function pickWellSite(state, config, runtime, settings, radius) {
         const type = state.terrain && state.terrain.types[y] && state.terrain.types[y][x];
         if (!type || type === 'fertile' || type === 'river' || type === 'lake' || type === 'marsh' || type === 'scarp' || type === 'sea') continue;
         if (!isBuildableCell(state, runtime, x, y)) continue;
+        if (guard && guard(x, y)) continue;
         // A well only where the natural sources (rivers) are too far to fetch from (E70).
         if (settings.minSourceDistance > 0 && naturalSourceWithin(state, config, x, y, settings.minSourceDistance)) continue;
         // Spread wells: prefer tiles away from other wells, then close to the centre.
@@ -103,10 +136,23 @@ registerTaskProvider({
     const settings = getWaterWorksSettings(config);
     const record = ensureWaterWorksState(state);
     const site = record.planned;
-    if (!site || (!record.paid && Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost))) return [];
-    return [{ key: `well:${site.x},${site.y}`, target: site, workTicks: settings.buildTicks, priority: 2, data: { action: 'build', site } }];
+    const out = [];
+    if (site && (record.paid || !Object.keys(settings.buildCost).length || hasInputs(state.stockpile, settings.buildCost))) {
+      out.push({ key: `well:${site.x},${site.y}`, target: site, workTicks: settings.buildTicks, priority: 2, data: { action: 'build', site } });
+    }
+    // REALISM.md R1: deepening a shallow well (only with the switch on, `record.deepening` set).
+    if (record.deepening) {
+      const quality = waterQualitySettings(config);
+      const well = (state.structures || []).find((s) => s.id === record.deepening);
+      if (quality.enabled && well && hasInputs(state.stockpile, quality.deepen.cost)) {
+        out.push({ key: `well_deepen:${well.id}`, target: { x: well.x, y: well.y }, workTicks: quality.deepen.ticks, priority: 2,
+          data: { action: 'deepen', wellId: well.id } });
+      }
+    }
+    return out;
   },
-  start(state, config) {
+  start(state, config, task) {
+    if (task && task.data && task.data.action === 'deepen') return true;
     const settings = getWaterWorksSettings(config);
     const record = ensureWaterWorksState(state);
     if (!settings.payAtStart || record.paid || !Object.keys(settings.buildCost).length) return true;
@@ -116,12 +162,27 @@ registerTaskProvider({
     return true;
   },
   resolve(state, config, job) {
+    if (job.data.action === 'deepen') {
+      const well = ensureWaterWorksState(state).deepening === job.data.wellId
+        && (state.structures || []).find((s) => s.id === job.data.wellId);
+      return well ? { x: well.x, y: well.y } : null;
+    }
     const site = ensureWaterWorksState(state).planned;
     return site && site.x === job.data.site.x && site.y === job.data.site.y ? site : null;
   },
   complete(state, config, job) {
     const settings = getWaterWorksSettings(config);
     const record = ensureWaterWorksState(state);
+    if (job.data.action === 'deepen') {
+      const quality = waterQualitySettings(config);
+      const well = (state.structures || []).find((s) => s.id === job.data.wellId);
+      if (record.deepening === job.data.wellId) record.deepening = null;
+      if (!quality.enabled || !well || wellLevel(well) >= quality.deepWellLevel || !hasInputs(state.stockpile, quality.deepen.cost)) return;
+      consumeInputs(state.stockpile, quality.deepen.cost);
+      well.level = wellLevel(well) + 1;
+      record.stats.deepened = num(record.stats.deepened) + 1;
+      return;
+    }
     const { site } = job.data;
     if ((state.structures || []).some((s) => s.x === site.x && s.y === site.y)) {
       record.planned = null;

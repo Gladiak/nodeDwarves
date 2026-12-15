@@ -17,6 +17,7 @@ const { getSocialDramaStatus } = require('../simulation/culture/social_drama');
 const { getEpicConflictStatus } = require('../simulation/conflict/epic_conflicts');
 const { getProductionSummary } = require('../simulation/economy/production_ledger');
 const { lodeView } = require('../simulation/economy/lode');
+const { waterQualitySettings, fouledWells, wellLevel } = require('../simulation/people/water_quality');
 const { collectVitals, resolveYearTicks } = require('./vitals');
 const { getSectionValue } = require('./telemetry');
 const { ageName, seasonLabel, seasonName, nextRenown } = require('./calendar');
@@ -346,6 +347,7 @@ function collectColonyFacts(state, config, context = {}) {
     fishery: describeFishery(safeState, config),
     salt: describeSalt(safeState, config),
     coastalWater: describeCoastalWater(safeState, config),
+    waterQuality: describeWaterQuality(safeState, config),
     trade: describeTrade(safeState),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
@@ -1054,6 +1056,28 @@ function describeCoastalWater(state, config) {
   return { cisterns, coastalWells, brackish, stills };
 }
 
+// REALISM.md R1: the wells fouled by a latrine, the deepened wells, the water outbreaks so far and whether this is a
+// drought year; null with water quality off.
+function describeWaterQuality(state, config) {
+  const quality = waterQualitySettings(config);
+  if (!quality.enabled || !state) return null;
+  const wells = (state.structures || []).filter((s) => s && s.type === 'well');
+  if (!wells.length) return null;
+  const health = state.health || {};
+  return { wells: wells.length, fouled: fouledWells(state, quality.reach, quality.sources).length,
+    deep: wells.filter((well) => wellLevel(well) >= quality.deepWellLevel).length,
+    outbreaks: Number(health.stats && health.stats.waterOutbreaks || 0),
+    drought: Boolean(state.climate && state.climate.current && state.climate.current.drought) };
+}
+
+function assessWaterQuality(water, tr) {
+  const label = tr('report.rows.water_quality');
+  const value = tr('report.economy.water_quality', { fouled: water.fouled, wells: water.wells, deep: water.deep });
+  if (water.fouled > 0) return { label, status: STATUS_BAD, value, note: tr('report.economy.water_quality_fouled', { count: water.outbreaks }) };
+  if (water.drought && water.deep < water.wells) return { label, status: STATUS_WATCH, value, note: tr('report.economy.water_quality_drought') };
+  return { label, status: STATUS_GOOD, value, note: tr('report.economy.water_quality_good') };
+}
+
 function assessCoastalWater(water, tr) {
   const value = tr('report.economy.coastal_water', { cisterns: water.cisterns, wells: water.coastalWells, brackish: water.brackish });
   if (water.brackish > 0) return { label: tr('report.rows.coastal_water'), status: STATUS_WATCH, value, note: tr('report.economy.coastal_water_brackish') };
@@ -1104,6 +1128,7 @@ function buildEconomyPage(facts, config) {
   if (facts.fishery) productionRows.push(assessFishery(facts.fishery, tr));
   if (facts.salt) productionRows.push(assessSalt(facts.salt, tr));
   if (facts.coastalWater) productionRows.push(assessCoastalWater(facts.coastalWater, tr));
+  if (facts.waterQuality) productionRows.push(assessWaterQuality(facts.waterQuality, tr));
   if (facts.trade) productionRows.push(assessTrade(facts.trade, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });

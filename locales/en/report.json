@@ -213,7 +213,8 @@
     "lode_deep": "Below",
     "lode_pace": "Pace",
     "lode_end": "Age's end",
-    "trade": "Trade"
+    "trade": "Trade",
+    "water_quality": "Water quality"
   },
   "common": {
     "no_dwarves": "No dwarves left.",
@@ -484,7 +485,11 @@
     "trade": "¤ {coins}, {balance} this year",
     "trade_quiet": "No deal yet this year.",
     "trade_costs": "Trade costs more than it brings: the council buys what runs short.",
-    "trade_pays": "Trade pays, mostly from {good}."
+    "trade_pays": "Trade pays, mostly from {good}.",
+    "water_quality": "{fouled} of {wells} wells fouled, {deep} deepened",
+    "water_quality_fouled": "A latrine stands beside a well: those who drink there fall ill ({count} outbreaks from water so far).",
+    "water_quality_drought": "A drought year: the shallow wells give less until they are deepened.",
+    "water_quality_good": "No latrine fouls a well."
   },
   "buildings": {
     "house_one": "{count} house",
