@@ -8,6 +8,7 @@
       "underrealm.economy.veins.miner_pace": 0,
       "workPlan.lodeMining.enabled": false,
       "health.sanitation.levels.enabled": false,
+      "health.waterQuality.enabled": false,
       "structures.temple_of_ancestors.minArtifactCompletionRatio": 0.35,
       "display.terrain.buildBlocked": [],
       "waterWorks.payAtStart": true,
@@ -2892,6 +2893,9 @@
         "other": "ambient"
       },
       "by_type": {
+        "water.outbreak": "notable",
+        "water.traced": "notable",
+        "water.latrine_moved": "ambient",
         "lifecycle.birth": "notable",
         "lifecycle.death": "major",
         "lifecycle.partnership_formed": "notable",
@@ -5725,7 +5729,7 @@
       "siteRadius": 10
     },
     "waterQuality": {
-      "enabled": false,
+      "enabled": true,
       "reach": 3,
       "riverReach": 12,
       "riverShare": 0.5,
@@ -5735,6 +5739,8 @@
       ],
       "drinkReach": 12,
       "siting": true,
+      "learn": true,
+      "traceChance": 0.5,
       "latrineMaxRadius": 20,
       "relocate": true,
       "droughtYield": 0.6,
@@ -5903,6 +5909,10 @@
         "max": 1.5
       },
       "herdYield": {
+        "min": 0.5,
+        "max": 1.5
+      },
+      "wellRegen": {
         "min": 0.5,
         "max": 1.5
       }

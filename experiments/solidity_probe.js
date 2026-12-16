@@ -498,12 +498,13 @@ function tradeSummary(state) {
     ...(caravans ? { caravans } : {}), ...(house ? { house } : {}), ...(mercenaries ? { mercenaries } : {}), ...(risks ? { risks } : {}) };
 }
 
-// Water quality so far (REALISM.md R1): water outbreaks, traced, latrines moved, wells deepened and deep, and whether
+// Water quality so far (REALISM.md R1): water outbreaks, traced (and when, with the learned siting of E291), latrines moved, wells deepened and deep, and whether
 // the water ran short in a drought; null while none of it happened.
 function waterSummary(state) {
   const health = state.health || {};
   const works = state.waterWorks || {};
   const out = { waterOutbreaks: Number(health.stats && health.stats.waterOutbreaks || 0), traced: Boolean(health.water && health.water.traced),
+    tracedTick: health.water && Number.isFinite(health.water.tracedTick) ? health.water.tracedTick : null,
     moved: Number(health.stats && health.stats.moved || 0), deepened: Number(works.stats && works.stats.deepened || 0),
     deepWells: (state.structures || []).filter((s) => s.type === 'well' && Number(s.level || 1) >= 2).length,
     droughtShort: works.droughtShort === true };

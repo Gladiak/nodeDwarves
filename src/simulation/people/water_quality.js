@@ -31,6 +31,10 @@ function waterQualitySettings(config) {
     drinkReach: Math.max(0, Math.floor(num(raw.drinkReach))),
     // The siting rule on its own switch, so the threat can be measured without its remedy.
     siting: raw.siting === true,
+    // With `learn` the siting rule (and the moves) hold only once the colony traced an outbreak to its wells, each
+    // well outbreak traced with `traceChance`: until then wells and latrines stand where they fall, as in today's game.
+    learn: raw.learn === true,
+    traceChance: clamp01(raw.traceChance),
     latrineMaxRadius: Math.max(0, Math.floor(num(raw.latrineMaxRadius))),
     relocate: raw.relocate === true,
     droughtYield: clamp01(raw.droughtYield),
@@ -91,6 +95,13 @@ function nearTypes(state, types, x, y, reach, sites = []) {
   const cell = { x, y };
   return ofTypes(state, types).some((structure) => chebyshev(structure, cell) <= reach)
     || sites.some((site) => site && chebyshev(site, cell) <= reach);
+}
+
+// Whether the siting rule holds now: with the switch and `siting` on, always, or with `learn` once the colony traced a
+// water outbreak to its wells (`state.health.water.traced`).
+function sitingActive(state, settings) {
+  if (!settings.enabled || !settings.siting) return false;
+  return !settings.learn || Boolean(state && state.health && state.health.water && state.health.water.traced);
 }
 
 // A site guard for the R1 siting rule: a function (x, y) -> true when the cell lies within `reach` of a structure of
@@ -241,6 +252,7 @@ function wellYieldFactor(state, settings, well) {
 }
 
 module.exports = {
-  chebyshev, fouledRiverCells, fouledWells, foulingSources, houseSources, nearRiver, nearTypes, siteGuard, waterQualitySettings,
+  chebyshev, fouledRiverCells, fouledWells, foulingSources, houseSources, nearRiver, nearTypes, siteGuard, sitingActive,
+  waterQualitySettings,
   waterThreat, wellLevel, wellYieldFactor,
 };

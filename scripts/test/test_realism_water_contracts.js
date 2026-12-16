@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 'use strict';
 
-// Water and disease (REALISM.md R1, `health.waterQuality`, off by default until measured). The pure pieces: a well is
+// Water and disease (REALISM.md R1, `health.waterQuality`, on by default since E291). The pure pieces: a well is
 // fouled by a latrine within `reach` (and not beyond), a river is fouled downhill from a latrine for `riverReach`
 // cells, each house drinks from its nearest source, the season's chance is 1 - prod(1 - seed x share) with river water
 // at `riverShare`, the siting guard refuses the cells within `reach`, and a shallow well gives `droughtYield` in a
-// drought year while a deepened one holds. Off: no water state, no well levels, the colony as before. The threat
+// drought year while a deepened one holds; with `learn` (E291) the siting holds only after a traced outbreak. Off: no water state, no well levels, the colony as before. The threat
 // without its remedy (`siting` false) fouls wells and seeds water outbreaks traced to them. With siting no well ever
 // stands within `reach` of a latrine and no latrine within `reach` of a river, the same seed the same colony; a traced
 // colony that turns siting on moves its fouling latrines (each new latrine taking the old one's level). The drought:
-// a shallow well regrows less than a deepened one and the council plans a deepening. The lens and the Colony Report in
+// a shallow well regrows less than a deepened one and the council plans a deepening. Learned siting: the threat bites
+// until an outbreak is traced, then the latrines move, told in the Event Log. The lens and the Colony Report in
 // English and Italian, without a raw key; no `Math.random` in either.
 
 const assert = require('assert/strict');
@@ -23,6 +24,7 @@ const { regenerateNodes } = require('../../src/simulation/economy/resources');
 const { updateWaterWorks } = require('../../src/simulation/economy/water_works');
 const { lensTranslator, structureInfo } = require('../../src/render/lens/lens_text');
 const { buildColonyReport } = require('../../src/telemetry/colony_report');
+const { translateEventText } = require('../../src/render/event_text');
 
 const SEED = 101;
 const TICKS = 8000;
@@ -39,12 +41,15 @@ function mulberry32(seed) {
   };
 }
 
-// The game's config, water quality on when `on`, its siting rule when `siting`.
-function gameConfig(on, siting = true) {
+// The game's config, water quality on when `on`, its siting rule when `siting`, learned after a traced outbreak
+// when `learn` (each well outbreak traced with `traceChance`).
+function gameConfig(on, siting = true, learn = false, traceChance = 1) {
   const config = loadConfig();
   config.display.terrain = { ...(config.display.terrain || {}), seed: SEED };
   config.health.waterQuality.enabled = on;
   config.health.waterQuality.siting = siting;
+  config.health.waterQuality.learn = learn;
+  config.health.waterQuality.traceChance = traceChance;
   return config;
 }
 
@@ -98,8 +103,14 @@ function tinyState() {
 
 function checkPure() {
   const settings = water.waterQualitySettings(loadConfig());
-  assert.equal(settings.enabled, false, 'R1 is off by default until measured');
+  assert.equal(settings.enabled, true, 'R1 is on by default (adopted, E291)');
   assert.deepEqual(settings.sources, ['latrine'], 'latrines are the only fouling source (decision 2)');
+  assert.equal(settings.learn, true, 'the siting is learned from a traced outbreak by default (E291)');
+  assert.ok(settings.traceChance > 0 && settings.traceChance < 1, 'a well outbreak is traced by chance');
+  assert.equal(water.sitingActive({ health: {} }, { ...settings, enabled: true }), false, 'learned siting: not before a trace');
+  assert.equal(water.sitingActive({ health: { water: { traced: true } } }, { ...settings, enabled: true }), true, 'learned siting: after a trace');
+  assert.equal(water.sitingActive({ health: {} }, { ...settings, enabled: true, learn: false }), true, 'siting from the start without learn');
+  assert.equal(water.sitingActive({ health: { water: { traced: true } } }, { ...settings, enabled: false }), false, 'off: no siting');
   const config = loadConfig();
   const state = tinyState();
   state.structures.push({ id: 'w1', type: 'well', x: 1, y: 5 }, { id: 'w2', type: 'well', x: 9, y: 5 },
@@ -139,7 +150,7 @@ function checkPure() {
     assert.equal(water.wellYieldFactor({ climate: { current: { drought: false } } }, on, { level: 1 }), 1, 'no drought: full yield');
     assert.equal(water.wellYieldFactor({ climate: { current: { drought: true } } }, on, { level: 1 }), on.droughtYield, 'a shallow well in a drought');
     assert.equal(water.wellYieldFactor({ climate: { current: { drought: true } } }, on, { level: on.deepWellLevel }), 1, 'a deepened well holds');
-    assert.equal(water.wellYieldFactor({ climate: { current: { drought: true } } }, settings, { level: 1 }), 1, 'off: full yield');
+    assert.equal(water.wellYieldFactor({ climate: { current: { drought: true } } }, { ...settings, enabled: false }, { level: 1 }), 1, 'off: full yield');
   });
 }
 
@@ -191,6 +202,44 @@ function checkSiting(threat) {
   const levelSum = (list) => list.reduce((sum, latrine) => sum + latrineLevel(latrine), 0);
   assert.ok(levelSum(latrines(moved)) >= levels.reduce((a, b) => a + b, 0), 'moving a latrine loses no level');
   return state;
+}
+
+// The learned remedy (E291): wells and latrines stand where they fall until an outbreak is traced to a well, then the
+// council sites them apart and moves the latrines that foul a well; the Event Log tells the outbreaks, the tracing and
+// each move, in English and Italian.
+function checkLearn() {
+  const config = gameConfig(true, true, true, 1);
+  const reach = water.waterQualitySettings(config).reach;
+  let fouledBefore = 0;
+  const told = new Set();
+  const state = play(config, TICKS + 4000, (s, t) => {
+    const traced = Boolean(s.health && s.health.water && s.health.water.traced);
+    if (!traced && t % 100 === 0) fouledBefore = Math.max(fouledBefore, water.fouledWells(s, reach).length);
+    for (const entry of s.events || []) { // the newest few, newest first
+      const message = String(entry.message || entry);
+      if (/^(Dysentery|Sanitation)\b/.test(message)) told.add(message);
+    }
+  });
+  assert.ok(fouledBefore > 0, 'before the trace the council fouls wells (the threat can bite)');
+  const stats = state.health.stats;
+  assert.ok(stats.waterOutbreaks > 0, 'fouled water seeds outbreaks');
+  assert.equal(state.health.water.traced, true, 'an outbreak is traced to a well');
+  assert.ok(Number.isFinite(state.health.water.tracedTick), 'the tick of the trace is kept');
+  assert.ok(stats.moved > 0, 'after the trace the fouling latrines are moved');
+  const list = [...told];
+  for (const head of ['Dysentery: fouled water', 'Dysentery traced to', 'Sanitation:']) {
+    assert.ok(list.some((m) => m.startsWith(head)), `the Event Log tells "${head}"`);
+  }
+  const it = { ...config, display: { ...config.display, language: 'it' } };
+  withoutRandom(() => {
+    for (const message of list) {
+      const text = translateEventText(message, it);
+      assert.ok(text !== message && !/\{[a-z_0-9]+\}|Dysentery|Sanitation|latrine_/.test(text), `translated: ${message} -> ${text}`);
+    }
+  });
+  // Learned siting is still deterministic.
+  const again = play(gameConfig(true, true, true, 1), TICKS + 4000);
+  assert.equal(again.health.water.tracedTick, state.health.water.tracedTick, 'the same seed the same trace');
 }
 
 // The drought: a shallow well regrows less than a deepened one, the council plans a deepening.
@@ -270,4 +319,6 @@ const sited = checkSiting(threat);
 console.log(`ok checkSiting (${Date.now() - started} ms)`);
 checkDrought(sited);
 console.log(`ok checkDrought (${Date.now() - started} ms)`);
+checkLearn();
+console.log(`ok checkLearn (${Date.now() - started} ms)`);
 console.log('realism water contracts passed');

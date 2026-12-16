@@ -11,7 +11,7 @@ const { createStructure, getVillageCenter, isBuildableCell } = require('./struct
 const { hasInputs, consumeInputs, createResourceNode } = require('./resources');
 const { potentialWaterPerTick } = require('../people/demography');
 const { isBrackishCell } = require('../../state/sea');
-const { waterQualitySettings, siteGuard, wellLevel } = require('../people/water_quality');
+const { waterQualitySettings, siteGuard, sitingActive, wellLevel } = require('../people/water_quality');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -55,9 +55,9 @@ function updateWaterWorks(state, config, runtime) {
   const wells = (state.structures || []).filter((s) => s.type === 'well').length;
   if (wells >= settings.maxWells) return;
   if (potentialWaterPerTick(state, config) >= need * settings.coverage) return;
-  // REALISM.md R1 siting: with water quality on, a well keeps `reach` from every latrine and planned latrine site.
+  // REALISM.md R1 siting: while the rule holds, a well keeps `reach` from every latrine and planned latrine site.
   const health = state.health || {};
-  const guard = quality.enabled && quality.siting ? siteGuard(state, quality.sources, health.planned || [], quality.reach) : null;
+  const guard = sitingActive(state, quality) ? siteGuard(state, quality.sources, health.planned || [], quality.reach) : null;
   record.planned = pickWellSite(state, config, runtime, settings, settings.siteRadius, guard)
     || (settings.maxSiteRadius > settings.siteRadius ? pickWellSite(state, config, runtime, settings, settings.maxSiteRadius, guard) : null);
 }

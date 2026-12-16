@@ -278,6 +278,11 @@ recommendation). Where the sketch was open, the build chose:
   ran short in a drought, while the year is a drought or the omen is below 0.85. Deepening on the omen alone spent
   the stone of 20-99 wells an Age (E289's first run).
 - A deepened well holds its regrowth. A shallow one regrows at `droughtYield` (the factor `drought` of `wellRegen`).
+- The siting is learned (`learn`, E291). With siting from the start the threat never fired: no fouled well and no
+  water outbreak in 96 games (E290). Now wells and latrines stand where they fall, as in today's game, until an
+  outbreak is traced to a well: each well outbreak is traced with `traceChance` 0.5 (river outbreaks are not). From
+  then on the council sites wells and latrines apart and moves the latrines that foul a well, one at a time. The
+  Event Log tells each water outbreak, the tracing and each latrine moved, in English and Italian.
 
 ### 5.2 R2, the farming calendar
 
@@ -532,7 +537,7 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 | Order | Stage | Value | Cost | Note |
 |---|---|---|---|---|
 | 0 | probe counters | knowledge | low | no game change; built and measured (E288) |
-| 1 | R1 water and disease | high (cause and remedy the player sees) | low | builds on health and wells; built behind its switch, reduced test E289 |
+| 1 | R1 water and disease | high (cause and remedy the player sees) | low | builds on health and wells; built behind its switch, reduced test E289, complete set E290 (neutral, held by a fresh hard-tier veto; the threat never fires with the siting on), learned siting E291 (the threat bites; neutral over both sets, held per set; adopted by the user, on by default) |
 | 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves |
 | 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | after R2 (provisions' sources) |
 | 4 | R4 daylight | medium | low | one factor; the map's nights a presentation choice |

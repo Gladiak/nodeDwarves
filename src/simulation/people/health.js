@@ -23,7 +23,8 @@ const { hasInputs, consumeInputs } = require('../economy/resources');
 const { getLeverSetting } = require('../council/levers');
 const { getTechniqueFactor, addPractice } = require('./knowledge');
 const { guildFactor } = require('../guild/guild_effects');
-const { waterQualitySettings, waterThreat, foulingSources, siteGuard } = require('./water_quality');
+const { waterQualitySettings, waterThreat, foulingSources, siteGuard, sitingActive } = require('./water_quality');
+const { emitSecondaryEvent } = require('../narrative/secondary_events');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -217,9 +218,29 @@ function waterOutbreak(state, config, quality, settings, record, tick) {
   record.stats.outbreaks += 1;
   record.stats.waterOutbreaks = num(record.stats.waterOutbreaks) + 1;
   if (!record.outbreak) record.outbreak = { startedTick: tick };
-  if (threat.wellShare > 0) record.water.traced = true;
   const seeds = Math.max(1, Math.ceil(threat.drinkers.length * settings.seedShare));
   for (let n = 0; n < seeds; n += 1) infect(state, threat.drinkers[Math.floor(Math.random() * threat.drinkers.length)], settings, record);
+  waterEvent(state, config, 'outbreak', `Dysentery: fouled water sickened ${seeds} dwarves`, seeds);
+  // Traced to the wells (with `learn`, each such outbreak with `traceChance`; without it at once).
+  if (!(threat.wellShare > 0) || record.water.traced) return;
+  if (quality.learn && quality.traceChance < 1 && !(Math.random() < quality.traceChance)) return;
+  record.water.traced = true;
+  record.water.tracedTick = tick;
+  const fouled = threat.fouledWells;
+  waterEvent(state, config, 'traced', `Dysentery traced to ${fouled} fouled wells: the latrines beside them will be moved`, fouled);
+}
+
+// An R1 water event in the Event Log (the outbreak, its tracing, a latrine moved).
+function waterEvent(state, config, kind, message, value) {
+  emitSecondaryEvent(state, config, {
+    type: `water.${kind}`,
+    category: 'world',
+    message,
+    causes: [{ kind: 'threshold', ref: 'health.waterQuality', metric: 'water', value: kind }],
+    consequences: [{ kind: 'status', targetKind: 'system', targetId: 'health', metric: kind, value, unit: null }],
+    source: 'health',
+    tags: ['water', 'disease'],
+  });
 }
 
 function updateHealth(state, config, runtime) {
@@ -335,7 +356,7 @@ function planLatrineLevels(state, runtime, settings, record, wanted, siting = nu
 // rivers, and the search widens to `latrineMaxRadius` once none is left within `siteRadius`; null when off.
 function latrineSiting(state, config) {
   const quality = waterQualitySettings(config);
-  if (!quality.enabled || !quality.siting) return null;
+  if (!sitingActive(state, quality)) return null;
   const planned = state.waterWorks && state.waterWorks.planned ? [state.waterWorks.planned] : [];
   return { guard: siteGuard(state, ['well'], planned, quality.reach, true), maxRadius: quality.latrineMaxRadius };
 }
@@ -351,7 +372,7 @@ function findLatrineSite(state, runtime, record, settings, siting) {
 // that foul a well, one at a time: a new site is planned (`moves` names the latrine it replaces) and the old latrine
 // comes down when the new one is built, which takes its level. True when a move was planned this round.
 function planLatrineMove(state, config, runtime, settings, quality, record) {
-  if (!quality.relocate || !quality.siting || !(record.water && record.water.traced)) return false;
+  if (!quality.relocate || !sitingActive(state, quality) || !(record.water && record.water.traced)) return false;
   if (record.planned.some((site) => site.moves)) return true;
   if (record.planned.length > 0 || (record.raises || []).length > 0) return false;
   const fouling = foulingSources(state, quality.reach, quality.sources).filter((structure) => structure.type === 'latrine');
@@ -481,6 +502,7 @@ registerTaskProvider({
       state.structures = state.structures.filter((structure) => structure !== moved);
       record.raises = record.raises ? record.raises.filter((id) => id !== moved.id) : record.raises;
       record.stats.moved = num(record.stats.moved) + 1;
+      waterEvent(state, config, 'latrine_moved', `Sanitation: ${moved.id} moved away from the wells (now ${latrine.id})`, latrine.id);
     }
   },
 });

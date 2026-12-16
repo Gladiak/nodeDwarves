@@ -68,7 +68,8 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
   huts and, on the coast, a fishing hamlet whose boats sail beyond the horizon. Every stock grows back slowly and
   empties if worked too hard.
 - 👶 **People**: lifelong castes (providers, builders, guards, delvers), experience and mentors, births that follow
-  the harvests, outbreaks in crowded holds, research that unlocks techniques, friendships, rivalries and schisms.
+  the harvests, outbreaks in crowded holds, dysentery from wells dug beside the latrines (until the colony traces it
+  and moves them), research that unlocks techniques, friendships, rivalries and schisms.
 - 🌦️ **A living world**: climate years with droughts and harsh winters (the elders read the omen a year ahead),
   rivers forded, lakes swum and frozen water walked, bridges over the busiest crossings, salt water on the coasts and
   wells that turn brackish.
