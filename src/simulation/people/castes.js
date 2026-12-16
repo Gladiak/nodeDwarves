@@ -14,6 +14,7 @@
 
 const { getLeverSetting } = require('../council/levers');
 const { composeModifiers } = require('../modifier_ledger');
+const { helperPace } = require('../land/farm_calendar');
 
 const CASTES = ['providers', 'builders', 'guards', 'delvers'];
 const PROVIDER_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve', 'fish', 'sail', 'saltworks']);
@@ -143,7 +144,11 @@ function taskPace(dwarf, config, job) {
   const settings = getCasteSettings(config);
   const line = lineOfTask(job);
   let pace = getExperiencePace(dwarf, config, line, settings);
-  if (PROVIDER_TASKS.has(job.task) && !(job.data && BUILD_ACTIONS.has(job.data.action)) && dwarf.caste !== 'providers') pace *= settings.levyEfficiency;
+  if (PROVIDER_TASKS.has(job.task) && !(job.data && BUILD_ACTIONS.has(job.data.action)) && dwarf.caste !== 'providers') {
+    // REALISM.md R2: the calendar's all-hands field work at the helpers' own pace (`agriculture.calendar.helperPace`).
+    const allHands = helperPace(config, job);
+    pace *= allHands === null ? settings.levyEfficiency : allHands;
+  }
   return pace;
 }
 

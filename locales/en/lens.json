@@ -313,7 +313,9 @@
     "well_fouled_other": "A latrine {count} cells away fouls this well: those who drink here fall ill with dysentery",
     "well_drought": "Drought year: this shallow well gives {pct}% of its water",
     "latrine_fouls_one": "This latrine stands too close to a well and fouls it",
-    "latrine_fouls_other": "This latrine stands too close to {count} wells and fouls them"
+    "latrine_fouls_other": "This latrine stands too close to {count} wells and fouls them",
+    "field_shattering": "Past its harvest window: {pct}% of the crop lost",
+    "herd_short_hay": "Short of hay: {pct}% of the winter's ration in store"
   },
   "themes": {
     "fertility": {
@@ -446,7 +448,11 @@
     "trade_house": "Merchant house",
     "well_depth": "Depth",
     "well_deep": "deepened: holds its water in a drought",
-    "well_shallow": "shallow: gives less in a drought"
+    "well_shallow": "shallow: gives less in a drought",
+    "harvest_window": "Harvest window left",
+    "window_past": "past",
+    "hay": "Hay for the winter",
+    "hay_of": "{hay} of {need}"
   },
   "lines": {
     "farming": "farming",

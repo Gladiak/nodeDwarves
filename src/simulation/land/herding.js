@@ -8,6 +8,11 @@
 // summer pasture on hills within `transhumance.reach` (`drive_up`), where capacity is higher and the
 // home ground rests; in autumn they bring it down (`drive_down`); a herd still up when winter starts
 // loses `winterLoss` of its animals. A planner keeps farms for `plan.share` of the yearly food need.
+// With haymaking (`hay`, REALISM.md R2 part 2) each farm mows its home meadow in summer (`mow` tasks) into its own
+// hay store, up to the winter's ration of its herd and a reserve; the meadow yields its hay in full while the herd
+// is up on the hill pasture and `grazedMeadow` of it when grazed, less in a dry summer. When winter starts the
+// animals the hay cannot feed are slaughtered into provisions (a breeding stock kept); through the winter the herd
+// eats its hay, and a herd short of it yields less (the named factor `hay`) and loses animals.
 // RNG-free.
 
 const { registerTaskProvider } = require('../economy/v2_tasks');
@@ -49,7 +54,80 @@ function getHerdingSettings(config) {
     buildCost: plan.buildCost || { wood: 6 },
     buildTicks: Math.max(1, num(plan.buildTicks, 40)),
     maxPlanned: Math.max(1, num(plan.maxPlanned, 1)),
+    hay: getHaySettings(raw.hay),
   };
+}
+
+// Haymaking settings (`herding.hay`, REALISM.md R2 part 2).
+function getHaySettings(raw) {
+  const hay = raw || {};
+  const share = (value) => Math.min(1, Math.max(0, num(value)));
+  return {
+    enabled: hay.enabled === true,
+    perAnimal: Math.max(0, num(hay.perAnimal)),
+    perMow: Math.max(0, num(hay.perMow)),
+    mowTicks: Math.max(1, Math.floor(num(hay.mowTicks, 1))),
+    mowers: Math.max(1, Math.floor(num(hay.mowers, 1))),
+    reserve: Math.max(0, num(hay.reserve)),
+    grazedMeadow: share(hay.grazedMeadow),
+    breedingStock: Math.max(0, num(hay.breedingStock)),
+    slaughterYield: Math.max(0, num(hay.slaughterYield)),
+    withoutHay: share(hay.withoutHay),
+    hungerLoss: share(hay.hungerLoss),
+    carryOver: share(hay.carryOver),
+  };
+}
+
+// The hay a farm's herd wants in store for the winter (its ration and the reserve).
+function hayTarget(hay, herd) {
+  return num(herd.animals) * hay.perAnimal * (1 + hay.reserve);
+}
+
+// The mowing a farm waits for: in summer, while its hay is short of the target and its meadow still has hay.
+function mowsWanted(hay, herd) {
+  if (!(hay.perMow > 0)) return 0;
+  const deficit = hayTarget(hay, herd) - num(herd.hay);
+  if (!(deficit > 0) || !(num(herd.meadow) >= hay.perMow)) return 0;
+  return Math.min(hay.mowers, Math.ceil(deficit / hay.perMow), Math.floor(num(herd.meadow) / hay.perMow));
+}
+
+// Whether any farm waits for mowing now (summer), for the farming calendar's all hands.
+function hayWorkWaiting(state, config) {
+  const hay = getHaySettings(config && config.herding && config.herding.hay);
+  if (!hay.enabled || !(state.season && state.season.name === 'summer')) return false;
+  return farms(state).some((farm) => mowsWanted(hay, farm.herd) > 0);
+}
+
+// Winter starts: the animals the hay cannot feed are slaughtered into provisions, a breeding stock kept.
+function slaughterUnfed(state, config, settings, farm, stats) {
+  const hay = settings.hay;
+  const herd = farm.herd;
+  const fed = hay.perAnimal > 0 ? num(herd.hay) / hay.perAnimal : herd.animals;
+  const keep = Math.min(herd.animals, Math.max(hay.breedingStock, fed));
+  const culled = herd.animals - keep;
+  if (!(culled > 0)) return;
+  herd.animals = keep;
+  const meat = culled * hay.slaughterYield * getFoodWorkMultiplier(state, config);
+  state.stockpile.provisions = num(state.stockpile.provisions) + meat;
+  recordWorkFlow(state, 'provisions', 'slaughter', meat);
+  stats.culled = num(stats.culled) + culled;
+  stats.slaughterFood = num(stats.slaughterFood) + meat;
+}
+
+// One winter tick: the herd eats its hay; the share it found (1 with enough hay), the unfed losing animals.
+function eatHay(settings, herd, stats, seasonTicks) {
+  const hay = settings.hay;
+  const wanted = num(herd.animals) * hay.perAnimal / seasonTicks;
+  if (!(wanted > 0)) return 1;
+  const eaten = Math.min(num(herd.hay), wanted);
+  herd.hay = num(herd.hay) - eaten;
+  const fed = eaten / wanted;
+  if (fed < 1) {
+    const lost = herd.animals * hay.hungerLoss * (1 - fed);
+    herd.animals -= lost;
+    stats.starved = num(stats.starved) + lost;
+  }
+  return fed;
 }
 
 function farms(state) {
@@ -151,7 +229,7 @@ function herdCapacity(state, settings, farm, occupied) {
   return grazingCapacity(state, settings, farm.x, farm.y, HOME_KINDS, occupied);
 }
 
-function onSeasonChange(state, settings, season) {
+function onSeasonChange(state, config, settings, season) {
   const stats = ensureHerdingState(state).stats;
   const occupied = occupiedSet(state);
   for (const farm of farms(state)) {
@@ -176,6 +254,13 @@ function onSeasonChange(state, settings, season) {
       stats.winterLosses += lost;
       herd.location = 'home';
     }
+    if (!settings.hay.enabled) continue;
+    // Haymaking: the meadow's hay for this summer (its rested ground's capacity), the cull when winter starts, and
+    // the spring's leftover hay partly kept.
+    if (season === 'summer') herd.meadow = grazingCapacity(state, settings, farm.x, farm.y, HOME_KINDS, occupied) * settings.hay.perAnimal;
+    else if (season === 'autumn') herd.meadow = 0;
+    else if (season === 'winter') slaughterUnfed(state, config, settings, farm, stats);
+    else if (season === 'spring') herd.hay = num(herd.hay) * settings.hay.carryOver;
   }
 }
 
@@ -230,16 +315,22 @@ function updateHerding(state, config, runtime) {
   const record = ensureHerdingState(state);
   const season = state.season && state.season.name;
   if (season && season !== record.season) {
-    onSeasonChange(state, settings, season);
+    onSeasonChange(state, config, settings, season);
     record.season = season;
   }
   const salt = getSaltSettings(config).herds;
   const yearTicks = yearTicksOf(config);
+  const seasonTicks = Math.max(1, num(config.seasons && config.seasons.durationTicks, 200));
   for (const farm of farms(state)) {
     const herd = farm.herd;
+    // Haymaking: through the winter the herd eats its hay, and a herd short of it yields less.
+    const fed = settings.hay.enabled && season === 'winter' ? eatHay(settings, herd, record.stats, seasonTicks) : 1;
     let produce = herd.animals * settings.yieldPerAnimalTick * getClimateIndex(state)
       * getTechniqueFactor(state, config, 'selective_breeding')
       * (herd.location === 'summer' ? 1 : (season === 'winter' ? 0.6 : 1));
+    if (settings.hay.enabled && season === 'winter') {
+      produce = composeModifiers(state, config, 'herdYield', 'food', produce, [['hay', settings.hay.withoutHay + (1 - settings.hay.withoutHay) * fed]]);
+    }
     // Livestock need salt (FISHING.md 14.2, `salt.herds`): a herd short of its lick gives less.
     if (salt.enabled) {
       const wanted = herd.animals * salt.perAnimalYear / yearTicks;
@@ -261,6 +352,7 @@ registerTaskProvider({
     const settings = getHerdingSettings(config);
     const out = [];
     const record = ensureHerdingState(state);
+    const summer = state.season && state.season.name === 'summer';
     for (const site of record.planned) {
       if (Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost)) break;
       out.push({ key: `farm:${site.x},${site.y}`, target: site, workTicks: settings.buildTicks, priority: 1, data: { action: 'build', site } });
@@ -275,6 +367,13 @@ registerTaskProvider({
         const at = herd.location === 'summer' && herd.summer ? herd.summer : farm;
         out.push({ key: `tend:${farm.id}`, target: { x: at.x, y: at.y }, workTicks: settings.tendTicks, priority: 2, data: { action: 'tend', farmId: farm.id } });
       }
+      // Haymaking: the farm's home meadow mown in summer by up to `mowers` dwarves at once.
+      if (settings.hay.enabled && summer) {
+        const mows = mowsWanted(settings.hay, herd);
+        for (let crew = 0; crew < mows; crew += 1) {
+          out.push({ key: `mow:${farm.id}:${crew}`, target: { x: farm.x, y: farm.y }, workTicks: settings.hay.mowTicks, priority: 2, data: { action: 'mow', farmId: farm.id } });
+        }
+      }
     }
     return out;
   },
@@ -288,6 +387,7 @@ registerTaskProvider({
     const herd = farm.herd;
     if (job.data.action === 'up') return herd.location === 'home' && herd.wantUp ? { x: farm.x, y: farm.y } : null;
     if (job.data.action === 'down') return herd.location === 'summer' && herd.summer ? herd.summer : null;
+    if (job.data.action === 'mow') return state.season && state.season.name === 'summer' && num(herd.meadow) > 0 ? { x: farm.x, y: farm.y } : null;
     const at = herd.location === 'summer' && herd.summer ? herd.summer : farm;
     return { x: at.x, y: at.y };
   },
@@ -319,6 +419,18 @@ registerTaskProvider({
       if (herd.location === 'summer') { herd.location = 'home'; record.stats.drivenDown += 1; }
       return;
     }
+    if (job.data.action === 'mow') {
+      // A day's mowing, turning and carting: the meadow's hay into the farm's store, less in a dry summer and from a
+      // meadow the herd grazes.
+      const cut = Math.min(num(herd.meadow), settings.hay.perMow);
+      if (!(cut > 0)) return;
+      herd.meadow = num(herd.meadow) - cut;
+      const made = cut * getClimateIndex(state) * (herd.location === 'summer' ? 1 : settings.hay.grazedMeadow);
+      herd.hay = num(herd.hay) + made;
+      record.stats.mown = num(record.stats.mown) + 1;
+      record.stats.hay = num(record.stats.hay) + made;
+      return;
+    }
     const stored = num(herd.store);
     if (stored <= 0) return;
     herd.store = 0;
@@ -330,4 +442,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getHerdingSettings, updateHerding, farms, yearTicksOf };
+module.exports = { getHaySettings, getHerdingSettings, hayTarget, hayWorkWaiting, mowsWanted, updateHerding, farms, yearTicksOf };

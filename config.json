@@ -9,6 +9,9 @@
       "workPlan.lodeMining.enabled": false,
       "health.sanitation.levels.enabled": false,
       "health.waterQuality.enabled": false,
+      "agriculture.calendar.enabled": false,
+      "agriculture.tend.workTicks": 0,
+      "herding.hay.enabled": false,
       "structures.temple_of_ancestors.minArtifactCompletionRatio": 0.35,
       "display.terrain.buildBlocked": [],
       "waterWorks.payAtStart": true,
@@ -5171,8 +5174,21 @@
     "sowTicks": 36,
     "harvestTicks": 48,
     "tend": {
-      "workTicks": 0,
+      "workTicks": 24,
       "untendedYield": 0.7
+    },
+    "calendar": {
+      "enabled": true,
+      "windowTicks": 60,
+      "lossPerTick": 0.0008,
+      "wetFactor": 2.5,
+      "maxLoss": 0.8,
+      "helperPace": 1,
+      "allHands": [
+        "harvest",
+        "tend",
+        "mow"
+      ]
     },
     "clearing": {
       "enabled": true,
@@ -5274,6 +5290,20 @@
       },
       "buildTicks": 40,
       "maxPlanned": 1
+    },
+    "hay": {
+      "enabled": true,
+      "perAnimal": 1,
+      "perMow": 1,
+      "mowTicks": 12,
+      "mowers": 4,
+      "reserve": 0.2,
+      "grazedMeadow": 0.5,
+      "breedingStock": 4,
+      "slaughterYield": 4,
+      "withoutHay": 0.3,
+      "hungerLoss": 0.002,
+      "carryOver": 0.5
     }
   },
   "hunting": {

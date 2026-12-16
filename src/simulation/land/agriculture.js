@@ -19,6 +19,7 @@ const { getClimateIndex } = require('./climate');
 const { getTechniqueFactor } = require('../people/knowledge');
 const { isClearedForest, clearForestTile, getEcologySettings } = require('./ecology');
 const { getDistrictSettings, nextDistrictCell, freeDistrictCells, openDistrict } = require('./field_districts');
+const { advanceWindow, calendarSettings, windowFactor } = require('./farm_calendar');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -175,6 +176,8 @@ function onSeasonChange(state, settings, season) {
       crop.growthTicks = 0;
       crop.harvestedThisYear = false;
       delete crop.tended;
+      delete crop.ripeTicks;
+      delete crop.loss;
     } else if (season === 'summer') {
       if (crop.stage === 'sown') crop.stage = 'growing';
     } else if (season === 'autumn') {
@@ -432,6 +435,9 @@ function updateAgriculture(state, config, runtime) {
       crop.growthTicks += 1;
     }
   }
+  // REALISM.md R2: a ripe field past its harvest window loses part of its harvest.
+  const calendar = calendarSettings(config);
+  if (calendar.enabled) advanceWindow(state, calendar, fields(state), settings.harvestTicks);
   if (Number(state.tick || 0) % settings.planInterval === 0) {
     planFields(state, config, runtime, settings);
   }
@@ -544,12 +550,17 @@ registerTaskProvider({
     const quality = crop.growthTicks > 0 ? crop.growth / crop.growthTicks : 0;
     const irrigated = Math.min(1, Math.max(0, layers.irrigation[index]));
     const sky = [['weather', irrigated + (1 - irrigated) * quality * getClimateIndex(state)]];
+    const calendar = calendarSettings(config);
+    const standing = calendar.enabled ? windowFactor(crop) : 1;
     const amount = composeModifiers(state, config, 'harvestYield', 'food', settings.harvestPerField, [
       ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ...sky,
       ['colony', getFoodWorkMultiplier(state, config)],
       ...(settings.tendTicks > 0 ? [['tending', crop.tended ? 1 : settings.untendedYield]] : []),
       ...(num(field.level, 1) > 1 ? [['level', fieldLevelFactor(settings, field)]] : []),
+      ...(calendar.enabled ? [['window', standing]] : []),
     ]);
+    // REALISM.md R2: the food the window took (a harvest that lost it all yields nothing and books its loss as none).
+    if (calendar.enabled && standing < 1 && standing > 0) stats.windowLost = num(stats.windowLost) + amount * (1 / standing - 1);
     state.stockpile.food = num(state.stockpile.food) + amount;
     recordWorkFlow(state, 'food', 'field', amount);
     // Cultivated grain is the only food breweries may use (V12): keep its share of the stock as a credit.

@@ -303,6 +303,35 @@ Three parts, each its own switch, that bring the work curve back to a farming ye
 Expected: summer idle down from 0.71-0.81, autumn harvest work concentrated, winter gathering partly replaced by
 threshing, a few percent of the harvest lost in wet autumns and none in a well-run dry one.
 
+**As built (2026-12-16, `land/farm_calendar.js`, E292).** Parts 1 and 3, without sheaves, behind
+`agriculture.calendar` (off), measured with summer tending at 24 ticks:
+
+- The window: a ripe field stands safe for `windowTicks` 60, then the part still uncut loses `lossPerTick` 0.0008 a
+  tick, 2.5 times as much in rain and storm, at most 0.8 (the named factor `window` on the harvest). A field being
+  reaped loses only on what is left to cut.
+- All hands: after the levy step, while fields wait to be reaped or tended, any idle able adult takes that work, at
+  `helperPace` (1: at the levy's 0.5 pace the helpers held fields too long and more of them rotted).
+- The lens shows a ripe field's window and what it has lost.
+- Measured: today's harvest waits a median 83 ticks after ripening and 3.4% of the fields rot unharvested. With the
+  calendar 2.9% rot and the window takes 2.6% of the harvest. Summer idle falls only from 0.69 to 0.63 (the target
+  asked for 0.15), and the first Age ends about 200 ticks later over 96 games (later beyond one SE in set D's hard
+  tier and the fresh set): held, off. The fields alone are too little summer work; haymaking (part 2) is the larger
+  part left.
+
+**Haymaking (2026-12-16, `land/herding.js`, E293).** Part 2 behind `herding.hay` (off):
+
+- In summer each farm mows its home meadow (`mow` tasks, up to 4 at once) into its own hay store, up to its herd's
+  winter ration and a reserve. The meadow gives its hay in full while the herd is up on the hill pasture and half
+  when grazed, less in a dry summer.
+- When winter starts the animals the hay cannot feed are slaughtered into provisions, a breeding stock kept. Through
+  the winter the herd eats its hay; short of it, it yields less and loses animals.
+- With the calendar on, all hands mow too. The lens shows a farm's hay against the winter's ration.
+- Measured on 24 games: with the rest of R2 summer idle falls by 0.144 (the target), about 900 animals are
+  slaughtered and 50 starve an Age, and the first Age ends about 430 ticks sooner. The population over the span both
+  colonies lived is unchanged, but the second-half population is lower beyond one SE because the Age ends earlier:
+  not promising by the letter of the rules. Adopted by the user as the evidence stands (2026-12-16): the whole of
+  R2 on (tending 24, the calendar, haymaking), off on the World map's holds.
+
 ### 5.3 R3, diet
 
 **A variety score, not five resources.** Splitting `food` into grain, meat, fish, dairy and greens would touch every
@@ -538,7 +567,7 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 |---|---|---|---|---|
 | 0 | probe counters | knowledge | low | no game change; built and measured (E288) |
 | 1 | R1 water and disease | high (cause and remedy the player sees) | low | builds on health and wells; built behind its switch, reduced test E289, complete set E290 (neutral, held by a fresh hard-tier veto; the threat never fires with the siting on), learned siting E291 (the threat bites; neutral over both sets, held per set; adopted by the user, on by default) |
-| 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves |
+| 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves; tending and the harvest window built behind their switch, held (E292: summer idle down 0.06, the Age end later); haymaking built (E293: with the rest of R2 summer idle down 0.144, the Age end sooner); adopted by the user, on |
 | 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | after R2 (provisions' sources) |
 | 4 | R4 daylight | medium | low | one factor; the map's nights a presentation choice |
 | 5 | R6 disasters | high to watch | medium | floods and fires apart |

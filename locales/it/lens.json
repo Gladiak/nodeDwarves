@@ -313,7 +313,9 @@
     "well_fouled_other": "Una latrina a {count} celle contamina il pozzo: chi beve qui si ammala di dissenteria",
     "well_drought": "Anno di siccità: questo pozzo poco profondo dà il {pct}% della sua acqua",
     "latrine_fouls_one": "Questa latrina è troppo vicina a un pozzo e lo contamina",
-    "latrine_fouls_other": "Questa latrina è troppo vicina a {count} pozzi e li contamina"
+    "latrine_fouls_other": "Questa latrina è troppo vicina a {count} pozzi e li contamina",
+    "field_shattering": "Oltre la finestra di raccolto: perso il {pct}% del raccolto",
+    "herd_short_hay": "Poco fieno: in serbo il {pct}% della razione invernale"
   },
   "themes": {
     "fertility": {
@@ -446,7 +448,11 @@
     "trade_house": "Casata mercantile",
     "well_depth": "Profondità",
     "well_deep": "approfondito: regge la siccità",
-    "well_shallow": "poco profondo: in siccità dà meno"
+    "well_shallow": "poco profondo: in siccità dà meno",
+    "harvest_window": "Finestra di raccolto",
+    "window_past": "scaduta",
+    "hay": "Fieno per l'inverno",
+    "hay_of": "{hay} su {need}"
   },
   "lines": {
     "farming": "agricoltura",

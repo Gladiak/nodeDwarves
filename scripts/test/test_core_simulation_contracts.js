@@ -1759,12 +1759,17 @@ test('W2: summer tending, provider tasks for providers only, guards drafted from
   const on = play(tendConfig);
   assert.deepEqual([...on.seasons], ['summer'], 'tending only in summer');
   assert(Number(on.s.agriculture.stats.tended) > 0, 'fields were tended');
-  const off = play(base);
+  // Tending off (on by default since E293, so set to 0 here).
+  const offConfig = clone(base);
+  offConfig.agriculture.tend = { ...base.agriculture.tend, workTicks: 0 };
+  const off = play(offConfig);
   assert.equal(off.seasons.size, 0, 'tending off: no tend tasks');
   assert.equal(off.s.agriculture.stats.tended, undefined, 'tending off: no tended count');
-  // With every provider sick, a summer field left untended goes to no other caste outside the levy.
-  const helpCase = () => {
+  // With every provider sick, a summer field left untended goes to no other caste outside the levy, unless the farming
+  // calendar calls all hands (REALISM.md R2, on since E293).
+  const helpCase = (calendarOn = false) => {
     const cfg = clone(tendConfig);
+    cfg.agriculture.calendar = { ...cfg.agriculture.calendar, enabled: calendarOn };
     const s = structuredClone(on.s);
     s.stockpile.food = 1e5; s.stockpile.water = 1e5; s.stockpile.provisions = 0;
     s.season = { ...s.season, name: 'summer' };
@@ -1776,6 +1781,7 @@ test('W2: summer tending, provider tasks for providers only, guards drafted from
     return s.dwarves.filter((d) => d.caste !== 'providers' && d.job && d.job.type === 'task' && d.job.task === 'farm').length;
   };
   assert.equal(helpCase(), 0, 'outside the levy only providers take provider tasks');
+  assert(helpCase(true) > 0, 'all hands: the calendar sends other castes to tend the fields');
   // Draft: a gatherer may join an expedition, a builder at a site never.
   const ruins = require('../../src/simulation/conflict/ruins');
   const partyConfig = clone(base);

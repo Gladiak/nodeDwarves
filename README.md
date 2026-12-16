@@ -63,8 +63,9 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 - 🧠 **Fully autonomous**: no micromanagement. The Colony Council steers with simple fixed rules, or a trained AI
   policy (`npm run ai:play`) pulls twelve strategic levers: family policy, caste quotas, reserves, hunting, research,
   sanitation, expansion and ventures.
-- 🌾 **A land that feeds the colony**: fields on fertile plains with fertility, fallow and irrigation canals, farms
-  whose herds climb to summer pastures, wild herds on their ranges, hunters on the herd routes, granaries, fishing
+- 🌾 **A land that feeds the colony**: fields on fertile plains with fertility, fallow and irrigation canals, tended
+  in summer and reaped by all hands before the crop shatters in the autumn rain, farms whose herds climb to summer
+  pastures while the valley meadows are mown for the winter's hay (a herd short of hay is slaughtered), wild herds on their ranges, hunters on the herd routes, granaries, fishing
   huts and, on the coast, a fishing hamlet whose boats sail beyond the horizon. Every stock grows back slowly and
   empties if worked too hard.
 - 👶 **People**: lifelong castes (providers, builders, guards, delvers), experience and mentors, births that follow

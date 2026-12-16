@@ -28,6 +28,8 @@ const { getStockpileRatio, shouldPauseBrewing } = require('./resources');
 const { getWaterWorksSettings } = require('./water_works');
 const J = require('./jobs');
 const { addTerrainResourcesToSet } = require('../land/terrain');
+const { allHandsTask, calendarSettings, fieldWorkWaiting } = require('../land/farm_calendar');
+const { hayWorkWaiting } = require('../land/herding');
 const {
   createHouseBuildJob, createHouseUpgradeJob, createSawmillBuildJob, createMineBuildJob, createBreweryBuildJob,
   createWorkshopBuildJob, createMithrilForgeBuildJob, createArmoryBuildJob, createAlchemyLabBuildJob,
@@ -216,6 +218,13 @@ function planWork(state, config, runtime, action) {
   // nearest dwarf took a task even when it was a half-pace helper and a full-pace provider was left to gather).
   assignV2Tasks(state, config, runtime, idleOf().filter((dwarf) => dwarf.caste === 'providers'), eligible, (task) => taskIsProviderWork(task));
   if (levy) assignV2Tasks(state, config, runtime, idleOf(), eligible, (task) => taskIsProviderWork(task));
+  // REALISM.md R2: all hands to the field work the calendar names (the harvest, summer tending, the mowing) while
+  // fields or meadows wait.
+  const calendar = calendarSettings(config);
+  const tendTicks = num(config.agriculture && config.agriculture.tend && config.agriculture.tend.workTicks);
+  if (calendar.enabled && calendar.allHands.size > 0 && fieldWorkWaiting(state, calendar, tendTicks, hayWorkWaiting(state, config))) {
+    assignV2Tasks(state, config, runtime, idleOf(), (dwarf) => Boolean(dwarf.caste), (task) => allHandsTask(calendar, task));
+  }
 
   // 2. Builders: houses first (only the first one under the levy), then v2 construction.
   let builders = idleOf().filter(caste('builders'));

@@ -132,6 +132,18 @@ function createTracker(config, profile, stopAtCycle) {
     // REALISM.md stage 0: fields sown and rotted, outbreaks (from a fouled well too) and food produced by source.
     sown: Number(state.agriculture && state.agriculture.stats && state.agriculture.stats.sown || 0),
     rotted: Number(state.agriculture && state.agriculture.stats && state.agriculture.stats.rotted || 0),
+    // REALISM.md R2: fields harvested and tended, the food harvested and the food the harvest window took.
+    harvested: Number(state.agriculture && state.agriculture.stats && state.agriculture.stats.harvested || 0),
+    tended: Number(state.agriculture && state.agriculture.stats && state.agriculture.stats.tended || 0),
+    harvestedFood: Number(state.agriculture && state.agriculture.stats && state.agriculture.stats.harvestedFood || 0),
+    windowLost: Number(state.agriculture && state.agriculture.stats && state.agriculture.stats.windowLost || 0),
+    // REALISM.md R2 part 2: the meadows mown, the hay made, the animals slaughtered for want of hay and their meat,
+    // and the animals lost to a hungry winter.
+    mown: Number(state.herding && state.herding.stats && state.herding.stats.mown || 0),
+    hay: Number(state.herding && state.herding.stats && state.herding.stats.hay || 0),
+    culled: Number(state.herding && state.herding.stats && state.herding.stats.culled || 0),
+    slaughterFood: Number(state.herding && state.herding.stats && state.herding.stats.slaughterFood || 0),
+    starved: Number(state.herding && state.herding.stats && state.herding.stats.starved || 0),
     outbreaks: Number(state.health && state.health.stats && state.health.stats.outbreaks || 0),
     waterOutbreaks: Number(state.health && state.health.stats && state.health.stats.waterOutbreaks || 0),
     foodBy: { ...((state.production && state.production.totals && state.production.totals.produced
@@ -140,7 +152,7 @@ function createTracker(config, profile, stopAtCycle) {
   const openSeason = (index) => ({ s: index, n: 0, pop: 0, adults: 0, children: 0, elders: 0, able: 0, busy: 0, open: 0,
     distress: 0, hungry: 0, thirsty: 0, levy: 0, needFood: 0, needDrink: 0, food: 0, drink: 0, avoidable: 0, deaths: {}, births: 0,
     expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, houses: 0, structures: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0, explorers: 0, rank: null, boons: {},
-    name: null, sown: 0, rotted: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {}, fouled: 0, fouling: 0, latrines: 0 });
+    name: null, sown: 0, rotted: 0, harvested: 0, tended: 0, harvestedFood: 0, windowLost: 0, mown: 0, hay: 0, culled: 0, slaughterFood: 0, starved: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {}, fouled: 0, fouling: 0, latrines: 0 });
   const seenParties = new WeakSet();
   const guild = {};
   const partyMin = Math.max(1, Math.floor(Number(config.ruins && config.ruins.expedition && config.ruins.expedition.partySizeMin || 1)));
@@ -165,7 +177,7 @@ function createTracker(config, profile, stopAtCycle) {
         milestones.cycles.push(tick);
         cycle = cycleNow;
         last = { deaths: {}, births: 0, food: 0, drink: 0, brewed: 0, drawn: 0, started: 0, won: 0, lost: 0,
-          sown: 0, rotted: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {} };
+          sown: 0, rotted: 0, harvested: 0, tended: 0, harvestedFood: 0, windowLost: 0, mown: 0, hay: 0, culled: 0, slaughterFood: 0, starved: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {} };
       }
       if (last) {
         for (const [cause, count] of Object.entries(now.deaths)) {
@@ -183,7 +195,7 @@ function createTracker(config, profile, stopAtCycle) {
         cur.expeditions += counter(now.started, last.started);
         cur.won += counter(now.won, last.won);
         cur.lost += counter(now.lost, last.lost);
-        for (const key of ['sown', 'rotted', 'outbreaks', 'waterOutbreaks']) cur[key] += Math.max(0, counter(now[key], last[key]));
+        for (const key of ['sown', 'rotted', 'harvested', 'tended', 'harvestedFood', 'windowLost', 'mown', 'hay', 'culled', 'slaughterFood', 'starved', 'outbreaks', 'waterOutbreaks']) cur[key] += Math.max(0, counter(now[key], last[key]));
         for (const [source, value] of Object.entries(now.foodBy)) {
           const delta = Math.max(0, counter(Number(value) || 0, Number(last.foodBy[source] || 0)));
           if (delta > 0) cur.foodBy[source] = (cur.foodBy[source] || 0) + delta;
@@ -390,7 +402,8 @@ function judgeGame(tracker, episode) {
 }
 
 // REALISM.md stage 0, measured only: the idle share of the able adults by season, the fields rotted against the
-// fields sown, outbreaks (and those a fouled well seeded), the wells fouled by a latrine and the latrines fouling a
+// fields sown (and, R2, harvested, tended and the food the harvest window took; the meadows mown, the hay made, the
+// animals slaughtered for want of hay, their meat and the animals a hungry winter took), outbreaks (and those a fouled well seeded), the wells fouled by a latrine and the latrines fouling a
 // well at the last sample, the food produced by source, and the deaths by cause.
 function realismSummary(seasons) {
   const idle = {};
@@ -406,7 +419,11 @@ function realismSummary(seasons) {
   const deaths = {};
   for (const s of seasons) for (const [cause, count] of Object.entries(s.deaths || {})) deaths[cause] = (deaths[cause] || 0) + count;
   const last = seasons.length ? seasons[seasons.length - 1] : {};
+  const lost = sum('windowLost');
   return { idle, sown: sum('sown'), rotted: sum('rotted'), rottedShare: sum('sown') > 0 ? +(sum('rotted') / sum('sown')).toFixed(4) : null,
+    harvested: sum('harvested'), tended: sum('tended'), harvestedFood: +sum('harvestedFood').toFixed(1), windowLost: +lost.toFixed(1),
+    lostShare: sum('harvestedFood') + lost > 0 ? +(lost / (sum('harvestedFood') + lost)).toFixed(4) : null,
+    mown: sum('mown'), hay: +sum('hay').toFixed(1), culled: +sum('culled').toFixed(1), slaughterFood: +sum('slaughterFood').toFixed(1), starved: +sum('starved').toFixed(1),
     outbreaks: sum('outbreaks'), waterOutbreaks: sum('waterOutbreaks'), fouled: Number(last.fouled || 0), fouling: Number(last.fouling || 0),
     wells: Number(last.wells || 0), latrines: Number(last.latrines || 0),
     food: Object.fromEntries(Object.entries(food).sort((a, b) => b[1] - a[1]).map(([source, value]) => [source, +(foodTotal > 0 ? value / foodTotal : 0).toFixed(4)])),
@@ -428,7 +445,7 @@ function seasonRows(seasons) {
       causes: Object.fromEntries(Object.entries(s.deaths || {}).filter(([cause, count]) => count > 0 && AVOIDABLE.includes(cause))), rank: s.rank,
       boons: Object.fromEntries(Object.entries(s.boons || {}).map(([mission, count]) => [mission, +(count / k).toFixed(2)])),
       // REALISM.md stage 0.
-      name: s.name, sown: s.sown, rotted: s.rotted, outbreaks: s.outbreaks, waterOutbreaks: s.waterOutbreaks, fouled: s.fouled, fouling: s.fouling, latrines: s.latrines };
+      name: s.name, sown: s.sown, rotted: s.rotted, harvested: s.harvested, tended: s.tended, windowLost: +s.windowLost.toFixed(1), mown: s.mown, culled: +s.culled.toFixed(1), outbreaks: s.outbreaks, waterOutbreaks: s.waterOutbreaks, fouled: s.fouled, fouling: s.fouling, latrines: s.latrines };
   });
 }
 
@@ -647,7 +664,7 @@ function report(files) {
         + `cycle ends ${list.filter((r) => r.judged.advance.cycleEnds.length > 0).length}/${list.length}, ruins deaths ${fmt(g((j) => j.advance.ruinsDeaths), 1)}`);
       const idleOf = (name) => fmt(g((j) => (j.realism ? j.realism.idle[name] : null)));
       console.log(`  realism (stage 0): idle spring ${idleOf('spring')}, summer ${idleOf('summer')}, autumn ${idleOf('autumn')}, winter ${idleOf('winter')}; `
-        + `rotted ${fmt(g((j) => (j.realism ? j.realism.rottedShare : null)), 4)} of sown; outbreaks ${fmt(g((j) => (j.realism ? j.realism.outbreaks : null)), 1)} `
+        + `rotted ${fmt(g((j) => (j.realism ? j.realism.rottedShare : null)), 4)} of sown, harvest lost to the window ${fmt(g((j) => (j.realism ? j.realism.lostShare : null)), 4)}; meadows mown ${fmt(g((j) => (j.realism ? j.realism.mown : null)), 0)}, animals slaughtered ${fmt(g((j) => (j.realism ? j.realism.culled : null)), 1)} and starved ${fmt(g((j) => (j.realism ? j.realism.starved : null)), 1)}; outbreaks ${fmt(g((j) => (j.realism ? j.realism.outbreaks : null)), 1)} `
         + `(from wells ${fmt(g((j) => (j.realism ? j.realism.waterOutbreaks : null)), 1)}); fouled wells ${fmt(g((j) => (j.realism ? j.realism.fouled : null)), 1)} `
         + `of ${fmt(g((j) => (j.realism ? j.realism.wells : null)), 1)}, latrines fouling ${fmt(g((j) => (j.realism ? j.realism.fouling : null)), 1)} `
         + `of ${fmt(g((j) => (j.realism ? j.realism.latrines : null)), 1)}; disease deaths ${fmt(g((j) => (j.realism ? Number(j.realism.deaths.disease || 0) : null)), 2)}`);

@@ -16,6 +16,7 @@ const { beltAt } = require('../map/altitude_belts');
 const { salinityAt, seaDepthAt } = require('../../state/sea');
 const { getWaterCrossingSettings, isOpenWaterType, isFrozenSeason, isThinIce, onBridge } = require('../../simulation/land/ice');
 const { fieldDisplayStage } = require('../map/living_map');
+const { getHaySettings } = require('../../simulation/land/herding');
 const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
 const { getHealthSettings, latrineLevel, sanitationCapacity } = require('../../simulation/people/health');
@@ -332,14 +333,31 @@ function structureInfo(structure, state, config, tr) {
       reasons.push({ status: 'watch', text: levyActive(state, config) ? tr('lens.why.field_untended_levy') : tr('lens.why.field_untended') });
     }
     if (crop.stage === 'ripe' && state.season && state.season.name === 'winter') reasons.push({ status: 'bad', text: tr('lens.why.field_rotting') });
+    // REALISM.md R2: a ripe field past its harvest window loses part of its crop.
+    const calendar = config.agriculture && config.agriculture.calendar;
+    if (calendar && calendar.enabled === true && crop.stage === 'ripe') {
+      const window = Math.max(0, Number(calendar.windowTicks) || 0);
+      const left = Math.max(0, window - (Number(crop.ripeTicks) || 0));
+      details.push([tr('lens.detail.harvest_window'), left > 0 ? tr('lens.detail.ticks', { count: Math.round(left) }) : tr('lens.detail.window_past')]);
+      if (Number(crop.loss) > 0) reasons.push({ status: 'watch', text: tr('lens.why.field_shattering', { pct: pct(Number(crop.loss)) }) });
+    }
   } else if (type === 'farm' && structure.herd) {
     const herd = structure.herd;
     facts.push(tr('lens.here.herd', { count: Math.round(Number(herd.animals || 0)) }));
-    facts.push(herd.location === 'up' ? tr('lens.here.herd_up') : tr('lens.here.herd_home'));
+    facts.push(herd.location === 'summer' ? tr('lens.here.herd_up') : tr('lens.here.herd_home'));
     details.push([tr('lens.detail.produce'), tr('lens.detail.food_units', { amount: num(Math.round(Number(herd.store || 0) * 10) / 10) })]);
     if (herd.summer && Number.isFinite(Number(herd.summer.x))) {
       const steps = Math.max(Math.abs(herd.summer.x - structure.x), Math.abs(herd.summer.y - structure.y));
       details.push([tr('lens.detail.summer_pasture'), tr('lens.detail.at_steps', { x: herd.summer.x, y: herd.summer.y, count: steps })]);
+    }
+    // REALISM.md R2: the farm's hay against the winter's ration (`herding.hay`).
+    const hay = getHaySettings(config.herding && config.herding.hay);
+    if (hay.enabled && hay.perAnimal > 0) {
+      const need = Number(herd.animals || 0) * hay.perAnimal;
+      const stored = Number(herd.hay || 0);
+      details.push([tr('lens.detail.hay'), tr('lens.detail.hay_of', { hay: Math.round(stored), need: Math.round(need) })]);
+      const season = state.season && state.season.name;
+      if ((season === 'autumn' || season === 'winter') && need > 0 && stored < need) reasons.push({ status: 'watch', text: tr('lens.why.herd_short_hay', { pct: pct(stored / need) }) });
     }
   } else if (type === 'canal') {
     const condition = Number(structure.condition);

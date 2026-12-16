@@ -85,7 +85,9 @@ function checkOff() {
   assert.ok(!(state.fishery && state.fishery.weirs), 'weirs off keep no weirs');
   const stats = state.seaWorks && state.seaWorks.stats;
   assert.ok(!stats || (stats.rockSalt === undefined && stats.saltUsed === undefined), 'land salt off mines and uses none');
-  assert.ok(!(state.modifierLedger && state.modifierLedger.herdYield), 'and the herds keep no salt factor');
+  const herdFactors = state.modifierLedger && state.modifierLedger.herdYield && state.modifierLedger.herdYield.food
+    && state.modifierLedger.herdYield.food.factors;
+  assert.ok(!(herdFactors && herdFactors.salt !== undefined), 'and the herds keep no salt factor (haymaking may add its own)');
 }
 
 // The crossing rules on a small synthetic map: river, lake, a bridge and plain.
