@@ -60,6 +60,7 @@ const { updateHunting } = require('./land/hunting');
 const { updatePreservation } = require('./land/preservation');
 const { updateClimate, getClimateNeedFactor } = require('./land/climate');
 const { updateHealth } = require('./people/health');
+const { updateDiet } = require('./people/diet');
 const { updateDemography } = require('./people/demography');
 const { getStageNeedFactor, getDemographySettings } = require('./people/life_stages');
 const { updateCastes, syncCasteRoles } = require('./people/castes');
@@ -237,6 +238,8 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   recordTrailBirths(state, config);
   trackPopulationPeak(state);
   endProductionTick(state, config);
+  // REALISM.md R3: what the colony ate this tick, by food group, from the ledger's closed books (off by default).
+  updateDiet(state, config);
 }
 
 // Normalize incoming AI action to governor envelope with legacy fallback.

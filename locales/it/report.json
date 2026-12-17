@@ -214,7 +214,8 @@
     "lode_pace": "Ritmo",
     "lode_end": "Fine dell'era",
     "trade": "Commercio",
-    "water_quality": "Acqua pulita"
+    "water_quality": "Acqua pulita",
+    "diet": "Dieta"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -489,7 +490,11 @@
     "water_quality": "{fouled} pozzi contaminati su {wells}, {deep} approfonditi",
     "water_quality_fouled": "Una latrina sta accanto a un pozzo: chi beve lì si ammala ({count} focolai dall'acqua finora).",
     "water_quality_drought": "Anno di siccità: i pozzi poco profondi danno meno finché non vengono approfonditi.",
-    "water_quality_good": "Nessuna latrina contamina un pozzo."
+    "water_quality_good": "Nessuna latrina contamina un pozzo.",
+    "diet": "cereali {grain}%, latte e carne {herd}%, selvaggina e pesce {wild}%, verdura {greens}%",
+    "diet_protein": "Troppo poco latte, carne e pesce: i deboli si indeboliscono e le epidemie uccidono di più.",
+    "diet_greens": "Troppa poca verdura: lo scorbuto indebolisce la colonia; il consiglio manda a raccogliere.",
+    "diet_good": "La colonia mangia abbastanza latte, carne, pesce e verdura."
   },
   "buildings": {
     "house_one": "{count} casa",

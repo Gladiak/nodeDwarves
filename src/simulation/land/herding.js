@@ -108,8 +108,8 @@ function slaughterUnfed(state, config, settings, farm, stats) {
   if (!(culled > 0)) return;
   herd.animals = keep;
   const meat = culled * hay.slaughterYield * getFoodWorkMultiplier(state, config);
+  // Booked by the production ledger as the herds' (`updateHerding` runs inside its `herding` flow), never twice.
   state.stockpile.provisions = num(state.stockpile.provisions) + meat;
-  recordWorkFlow(state, 'provisions', 'slaughter', meat);
   stats.culled = num(stats.culled) + culled;
   stats.slaughterFood = num(stats.slaughterFood) + meat;
 }

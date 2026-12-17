@@ -214,7 +214,8 @@
     "lode_pace": "Pace",
     "lode_end": "Age's end",
     "trade": "Trade",
-    "water_quality": "Water quality"
+    "water_quality": "Water quality",
+    "diet": "Diet"
   },
   "common": {
     "no_dwarves": "No dwarves left.",
@@ -489,7 +490,11 @@
     "water_quality": "{fouled} of {wells} wells fouled, {deep} deepened",
     "water_quality_fouled": "A latrine stands beside a well: those who drink there fall ill ({count} outbreaks from water so far).",
     "water_quality_drought": "A drought year: the shallow wells give less until they are deepened.",
-    "water_quality_good": "No latrine fouls a well."
+    "water_quality_good": "No latrine fouls a well.",
+    "diet": "grain {grain}%, milk and meat {herd}%, game and fish {wild}%, greens {greens}%",
+    "diet_protein": "Too little milk, meat and fish: the weak grow frail and outbreaks kill more.",
+    "diet_greens": "Too few greens: scurvy weakens the colony; the council sends foragers out.",
+    "diet_good": "The colony eats enough milk, meat, fish and greens."
   },
   "buildings": {
     "house_one": "{count} house",

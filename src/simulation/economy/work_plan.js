@@ -30,6 +30,7 @@ const J = require('./jobs');
 const { addTerrainResourcesToSet } = require('../land/terrain');
 const { allHandsTask, calendarSettings, fieldWorkWaiting } = require('../land/farm_calendar');
 const { hayWorkWaiting } = require('../land/herding');
+const { forageHands, forageWanted } = require('../people/diet');
 const {
   createHouseBuildJob, createHouseUpgradeJob, createSawmillBuildJob, createMineBuildJob, createBreweryBuildJob,
   createWorkshopBuildJob, createMithrilForgeBuildJob, createArmoryBuildJob, createAlchemyLabBuildJob,
@@ -341,7 +342,9 @@ function planWork(state, config, runtime, action) {
   const shortages = J.computeShortages(state, targets, J.getActionWeights(action, config), config,
     { priorityBoosts: !policyWeights, minTargets: plannedWellInputs(state, config) });
   state.lastPriorities = shortages;
-  if (!shortages.length) return;
+  // REALISM.md R3: the council sends foragers while the greens run short, even with nothing else short.
+  const forage = !levy && forageWanted(state, config);
+  if (!shortages.length && !forage) return;
   const workshops = (state.structures || []).filter((s) => s.type === 'workshop');
   const workshopCapacity = J.getWorkshopCapacity(config, workshops);
   const workshopUsage = J.getWorkshopUsage(state.jobs);
@@ -362,6 +365,12 @@ function planWork(state, config, runtime, action) {
   J.assignProportionalShortageJobs(state, materials, gatherers, createJob, commitJob);
   // Nobody stands idle while food or water is short: spare builders and guards forage and fetch water.
   if (!levy) J.assignProportionalShortageJobs(state, food, idle.filter((dwarf) => !dwarf.job && helps(dwarf)), createJob, commitJob);
+  // REALISM.md R3: while the greens run short, a share of the hands still idle forage (food from the land, greens in
+  // the seasons they grow).
+  if (forage) {
+    const left = idle.filter((dwarf) => !dwarf.job && helps(dwarf));
+    J.assignProportionalShortageJobs(state, [{ resource: 'food', score: 1 }], left.slice(0, forageHands(config, left.length)), createJob, commitJob);
+  }
   // 6. Work for export (`trade.export`, the Merchants' stage 3): a share of the hands still idle gather the goods
   // the towns pay well for.
   if (safe) {

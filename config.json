@@ -5784,6 +5784,74 @@
         "ticks": 40,
         "omenBelow": 0.85
       }
+    },
+    "diet": {
+      "enabled": false,
+      "sources": {
+        "farm": {
+          "herd": 1
+        },
+        "herding": {
+          "herd": 1
+        },
+        "lodge": {
+          "wild": 1
+        },
+        "fishery": {
+          "wild": 1
+        },
+        "curing": {
+          "wild": 1
+        },
+        "terrain": {
+          "greens": 0.7,
+          "wild": 0.3
+        }
+      },
+      "foundingMix": {
+        "herd": 0.15,
+        "greens": 0
+      },
+      "greensSeasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "needs": {
+        "protein": {
+          "groups": [
+            "herd",
+            "wild"
+          ],
+          "minShare": 0.05,
+          "seasons": [
+            "spring",
+            "summer",
+            "autumn",
+            "winter"
+          ]
+        },
+        "greens": {
+          "groups": [
+            "greens"
+          ],
+          "minShare": 0.02,
+          "seasons": [
+            "spring",
+            "summer",
+            "autumn"
+          ]
+        }
+      },
+      "windowTicks": 200,
+      "onsetTicks": 130,
+      "recoverTicks": 60,
+      "healthLoss": 0.01,
+      "mortalityFactor": 1.5,
+      "forage": {
+        "margin": 0.5,
+        "maxShare": 0.2
+      }
     }
   },
   "demography": {

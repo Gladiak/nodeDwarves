@@ -18,6 +18,7 @@ const { getEpicConflictStatus } = require('../simulation/conflict/epic_conflicts
 const { getProductionSummary } = require('../simulation/economy/production_ledger');
 const { lodeView } = require('../simulation/economy/lode');
 const { waterQualitySettings, fouledWells, wellLevel } = require('../simulation/people/water_quality');
+const { dietSettings, dietShares } = require('../simulation/people/diet');
 const { collectVitals, resolveYearTicks } = require('./vitals');
 const { getSectionValue } = require('./telemetry');
 const { ageName, seasonLabel, seasonName, nextRenown } = require('./calendar');
@@ -348,6 +349,7 @@ function collectColonyFacts(state, config, context = {}) {
     salt: describeSalt(safeState, config),
     coastalWater: describeCoastalWater(safeState, config),
     waterQuality: describeWaterQuality(safeState, config),
+    diet: describeDiet(safeState, config),
     trade: describeTrade(safeState),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
@@ -1070,6 +1072,28 @@ function describeWaterQuality(state, config) {
     drought: Boolean(state.climate && state.climate.current && state.climate.current.drought) };
 }
 
+// REALISM.md R3: the colony's diet by food group (as whole percentages) and its deficiency levels; null with the diet
+// off or before anything was eaten.
+function describeDiet(state, config) {
+  if (!dietSettings(config).enabled || !state) return null;
+  const shares = dietShares(state);
+  if (!shares) return null;
+  const levels = (state.diet && state.diet.levels) || {};
+  return { shares, protein: Number(levels.protein || 0), greens: Number(levels.greens || 0) };
+}
+
+function assessDiet(diet, tr) {
+  const label = tr('report.rows.diet');
+  const pct = (value) => Math.round(100 * value);
+  const value = tr('report.economy.diet', { grain: pct(diet.shares.grain), herd: pct(diet.shares.herd), wild: pct(diet.shares.wild), greens: pct(diet.shares.greens) });
+  const worst = Math.max(diet.protein, diet.greens);
+  if (worst > 0) {
+    const status = worst >= 0.5 ? STATUS_BAD : STATUS_WATCH;
+    return { label, status, value, note: tr(diet.protein >= diet.greens ? 'report.economy.diet_protein' : 'report.economy.diet_greens') };
+  }
+  return { label, status: STATUS_GOOD, value, note: tr('report.economy.diet_good') };
+}
+
 function assessWaterQuality(water, tr) {
   const label = tr('report.rows.water_quality');
   const value = tr('report.economy.water_quality', { fouled: water.fouled, wells: water.wells, deep: water.deep });
@@ -1129,6 +1153,7 @@ function buildEconomyPage(facts, config) {
   if (facts.salt) productionRows.push(assessSalt(facts.salt, tr));
   if (facts.coastalWater) productionRows.push(assessCoastalWater(facts.coastalWater, tr));
   if (facts.waterQuality) productionRows.push(assessWaterQuality(facts.waterQuality, tr));
+  if (facts.diet) productionRows.push(assessDiet(facts.diet, tr));
   if (facts.trade) productionRows.push(assessTrade(facts.trade, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });

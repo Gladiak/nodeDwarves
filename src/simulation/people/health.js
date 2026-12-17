@@ -25,6 +25,7 @@ const { getTechniqueFactor, addPractice } = require('./knowledge');
 const { guildFactor } = require('../guild/guild_effects');
 const { waterQualitySettings, waterThreat, foulingSources, siteGuard, sitingActive } = require('./water_quality');
 const { emitSecondaryEvent } = require('../narrative/secondary_events');
+const { deficiencyEffects } = require('./diet');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -283,19 +284,21 @@ function updateHealth(state, config, runtime) {
   const population = Math.max(1, state.dwarves.length);
   // Stage 2 guild herbs (1 without them); read once per health step, before any sick dwarf rolls.
   const herbs = guildFactor(state, config, 'herb_gathering', 'colony');
+  // REALISM.md R3: a deficient diet costs health like the cold and makes outbreaks deadlier (none with the diet off).
+  const deficiency = deficiencyEffects(state, config);
   const colonyPressure = settings.colonySpread * (sick / population) * Math.max(0.5, crowding(state)) * (1 + sanitationDeficit(state, settings));
   for (const dwarf of state.dwarves.slice()) {
     const needs = dwarf.needs || {};
     const stress = Math.max(0, num(needs.hunger) - 0.5) * 2 + Math.max(0, num(needs.thirst) - 0.5) * 2;
     const cold = winterCold && !dwarf.homeId ? 1 : 0;
     const current = num(dwarf.state && dwarf.state.health, 1);
-    const next = stress > 0 || cold > 0 || dwarf.sick
-      ? current - stress * settings.stressLoss - cold * settings.coldLoss - (dwarf.sick ? settings.stressLoss : 0)
+    const next = stress > 0 || cold > 0 || dwarf.sick || deficiency.healthLoss > 0
+      ? current - stress * settings.stressLoss - cold * settings.coldLoss - (dwarf.sick ? settings.stressLoss : 0) - deficiency.healthLoss
       : current + settings.recovery;
     if (dwarf.state) dwarf.state.health = Math.min(1, Math.max(0, next));
     if (dwarf.sick) {
       const care = dwarf.sick.treated ? settings.hospital.treatedMortality : 1;
-      if (Math.random() < settings.mortality * care * (isFrail(dwarf) ? settings.frailtyFactor : 1) * getTechniqueFactor(state, config, 'herbal_healing') * herbs) {
+      if (Math.random() < settings.mortality * care * (isFrail(dwarf) ? settings.frailtyFactor : 1) * getTechniqueFactor(state, config, 'herbal_healing') * herbs * deficiency.mortality) {
         killByDisease(state, dwarf, record);
         continue;
       }

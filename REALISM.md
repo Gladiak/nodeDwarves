@@ -349,6 +349,94 @@ but name. Salted fish and meat, dairy from the herds and the spring's first gree
 colony's health. The council keeps a protein share in its plans (the herds' share of the food need, the hunting
 quota, preserving salted meat before winter). The Colony Report shows the diet as four bars.
 
+**As built (2026-12-17, `people/diet.js`, not committed, in progress).** Behind `health.diet` (off). The build
+differs from the sketch in four places:
+- The diet is a running average of what is eaten, not a season-end score.
+- The groups come from a split of each source.
+- The council forages for greens; it does not plan protein.
+- The report has one row, not four bars.
+
+How it works:
+- **The stores' mixes.** The fresh food store and the provisions each keep how much of each group (grain, milk and
+  meat from the herds, game and fish, greens) they hold. The stockpile is not split.
+- **What comes in.** Every tick the production ledger's books say what came in by source, and `sources` splits each
+  source among the groups:
+  - `farm` and `herding` (the herds' provisions, the slaughter too) are milk and meat;
+  - `lodge`, `fishery` and `curing` are game and fish;
+  - `terrain`, the land's food, is 0.7 greens and 0.3 game, because foraging also brings small game, eggs and fish
+    from the shallows;
+  - whatever `sources` does not name is grain.
+- **Seasons and preserving.** The land's greens count as greens only in spring, summer and autumn (`greensSeasons`),
+  as grain otherwise. Preserving carries the fresh store's mix into the provisions.
+- **The founding stores.** They carry `foundingMix` (0.15 milk and meat). Without it every new colony was short of
+  protein for its first two years, before its herds.
+- **What is eaten.** Eating takes from each store at its mix. Both mixes are rescaled to their stocks every tick, so
+  spoilage and other uses take every group alike. The eaten amounts by group are averaged over `windowTicks` 200 (a
+  season): these are the diet's shares.
+- **The needs.** Two needs: protein (milk, meat, game and fish at least 5%, all year) and greens (at least 2%, outside
+  winter).
+- **Deficiency.** A need below its bound raises its level to 1 over `onsetTicks` 130, and the level falls over
+  `recoverTicks` 60 once the diet is varied again. A deficiency costs `healthLoss` 0.01 a health step at level 1 and
+  stops recovery, so the deficient grow frail. It multiplies outbreak mortality by up to `mortalityFactor` 1.5.
+- **The council's answer.** While the greens run within `forage.margin` (50%) of their bound, the council sends
+  `forage.maxShare` 20% of the idle hands foraging, even when nothing else is short.
+- **The Event Log** tells each deficiency and its end ("Scurvy", "Want of meat"), in English and Italian.
+- **The Colony Report** shows a Diet row on the Economy page: the four shares and a status.
+- **The probe** (`solidity_probe.js`, `realism.diet`) reports the mean protein and greens shares and the share of
+  seasons, winters and springs with a deficiency.
+- **Contracts:** `test_realism_diet_contracts.js`.
+
+Checks so far:
+- With the switch off the fingerprint is IDENTICAL to the reference (HEAD efe2bbb with the fix below).
+- The import check finds no cycle.
+- The diet contracts, the config contracts and the R1/R2 realism suites pass.
+
+A fix found on the way, outside the diet's switch, so it changes today's game a little: the slaughter's meat (R2
+haymaking) was booked twice in the ledger's provisions, once by the herding flow and once explicitly. That
+inflated the food supply that births read. It is now booked once (`herding.js` `slaughterUnfed`). The references
+below were played with the fix.
+
+What today's game eats (reference, 24 games): fields give a median 72% of the food produced, the herds 26% (at least
+12%), the land 0.7%, fish 1%, hunting 0.1%. Protein is never short. The diet bites through greens.
+
+Reduced test (2026-12-17, set D's 24 odd seeds, to the first Age end, paired with the reference on the same seeds):
+
+| Measure | All 24 games | Standard | Hard |
+|---|---|---|---|
+| Age end | −583 (SE 188, z −3.1), sooner | −586 (SE 258) | −581 (SE 283) |
+| Second-half population | −8.0 (SE 9.1) | −14.8 (SE 13.7), just beyond one SE | −1.3 (SE 12.4) |
+| Population over the common span | +13.2 (z 2.3) | +10.3 | +16.1 |
+
+- No extinction, famine or 20% drop. Ages ended 23 of 24 in both arms.
+- Summer idle falls by 0.019.
+- Disease deaths are +0.38 a game (SE 0.30).
+- Protein averages 32% of what is eaten and is never short.
+- Greens average 9% (the land's food rises from 0.7% to 6.5% of the food produced). 16% of the seasons have a
+  greens deficiency at some sample, about half the springs: the average falls through the greenless winter and
+  recovers only once spring foraging has run a while.
+- Promising by the efficiency rule, but the spring scurvy misses the stage's target (at most one season in ten).
+
+**To resume:**
+1. **The code.** It is in the working tree, uncommitted:
+   - new: `people/diet.js`, `scripts/test/test_realism_diet_contracts.js` (registered in `run_all.js`);
+   - changed: `simulation/index.js` (`updateDiet` after `endProductionTick`), `people/health.js`,
+     `economy/work_plan.js` (the forage step and the early return that let it run), `land/herding.js` (the fix),
+     `telemetry/colony_report.js`, `experiments/solidity_probe.js`, `config.json` (`health.diet`), the `events` and
+     `report` locales;
+   - `AGENTS.md` is updated.
+2. **The runs.** They are in `experiments/runs/2026-12-17_r3/`: `ref_D1.json` and `ref_D2.json` (the reference on
+   set D's odd and even seeds), `r3_D1.json` (the reduced test). `ref_F.json` (the reference on the 48 fresh games)
+   was stopped half way and must be played again (`all.sh` holds the commands). The frozen copies used were
+   `scratchpad/wt_ref3` (the reference) and `scratchpad/wt_r3` (R3). A new session should make fresh copies with
+   `git worktree add`.
+3. **The open choice, before the complete set:**
+   - (a) run the complete set as built: `r3_D2` on the even seeds and `r3_F` on the fresh games, judged with
+     `experiments/runs/2026-12-16_r1_full/judge.js`;
+   - (b) first lower the spring scurvy, for example by letting the council forage in late autumn so dried greens
+     enter the provisions before winter, or by counting the greens need from late spring. Then repeat the reduced
+     test.
+4. **Then:** record E294 in `DEVELOPMENT.md` (evidence row, decision log, tuning row) and update section 11.
+
 ### 5.4 R4, daylight and the working day
 
 **A seasonal factor on outdoor work.** Daylight hours by season from the world's latitude (a design value per
@@ -492,9 +580,12 @@ Values are first guesses, every switch off.
       "sources": ["latrine"], "drinkReach": 12, "siting": true, "latrineMaxRadius": 20, "relocate": true,
       "droughtYield": 0.6, "deepWellLevel": 2, "deepen": { "enabled": true, "cost": { "wood": 6, "stone": 8 },
       "ticks": 40, "omenBelow": 0.85 } },
-    "diet": { "enabled": false, "groups": { "grain": ["field"], "herd": ["farm"], "wild": ["lodge", "fishery"],
-      "greens": ["terrain"] }, "minShare": { "herd": 0.05, "wild": 0.0, "greens": 0.02 },
-      "deficiencyLoss": 0.01, "mortalityFactor": 1.5 },
+    "diet": { "enabled": false, "sources": { "farm": { "herd": 1 }, "herding": { "herd": 1 }, "lodge": { "wild": 1 },
+      "fishery": { "wild": 1 }, "curing": { "wild": 1 }, "terrain": { "greens": 0.7, "wild": 0.3 } },
+      "foundingMix": { "herd": 0.15 }, "greensSeasons": ["spring", "summer", "autumn"],
+      "needs": { "protein": { "groups": ["herd", "wild"], "minShare": 0.05 }, "greens": { "groups": ["greens"],
+      "minShare": 0.02, "seasons": ["spring", "summer", "autumn"] } }, "windowTicks": 200, "onsetTicks": 130,
+      "recoverTicks": 60, "healthLoss": 0.01, "mortalityFactor": 1.5, "forage": { "margin": 0.5, "maxShare": 0.2 } },
     "warmth": { "enabled": false, "clothingYears": 1.5, "coldOutdoors": true, "fuel": { "enabled": false,
       "minBelt": "montane", "woodPerHouseLevel": 0.002 } }
   },
@@ -568,7 +659,7 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 | 0 | probe counters | knowledge | low | no game change; built and measured (E288) |
 | 1 | R1 water and disease | high (cause and remedy the player sees) | low | builds on health and wells; built behind its switch, reduced test E289, complete set E290 (neutral, held by a fresh hard-tier veto; the threat never fires with the siting on), learned siting E291 (the threat bites; neutral over both sets, held per set; adopted by the user, on by default) |
 | 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves; tending and the harvest window built behind their switch, held (E292: summer idle down 0.06, the Age end later); haymaking built (E293: with the rest of R2 summer idle down 0.144, the Age end sooner); adopted by the user, on |
-| 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | after R2 (provisions' sources) |
+| 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | built behind its switch (2026-12-17, uncommitted); reduced test promising (the Age end 583 ticks sooner, no veto failed but standard's second half just beyond one SE) with spring scurvy in about half the springs; next: calibrate the spring scurvy or run the complete set, then E294 (section 5.3) |
 | 4 | R4 daylight | medium | low | one factor; the map's nights a presentation choice |
 | 5 | R6 disasters | high to watch | medium | floods and fires apart |
 | 6 | R7 predators | medium | medium | after open step 12, stage 3 |

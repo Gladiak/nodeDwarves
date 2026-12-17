@@ -32,6 +32,7 @@ const SAMPLE = 20;
 const SETTLED_FROM_TICK = 1600;
 // The reward's avoidable causes, the single definition (src/ai/outcome_reward.js; guild missions included, EVIDENCE.md 6.1).
 const { AVOIDABLE_CAUSES: AVOIDABLE } = require('../src/ai/outcome_reward');
+const { dietShares } = require('../src/simulation/people/diet');
 // Thresholds fixed with the user on 2026-12-02 (STRATEGY.md P0), before any number.
 const THRESHOLDS = {
   avoidablePer100DwarfYears: 3.0,
@@ -152,7 +153,8 @@ function createTracker(config, profile, stopAtCycle) {
   const openSeason = (index) => ({ s: index, n: 0, pop: 0, adults: 0, children: 0, elders: 0, able: 0, busy: 0, open: 0,
     distress: 0, hungry: 0, thirsty: 0, levy: 0, needFood: 0, needDrink: 0, food: 0, drink: 0, avoidable: 0, deaths: {}, births: 0,
     expeditions: 0, won: 0, lost: 0, foodMonths: null, drinkMonths: null, beerMonths: null, brewed: 0, drawn: 0, depth: 0, cycle: 0, wells: 0, houses: 0, structures: 0, settlements: 0, upgrades: 0, sites: 0, lodges: 0, parties: 0, members: 0, short: 0, explorers: 0, rank: null, boons: {},
-    name: null, sown: 0, rotted: 0, harvested: 0, tended: 0, harvestedFood: 0, windowLost: 0, mown: 0, hay: 0, culled: 0, slaughterFood: 0, starved: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {}, fouled: 0, fouling: 0, latrines: 0 });
+    name: null, sown: 0, rotted: 0, harvested: 0, tended: 0, harvestedFood: 0, windowLost: 0, mown: 0, hay: 0, culled: 0, slaughterFood: 0, starved: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {}, fouled: 0, fouling: 0, latrines: 0,
+    dietN: 0, protein: 0, greens: 0, defProtein: 0, defGreens: 0 });
   const seenParties = new WeakSet();
   const guild = {};
   const partyMin = Math.max(1, Math.floor(Number(config.ruins && config.ruins.expedition && config.ruins.expedition.partySizeMin || 1)));
@@ -225,6 +227,14 @@ function createTracker(config, profile, stopAtCycle) {
       const ledger = state.production || {};
       const need = ledger.needPerTick || {};
       cur.n += 1;
+      // REALISM.md R3: the diet's protein and greens shares and the samples with a deficiency (only with the diet on).
+      if (state.diet) {
+        const shares = dietShares(state);
+        if (shares) { cur.dietN += 1; cur.protein += shares.herd + shares.wild; cur.greens += shares.greens; }
+        const levels = state.diet.levels || {};
+        if (Number(levels.protein) > 0) cur.defProtein += 1;
+        if (Number(levels.greens) > 0) cur.defGreens += 1;
+      }
       cur.pop += dwarves.length;
       pops.push([tick, dwarves.length, cycle]);
       let able = 0;
@@ -426,8 +436,22 @@ function realismSummary(seasons) {
     mown: sum('mown'), hay: +sum('hay').toFixed(1), culled: +sum('culled').toFixed(1), slaughterFood: +sum('slaughterFood').toFixed(1), starved: +sum('starved').toFixed(1),
     outbreaks: sum('outbreaks'), waterOutbreaks: sum('waterOutbreaks'), fouled: Number(last.fouled || 0), fouling: Number(last.fouling || 0),
     wells: Number(last.wells || 0), latrines: Number(last.latrines || 0),
+    diet: dietSummary(seasons),
     food: Object.fromEntries(Object.entries(food).sort((a, b) => b[1] - a[1]).map(([source, value]) => [source, +(foodTotal > 0 ? value / foodTotal : 0).toFixed(4)])),
     deaths };
+}
+
+// REALISM.md R3: the mean protein and greens shares of the diet over the seasons, and the share of seasons (and of
+// winters and springs) with a deficiency at some sample; null with the diet off.
+function dietSummary(seasons) {
+  const list = seasons.filter((s) => s.dietN > 0);
+  if (!list.length) return null;
+  const mean = (key) => +(list.reduce((a, s) => a + s[key] / s.dietN, 0) / list.length).toFixed(4);
+  const shareOf = (rows, key) => (rows.length ? +(rows.filter((s) => s[key] > 0).length / rows.length).toFixed(4) : null);
+  const named = (name) => list.filter((s) => s.name === name);
+  return { protein: mean('protein'), greens: mean('greens'), seasons: list.length,
+    proteinSeasons: shareOf(list, 'defProtein'), greensSeasons: shareOf(list, 'defGreens'),
+    greensSprings: shareOf(named('spring'), 'defGreens'), proteinWinters: shareOf(named('winter'), 'defProtein') };
 }
 
 // Compact season rows for later reading.
@@ -445,7 +469,9 @@ function seasonRows(seasons) {
       causes: Object.fromEntries(Object.entries(s.deaths || {}).filter(([cause, count]) => count > 0 && AVOIDABLE.includes(cause))), rank: s.rank,
       boons: Object.fromEntries(Object.entries(s.boons || {}).map(([mission, count]) => [mission, +(count / k).toFixed(2)])),
       // REALISM.md stage 0.
-      name: s.name, sown: s.sown, rotted: s.rotted, harvested: s.harvested, tended: s.tended, windowLost: +s.windowLost.toFixed(1), mown: s.mown, culled: +s.culled.toFixed(1), outbreaks: s.outbreaks, waterOutbreaks: s.waterOutbreaks, fouled: s.fouled, fouling: s.fouling, latrines: s.latrines };
+      name: s.name, sown: s.sown, rotted: s.rotted, harvested: s.harvested, tended: s.tended, windowLost: +s.windowLost.toFixed(1), mown: s.mown, culled: +s.culled.toFixed(1), outbreaks: s.outbreaks, waterOutbreaks: s.waterOutbreaks, fouled: s.fouled, fouling: s.fouling, latrines: s.latrines,
+      protein: s.dietN ? +(s.protein / s.dietN).toFixed(3) : null, greens: s.dietN ? +(s.greens / s.dietN).toFixed(3) : null,
+      defProtein: s.defProtein, defGreens: s.defGreens };
   });
 }
 
@@ -668,6 +694,11 @@ function report(files) {
         + `(from wells ${fmt(g((j) => (j.realism ? j.realism.waterOutbreaks : null)), 1)}); fouled wells ${fmt(g((j) => (j.realism ? j.realism.fouled : null)), 1)} `
         + `of ${fmt(g((j) => (j.realism ? j.realism.wells : null)), 1)}, latrines fouling ${fmt(g((j) => (j.realism ? j.realism.fouling : null)), 1)} `
         + `of ${fmt(g((j) => (j.realism ? j.realism.latrines : null)), 1)}; disease deaths ${fmt(g((j) => (j.realism ? Number(j.realism.deaths.disease || 0) : null)), 2)}`);
+      const diet = (key) => fmt(g((j) => (j.realism && j.realism.diet ? j.realism.diet[key] : null)), 3);
+      if (list.some((r) => r.judged && r.judged.realism && r.judged.realism.diet)) {
+        console.log(`  diet (R3): protein share ${diet('protein')}, greens ${diet('greens')}; seasons short of protein ${diet('proteinSeasons')} `
+          + `(winters ${diet('proteinWinters')}), short of greens ${diet('greensSeasons')} (springs ${diet('greensSprings')})`);
+      }
       console.log(`  population (reported only): second half ${fmt(g((j) => j.population.secondHalf), 1)}, peak ${fmt(g((j) => j.population.peak), 1)}, final ${fmt(g((j) => j.population.final), 1)}`);
     }
   }
