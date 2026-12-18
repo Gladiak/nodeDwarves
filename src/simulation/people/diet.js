@@ -6,13 +6,14 @@
 // by source (`sources` splits a source's food among the groups, the rest is grain; the greens of a source count as
 // greens only in `greensSeasons`, as grain otherwise; preserving moves the fresh store's mix into the provisions; the
 // founding stores carry `foundingMix`) and what the dwarves ate from each
-// store; both stores' mixes are rescaled to their stocks (spoilage and other uses take every group alike). The
+// store (the record kept in `state.health.diet`); both stores' mixes are rescaled to their stocks (spoilage and other uses take every group alike). The
 // eaten amounts by group enter an exponential average over `windowTicks`, whose shares are the colony's diet. A need
 // (`needs`: protein from the herds and the wild, greens outside winter) whose share stays below its `minShare`
 // raises its deficiency level, to 1 over `onsetTicks`, and a varied diet lowers it again over `recoverTicks`. The
 // levels cost health (`healthLoss` at level 1 each health step, so the deficient grow frail) and make outbreaks
 // deadlier (`mortalityFactor` at level 1); `health.js` reads them. The council sends a share of the idle hands to
-// forage (`forage`) while the greens run short. Read by `health.js`, `work_plan.js`, the Colony Report and the probe.
+// forage (`forage`) while the greens run short, and in autumn while the stores the winter will eat hold too few
+// greens (`forage.ahead`). Read by `health.js`, `work_plan.js`, the Colony Report and the probe.
 
 const { emitSecondaryEvent } = require('../narrative/secondary_events');
 
@@ -49,6 +50,9 @@ function dietSettings(config) {
     mortalityFactor: Math.max(1, num(raw.mortalityFactor, 1)),
     forageMargin: Math.max(0, num(forage.margin)),
     forageShare: clamp01(forage.maxShare),
+    aheadSeasons: new Set(Array.isArray(forage.ahead && forage.ahead.seasons) ? forage.ahead.seasons.map(String) : []),
+    aheadShare: clamp01(forage.ahead && forage.ahead.storeShare),
+    seasonTicks: Math.max(1, num(config && config.seasons && config.seasons.durationTicks, 1)),
   };
 }
 
@@ -70,10 +74,17 @@ function normalMix(raw) {
 
 const scaled = (mix, amount) => Object.fromEntries(GROUPS.map((group) => [group, mix[group] * Math.max(0, num(amount))]));
 
-// The diet record, created with both stores carrying the founding caravan's mix.
+// The diet record, kept in the health record (`state.health.diet`), or null.
+function dietOf(state) {
+  const diet = state && state.health && state.health.diet;
+  return diet && typeof diet === 'object' ? diet : null;
+}
+
+// The diet record, created with both stores carrying the founding caravan's mix (null until the health record exists).
 function ensureDiet(state, settings) {
-  if (!state.diet || typeof state.diet !== 'object') {
-    state.diet = {
+  if (!state.health || typeof state.health !== 'object') return null;
+  if (!dietOf(state)) {
+    state.health.diet = {
       fresh: scaled(settings.foundingMix, state.stockpile && state.stockpile.food),
       provisions: scaled(settings.foundingMix, state.stockpile && state.stockpile.provisions),
       seen: null,
@@ -83,7 +94,7 @@ function ensureDiet(state, settings) {
       stats: { onsets: {}, deficientTicks: {} },
     };
   }
-  return state.diet;
+  return state.health.diet;
 }
 
 // How a ledger source's food splits among the groups this season (grain when `sources` does not name it; its
@@ -134,7 +145,7 @@ function readBooks(state) {
 
 // The colony's diet now: the shares of each group in the averaged eaten food (null before anything was eaten).
 function dietShares(state) {
-  const diet = state && state.diet;
+  const diet = dietOf(state);
   if (!diet || !(num(diet.weight) > 0)) return null;
   const total = GROUPS.reduce((sum, group) => sum + num(diet.eaten[group]), 0);
   if (!(total > 0)) return null;
@@ -155,7 +166,7 @@ function updateDiet(state, config) {
   if (!settings.enabled) return;
   const diet = ensureDiet(state, settings);
   const books = readBooks(state);
-  if (!books) return;
+  if (!diet || !books) return;
   const season = state.season && state.season.name;
   const seen = diet.seen;
   diet.seen = books;
@@ -228,7 +239,7 @@ function dietEvent(state, config, kind, need) {
 // The deficiency's effects for the health step: the health lost each step and the outbreak mortality factor.
 function deficiencyEffects(state, config) {
   const settings = dietSettings(config);
-  const diet = state && state.diet;
+  const diet = dietOf(state);
   if (!settings.enabled || !diet) return { healthLoss: 0, mortality: 1 };
   let total = 0;
   let worst = 0;
@@ -240,15 +251,32 @@ function deficiencyEffects(state, config) {
   return { healthLoss: settings.healthLoss * total, mortality: 1 + (settings.mortalityFactor - 1) * worst };
 }
 
+// The greens share the next season would eat from the stores as they stand: the fresh store first, then the
+// provisions, for a season of the colony's food need (null with nothing in store or no need yet).
+function storedGreensShare(state, settings) {
+  const diet = dietOf(state);
+  const need = num(state && state.production && state.production.needPerTick && state.production.needPerTick.food);
+  if (!diet || !(need > 0)) return null;
+  const season = need * settings.seasonTicks;
+  const fromFresh = Math.min(Math.max(0, num(state.stockpile && state.stockpile.food)), season);
+  const fromKept = Math.min(Math.max(0, num(state.stockpile && state.stockpile.provisions)), season - fromFresh);
+  if (!(fromFresh + fromKept > 0)) return null;
+  return (sharesOf(diet.fresh).greens * fromFresh + sharesOf(diet.provisions).greens * fromKept) / (fromFresh + fromKept);
+}
+
 // Whether the council sends foragers: a greens need's share near its bound (within `forage.margin`) in a season it
-// counts.
+// counts, or, in a season of `forage.ahead` (autumn: roots, cabbages and nuts kept through the winter), the greens
+// the next season would eat from the stores below `forage.ahead.storeShare`.
 function forageWanted(state, config) {
   const settings = dietSettings(config);
   if (!settings.enabled || !(settings.forageShare > 0)) return false;
   const season = state.season && state.season.name;
   const shares = dietShares(state);
-  return settings.needs.some((need) => need.groups.includes('greens') && (!need.seasons || need.seasons.has(season))
+  const short = settings.needs.some((need) => need.groups.includes('greens') && (!need.seasons || need.seasons.has(season))
     && (!shares || need.groups.reduce((sum, group) => sum + num(shares[group]), 0) < need.minShare * (1 + settings.forageMargin)));
+  if (short || !settings.aheadSeasons.has(season) || !(settings.aheadShare > 0)) return short;
+  const stored = storedGreensShare(state, settings);
+  return stored !== null && stored < settings.aheadShare;
 }
 
 // The share of the idle hands the council sends foraging.
@@ -256,5 +284,5 @@ function forageHands(config, idle) {
   return Math.floor(dietSettings(config).forageShare * Math.max(0, idle));
 }
 
-module.exports = { GROUPS, deficiencyEffects, dietSettings, dietShares, forageHands, forageWanted, mixOf, needShort,
-  sharesOf, updateDiet };
+module.exports = { GROUPS, deficiencyEffects, dietOf, dietSettings, dietShares, forageHands, forageWanted, mixOf, needShort,
+  sharesOf, storedGreensShare, updateDiet };

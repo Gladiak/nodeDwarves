@@ -349,7 +349,13 @@ function checkStageViews({ config, state }) {
   const frame = withoutRandom(() => stripAnsi(renderFrame({ ...state, ui: structuredClone(state.ui || {}) }, config, runtime,
     { timeControls: { enabled: true, paused: true, pauseReason: 'manual', selectedLabel: '1x' } })));
   assert(JSON.stringify(state) === before, 'drawing the map changed the state');
-  assert(frame.includes(config.symbols.trading_post), 'the trading post on the map');
+  // A dwarf standing on the post hides its glyph (the seeded game's last tick may leave one there), so the post is
+  // also looked for with the dwarves on its cells left out.
+  const posts = (state.structures || []).filter((entry) => entry.type === 'trading_post');
+  const onPost = (dwarf) => posts.some((post) => post.x === dwarf.x && post.y === dwarf.y);
+  const clear = withoutRandom(() => stripAnsi(renderFrame({ ...state, dwarves: state.dwarves.filter((dwarf) => !onPost(dwarf)),
+    ui: structuredClone(state.ui || {}) }, config, runtime, { timeControls: { enabled: true, paused: true, pauseReason: 'manual', selectedLabel: '1x' } })));
+  assert(clear.includes(config.symbols.trading_post), 'the trading post on the map');
   assert(/╡ [▲▼◄►] /.test(frame.split('\n')[0]), 'a signpost on the map frame');
   const legend = withoutRandom(() => JSON.stringify(buildLegendSections(config, { color: false })));
   assert(/Trading ?Post/i.test(legend), 'the legend names the trading post');

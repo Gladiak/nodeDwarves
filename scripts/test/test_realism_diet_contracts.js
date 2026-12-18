@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 'use strict';
 
-// Diet (REALISM.md R3, `health.diet`). The pure pieces: a source's food split among the groups by `sources` (grain
-// when unnamed, its greens as grain out of `greensSeasons`), a need short only below its bound in the seasons it
-// counts, the deficiency's effects nothing with the switch off; no `Math.random`. Off (the default): no diet state,
-// no Diet row in the Colony Report, the colony as before. On, on a seeded game: both stores' mixes equal to their
-// stocks, the shares a whole and the levels within [0, 1], the same seed the same diet, the update free of
-// `Math.random`. A need set out of reach: the deficiency rises to 1, the colony grows frail, outbreaks get deadlier,
-// the Event Log tells it, translated into Italian. Greens set short: the council sends foragers and the land's food
-// grows. The Colony Report's Diet row in English and Italian without a raw key.
+// Diet (REALISM.md R3, `health.diet`, on by default since E294, off on the World map's holds). The pure pieces: a
+// source's food split among the groups by `sources` (grain when unnamed, its greens as grain out of `greensSeasons`),
+// a need short only below its bound in the seasons it counts, the deficiency's effects nothing with the switch off;
+// no `Math.random`. Off: no diet state, no Diet row in the Colony Report, the colony as before. On, on a seeded game:
+// both stores' mixes equal to their stocks, the shares a whole and the levels within [0, 1], the same seed the same
+// diet, the update free of `Math.random`. A need set out of reach: the deficiency rises to 1, the colony grows frail,
+// outbreaks get deadlier, the Event Log tells it, translated into Italian. Greens set short: the council sends
+// foragers and the land's food grows. Foraging ahead (`forage.ahead`): in autumn the council forages while the greens
+// the next season would eat from the stores (the fresh store first, then the provisions) fall below `storeShare`,
+// never out of autumn or with `storeShare` 0; on a seeded game it calls foragers only in autumn. The Colony Report's
+// Diet row in English and Italian without a raw key.
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
@@ -80,7 +83,9 @@ const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
 function checkPure() {
   const config = gameConfig(true);
   const settings = diet.dietSettings(config);
-  assert.equal(diet.dietSettings(loadConfig()).enabled, false, 'the diet is off by default');
+  const base = loadConfig();
+  assert.equal(diet.dietSettings(base).enabled, true, 'the diet is on by default (adopted by the user after E294)');
+  assert.equal(base.kingdoms.colonyOverrides['health.diet.enabled'], false, 'the diet is off on the World map\'s holds');
   withoutRandom(() => {
     const field = diet.mixOf(settings, 'field', 'summer');
     assert.equal(field.grain, 1, 'an unnamed source is grain');
@@ -96,9 +101,9 @@ function checkPure() {
     assert.equal(diet.needShort(greens, poor, 'summer'), true, 'greens short below the bound in summer');
     assert.equal(diet.needShort(greens, poor, 'winter'), false, 'the greens need does not count in winter');
     assert.equal(diet.needShort(protein, { grain: 0.9, herd: 0.05, wild: 0.03, greens: 0.02 }, 'winter'), false, 'protein above the bound');
-    const off = diet.deficiencyEffects({ diet: { levels: { protein: 1, greens: 1 } } }, gameConfig(false));
+    const off = diet.deficiencyEffects({ health: { diet: { levels: { protein: 1, greens: 1 } } } }, gameConfig(false));
     assert.deepEqual(off, { healthLoss: 0, mortality: 1 }, 'off: the deficiency does nothing');
-    const on = diet.deficiencyEffects({ diet: { levels: { protein: 1, greens: 0 } } }, config);
+    const on = diet.deficiencyEffects({ health: { diet: { levels: { protein: 1, greens: 0 } } } }, config);
     assert.equal(on.mortality, settings.mortalityFactor, 'a full deficiency multiplies outbreak mortality');
     assert.equal(on.healthLoss, settings.healthLoss, 'a full deficiency costs `healthLoss` a step');
   });
@@ -107,7 +112,7 @@ function checkPure() {
 function checkOff() {
   const config = gameConfig(false);
   const state = play(config, 1200);
-  assert.equal(state.diet, undefined, 'off: no diet state');
+  assert.equal(diet.dietOf(state), null, 'off: no diet state');
   assert.ok(!JSON.stringify(buildColonyReport('economy', state, config)).includes('"Diet"'), 'off: no Diet row');
 }
 
@@ -116,7 +121,7 @@ function checkOn() {
   let checked = 0;
   const state = play(config, TICKS, (game, tick) => {
     if (tick % 50 !== 0) return;
-    const record = game.diet;
+    const record = diet.dietOf(game);
     assert.ok(record, 'on: the diet record exists');
     for (const group of diet.GROUPS) assert.ok(record.fresh[group] >= 0 && record.provisions[group] >= 0, 'mixes never negative');
     assert.ok(near(total(record.fresh), Math.max(0, game.stockpile.food)), 'the fresh mix is the food in store');
@@ -133,7 +138,7 @@ function checkOn() {
   const copy = JSON.parse(JSON.stringify(state));
   withoutRandom(() => diet.updateDiet(copy, config));
   const again = play(config, TICKS);
-  assert.deepEqual(again.diet, state.diet, 'the same seed the same diet');
+  assert.deepEqual(diet.dietOf(again), diet.dietOf(state), 'the same seed the same diet');
   return { state, config };
 }
 
@@ -144,12 +149,12 @@ function checkDeficiency() {
   let maxLevel = 0;
   const state = play(config, TICKS, (game) => {
     for (const message of game.events.slice(0, 5)) if (typeof message === 'string' && HEADS.some((h) => message.startsWith(h))) told.add(message);
-    maxLevel = Math.max(maxLevel, Number(game.diet && game.diet.levels.protein || 0));
+    maxLevel = Math.max(maxLevel, Number(diet.dietOf(game) && diet.dietOf(game).levels.protein || 0));
     frail = Math.max(frail, game.dwarves.filter((d) => d.state && d.state.health < 0.5).length);
   });
   assert.equal(maxLevel, 1, 'a need out of reach brings the deficiency to 1');
   assert.ok(frail > 0, 'a deficient colony grows frail');
-  assert.ok(state.diet.stats.onsets.protein >= 1, 'the onset is counted');
+  assert.ok(diet.dietOf(state).stats.onsets.protein >= 1, 'the onset is counted');
   assert.equal(diet.deficiencyEffects(state, config).mortality, config.health.diet.mortalityFactor, 'outbreaks deadlier');
   const list = [...told];
   assert.ok(list.some((m) => m.startsWith('Want of meat:')), 'the Event Log tells the want of meat');
@@ -174,6 +179,44 @@ function checkForage() {
   assert.ok(wanted > 0, 'short greens call for foragers');
   assert.equal(diet.forageWanted(idle, without), false, 'no foragers with `forage.maxShare` 0');
   assert.ok(land(foraged) > land(idle), `the foragers bring in the land's food (${land(foraged).toFixed(0)} > ${land(idle).toFixed(0)})`);
+}
+
+// A hand-built colony for the stores' greens: a season, the shares eaten, the two stores and their greens.
+function storesState(season, { food, freshGreens, provisions, keptGreens }) {
+  const mix = (amount, greens) => ({ grain: amount - greens, herd: 0, wild: 0, greens });
+  return {
+    season: { name: season },
+    production: { needPerTick: { food: 1 } },
+    stockpile: { food, provisions },
+    health: { diet: { fresh: mix(food, freshGreens), provisions: mix(provisions, keptGreens), weight: 1,
+      eaten: { grain: 0.9, herd: 0.05, wild: 0, greens: 0.05 }, levels: {} } },
+  };
+}
+
+function checkAhead() {
+  const config = gameConfig(true);
+  const settings = diet.dietSettings(config);
+  const season = config.seasons.durationTicks;
+  assert.ok(settings.aheadShare > 0 && settings.aheadSeasons.has('autumn'), 'foraging ahead in autumn by default');
+  const lean = { food: season / 2, freshGreens: 0, provisions: season * 4, keptGreens: 0 };
+  const stocked = { food: season * 2, freshGreens: season * 2 * 0.1, provisions: season * 4, keptGreens: 0 };
+  const half = { food: season / 2, freshGreens: season / 2 * 0.1, provisions: season * 4, keptGreens: season * 4 * 0.02 };
+  withoutRandom(() => {
+    assert.ok(near(diet.storedGreensShare(storesState('autumn', half), settings), 0.06), 'the fresh store first, then the provisions');
+    assert.ok(near(diet.storedGreensShare(storesState('autumn', stocked), settings), 0.1), 'a season eaten from the fresh store alone');
+    assert.equal(diet.forageWanted(storesState('autumn', lean), config), true, 'autumn with greenless stores: foragers');
+    assert.equal(diet.forageWanted(storesState('autumn', stocked), config), false, 'autumn with greens in store: none');
+    assert.equal(diet.forageWanted(storesState('summer', lean), config), false, 'out of autumn: none');
+    const noAhead = gameConfig(true, (raw) => { raw.forage.ahead.storeShare = 0; });
+    assert.equal(diet.forageWanted(storesState('autumn', lean), noAhead), false, 'none with `storeShare` 0');
+  });
+  const noAhead = gameConfig(true, (raw) => { raw.forage.ahead.storeShare = 0; });
+  const calls = { autumn: 0, other: 0 };
+  play(config, TICKS, (game) => {
+    if (diet.forageWanted(game, config) && !diet.forageWanted(game, noAhead)) calls[game.season.name === 'autumn' ? 'autumn' : 'other'] += 1;
+  });
+  assert.ok(calls.autumn > 0, `foraging ahead calls foragers in autumn (${calls.autumn} ticks)`);
+  assert.equal(calls.other, 0, 'foraging ahead only in autumn');
 }
 
 // The first row labelled `label` anywhere in the report.
@@ -214,6 +257,8 @@ const deficient = checkDeficiency();
 console.log(`ok checkDeficiency (${Date.now() - started} ms)`);
 checkForage();
 console.log(`ok checkForage (${Date.now() - started} ms)`);
+checkAhead();
+console.log(`ok checkAhead (${Date.now() - started} ms)`);
 checkReport(deficient);
 console.log(`ok checkReport (${Date.now() - started} ms)`);
 console.log('realism diet contracts passed');

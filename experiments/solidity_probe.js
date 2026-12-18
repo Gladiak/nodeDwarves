@@ -228,10 +228,10 @@ function createTracker(config, profile, stopAtCycle) {
       const need = ledger.needPerTick || {};
       cur.n += 1;
       // REALISM.md R3: the diet's protein and greens shares and the samples with a deficiency (only with the diet on).
-      if (state.diet) {
+      if (state.health && state.health.diet) {
         const shares = dietShares(state);
         if (shares) { cur.dietN += 1; cur.protein += shares.herd + shares.wild; cur.greens += shares.greens; }
-        const levels = state.diet.levels || {};
+        const levels = state.health.diet.levels || {};
         if (Number(levels.protein) > 0) cur.defProtein += 1;
         if (Number(levels.greens) > 0) cur.defGreens += 1;
       }

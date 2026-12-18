@@ -1078,7 +1078,8 @@ function describeDiet(state, config) {
   if (!dietSettings(config).enabled || !state) return null;
   const shares = dietShares(state);
   if (!shares) return null;
-  const levels = (state.diet && state.diet.levels) || {};
+  const record = state.health && state.health.diet;
+  const levels = (record && record.levels) || {};
   return { shares, protein: Number(levels.protein || 0), greens: Number(levels.greens || 0) };
 }
 

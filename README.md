@@ -70,7 +70,8 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
   empties if worked too hard.
 - 👶 **People**: lifelong castes (providers, builders, guards, delvers), experience and mentors, births that follow
   the harvests, outbreaks in crowded holds, dysentery from wells dug beside the latrines (until the colony traces it
-  and moves them), research that unlocks techniques, friendships, rivalries and schisms.
+  and moves them), a diet that needs milk, meat and fish and greens (spring scurvy unless roots and cabbages were
+  gathered in autumn), research that unlocks techniques, friendships, rivalries and schisms.
 - 🌦️ **A living world**: climate years with droughts and harsh winters (the elders read the omen a year ahead),
   rivers forded, lakes swum and frozen water walked, bridges over the busiest crossings, salt water on the coasts and
   wells that turn brackish.

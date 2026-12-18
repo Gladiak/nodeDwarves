@@ -12,6 +12,7 @@
       "agriculture.calendar.enabled": false,
       "agriculture.tend.workTicks": 0,
       "herding.hay.enabled": false,
+      "health.diet.enabled": false,
       "structures.temple_of_ancestors.minArtifactCompletionRatio": 0.35,
       "display.terrain.buildBlocked": [],
       "waterWorks.payAtStart": true,
@@ -5786,7 +5787,7 @@
       }
     },
     "diet": {
-      "enabled": false,
+      "enabled": true,
       "sources": {
         "farm": {
           "herd": 1
@@ -5850,7 +5851,13 @@
       "mortalityFactor": 1.5,
       "forage": {
         "margin": 0.5,
-        "maxShare": 0.2
+        "maxShare": 0.2,
+        "ahead": {
+          "seasons": [
+            "autumn"
+          ],
+          "storeShare": 0.03
+        }
       }
     }
   },
