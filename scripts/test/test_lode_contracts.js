@@ -189,18 +189,28 @@ function checkOn() {
   const small = gameConfig(true, 200);
   let endedAt = null;
   let shareBefore = 0;
+  let books = null;
   const notices = new Set();
   play(small, 12000, (s, t) => {
     for (const event of s.eventLog || []) if (/^endgame\.lode_/.test(event.type)) notices.add(event.type);
     if (Number(s.cycleStats && s.cycleStats.count || 0) > 0) { endedAt = t; return false; }
     shareBefore = lode.lodeShare(s);
+    books = s.lode || null;
     return true;
   });
   assert.ok(endedAt !== null, 'the Age ends with the lode');
   assert.ok(notices.has('endgame.lode_surface_dry'), 'the Event Log tells when the surface veins run dry');
   assert.ok(notices.has('endgame.lode_worked_out'), 'and when the lode is worked out');
-  // The trigger reads the books after the tick's mining, so the tick before stood within one tick's ore of the share.
-  assert.ok(shareBefore >= small.endgame.lode.endShare - 0.02 && shareBefore < 1, 'and only once the end share is worked out');
+  // The trigger reads the books after the tick's mining, and the reset drops them from the state; the books object
+  // held from the tick before is the one the last tick's mining wrote to (`addOre` books in place), so it holds the
+  // share the trigger read. The Age ends on the tick the share crosses the end share: not before (the last tick's
+  // books reach it) and not after (the tick before stood below it). One tick's ore can be a whole heavy unit
+  // (mithril weighs 5, 2.5% of this small lode), so the crossing is checked exactly rather than within a margin.
+  const endShare = small.endgame.lode.endShare;
+  assert.ok(books && books.reserve === 200, 'the books of the ended Age are held');
+  const shareAtEnd = lode.lodeShare({ lode: books });
+  assert.ok(shareAtEnd >= endShare && shareAtEnd > shareBefore, `and only once the end share is worked out (${shareAtEnd} at the end)`);
+  assert.ok(shareBefore < endShare, `on the tick it is worked out, not later (${shareBefore} the tick before)`);
 }
 
 // What the player sees: the dashboard's lode, the Colony Report's row, the lens on a mine and the two notices, in

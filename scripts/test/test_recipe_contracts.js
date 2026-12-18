@@ -1085,9 +1085,12 @@ async function testScorecard() {
     const legacyGate = ['gate.horizon="8k"', 'gate.guardHorizon="20k"', 'gate.guards=["rpp","latePop","extinctions","avoidable"]',
       'gate.longPath.enabled=true', 'gate.baseline.enabled=false'];
     // Gate with confirmation: a screen pass replays candidate and comparator on fresh games of its own, a screen
-    // failure plays nothing more. Over 1,200 ticks the fixture of seed 2 beats the one of seed 1 by a hair (the
+    // failure plays nothing more. Over 1,200 ticks the fixture of seed 3 beats the one of seed 1 by a hair (the
     // council floor left out: both are far below the council), so the screen passes and the confirmation is
-    // really played; the gate mechanics do not depend on the game.
+    // really played; the gate mechanics do not depend on the game. The pair is chosen on the game as it stands:
+    // seed 2 led seed 1 until R2 (the farming calendar, E292-E293) changed the seeded game and turned its hair of
+    // a lead into a loss; seeds 3, 5 and 7 lead seed 1 now. When a game change flips the lead again, pick another
+    // fixture seed that leads rather than loosening the gate.
     // These fixtures are built and judged as before the lode reached the AI (E239: `ai.reward.lode` 0; E240: the
     // feature list without the lode's three features), where seed 2's lead was measured; the lode changes every
     // score and the fixtures' weights, and the gate mechanics do not depend on it.
@@ -1096,7 +1099,7 @@ async function testScorecard() {
     preLode.ai.reward.ageEnd = 0;
     preLode.ai.training.trainer.featureNames = preLode.ai.training.trainer.featureNames.filter((name) => !name.startsWith('lode'));
     const candidate = path.join(directory, 'candidate_policy.json');
-    fs.writeFileSync(candidate, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 2 })));
+    fs.writeFileSync(candidate, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 3 })));
     const incumbent = path.join(directory, 'incumbent_policy.json');
     fs.writeFileSync(incumbent, JSON.stringify(createTestPolicyPayload(preLode, { stepTicks: 10, seed: 1 })));
     const preLodeFile = path.join(directory, 'pre_lode.json');
