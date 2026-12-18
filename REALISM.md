@@ -487,6 +487,83 @@ long days.
 decision for the user: whether the map's nights should get longer in winter and shorter in summer (presentation
 only), so the window shows what the factor does.
 
+**The user's choices (2026-12-18).** The factor keeps the year's mean at 1 (the day's hours over the year's mean
+day, not over midsummer's), so the year's outdoor work stays the same and only moves towards the long days. One
+latitude for every world (45 degrees); a latitude per world can come later. On gathering the day's length replaces
+the season's `gatherTicks` modifier, so winter is not counted twice. The map's seasonal nights wait for previews after
+the rule is measured.
+
+**As built (2026-12-18, `src/simulation/daylight.js`, removed the same day).** Behind `seasons.daylight` (off).
+- The hours of daylight at the latitude on the tick's day of the year (the year starts at the spring equinox; the
+  sun's declination a sine of the year), over the year's mean day: x1.29 at midsummer, x0.72 at midwinter, x1.18 in
+  spring and summer on average and x0.82 in autumn and winter.
+- Read by gathering (the gather ticks, in place of the season's), building and raising structures (the work done each
+  tick), the v2 tasks (fields, herds, hunting, fishing, canals, wells, latrines, ...) and the logging camps' wood.
+  Indoor work never reads it: `indoorJobs` (the workshop, the tools, the armory, the mines, the brewery) and
+  `indoorTasks` (curing in the granary). Nothing in the Underrealm reads it.
+- The modifier ledger records it once a tick (quantity `workPace`, key `outdoor`); the Colony Report shows the day's
+  hours and the outdoor pace (the Daylight row).
+- The solidity probe counts the dwarves at construction work at each sample, and reports the share done in each
+  season (`realism.building`).
+
+**Reduced test (2026-12-18, set D's 24 odd seeds, rules fixed before the run, `experiments/runs/2026-12-18_r4`).**
+Reference a825359 (R1-R3 on) against the same code with daylight on:
+
+| | Reference | Daylight |
+|---|---|---|
+| Construction work in spring and summer (share of the dwarves at it) | 0.503 | 0.516 |
+| Idle share: spring, summer, autumn, winter | 0.455, 0.545, 0.423, 0.507 | 0.459, 0.563, 0.402, 0.487 |
+| Age end, paired (SE) | | +5 (178) |
+| Second-half population, paired (SE) | | -11.6 (13.4) |
+| Common span, paired (SE) | | -14.0 (12.6) |
+| Avoidable rate per 100 dwarf-years, paired (SE) | | +0.015 (0.008) |
+
+No extinction, famine or new 20% drop in either; Ages ended 23 and 23. No veto failed in either tier and the target
+holds (more construction in the long days), so the test is promising by its rules. The effect is small: summer, the
+idlest season, gets idler (the long days finish the work sooner) and autumn and winter busier; the colony is a little
+smaller over the span both lived and loses a few more dwarves to raids and the ruins, all within about one SE.
+
+**Tweak 1, the building season (2026-12-18, the user's choice).** On one game (seed 2800001) the builders stood idle
+0.55 of the summer against 0.21 of the winter: the council's safety check (the year's food supply at least 1.05 of
+the need) failed in 76% of the summer samples with about nine months of food in store, so upgrades, comforts and
+brewing stopped in the long days. `seasons.daylight.buildingSeason` lets spring and summer count as safe while the
+food in store lasts 6 months and the supply is at least 0.85 of the need (on that game: safe in 85% of summer
+samples, builders idle 0.38). Reduced test against the same reference:
+
+| | Reference | Daylight | Daylight + building season |
+|---|---|---|---|
+| Construction work in spring and summer | 0.503 | 0.516 | 0.479 |
+| Idle share in summer | 0.545 | 0.563 | 0.561 |
+| Age end, paired (SE) | | +5 (178) | -247 (152) |
+| Second-half population, paired (SE) | | -11.6 (13.4) | -23.5 (10.2) |
+| Common span, standard / hard (SE) | | -5.8 (10.5) / -22.1 (23.2) | +3.6 (6.4) / -27.5 (11.7) |
+
+**Held**: the second-half population is lower beyond one SE in both tiers, the hard tier's common span too, and the
+target missed (less construction in the long days, summer as idle as before). The surplus work it frees ends the Age
+sooner with a smaller colony; the summer's idle hands are mostly providers, whom it does not reach.
+
+**Complete set of R4 base (E295, 2026-12-18; set D's even seeds and 48 fresh games added, 96 games; seed 2800001
+replayed identically).**
+
+| | Set D, even | Fresh | All 96 | Standard | Hard |
+|---|---|---|---|---|---|
+| Age end, paired (SE) | +494 (196) | +221 (222) | +235 (129) | +233 (137) | +237 (222) |
+| Second-half population (SE) | +11.3 (12.8) | -10.9 (6.9) | -5.5 (5.8) | +1.8 (9.0) | -12.8 (7.1) |
+| Common span (SE) | -10.9 (8.0) | -12.0 (4.1) | -12.2 (4.2) | -7.9 (4.7) | -16.5 (6.9) |
+| Ages ended | 24 -> 24 | 48 -> 47 | 95 -> 94 | 47 -> 47 | 48 -> 47 |
+
+No extinction, famine or new 20% drop; the avoidable rate +0.007 (SE 0.006). Construction in spring and summer 0.517
+-> 0.520, summer idle 0.526 -> 0.545, winter idle 0.510 -> 0.493. **Held**: the Age ends later beyond one SE in both
+tiers, the hard tier's second half is lower and one of its Ages does not end. Unlike R2 and R3, R4 costs in both
+directions: the short days slow the winter's building and gathering, and the long days' extra pace mostly turns
+into idle summer hands, since the council's plan does not follow the season.
+
+**Removed (2026-12-18, the user: "Rimuovi R4").** The code was never committed: `src/simulation/daylight.js`,
+`seasons.daylight`, its contracts, the Colony Report's Daylight row and the probe's construction counter are gone,
+and the game is a825359's. What is described above under "As built" is the record of the experiment. A later
+attempt would need the council's plan to follow the season (the summer's idle hands are mostly providers), not a
+pace factor alone.
+
 ### 5.5 R5, warmth
 
 Lower priority, because winter fuel failed once (section 2.4). It returns only with a reason the colony is safer for
@@ -629,7 +706,7 @@ Values are first guesses, every switch off.
       "sheaves": { "enabled": false, "share": 0.5, "threshTicks": 10 }, "levyAtHarvest": true }
   },
   "herding": { "hay": { "enabled": false, "perAnimal": 1, "mowTicks": 12, "slaughterUnfed": true } },
-  "seasons": { "daylight": { "enabled": false, "latitude": 45, "indoorJobs": ["mine", "brewery", "workshop", "thresh"] } },
+  "seasons": { "daylight": { "enabled": false, "latitude": 45, "indoorJobs": ["craft", "upgrade_tools", "armory", "mine", "brewery"], "indoorTasks": ["preserve"] } },
   "disasters": {
     "enabled": false,
     "floods": { "enabled": false, "plainReach": 3, "riseHeight": 0.04, "springChance": 0.15, "fertilityGain": 0.1 },
@@ -695,7 +772,7 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 | 1 | R1 water and disease | high (cause and remedy the player sees) | low | builds on health and wells; built behind its switch, reduced test E289, complete set E290 (neutral, held by a fresh hard-tier veto; the threat never fires with the siting on), learned siting E291 (the threat bites; neutral over both sets, held per set; adopted by the user, on by default) |
 | 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves; tending and the harvest window built behind their switch, held (E292: summer idle down 0.06, the Age end later); haymaking built (E293: with the rest of R2 summer idle down 0.144, the Age end sooner); adopted by the user, on |
 | 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | built behind its switch (2026-12-17); spring scurvy calibrated by foraging ahead in autumn (`storeShare` 0.03, springs with scurvy 0.50 -> 0.03); complete set E294: the Age end 195 ticks sooner and the common span unchanged, the standard tier's second half beyond one SE; adopted by the user as the evidence stands, on |
-| 4 | R4 daylight | medium | low | one factor; the map's nights a presentation choice |
+| 4 | R4 daylight | medium | low | built behind its switch (2026-12-18); a building season tried and removed; complete set E295 held (the Age end +235, SE 129, later in both tiers; a smaller colony over the common span; one Age fewer); removed at the user's decision |
 | 5 | R6 disasters | high to watch | medium | floods and fires apart |
 | 6 | R7 predators | medium | medium | after open step 12, stage 3 |
 | 7 | R5 warmth | medium | medium | only with a safety reason; may stay out |
