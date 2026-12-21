@@ -604,7 +604,7 @@ firebreaks between village blocks (the field districts' lanes already leave some
 below one death a game for a well-run colony) and appear in the Event Log and the Chronicle.
 
 **As built (2026-12-21, `land/flood_plain.js`, `land/floods.js`, `economy/fires.js`, `economy/building_damage.js`).**
-Floods and fires each behind their own switch (`disasters.floods`, `disasters.fires`, both off), with the mending of
+Floods and fires each behind their own switch (`disasters.floods`, `disasters.fires`, both on since E298, off on the World map's holds), with the mending of
 what they damage shared (`disasters.mend`).
 
 - **The plain.** The land within 3 steps of a river and less than 0.04 above the river beside it on the elevation
@@ -819,7 +819,7 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 | 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves; tending and the harvest window built behind their switch, held (E292: summer idle down 0.06, the Age end later); haymaking built (E293: with the rest of R2 summer idle down 0.144, the Age end sooner); adopted by the user, on |
 | 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | built behind its switch (2026-12-17); spring scurvy calibrated by foraging ahead in autumn (`storeShare` 0.03, springs with scurvy 0.50 -> 0.03); complete set E294: the Age end 195 ticks sooner and the common span unchanged, the standard tier's second half beyond one SE; adopted by the user as the evidence stands, on |
 | 4 | R4 daylight | medium | low | built behind its switch (2026-12-18); a building season tried and removed; complete set E295 held (the Age end +235, SE 129, later in both tiers; a smaller colony over the common span; one Age fewer); removed at the user's decision |
-| 5 | R6 disasters | high to watch | medium | floods and fires apart; built behind their switches (2026-12-21); reduced test E296: each held (the hard tier's Age end later beyond one SE: floods +272, fires +253), fire and flood deaths about 0.6 a game; retuned (E297: stone walls learned, half the fires, milder floods): floods promising, fires held by the letter (Age end +156, 1.26 SE), deaths 0.25 a game; complete set for the floods (E298, 96 games): neutral (Age end -75, SE 98; common span +1.5, SE 3.6; 0.30 drownings a game), realism without difficulty; the fires' complete set stopped; the cost bound of principle 6 adopted; how to make the disasters bite next |
+| 5 | R6 disasters | high to watch | medium | floods and fires apart; built behind their switches (2026-12-21); reduced test E296: each held (the hard tier's Age end later beyond one SE: floods +272, fires +253), fire and flood deaths about 0.6 a game; retuned (E297: stone walls learned, half the fires, milder floods): floods promising, fires held by the letter (Age end +156, 1.26 SE), deaths 0.25 a game; complete set for the floods (E298, 96 games): neutral (Age end -75, SE 98; common span +1.5, SE 3.6; 0.30 drownings a game), realism without difficulty; the fires' complete set stopped; the cost bound of principle 6 adopted; both switches on at the user's decision (E298, off on the World map's holds); how to make the disasters bite next |
 | 6 | R7 predators | medium | medium | after open step 12, stage 3 |
 | 7 | R5 warmth | medium | medium | only with a safety reason; may stay out |
 | 8 | R8 life and death | high for realism | medium | decision 8 first |

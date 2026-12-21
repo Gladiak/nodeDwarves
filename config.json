@@ -5882,7 +5882,7 @@
   },
   "disasters": {
     "floods": {
-      "enabled": false,
+      "enabled": true,
       "waters": ["river"],
       "plainReach": 3,
       "riseHeight": 0.04,
@@ -5903,7 +5903,7 @@
       "learn": true
     },
     "fires": {
-      "enabled": false,
+      "enabled": true,
       "seasons": ["winter"],
       "chancePerHouseTick": 0.00001,
       "levelFactor": 0.25,

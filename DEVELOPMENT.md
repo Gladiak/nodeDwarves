@@ -695,7 +695,8 @@ are in the evidence rows (section 7) and the archives.
     walls learned from the first burnt house, half the fires, milder floods): the floods promising, the fires held by
     the letter (the Age end +156, 1.26 SE) with the colony no smaller; on the complete set the floods neutral (E298),
     realism without difficulty, so the user adopted a cost rule for the realism stages (section 3: up to 5% of Age
-    end and population) and the disasters are to be made to bite next (both switches off).
+    end and population) and the disasters are to be made to bite next; both switches turned on by the user as the
+    evidence stands (off on the World map's holds).
 
 ## 6. Tuning surface
 
@@ -1088,6 +1089,7 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-18 | E295 | The user removed R4 ("Rimuovi R4"): `src/simulation/daylight.js`, `seasons.daylight`, its contracts, the Colony Report's Daylight row and the probe's construction counter, never committed; the game is a825359's again. |
 | 2026-12-21 | E297 | The user chose R6's map looks from previews drawn on a real flooded game ("A, G, D e H"; G with the house's colour only, the background kept): the flooded ground in shallow water, a silted crop until its harvest, a burnt house in embers, a soaked one in water blue, stone walls in stone grey (`display.disasters_view`, `src/render/map/disasters_view.js`); presentation only, each look behind its switch, render fingerprint IDENTICAL with the switches off |
 | 2026-12-21 | E298 | The user stopped R6's complete set after the floods' arm (neutral: "sembra l'ennesimo contorno senza aumento di difficoltà") and adopted a cost rule for the realism stages ("attiva la regola"): a stage may cost the colony up to 5% in Age end, second-half population and common span (section 3), the catastrophe vetoes kept; floods and fires stay off until they are made to bite |
+| 2026-12-21 | E298 | The user turned both switches on ("abilita entrambi gli interruttori"): `disasters.floods.enabled` and `disasters.fires.enabled` true, off on the World map's holds (`kingdoms.colonyOverrides`), as the evidence stands (floods neutral on the complete set; fires measured on the reduced test only, E297, the Age end +156, SE 124); the test suite was not rerun with them on (the user: no tests); the disasters are to be made to bite next under the cost rule |
 
 ## Desktop release workflow
 
