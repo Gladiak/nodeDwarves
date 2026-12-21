@@ -8,6 +8,7 @@ const { getTerrainTypeAt, isSpawnableTile } = require('../land/terrain');
 const { randomBetween } = require('../random');
 const { isTempleFootprintCell } = require('../culture/temple');
 const { getStockpileRatio, hasInputs, consumeInputs } = require('./resources');
+const { houseGuard } = require('../land/flood_plain');
 const { getHousingNeed } = require('../people/housing');
 const { isBrackishCell } = require('../../state/sea');
 
@@ -48,6 +49,7 @@ function createStructure(state, config, type, x, y) {
 
   if (type === 'house') {
     const level = structureConfig.levels ? 1 : null;
+    if (stoneWallsLearned(state)) structure.walls = 'stone';
     structure.level = level;
     symbol = symbols.house || symbol;
     capacity = getHouseCapacity(houseConfig, level, capacity);
@@ -65,6 +67,18 @@ function createStructure(state, config, type, x, y) {
   }
 
   return structure;
+}
+
+// REALISM.md R6: whether the council builds houses with stone walls (learned from the first house a fire burnt down).
+function stoneWallsLearned(state) {
+  return Boolean(state && state.disasters && state.disasters.fires && state.disasters.fires.stoneWalls);
+}
+
+// A cost with another added to it, good by good.
+function addCost(base, extra) {
+  const out = { ...base };
+  for (const [good, amount] of Object.entries(extra || {})) out[good] = Number(out[good] || 0) + Math.max(0, Number(amount) || 0);
+  return out;
 }
 
 // Count queued build jobs for a structure type.
@@ -99,13 +113,20 @@ function createHouseBuildJob(state, config, runtime, reservedPositions) {
 
   // Game v2 work plan (E69): hunger is judged by the caste levy, not by fresh-food stock ratios.
 
-  const buildCost = houseConfig.buildCost || {};
+  // REALISM.md R6: once a house has burnt down, the council builds its houses with stone walls (`disasters.fires.stoneWalls`).
+  const buildCost = stoneWallsLearned(state) ? addCost(houseConfig.buildCost || {}, config.disasters.fires.stoneWalls) : (houseConfig.buildCost || {});
   if (Object.keys(buildCost).length > 0 && !hasInputs(state.stockpile, buildCost)) {
     return null;
   }
 
   const center = pickVillageCenterForStructure(state, config, runtime, 'house');
-  const target = findShapedHouseSpot(state, config, runtime, center || getVillageCenter(state, runtime), reservedPositions,
+  // REALISM.md R6: once the council knows the flood line, a house goes above it while a site there is in reach.
+  const plain = houseGuard(state, config);
+  const guarded = plain
+    ? (findShapedHouseSpot(state, config, runtime, center || getVillageCenter(state, runtime), reservedPositions,
+      (x, y) => isBuildableCell(state, runtime, x, y) && !plain(x, y)))
+    : null;
+  const target = guarded || findShapedHouseSpot(state, config, runtime, center || getVillageCenter(state, runtime), reservedPositions,
     (x, y) => isBuildableCell(state, runtime, x, y)) || findVillageBuildSpot(state, runtime, reservedPositions, center);
   if (!target) {
     return null;

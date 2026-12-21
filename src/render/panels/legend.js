@@ -148,6 +148,9 @@ function buildLegendSections(config, options = {}) {
   if (!underrealmActive) {
     const { livingLegendEntries } = require('../map/living_map');
     for (const [symbol, label, key] of livingLegendEntries(config)) legendParts.push(formatEntry(symbol, label, key));
+    // Floods and fires (REALISM.md R6), each with its switch.
+    const { disastersLegendEntries } = require('../map/disasters_view');
+    for (const [symbol, label, key] of disastersLegendEntries(config)) legendParts.push(formatEntry(symbol, label, key));
   }
   const underrealmConfig = config.underrealm || {};
   const discoveryConfig = underrealmConfig.discovery || {};

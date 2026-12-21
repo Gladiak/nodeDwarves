@@ -14,6 +14,7 @@ const { buildStoryRibbon, applyStoryRibbon } = require('./panels/story_ribbon');
 const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./map/story_focus_overlay');
 const { renderEpicConflicts } = require('./map/epic_conflicts');
 const { livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
+const { disasterColorKey, applyDisasterBackgrounds } = require('./map/disasters_view');
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { boatsView, atSea, weirsView, iceHolesView, inOpenWater } = require('./map/fishery_view');
 const { caravansView, shipsView, tradeRoadGlyphs, tradeRoadsView, tradeSignposts } = require('./map/trade_view');
@@ -793,6 +794,9 @@ function renderMapLayer(state, config, runtime, options = {}) {
           symbol = living.symbol;
           colorKey = living.colorKey;
         }
+        // Floods and fires (REALISM.md R6): a burnt, soaked or stone-walled house, a silted crop, in their colours.
+        const disaster = disasterColorKey(structure, config);
+        if (disaster && colors.map && colors.map[disaster]) colorKey = disaster;
         grid[structure.y][structure.x] = applyColor(symbol, colorKey, colors);
         structurePositions.add(`${structure.x},${structure.y}`);
       }
@@ -923,6 +927,9 @@ function renderMapLayer(state, config, runtime, options = {}) {
         grid[merchant.y][merchant.x] = applyColor(symbols.merchant || 'M', 'merchant', colors);
       }
     }
+
+    // Floods (REALISM.md R6): the flooded ground's water and the silt under a flooded crop, before the night.
+    applyDisasterBackgrounds(grid, state, config, colors, runtime.gridWidth, runtime.gridHeight);
 
     // Night and clouds come after the story focus overlay below, so a focused dwarf darkens like every figure.
     surfaceLight = () => {

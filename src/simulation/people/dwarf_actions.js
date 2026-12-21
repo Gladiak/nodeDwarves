@@ -627,7 +627,8 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     }
     const nextLevel = Math.min(maxLevel, Number(job.targetLevel || currentLevel + 1));
     house.level = nextLevel;
-    house.capacity = getHouseCapacity(houseConfig, nextLevel, house.capacity);
+    // REALISM.md R6: a damaged house sleeps no one until it is mended, raised or not.
+    house.capacity = house.damage ? 0 : getHouseCapacity(houseConfig, nextLevel, house.capacity);
     const symbols = config.symbols || {};
     house.symbol = symbols.house || house.symbol;
     emitDevelopmentEvent(state, config, dwarf, {

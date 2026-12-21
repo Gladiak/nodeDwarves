@@ -21,7 +21,7 @@ const PROVIDER_TASKS = new Set(['farm', 'herd', 'hunt', 'preserve', 'fish', 'sai
 const BUILD_ACTIONS = new Set(['build']);
 const TASK_LINES = {
   farm: 'farming', herd: 'herding', hunt: 'hunting', preserve: 'preserving', canal: 'building', sanitation: 'building',
-  fish: 'fishing', sail: 'seafaring', saltworks: 'preserving', coastal: 'building',
+  fish: 'fishing', sail: 'seafaring', saltworks: 'preserving', coastal: 'building', mend: 'building',
 };
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);

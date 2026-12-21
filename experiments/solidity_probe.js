@@ -490,6 +490,8 @@ function runWorker() {
   let raids = null;
   // REALISM.md R1 of the first Age: water outbreaks, whether one was traced to a well, latrines moved, wells deepened.
   let water = null;
+  // REALISM.md R6 of the first Age: floods (fields under water, houses damaged, drownings) and house fires.
+  let disasters = null;
   // The wealth's pull on the raids (`trade.wealthRaids`, E285): the mean and the highest chance factor of the first Age.
   const { wealthPull } = require(path.join(ROOT, 'src', 'simulation', 'economy', 'wealth'));
   const pull = { samples: 0, chance: 0, max: 1, perDwarf: 0 };
@@ -500,6 +502,7 @@ function runWorker() {
       fishery = fisherySummary(state, config);
       trade = tradeSummary(state);
       water = waterSummary(state);
+      disasters = disasterSummary(state, config);
       const wealth = wealthPull(state, config);
       if (wealth) {
         pull.samples += 1;
@@ -519,7 +522,7 @@ function runWorker() {
     extinction_tick: summary.extinction_tick, outcome_score: summary.outcome_score, births: summary.births, deaths: summary.deaths },
   stoppedTick: episode.stoppedTick || null, judged: judgeGame(tracker, episode), seasons: seasonRows(tracker.seasons),
   ...(tracker.guild.stats ? { guild: tracker.guild } : {}), ...(hunting ? { hunting } : {}), ...(fishery ? { fishery } : {}), ...(raids ? { raids } : {}),
-  ...(trade ? { trade } : {}), ...(water ? { water } : {}),
+  ...(trade ? { trade } : {}), ...(water ? { water } : {}), ...(disasters ? { disasters } : {}),
   ...(pull.samples ? { wealth: { chance: +(pull.chance / pull.samples).toFixed(4), max: +pull.max.toFixed(4), perDwarf: Math.round(pull.perDwarf / pull.samples) } } : {}) });
 }
 
@@ -552,6 +555,39 @@ function waterSummary(state) {
     deepWells: (state.structures || []).filter((s) => s.type === 'well' && Number(s.level || 1) >= 2).length,
     droughtShort: works.droughtShort === true };
   return Object.values(out).some(Boolean) ? out : null;
+}
+
+// Floods and fires so far (REALISM.md R6): floods, the fields they covered, the buildings they damaged, the
+// provisions spoiled and the dwarves drowned; fires, put out, houses burnt, spread and the dead; buildings mended and
+// rebuilt; the plain's cells, the houses standing on it at the last sample and whether the council learned the flood
+// line; null with both switches off.
+function disasterSummary(state, config) {
+  const plain = require(path.join(ROOT, 'src', 'simulation', 'land', 'flood_plain'));
+  const flood = plain.floodSettings(config);
+  const fires = config.disasters && config.disasters.fires && config.disasters.fires.enabled === true;
+  if (!flood.enabled && !fires) return null;
+  const record = state.disasters || {};
+  const out = {};
+  if (flood.enabled) {
+    const stats = (record.flood && record.flood.stats) || {};
+    const cells = plain.floodPlain(state, flood);
+    const houses = (state.structures || []).filter((s) => s.type === 'house');
+    out.floods = { floods: Number(stats.floods || 0), fields: Number(stats.fieldsFlooded || 0), damaged: Number(stats.buildingsDamaged || 0),
+      provisionsLost: +Number(stats.provisionsLost || 0).toFixed(1), drowned: Number(stats.drowned || 0), plainCells: cells ? cells.cells : 0,
+      housesOnPlain: houses.filter((h) => plain.riseAt(cells, h.x, h.y) < Infinity).length, houses: houses.length,
+      learned: Boolean(record.flood && record.flood.seen) };
+  }
+  if (fires) {
+    const stats = (record.fires && record.fires.stats) || {};
+    out.fires = { fires: Number(stats.fires || 0), saved: Number(stats.saved || 0), burnt: Number(stats.burnt || 0),
+      spread: Number(stats.spread || 0), deaths: Number(stats.deaths || 0),
+      stone: (state.structures || []).filter((s) => s.type === 'house' && (s.walls === 'stone' || Number(s.level || 1) >= Number(config.disasters.fires.stoneLevel))).length,
+      houses: (state.structures || []).filter((s) => s.type === 'house').length, stoneWalls: Boolean(record.fires && record.fires.stoneWalls) };
+  }
+  out.mended = Number((record.stats && record.stats.mended) || 0);
+  out.rebuilt = Number((record.stats && record.stats.rebuilt) || 0);
+  out.damagedNow = (state.structures || []).filter((s) => s.damage).length;
+  return out;
 }
 
 // Wild herds and hunting so far (E195): food hunted (at the ranges too) against the fields' harvest,
@@ -698,6 +734,15 @@ function report(files) {
       if (list.some((r) => r.judged && r.judged.realism && r.judged.realism.diet)) {
         console.log(`  diet (R3): protein share ${diet('protein')}, greens ${diet('greens')}; seasons short of protein ${diet('proteinSeasons')} `
           + `(winters ${diet('proteinWinters')}), short of greens ${diet('greensSeasons')} (springs ${diet('greensSprings')})`);
+      }
+      const dis = (f) => stat(list.map((r) => (r.disasters ? f(r.disasters) : null)));
+      if (list.some((r) => r.disasters)) {
+        const d = (f, digits = 2) => fmt(dis(f), digits);
+        console.log(`  disasters (R6): floods ${d((x) => (x.floods ? x.floods.floods : null))}, fields flooded ${d((x) => (x.floods ? x.floods.fields : null), 1)}, `
+          + `houses damaged ${d((x) => (x.floods ? x.floods.damaged : null))}, drowned ${d((x) => (x.floods ? x.floods.drowned : null))}, `
+          + `houses on the plain ${d((x) => (x.floods ? x.floods.housesOnPlain : null), 1)}; fires ${d((x) => (x.fires ? x.fires.fires : null))}, `
+          + `put out ${d((x) => (x.fires ? x.fires.saved : null))}, houses burnt ${d((x) => (x.fires ? x.fires.burnt : null))}, `
+          + `fire deaths ${d((x) => (x.fires ? x.fires.deaths : null))}`);
       }
       console.log(`  population (reported only): second half ${fmt(g((j) => j.population.secondHalf), 1)}, peak ${fmt(g((j) => j.population.peak), 1)}, final ${fmt(g((j) => j.population.final), 1)}`);
     }

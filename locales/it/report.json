@@ -215,7 +215,8 @@
     "lode_end": "Fine dell'era",
     "trade": "Commercio",
     "water_quality": "Acqua pulita",
-    "diet": "Dieta"
+    "diet": "Dieta",
+    "disasters": "Alluvioni e incendi"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -494,7 +495,11 @@
     "diet": "cereali {grain}%, latte e carne {herd}%, selvaggina e pesce {wild}%, verdura {greens}%",
     "diet_protein": "Troppo poco latte, carne e pesce: i deboli si indeboliscono e le epidemie uccidono di più.",
     "diet_greens": "Troppa poca verdura: lo scorbuto indebolisce la colonia; il consiglio manda a raccogliere.",
-    "diet_good": "La colonia mangia abbastanza latte, carne, pesce e verdura."
+    "diet_good": "La colonia mangia abbastanza latte, carne, pesce e verdura.",
+    "disasters": "alluvioni {floods}, incendi {fires}, case bruciate {burnt}",
+    "disasters_flood": "Il fiume ha invaso la sua piana; i campi lì si seminano quando l'acqua si ritira.",
+    "disasters_damaged": "Case da riparare o ricostruire: {count}; i loro nani dormono altrove.",
+    "disasters_good": "Case sopra la linea della piena, pozzi vicino alle case e muri di pietra proteggono la colonia."
   },
   "buildings": {
     "house_one": "{count} casa",

@@ -13,6 +13,8 @@
       "agriculture.tend.workTicks": 0,
       "herding.hay.enabled": false,
       "health.diet.enabled": false,
+      "disasters.floods.enabled": false,
+      "disasters.fires.enabled": false,
       "structures.temple_of_ancestors.minArtifactCompletionRatio": 0.35,
       "display.terrain.buildBlocked": [],
       "waterWorks.payAtStart": true,
@@ -1510,6 +1512,11 @@
       },
       "water": { "stream_marks": 0.55, "pool_marks": 0.25, "spring_marks": 0.5, "reflect": 0.45, "drop_glyph": "\u00b0", "drip_color": [150, 200, 236], "steam_color": [206, 206, 216], "damp_radius": 4, "damp_share": 0.12, "steam_share": 0.14, "spray_share": 0.45 }
     },
+    "disasters_view": {
+      "enabled": true,
+      "flood_mix": 0.75,
+      "silt_mix": 0.5
+    },
     "day_night": {
       "enabled": true,
       "day_ticks": 150,
@@ -2729,6 +2736,13 @@
         "terrain_steppe_winter_clear": "\u001b[38;2;190;184;142m",
         "terrain_scarp": "\u001b[38;2;154;100;112m",
         "carto_lake_bg": "\u001b[48;2;34;80;111m",
+        "flood_water_bg": "\u001b[48;2;47;102;136m",
+        "flood_water": "\u001b[38;2;44;86;117m",
+        "field_silt_bg": "\u001b[48;2;74;61;37m",
+        "field_silt": "\u001b[38;2;179;155;98m",
+        "house_burnt": "\u001b[38;2;236;106;42m",
+        "house_soaked": "\u001b[38;2;143;179;204m",
+        "house_stone": "\u001b[38;2;205;198;184m",
         "carto_lake_edge_bg": "\u001b[48;2;44;98;131m",
         "carto_sea_bg_shallow": "\u001b[48;2;61;127;156m",
         "carto_sea_bg": "\u001b[48;2;43;99;134m",
@@ -2900,6 +2914,11 @@
         "water.outbreak": "notable",
         "water.traced": "notable",
         "water.latrine_moved": "ambient",
+        "disaster.flood": "major",
+        "disaster.flood_drowning": "notable",
+        "disaster.fire": "major",
+        "disaster.fire_out": "ambient",
+        "disaster.stone_walls": "notable",
         "lifecycle.birth": "notable",
         "lifecycle.death": "major",
         "lifecycle.partnership_formed": "notable",
@@ -5859,6 +5878,53 @@
           "storeShare": 0.03
         }
       }
+    }
+  },
+  "disasters": {
+    "floods": {
+      "enabled": false,
+      "waters": ["river"],
+      "plainReach": 3,
+      "riseHeight": 0.04,
+      "seasons": ["spring"],
+      "chance": 0.3,
+      "wetIndex": 1.1,
+      "wetFactor": 2,
+      "minDepth": 0.4,
+      "durationTicks": 24,
+      "fieldYield": 0.85,
+      "silt": 0.1,
+      "siltMax": 1.1,
+      "drownRisk": 0.002,
+      "wadeRisk": 0.00002,
+      "damage": ["house"],
+      "granaryLoss": 0.15,
+      "siting": true,
+      "learn": true
+    },
+    "fires": {
+      "enabled": false,
+      "seasons": ["winter"],
+      "chancePerHouseTick": 0.00001,
+      "levelFactor": 0.25,
+      "stoneLevel": 4,
+      "droughtFactor": 3,
+      "spread": 1,
+      "spreadChance": 0.3,
+      "maxSpread": 6,
+      "fightReach": 8,
+      "fighters": 4,
+      "chainCells": 6,
+      "saveMax": 0.85,
+      "deathRisk": 0.01,
+      "learn": true,
+      "stoneWalls": { "stone": 2 }
+    },
+    "mend": {
+      "workTicks": 20,
+      "cost": { "wood": 4 },
+      "rebuildTicks": 30,
+      "rebuildCost": { "wood": 6, "stone": 2 }
     }
   },
   "demography": {

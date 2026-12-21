@@ -19,6 +19,8 @@ const { getProductionSummary } = require('../simulation/economy/production_ledge
 const { lodeView } = require('../simulation/economy/lode');
 const { waterQualitySettings, fouledWells, wellLevel } = require('../simulation/people/water_quality');
 const { dietSettings, dietShares } = require('../simulation/people/diet');
+const { floodSettings, activeFlood } = require('../simulation/land/flood_plain');
+const { fireSettings } = require('../simulation/economy/fires');
 const { collectVitals, resolveYearTicks } = require('./vitals');
 const { getSectionValue } = require('./telemetry');
 const { ageName, seasonLabel, seasonName, nextRenown } = require('./calendar');
@@ -350,6 +352,7 @@ function collectColonyFacts(state, config, context = {}) {
     coastalWater: describeCoastalWater(safeState, config),
     waterQuality: describeWaterQuality(safeState, config),
     diet: describeDiet(safeState, config),
+    disasters: describeDisasters(safeState, config),
     trade: describeTrade(safeState),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
@@ -1095,6 +1098,26 @@ function assessDiet(diet, tr) {
   return { label, status: STATUS_GOOD, value, note: tr('report.economy.diet_good') };
 }
 
+// REALISM.md R6: the floods and fires of this Age, the houses burnt, whether the river stands over its plain now and
+// the buildings waiting to be mended; null with both switches off.
+function describeDisasters(state, config) {
+  const floods = floodSettings(config).enabled;
+  if ((!floods && !fireSettings(config).enabled) || !state) return null;
+  const record = state.disasters || {};
+  const flood = (record.flood && record.flood.stats) || {};
+  const fires = (record.fires && record.fires.stats) || {};
+  return { floods: Number(flood.floods || 0), fires: Number(fires.fires || 0), burnt: Number(fires.burnt || 0),
+    flooding: floods && Boolean(activeFlood(state)), damaged: (state.structures || []).filter((structure) => structure && structure.damage).length };
+}
+
+function assessDisasters(disasters, tr) {
+  const label = tr('report.rows.disasters');
+  const value = tr('report.economy.disasters', { floods: disasters.floods, fires: disasters.fires, burnt: disasters.burnt });
+  if (disasters.flooding) return { label, status: STATUS_WATCH, value, note: tr('report.economy.disasters_flood') };
+  if (disasters.damaged > 0) return { label, status: STATUS_WATCH, value, note: tr('report.economy.disasters_damaged', { count: disasters.damaged }) };
+  return { label, status: STATUS_GOOD, value, note: tr('report.economy.disasters_good') };
+}
+
 function assessWaterQuality(water, tr) {
   const label = tr('report.rows.water_quality');
   const value = tr('report.economy.water_quality', { fouled: water.fouled, wells: water.wells, deep: water.deep });
@@ -1155,6 +1178,7 @@ function buildEconomyPage(facts, config) {
   if (facts.coastalWater) productionRows.push(assessCoastalWater(facts.coastalWater, tr));
   if (facts.waterQuality) productionRows.push(assessWaterQuality(facts.waterQuality, tr));
   if (facts.diet) productionRows.push(assessDiet(facts.diet, tr));
+  if (facts.disasters) productionRows.push(assessDisasters(facts.disasters, tr));
   if (facts.trade) productionRows.push(assessTrade(facts.trade, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });

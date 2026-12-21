@@ -62,7 +62,9 @@
       "swim": "swum, slowly"
     },
     "weir": "weir, {n} fish in its trap",
-    "weir_broken": "weir, broken by a flood"
+    "weir_broken": "weir, broken by a flood",
+    "flood_plain": "flood plain",
+    "flooded": "under the flood"
   },
   "roads": {
     "road": "road",
@@ -315,7 +317,10 @@
     "latrine_fouls_one": "This latrine stands too close to a well and fouls it",
     "latrine_fouls_other": "This latrine stands too close to {count} wells and fouls them",
     "field_shattering": "Past its harvest window: {pct}% of the crop lost",
-    "herd_short_hay": "Short of hay: {pct}% of the winter's ration in store"
+    "herd_short_hay": "Short of hay: {pct}% of the winter's ration in store",
+    "field_flooded": "The spring flood covered it: the harvest yields {pct}%, the silt feeds the soil",
+    "flooded": "Soaked by the flood: no one sleeps here until it is mended",
+    "burnt": "Burnt down: no one sleeps here until it is rebuilt"
   },
   "themes": {
     "fertility": {
@@ -452,7 +457,11 @@
     "harvest_window": "Harvest window left",
     "window_past": "past",
     "hay": "Hay for the winter",
-    "hay_of": "{hay} of {need}"
+    "hay_of": "{hay} of {need}",
+    "walls": "Walls",
+    "walls_stone": "stone, safe from fire",
+    "walls_wood": "wood, can burn",
+    "flood_plain": "Flood plain"
   },
   "lines": {
     "farming": "farming",

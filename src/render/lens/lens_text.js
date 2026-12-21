@@ -21,6 +21,8 @@ const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
 const { getHealthSettings, latrineLevel, sanitationCapacity } = require('../../simulation/people/health');
 const { waterQualitySettings, fouledWells, wellLevel } = require('../../simulation/people/water_quality');
+const { floodSettings, floodPlain, riseAt, floodedAt } = require('../../simulation/land/flood_plain');
+const { fireSettings } = require('../../simulation/economy/fires');
 const { lodeView } = require('../../simulation/economy/lode');
 const { slugKey, maybeT } = require('../../i18n');
 const { resolveYearTicks } = require('../../telemetry/vitals');
@@ -314,6 +316,9 @@ function structureInfo(structure, state, config, tr) {
     const sick = residents.filter((dwarf) => dwarf.sick).length;
     if (sick) details.push([tr('lens.detail.sick_inside'), String(sick), BAD]);
     if (beds > 0 && residents.length >= beds) reasons.push({ status: 'watch', text: tr('lens.why.house_full', { occupants: residents.length, beds }) });
+    // REALISM.md R6: a house of wood can burn, one of stone cannot.
+    const fires = fireSettings(config);
+    if (fires.enabled) details.push([tr('lens.detail.walls'), tr(structure.walls === 'stone' || Number(structure.level || 1) >= fires.stoneLevel ? 'lens.detail.walls_stone' : 'lens.detail.walls_wood')]);
   } else if (type === 'field' && structure.crop) {
     const crop = structure.crop;
     // The stage as the map draws it: a field in fallow shows the season's fallow look.
@@ -328,6 +333,8 @@ function structureInfo(structure, state, config, tr) {
     const grain = Number(state.agriculture && state.agriculture.grain);
     if (Number.isFinite(grain)) details.push([tr('lens.detail.grain_store'), num(Math.round(grain))]);
     if (crop.resting) reasons.push({ status: 'info', text: tr('lens.why.field_resting') });
+    // REALISM.md R6: a crop the spring flood covered yields less; the silt feeds the soil.
+    if (crop.flooded) reasons.push({ status: 'watch', text: tr('lens.why.field_flooded', { pct: pct(floodSettings(config).fieldYield) }) });
     const tendTicks = Number(config.agriculture && config.agriculture.tend && config.agriculture.tend.workTicks);
     if (state.season && state.season.name === 'summer' && crop.stage === 'growing' && tendTicks > 0 && !crop.tended) {
       reasons.push({ status: 'watch', text: levyActive(state, config) ? tr('lens.why.field_untended_levy') : tr('lens.why.field_untended') });
@@ -429,6 +436,8 @@ function structureInfo(structure, state, config, tr) {
     const water = Number(state.stockpile && state.stockpile.water);
     if (Number.isFinite(water)) details.push([tr('lens.detail.colony_store'), `${tr('lens.resources.water')} ${num(Math.round(water))}`]);
   }
+  // REALISM.md R6: a building a flood soaked or a fire burnt sleeps no one until it is mended or rebuilt.
+  if (structure.damage) reasons.push({ status: 'bad', text: tr(structure.damage.kind === 'fire' ? 'lens.why.burnt' : 'lens.why.flooded') });
   // REALISM.md R1: a well fouled by a latrine, a deepened well, a latrine fouling a well (with water quality on).
   const quality = waterQualitySettings(config);
   if (quality.enabled && (type === 'well' || type === 'latrine')) {
@@ -730,6 +739,11 @@ function tileInfo(state, config, x, y, depth, tr) {
   const belt = beltAt(state, config, terrain, x, y);
   const beltName = belt ? tr(`lens.belts.${belt}`) : null;
   if (beltName && belt !== 'lowland') extra.push(beltName);
+  // REALISM.md R6: the rivers' flood plain, and the flood standing over it now.
+  const flood = floodSettings(config);
+  const onPlain = flood.enabled && riseAt(floodPlain(state, flood), x, y) < Infinity;
+  const plainName = onPlain ? tr(floodedAt(state, config, x, y, flood) ? 'lens.tile.flooded' : 'lens.tile.flood_plain') : null;
+  if (plainName) extra.push(plainName);
   const village = villageText(state, x, y, tr);
   if (village) extra.push(village);
   if (extra.length) rows.push(row([seg(extra.join(' · '), MUTED)], 4));
@@ -748,6 +762,7 @@ function tileInfo(state, config, x, y, depth, tr) {
   if (seaDepth !== null) details.push([tr('lens.detail.sea_depth'), tr('lens.detail.sea_depth_value', { count: seaDepth })]);
   if (route !== null && route > 0) details.push([tr('lens.detail.herd_route'), tr('lens.detail.yes')]);
   if (crossing) details.push([tr('lens.detail.crossing'), tr(`lens.tile.crossing.${crossing}`)]);
+  if (plainName) details.push([tr('lens.detail.flood_plain'), plainName]);
   if (weir) details.push([tr('lens.detail.weir'), weir.broken ? tr('lens.tile.weir_broken') : tr('lens.tile.weir', { n: Math.round(Number(weir.trap || 0) * 10) / 10 })]);
   if (ruinName) details.push([tr('lens.detail.ruins'), tr('lens.detail.ruins_value', { name: ruinName })]);
   if (trailName) details.push([tr('lens.detail.trail'), tr('lens.detail.trail_value', { name: trailName })]);

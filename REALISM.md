@@ -230,9 +230,12 @@ as such.
 5. **Switches, ledger, boundaries.** One config block per stage with an `enabled` switch, off until measured.
    Economic effects through named ledger factors, deaths through `recordDeaths`, events through the narrative
    boundaries.
-6. **The efficiency rule judges.** Section 3 of `DEVELOPMENT.md`: the Age end not later beyond one SE, no
-   catastrophe, the second-half population not down beyond one SE. Deaths are the diagnosis. A realistic system
-   that fails the rule is held, and the user decides (as with the herds, E196).
+6. **A cost bound judges** (the user, 2026-12-21, E298; until then the efficiency rule). Section 3 of
+   `DEVELOPMENT.md`: a stage that adds a hardship may cost the colony up to 5% (the Age end up to 5% later, the
+   second-half population and the population over the common span up to 5% lower, point estimates per set and
+   tier), with no catastrophe (extinction, famine, 20% drop, an Age not ended). The efficiency rule held each stage
+   to a neutral effect, so the stages added realism without difficulty. Deaths are the diagnosis; a stage inside one
+   SE of zero everywhere is neutral and flagged as adding no difficulty.
 7. **The time scale stays.** Ages, lives and seasons keep their lengths. Realism comes from what happens inside them.
 8. **Out of scope:** lore, families as Houses, aspirations, the player's verbs, sandbox tools.
 
@@ -600,6 +603,49 @@ firebreaks between village blocks (the field districts' lanes already leave some
 **Deaths.** Floods use `drowning`; fires add the avoidable cause `fire`. Both are rare by design (calibrated to well
 below one death a game for a well-run colony) and appear in the Event Log and the Chronicle.
 
+**As built (2026-12-21, `land/flood_plain.js`, `land/floods.js`, `economy/fires.js`, `economy/building_damage.js`).**
+Floods and fires each behind their own switch (`disasters.floods`, `disasters.fires`, both off), with the mending of
+what they damage shared (`disasters.mend`).
+
+- **The plain.** The land within 3 steps of a river and less than 0.04 above the river beside it on the elevation
+  layer (lakes do not flood). On the 190x60 worlds it holds 300-1,000 cells; the fields often stand on it, the houses
+  seldom (a scratch survey of five council games: 1-21 houses of 100-140 within 3 cells of a river).
+- **The flood.** One roll at each spring's start: 0.3, doubled in a wet year (climate index 1.1 or more), none in a
+  drought year. Its depth is drawn in [0.4, 1] and covers the plain's cells whose rise is below depth x 0.04; it
+  stands 24 ticks. Under it: the crops yield 0.7 that year (the harvest's named factor `flood`) and their sowing waits
+  for the water to go, their soil gains 0.1 of fertility (silt, up to 1.1), a house is soaked and sleeps no one until
+  the builders mend it (20 ticks, 4 wood), the provisions of the granaries under water lose 0.15 by their share of the
+  granaries, a dwarf caught on the flooded ground drowns with 0.004 and one stepping onto it with 0.00005 a cell
+  (`drowning`). A first calibration (0.02 and 0.001) drowned 0-6 dwarves a game, almost all wading. The first flood
+  teaches the council the flood line: from then on a house goes above it while the village's shape has a site there.
+- **The fire.** A tick is half a day, so a fire is decided within its tick. In winter each house below level 4 (wood)
+  catches fire with 0.00002 a tick, +25% a level above the first, three times in a drought year. The able adults
+  within 8 cells run a bucket chain from the nearest well or fresh water: the fire is put out with 0.85 x min(1, hands
+  / 4) x 1 / (1 + (steps to water - 1) / 6). A house not saved burns down, sleeps no one and is rebuilt at level 1 (30
+  ticks, 6 wood and 2 stone); each resident dies with 0.01 (`fire`, added to the avoidable causes, decision 11 as
+  recommended); the wooden houses within one cell catch with 0.3, at most 6 a fire. Stone houses (level 4 and above)
+  never burn. Forest fires are not built.
+- **Where the player sees it.** The Event Log ("Flood: ...", "Fire: ...", the drownings), the Colony Report's Floods
+  and fires row (Economy page), the lens (a soaked or burnt building, a flooded field, the plain and the flood on a
+  tile, a house's walls of wood or stone) and the map (`display.disasters_view`, the looks the user chose from
+  previews on 2026-12-21, A, G, D and H): the flooded ground in shallow water with every glyph kept, a crop the flood
+  covered on silt until its harvest, a burnt house in embers (its colour only, the background kept) and a soaked one
+  in water blue until mended, a house with stone walls in stone grey.
+- **Scratch games (190x60, 15,000 ticks, both on).** 3-7 floods and 8-240 fields covered a game, no house soaked,
+  7-15 fires with 6-22 houses burnt and
+  rebuilt, 0-1 fire deaths; with the first drowning risks, 0-6 flood drownings.
+- **Reduced test (E296, each switch alone on the 24 odd games of set D).** Floods: 7.9 an Age, 225 fields covered,
+  3.1 houses soaked, 0.46 drownings a game (0.08 without); the Age end +70 (SE 134), later in the hard tier (+272, SE
+  189). Fires: 17 an Age, 14 houses burnt, 0.25 deaths a game; the Age end +127 (SE 90), later in the hard tier
+  (+253, SE 123), the hard tier's colony smaller over the common span (-27, SE 18). Both held by the letter. The fires'
+  remedy is out of reach in practice: at the Age end 0.2 houses a game stand at level 4 or above.
+- **Retuned (E297).** The first house burnt down teaches the council stone walls (`learn`; every house built and every
+  burnt one rebuilt with them, 2 stone more a house; stone walls never burn), the fire chance halved to 0.00001, a
+  flooded crop's yield 0.85, drowning 0.002 caught and 0.00002 wading. Floods: drownings 0.17 a game, the Age end -9
+  (SE 177), the colony unchanged: promising. Fires: 5.3 an Age, 3.9 houses burnt, 0.08 deaths a game, stone walls
+  learned in 21 games of 24; the Age end +156 (SE 124, two hard games carrying most of it), the second half +7.3 (SE
+  6.1): held by the letter, the colony no smaller.
+
 ### 5.7 R7, predators
 
 Wolves live where the wild herds range (`wild_ranges.js`), in packs whose number follows the prey. In a harsh winter
@@ -748,9 +794,9 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
   shares by season, fires and floods, predator attacks. Today's game is measured with it before any stage, as the
   reference rows.
 - **Reduced test first**: set D every 4th game (12 games), council, to the first Age end, both arms on one frozen
-  copy, paired per game. Promising when the stage's own target moves the right way and none of the efficiency
-  rule's vetoes fails (no extinction, famine or new 20% drop; Ages ended not fewer; the Age end not later beyond one
-  SE; the second-half population not down beyond one SE). Targets:
+  copy, paired per game. Promising when the stage's own target moves the right way, its cost stays inside the bound
+  of principle 6 (the Age end at most 5% later, the second-half population and the common span at most 5% lower) and
+  no veto fails (no extinction, famine or new 20% drop; Ages ended not fewer). Targets:
   - R1: fouled wells at the Age end down to near zero after siting; disease deaths reported.
   - R2: summer idle share down by at least 0.15; rotted or lost harvest between 1% and 5% over the Age; hungry or
     thirsty at most 1%.
@@ -773,7 +819,7 @@ Rules are proposals here; the real ones are fixed in `DEVELOPMENT.md` before eac
 | 2 | R2 farming calendar | high (fixes the inverted year) | medium | tending first (code exists), then the harvest window, then hay and sheaves; tending and the harvest window built behind their switch, held (E292: summer idle down 0.06, the Age end later); haymaking built (E293: with the rest of R2 summer idle down 0.144, the Age end sooner); adopted by the user, on |
 | 3 | R3 diet | medium-high (gives fishing and hunting a purpose) | low-medium | built behind its switch (2026-12-17); spring scurvy calibrated by foraging ahead in autumn (`storeShare` 0.03, springs with scurvy 0.50 -> 0.03); complete set E294: the Age end 195 ticks sooner and the common span unchanged, the standard tier's second half beyond one SE; adopted by the user as the evidence stands, on |
 | 4 | R4 daylight | medium | low | built behind its switch (2026-12-18); a building season tried and removed; complete set E295 held (the Age end +235, SE 129, later in both tiers; a smaller colony over the common span; one Age fewer); removed at the user's decision |
-| 5 | R6 disasters | high to watch | medium | floods and fires apart |
+| 5 | R6 disasters | high to watch | medium | floods and fires apart; built behind their switches (2026-12-21); reduced test E296: each held (the hard tier's Age end later beyond one SE: floods +272, fires +253), fire and flood deaths about 0.6 a game; retuned (E297: stone walls learned, half the fires, milder floods): floods promising, fires held by the letter (Age end +156, 1.26 SE), deaths 0.25 a game; complete set for the floods (E298, 96 games): neutral (Age end -75, SE 98; common span +1.5, SE 3.6; 0.30 drownings a game), realism without difficulty; the fires' complete set stopped; the cost bound of principle 6 adopted; how to make the disasters bite next |
 | 6 | R7 predators | medium | medium | after open step 12, stage 3 |
 | 7 | R5 warmth | medium | medium | only with a safety reason; may stay out |
 | 8 | R8 life and death | high for realism | medium | decision 8 first |

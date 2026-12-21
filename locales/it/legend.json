@@ -146,7 +146,12 @@
     "trading_post": "Emporio",
     "trade_road": "Via commerciale",
     "trading_ship": "Nave mercantile",
-    "trodden_trail": "Sentiero appena calpestato"
+    "trodden_trail": "Sentiero appena calpestato",
+    "flood_water": "Acqua della piena",
+    "field_silted_by_a_flood": "Campo coperto di limo",
+    "house_soaked_by_a_flood": "Casa allagata",
+    "house_burnt_down": "Casa bruciata",
+    "house_with_stone_walls": "Casa con muri di pietra"
   },
   "export": {
     "untitled": "Colonia senza nome",

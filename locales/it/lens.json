@@ -62,7 +62,9 @@
       "swim": "si nuota, lentamente"
     },
     "weir": "nassa, {n} di pesce nella trappola",
-    "weir_broken": "nassa, rotta da una piena"
+    "weir_broken": "nassa, rotta da una piena",
+    "flood_plain": "piana alluvionale",
+    "flooded": "sotto la piena"
   },
   "roads": {
     "road": "strada",
@@ -315,7 +317,10 @@
     "latrine_fouls_one": "Questa latrina è troppo vicina a un pozzo e lo contamina",
     "latrine_fouls_other": "Questa latrina è troppo vicina a {count} pozzi e li contamina",
     "field_shattering": "Oltre la finestra di raccolto: perso il {pct}% del raccolto",
-    "herd_short_hay": "Poco fieno: in serbo il {pct}% della razione invernale"
+    "herd_short_hay": "Poco fieno: in serbo il {pct}% della razione invernale",
+    "field_flooded": "La piena di primavera l'ha coperto: il raccolto rende il {pct}%, il limo nutre il suolo",
+    "flooded": "Allagata dalla piena: nessuno ci dorme finché non è riparata",
+    "burnt": "Bruciata: nessuno ci dorme finché non è ricostruita"
   },
   "themes": {
     "fertility": {
@@ -452,7 +457,11 @@
     "harvest_window": "Finestra di raccolto",
     "window_past": "scaduta",
     "hay": "Fieno per l'inverno",
-    "hay_of": "{hay} su {need}"
+    "hay_of": "{hay} su {need}",
+    "walls": "Muri",
+    "walls_stone": "pietra, al sicuro dal fuoco",
+    "walls_wood": "legno, può bruciare",
+    "flood_plain": "Piana alluvionale"
   },
   "lines": {
     "farming": "agricoltura",

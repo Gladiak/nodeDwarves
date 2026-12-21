@@ -215,7 +215,8 @@
     "lode_end": "Age's end",
     "trade": "Trade",
     "water_quality": "Water quality",
-    "diet": "Diet"
+    "diet": "Diet",
+    "disasters": "Floods and fires"
   },
   "common": {
     "no_dwarves": "No dwarves left.",
@@ -494,7 +495,11 @@
     "diet": "grain {grain}%, milk and meat {herd}%, game and fish {wild}%, greens {greens}%",
     "diet_protein": "Too little milk, meat and fish: the weak grow frail and outbreaks kill more.",
     "diet_greens": "Too few greens: scurvy weakens the colony; the council sends foragers out.",
-    "diet_good": "The colony eats enough milk, meat, fish and greens."
+    "diet_good": "The colony eats enough milk, meat, fish and greens.",
+    "disasters": "floods {floods}, fires {fires}, houses burnt {burnt}",
+    "disasters_flood": "The river stands over its plain; its fields are sown once the water goes.",
+    "disasters_damaged": "Houses waiting to be mended or rebuilt: {count}; their dwarves sleep elsewhere.",
+    "disasters_good": "Houses above the flood line, wells near the houses and stone walls keep the colony safe."
   },
   "buildings": {
     "house_one": "{count} house",

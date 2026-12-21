@@ -20,6 +20,7 @@ const { getTechniqueFactor } = require('../people/knowledge');
 const { isClearedForest, clearForestTile, getEcologySettings } = require('./ecology');
 const { getDistrictSettings, nextDistrictCell, freeDistrictCells, openDistrict } = require('./field_districts');
 const { advanceWindow, calendarSettings, windowFactor } = require('./farm_calendar');
+const { floodSettings, floodedAt } = require('./flood_plain');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -465,9 +466,11 @@ registerTaskProvider({
         if (field) out.push({ key: `raise:${id}`, target: { x: field.x, y: field.y }, workTicks: settings.levels.workTicks, priority: 1, data: { fieldId: id, action: 'raise' } });
       }
     }
+    const flood = floodSettings(config);
     for (const field of fields(state)) {
       const crop = field.crop;
-      if (season === 'spring' && crop.stage === 'idle' && !crop.resting) {
+      // REALISM.md R6: a field under the flood is sown once the water goes.
+      if (season === 'spring' && crop.stage === 'idle' && !crop.resting && !floodedAt(state, config, field.x, field.y, flood)) {
         out.push({ key: `sow:${field.id}`, target: { x: field.x, y: field.y }, workTicks: settings.sowTicks, priority: 2, data: { fieldId: field.id, action: 'sow' } });
       } else if (season === 'summer' && crop.stage === 'growing' && settings.tendTicks > 0 && !crop.tended) {
         out.push({ key: `tend:${field.id}`, target: { x: field.x, y: field.y }, workTicks: settings.tendTicks, priority: 1, data: { fieldId: field.id, action: 'tend' } });
@@ -490,7 +493,7 @@ registerTaskProvider({
       return Array.isArray(record.raises) && record.raises.includes(field.id) ? { x: field.x, y: field.y } : null;
     }
     const season = state.season && state.season.name;
-    if (job.data.action === 'sow' && (season !== 'spring' || field.crop.stage !== 'idle')) return null;
+    if (job.data.action === 'sow' && (season !== 'spring' || field.crop.stage !== 'idle' || floodedAt(state, config, field.x, field.y))) return null;
     if (job.data.action === 'harvest' && field.crop.stage !== 'ripe') return null;
     if (job.data.action === 'tend' && (season !== 'summer' || field.crop.stage !== 'growing' || field.crop.tended)) return null;
     return { x: field.x, y: field.y };
@@ -558,6 +561,8 @@ registerTaskProvider({
       ...(settings.tendTicks > 0 ? [['tending', crop.tended ? 1 : settings.untendedYield]] : []),
       ...(num(field.level, 1) > 1 ? [['level', fieldLevelFactor(settings, field)]] : []),
       ...(calendar.enabled ? [['window', standing]] : []),
+      // REALISM.md R6: a crop the spring flood covered.
+      ...(crop.flooded ? [['flood', floodSettings(config).fieldYield]] : []),
     ]);
     // REALISM.md R2: the food the window took (a harvest that lost it all yields nothing and books its loss as none).
     if (calendar.enabled && standing < 1 && standing > 0) stats.windowLost = num(stats.windowLost) + amount * (1 / standing - 1);

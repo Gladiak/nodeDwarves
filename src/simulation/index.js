@@ -61,6 +61,8 @@ const { updatePreservation } = require('./land/preservation');
 const { updateClimate, getClimateNeedFactor } = require('./land/climate');
 const { updateHealth } = require('./people/health');
 const { updateDiet } = require('./people/diet');
+const { updateFloods } = require('./land/floods');
+const { updateFires } = require('./economy/fires');
 const { updateDemography } = require('./people/demography');
 const { getStageNeedFactor, getDemographySettings } = require('./people/life_stages');
 const { updateCastes, syncCasteRoles } = require('./people/castes');
@@ -126,6 +128,9 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   measureFlow(state, 'temple', () => inStream('updateTemple', () => updateTemple(state, config, runtime)));
   measureFlow(state, 'farming', () => inStream('updateAgriculture', () => updateAgriculture(state, config, runtime)));
   inStream('updateEcology', () => updateEcology(state, config));
+  // REALISM.md R6: floods on the rivers' plains and house fires (off by default).
+  measureFlow(state, 'floods', () => inStream('updateFloods', () => updateFloods(state, config)));
+  inStream('updateFires', () => updateFires(state, config));
   measureFlow(state, 'canals', () => inStream('updateCanals', () => updateCanals(state, config, runtime)));
   measureFlow(state, 'herding', () => inStream('updateHerding', () => updateHerding(state, config, runtime)));
   measureFlow(state, 'hunting', () => inStream('updateHunting', () => updateHunting(state, config, runtime)));
