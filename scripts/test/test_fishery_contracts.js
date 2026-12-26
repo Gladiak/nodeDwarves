@@ -16,6 +16,7 @@
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
+const { beforeStruggle } = require('./before_struggle');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
@@ -48,7 +49,7 @@ function mulberry32(seed) {
 }
 
 function coastConfig(on) {
-  const config = loadConfig();
+  const config = beforeStruggle(loadConfig());
   config.display.terrain = { ...(config.display.terrain || {}), seed: SEED };
   config.display.terrain.relief.variety.sea.terrain = true;
   const switches = [config.fishing, config.fishing.boats, config.fishing.lighthouse, config.salt, config.coastalWater,

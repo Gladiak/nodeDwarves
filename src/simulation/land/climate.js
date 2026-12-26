@@ -7,6 +7,8 @@
 // each new year the elders' omen (next year's index plus `omenNoise`) is known: foresight is possible
 // but imperfect. Draws come from the climate stream once per year; short weather stays as it is.
 
+const { longRainsSettings, drawLongRains } = require('./long_rains');
+
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
 function getClimateSettings(config) {
@@ -21,6 +23,8 @@ function getClimateSettings(config) {
     max: Math.max(0, num(raw.max, 1.4)),
     omenNoise: Math.max(0, num(raw.omenNoise, 0.15)),
     harshWinterNeed: Math.max(1, num(raw.harshWinterNeed, 1.15)),
+    irrigatedYears: Boolean(raw.irrigatedYears && raw.irrigatedYears.enabled === true),
+    droughtCover: Math.min(1, Math.max(0, num(raw.irrigatedYears && raw.irrigatedYears.droughtCover))),
   };
 }
 
@@ -61,7 +65,7 @@ function updateClimate(state, config) {
   record.history = [...(record.history || []), { year: record.year, index: record.current.index, drought: record.current.drought }].slice(-12);
   record.year = year;
   record.current = record.next;
-  record.next = drawYear(settings, record.current.index);
+  record.next = drawLongRains(drawYear(settings, record.current.index), record.current, longRainsSettings(config));
   record.omen = record.next.index + settings.omenNoise * gaussian();
 }
 
@@ -69,6 +73,16 @@ function updateClimate(state, config) {
 function getClimateIndex(state) {
   const record = state && state.climate;
   return record && record.current ? num(record.current.index, 1) : 1;
+}
+
+// The year's yield factor on irrigated ground. Off (`climate.irrigatedYears`): 1, water shields a crop from every
+// year. On (STRUGGLE.md): water answers a drought only, and only in part, since the rivers run low (`droughtCover` of
+// the drought's drop); a cold, wet or blighted year, like a good one, reaches every field alike.
+function getIrrigatedClimate(state, config) {
+  const settings = getClimateSettings(config);
+  if (!settings.irrigatedYears) return 1;
+  const current = state && state.climate && state.climate.current;
+  return getClimateIndex(state) + (current && current.drought ? settings.droughtCover * settings.droughtDrop : 0);
 }
 
 // Need-decay multiplier of a harsh winter (1 otherwise).
@@ -79,4 +93,4 @@ function getClimateNeedFactor(state, config) {
   return getClimateSettings(config).harshWinterNeed;
 }
 
-module.exports = { getClimateSettings, updateClimate, getClimateIndex, getClimateNeedFactor, drawYear };
+module.exports = { getClimateSettings, updateClimate, getClimateIndex, getIrrigatedClimate, getClimateNeedFactor, drawYear };

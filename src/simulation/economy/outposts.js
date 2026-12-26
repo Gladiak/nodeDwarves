@@ -25,6 +25,8 @@ function getOutpostSettings(config) {
     // X2 (S5): null means no cap; outposts then stop where no site keeps `minDistance` from every settlement.
     maxOutposts: raw.maxOutposts === null ? Infinity : Math.max(0, Math.floor(num(raw.maxOutposts, 4))),
     minPopulationPer: Math.max(1, num(raw.minPopulationPer, 70)),
+    // E301: the dwarves per settlement that are enough once no village has a site left for a well it needs (0: off).
+    dryPopulationPer: Math.max(0, num(raw.dryPopulationPer)),
     expandLow: num(raw.expandBelowLow, 1.0),
     expandHigh: num(raw.expandBelowHigh, 1.4),
     expansion: Math.min(1, Math.max(0, num(raw.expansion, 0.4))),
@@ -95,7 +97,9 @@ function pickOutpostSite(state, config, runtime, settings) {
   return best;
 }
 
-function updateOutposts(state, config, runtime) {
+// `wellSitesSpent` tells whether the colony needs a well and no village has a site for it (water_works.js, handed in by
+// the orchestrator because the water works stand above this module).
+function updateOutposts(state, config, runtime, wellSitesSpent = () => false) {
   const settings = getOutpostSettings(config);
   if (!state.mapLayers) return;
   const record = ensureOutpostState(state);
@@ -103,11 +107,16 @@ function updateOutposts(state, config, runtime) {
   if (record.planned || Number(state.tick || 0) % settings.planInterval !== 0) return;
   const settlements = farmSettlementCount(state);
   if (settlements >= 1 + settings.maxOutposts) return;
-  if (state.dwarves.length < settings.minPopulationPer * settlements) return;
   const expansion = Math.min(1, Math.max(0, getLeverSetting(state, 'outposts.expansion', settings.expansion)));
   const expandBelow = settings.expandLow + (settings.expandHigh - settings.expandLow) * expansion;
   const capacity = state.demography ? num(state.demography.capacity, 2) : 2;
   if (capacity >= expandBelow) return;
+  // E301: a village whose water is spent holds fewer dwarves than `minPopulationPer`, so it would never grow enough
+  // to found the next one: such a colony looks for new water at `dryPopulationPer`.
+  if (state.dwarves.length < settings.minPopulationPer * settlements) {
+    if (!(settings.dryPopulationPer > 0) || state.dwarves.length < settings.dryPopulationPer * settlements) return;
+    if (!wellSitesSpent()) return;
+  }
   record.planned = pickOutpostSite(state, config, runtime, settings);
 }
 

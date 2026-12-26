@@ -15,6 +15,7 @@ const { buildStoryFocusOverlay, applyStoryFocusOverlay } = require('./map/story_
 const { renderEpicConflicts } = require('./map/epic_conflicts');
 const { livingStructureGlyph, applyLivingTerrain, renderFarmAnimals } = require('./map/living_map');
 const { disasterColorKey, applyDisasterBackgrounds } = require('./map/disasters_view');
+const { hardshipColorKey, dwarfWeak, sheafStacks } = require('./map/hardship_view');
 const { wildHerdsView, herdColorKey } = require('./map/wild_herds');
 const { boatsView, atSea, weirsView, iceHolesView, inOpenWater } = require('./map/fishery_view');
 const { caravansView, shipsView, tradeRoadGlyphs, tradeRoadsView, tradeSignposts } = require('./map/trade_view');
@@ -797,6 +798,9 @@ function renderMapLayer(state, config, runtime, options = {}) {
         // Floods and fires (REALISM.md R6): a burnt, soaked or stone-walled house, a silted crop, in their colours.
         const disaster = disasterColorKey(structure, config);
         if (disaster && colors.map && colors.map[disaster]) colorKey = disaster;
+        // Hunger and drought (STRUGGLE.md): a field left unsown, a well low in a drought.
+        const hardship = disaster ? null : hardshipColorKey(structure, state, config);
+        if (hardship && colors.map && colors.map[hardship]) colorKey = hardship;
         grid[structure.y][structure.x] = applyColor(symbol, colorKey, colors);
         structurePositions.add(`${structure.x},${structure.y}`);
       }
@@ -809,6 +813,11 @@ function renderMapLayer(state, config, runtime, options = {}) {
       }
       grid[tile.y][tile.x] = applyColor(tile.symbol, tile.colorKey || 'temple_of_ancestors', colors);
       structurePositions.add(`${tile.x},${tile.y}`);
+    }
+
+    // The harvest still to thresh, in stacks beside the houses.
+    for (const stack of sheafStacks(state, config, structurePositions)) {
+      if (grid[stack.y] && grid[stack.y][stack.x] !== undefined) grid[stack.y][stack.x] = applyColor(symbols.sheaves, 'sheaves', colors);
     }
 
     renderFarmAnimals(grid, state, config, colors, structurePositions);
@@ -876,7 +885,7 @@ function renderMapLayer(state, config, runtime, options = {}) {
       );
       if (draw && grid[draw.y] && grid[draw.y][draw.x] !== undefined) {
         const swimmer = inOpenWater(state, config, draw.x, draw.y) && colors.enabled !== false && colors.map && colors.map.dwarf_in_water;
-        grid[draw.y][draw.x] = `${swimmer ? colors.map.dwarf_in_water : ''}${applyColor(symbols.dwarf || '@', 'dwarf', colors)}`;
+        grid[draw.y][draw.x] = `${swimmer ? colors.map.dwarf_in_water : ''}${applyColor(symbols.dwarf || '@', dwarfWeak(dwarf, config) ? 'dwarf_weak' : 'dwarf', colors)}`;
         dwarfPositions.add(`${draw.x},${draw.y}`);
         storyActorPositions.set(String(dwarf.id), { x: draw.x, y: draw.y });
       }

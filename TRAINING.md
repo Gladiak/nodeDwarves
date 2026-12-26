@@ -26,7 +26,7 @@ npm run ai:play                        # watch the current champion play
 ```
 
 The AI is a small neural network (the *policy*) that runs the colony council: every 10 ticks it reads
-100 numbers about the colony and sets 12 dials (how much work goes to food, water, wood, building, ... and
+100 numbers about the colony and sets 13 dials (how much work goes to food, water, wood, building, ... and
 strategic levers such as family policy or food reserves). Training plays thousands of games, rewards
 the network for large, living, well-fed colonies with few avoidable deaths, and nudges it towards the
 choices that worked.
@@ -425,6 +425,11 @@ what the new inputs are worth.
 
 Installed as the champion (the old one archived in `models/history/` first, `node -e "require('./scripts/ai/ai_champion').archiveChampion()"`),
 the widened policy is the one every `continue` and `focus` cycle starts from.
+
+The same tool grafts a lever added to `ai.levers.definitions` (E317, the `land` lever): its head starts with zero weights, so it
+answers the midpoint, which is the council's default for a lever a policy does not know, and the policy plays as before until
+training moves it. The trainer refuses a policy whose heads differ from the config's, so a champion older than a lever has
+to be grafted before a `continue` or `focus` cycle.
 
 ### 6.6 The gate: how a champion is chosen
 

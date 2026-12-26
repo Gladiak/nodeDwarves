@@ -54,6 +54,7 @@ const { wealthPull } = require('../../src/simulation/economy/wealth');
 const { updateTradeRisks } = require('../../src/simulation/economy/trade_risks');
 const { isTownClosed, townEvent } = require('../../src/simulation/economy/towns');
 const { brigandsChance } = require('../../src/simulation/economy/caravans');
+const { beforeStruggle } = require('./before_struggle');
 
 const SEED = 2800001;
 const TICKS = 4000;
@@ -77,8 +78,9 @@ function stripAnsi(text) {
   return String(text).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 }
 
+// The seed was chosen on the game before STRUGGLE.md: on the harder one its colony sends one caravan in 8,000 ticks.
 function gameConfig(on, stages = false) {
-  const config = loadConfig();
+  const config = beforeStruggle(loadConfig());
   config.display.terrain = { ...(config.display.terrain || {}), seed: SEED };
   config.trade.money.enabled = on;
   for (const key of STAGES) config.trade[key].enabled = stages;

@@ -22,6 +22,7 @@ const { getLeverSetting } = require('../council/levers');
 const { isBrackishCell } = require('../../state/sea');
 const { getDemographySettings, getNeedPopulation } = require('./life_stages');
 const { fishCapacityPerTick } = require('../land/fishery');
+const { sheavesOf } = require('../land/threshing');
 const { cisternWaterPerTick } = require('../economy/coastal_water');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -73,6 +74,7 @@ function potentialFoodPerTick(state, config) {
   const climate = state.climate && state.climate.current ? num(state.climate.current.index, 1) : 1;
   let total = 0;
   const agri = config.agriculture || {};
+  const seedPerField = agri.seed && agri.seed.enabled === true ? num(agri.seed.perField) : 0;
   const layers = state.mapLayers;
   if (layers) {
     const rainfed = Math.min(1, Math.max(0, num(agri.irrigation && agri.irrigation.rainfedYield, 0.45)));
@@ -81,6 +83,8 @@ function potentialFoodPerTick(state, config) {
       const index = field.y * layers.width + field.x;
       const water = rainfed + (1 - rainfed) * Math.min(1, Math.max(0, layers.irrigation[index]));
       total += num(agri.harvestPerField, 14) * layers.fertility[index] * water * climate / yearTicks;
+      // STRUGGLE.md: a field's harvest gives back its seed first.
+      if (seedPerField > 0) total = Math.max(0, total - seedPerField / yearTicks);
     }
   }
   const herding = config.herding || {};
@@ -116,6 +120,21 @@ function potentialFoodPerTick(state, config) {
   return total;
 }
 
+// Water per tick one well gives in the lean season: what it regains at that season's node regen (whole units unless
+// water keeps fractions), not the gather yield: counting it at regen x gatherYield (0.45) overstated a winter well
+// 2.25 times (Q1).
+function wellWaterPerTick(config) {
+  const regen = (config.resources && config.resources.nodeRegen) || {};
+  const modifiers = Object.values((config.seasons && config.seasons.modifiers) || { s: { gatherYield: 1, nodeRegen: 1 } });
+  const scale = regen.scale && regen.scale.water !== undefined ? num(regen.scale.water, 1) : 1;
+  const amount = num(regen.amount, 5) * scale;
+  const fractional = Array.isArray(regen.fractional) && regen.fractional.includes('water');
+  return Math.min(...modifiers.map((m) => {
+    const delta = amount * num(m.nodeRegen, 1);
+    return fractional ? delta : Math.floor(delta);
+  })) / Math.max(1, num(regen.intervalTicks, 35));
+}
+
 // Water a colony can draw per tick: river and lake tiles within reach of a settlement (one trip per tile
 // cooldown) plus the recharge of its wells (cached with the free-land value).
 function potentialWaterPerTick(state, config) {
@@ -145,22 +164,16 @@ function potentialWaterPerTick(state, config) {
     }
   }
   const resources = config.resources || {};
-  const cooldown = Math.max(1, num(resources.terrainCooldownTicks && (resources.terrainCooldownTicks.water ?? resources.terrainCooldownTicks.default), 55));
+  // An open river (`resources.openRivers`) gives a trip a cell every tick: only the walk limits it.
+  const cooldown = resources.openRivers === true ? 1 : Math.max(1, num(resources.terrainCooldownTicks && (resources.terrainCooldownTicks.water ?? resources.terrainCooldownTicks.default), 55));
   const yieldPerTrip = num(config.jobs && config.jobs.gatherYield && config.jobs.gatherYield.water, 1);
-  const regen = resources.nodeRegen || {};
   // A coastal well turned brackish gives nothing; cisterns count at their yearly mean (coastal water, FISHING.md 5.8).
   const wells = (state.nodes || []).filter((node) => node.id === 'water' && !node.brackish && node.source !== 'cistern').length;
   // Winter yields and regen fall (season modifiers): count the lean season, not the average.
   const modifiers = Object.values((config.seasons && config.seasons.modifiers) || { s: { gatherYield: 1, nodeRegen: 1 } });
-  const lean = Math.max(0.1, Math.min(...modifiers.map((m) => num(m.gatherYield, 1))));
-  // A well gives what it regains, at the lean season's node regen (whole units unless water keeps fractions), not
-  // the gather yield: counting it at regen x gatherYield (0.45) overstated a winter well 2.25 times (Q1).
-  const amount = num(regen.amount, 5);
-  const fractional = Array.isArray(regen.fractional) && regen.fractional.includes('water');
-  const perNode = Math.min(...modifiers.map((m) => {
-    const delta = amount * num(m.nodeRegen, 1);
-    return fractional ? delta : Math.floor(delta);
-  })) / Math.max(1, num(regen.intervalTicks, 35));
+  const steady = config.jobs && config.jobs.seasonalWater === false;
+  const lean = steady ? 1 : Math.max(0.1, Math.min(...modifiers.map((m) => num(m.gatherYield, 1))));
+  const perNode = wellWaterPerTick(config);
   const value = tiles * yieldPerTrip / cooldown * lean + wells * perNode;
   const cisterns = config.coastalWater && config.coastalWater.enabled === true ? cisternWaterPerTick(state, config) : 0;
   const total = cisterns > 0 ? value + cisterns : value;
@@ -173,7 +186,7 @@ function computeProsperity(state, config) {
   const settings = getDemographySettings(config);
   const need = num(state.production && state.production.needPerTick && state.production.needPerTick.food);
   const potential = potentialFoodPerTick(state, config);
-  const stores = num(state.stockpile && state.stockpile.food) + num(state.stockpile && state.stockpile.provisions);
+  const stores = num(state.stockpile && state.stockpile.food) + num(state.stockpile && state.stockpile.provisions) + sheavesOf(state);
   const storeYears = need > 0 ? stores / (need * yearTicksOf(config)) : 1;
   const foodCapacity = need > 0 ? potential / need + settings.reserveWeight * Math.min(1, storeYears) : 2;
   // Water limits too (a colony that outgrew its water died of thirst with full food stores at 20k).
@@ -238,4 +251,4 @@ function updateDemography(state, config) {
   computeProsperity(state, config);
 }
 
-module.exports = { updateDemography, computeProsperity, potentialWaterPerTick };
+module.exports = { updateDemography, computeProsperity, potentialWaterPerTick, wellWaterPerTick };

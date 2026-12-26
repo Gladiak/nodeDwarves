@@ -3,6 +3,8 @@
     "legend": "LEGEND",
     "map": "MAP",
     "ruins": "RUINS",
+    "disasters": "FLOODS AND FIRES",
+    "hardship": "HUNGER AND DROUGHT",
     "marks": "MARKS",
     "keys": "KEYS"
   },

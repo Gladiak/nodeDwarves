@@ -6,8 +6,9 @@
 // far from any light turns a dark grey (STRATEGY.md E101). Buildings keep their colours, so the hubs read
 // at a glance; everything else drawn on the map (fields, wild herds, livestock, the merchant, camps and
 // caravans, raiding beasts) darkens with the land or fades like the dwarves. The hour comes from the simulation tick (a pure function of `state.tick`: pausing stops the
-// sky): a long day, a shorter night and a slow, soft dusk and dawn between them; the renderer only reads the
-// state. It is drawn only in a live game (a presentation clock is given), never in exports, the menu atlas
+// sky): a long day, a shorter night and a slow, soft dusk and dawn between them; with `seasonal` on (REALISM.md 3.3)
+// one night falls at each turn of the season, as long as the real one is there, short at the start of summer and
+// long at the start of winter. The renderer only reads the state. It is drawn only in a live game (a presentation clock is given), never in exports, the menu atlas
 // or below ground, and the map stays in daylight when a whole day would pass in under `min_cycle_seconds`
 // of wall time (no flashing at the high speeds). The lanterns flicker (`flicker`, E279): on the presentation clock
 // each pool of light breathes a little, slowly and softly, the roads' lights on their own, colour only.
@@ -65,6 +66,17 @@ function themedDayNight(config) {
   return { ...raw, ...own, enabled: raw.enabled };
 }
 
+// The sky that follows the seasons (`seasonal`): the length of a season and of the year in ticks, where in the year
+// spring starts, and the latitude its nights are read at; null when off or when the year has no spring.
+function seasonalSky(raw, seasons) {
+  if (!raw || raw.enabled !== true || !seasons || seasons.enabled === false) return null;
+  const spring = Array.isArray(seasons.order) ? seasons.order.indexOf('spring') : -1;
+  const seasonTicks = Math.floor(Number(seasons.durationTicks));
+  if (spring < 0 || !(seasonTicks > 0)) return null;
+  return { seasonTicks, yearTicks: seasonTicks * seasons.order.length, springTick: spring * seasonTicks,
+    latitude: clampNumber(raw.latitude, 0, 60, 45) };
+}
+
 // Normalized day and night settings, or null when the option is off.
 function normalizeDayNight(config) {
   const raw = themedDayNight(config);
@@ -77,11 +89,13 @@ function normalizeDayNight(config) {
   const dayTicks = Math.round(clampNumber(raw.day_ticks, 1, 100000, 150));
   const nightTicks = Math.round(clampNumber(raw.night_ticks, 0, 100000, 50));
   const transitionTicks = Math.round(clampNumber(raw.transition_ticks, 1, 100000, 40));
+  const sky = seasonalSky(raw.seasonal, config.seasons);
   return {
     dayTicks,
     nightTicks,
     transitionTicks,
-    cycleTicks: dayTicks + nightTicks + 2 * transitionTicks,
+    sky,
+    cycleTicks: sky ? sky.seasonTicks : dayTicks + nightTicks + 2 * transitionTicks,
     minCycleSeconds: clampNumber(raw.min_cycle_seconds, 0, 3600, 3),
     baseBackground: rgbSetting(raw.base_background, [24, 24, 27]),
     nightBackground: rgbSetting(raw.night_background, [7, 7, 10]),
@@ -112,10 +126,42 @@ function smoothRamp(t) {
   return u * u * u * (u * (6 * u - 15) + 10);
 }
 
+// Half the ticks from sunset to sunrise of the night at a turn of the season: the share of dark hours that date has at
+// the sky's latitude (the sun's declination through the year, the sunrise equation).
+function halfNight(sky, midnight) {
+  const rad = Math.PI / 180;
+  const declination = 23.44 * rad * Math.sin((2 * Math.PI * ((midnight - sky.springTick) % sky.yearTicks)) / sky.yearTicks);
+  const sunset = Math.acos(Math.min(1, Math.max(-1, -Math.tan(sky.latitude * rad) * Math.tan(declination))));
+  return (sky.seasonTicks / 2) * (1 - sunset / Math.PI);
+}
+
+// Darkness when the nights follow the seasons: midnight at each turn of the season, the dusk and the dawn inside the
+// night. A colony is founded by daylight, so the turn at tick 0 has no night.
+function seasonalDarkness(settings, tick) {
+  const { sky } = settings;
+  const now = Math.max(0, Math.floor(Number(tick) || 0));
+  const midnight = Math.round(now / sky.seasonTicks) * sky.seasonTicks;
+  if (midnight === 0) return 0;
+  const half = halfNight(sky, midnight);
+  return smoothRamp((half - Math.abs(now - midnight)) / Math.max(1, Math.min(settings.transitionTicks, half * 0.9)));
+}
+
+// The middle of the night nearest to a tick, and the middle of the day the tick lies in.
+function midnightNear(settings, tick) {
+  const now = Math.max(0, Math.floor(Number(tick) || 0));
+  if (settings.sky) return Math.max(1, Math.round(now / settings.sky.seasonTicks)) * settings.sky.seasonTicks;
+  return now - (now % settings.cycleTicks) + settings.dayTicks + settings.transitionTicks + Math.floor(settings.nightTicks / 2);
+}
+function middayOf(settings, tick) {
+  const now = Math.max(0, Math.floor(Number(tick) || 0));
+  return now - (now % settings.cycleTicks) + Math.floor((settings.sky ? settings.cycleTicks : settings.dayTicks) / 2);
+}
+
 // Darkness of the sky at a tick, 0 (day) to 1 (night). Each cycle is a full day (`day_ticks`), the dusk
 // (`transition_ticks`), the full night (`night_ticks`) and the dawn (`transition_ticks`); tick 0 is the
 // start of a day.
 function darknessAt(settings, tick) {
+  if (settings.sky) return seasonalDarkness(settings, tick);
   const length = settings.cycleTicks;
   const phase = ((Math.floor(Number(tick) || 0) % length) + length) % length;
   const duskStart = settings.dayTicks;
@@ -386,6 +432,6 @@ function nightPanelColors(colors, night) {
 }
 
 module.exports = {
-  resolveDayNight, applyDayNight, normalizeDayNight, darknessAt, lightMap, frameLight, flickerAt, nightPanelColors,
+  resolveDayNight, applyDayNight, normalizeDayNight, darknessAt, midnightNear, middayOf, lightMap, frameLight, flickerAt, nightPanelColors,
   nightTerrainCell,
 };

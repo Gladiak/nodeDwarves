@@ -3,10 +3,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const v8 = require('node:v8');
 const { validateGameSession } = require('../../session/game_session');
 const { getSaveSettings, getEngineFingerprint } = require('../../session/persistence');
 const { loadConfig } = require('../../config');
+const { serializeSave, deserializeSave } = require('../../session/save_bytes');
 const { GAME_VERSION, getSaveVersion, assertLoadable, upgradeSession } = require('../../session/game_version');
 const { atlasDigest } = require('./atlas');
 const { buildWorldPlan, colonyConfig, realmColonyConfig } = require('./world');
@@ -70,7 +70,7 @@ function base64Length(bytes) {
 function policyBlock(policy) {
   let block = policyBlocks.get(policy);
   if (!block) {
-    const bytes = v8.serialize(policy);
+    const bytes = serializeSave(policy);
     block = { kind: 'policy', bytes, sha256: blockHash(bytes) };
     policyBlocks.set(policy, block);
   }
@@ -83,11 +83,11 @@ function captureWorld(world, reason = 'manual') {
   if (!isSavableWorld(world)) throw new Error('Only World map worlds can be saved.');
   const { blocks: colonies, policy } = captureColonies(world);
   const blocks = [
-    { kind: 'market', bytes: v8.serialize(world.market || null), sha256: null },
+    { kind: 'market', bytes: serializeSave(world.market || null), sha256: null },
     ...(policy ? [policyBlock(policy)] : []),
     ...colonies.map(({ id, bytes, sha256 }) => ({ kind: 'colony', id, bytes, sha256 })),
     // A realm world's neighbours, their settings and the player's state of play, in one block.
-    ...(world.realm ? [{ kind: 'realm', bytes: v8.serialize(realmPayload(world)), sha256: null }] : []),
+    ...(world.realm ? [{ kind: 'realm', bytes: serializeSave(realmPayload(world)), sha256: null }] : []),
   ];
   const { atlas } = world.plan;
   const body = {
@@ -198,19 +198,19 @@ function* integritySteps(buffer) {
 }
 
 function payloadOf(text, body) {
-  if (body.schemaVersion === 1) return v8.deserialize(Buffer.from(body.data, 'base64'));
+  if (body.schemaVersion === 1) return deserializeSave(Buffer.from(body.data, 'base64'));
   const lines = text.slice(text.indexOf('\n') + 1).split('\n');
   if (lines.length !== body.blocks.length + 1 || lines.at(-1) !== '') throw new Error('Incomplete world save.');
   const decoded = body.blocks.map((entry, index) => ({ entry, bytes: decodeBlock(lines[index], entry) }));
   const market = decoded.find(({ entry }) => entry.kind === 'market');
   const policy = decoded.find(({ entry }) => entry.kind === 'policy');
-  const shared = policy ? v8.deserialize(policy.bytes) : null;
+  const shared = policy ? deserializeSave(policy.bytes) : null;
   const colonies = new Map(decoded.filter(({ entry }) => entry.kind === 'colony')
     .map(({ entry, bytes }) => [entry.id, decodeColony(bytes, shared)]));
   const realmBlock = decoded.find(({ entry }) => entry.kind === 'realm');
-  const realm = realmBlock ? v8.deserialize(realmBlock.bytes) : null;
+  const realm = realmBlock ? deserializeSave(realmBlock.bytes) : null;
   const neighbours = new Map((realm?.neighbours || []).map((entry) => [entry.id, entry]));
-  return { id: body.world.id, tick: body.world.tick, market: market ? v8.deserialize(market.bytes) : null,
+  return { id: body.world.id, tick: body.world.tick, market: market ? deserializeSave(market.bytes) : null,
     realm: realm ? realm.realm : null,
     kingdoms: body.world.kingdoms.map(({ id, name, seed }) => {
       const neighbour = neighbours.get(id);

@@ -1,4 +1,4 @@
-"""Add observation features to a trained v2 policy without changing how it plays (E246).
+"""Add observation features and lever heads to a trained v2 policy without changing how it plays (E246, E317).
 
 A continued run learns on its start policy's feature list (E240), so features added to
 `ai.training.trainer.featureNames` after a policy was trained reach it only through a fresh run. This tool
@@ -7,6 +7,10 @@ policy computes exactly the same outputs (the game's JS inference adds the zero 
 continued run then learns how much the new inputs are worth. The new inputs' normalization statistics come
 from a donor policy that was trained with them (its running mean and variance over its own training states);
 the optimizer state next to the policy (`.state.pt`) gets zero moments for the new weights.
+
+A lever added to `ai.levers.definitions` after a policy was trained is grafted the same way: its row of the actor's last
+layer gets weights and bias 0, so its head always answers the midpoint, which is what the council's default gives a
+lever the policy does not know; its noise starts at the recipe's `leverLogStdInit`, its optimizer moments at 0.
 
 Usage: python python/expand_policy.py --policy models/policy_best.json --donor <policy trained on the list>
        --out <file.json> [--features a,b,...]   (default: ai.training.trainer.featureNames)
@@ -88,6 +92,31 @@ def widen_optimizer(state, indices, mapping):
     return state
 
 
+# The actor's last layer with one row per head of `new_ids`: the policy's own, or zeros for an added lever.
+def widen_heads(layer, old_ids, new_ids):
+    position = {name: index for index, name in enumerate(old_ids)}
+    size = len(layer["weights"][0])
+    rows = [position.get(name) for name in new_ids]
+    return dict(layer, weights=[layer["weights"][i] if i is not None else [0.0] * size for i in rows],
+                biases=[layer["biases"][i] if i is not None else 0.0 for i in rows])
+
+
+# Optimizer state with zero moments for the added heads (the last layer's weights and biases, and the noise).
+def widen_head_moments(state, action_size, hidden_sizes, input_size, old_ids, new_ids):
+    position = {name: index for index, name in enumerate(old_ids)}
+    names = [name for name, _ in v2m.ActorCritic(input_size, action_size, hidden_sizes, 0.0).named_parameters()]
+    last = 2 * len(hidden_sizes)
+    for name in ("log_std", f"policy.model.{last}.weight", f"policy.model.{last}.bias"):
+        slot = state["optimizer"]["state"].get(names.index(name))
+        if slot is None:
+            continue
+        for key in ("exp_avg", "exp_avg_sq"):
+            old = slot[key]
+            rows = [old[position[a]] if a in position else torch.zeros_like(old[0]) for a in new_ids]
+            slot[key] = torch.stack(rows).contiguous()
+    return state
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--policy", required=True)
@@ -110,13 +139,23 @@ def main():
         raise SystemExit("the policy's first layer does not match its feature list")
     mapping = input_mapping(old_labels, new_labels)
     added = [label for label, index in zip(new_labels, mapping) if index is None]
-    if not added:
-        raise SystemExit("nothing to add: the policy already observes every listed feature")
+    old_ids = list(policy["resources"])
+    new_ids = env.action_ids(config)
+    if [name for name in old_ids if name not in new_ids] or [name for name in new_ids if name in old_ids] != old_ids:
+        raise SystemExit("the config drops or reorders heads of the policy")
+    heads = [name for name in new_ids if name not in old_ids]
+    if not added and not heads:
+        raise SystemExit("nothing to add: the policy already has every listed feature and lever")
 
     out = dict(policy)
     out["featureNames"] = list(features)
     out["layers"] = [dict(policy["layers"][0], weights=widen_rows(policy["layers"][0]["weights"], mapping))] + policy["layers"][1:]
     out["valueLayers"] = [dict(policy["valueLayers"][0], weights=widen_rows(policy["valueLayers"][0]["weights"], mapping))] + policy["valueLayers"][1:]
+    if heads:
+        out["resources"] = new_ids
+        out["layers"] = out["layers"][:-1] + [widen_heads(out["layers"][-1], old_ids, new_ids)]
+        noise = dict(zip(old_ids, policy["logStd"]))
+        out["logStd"] = [noise.get(name, float(config["ai"]["training"]["recipe"]["leverLogStdInit"])) for name in new_ids]
     normalization = dict(policy["normalization"])
     normalization["observation"] = widen_stats(policy["normalization"]["observation"], mapping, new_labels,
                                                donor["normalization"]["observation"], donor_labels)
@@ -130,8 +169,11 @@ def main():
         state = torch.load(state_in, map_location="cpu")
         indices = first_layer_indices(len(policy["resources"]), policy["hiddenSizes"], len(old_labels))
         state_out = args.out[:-len(".json")] + ".state.pt"
-        torch.save(widen_optimizer(state, indices, mapping), state_out)
-    print(json.dumps({"out": args.out, "inputs": [len(old_labels), len(new_labels)], "added": added}))
+        state = widen_optimizer(state, indices, mapping)
+        if heads:
+            state = widen_head_moments(state, len(old_ids), policy["hiddenSizes"], len(old_labels), old_ids, new_ids)
+        torch.save(state, state_out)
+    print(json.dumps({"out": args.out, "inputs": [len(old_labels), len(new_labels)], "added": added, "heads": heads}))
 
 
 if __name__ == "__main__":

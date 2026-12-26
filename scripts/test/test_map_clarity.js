@@ -38,7 +38,7 @@ const { getResolvedDisplayColors, getColorConfig, foregroundRgb, hasBackgroundCo
 const { buildGridBase } = require('../../src/render/map/grid');
 const { normalizeWeatherLook } = require('../../src/render/map/weather_effects');
 const { resolveWeatherAtmosphere } = require('../../src/render/map/weather_atmosphere');
-const { normalizeDayNight, darknessAt, resolveDayNight, nightPanelColors, applyDayNight, lightMap, frameLight, flickerAt } = require('../../src/render/map/day_night');
+const { normalizeDayNight, darknessAt, midnightNear, resolveDayNight, nightPanelColors, applyDayNight, lightMap, frameLight, flickerAt } = require('../../src/render/map/day_night');
 const { renderFrame } = require('../../src/render');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
@@ -597,7 +597,7 @@ for (const setId of glyphSetIds) {
   world.display.day_night.enabled = true;
   const cycle = normalizeDayNight(world);
   const tick = state.tick;
-  state.tick = tick - (tick % cycle.cycleTicks) + cycle.dayTicks + cycle.transitionTicks + Math.floor(cycle.nightTicks / 2);
+  state.tick = midnightNear(cycle, tick);
   state.weather = { type: 'storm', duration: 200, ticksRemaining: 50 };
   const stormNight = renderFrame(state, world, runtime, { animationMs: 4000 });
   world.display.weather_effects.enabled = false;
@@ -648,10 +648,27 @@ for (const setId of glyphSetIds) {
   }
   state.season = { name: 'summer', index: 1, tickInSeason: 0, duration: world.seasons.durationTicks };
   const length = settings.cycleTicks;
-  const dayTick = [...Array(length).keys()].find((t) => darknessAt(settings, t) === 0);
-  const nightTick = [...Array(length).keys()].find((t) => darknessAt(settings, t) === 1);
+  const span = settings.sky ? settings.sky.yearTicks + length : length;
+  const dayTick = [...Array(span).keys()].find((t) => darknessAt(settings, t) === 0);
+  const nightTick = [...Array(span).keys()].find((t) => darknessAt(settings, t) === 1);
   check(dayTick !== undefined && nightTick !== undefined, 'a day has no full daylight or no full night');
+  // The fixed day (the seasons' sky off) is longer than its night. With the seasons' sky the founding is by daylight,
+  // each later turn of the season has its night, short at the start of summer, long at the start of winter and equal at
+  // the two equinoxes, and every year is the same.
   check(settings.dayTicks > settings.nightTicks, 'the night lasts as long as the day or longer');
+  check(Boolean(settings.sky), 'the nights do not follow the seasons in the default config');
+  const fixed = normalizeDayNight({ ...world, display: { ...world.display, day_night: { ...world.display.day_night, seasonal: { ...world.display.day_night.seasonal, enabled: false } } } });
+  check(fixed.sky === null && fixed.cycleTicks === fixed.dayTicks + fixed.nightTicks + 2 * fixed.transitionTicks
+    && darknessAt(fixed, midnightNear(fixed, 5000)) === 1 && darknessAt(fixed, 0) === 0, 'the fixed day is lost with the seasons\' sky off');
+  if (settings.sky) {
+    const year = settings.sky.yearTicks;
+    const darkOf = (midnight) => [...Array(length).keys()].filter((t) => darknessAt(settings, midnight - length / 2 + t) > 0).length;
+    const [summer, autumn, winter, spring] = [1, 2, 3, 4].map((turn) => darkOf(year * 3 + turn * length));
+    check(darknessAt(settings, 0) === 0 && darknessAt(settings, length / 2) === 0, 'a colony is founded in the dark');
+    check(summer < spring && spring < winter && autumn === spring, `nights of ${summer}, ${autumn}, ${winter} and ${spring} ticks do not follow the seasons`);
+    check(Math.abs(winter / length - 15.4 / 24) < 0.02 && Math.abs(summer / length - 8.6 / 24) < 0.02, `nights of ${summer} and ${winter} ticks are not those of 45 degrees`);
+    for (let t = length; t < year + length; t += 7) check(darknessAt(settings, t) === darknessAt(settings, t + 3 * year), `the night of tick ${t} changes from year to year`);
+  }
   const normal = { delayMs: Number(world.display.tickMs || 200), ticksPerFrame: 1 };
   const draw = (tick, options) => { state.tick = tick; return renderFrame(state, world, runtime, options); };
   const random = Math.random;
@@ -688,8 +705,8 @@ for (const setId of glyphSetIds) {
   }
   // Dusk and dawn are soft: never more than 6% of the night in one tick.
   {
-    let previous = darknessAt(settings, length - 1);
-    for (let t = 0; t < length; t += 1) {
+    let previous = settings.sky ? darknessAt(settings, 0) : darknessAt(settings, length - 1);
+    for (let t = 0; t < span; t += 1) {
       const now = darknessAt(settings, t);
       check(Math.abs(now - previous) <= 0.06, `darkness jumps by ${Math.abs(now - previous).toFixed(3)} at tick ${t}`);
       previous = now;

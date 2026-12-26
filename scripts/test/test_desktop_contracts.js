@@ -1120,21 +1120,21 @@ async function validateNativeScreens() {
 // and the sea's mask; without it nothing changes and no field is made, and the interface is the same either way.
 function validateWindowEffects() {
   const { withArchetype } = require('../../src/render/map/map_export');
+  const { normalizeDayNight, midnightNear, middayOf } = require('../../src/render/map/day_night');
   const sessionConfig = withArchetype(loadConfig(), 'coast');
   const runtime = buildRuntime(sessionConfig.display, { columns: 190, rows: 61 });
   const session = createGameSession(sessionConfig, runtime, { scenarioId: 'free', seed: 23 });
   while (session.state.tick < 600) advanceGameSession(session);
   const { state } = session;
   const all = { nightGlow: true, clouds: true, sea: true };
-  const settings = sessionConfig.display.day_night;
-  const cycle = settings.day_ticks + 2 * settings.transition_ticks + settings.night_ticks;
+  const settings = normalizeDayNight(sessionConfig);
   const tick = state.tick;
   const weather = state.weather.type;
-  const at = (phase, type) => { state.tick = tick - (tick % cycle) + phase; state.weather.type = type; };
+  const at = (hour, type) => { state.tick = hour; state.weather.type = type; };
   const draw = (windowEffects) => renderLayers(state, sessionConfig, runtime, { lens: null, menuAvailable: true,
     animationMs: 1000, windowEffects });
   try {
-    at(settings.day_ticks + settings.transition_ticks + 5, 'clear');
+    at(midnightNear(settings, tick), 'clear');
     const plain = draw(undefined);
     assert.equal(plain.effects, null, 'no fields without the window effects');
     const night = draw(all);
@@ -1156,7 +1156,7 @@ function validateWindowEffects() {
       assert(sum(bgOf(night.map[y][x])) < sum(bgOf(plain.map[y][x])), 'the glow left to the window');
     }
     // By day no light; clouds go to the shade field and the cells keep their colours.
-    at(40, 'storm');
+    at(middayOf(settings, tick), 'storm');
     const day = draw(all);
     const dayPlain = draw(undefined);
     assert.equal(day.effects.light, null, 'no light by day');

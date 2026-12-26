@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const baseConfig = require('../../config.json');
+const { beforeStruggle } = require('./before_struggle');
 const { spawnSync } = require('child_process');
 const { applySets, validateRecipe, buildPhaseConfig, applyRewardOverrides, withPolicyFeatures, buildTrainerArgs, bankKeyConfig, applyScenarioFocus, focusMultipliers,
   gateScenarios, writeGateBankConfig } = require('../ai/train_recipe');
@@ -134,9 +135,18 @@ function testTrainerReadsOnlyTheRunFolder() {
   passed.push('trainer_reads_run_folder');
 }
 
-function testTrainerNumericsAndInference() {
+// The training environment's Python, or a failure that says what is wrong with it: a venv keeps a link to the Python it
+// was built from and breaks when that Python is removed from the machine.
+function venvPython() {
   const python = path.join(__dirname, '..', '..', '.venv', 'bin', 'python');
-  assert(fs.existsSync(python), `Python venv not found at ${python}`);
+  const link = fs.lstatSync(python, { throwIfNoEntry: false });
+  assert(link, `no training environment at ${python}: run npm run ai:bootstrap`);
+  assert(fs.existsSync(python), `the training environment is broken: ${python} points to a Python that is no longer installed (see .venv/pyvenv.cfg)`);
+  return python;
+}
+
+function testTrainerNumericsAndInference() {
+  const python = venvPython();
   const result = spawnSync(python, [path.join(__dirname, '..', '..', 'python', 'test_trainer_v2.py')],
     { cwd: path.join(__dirname, '..', '..'), env: require('../ai/hardware').childEnv(), encoding: 'utf8' });
   assert.equal(result.status, 0, `python/test_trainer_v2.py failed:\n${result.stdout}\n${result.stderr}`);
@@ -1094,7 +1104,7 @@ async function testScorecard() {
     // These fixtures are built and judged as before the lode reached the AI (E239: `ai.reward.lode` 0; E240: the
     // feature list without the lode's three features), where seed 2's lead was measured; the lode changes every
     // score and the fixtures' weights, and the gate mechanics do not depend on it.
-    const preLode = structuredClone(baseConfig);
+    const preLode = beforeStruggle(structuredClone(baseConfig));
     preLode.ai.reward.lode = 0;
     preLode.ai.reward.ageEnd = 0;
     preLode.ai.training.trainer.featureNames = preLode.ai.training.trainer.featureNames.filter((name) => !name.startsWith('lode'));
@@ -1202,7 +1212,7 @@ async function testScorecard() {
     assert.notEqual(text((e) => { e.scenarios = e.scenarios.slice(1); }), text(() => {}), 'a scenario change kept cached games');
     // The Age mode end to end (E238), on a 300-ore lode: the gate horizon's games stop at the first Age end, the card,
     // the registry entry and the plain-language verdict speak of the Age end, and no number reads undefined.
-    const tiny = structuredClone(baseConfig);
+    const tiny = beforeStruggle(structuredClone(baseConfig));
     tiny.endgame.lode.reserve = 300;
     const tinyFile = path.join(directory, 'tiny_lode.json');
     fs.writeFileSync(tinyFile, JSON.stringify(tiny));
@@ -1235,6 +1245,7 @@ async function testScorecard() {
 // than a batch's episodes (E241): the episodes in flight at the stop play an older weight version, which the resume
 // point must still hold.
 function testRunResume() {
+  venvPython();
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-resume-'));
   const script = path.join(__dirname, '..', 'ai', 'train_recipe.js');
   const args = (out, extra = []) => [script, '--out', out, '--phases', 'foundation', '--set', 'phases.0.episodes=24',
@@ -1245,7 +1256,8 @@ function testRunResume() {
   try {
     const whole = path.join(directory, 'whole');
     const cut = path.join(directory, 'cut');
-    assert.equal(run(whole, []).status, 0, 'the uninterrupted tiny run failed');
+    const first = run(whole, []);
+    assert.equal(first.status, 0, `the uninterrupted tiny run failed: ${first.stderr}`);
     const stopped = run(cut, [], { NODEDWARVES_TRAINER_STOP_AFTER_SAVES: '3' });
     assert.notEqual(stopped.status, 0, 'the test stop did not stop the phase');
     assert.ok(fs.existsSync(path.join(cut, 'resume_foundation.pt')), 'no resume point after the stop');

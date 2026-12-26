@@ -22,6 +22,7 @@ const { composeModifiers } = require('../modifier_ledger');
 const { createStructure, getVillageCenter, isBuildableCell } = require('../economy/structures');
 const { hasInputs, consumeInputs, getFoodWorkMultiplier } = require('../economy/resources');
 const { getClimateIndex } = require('./climate');
+const { springMurrain } = require('./murrain');
 const { getTechniqueFactor } = require('../people/knowledge');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -232,6 +233,7 @@ function herdCapacity(state, settings, farm, occupied) {
 function onSeasonChange(state, config, settings, season) {
   const stats = ensureHerdingState(state).stats;
   const occupied = occupiedSet(state);
+  if (season === 'spring') springMurrain(state, config, farms(state), stats);
   for (const farm of farms(state)) {
     const herd = farm.herd;
     const capacity = herdCapacity(state, settings, farm, occupied);

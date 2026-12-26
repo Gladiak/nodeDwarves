@@ -33,6 +33,7 @@ const { getTourSettings, createTour, currentTip } = require(path.join(ROOT, 'src
 const { moveLegendPage } = require(path.join(ROOT, 'src', 'render', 'panels', 'legend_panel'));
 const { createLens, openLens, setLensTheme, toggleLensDetail, getLensSettings } = require(path.join(ROOT, 'src', 'render', 'lens', 'lens'));
 const { startItem } = require(path.join(ROOT, 'src', 'render', 'lens', 'lens_detail'));
+const { normalizeDayNight, midnightNear } = require(path.join(ROOT, 'src', 'render', 'map', 'day_night'));
 const { buildAgeSummary } = require(path.join(ROOT, 'src', 'render', 'map', 'transition'));
 const { buildCurrentChronicleSnapshot } = require(path.join(ROOT, 'src', 'simulation', 'narrative', 'chronicle'));
 const panels = require(path.join(ROOT, 'src', 'runtime', 'panel_state'));
@@ -115,10 +116,8 @@ function renderCases(session, { onFrame = null } = {}) {
   state.terrain.symbols = savedSymbols;
 
   // Night: the middle of this day's night, then the tick put back.
-  const dayNight = config.display.day_night || {};
-  const cycle = Number(dayNight.day_ticks || 150) + Number(dayNight.night_ticks || 50);
   const tick = state.tick;
-  state.tick = tick - (tick % cycle) + Number(dayNight.day_ticks || 150) + Math.floor(Number(dayNight.night_ticks || 50) / 2);
+  state.tick = midnightNear(normalizeDayNight(config), tick);
   add('night', draw(state, config, runtime));
   add('night it', draw(state, looks.it, runtime));
   add('night classic_look', draw(state, looks.classic_look, runtime));

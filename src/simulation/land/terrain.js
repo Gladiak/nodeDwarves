@@ -95,6 +95,8 @@ function ensureTerrainIndex(state) {
 // Resolve the cooldown ticks for terrain gathering, allowing per-resource overrides.
 function getTerrainCooldownTicks(config, resourceId) {
   const resources = config && config.resources ? config.resources : {};
+  // A river or a lake does not run dry by the pail (STRUGGLE.md 4.11, `resources.openRivers`).
+  if (resourceId === 'water' && resources.openRivers === true) return 0;
   const cooldown = resources.terrainCooldownTicks;
   if (cooldown === undefined || cooldown === null) {
     return 0;

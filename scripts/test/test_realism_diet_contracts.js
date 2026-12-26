@@ -19,6 +19,7 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const diet = require('../../src/simulation/people/diet');
+const { beforeStruggle } = require('./before_struggle');
 const { buildColonyReport } = require('../../src/telemetry/colony_report');
 const { translateEventText } = require('../../src/render/event_text');
 
@@ -97,7 +98,7 @@ function checkPure() {
     assert.ok(near(winter.grain, summer.grain + summer.greens), 'out of season the greens count as grain');
     const greens = settings.needs.find((need) => need.name === 'greens');
     const protein = settings.needs.find((need) => need.name === 'protein');
-    const poor = { grain: 0.99, herd: 0.005, wild: 0, greens: 0.005 };
+    const poor = { grain: 1 - greens.minShare / 2, herd: 0, wild: 0, greens: greens.minShare / 2 };
     assert.equal(diet.needShort(greens, poor, 'summer'), true, 'greens short below the bound in summer');
     assert.equal(diet.needShort(greens, poor, 'winter'), false, 'the greens need does not count in winter');
     assert.equal(diet.needShort(protein, { grain: 0.9, herd: 0.05, wild: 0.03, greens: 0.02 }, 'winter'), false, 'protein above the bound');
@@ -170,8 +171,10 @@ function checkDeficiency() {
 
 function checkForage() {
   const shortGreens = (raw) => { raw.needs.greens.minShare = 0.6; };
-  const config = gameConfig(true, shortGreens);
-  const without = gameConfig(true, (raw) => { shortGreens(raw); raw.forage.maxShare = 0; });
+  // The game before STRUGGLE.md: on today's, idle hands already pick all that the land regrows, with the call or without it.
+  const older = (edit) => { const config = beforeStruggle(gameConfig(true)); edit(config.health.diet); return config; };
+  const config = older(shortGreens);
+  const without = older((raw) => { shortGreens(raw); raw.forage.maxShare = 0; });
   const land = (state) => Number(state.production.totals.produced.food.terrain || 0);
   let wanted = 0;
   const foraged = play(config, TICKS, (game) => { if (diet.forageWanted(game, config)) wanted += 1; });
@@ -210,10 +213,13 @@ function checkAhead() {
     const noAhead = gameConfig(true, (raw) => { raw.forage.ahead.storeShare = 0; });
     assert.equal(diet.forageWanted(storesState('autumn', lean), noAhead), false, 'none with `storeShare` 0');
   });
-  const noAhead = gameConfig(true, (raw) => { raw.forage.ahead.storeShare = 0; });
+  // The seeded game was chosen on the game before STRUGGLE.md.
+  const played = beforeStruggle(gameConfig(true));
+  const noAhead = beforeStruggle(gameConfig(true));
+  noAhead.health.diet.forage.ahead.storeShare = 0;
   const calls = { autumn: 0, other: 0 };
-  play(config, TICKS, (game) => {
-    if (diet.forageWanted(game, config) && !diet.forageWanted(game, noAhead)) calls[game.season.name === 'autumn' ? 'autumn' : 'other'] += 1;
+  play(played, TICKS, (game) => {
+    if (diet.forageWanted(game, played) && !diet.forageWanted(game, noAhead)) calls[game.season.name === 'autumn' ? 'autumn' : 'other'] += 1;
   });
   assert.ok(calls.autumn > 0, `foraging ahead calls foragers in autumn (${calls.autumn} ticks)`);
   assert.equal(calls.other, 0, 'foraging ahead only in autumn');

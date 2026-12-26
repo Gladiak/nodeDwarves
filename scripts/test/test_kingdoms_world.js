@@ -377,7 +377,7 @@ function renderContracts(config) {
 function surroundingsContracts(baseConfig) {
   const config = structuredClone(baseConfig);
   // A short day, so the night falls within a few ticks of play: dusk at 100, night from 110 to 160.
-  Object.assign(config.display.day_night, { enabled: true, day_ticks: 100, night_ticks: 50, transition_ticks: 10,
+  Object.assign(config.display.day_night, { enabled: true, seasonal: { enabled: false }, day_ticks: 100, night_ticks: 50, transition_ticks: 10,
     min_cycle_seconds: 0 });
   config.display.mapInset.enabled = false; // The map cells only: the dashboard has contracts of its own.
   const locations = autoAtlasSites(createWorldAtlas(config, 101), 2);

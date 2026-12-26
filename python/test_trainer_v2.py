@@ -307,6 +307,51 @@ process.stdout.write(JSON.stringify(out));
     passed.append(f"expand_policy(+{added} inputs)")
 
 
+# Grafting a lever head (E317): a policy trained without the last lever answers the midpoint for it and everything
+# else bit for bit, and its optimizer state loads with zero moments for the new head.
+def test_expand_heads(directory):
+    fewer = ACTIONS[:-1]
+    torch.manual_seed(9)
+    policy = v2m.ActorCritic(OBS, len(fewer), HIDDEN, 0.3)
+    obs_stats = v2m.create_stats(OBS, True, float(TRAINER["obsNormClip"]), float(TRAINER["obsNormEpsilon"]))
+    v2m.update_stats(obs_stats, (torch.rand(64, OBS) * 3).tolist())
+    ret_stats = v2m.create_stats(1, True, 5.0, 1e-8, 200000)
+    old_path = os.path.join(directory, "fewer.json")
+    v2m.save_policy(old_path, policy, fewer, FEATURES, 0.0, 2.0, obs_stats, ret_stats, 10, OBSERVED)
+    optimizer = torch.optim.Adam(policy.parameters(), lr=1e-3)
+    (policy.policy(torch.rand(8, OBS)).pow(2).mean() + policy.log_std.sum()).backward()
+    optimizer.step()
+    v2m.save_training_state(os.path.join(directory, "fewer.state.pt"), optimizer, 7)
+    new_path = os.path.join(directory, "more.json")
+    subprocess.run([sys.executable, os.path.join(HERE, "expand_policy.py"), "--policy", old_path, "--donor", old_path,
+                    "--out", new_path], cwd=ROOT, capture_output=True, text=True, check=True)
+    old, new = (json.load(open(path, "r", encoding="utf-8")) for path in (old_path, new_path))
+    assert new["resources"] == ACTIONS, "the grafted policy must list the config's heads"
+    assert new["logStd"][:-1] == old["logStd"] and new["layers"][:-1] == old["layers"][:-1], "the rest must be kept"
+    script = r"""
+const { loadPolicy, policyForward } = require('./src/ai/policy');
+const { loadConfig } = require('./src/config');
+const { buildRuntime } = require('./src/runtime');
+const { createInitialState } = require('./src/state');
+const config = loadConfig();
+const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+const state = createInitialState(config, runtime);
+const [a, b] = process.argv.slice(1).map((file) => policyForward(state, config, loadPolicy(file)).output);
+process.stdout.write(JSON.stringify({ same: JSON.stringify(a) === JSON.stringify(b.slice(0, -1)), added: b[b.length - 1] }));
+"""
+    result = subprocess.run(["node", "-e", script, old_path, new_path], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == {"same": True, "added": 0}, f"grafted head changed the play: {result.stdout}"
+    model = v2m.ActorCritic(OBS, len(ACTIONS), HIDDEN, 0.0)
+    grown = torch.optim.Adam(model.parameters(), lr=1e-3)
+    grown.load_state_dict(torch.load(os.path.join(directory, "more.state.pt"), map_location="cpu")["optimizer"])
+    names = [name for name, _ in model.named_parameters()]
+    for name in ("log_std", f"policy.model.{2 * len(HIDDEN)}.weight"):
+        moments = grown.state_dict()["state"][names.index(name)]["exp_avg"]
+        kept = optimizer.state_dict()["state"][names.index(name)]["exp_avg"]
+        assert torch.count_nonzero(moments[-1]).item() == 0 and torch.equal(moments[:-1], kept), f"{name}: moments"
+    passed.append("expand_policy(+1 head)")
+
+
 def main():
     test_episode_specs_are_pure()
     test_seed_independence()
@@ -317,6 +362,7 @@ def main():
         test_train_serve_parity(directory)
         test_round_trip(directory)
         test_expand_policy(directory)
+        test_expand_heads(directory)
     print("[test:trainer-v2] PASS " + " ".join(passed))
 
 

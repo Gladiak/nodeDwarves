@@ -2,6 +2,38 @@
   "kingdoms": {
     "enabled": true,
     "colonyOverrides": {
+      "outposts.dryPopulationPer": 0,
+      "demography.births.enabled": false,
+      "population.death.frailty.enabled": false,
+      "agriculture.reaping.enabled": false,
+      "agriculture.sowToReap.enabled": false,
+      "herding.murrain.enabled": false,
+      "agriculture.threshing.enabled": false,
+      "agriculture.seed.enabled": false,
+      "climate.irrigatedYears.enabled": false,
+      "climate.longRains.enabled": false,
+      "health.weakness.enabled": false,
+      "health.famine.enabled": false,
+      "workPlan.thirstFirst.share": 0,
+      "workPlan.nearestWork": false,
+      "workPlan.brewing.breadFirst": false,
+      "agriculture.plan.perVillage": false,
+      "health.shortRations.enabled": false,
+      "preservation.spoilage.grainPerTick": 0,
+      "jobs.gatherYield.food": 0.8,
+      "herding.yieldPerAnimalTick": 0.004,
+      "herding.tendAt": 8,
+      "herding.storeCap": 30,
+      "herding.hay.slaughterYield": 4,
+      "agriculture.harvestPerField": 28,
+      "agriculture.levels.yieldGain": 0.4,
+      "raids.spatial.bellSight": 0,
+      "resources.nodeRegen.scale.water": 1,
+      "jobs.gatherYield.water": 1,
+      "jobs.seasonalWater": true,
+      "resources.claimRefill": false,
+      "resources.openRivers": false,
+      "waterWorks.perVillage": false,
       "waterWorks.gatherCost": true,
       "structures.mine.minersPerLevel": 0,
       "structures.mine.maxPerVillage": 0,
@@ -19,6 +51,8 @@
       "display.terrain.buildBlocked": [],
       "waterWorks.payAtStart": true,
       "agriculture.clearing.enabled": false,
+      "agriculture.clearing.workTicks": 100,
+      "agriculture.clearing.hands": 1,
       "agriculture.districts.enabled": false,
       "agriculture.levels.enabled": false,
       "villages.shape.enabled": false,
@@ -1517,8 +1551,14 @@
       "flood_mix": 0.75,
       "silt_mix": 0.5
     },
+    "hardship_view": {
+      "enabled": true,
+      "food_per_stack": 60,
+      "max_stacks": 12
+    },
     "day_night": {
       "enabled": true,
+      "seasonal": { "enabled": true, "latitude": 45 },
       "day_ticks": 150,
       "night_ticks": 50,
       "transition_ticks": 40,
@@ -2740,6 +2780,10 @@
         "flood_water": "\u001b[38;2;44;86;117m",
         "field_silt_bg": "\u001b[48;2;74;61;37m",
         "field_silt": "\u001b[38;2;179;155;98m",
+        "dwarf_weak": "\u001b[38;2;240;170;200m",
+        "well_low": "\u001b[38;2;222;124;92m",
+        "field_unsown": "\u001b[38;2;128;122;116m",
+        "sheaves": "\u001b[38;2;240;212;124m",
         "house_burnt": "\u001b[38;2;236;106;42m",
         "house_soaked": "\u001b[38;2;143;179;204m",
         "house_stone": "\u001b[38;2;205;198;184m",
@@ -2914,6 +2958,14 @@
         "water.outbreak": "notable",
         "water.traced": "notable",
         "water.latrine_moved": "ambient",
+        "diet.deficiency": "notable",
+        "diet.recovered": "notable",
+        "herding.murrain": "notable",
+        "climate.long_rains": "major",
+        "climate.long_rains_end": "notable",
+        "famine.begins": "major",
+        "famine.seed_eaten": "notable",
+        "famine.ends": "major",
         "disaster.flood": "major",
         "disaster.flood_drowning": "notable",
         "disaster.fire": "major",
@@ -3370,7 +3422,7 @@
       "max": 4,
       "perPop": 15
     },
-    "spatial": { "enabled": true, "huntRange": 60, "chaseSteps": 2, "alarmRange": 8, "strikeChance": 1, "strikeCooldown": 10, "shelterAnyHouse": true, "bellRange": 10 },
+    "spatial": { "enabled": true, "huntRange": 60, "chaseSteps": 2, "alarmRange": 8, "strikeChance": 1, "strikeCooldown": 10, "shelterAnyHouse": true, "bellRange": 10, "bellSight": 30},
     "patrols": {
       "enabled": true,
       "share": 0.5,
@@ -3859,6 +3911,11 @@
         "ventures": {
           "groups": ["ruins", "underrealm", "externalCamps"],
           "openAbove": 0.65
+        },
+        "land": {
+          "path": "agriculture.plan.coverage",
+          "low": 1,
+          "high": 8
         }
       }
     },
@@ -5190,7 +5247,34 @@
       "maxDistance": 6,
       "rainfedYield": 0.45
     },
-    "harvestPerField": 28,
+    "harvestPerField": 38,
+    "reaping": {
+      "enabled": true,
+      "workTicks": 140,
+      "hands": 3,
+      "bringInCut": true
+    },
+    "threshing": {
+      "enabled": true,
+      "ticksPerFood": 5,
+      "batch": 4,
+      "callBelowMonths": 3,
+      "firstBelowMonths": 1
+    },
+    "seed": {
+      "enabled": true,
+      "perField": 7,
+      "reserve": 1.1,
+      "keepMonths": 1,
+      "foundingFields": 20,
+      "buyShare": 1
+    },
+    "sowToReap": {
+      "enabled": true,
+      "margin": 1.1,
+      "regain": 1.15,
+      "stray": 0.05
+    },
     "sowTicks": 36,
     "harvestTicks": 48,
     "tend": {
@@ -5207,13 +5291,15 @@
       "allHands": [
         "harvest",
         "tend",
-        "mow"
+        "mow",
+        "thresh"
       ]
     },
     "clearing": {
       "enabled": true,
-      "workTicks": 100,
-      "wood": 23
+      "workTicks": 530,
+      "wood": 23,
+      "hands": 5
     },
     "districts": {
       "enabled": true,
@@ -5231,7 +5317,7 @@
     "levels": {
       "enabled": true,
       "max": 3,
-      "yieldGain": 0.4,
+      "yieldGain": 0.3,
       "workTicks": 40,
       "cost": {
         "wood": 6,
@@ -5252,6 +5338,7 @@
     "plan": {
       "intervalTicks": 40,
       "coverage": 1.5,
+      "perVillage": true,
       "maxPerCheck": 2,
       "buildCost": {},
       "buildTicks": 20
@@ -5288,9 +5375,9 @@
     "animalsPerCapacity": 2,
     "startAnimals": 4,
     "growthPerSeason": 0.25,
-    "yieldPerAnimalTick": 0.004,
-    "storeCap": 30,
-    "tendAt": 8,
+    "yieldPerAnimalTick": 0.0008,
+    "storeCap": 6,
+    "tendAt": 1.6,
     "tendTicks": 12,
     "overgrazeLoss": 0.08,
     "recovery": 0.05,
@@ -5311,6 +5398,12 @@
       "buildTicks": 40,
       "maxPlanned": 1
     },
+    "murrain": {
+      "enabled": true,
+      "chance": 0.035,
+      "reach": 0.65,
+      "loss": 0.95
+    },
     "hay": {
       "enabled": true,
       "perAnimal": 1,
@@ -5320,7 +5413,7 @@
       "reserve": 0.2,
       "grazedMeadow": 0.5,
       "breedingStock": 4,
-      "slaughterYield": 4,
+      "slaughterYield": 0.67,
       "withoutHay": 0.3,
       "hungerLoss": 0.002,
       "carryOver": 0.5
@@ -5690,6 +5783,7 @@
   "preservation": {
     "spoilage": {
       "freshPerTick": 0.0015,
+      "grainPerTick": 0.0001,
       "provisionsPerTick": 0.0001
     },
     "granaryCapacity": 150,
@@ -5718,6 +5812,15 @@
     "droughtDrop": 0.3,
     "harshWinterChance": 0.08,
     "harshWinterNeed": 1.15,
+    "longRains": {
+      "enabled": true,
+      "chance": 0.035,
+      "harvests": [0.82, 0.66]
+    },
+    "irrigatedYears": {
+      "enabled": true,
+      "droughtCover": 0.6
+    },
     "min": 0.45,
     "max": 1.4,
     "omenNoise": 0.15
@@ -5727,6 +5830,13 @@
     "recovery": 0.02,
     "stressLoss": 0.05,
     "coldLoss": 0.02,
+    "famine": { "enabled": true, "minDead": 3, "minShare": 0.02, "quietTicks": 200 },
+    "shortRations": { "enabled": true, "from": 0.6, "full": 0.9, "need": 0.5 },
+    "weakness": {
+      "enabled": true,
+      "below": 0.8,
+      "minPace": 0.35
+    },
     "outbreak": {
       "baseChance": 0.06,
       "minPopulation": 30,
@@ -5843,7 +5953,7 @@
             "herd",
             "wild"
           ],
-          "minShare": 0.05,
+          "minShare": 0.01,
           "seasons": [
             "spring",
             "summer",
@@ -5855,7 +5965,7 @@
           "groups": [
             "greens"
           ],
-          "minShare": 0.02,
+          "minShare": 0.005,
           "seasons": [
             "spring",
             "summer",
@@ -5875,7 +5985,7 @@
           "seasons": [
             "autumn"
           ],
-          "storeShare": 0.03
+          "storeShare": 0.0075
         }
       }
     }
@@ -5948,10 +6058,30 @@
       "realizedTicks": 2400,
       "floorFadeBelow": 0.8,
       "storeFade": 0.05
+    },
+    "births": {
+      "enabled": true,
+      "natural": 0.0025,
+      "hunger": {
+        "from": 0.41,
+        "to": 0.59
+      },
+      "prudence": {
+        "max": 0.4,
+        "noneAt": -0.25,
+        "fullAt": 0.3
+      }
     }
   },
   "workPlan": {
+    "nearestWork": true,
+    "landReach": 40,
     "shiftTicks": 200,
+    "thirstFirst": {
+      "share": 0.25,
+      "belowMonths": 1,
+      "floorMonths": 0.25
+    },
     "safe": {
       "sufficiency": 1.05,
       "months": 2
@@ -5973,7 +6103,7 @@
       "coastal"
     ],
     "brewing": {
-      "minGrain": 30,
+      "minGrain": 30, "breadFirst": true,
       "minWaterCapacity": 1.2,
       "builderShare": 0.2
     },
@@ -6020,6 +6150,7 @@
     "minDistance": 15,
     "maxOutposts": null,
     "minPopulationPer": 120,
+    "dryPopulationPer": 70,
     "expandBelowLow": 1.0,
     "expandBelowHigh": 1.4,
     "expansion": 0.4,
@@ -6061,6 +6192,7 @@
     "buildTicks": 45,
     "maxWells": null,
     "minSourceDistance": 8,
+    "perVillage": true,
     "gatherCost": false,
     "payAtStart": false
   },
@@ -6732,6 +6864,8 @@
     },
     "useTerrainTiles": true,
     "gatherAnchor": "home",
+    "claimRefill": true,
+    "openRivers": true,
     "defaultNodeCapacity": 12,
     "nodeCapacity": {
       "food": 14,
@@ -6751,7 +6885,9 @@
       "intervalTicks": 35,
       "amount": 5,
       "onlyDepleted": false,
-      "scale": {},
+      "scale": {
+        "water": 20
+      },
       "fractional": ["food", "water", "wood", "stone"]
     },
     "nodes": {
@@ -9192,6 +9328,10 @@
     "death": {
       "starvationThreshold": 0.9,
       "starvationTicks": 60,
+      "frailty": {
+        "enabled": true,
+        "frailFactor": 2.5
+      },
       "oldAgeChanceMin": 0.00006,
       "oldAgeChanceMax": 0.0012
     }
@@ -10527,6 +10667,7 @@
     }
   },
   "jobs": {
+    "seasonalWater": false,
     "defaultGatherTicks": 6,
     "defaultGatherYield": 1.15,
     "gatherTicks": {
@@ -10536,8 +10677,8 @@
       "stone": 7
     },
     "gatherYield": {
-      "food": 0.8,
-      "water": 1,
+      "food": 0.07,
+      "water": 2,
       "wood": 1.15,
       "stone": 1.15
     },
@@ -10580,6 +10721,7 @@
     "beer": "±",
     "house": "⌂",
     "well": "°",
+    "sheaves": "â",
     "field": ";",
     "canal": "═",
     "farm": "ƒ",

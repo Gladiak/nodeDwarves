@@ -77,7 +77,7 @@ Contents:
 | Herds | grazing, logistic growth, summer hill pastures, winter losses for herds left up; no fodder | `land/herding.js` |
 | Food stores | fresh food and provisions, spoilage, granaries, preserving to a winter reserve, salt | `land/preservation.js`, `economy/salt.js` |
 | Seasons and weather | 200 ticks a season; climate years with droughts and harsh winters; weather states with yield and need factors | `seasons`, `land/climate.js`, `weather` |
-| Day and night | on the map only (presentation): a day cycle of 200 ticks, lanterns, darker land | `render/map/day_night.js` |
+| Day and night | on the map only (presentation): a day cycle of 280 ticks, lanterns, darker land | `render/map/day_night.js` |
 | Cold | a homeless dwarf loses health in winter; nothing else | `health.coldLoss` |
 | Deaths | old age between `oldAgeStart` and `maxAge`; starvation; disease; raids, deep raids, hunting, ruins, guild, drowning, trade | `people/population.js`, `people/deaths.js` |
 | Births | prosperity from land food capacity and stores; gestation 50 ticks; no risk to mother or child | `people/demography.js`, `population.reproduction` |
@@ -204,7 +204,7 @@ Read with care: three games, no pairing, a council colony. The direction is the 
 | A year | 800 ticks | 365 days |
 | A tick | 1 | about 11 hours |
 | A season | 200 ticks | about 91 days |
-| The map's day cycle | 200 ticks (presentation only) | one season: a convention of the map, not a day |
+| The map's day cycle | 200 ticks since E305, one a season, the dark share following the season (280 before; presentation only) | about 91 days: a convention of the map, not a day |
 | Coming of age | 600 ticks | 0.75 years |
 | The longest life | 7,600 ticks | 9.5 years |
 | A generation (survey of `LIFE_SIM.md` 2.4) | about 2,800 ticks | 3.5 years |
@@ -215,6 +215,49 @@ about ten times against the year. The user kept that compression (`LIFE_SIM.md` 
 so R8 scales mortality risks per life stage, never per calendar year. The map has no fixed scale in metres either.
 Distances below (a latrine three cells from a well, a fire spreading to the next house) are design choices, marked
 as such.
+
+### 3.3 The game's three clocks (analysis, 2026-12-22; the sky built in E305, the rest not)
+
+The user asked for the day and night, ageing and the other times to be read together. The game runs on three clocks
+that do not agree with each other. All figures below are derived from `config.json` on that date.
+
+| Clock | What runs on it | One real unit in ticks | Agrees with the season's clock |
+|---|---|---|---|
+| Work and seasons | seasons, harvests, food and water needs, hunger (60 ticks, 27 days), sickness (100 ticks, 46 days), building (a house 16 ticks, a week; a well 45, three weeks) | a day is 2.2 ticks, a year 800 | yes |
+| Lives | coming of age 600, fertile years 1,000-5,000, old age from 5,200, the longest life 7,600; a pregnancy 50, the pause after a birth 300 | a year of life is about 105 ticks, if the longest life is 72 years | no: 7.6 times faster |
+| The sky | the map's day and night | a day was 280 ticks, 200 since E305 | no: 128 times slower, 91 since E305 |
+
+**Inside the life clock** the parts agree roughly: old age starts at 49 years, fertility ends at 48, the pause after a
+birth is 2.9 years. Two parts do not: a dwarf comes of age at 5.7 years, and a pregnancy lasts half a year (nine
+months would be 79 ticks).
+
+**What the life clock does to hardship.** This is the part that matters for `STRUGGLE.md`. A colony that doubles in
+about 2,800 ticks does it in 3.5 harvests. On the life clock that is 27 years, close to the 25 of a population with
+free land, so the births are right on their own clock. Against the harvests they are not: a famine that takes half
+the colony is made good in 3 or 4 harvests, where a real village needed about a generation of them. Losses heal about
+seven times too fast, and the mouths grow seven times too fast between one harvest and the next. The first softens
+hardship, the second sharpens it.
+
+**What the sky did before E305.** 280 does not divide 800, so nights fell at a different point of the year each time and repeat
+only every 7 years. Over those years the 20 nights fall five in each season, all equally long, so a winter night means
+nothing. At 25x and above the map stays in daylight already, because a day would pass in 2.2 seconds.
+
+**The choices.**
+
+1. **The sky follows the seasons (presentation only; built and on since E305, `display.day_night.seasonal`).** One day of the map every 200 ticks, one a season,
+   its midnight at the turn of the season (71 dark ticks at the start of summer, 129 at the start of winter). The dark part takes the season's real share at 45 degrees north: 8.6 hours of
+   24 at midsummer, 12 at the equinoxes, 15.4 at midwinter. Winter then looks like winter. No rule changes, so no
+   measurement is needed, only previews. At 1x a day lasts 40 seconds instead of 56.
+2. **A real day of about 2 ticks:** not possible on the map. At 1x it would flash more than twice a second.
+3. **Longer lives (a change of the game).** Stretching ages, pregnancies and pauses by the same factor and dividing the
+   birth and old-age chances by it brings the life clock nearer the harvests'. A factor of 2 makes a colony recover in 7
+   harvests instead of 3.5. It also makes an Age later, the colony smaller and the champion's training out of date. It
+   touches principle 7 below, which is the user's, so it needs the user's decision and a reduced test. It should come
+   after hunger and thirst are settled, or the two effects cannot be told apart.
+4. **The two odd parts of the life clock:** a pregnancy of 79 ticks is a small, safe correction. Coming of age stays
+   short by the user's earlier decision (`LIFE_SIM.md` decision 7).
+
+R4 (a daylight pace on work, removed in E295) is not proposed again. Choice 1 changes what is seen, not the work.
 
 ## 4. Design principles
 
@@ -486,7 +529,7 @@ the Underrealm are indoor work and do not read it. A climate drawn per game (ope
 calendars. It also puts a real cost on building in winter, so the council's plan should move construction to the
 long days.
 
-**The map's day.** The map's day cycle stays a presentation convention (200 ticks, one season). A
+**The map's day.** The map's day cycle stays a presentation convention (280 ticks, 1.4 seasons; section 3.3). A
 decision for the user: whether the map's nights should get longer in winter and shorter in summer (presentation
 only), so the window shows what the factor does.
 

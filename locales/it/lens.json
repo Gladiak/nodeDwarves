@@ -291,6 +291,8 @@
     "expecting": "in attesa"
   },
   "why": {
+    "field_unsown": "Campo non seminato: in primavera mancavano semente o braccia",
+    "weak": "Debole: lavora al {pct}% del suo passo finché non mangia e riposa",
     "surface_veins_dry": "Le vene di superficie sono esaurite: la miniera dà pietra, il minerale è in profondità",
     "house_full": "Casa piena: {occupants}/{beds} letti",
     "source_dry": "La fonte è esaurita",
@@ -343,6 +345,7 @@
     }
   },
   "detail": {
+    "sheaves": "Covoni da trebbiare",
     "lode": "Filone",
     "lode_value": "scavato al {pct}%",
     "surface_veins": "Vene di superficie",

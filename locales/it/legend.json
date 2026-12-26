@@ -3,6 +3,8 @@
     "legend": "LEGENDA",
     "map": "MAPPA",
     "ruins": "ROVINE",
+    "disasters": "ALLUVIONI E INCENDI",
+    "hardship": "FAME E SICCITÀ",
     "marks": "SEGNI",
     "keys": "TASTI"
   },
@@ -150,6 +152,10 @@
     "flood_water": "Acqua della piena",
     "field_silted_by_a_flood": "Campo coperto di limo",
     "house_soaked_by_a_flood": "Casa allagata",
+    "dwarf_weak_from_hunger": "Nano indebolito",
+    "field_left_unsown": "Campo non seminato",
+    "sheaves_to_thresh": "Covoni da trebbiare",
+    "well_low_in_a_drought": "Pozzo scarso (siccità)",
     "house_burnt_down": "Casa bruciata",
     "house_with_stone_walls": "Casa con muri di pietra"
   },

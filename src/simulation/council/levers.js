@@ -21,7 +21,8 @@ function getLeverDefinitions(config) {
   if (!levers || levers.enabled !== true || !levers.definitions || typeof levers.definitions !== 'object') {
     return [];
   }
-  return Object.entries(levers.definitions).map(([name, raw]) => ({
+  // A copy, so a lever's optional fields (`paths`, `groups`, `openAbove`) are only read where it names them.
+  return Object.entries(levers.definitions).map(([name, definition]) => [name, { ...definition }]).map(([name, raw]) => ({
     name,
     paths: Array.isArray(raw.paths) ? raw.paths.slice() : (raw.path ? [raw.path] : []),
     low: Number(raw.low),

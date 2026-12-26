@@ -10,6 +10,9 @@
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../../identity/dwarf_identity');
 const { getOutcomeRewardSettings } = require('../../ai/outcome_reward');
 const { levyActive } = require('../../simulation/people/castes');
+const { fieldUnsown } = require('../map/hardship_view');
+const { weaknessSettings, weaknessPace } = require('../../simulation/people/weakness');
+const { threshingSettings, sheavesOf } = require('../../simulation/land/threshing');
 const { ruinFeatureAt } = require('../map/ruins');
 const { trailAt } = require('../map/trails');
 const { beltAt } = require('../map/altitude_belts');
@@ -333,6 +336,9 @@ function structureInfo(structure, state, config, tr) {
     const grain = Number(state.agriculture && state.agriculture.grain);
     if (Number.isFinite(grain)) details.push([tr('lens.detail.grain_store'), num(Math.round(grain))]);
     if (crop.resting) reasons.push({ status: 'info', text: tr('lens.why.field_resting') });
+    // STRUGGLE.md: a field nobody sowed, the harvest still in sheaves.
+    if (fieldUnsown(structure, state, config)) reasons.push({ status: 'bad', text: tr('lens.why.field_unsown') });
+    if (threshingSettings(config).enabled) details.push([tr('lens.detail.sheaves'), num(Math.round(sheavesOf(state)))]);
     // REALISM.md R6: a crop the spring flood covered yields less; the silt feeds the soil.
     if (crop.flooded) reasons.push({ status: 'watch', text: tr('lens.why.field_flooded', { pct: pct(floodSettings(config).fieldYield) }) });
     const tendTicks = Number(config.agriculture && config.agriculture.tend && config.agriculture.tend.workTicks);
@@ -673,6 +679,8 @@ function dwarfInfo(dwarf, state, config, tr, cache = createDwarfIdentityCache())
   if (Number(needs.hunger || 0) >= distressAt) reasons.push({ status: 'bad', text: tr('lens.why.hungry') });
   if (Number(needs.thirst || 0) >= distressAt) reasons.push({ status: 'bad', text: tr('lens.why.thirsty') });
   if (dwarf.sick) reasons.push({ status: 'watch', text: tr('lens.why.sick') });
+  const pace = weaknessPace(dwarf, weaknessSettings(config));
+  if (pace < 1) reasons.push({ status: 'watch', text: tr('lens.why.weak', { pct: pct(pace) }) });
   if (!dwarf.job && !dwarf.patrol && dwarf.lifeStage === 'adult' && !dwarf.sick) {
     reasons.push({ status: 'info', text: levyActive(state, config) ? tr('lens.why.idle_levy') : tr('lens.why.idle') });
   }

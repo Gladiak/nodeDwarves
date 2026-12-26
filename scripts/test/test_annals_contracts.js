@@ -24,6 +24,7 @@ const os = require('os');
 const path = require('path');
 const { isDeepStrictEqual } = require('util');
 const { loadConfig } = require('../../src/config');
+const { beforeStruggle } = require('./before_struggle');
 const { buildRuntime } = require('../../src/runtime');
 const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { withSessionRandom } = require('../../src/session/session_random');
@@ -172,7 +173,7 @@ function storageContracts() {
 
 // A seeded colony whose lode ends the first Age within a few thousand ticks.
 function playedSession(seed) {
-  const config = structuredClone(baseConfig);
+  const config = beforeStruggle(structuredClone(baseConfig));
   config.endgame.lode.reserve = 12;
   const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
   return createGameSession(config, runtime, { scenarioId: 'free', seed });

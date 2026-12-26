@@ -21,6 +21,7 @@
 const assert = require('assert/strict');
 const { isDeepStrictEqual } = require('util');
 const baseConfig = require('../../config.json');
+const { beforeStruggle } = require('./before_struggle');
 const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { encodeSave, decodeSave } = require('../../src/session/persistence');
 const { buildRuntime } = require('../../src/runtime');
@@ -51,7 +52,7 @@ const MAP_GLYPHS = new Set([...Object.values(baseConfig.symbols),
 
 // A config with the guild set as given.
 function withGuild(overrides = {}) {
-  const config = structuredClone(baseConfig);
+  const config = beforeStruggle(structuredClone(baseConfig));
   config.guild = { ...config.guild, enabled: true, ...overrides };
   return config;
 }

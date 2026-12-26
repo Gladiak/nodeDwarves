@@ -25,9 +25,11 @@ function validateAllEntries() {
         const runtime = { gridWidth, gridHeight };
         const sections = buildLegendSections(config, { detailed: true, underrealmActive: depth > 0 });
         const expected = [...sections.legendParts, ...sections.terrainParts, ...sections.weatherParts];
-        // The ruins (display.ruins) are scenery in a section of their own after the map's: reachable, before
+        // The marks floods and fires leave for a while (display.disasters_view) and the ruins (display.ruins),
+        // scenery, have sections of their own after the map's: reachable, before
         // the keys, but not required on the first page.
-        const ruins = sections.ruinParts || [];
+        const ruins = [...(sections.disasterParts || []), ...(sections.ruinParts || [])];
+        if (!depth) assert.equal((sections.disasterParts || []).length, 5, 'the marks of floods and fires');
         const first = buildLegendPanel(state, config, runtime);
         const rendered = [];
         const firstPage = [];

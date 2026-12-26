@@ -148,9 +148,6 @@ function buildLegendSections(config, options = {}) {
   if (!underrealmActive) {
     const { livingLegendEntries } = require('../map/living_map');
     for (const [symbol, label, key] of livingLegendEntries(config)) legendParts.push(formatEntry(symbol, label, key));
-    // Floods and fires (REALISM.md R6), each with its switch.
-    const { disastersLegendEntries } = require('../map/disasters_view');
-    for (const [symbol, label, key] of disastersLegendEntries(config)) legendParts.push(formatEntry(symbol, label, key));
   }
   const underrealmConfig = config.underrealm || {};
   const discoveryConfig = underrealmConfig.discovery || {};
@@ -421,7 +418,20 @@ function buildLegendSections(config, options = {}) {
     ? []
     : ruinsLegendEntries(config).map(([symbol, label, key]) => formatEntry(symbol, label, key));
 
-  return { legendParts, terrainParts, weatherParts, ruinParts };
+  // Floods and fires (REALISM.md R6), each with its switch: the marks they leave on the map for a while, not symbols
+  // of their own, so they have a section after the map's.
+  const { disastersLegendEntries } = require('../map/disasters_view');
+  const disasterParts = underrealmActive
+    ? []
+    : disastersLegendEntries(config).map(([symbol, label, key]) => formatEntry(symbol, label, key));
+
+  // Hunger and drought (STRUGGLE.md), in a section of their own after the disasters'.
+  const { hardshipLegendEntries } = require('../map/hardship_view');
+  const hardshipParts = underrealmActive
+    ? []
+    : hardshipLegendEntries(config).map(([symbol, label, key]) => formatEntry(symbol, label, key));
+
+  return { legendParts, terrainParts, weatherParts, ruinParts, disasterParts, hardshipParts };
 }
 
 // Build footer lines containing the legend and map key.

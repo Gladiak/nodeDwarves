@@ -2,6 +2,7 @@
 
 const { recordDeaths } = require('./deaths');
 const { computeProsperity } = require('./demography');
+const { payBirth, birthsSettings, birthFactors, coupleFertility } = require('./births');
 const { isAdult } = require('./life_stages');
 const { getHousingStats, getHousingNeed } = require('./housing');
 const { composeModifiers } = require('../modifier_ledger');
@@ -379,6 +380,10 @@ function handleDeaths(state, config) {
   const aging = (config.population && config.population.aging) || {};
   const starvationThreshold = Number(death.starvationThreshold ?? 0.9);
   const starvationTicks = Math.max(1, Number(death.starvationTicks ?? 50));
+  // Frailty (STRUGGLE.md 4.4, `death.frailty`): past the threshold a dwarf dies after `starvationTicks` on average, not
+  // on the same tick as every other, children and elders `frailFactor` times as soon, so each death leaves food for
+  // the others and a famine takes some instead of all.
+  const frailty = death.frailty && death.frailty.enabled === true ? Math.max(1, Number(death.frailty.frailFactor)) : 0;
   const baseOldAgeStart = Number(aging.oldAgeStart ?? Infinity);
   const baseMaxAge = Number(aging.maxAge ?? Infinity);
   const chanceMin = Number(death.oldAgeChanceMin ?? 0.0002);
@@ -400,7 +405,10 @@ function handleDeaths(state, config) {
       dwarf.starvationTicks = 0;
     }
 
-    if (dwarf.starvationTicks >= starvationTicks) {
+    const wantKills = frailty > 0
+      ? dwarf.starvationTicks > 0 && Math.random() < (dwarf.lifeStage === 'child' || dwarf.lifeStage === 'elder' ? frailty : 1) / starvationTicks
+      : dwarf.starvationTicks >= starvationTicks;
+    if (wantKills) {
       deadIds.add(dwarf.id);
       starved += 1;
       deathRecords.push({ dwarf, cause: 'starvation' });
@@ -700,10 +708,13 @@ function attemptConceptions(state, config, reproduction) {
   const moraleFactor = getMoraleFactor(state, reproduction);
   const seasonFactor = getSeasonModifier(state, 'reproductionChance', 1);
   const mythFactor = getMythMultiplier(state, config, 'reproductionChance', 1);
+  // Game v2 demography (V8): births follow the food capacity; with `demography.births` they follow the families'
+  // health and custom instead (STRUGGLE.md 4.4), the capacity still computed for its readers.
+  const births = birthsSettings(config);
+  const prosperity = computeProsperity(state, config);
   const chance = clamp(
-    // Game v2 demography (V8): births follow the food capacity.
-    composeModifiers(state, config, 'birthChance', 'colony', baseChance, [
-      ['prosperity', computeProsperity(state, config)], ['morale', moraleFactor],
+    composeModifiers(state, config, 'birthChance', 'colony', births.enabled ? births.natural : baseChance, [
+      ...(births.enabled ? birthFactors(state, births) : [['prosperity', prosperity]]), ['morale', moraleFactor],
       ['season', seasonFactor], ['myths', mythFactor],
     ]),
     0,
@@ -743,28 +754,32 @@ function attemptConceptions(state, config, reproduction) {
     const affordable = provisionsPay
       ? hasInputs({ ...state.stockpile, food: Number(state.stockpile.food || 0) + Number(state.stockpile.provisions || 0) }, birthCost)
       : hasInputs(state.stockpile, birthCost);
-    if (!affordable) {
+    if (!affordable && !births.enabled) {
       stats.blockedNoResources = Number(stats.blockedNoResources || 0) + 1;
       continue;
     }
 
     stats.attempts = Number(stats.attempts || 0) + 1;
-    if (Math.random() >= chance) {
+    if (Math.random() >= chance * coupleFertility(a, b, births)) {
       stats.blockedChance = Number(stats.blockedChance || 0) + 1;
       continue;
     }
 
     stats.successes = Number(stats.successes || 0) + 1;
-    if (provisionsPay && Number(state.stockpile.food || 0) < Number(birthCost.food)) {
+    const carrier = births.enabled ? (Math.random() < 0.5 ? a : b) : null;
+    if (births.enabled) {
+      const eating = config.consumption || {};
+      payBirth(state.stockpile, carrier, birthCost, { food: eating.rawFoodRelief, water: eating.waterRelief });
+    } else if (provisionsPay && Number(state.stockpile.food || 0) < Number(birthCost.food)) {
       const fromProvisions = Number(birthCost.food) - Number(state.stockpile.food || 0);
       state.stockpile.provisions = Math.max(0, Number(state.stockpile.provisions || 0) - fromProvisions);
       consumeInputs(state.stockpile, { ...birthCost, food: Number(state.stockpile.food || 0) });
     } else {
       consumeInputs(state.stockpile, birthCost);
     }
-    const carrier = Math.random() < 0.5 ? a : b;
+    const mother = carrier || (Math.random() < 0.5 ? a : b);
     const dueTick = state.tick + Math.max(1, Number(reproduction.gestationTicks ?? 80));
-    carrier.pregnancy = { dueTick, partnerId: carrier === a ? b.id : a.id };
+    mother.pregnancy = { dueTick, partnerId: mother === a ? b.id : a.id };
   }
 }
 

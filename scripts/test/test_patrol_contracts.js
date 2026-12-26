@@ -13,6 +13,7 @@
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
+const { beforeStruggle } = require('./before_struggle');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
@@ -37,7 +38,7 @@ function mulberry32(seed) {
 
 // The game's config with the two switches set; `busy` brings a raid every raid season from tick 800.
 function gameConfig(on, busy = false) {
-  const config = loadConfig();
+  const config = beforeStruggle(loadConfig());
   config.display.terrain = { ...(config.display.terrain || {}), seed: SEED };
   config.raids.spatial.enabled = on;
   config.raids.patrols.enabled = on;

@@ -11,7 +11,7 @@ const { buildRuntime } = require("../../src/runtime");
 const { renderFrame } = require("../../src/render");
 const { updateSeason } = require("../../src/simulation/season");
 const { stepState } = require("../../src/simulation");
-const { normalizeDayNight } = require("../../src/render/map/day_night");
+const { normalizeDayNight, midnightNear } = require("../../src/render/map/day_night");
 const { getYear } = require("../../src/simulation/map_layers");
 const { drawMapFrame, frameSettings } = require("../../src/render/map/map_frame");
 const { colonyName } = require("../../src/identity/place_identity");
@@ -517,10 +517,7 @@ function nightRenderView(state, exportConfig, layerSpec) {
   if (Number(layerSpec && layerSpec.depth || 0) > 0) return null;
   const settings = normalizeDayNight(exportConfig);
   if (!settings) return null;
-  const tick = Math.max(0, Math.floor(Number(state.tick) || 0));
-  const phase = tick % settings.cycleTicks;
-  const middle = settings.dayTicks + settings.transitionTicks + Math.floor(settings.nightTicks / 2);
-  return { ...state, tick: tick - phase + middle };
+  return { ...state, tick: midnightNear(settings, state.tick) };
 }
 
 // The page colour of a night export: the night sky behind the map (the theme's night background).

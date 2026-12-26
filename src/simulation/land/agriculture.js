@@ -15,12 +15,17 @@ const { composeModifiers } = require('../modifier_ledger');
 const { recordWorkFlow } = require('../economy/production_ledger');
 const { getVillageCenter, isBuildableCell, createStructure } = require('../economy/structures');
 const { hasInputs, consumeInputs, getFoodWorkMultiplier } = require('../economy/resources');
-const { getClimateIndex } = require('./climate');
+const { getClimateIndex, getIrrigatedClimate } = require('./climate');
 const { getTechniqueFactor } = require('../people/knowledge');
 const { isClearedForest, clearForestTile, getEcologySettings } = require('./ecology');
 const { getDistrictSettings, nextDistrictCell, freeDistrictCells, openDistrict } = require('./field_districts');
 const { advanceWindow, calendarSettings, windowFactor } = require('./farm_calendar');
 const { floodSettings, floodedAt } = require('./flood_plain');
+const { threshingSettings, stackSheaves, threshingTasks, threshBatch, sheavesOf } = require('./threshing');
+const { seedSettings, saveSeed, takeSeed, eatSeed } = require('./seed_corn');
+const { getLeverSetting } = require('../council/levers');
+const { reapingSettings, reapingTasks, standingParts, cutPart } = require('./reaping');
+const { fieldsToSow, learnHarvest, restSpareFields } = require('./sowing_plan');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -51,6 +56,7 @@ function getAgricultureSettings(config) {
     planInterval: Math.max(1, num(plan.intervalTicks, 40)),
     coverage: Math.max(0, num(plan.coverage, 1.1)),
     maxPerCheck: Math.max(1, num(plan.maxPerCheck, 2)),
+    planPerVillage: plan.perVillage === true,
     buildCost: plan.buildCost || {},
     buildTicks: Math.max(1, num(plan.buildTicks, 20)),
     // W2: summer tending (weeding, watering): a growing field left untended yields `untendedYield` of its harvest.
@@ -62,6 +68,7 @@ function getAgricultureSettings(config) {
       enabled: clearing.enabled === true,
       workTicks: Math.max(0, num(clearing.workTicks, 60)),
       wood: Math.max(0, num(clearing.wood, 0)),
+      hands: Math.max(1, Math.floor(num(clearing.hands))),
     },
     // Field levels (`levels`, off by default): a field raised by a `raise` task (cost and work) yields `yieldGain`
     // more per level above the first, up to `max`; the planner raises fields before it opens new land.
@@ -161,9 +168,14 @@ function initFieldCrop(structure) {
 }
 
 // Season transitions of every field.
-function onSeasonChange(state, settings, season) {
+function onSeasonChange(state, config, settings, season) {
   const layers = state.mapLayers;
   const stats = ensureAgricultureState(state).stats;
+  if (season === 'winter') {
+    const cut = bringInCut(state, config, settings);
+    const reaping = reapingSettings(config);
+    learnHarvest(state, config, fields(state), reaping.enabled ? reaping.hands : 1, cut);
+  }
   for (const field of fields(state)) {
     const crop = field.crop;
     const fertilityAt = layers ? layers.fertility[layerIndex(layers, field.x, field.y)] : 1;
@@ -177,10 +189,14 @@ function onSeasonChange(state, settings, season) {
       crop.growthTicks = 0;
       crop.harvestedThisYear = false;
       delete crop.tended;
+      delete crop.seedTaken;
       delete crop.ripeTicks;
       delete crop.loss;
+      delete crop.cut;
     } else if (season === 'summer') {
       if (crop.stage === 'sown') crop.stage = 'growing';
+      // Seed brought to a field nobody finished sowing goes back to its store.
+      else if (crop.seedTaken) state.agriculture.seed = num(state.agriculture.seed) + num(crop.seedTaken);
     } else if (season === 'autumn') {
       if (crop.stage === 'growing' || crop.stage === 'sown') crop.stage = 'ripe';
     } else if (season === 'winter') {
@@ -193,6 +209,13 @@ function onSeasonChange(state, settings, season) {
       }
       crop.stage = 'idle';
     }
+  }
+  if (season === 'spring' && layers) {
+    // STRUGGLE.md 4.9: no more fields sown than the hands could reap.
+    stats.rested += restSpareFields(state, config, fields(state), (field) => {
+      const index = layerIndex(layers, field.x, field.y);
+      return layers.fertility[index] * waterFactor(settings, layers.irrigation[index]) * fieldLevelFactor(settings, field);
+    });
   }
 }
 
@@ -363,17 +386,22 @@ function planFields(state, config, runtime, settings) {
   const existing = fields(state);
   record.planned = record.planned.filter((site) => isBuildableCell(state, runtime, site.x, site.y, 'field'));
   const need = state.production && state.production.needPerTick ? num(state.production.needPerTick.food) : 0;
-  let yearNeed = need * yearTicksOf(config) * settings.coverage;
+  // STRUGGLE.md 5.2: how much land to break is the council's decision (the `land` lever).
+  const coverage = Math.max(0, getLeverSetting(state, 'agriculture.plan.coverage', settings.coverage));
+  let yearNeed = need * yearTicksOf(config) * coverage;
   // Fish replaces fields (FISHING.md 4.2): the fish landed in the last years comes off the need, never more than
   // `fishing.maxShare` of it.
   const fishing = config.fishing;
   if (fishing && fishing.enabled === true && fishing.replaceFields !== false) {
-    const fish = require('./fishery').fishSupplyPerYear(state, config) * settings.coverage;
+    const fish = require('./fishery').fishSupplyPerYear(state, config) * coverage;
     const maxShare = Math.min(1, Math.max(0, Number.isFinite(Number(fishing.maxShare)) ? Number(fishing.maxShare) : 0.35));
     if (fish > 0) yearNeed = Math.max(yearNeed * (1 - maxShare), yearNeed - fish);
   }
   // Q1: fields resting in fallow yield nothing this year, so only the producing ones cover the need.
   const producing = existing.filter((field) => !(field.crop && field.crop.resting));
+  // STRUGGLE.md: the harvest also has to give back the seed it was sown with.
+  const seed = seedSettings(config);
+  if (seed.enabled) yearNeed += producing.length * seed.perField;
   let mean = 0;
   for (const field of producing) {
     const index = layerIndex(layers, field.x, field.y);
@@ -392,9 +420,14 @@ function planFields(state, config, runtime, settings) {
   let missing = desired - units - record.planned.length - (levelsOn ? record.raises.length * settings.levels.yieldGain : 0);
   const reserved = new Set(record.planned.map((site) => `${site.x},${site.y}`));
   let added = 0;
-  while (missing > 0 && added < settings.maxPerCheck) {
+  // STRUGGLE.md 4.9: with more fields than the hands can reap, better fields help and new ones do not.
+  const enough = existing.length + record.planned.length >= fieldsToSow(state, config);
+  // STRUGGLE.md 4.11 (`plan.perVillage`): each village breaks its own land. Without it a colony of fifteen villages
+  // plans no more fields a year than its first one did, and starves beside free land.
+  const most = settings.maxPerCheck * (settings.planPerVillage ? Math.max(1, (state.villages || []).length) : 1);
+  while (missing > 0 && added < most) {
     // Levels first: the open blocks' free cells, then a raise, and only then new land.
-    if (levelsOn && settings.levels.yieldGain > 0 && !pickDistrictSite(state, config, runtime, settings, reserved, false)) {
+    if (levelsOn && settings.levels.yieldGain > 0 && (enough || !pickDistrictSite(state, config, runtime, settings, reserved, false))) {
       const field = pickRaise(state, config, settings, new Set(record.raises));
       if (field) {
         record.raises.push(field.id);
@@ -403,6 +436,7 @@ function planFields(state, config, runtime, settings) {
         continue;
       }
     }
+    if (enough) break;
     const site = pickDistrictSite(state, config, runtime, settings, reserved)
       || pickFieldSite(state, config, runtime, settings, reserved)
       || (settings.clearing.enabled ? pickClearingSite(state, config, runtime, settings, reserved) : null);
@@ -422,7 +456,7 @@ function updateAgriculture(state, config, runtime) {
   const record = ensureAgricultureState(state);
   const season = state.season && state.season.name;
   if (season && season !== record.season) {
-    onSeasonChange(state, settings, season);
+    onSeasonChange(state, config, settings, season);
     record.season = season;
     refreshIrrigation(state, config);
   }
@@ -438,7 +472,9 @@ function updateAgriculture(state, config, runtime) {
   }
   // REALISM.md R2: a ripe field past its harvest window loses part of its harvest.
   const calendar = calendarSettings(config);
-  if (calendar.enabled) advanceWindow(state, calendar, fields(state), settings.harvestTicks);
+  const reaping = reapingSettings(config);
+  if (calendar.enabled) advanceWindow(state, calendar, fields(state), settings.harvestTicks, reaping.enabled ? reaping : null);
+  eatSeed(state, seedSettings(config));
   if (Number(state.tick || 0) % settings.planInterval === 0) {
     planFields(state, config, runtime, settings);
   }
@@ -446,6 +482,69 @@ function updateAgriculture(state, config, runtime) {
 
 function findField(state, id) {
   return (state.structures || []).find((structure) => structure && structure.id === id && structure.crop) || null;
+}
+
+// Grain into the stores: the seed kept back first (`agriculture.seed`), the rest as food. `sheaves` is the harvest it
+// was threshed from: the seed is then kept back in proportion, so the colony eats while it threshes.
+function storeGrain(state, config, amount, sheaves = 0) {
+  const record = ensureAgricultureState(state);
+  const stored = saveSeed(state, seedSettings(config), amount, fields(state).length + record.planned.length, sheaves);
+  state.stockpile.food = num(state.stockpile.food) + stored;
+  recordWorkFlow(state, 'food', 'field', stored);
+  // Cultivated grain is the only food breweries may use (V12): keep its share of the stock as a credit.
+  record.grain = num(record.grain) + stored;
+}
+
+// Bring in `share` of a ripe field's harvest, as sheaves with threshing on, else as food.
+function bringIn(state, config, settings, field, share) {
+  const crop = field.crop;
+  const stats = ensureAgricultureState(state).stats;
+  const layers = state.mapLayers;
+  const index = layerIndex(layers, field.x, field.y);
+  const quality = crop.growthTicks > 0 ? crop.growth / crop.growthTicks : 0;
+  const irrigated = Math.min(1, Math.max(0, layers.irrigation[index]));
+  const sky = [['weather', irrigated * getIrrigatedClimate(state, config) + (1 - irrigated) * quality * getClimateIndex(state)]];
+  const calendar = calendarSettings(config);
+  const standing = calendar.enabled ? windowFactor(crop) : 1;
+  const amount = composeModifiers(state, config, 'harvestYield', 'food', settings.harvestPerField * share, [
+    ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ...sky,
+    ['colony', getFoodWorkMultiplier(state, config)],
+    ...(settings.tendTicks > 0 ? [['tending', crop.tended ? 1 : settings.untendedYield]] : []),
+    ...(num(field.level, 1) > 1 ? [['level', fieldLevelFactor(settings, field)]] : []),
+    ...(calendar.enabled ? [['window', standing]] : []),
+    // REALISM.md R6: a crop the spring flood covered.
+    ...(crop.flooded ? [['flood', floodSettings(config).fieldYield]] : []),
+  ]);
+  // REALISM.md R2: the food the window took (a harvest that lost it all yields nothing and books its loss as none).
+  if (calendar.enabled && standing < 1 && standing > 0) stats.windowLost = num(stats.windowLost) + amount * (1 / standing - 1);
+  // STRUGGLE.md: with threshing on the harvest waits in sheaves until it is threshed.
+  if (threshingSettings(config).enabled) stackSheaves(state, amount);
+  else storeGrain(state, config, amount);
+  stats.harvestedFood += amount;
+}
+
+// What the reapers have cut when winter comes is brought in (`agriculture.reaping.bringInCut`): a real gang carts its
+// sheaves day by day, so only the corn still standing is lost. Returns the share of each field brought in so, by id.
+function bringInCut(state, config, settings) {
+  const reaping = reapingSettings(config);
+  const shares = new Map();
+  if (!reaping.enabled || !reaping.bringInCut) return shares;
+  for (const job of state.jobs || []) {
+    if (!job || job.task !== 'farm' || !job.data || job.data.action !== 'harvest' || job.data.part === undefined) continue;
+    const field = findField(state, job.data.fieldId);
+    if (!field || field.crop.stage !== 'ripe' || !standingParts(field.crop, reaping).includes(job.data.part)) continue;
+    const cut = 1 - Math.min(1, Math.max(0, num(job.workRemaining) / (reaping.workTicks / reaping.hands)));
+    if (!(cut > 0)) continue;
+    bringIn(state, config, settings, field, cut / reaping.hands);
+    shares.set(field.id, num(shares.get(field.id)) + cut / reaping.hands);
+  }
+  return shares;
+}
+
+// The parts of a wood to clear that still stand, by number.
+function partsToFell(site, settings) {
+  const felled = site.felled || [];
+  return Array.from({ length: settings.clearing.hands }, (_, part) => part).filter((part) => !felled.includes(part));
 }
 
 registerTaskProvider({
@@ -458,7 +557,10 @@ registerTaskProvider({
     for (const site of record.planned) {
       if (Object.keys(settings.buildCost).length && !hasInputs(state.stockpile, settings.buildCost)) break;
       const work = settings.buildTicks + (site.clear ? settings.clearing.workTicks : 0);
-      out.push({ key: `till:${site.x},${site.y}`, target: { x: site.x, y: site.y }, workTicks: work, priority: 1, data: { site, action: 'till' } });
+      const till = { target: { x: site.x, y: site.y }, workTicks: work, priority: 1 };
+      // STRUGGLE.md 5.3: a wood is felled by a few hands (`clearing.hands`), each its own part of it.
+      if (!site.clear || settings.clearing.hands === 1) out.push({ ...till, key: `till:${site.x},${site.y}`, data: { site, action: 'till' } });
+      else for (const part of partsToFell(site, settings)) out.push({ ...till, key: `till:${site.x},${site.y}:${part}`, workTicks: work / settings.clearing.hands, data: { site, action: 'till', part } });
     }
     if (settings.levels.enabled && Array.isArray(record.raises) && hasInputs(state.stockpile, settings.levels.cost)) {
       for (const id of record.raises) {
@@ -467,6 +569,7 @@ registerTaskProvider({
       }
     }
     const flood = floodSettings(config);
+    const reaping = reapingSettings(config);
     for (const field of fields(state)) {
       const crop = field.crop;
       // REALISM.md R6: a field under the flood is sown once the water goes.
@@ -474,18 +577,38 @@ registerTaskProvider({
         out.push({ key: `sow:${field.id}`, target: { x: field.x, y: field.y }, workTicks: settings.sowTicks, priority: 2, data: { fieldId: field.id, action: 'sow' } });
       } else if (season === 'summer' && crop.stage === 'growing' && settings.tendTicks > 0 && !crop.tended) {
         out.push({ key: `tend:${field.id}`, target: { x: field.x, y: field.y }, workTicks: settings.tendTicks, priority: 1, data: { fieldId: field.id, action: 'tend' } });
+      } else if (season === 'autumn' && crop.stage === 'ripe' && reaping.enabled) {
+        out.push(...reapingTasks(field, reaping, 3));
       } else if (season === 'autumn' && crop.stage === 'ripe') {
         out.push({ key: `harvest:${field.id}`, target: { x: field.x, y: field.y }, workTicks: settings.harvestTicks, priority: 3, data: { fieldId: field.id, action: 'harvest' } });
       }
     }
+    const threshing = threshingSettings(config);
+    if (threshing.enabled) {
+      const village = (state.villages || []).find((entry) => entry && entry.center);
+      out.push(...threshingTasks(state, config, threshing, village ? village.center : null));
+    }
     return out;
+  },
+  // A field is sown only with seed to sow (STRUGGLE.md, `agriculture.seed`); a refused field waits for the next offer.
+  start(state, config, task) {
+    if (!task.data || task.data.action !== 'sow') return true;
+    const field = findField(state, task.data.fieldId);
+    // A field whose sowing was broken off keeps the seed already brought to it.
+    if (!field || field.crop.seedTaken) return true;
+    const seed = seedSettings(config);
+    if (!takeSeed(state, seed, yearTicksOf(config) / 12)) return false;
+    if (seed.enabled) field.crop.seedTaken = seed.perField;
+    return true;
   },
   resolve(state, config, job) {
     if (job.data && job.data.action === 'till') {
       const site = job.data.site;
-      const planned = ensureAgricultureState(state).planned.some((entry) => entry.x === site.x && entry.y === site.y);
+      const planned = ensureAgricultureState(state).planned.find((entry) => entry.x === site.x && entry.y === site.y);
+      if (planned && job.data.part !== undefined && !partsToFell(planned, getAgricultureSettings(config)).includes(job.data.part)) return null;
       return planned ? { x: site.x, y: site.y } : null;
     }
+    if (job.data && job.data.action === 'thresh') return sheavesOf(state) > 0 ? job.target : null;
     const field = findField(state, job.data && job.data.fieldId);
     if (!field) return null;
     if (job.data.action === 'raise') {
@@ -495,6 +618,7 @@ registerTaskProvider({
     const season = state.season && state.season.name;
     if (job.data.action === 'sow' && (season !== 'spring' || field.crop.stage !== 'idle' || floodedAt(state, config, field.x, field.y))) return null;
     if (job.data.action === 'harvest' && field.crop.stage !== 'ripe') return null;
+    if (job.data.action === 'harvest' && job.data.part !== undefined && !standingParts(field.crop, reapingSettings(config)).includes(job.data.part)) return null;
     if (job.data.action === 'tend' && (season !== 'summer' || field.crop.stage !== 'growing' || field.crop.tended)) return null;
     return { x: field.x, y: field.y };
   },
@@ -503,6 +627,12 @@ registerTaskProvider({
     if (job.data && job.data.action === 'till') {
       const record = ensureAgricultureState(state);
       const { site } = job.data;
+      if (job.data.part !== undefined) {
+        const entry = record.planned.find((plan) => plan.x === site.x && plan.y === site.y);
+        if (!entry) return;
+        entry.felled = [...(entry.felled || []), job.data.part];
+        if (partsToFell(entry, settings).length > 0) return;
+      }
       record.planned = record.planned.filter((entry) => entry.x !== site.x || entry.y !== site.y);
       const occupied = (state.structures || []).some((structure) => structure.x === site.x && structure.y === site.y)
         || (state.nodes || []).some((node) => node.x === site.x && node.y === site.y);
@@ -521,6 +651,11 @@ registerTaskProvider({
       }
       state.structures.push(initFieldCrop(createStructure(state, config, 'field', site.x, site.y)));
       record.stats.built += 1;
+      return;
+    }
+    if (job.data && job.data.action === 'thresh') {
+      const before = sheavesOf(state);
+      storeGrain(state, config, threshBatch(state, threshingSettings(config)), before);
       return;
     }
     const field = findField(state, job.data && job.data.fieldId);
@@ -550,33 +685,16 @@ registerTaskProvider({
     }
     const layers = state.mapLayers;
     const index = layerIndex(layers, field.x, field.y);
-    const quality = crop.growthTicks > 0 ? crop.growth / crop.growthTicks : 0;
-    const irrigated = Math.min(1, Math.max(0, layers.irrigation[index]));
-    const sky = [['weather', irrigated + (1 - irrigated) * quality * getClimateIndex(state)]];
-    const calendar = calendarSettings(config);
-    const standing = calendar.enabled ? windowFactor(crop) : 1;
-    const amount = composeModifiers(state, config, 'harvestYield', 'food', settings.harvestPerField, [
-      ['fertility', layers.fertility[index]], ['irrigation', waterFactor(settings, layers.irrigation[index])], ...sky,
-      ['colony', getFoodWorkMultiplier(state, config)],
-      ...(settings.tendTicks > 0 ? [['tending', crop.tended ? 1 : settings.untendedYield]] : []),
-      ...(num(field.level, 1) > 1 ? [['level', fieldLevelFactor(settings, field)]] : []),
-      ...(calendar.enabled ? [['window', standing]] : []),
-      // REALISM.md R6: a crop the spring flood covered.
-      ...(crop.flooded ? [['flood', floodSettings(config).fieldYield]] : []),
-    ]);
-    // REALISM.md R2: the food the window took (a harvest that lost it all yields nothing and books its loss as none).
-    if (calendar.enabled && standing < 1 && standing > 0) stats.windowLost = num(stats.windowLost) + amount * (1 / standing - 1);
-    state.stockpile.food = num(state.stockpile.food) + amount;
-    recordWorkFlow(state, 'food', 'field', amount);
-    // Cultivated grain is the only food breweries may use (V12): keep its share of the stock as a credit.
-    const record = ensureAgricultureState(state);
-    record.grain = num(record.grain) + amount;
+    // STRUGGLE.md 4.6: with a gang on the field each reaper brings in a part of it.
+    const reaping = reapingSettings(config);
+    const gang = reaping.enabled && job.data.part !== undefined;
+    bringIn(state, config, settings, field, gang ? 1 / reaping.hands : 1);
+    if (gang && !cutPart(crop, job.data.part, reaping)) return;
     layers.fertility[index] = Math.max(settings.fertilityMin, layers.fertility[index]
       - settings.usePerHarvest * getTechniqueFactor(state, config, 'crop_rotation'));
     crop.stage = 'stubble';
     crop.harvestedThisYear = true;
     stats.harvested += 1;
-    stats.harvestedFood += amount;
   },
 });
 

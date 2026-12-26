@@ -83,6 +83,7 @@ function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null, fil
   }
   tasks.sort((a, b) => (Number(b.priority || 0) - Number(a.priority || 0)) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const free = idleDwarves.slice();
+  if (config.workPlan && config.workPlan.nearestWork === true) return handOutNearest(state, config, tasks, free, eligible);
   for (const task of tasks) {
     if (free.length === 0) break;
     let best = -1;
@@ -94,21 +95,85 @@ function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null, fil
       if (distance < bestDistance) { bestDistance = distance; best = i; }
     }
     if (best < 0) continue;
-    const provider = providers.get(task.provider);
-    if (typeof provider.start === 'function' && provider.start(state, config, task) === false) continue;
-    const dwarf = free.splice(best, 1)[0];
-    const job = {
-      id: `job_${state.jobCounter++}`,
-      type: 'task',
-      task: task.provider,
-      taskKey: task.key,
-      target: { x: task.target.x, y: task.target.y },
-      workRemaining: Math.max(1, Number(task.workTicks || 1)),
-      data: task.data || null,
-      dwarfId: dwarf.id,
-    };
-    dwarf.job = job;
-    state.jobs.push(job);
+    if (!canStart(state, config, task)) continue;
+    giveTask(state, free.splice(best, 1)[0], task);
+  }
+  return free;
+}
+
+// Whether a provider lets a dwarf take a task now (its optional `start` hook).
+function canStart(state, config, task) {
+  const provider = providers.get(task.provider);
+  return typeof provider.start !== 'function' || provider.start(state, config, task) !== false;
+}
+
+// Put a task into a dwarf's hands as its job.
+function giveTask(state, dwarf, task) {
+  const job = {
+    id: `job_${state.jobCounter++}`,
+    type: 'task',
+    task: task.provider,
+    taskKey: task.key,
+    target: { x: task.target.x, y: task.target.y },
+    workRemaining: Math.max(1, Number(task.workTicks || 1)),
+    data: task.data || null,
+    dwarfId: dwarf.id,
+  };
+  dwarf.job = job;
+  state.jobs.push(job);
+}
+
+// The work of the fields and of the herds, which each village does for itself.
+const LAND_WORK = new Set(['farm', 'herd']);
+
+// The entry of `list` nearest to a place and allowed by `allowed`, or -1 (the first of equals).
+function nearestIndex(list, place, at, allowed) {
+  let best = -1;
+  let bestDistance = Infinity;
+  for (let i = 0; i < list.length; i += 1) {
+    const there = at(list[i]);
+    const distance = Math.abs(there.x - place.x) + Math.abs(there.y - place.y);
+    if (distance < bestDistance && allowed(list[i])) { bestDistance = distance; best = i; }
+  }
+  return best;
+}
+
+// Hand out the tasks with `workPlan.nearestWork` (STRUGGLE.md 4.11): priorities as before, but among tasks of one
+// priority, when there are more of them than free hands, each hand takes the work nearest to it, as a village reaps its
+// own fields. In the tasks' own order the whole colony would walk to one field after another across the map. With
+// hands to spare each task calls the nearest hand, as without the switch. Fields and herds farther than
+// `workPlan.landReach` cells from every free hand wait: a village with nobody left near it is left to itself.
+function handOutNearest(state, config, tasks, free, eligible) {
+  let from = 0;
+  const reach = Number(config.workPlan.landReach) || 0;
+  const inReach = (dwarf, task) => !(reach > 0) || !LAND_WORK.has(task.provider)
+    || Math.abs(dwarf.x - task.target.x) + Math.abs(dwarf.y - task.target.y) <= reach;
+  while (from < tasks.length && free.length > 0) {
+    let to = from;
+    while (to < tasks.length && Number(tasks[to].priority || 0) === Number(tasks[from].priority || 0)) to += 1;
+    const group = tasks.slice(from, to);
+    from = to;
+    if (group.length > free.length) {
+      for (const dwarf of free.slice()) {
+        let picked = -1;
+        do {
+          picked = nearestIndex(group, dwarf, (task) => task.target, (task) => inReach(dwarf, task) && (!eligible || eligible(dwarf, task)));
+          if (picked < 0) break;
+          const [task] = group.splice(picked, 1);
+          if (!canStart(state, config, task)) continue;
+          giveTask(state, dwarf, task);
+          free.splice(free.indexOf(dwarf), 1);
+          break;
+        } while (group.length > 0);
+      }
+      continue;
+    }
+    for (const task of group) {
+      if (free.length === 0) break;
+      const best = nearestIndex(free, task.target, (dwarf) => dwarf, (dwarf) => inReach(dwarf, task) && (!eligible || eligible(dwarf, task)));
+      if (best < 0 || !canStart(state, config, task)) continue;
+      giveTask(state, free.splice(best, 1)[0], task);
+    }
   }
   return free;
 }
@@ -167,4 +232,7 @@ function openTaskCount(state, config, runtime) {
   return open;
 }
 
-module.exports = { PROVIDER_ORDER, registerTaskProvider, taskProviderNames, assignV2Tasks, processTaskJob, openTaskCount };
+// One provider by name (for the contracts).
+const getTaskProvider = (name) => providers.get(name);
+
+module.exports = { LAND_WORK, PROVIDER_ORDER, registerTaskProvider, getTaskProvider, taskProviderNames, assignV2Tasks, processTaskJob, openTaskCount };

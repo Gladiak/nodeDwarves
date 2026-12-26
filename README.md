@@ -61,13 +61,18 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 ## What happens in a hold ✨
 
 - 🧠 **Fully autonomous**: no micromanagement. The Colony Council steers with simple fixed rules, or a trained AI
-  policy (`npm run ai:play`) pulls twelve strategic levers: family policy, caste quotas, reserves, hunting, research,
+  policy (`npm run ai:play`) pulls thirteen strategic levers: how much land to break, family policy, caste quotas, reserves, hunting, research,
   sanitation, expansion and ventures.
 - 🌾 **A land that feeds the colony**: fields on fertile plains with fertility, fallow and irrigation canals, tended
   in summer and reaped by all hands before the crop shatters in the autumn rain, farms whose herds climb to summer
   pastures while the valley meadows are mown for the winter's hay (a herd short of hay is slaughtered), wild herds on their ranges, hunters on the herd routes, granaries, fishing
   huts and, on the coast, a fishing hamlet whose boats sail beyond the horizon. Every stock grows back slowly and
   empties if worked too hard.
+- 🍞 **Hunger is real**: sheaves must be threshed before they are bread, a part of every harvest is next year's seed,
+  hungry dwarves work slowly and have fewer children, and now and then the rains rot two harvests in a row or a plague
+  empties the byres. The Event Log tells when a famine begins and ends, and the map shows the weak dwarves, the
+  sheaves waiting for the flail and the fields nobody could sow. A colony that stores for the bad years lives through
+  them.
 - 👶 **People**: lifelong castes (providers, builders, guards, delvers), experience and mentors, births that follow
   the harvests, outbreaks in crowded holds, dysentery from wells dug beside the latrines (until the colony traces it
   and moves them), a diet that needs milk, meat and fish and greens (spring scurvy unless roots and cabbages were

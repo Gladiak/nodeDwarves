@@ -30,6 +30,8 @@ const J = require('./jobs');
 const { addTerrainResourcesToSet } = require('../land/terrain');
 const { allHandsTask, calendarSettings, fieldWorkWaiting } = require('../land/farm_calendar');
 const { hayWorkWaiting } = require('../land/herding');
+const { threshingCall } = require('../land/threshing');
+const { colonyWeakness } = require('../people/weakness');
 const { forageHands, forageWanted } = require('../people/diet');
 const {
   createHouseBuildJob, createHouseUpgradeJob, createSawmillBuildJob, createMineBuildJob, createBreweryBuildJob,
@@ -69,6 +71,10 @@ function getWorkPlanSettings(config) {
     // of `upgradeOrder`, the armory and the mithril forge first while the ruins are unfinished: their gear wins the
     // floors' champion fights that open the way down, E233).
     lodeUpgrades: String(raw.lodeMining && raw.lodeMining.upgrades),
+    // The share of the hands sent for water first under a levy called for thirst (STRUGGLE.md 4.4; 0: none).
+    thirstFirst: Math.min(1, Math.max(0, num(raw.thirstFirst && raw.thirstFirst.share))),
+    thirstMonths: Math.max(0, num(raw.thirstFirst && raw.thirstFirst.belowMonths)),
+    thirstFloor: Math.max(0, num(raw.thirstFirst && raw.thirstFirst.floorMonths)),
     // v2 construction builders still take under the levy (wells, latrines: the works that end it, E82).
     levyWorks: new Set(Array.isArray(raw.levyWorks) ? raw.levyWorks.map(String) : ['water', 'sanitation']),
   };
@@ -215,6 +221,10 @@ function planWork(state, config, runtime, action) {
   };
   const queueOpen = () => buildQueue.remaining > 0;
 
+  // 0. Thirst first (STRUGGLE.md 4.4): with the levy called for water and more months of food than of water in store, a
+  // share of the hands fetches water before anything else.
+  if (levy && settings.thirstFirst > 0) fetchWaterFirst(state, config, idleOf(), settings);
+
   // 1. Provider tasks: sowing, harvests, herds, hunts, preserving; providers first, then the levy helpers (Q1: the
   // nearest dwarf took a task even when it was a half-pace helper and a full-pace provider was left to gather).
   assignV2Tasks(state, config, runtime, idleOf().filter((dwarf) => dwarf.caste === 'providers'), eligible, (task) => taskIsProviderWork(task));
@@ -223,8 +233,9 @@ function planWork(state, config, runtime, action) {
   // fields or meadows wait.
   const calendar = calendarSettings(config);
   const tendTicks = num(config.agriculture && config.agriculture.tend && config.agriculture.tend.workTicks);
-  if (calendar.enabled && calendar.allHands.size > 0 && fieldWorkWaiting(state, calendar, tendTicks, hayWorkWaiting(state, config))) {
-    assignV2Tasks(state, config, runtime, idleOf(), (dwarf) => Boolean(dwarf.caste), (task) => allHandsTask(calendar, task));
+  const threshing = threshingCall(state, config);
+  if (calendar.enabled && calendar.allHands.size > 0 && fieldWorkWaiting(state, calendar, tendTicks, hayWorkWaiting(state, config), threshing)) {
+    assignV2Tasks(state, config, runtime, idleOf(), (dwarf) => Boolean(dwarf.caste), (task) => allHandsTask(calendar, task, threshing));
   }
 
   // 2. Builders: houses first (only the first one under the levy), then v2 construction.
@@ -379,6 +390,30 @@ function planWork(state, config, runtime, action) {
       const left = idle.filter((dwarf) => !dwarf.job && helps(dwarf));
       J.assignProportionalShortageJobs(state, exports, left.slice(0, exportHands(config, left.length)), createJob, commitJob);
     }
+  }
+}
+
+// Keep up to `thirstFirst` of the colony's hands fetching water, the providers first, while water is what the stores
+// lack most, or under `floorMonths` of water whatever the food (STRUGGLE.md 4.11: with both stores empty nobody went).
+function fetchWaterFirst(state, config, idle, settings) {
+  if (!(storeMonths(state, 'water') < Math.min(settings.thirstMonths, Math.max(settings.thirstFloor, storeMonths(state, 'food'))))) return;
+  const nodes = new Set(state.nodes.filter((node) => num(node.remaining) > 0).map((node) => node.id));
+  if (config.resources && config.resources.useTerrainTiles === true) addTerrainResourcesToSet(nodes, state, config.resources);
+  const workshops = (state.structures || []).filter((s) => s.type === 'workshop');
+  const usage = J.getWorkshopUsage(state.jobs);
+  const capacity = J.getWorkshopCapacity(config, workshops);
+  const fetching = state.jobs.filter((job) => job.resource === 'water').length;
+  // The weak carry less in a day: a colony at half its pace sends twice the hands (STRUGGLE.md 4.11).
+  const share = Math.min(1, settings.thirstFirst / Math.max(0.1, colonyWeakness(state, config).pace));
+  // Of every hand the colony has, not only of the idle: at the harvest there are few of those.
+  const hands = Math.ceil(state.dwarves.filter((dwarf) => canWork(dwarf, config)).length * share) - fetching;
+  const order = [...idle.filter((dwarf) => dwarf.caste === 'providers'), ...idle.filter((dwarf) => dwarf.caste !== 'providers')];
+  for (const dwarf of order.slice(0, Math.max(0, hands))) {
+    const job = J.createJobForShortage('water', state, config, dwarf, nodes, workshops, usage, capacity, false);
+    if (!job) break;
+    job.dwarfId = dwarf.id;
+    dwarf.job = job;
+    state.jobs.push(job);
   }
 }
 

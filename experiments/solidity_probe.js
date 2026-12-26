@@ -156,6 +156,8 @@ function createTracker(config, profile, stopAtCycle) {
     name: null, sown: 0, rotted: 0, harvested: 0, tended: 0, harvestedFood: 0, windowLost: 0, mown: 0, hay: 0, culled: 0, slaughterFood: 0, starved: 0, outbreaks: 0, waterOutbreaks: 0, foodBy: {}, fouled: 0, fouling: 0, latrines: 0,
     dietN: 0, protein: 0, greens: 0, defProtein: 0, defGreens: 0 });
   const seenParties = new WeakSet();
+  let barnSince = null;
+  let wantSeen = 0;
   const guild = {};
   const partyMin = Math.max(1, Math.floor(Number(config.ruins && config.ruins.expedition && config.ruins.expedition.partySizeMin || 1)));
   const hooks = {
@@ -270,6 +272,14 @@ function createTracker(config, profile, stopAtCycle) {
       const food = Math.max(0, Number(stock.food || 0)) + Math.max(0, Number(stock.provisions || 0));
       const drink = Math.max(0, Number(stock.water || 0)) + Math.max(0, Number(stock.beer || 0));
       cur.foodMonths = Number(need.food) > 0 ? food / (Number(need.food) * monthTicks) : null;
+      // STRUGGLE.md: food still in sheaves (threshing), in months of need.
+      cur.sheafMonths = Number(need.food) > 0 ? (Number(state.agriculture && state.agriculture.sheaves) || 0) / (Number(need.food) * monthTicks) : 0;
+      // Its dead of want while a month of food, ready or in sheaves, has lain there for a whole month (thirst counts as
+      // want): a fault of the council, not a famine.
+      const want = Number((state.deathsByCause || {}).starvation || 0);
+      if (barnSince !== null && tick - barnSince >= monthTicks) cur.besideBarn = (cur.besideBarn || 0) + Math.max(0, want - wantSeen);
+      barnSince = (cur.foodMonths || 0) + cur.sheafMonths >= 1 ? (barnSince === null ? tick : barnSince) : null;
+      wantSeen = want;
       cur.drinkMonths = Number(need.water) > 0 ? drink / (Number(need.water) * monthTicks) : null;
       cur.beerMonths = Number(need.water) > 0 ? Math.max(0, Number(stock.beer || 0)) * beerWeight / (Number(need.water) * monthTicks) : null;
       cur.wells = (state.structures || []).filter((structure) => structure.type === 'well').length;
@@ -461,11 +471,12 @@ function seasonRows(seasons) {
     return { s: s.s, pop: +(s.pop / k).toFixed(1), adults: +(s.adults / k).toFixed(1), dep: +((s.children + s.elders) / k).toFixed(1),
       able: +(s.able / k).toFixed(1), busy: +(s.busy / k).toFixed(1), open: +(s.open / k).toFixed(1), explorers: +(s.explorers / k).toFixed(1), levy: +(s.levy / k).toFixed(2),
       distress: +(s.distress / Math.max(1, s.pop)).toFixed(3), food: +(s.needFood > 0 ? s.food / s.needFood : 0).toFixed(3),
-      drink: +(s.needDrink > 0 ? s.drink / s.needDrink : 0).toFixed(3), foodMo: s.foodMonths === null ? null : +s.foodMonths.toFixed(1),
+      drink: +(s.needDrink > 0 ? s.drink / s.needDrink : 0).toFixed(3), foodMo: s.foodMonths === null ? null : +s.foodMonths.toFixed(1), sheafMo: +(s.sheafMonths || 0).toFixed(1),
       drinkMo: s.drinkMonths === null ? null : +s.drinkMonths.toFixed(1), beerMo: s.beerMonths === null ? null : +s.beerMonths.toFixed(2),
       brewed: +s.brewed.toFixed(1), drawn: +s.drawn.toFixed(1), avoid: s.avoidable, births: s.births, depth: s.depth, cycle: s.cycle,
       wells: s.wells, houses: s.houses, structures: s.structures, settlements: s.settlements, upgrades: s.upgrades, sites: s.sites, lodges: s.lodges, parties: s.parties, members: s.members, short: s.short,
       // Avoidable deaths by cause and the guild rank at the last sample (stage 2 sizing, EVIDENCE.md 6.1).
+      besideBarn: s.besideBarn || 0,
       causes: Object.fromEntries(Object.entries(s.deaths || {}).filter(([cause, count]) => count > 0 && AVOIDABLE.includes(cause))), rank: s.rank,
       boons: Object.fromEntries(Object.entries(s.boons || {}).map(([mission, count]) => [mission, +(count / k).toFixed(2)])),
       // REALISM.md stage 0.

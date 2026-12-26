@@ -18,6 +18,8 @@ const { getRareFoodRule, isRareFoodWithheld } = require('./food_trade');
 const { advanceTowns, isTownClosed, moneySettings, quote, townPrice, yearTicksOf } = require('./towns');
 const { ensureTreasury, earn, recordDeal, rollYear, sampleHistory, spend } = require('./treasury');
 const { nextUpgradeNeeds } = require('./upgrade_needs');
+const { sheavesOf } = require('../land/threshing');
+const { seedSettings, seedStock, seedWanted } = require('../land/seed_corn');
 const { ownValue } = require('../../utils');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -79,7 +81,8 @@ function shortfall(state, config, good) {
     const need = num(state.production && state.production.needPerTick && state.production.needPerTick.food);
     if (!(need > 0)) return 0;
     const wanted = need * yearTicksOf(config) * months / 12;
-    return Math.max(0, Math.ceil(wanted - num(state.stockpile.food) - num(state.stockpile.provisions)));
+    // Grain still in sheaves (threshing) is food the colony owns: it is not bought twice.
+    return Math.max(0, Math.ceil(wanted - num(state.stockpile.food) - num(state.stockpile.provisions) - sheavesOf(state)));
   }
   const target = getStockpileTarget(state, config, good);
   return target > 0 ? Math.max(0, Math.ceil(target - num(state.stockpile[good]))) : 0;
@@ -137,7 +140,7 @@ function sellToTown(state, config, town, good, amount, kind, margin = 0, options
 // of rare minerals, `trade.spending`).
 function buyFromTown(state, config, town, good, amount, kind, margin = 0, options = {}) {
   const money = moneySettings(config);
-  const coinsLeft = num(state.trade.coins) * Math.min(1, Math.max(0, num(money.spendShare, 1)));
+  const coinsLeft = num(state.trade.coins) * Math.min(1, Math.max(0, num(options.spendShare, num(money.spendShare, 1))));
   const priceCap = options.priceCap !== undefined ? num(options.priceCap) : num((money.base || {})[good]) * num(money.buyMaxRatio, 2);
   const factor = options.factor !== undefined ? num(options.factor, 1) : 1;
   let units = Math.max(0, Math.floor(Math.min(amount, num(town.stock[good]) * 0.9)));
@@ -201,6 +204,17 @@ function merchantCoinDeal(state, config, town) {
   const settings = moneySettings(config).merchant || {};
   const margin = num(settings.margin, 0.15);
   const lot = Math.max(1, Math.floor(num(settings.lotMax, 60)));
+  // STRUGGLE.md 4.11: a colony that ate its seed buys it back before anything else.
+  const seedRules = seedSettings(config);
+  const missing = seedWanted(state, seedRules);
+  if (missing > 0) {
+    const bag = {};
+    const bought = buyFromTown(state, config, town, 'food', Math.min(lot, missing), 'merchant', margin, { spendShare: seedRules.buyShare, into: bag });
+    if (bought) {
+      state.agriculture.seed = seedStock(state, seedRules) + bag.food;
+      return { bought };
+    }
+  }
   for (const want of wantedGoods(state, config)) {
     const bought = buyFromTown(state, config, town, want.good, Math.min(lot, want.short), 'merchant', margin);
     if (bought) return { bought };

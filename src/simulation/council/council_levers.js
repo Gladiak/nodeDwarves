@@ -9,6 +9,7 @@
 // council values fill the rest, engine defaults (u = 0.5) otherwise. RNG-free; the last decision lives in
 // `state.councilLevers` for saves and reports.
 
+const { birthsSettings } = require('../people/births');
 const { buildV2Features } = require('../../ai/observation_v2');
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
@@ -24,8 +25,18 @@ function decideCouncilLevers(state, config) {
   const levers = {};
   // Providers for life: more when the real supply per future eater is thin, never fewer than the default.
   levers.providers = slow < 1.05 ? 0.7 : slow > 1.5 ? 0.5 : 0.6;
-  // Births already follow the real supply; the council only adds prudence during outbreaks.
+  // Under the old birth rule births follow the real supply; the council only adds prudence during outbreaks.
   levers.family = f.outbreakActive || f.sickShare > 0.08 ? 0.35 : 0.5;
+  // With births as families live them (`demography.births`) nothing follows the supply: the council preaches restraint
+  // when the barn holds less than half a year, a poor harvest is foretold and the barn could not carry it (next
+  // harvest under about 0.75 of normal), the land is taken, or sickness runs; with a full barn and land to clear it
+  // lets families grow. The yearly supply is not read: a small colony sows what it eats, so its harvests hardly
+  // exceed its need however much land lies free, and restraint for that kept colonies of twenty dwarves at twenty.
+  if (birthsSettings(config).enabled) {
+    const landTaken = f.freeFarmland < 0.1 && capacity < 1.15;
+    const thin = f.storeYears < 0.5 || (f.climateOmen < 0.35 && f.storeYears < 0.9) || landTaken || f.outbreakActive;
+    levers.family = thin ? 0 : f.storeYears > 0.9 ? 1 : 0.5;
+  }
   // Droughts and harsh winters kill harvest economies: reserves always a little above the default, far more before a poor year.
   levers.winter = f.climateOmen < 0.5 ? 0.9 : f.climateOmen < 0.7 ? 0.75 : 0.6;
   levers.hunting = f.routeStock < 0.5 ? 0.2 : f.routeStock > 0.8 ? 0.55 : 0.4;
@@ -37,6 +48,9 @@ function decideCouncilLevers(state, config) {
   levers.expansion = capacity < 1.15 && f.storeYears > 0.2 ? 0.7 : 0.4;
   // Ventures (ruins, Underrealm, camps) open only while food is safe and no outbreak runs (E70).
   levers.ventures = slow >= 1.1 && f.storeYears > 0.25 && !f.outbreakActive ? 0.7 : 0.4;
+  // Land to break (STRUGGLE.md 5.2): the council follows custom, one and a half times what is eaten today. How much more a
+  // growing colony should break, and when to stop, is left to a policy to learn.
+  levers.land = 0.5;
   for (const key of Object.keys(levers)) levers[key] = clamp01(levers[key]);
   return levers;
 }

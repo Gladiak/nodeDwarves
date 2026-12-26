@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const { isDeepStrictEqual } = require('util');
 const baseConfig = require('../../config.json');
 const { createGameSession, advanceGameSession, resolveScenario } = require('../../src/session/game_session');
@@ -233,6 +233,50 @@ async function scenarioPreviewContracts() {
 
 // Game versions crystallize the saved graph: migrations run in order from the save's version up to the
 // running one, new config keys are added without touching saved values, and the shape is pinned.
+// Saves between engines (E303): the bytes carry the lowest format label, a save the window wrote before that (label 16)
+// opens, one of a newer format is refused in plain words, and, where the desktop window's Electron is installed, a
+// colony and a World map world saved by each engine load in the other and play on alike.
+async function saveBytesContracts(directory) {
+  const { PORTABLE_VERSION, deserializeSave, probeValue, serializeSave, writesPortableBytes } = require('../../src/session/save_bytes');
+  assert(writesPortableBytes(), 'this engine writes a different save format: compare it with src/session/save_bytes.js before raising the pin');
+  const bytes = serializeSave(probeValue());
+  assert.equal(bytes[1], PORTABLE_VERSION, 'saves carry the portable label');
+  const read = deserializeSave(bytes);
+  assert.deepStrictEqual(read, probeValue(), 'every kind of value comes back');
+  assert.strictEqual(read.shared[0], read.shared[1], 'and shared references stay shared');
+  assert.strictEqual(read.map.get('k'), read.shared[0]);
+  const relabelled = (version) => { const copy = Buffer.from(bytes); copy[1] = version; return copy; };
+  const window = relabelled(16);
+  assert.deepStrictEqual(deserializeSave(window), probeValue(), 'a save the window wrote before E303 opens');
+  assert.equal(window[1], 16, 'and its bytes are left as they were');
+  assert.throws(() => deserializeSave(relabelled(99)), /saved by a newer engine/, 'a newer format is refused in plain words');
+
+  let electron = null;
+  try { electron = require('../../desktop/node_modules/electron'); } catch { /* the window's package is optional */ }
+  if (typeof electron !== 'string' || !fs.existsSync(electron)) {
+    process.stdout.write('Save contracts: Electron not installed, saves between engines not checked (npm --prefix desktop install)\n');
+    return;
+  }
+  const engines = [['node', process.execPath, {}], ['electron', electron, { ELECTRON_RUN_AS_NODE: '1' }]];
+  const peer = ([name, command, env], mode, folder) => new Promise((resolve, reject) => {
+    const child = spawn(command, [path.join(__dirname, 'save_peer.js'), mode, folder], { env: { ...process.env, ...env } });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (chunk) => { out += chunk; });
+    child.stderr.on('data', (chunk) => { err += chunk; });
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(JSON.parse(out)) : reject(new Error(`${name} ${mode}: ${err}`))));
+  });
+  await Promise.all(engines.map(async (engine, index) => {
+    const folder = path.join(directory, `saved_by_${engine[0]}`);
+    fs.mkdirSync(folder);
+    const wrote = await peer(engine, 'write', folder);
+    const readBack = await peer(engines[1 - index], 'read', folder);
+    assert.equal(wrote.label, PORTABLE_VERSION, `${engine[0]} writes the portable label`);
+    assert.deepEqual(readBack, wrote, `games saved by ${engine[0]} load and play alike in the other engine`);
+  }));
+}
+
 function gameVersionContracts() {
   const { compareVersions, upgradeSession, fillMissingConfig, sessionShapeDigest, SESSION_SHAPE, GAME_VERSION } = gameVersion;
   assert(compareVersions('3.0.0', '3.0.1') < 0 && compareVersions('3.10.0', '3.9.9') > 0 && compareVersions('3.1', '3.1.0') === 0);
@@ -299,6 +343,32 @@ function gameVersionContracts() {
   upgradeSession(inert, '4.1.0', { gameVersion: '4.2.0' });
   assert.ok(!('houseStorage' in inert.state) && !('landmarks' in inert.state), '4.2.0 drops houseStorage and the landmarks');
   assert.deepEqual(inert.state.reproductionStats, { moraleFactorSum: 2 }, '4.2.0 drops the old birth factors only');
+  // 4.3.0: the realism rules on in a Classic colony saved before them (or by a development build with them off), off in
+  // a World map hold, whose defaults carry its `colonyOverrides`; a colony's other saved values stay.
+  const { colonyConfig } = require('../../src/modes/kingdoms/world');
+  const lift = (defaults, config) => upgradeSession({ config, state: {} }, '4.2.0', { gameVersion: '4.3.0', defaults }).session.config;
+  const released = () => ({ agriculture: { tend: { workTicks: 0, untendedYield: 0.5 } } });
+  const built = () => ({ ...released(), health: { diet: { enabled: false } }, disasters: { floods: { enabled: false }, fires: { enabled: false } } });
+  for (const config of [released(), built()]) {
+    const classic = lift(baseConfig, structuredClone(config));
+    assert.equal(classic.agriculture.tend.workTicks, baseConfig.agriculture.tend.workTicks, '4.3.0 brings the summer tending');
+    assert.equal(classic.agriculture.tend.untendedYield, 0.5, 'and keeps the other saved values');
+    assert.ok(classic.agriculture.calendar.enabled && classic.herding.hay.enabled && classic.health.waterQuality.enabled
+      && classic.health.diet.enabled && classic.disasters.floods.enabled && classic.disasters.fires.enabled, 'and the realism rules');
+    const hold = lift(colonyConfig(baseConfig), structuredClone(config));
+    assert.ok(hold.agriculture.tend.workTicks === 0 && !hold.agriculture.calendar.enabled && !hold.health.diet.enabled
+      && !hold.disasters.floods.enabled && !hold.disasters.fires.enabled && hold.outposts.dryPopulationPer === 0, 'a hold keeps its own rules');
+  }
+  // 4.4.0: a colony saved before it keeps the economy it was founded on, whole; what its config holds stays.
+  const { beforeStruggle } = require('./before_struggle');
+  const older = { jobs: { gatherYield: { food: 0.8 } }, agriculture: { harvestPerField: 28, levels: { yieldGain: 0.4 } },
+    herding: { yieldPerAnimalTick: 0.004, tendAt: 8, storeCap: 30 } };
+  for (const from of ['4.2.0', '4.3.0']) {
+    const kept = upgradeSession({ config: structuredClone(older), state: {} }, from, { gameVersion: '4.4.0', defaults: baseConfig }).session.config;
+    assert.deepEqual(kept, beforeStruggle(structuredClone(baseConfig)), `a ${from} colony plays on by its own rules`);
+  }
+  const chosen = upgradeSession({ config: { ...structuredClone(older), climate: { longRains: { enabled: true } } }, state: {} }, '4.3.0', { gameVersion: '4.4.0', defaults: baseConfig });
+  assert.equal(chosen.session.config.climate.longRains.enabled, true, 'a saved value is never overwritten');
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,
@@ -568,6 +638,7 @@ async function main() {
     gatehouseContracts();
     preferenceContracts(directory);
     gameVersionContracts();
+    await saveBytesContracts(directory);
     await scenarioPreviewContracts();
     await menuContracts(settings, directory);
     assert.strictEqual(Math.random, nativeRandom);

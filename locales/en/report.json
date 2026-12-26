@@ -216,7 +216,8 @@
     "trade": "Trade",
     "water_quality": "Water quality",
     "diet": "Diet",
-    "disasters": "Floods and fires"
+    "disasters": "Floods and fires",
+    "barn": "Barn and seed"
   },
   "common": {
     "no_dwarves": "No dwarves left.",
@@ -447,6 +448,7 @@
     "year_good": "a good year",
     "year_ordinary": "an ordinary year",
     "year_poor": "a poor year",
+    "long_rains": " long rains",
     "drought": " drought",
     "climate_note": "This is {now} for crops and herds; the elders foresee {next} next.",
     "no_rare": "None stored yet.",
@@ -499,7 +501,11 @@
     "disasters": "floods {floods}, fires {fires}, houses burnt {burnt}",
     "disasters_flood": "The river stands over its plain; its fields are sown once the water goes.",
     "disasters_damaged": "Houses waiting to be mended or rebuilt: {count}; their dwarves sleep elsewhere.",
-    "disasters_good": "Houses above the flood line, wells near the houses and stone walls keep the colony safe."
+    "disasters_good": "Houses above the flood line, wells near the houses and stone walls keep the colony safe.",
+    "barn": "{sheaves} in sheaves, seed {seed}%, weak {weak}%",
+    "barn_weak": "Many dwarves are too weak to work at full pace: food first, whatever else waits.",
+    "barn_seed": "The seed kept will not sow every field next spring: buy, hunt or gather before eating it.",
+    "barn_good": "Seed for the spring is set aside and the hands are strong."
   },
   "buildings": {
     "house_one": "{count} house",

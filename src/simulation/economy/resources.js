@@ -2,6 +2,7 @@
 
 const { composeModifiers } = require('../modifier_ledger');
 const { getWorldYieldFactor } = require('../land/world_profile');
+const { sheavesOf } = require('../land/threshing');
 const { clamp } = require('../../utils');
 const { getClanEffects } = require('../../identity/clans');
 const { getSeasonModifier } = require('../season');
@@ -153,7 +154,22 @@ function shouldPauseBrewing(state, config) {
   if (threshold > 0 && getStockpileRatio(state, config, 'food') < threshold) {
     return true;
   }
+  if (breadShortUntilHarvest(state, config)) return true;
   return isBeerReserveFull(state, config, breweryConfig);
+}
+
+// Bread before ale (STRUGGLE.md 4.11, `workPlan.brewing.breadFirst`): whether the food in store, sheaves counted, falls
+// short of the colony's need until the next harvest begins. The crown limited the grain that could be brewed in
+// the famine of 1315.
+function breadShortUntilHarvest(state, config) {
+  const brewing = (config.workPlan && config.workPlan.brewing) || {};
+  const need = Number((state.production && state.production.needPerTick && state.production.needPerTick.food) || 0);
+  if (brewing.breadFirst !== true || !(need > 0)) return false;
+  const seasonTicks = Math.max(1, Number(config.seasons.durationTicks));
+  const year = seasonTicks * config.seasons.order.length;
+  const harvest = seasonTicks * config.seasons.order.indexOf('autumn');
+  const left = year - (((Number(state.tick || 0) - harvest) % year) + year) % year;
+  return Number(state.stockpile.food || 0) + Number(state.stockpile.provisions || 0) + sheavesOf(state) < need * left;
 }
 
 // Check whether beer stocks exceed the configured multiple of the drinking reserve target.
@@ -258,26 +274,44 @@ function createResourceNode(state, config, resourceId, x, y, capacityOverride, s
 // Claims of the gather jobs already under way for a resource (Q1): the tiles they head for and how many trips each
 // node already serves. Without them every gatherer of a house ran to the same nearest well or river tile; one got
 // the water and the rest chased the next tile, while wells further out stood full. Derived from state.jobs.
-function gatherClaims(state, resourceId, exceptJobId = null) {
+function gatherClaims(state, resourceId, config, exceptJobId = null) {
   const tiles = new Set();
   const nodes = new Map();
+  // On an open river the carriers do not wait for one another (`resources.openRivers`).
+  const open = resourceId === 'water' && config && config.resources && config.resources.openRivers === true;
   for (const job of state.jobs || []) {
     if (job.type !== 'gather' || job.resource !== resourceId || job.id === exceptJobId || !job.target) continue;
     if (job.nodeId) nodes.set(job.nodeId, (nodes.get(job.nodeId) || 0) + 1);
-    else tiles.add(`${job.target.x},${job.target.y}`);
+    else if (!open) tiles.add(`${job.target.x},${job.target.y}`);
   }
   return { tiles, nodes };
+}
+
+// What a well can refill at each regrowth of this season, for the carriers still on their way (STRUGGLE.md 4.11,
+// `resources.claimRefill`): counted as empty, a well that refills several times while they walk admits only the few its
+// stock serves at once, and the rest go farther. A full well holds no more. 0 with the switch off.
+function refillEach(resourceId, state, config) {
+  const resources = config.resources || {};
+  const regen = resources.nodeRegen || {};
+  if (resources.claimRefill !== true || resourceId !== 'water') return 0;
+  const scale = regen.scale && Number.isFinite(Number(regen.scale.water)) ? Number(regen.scale.water) : 1;
+  return Math.max(0, Number(regen.amount || 0)) * scale * getSeasonModifier(state, 'nodeRegen', 1) * getWeatherModifier(state, config, 'nodeRegen', 1);
 }
 
 function createGatherJob(resourceId, state, config, dwarf) {
   const resources = config.resources || {};
   const useTerrainTiles = resources.useTerrainTiles === true;
-  const claims = gatherClaims(state, resourceId);
+  const claims = gatherClaims(state, resourceId, config);
   // A node is worth a trip while what is left after the trips already coming is at least half a trip's yield.
   const perTrip = Math.max(1e-6, Number((config.jobs && config.jobs.gatherYield && config.jobs.gatherYield[resourceId]) ?? 1));
+  const refill = refillEach(resourceId, state, config);
+  const interval = Math.max(1, Number((resources.nodeRegen || {}).intervalTicks || 1));
+  const homeOf = refill > 0 && dwarf ? state.structures.find((structure) => structure.id === dwarf.homeId) || dwarf : null;
+  const onTheWay = (node) => (homeOf && node.source !== 'cistern'
+    ? Math.min(refill, Number(node.capacity || 0)) * (Math.abs(node.x - homeOf.x) + Math.abs(node.y - homeOf.y)) / interval : 0);
   const nodes = state.nodes.filter(
     (node) => node.id === resourceId
-      && Number(node.remaining || 0) - (claims.nodes.get(node.nodeId) || 0) * perTrip >= 0.5 * perTrip,
+      && Number(node.remaining || 0) + onTheWay(node) - (claims.nodes.get(node.nodeId) || 0) * perTrip >= 0.5 * perTrip,
   );
   // The nearest source is looked for from the carrier's home (`resources.gatherAnchor` "home", the default) or from
   // where the carrier stands ("position"): with many dwarves in one raised house, home anchoring sent a carrier
@@ -425,8 +459,11 @@ function getGatherYield(config, resourceId, node, state) {
   const specific = jobs.gatherYield && jobs.gatherYield[resourceId];
   const value = specific !== undefined ? specific : jobs.defaultGatherYield;
   const baseYield = Math.max(0, Number(value ?? 1));
-  const season = getSeasonModifier(state, 'gatherYield', 1);
-  const weather = getWeatherModifier(state, config, 'gatherYield', 1);
+  // A pail holds as much in winter as in summer (STRUGGLE.md 4.11, `jobs.seasonalWater` false): the season and the
+  // weather act on the water that wells and rivers give, not on what a carrier brings home.
+  const steady = resourceId === 'water' && jobs.seasonalWater === false;
+  const season = steady ? 1 : getSeasonModifier(state, 'gatherYield', 1);
+  const weather = steady ? 1 : getWeatherModifier(state, config, 'gatherYield', 1);
   const myths = getMythMultiplier(state, config, 'gatherYield', 1);
   const worldEvents = getWorldEventModifier(state, 'gatherYield', 1);
   const festival = getFestivalModifier(state, 'gatherYield', 1);

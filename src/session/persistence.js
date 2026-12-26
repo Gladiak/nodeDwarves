@@ -3,11 +3,11 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const v8 = require('v8');
 const { validateGameSession } = require('./game_session');
 const { getYear } = require('../simulation/map_layers');
 const { loadConfig } = require('../config');
 const { getDataRoot } = require('./data_root');
+const { serializeSave, deserializeSave } = require('./save_bytes');
 const { GAME_VERSION, getSaveVersion, assertLoadable, upgradeSession } = require('./game_version');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -143,7 +143,7 @@ function encodeSave(session, reason = 'manual') {
     nodeMajor: Number(process.versions.node.split('.')[0]),
     savedAt: new Date().toISOString(),
     summary: summarizeSession(session, reason),
-    data: v8.serialize(session).toString('base64'),
+    data: serializeSave(session).toString('base64'),
   };
   // The envelope is the body's JSON with the checksum as its last key: the same bytes as stringifying
   // { ...body, checksum }, without serializing the multi-megabyte payload a second time.
@@ -169,7 +169,7 @@ function decodeSave(text, options = {}) {
   if (options.summaryOnly) return { summary: body.summary, savedAt: body.savedAt, gameVersion };
   // An older release's colony is upgraded in memory before validation; its next checkpoint is written
   // by this version. Missing config keys come from the default config.json.
-  const decoded = v8.deserialize(Buffer.from(body.data, 'base64'));
+  const decoded = deserializeSave(Buffer.from(body.data, 'base64'));
   if (!decoded || typeof decoded !== 'object') throw new Error('Incomplete saved game.');
   const defaults = { ...(options.defaults || loadConfig()) };
   delete defaults.kingdoms;

@@ -140,7 +140,7 @@ function buildLegendPanel(state, config, runtime, options = {}) {
   const contentWidth = Math.max(1, innerWidth - 1);
   const innerHeight = Math.max(1, height - 2);
 
-  const { legendParts, terrainParts, weatherParts, ruinParts } = buildLegendSections(config, {
+  const { legendParts, terrainParts, weatherParts, ruinParts, disasterParts, hardshipParts } = buildLegendSections(config, {
     detailed: true,
     underrealmActive: getActiveUnderrealmDepth(state) > 0,
   });
@@ -150,6 +150,10 @@ function buildLegendPanel(state, config, runtime, options = {}) {
   const mapRows = buildColumns(terrainParts, contentWidth, 4, 2);
   if (weatherParts.length) mapRows.push(...buildColumns(weatherParts, contentWidth, 4, 2));
   pushSection(content, 'MAP', contentWidth, mapRows, config);
+  // What floods and fires leave on the map for a while (display.disasters_view).
+  if (disasterParts && disasterParts.length) pushSection(content, 'DISASTERS', contentWidth, buildColumns(disasterParts, contentWidth, 2, 2), config);
+  // Hunger and drought (display.hardship_view).
+  if (hardshipParts && hardshipParts.length) pushSection(content, 'HARDSHIP', contentWidth, buildColumns(hardshipParts, contentWidth, 2, 2), config);
   // The ruins (display.ruins) are scenery: their section follows the map's, on the next page when it is full.
   if (ruinParts && ruinParts.length) pushSection(content, 'RUINS', contentWidth, buildColumns(ruinParts, contentWidth, 3, 2), config);
   pushSection(content, 'MARKS', contentWidth, buildMarkColumns(contentWidth, config), config);

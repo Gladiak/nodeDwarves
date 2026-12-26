@@ -22,7 +22,7 @@
 // are cached by the data they are built from. Without the routes (hunting off) or with the option off the herds
 // keep the old drawing (the head and its fixed offsets).
 
-const { normalizeDayNight, darknessAt } = require('./day_night');
+const { normalizeDayNight, darknessAt, middayOf } = require('./day_night');
 const {
   grazable, forestEdge, disturbanceCells, quietDistances, computeRangeSites,
 } = require('../../simulation/land/wild_ranges');
@@ -100,8 +100,9 @@ function rangeSites(state, settings, layers, quiet, routes, kind) {
 function restingNow(config, tick) {
   const cycle = normalizeDayNight(config) || DEFAULT_CYCLE;
   if (darknessAt(cycle, tick) >= 0.5) return true;
-  const phase = ((Math.floor(Number(tick) || 0) % cycle.cycleTicks) + cycle.cycleTicks) % cycle.cycleTicks;
-  return phase >= cycle.dayTicks * 0.4 && phase < cycle.dayTicks * 0.6;
+  const noon = middayOf(cycle, tick);
+  const rest = (cycle.sky ? cycle.cycleTicks : cycle.dayTicks) * 0.1;
+  return tick >= noon - rest && tick < noon + rest;
 }
 
 function glyphCount(settings, animals) {

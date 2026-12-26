@@ -24,7 +24,7 @@ const { buildGridBase } = require('../../src/render/map/grid');
 const { createInitialState } = require('../../src/state');
 const { buildRuntime } = require('../../src/runtime');
 const { renderFrame } = require('../../src/render');
-const { normalizeDayNight } = require('../../src/render/map/day_night');
+const { normalizeDayNight, midnightNear } = require('../../src/render/map/day_night');
 const { buildLegendSections } = require('../../src/render/panels/legend');
 const carto = require('../../src/render/map/cartography');
 const { drawMapFrame } = require('../../src/render/map/map_frame');
@@ -222,7 +222,7 @@ function checkNight() {
     return String(renderFrame(view, config, runtime, { animationMs: 1000 }));
   };
   const seaDay = config.display.colors.map.carto_sea_bg.match(BACKGROUND).slice(1).map(Number);
-  const night = frameAt(settings.dayTicks + settings.transitionTicks + Math.floor(settings.nightTicks / 2));
+  const night = frameAt(midnightNear(settings, 0));
   const dayCodes = new Set(Object.entries(config.display.colors.map).filter(([key]) => key.startsWith('carto_'))
     .map(([, code]) => (code.match(BACKGROUND) || [null])[0]).filter(Boolean));
   const left = [...night.matchAll(/48;2;\d+;\d+;\d+m/g)].filter((m) => dayCodes.has(m[0]));

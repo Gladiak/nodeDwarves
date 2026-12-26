@@ -37,6 +37,71 @@ const RELEASE_4_1_SWITCHES = [
   'trade.money.enabled', 'trade.caravans.enabled', 'trade.export.enabled', 'trade.spending.enabled', 'trade.house.enabled',
 ];
 
+// The rules 4.3.0 changes in saved colonies (REALISM.md R1-R3 and R6, E288-E301): dropped from the saved config, so the
+// load takes them from the running rules, on in a Classic colony and off in a World map hold (`colonyOverrides`).
+// A 4.2.0 colony holds only the first, saved as 0; the others are those of a development build saved with them off.
+const RELEASE_4_3_FROM_DEFAULTS = [
+  'agriculture.tend.workTicks', 'agriculture.calendar.enabled', 'herding.hay.enabled', 'health.waterQuality.enabled',
+  'health.diet.enabled', 'disasters.floods.enabled', 'disasters.fires.enabled', 'outposts.dryPopulationPer',
+];
+
+// The food, water and family rules of a colony saved before 4.4.0 (STRUGGLE.md, E299-E305). They belong together: the
+// new costs on the old yields would starve a colony no one led into it, so it keeps the economy it was founded on, in
+// its later Ages too. Only values its saved config lacks are written.
+const RELEASE_4_4_KEEP = {
+  'demography.births.enabled': false,
+  'population.death.frailty.enabled': false,
+  'agriculture.reaping.enabled': false,
+  'agriculture.sowToReap.enabled': false,
+  'agriculture.clearing.workTicks': 100,
+  'agriculture.clearing.hands': 1,
+  'agriculture.threshing.enabled': false,
+  'agriculture.seed.enabled': false,
+  'agriculture.plan.perVillage': false,
+  'herding.murrain.enabled': false,
+  'herding.hay.slaughterYield': 4,
+  'climate.irrigatedYears.enabled': false,
+  'climate.longRains.enabled': false,
+  'health.weakness.enabled': false,
+  'health.shortRations.enabled': false,
+  'health.famine.enabled': false,
+  'health.diet.needs.protein.minShare': 0.05,
+  'health.diet.needs.greens.minShare': 0.02,
+  'health.diet.forage.ahead.storeShare': 0.03,
+  'preservation.spoilage.grainPerTick': 0,
+  'raids.spatial.bellSight': 0,
+  'workPlan.thirstFirst.share': 0,
+  'workPlan.nearestWork': false,
+  'workPlan.brewing.breadFirst': false,
+  'waterWorks.perVillage': false,
+  'resources.nodeRegen.scale.water': 1,
+  'resources.claimRefill': false,
+  'resources.openRivers': false,
+  'jobs.gatherYield.water': 1,
+  'jobs.seasonalWater': true,
+};
+
+// Whether a config holds a dotted path.
+function hasPath(config, path) {
+  let node = config;
+  for (const key of path.split('.')) {
+    if (!node || typeof node !== 'object' || !(key in node)) return false;
+    node = node[key];
+  }
+  return true;
+}
+
+// Drop a dotted config path, if the config has it.
+function dropPath(config, path) {
+  const keys = path.split('.');
+  let node = config;
+  for (const key of keys.slice(0, -1)) {
+    node = node && typeof node[key] === 'object' ? node[key] : null;
+    if (!node) return;
+  }
+  delete node[keys[keys.length - 1]];
+}
+
 // Set a dotted config path, creating the objects on the way.
 function setPath(config, path, value) {
   const keys = path.split('.');
@@ -134,6 +199,24 @@ const MIGRATIONS = [
       delete state.reproductionStats.crowdingFactorSum;
     }
   } },
+  // 4.3.0: realism (REALISM.md R1-R3 and R6, E288-E301): water and disease, the farming calendar and haymaking, diet,
+  // floods and fires, and the second village of a colony short of water. The rules come from the defaults on load
+  // (`RELEASE_4_3_FROM_DEFAULTS`). The new saved state (`state.disasters`, the health, herd and crop records) is
+  // created on the first tick that needs it, so nothing else in the graph needs lifting.
+  { to: '4.3.0', migrate: (session) => {
+    const config = session && session.config;
+    if (!config) return;
+    for (const path of RELEASE_4_3_FROM_DEFAULTS) dropPath(config, path);
+  } },
+  // 4.4.0: a colony that struggles (STRUGGLE.md, E299-E305): seed corn, threshing, reaping by a gang, droughts that
+  // reach watered fields, the long rains, murrain, weakness, births as families live them, yields on one scale and the
+  // mends of the water and field work. New colonies play it; one saved before keeps its own rules
+  // (`RELEASE_4_4_KEEP`). The new saved state is created on the first tick that needs it.
+  { to: '4.4.0', migrate: (session) => {
+    const config = session && session.config;
+    if (!config) return;
+    for (const [path, value] of Object.entries(RELEASE_4_4_KEEP)) if (!hasPath(config, path)) setPath(config, path, value);
+  } },
 ];
 
 // The saved-graph shape a version crystallizes: a digest of the session, state and dwarf keys of a
@@ -141,7 +224,7 @@ const MIGRATIONS = [
 // new game version in package.json, a migration above and the new digest here. Q1 re-pinned the digest at the
 // same version: no key was added or removed in code, but the reference game no longer has an idle dwarf at its
 // end, so the optional `idleTarget*` dwarf keys (set only while a dwarf wanders) are absent from the sample.
-const SESSION_SHAPE = { version: '4.2.0', digest: '08b6384712fc335a' };
+const SESSION_SHAPE = { version: '4.4.0', digest: 'fc05a482731480c6' };
 
 // Compare dotted numeric versions: negative when a < b, zero when equal, positive when a > b.
 function compareVersions(a, b) {

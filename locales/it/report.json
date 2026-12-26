@@ -144,7 +144,7 @@
     "concord": "concordia",
     "murmurs": "mormorii",
     "fracture": "frattura",
-    "reckoning": "resa dei conti"
+    "reckoning": "culmine"
   },
   "doctrines": {
     "austerity": "austerità",
@@ -216,7 +216,8 @@
     "trade": "Commercio",
     "water_quality": "Acqua pulita",
     "diet": "Dieta",
-    "disasters": "Alluvioni e incendi"
+    "disasters": "Alluvioni e incendi",
+    "barn": "Granaio e semente"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -292,7 +293,7 @@
     "busy": "Quasi tutti gli adulti lavorano."
   },
   "schism": {
-    "value": "{phase} (pressione {pressure}, legittimità {legitimacy})",
+    "value": "{phase} (pressione {pressure}, consenso {legitimacy})",
     "climax": "Crisi aperta: le fazioni si scontrano proprio ora.",
     "reckoning": "Vicini al punto di rottura: può scoppiare una crisi.",
     "fracture": "Le fazioni si allontanano; riti e decreti le calmano.",
@@ -447,6 +448,7 @@
     "year_good": "un anno buono",
     "year_ordinary": "un anno normale",
     "year_poor": "un anno magro",
+    "long_rains": " grandi piogge",
     "drought": " siccità",
     "climate_note": "È {now} per raccolti e mandrie; per il prossimo gli anziani prevedono {next}.",
     "no_rare": "Ancora nulla in scorta.",
@@ -499,7 +501,11 @@
     "disasters": "alluvioni {floods}, incendi {fires}, case bruciate {burnt}",
     "disasters_flood": "Il fiume ha invaso la sua piana; i campi lì si seminano quando l'acqua si ritira.",
     "disasters_damaged": "Case da riparare o ricostruire: {count}; i loro nani dormono altrove.",
-    "disasters_good": "Case sopra la linea della piena, pozzi vicino alle case e muri di pietra proteggono la colonia."
+    "disasters_good": "Case sopra la linea della piena, pozzi vicino alle case e muri di pietra proteggono la colonia.",
+    "barn": "{sheaves} in covoni, semente {seed}%, deboli {weak}%",
+    "barn_weak": "Molti nani sono troppo deboli per lavorare a pieno ritmo: prima il cibo, poi il resto.",
+    "barn_seed": "La semente non basta per tutti i campi in primavera: comprare, cacciare o raccogliere prima di mangiarla.",
+    "barn_good": "La semente per la primavera è da parte e le braccia sono forti."
   },
   "buildings": {
     "house_one": "{count} casa",
@@ -671,7 +677,7 @@
     "nemeses_other": "{count} nemesi in libertà",
     "sieges": "assedi respinti {held}, persi {lost}",
     "schism": "scisma: {phase}",
-    "schism_evidence": "pressione {pressure}, legittimità {legitimacy}",
+    "schism_evidence": "pressione {pressure}, consenso {legitimacy}",
     "rivalries": "rivalità e rancori si diffondono",
     "rivalries_evidence": "faide {feud}, legami {bonds}",
     "morale": "morale {morale}",

@@ -26,7 +26,7 @@ const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const { renderFrame } = require('../../src/render');
 const { getColorConfig } = require('../../src/render/colors');
-const { normalizeDayNight, darknessAt } = require('../../src/render/map/day_night');
+const { normalizeDayNight, darknessAt, midnightNear } = require('../../src/render/map/day_night');
 const { wildHerdSettings, wildHerdsView, herdsAtCell } = require('../../src/render/map/wild_herds');
 const { herdInfo, lensTranslator } = require('../../src/render/lens/lens_text');
 const { getHuntingSettings } = require('../../src/simulation/land/hunting');
@@ -172,12 +172,13 @@ function checkView(state, config, seed) {
   }
   // Day and night on the ranges: spread out by day, close together at night.
   const cycle = normalizeDayNight(config);
-  const base = Math.floor(state.tick / cycle.cycleTicks) * cycle.cycleTicks;
+  const base = Math.floor(state.tick / cycle.cycleTicks) * cycle.cycleTicks + (cycle.sky ? cycle.cycleTicks * 0.35 : 0);
+  const midnight = midnightNear(cycle, base);
   const at = (tick) => { const copy = { ...state, tick }; return wildHerdsView(copy, config).filter((herd) => herd.range); };
-  const day = at(base + 5); const night = at(base + cycle.dayTicks + cycle.transitionTicks + 5);
+  const day = at(base + 5); const night = at(midnight);
   seen.grazing += day.length;
   seen.resting += night.length;
-  assert.equal(darknessAt(cycle, base + cycle.dayTicks + cycle.transitionTicks + 5), 1, 'the night tick is not night');
+  assert.equal(darknessAt(cycle, midnight), 1, 'the night tick is not night');
   for (const herd of day) {
     assert.equal(herd.mode, 'grazing', `${label}: ${herd.id} not grazing by day`);
     const rest = night.find((entry) => entry.id === herd.id);

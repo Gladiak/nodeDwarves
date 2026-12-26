@@ -2,6 +2,7 @@
 'use strict';
 
 const assert = require('assert/strict');
+const { beforeStruggle } = require('./before_struggle');
 const baseConfig = require('../../src/config').loadConfig();
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
@@ -1220,7 +1221,7 @@ test('map layers: built from terrain, static layers sane (G1 V0d)', (config) => 
 });
 
 test('agriculture: fields planned on the map, seasonal work, harvest booked, fertility bounded (G1 V1)', (config) => {
-  const local = clone(config);
+  const local = beforeStruggle(clone(config));
   const run = () => seeded(808, () => {
     const state = createInitialState(local, runtime);
     const sowSeasons = new Set();
@@ -1556,6 +1557,35 @@ test('knowledge: practice and scholars unlock techniques whose factors apply, sc
   assert.deepEqual(run().state.knowledge, state.knowledge, 'deterministic');
 });
 
+test('outposts: a colony with no site left for a well it needs founds sooner (E301)', (config) => {
+  const { updateOutposts } = require('../../src/simulation/economy/outposts');
+  const { wellSitesSpent } = require('../../src/simulation/economy/water_works');
+  const local = clone(config);
+  Object.assign(local.outposts, { minPopulationPer: 1000, dryPopulationPer: 5, expandBelowLow: 99, expandBelowHigh: 99, planIntervalTicks: 1 });
+  const state = seeded(1919, () => {
+    const made = createInitialState(local, runtime);
+    for (let tick = 0; tick < 20; tick += 1) stepState(made, local, runtime, null, { suppressEndgameReset: true });
+    return made;
+  });
+  const planned = (settings, spent) => {
+    const copy = clone(state);
+    updateOutposts(copy, { ...local, outposts: { ...local.outposts, ...settings } }, runtime, () => spent);
+    return Boolean(copy.outposts.planned);
+  };
+  assert.equal(planned({}, true), true, 'the dry colony plans its next village');
+  assert.equal(planned({}, false), false, 'a colony with room for wells waits for its people');
+  assert.equal(planned({ dryPopulationPer: 0 }, true), false, 'off: the population rule alone');
+  assert.equal(planned({ dryPopulationPer: 999 }, true), false, 'too few dwarves even for a dry colony');
+  // The water works' side: spent only when a well is needed, none is planned and no site is left.
+  const thirsty = clone(state);
+  thirsty.waterWorks.planned = null;
+  // The colony counted as one (a village's own wells are checked in test_struggle_contracts.js).
+  const water = (settings) => ({ ...local, waterWorks: { ...local.waterWorks, perVillage: false, coverage: 1e6, ...settings } });
+  assert.equal(wellSitesSpent(thirsty, water({ minSourceDistance: 500 }), runtime), true, 'no site keeps the distance from a river');
+  assert.equal(wellSitesSpent(thirsty, water({ minSourceDistance: 0 }), runtime), false, 'a site is left');
+  assert.equal(wellSitesSpent(thirsty, water({ minSourceDistance: 500, coverage: 0 }), runtime), false, 'no well needed');
+});
+
 test('outposts: founded by decision far from settlements, never at population thresholds (G1 V11)', (config) => {
   const local = clone(config);
   Object.assign(local.outposts, { enabled: true, minPopulationPer: 5, expandBelowLow: 99, expandBelowHigh: 99, hallCost: {}, planIntervalTicks: 50, minDistance: 12 });
@@ -1741,7 +1771,7 @@ test('work plan: under the levy builders still dig a planned well and raise a pl
 });
 
 test('W2: summer tending, provider tasks for providers only, guards drafted from ordinary work', (config) => {
-  const base = clone(config);
+  const base = beforeStruggle(clone(config));
   const { planWork } = require('../../src/simulation/economy/work_plan');
   const { levyActive } = require('../../src/simulation/people/castes');
   const tendConfig = clone(base);
@@ -1915,7 +1945,8 @@ test('X3 readiness cap: no expedition threshold asks for more than the gear the 
 });
 
 test('v2 alignment: provisions in store, births capped by real supply, finite deep veins (G1 E70)', (config) => {
-  const local = clone(config);
+  // The births' brake on land and stores, before births had a rule of their own (STRUGGLE.md 4.4).
+  const local = beforeStruggle(clone(config));
   // Provisions are food in store for stock-ratio rules.
   const state = seeded(2525, () => createInitialState(local, runtime));
   state.stockpile.food = 0;
@@ -2012,8 +2043,9 @@ test('map density: upgrade-first houses stay within the village quota; apartment
   assert.equal(sizes.length, 15, 'round(88 / 6) households');
   assert(Math.max(...sizes) <= 12, 'no household holds the whole house');
   // Upgrade-first: the same colony raises houses instead of covering the village with level-1 houses.
-  // The houses are built by the v2 work plan, so this part plays the released game (config.json).
-  const released = require('../../src/config').loadConfig();
+  // The houses are built by the v2 work plan, so this part plays the released game's rules (config.json),
+  // on the colonies of the game before STRUGGLE.md, large enough at 4,000 ticks to raise their houses.
+  const released = beforeStruggle(require('../../src/config').loadConfig());
   const play = (threshold) => seeded(2121, () => {
     const local = clone(released);
     local.display.terrain.seed = 101;

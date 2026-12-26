@@ -21,6 +21,9 @@ const { waterQualitySettings, fouledWells, wellLevel } = require('../simulation/
 const { dietSettings, dietShares } = require('../simulation/people/diet');
 const { floodSettings, activeFlood } = require('../simulation/land/flood_plain');
 const { fireSettings } = require('../simulation/economy/fires');
+const { seedSettings } = require('../simulation/land/seed_corn');
+const { threshingSettings, sheavesOf } = require('../simulation/land/threshing');
+const { colonyWeakness } = require('../simulation/people/weakness');
 const { collectVitals, resolveYearTicks } = require('./vitals');
 const { getSectionValue } = require('./telemetry');
 const { ageName, seasonLabel, seasonName, nextRenown } = require('./calendar');
@@ -353,6 +356,7 @@ function collectColonyFacts(state, config, context = {}) {
     waterQuality: describeWaterQuality(safeState, config),
     diet: describeDiet(safeState, config),
     disasters: describeDisasters(safeState, config),
+    barn: describeBarn(safeState, config),
     trade: describeTrade(safeState),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
@@ -1110,6 +1114,29 @@ function describeDisasters(state, config) {
     flooding: floods && Boolean(activeFlood(state)), damaged: (state.structures || []).filter((structure) => structure && structure.damage).length };
 }
 
+// STRUGGLE.md: the barn: the sheaves still to thresh, the seed kept against what the fields take, and the share of the
+// dwarves too weak to work at full pace; null with threshing, seed corn and weakness all off.
+function describeBarn(state, config) {
+  const seed = seedSettings(config);
+  const weak = colonyWeakness(state, config);
+  if (!seed.enabled && !threshingSettings(config).enabled && !weak.enabled) return null;
+  const fields = (state.structures || []).filter((s) => s && s.type === 'field' && s.crop && !s.crop.resting).length;
+  const stock = state.agriculture && state.agriculture.seed !== undefined ? Number(state.agriculture.seed) : seed.foundingFields * seed.perField;
+  const need = fields * seed.perField;
+  return { sheaves: Math.round(sheavesOf(state)), seedShare: seed.enabled && need > 0 ? stock / need : 1, weak: weak.weak,
+    season: state.season && state.season.name };
+}
+
+function assessBarn(barn, tr) {
+  const label = tr('report.rows.barn');
+  const pct = (value) => Math.round(value * 100);
+  const value = tr('report.economy.barn', { sheaves: barn.sheaves, seed: Math.min(999, pct(barn.seedShare)), weak: pct(barn.weak) });
+  if (barn.weak >= 0.2) return { label, status: STATUS_BAD, value, note: tr('report.economy.barn_weak') };
+  // The seed is judged from the harvest to the sowing; in summer the store is empty by right.
+  if (barn.seedShare < 0.8 && barn.season === 'winter') return { label, status: STATUS_WATCH, value, note: tr('report.economy.barn_seed') };
+  return { label, status: STATUS_GOOD, value, note: tr('report.economy.barn_good') };
+}
+
 function assessDisasters(disasters, tr) {
   const label = tr('report.rows.disasters');
   const value = tr('report.economy.disasters', { floods: disasters.floods, fires: disasters.fires, burnt: disasters.burnt });
@@ -1168,7 +1195,7 @@ function buildEconomyPage(facts, config) {
     productionRows.push({
       label: tr('report.rows.climate'),
       status: climate.current.index >= 0.9 ? STATUS_GOOD : climate.current.index >= 0.75 ? STATUS_WATCH : STATUS_BAD,
-      value: `x${climate.current.index.toFixed(2)}${climate.current.drought ? tr('report.economy.drought') : ''}`,
+      value: `x${climate.current.index.toFixed(2)}${climate.current.drought ? tr('report.economy.drought') : ''}${climate.current.rains ? tr('report.economy.long_rains') : ''}`,
       note: tr('report.economy.climate_note', { now: word(climate.current.index), next: word(climate.omen) }),
     });
   }
@@ -1179,6 +1206,7 @@ function buildEconomyPage(facts, config) {
   if (facts.waterQuality) productionRows.push(assessWaterQuality(facts.waterQuality, tr));
   if (facts.diet) productionRows.push(assessDiet(facts.diet, tr));
   if (facts.disasters) productionRows.push(assessDisasters(facts.disasters, tr));
+  if (facts.barn) productionRows.push(assessBarn(facts.barn, tr));
   if (facts.trade) productionRows.push(assessTrade(facts.trade, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });

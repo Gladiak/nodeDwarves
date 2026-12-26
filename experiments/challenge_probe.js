@@ -165,18 +165,27 @@ function buildTasks(options, baseConfig) {
   return tasks;
 }
 
+// The levers a `held_levers` game drew, by its action stream.
+const heldLevers = new WeakMap();
+
 // Synthetic action envelope for one decision (null = no action fields).
 function buildAction(player, config, rng) {
   if (player === 'default') return null;
   // Lever players (game v2 skill headroom, STRATEGY.md G1-M): random lever values each decision, or a
   // deliberately poor fixed setting (few providers, no winter reserve, bold families, no sanitation,
   // overhunting and clear-cutting); the council fills nothing they set.
-  if (player === 'random_levers' || player === 'neglect_levers') {
+  // Redrawn at every decision, random levers average out near the defaults, so two more players tell them apart:
+  // `mid_levers` holds every lever at its default (0.5), `held_levers` draws each lever once and keeps it all game.
+  if (player === 'held_levers' && heldLevers.has(rng)) return { levers: { ...heldLevers.get(rng) } };
+  if (['random_levers', 'neglect_levers', 'held_levers', 'mid_levers'].includes(player)) {
     const definitions = (config.ai.levers && config.ai.levers.definitions) || {};
     const poor = { providers: 0, winter: 0, family: 1, health: 0, guards: 0, delvers: 1, hunting: 1, logging: 1,
-      research: 0, expansion: 0, reserves: 0, growth: 1, builders: 1, deep: 1, ventures: 1 };
+      research: 0, expansion: 0, reserves: 0, growth: 1, builders: 1, deep: 1, ventures: 1, land: 0 };
     const levers = {};
-    for (const name of Object.keys(definitions).sort()) levers[name] = player === 'random_levers' ? rng() : (poor[name] ?? 0.5);
+    for (const name of Object.keys(definitions).sort()) {
+      levers[name] = player === 'mid_levers' ? 0.5 : player === 'neglect_levers' ? (poor[name] ?? 0.5) : rng();
+    }
+    if (player === 'held_levers') heldLevers.set(rng, { ...levers });
     return { levers };
   }
   const low = Number(config.ai.minWeight ?? 0);

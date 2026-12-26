@@ -17,6 +17,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ALLOWED_FILE = path.join(__dirname, 'config_missing_allowed.json');
 const { loadConfig, hasConfigPath, unknownOverridePaths, applyConfigSets } = require(path.join(ROOT, 'src', 'config'));
+const { beforeStruggle } = require('./before_struggle');
 
 // Every override block of the config, with its name.
 function overrideBlocks(config) {
@@ -62,15 +63,16 @@ function testStrictSets() {
   assert.throws(() => applyConfigSets(structuredClone(config), ['fishing.intensity']), /path=value/);
 }
 
-// Play seeded games with the config read tracer and return the missing keys they read.
-function tracedMissingReads(seeds, ticks) {
+// Play seeded games with the config read tracer and return the missing keys they read: the game as it is, and the
+// larger colonies of the game before STRUGGLE.md, which reach more of its systems.
+function tracedMissingReads(games, ticks) {
   const { install, takeReads } = require(path.join(ROOT, 'scripts', 'tools', 'config_trace'));
   install();
   const { buildRuntime } = require(path.join(ROOT, 'src', 'runtime'));
   const { createInitialState } = require(path.join(ROOT, 'src', 'state'));
   const { stepState } = require(path.join(ROOT, 'src', 'simulation'));
-  for (const seed of seeds) {
-    const config = loadConfig();
+  for (const [seed, prepare] of games) {
+    const config = prepare(loadConfig());
     config.display.terrain.seed = seed;
     const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
     const nativeRandom = Math.random;
@@ -92,7 +94,7 @@ function tracedMissingReads(seeds, ticks) {
 }
 
 function testMissingReads() {
-  const seen = tracedMissingReads([101, 606], 6000);
+  const seen = tracedMissingReads([[101, beforeStruggle], [606, beforeStruggle], [101, (config) => config]], 6000);
   const allowed = JSON.parse(fs.readFileSync(ALLOWED_FILE, 'utf8'));
   if (process.env.CONFIG_MISSING_WRITE === '1') {
     fs.writeFileSync(ALLOWED_FILE, `${JSON.stringify(seen, null, 2)}\n`);

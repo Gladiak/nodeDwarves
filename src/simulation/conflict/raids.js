@@ -324,6 +324,7 @@ function spatialSettings(raidConfig) {
     strikeCooldown: Math.max(0, Math.floor(num(raw.strikeCooldown))),
     shelterAnyHouse: raw.shelterAnyHouse === true,
     bellRange: Math.max(0, Math.floor(num(raw.bellRange))),
+    bellSight: Math.max(0, Math.floor(num(raw.bellSight))),
   };
 }
 
@@ -605,6 +606,12 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+// Whether a village's bell rings now: all through a raid, or with `bellSight` while its watch sees a live beast.
+function bellRings(raid, center, settings) {
+  return !(settings.bellSight > 0) || (raid.beasts || []).some((beast) => !beast.dead
+    && Math.abs(beast.x - center.x) + Math.abs(beast.y - center.y) <= settings.bellSight);
+}
+
 // Whether a dwarf runs home before the raid: always in the old raids; with raids of place within `bellRange` of a
 // village centre (the alarm bell) or once a live beast is within `raids.spatial.alarmRange` of it (until then it keeps
 // working).
@@ -613,9 +620,11 @@ function raidAlarm(state, config, dwarf) {
   if (!raid || !raid.active) return false;
   const settings = spatialSettings((config && config.raids) || {});
   if (!settings.enabled) return true;
-  // The village's alarm bell: within `bellRange` of a village centre every dwarf stays inside for the whole raid.
+  // The village's alarm bell: within `bellRange` of a village centre every dwarf stays inside, for the whole raid or,
+  // with `bellSight`, only while a live beast is that near to the village (STRUGGLE.md 4.11).
   if (settings.bellRange > 0 && (state.villages || []).some((village) => village.center
-    && Math.abs(village.center.x - dwarf.x) + Math.abs(village.center.y - dwarf.y) <= settings.bellRange)) return true;
+    && Math.abs(village.center.x - dwarf.x) + Math.abs(village.center.y - dwarf.y) <= settings.bellRange
+    && bellRings(raid, village.center, settings))) return true;
   return (raid.beasts || []).some((beast) => !beast.dead && Math.abs(beast.x - dwarf.x) + Math.abs(beast.y - dwarf.y) <= settings.alarmRange);
 }
 

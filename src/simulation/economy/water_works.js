@@ -9,7 +9,7 @@
 const { registerTaskProvider } = require('./v2_tasks');
 const { createStructure, getVillageCenter, isBuildableCell } = require('./structures');
 const { hasInputs, consumeInputs, createResourceNode } = require('./resources');
-const { potentialWaterPerTick } = require('../people/demography');
+const { potentialWaterPerTick, wellWaterPerTick } = require('../people/demography');
 const { isBrackishCell } = require('../../state/sea');
 const { waterQualitySettings, siteGuard, sitingActive, wellLevel } = require('../people/water_quality');
 
@@ -28,6 +28,8 @@ function getWaterWorksSettings(config) {
     buildTicks: Math.max(1, num(raw.buildTicks, 45)),
     // X2 (S5): null means no cap; wells stop where the capacity covers the need or no site is left.
     maxWells: raw.maxWells === null ? Infinity : Math.max(0, Math.floor(num(raw.maxWells, 40))),
+    // STRUGGLE.md 4.11: every village plans its own wells, not the colony as a whole.
+    perVillage: raw.perVillage === true,
     minSourceDistance: Math.max(0, Math.floor(num(raw.minSourceDistance, 0))),
     // E176: the work plan gathers a waiting well's materials up to its cost (work_plan `plannedWellInputs`).
     gatherCost: raw.gatherCost === true,
@@ -50,16 +52,62 @@ function updateWaterWorks(state, config, runtime) {
   if (quality.enabled) planDeepening(state, runtime, quality, record);
   if (record.planned && !isBuildableCell(state, runtime, record.planned.x, record.planned.y)) record.planned = null;
   if (record.planned) return;
+  if (!wellWanted(state, config, settings)) return;
+  record.planned = findWellSite(state, config, runtime, settings);
+}
+
+// Whether the water in reach falls short of the need's `coverage` and one more well is allowed.
+function wellWanted(state, config, settings) {
   const need = num(state.production && state.production.needPerTick && state.production.needPerTick.water);
-  if (!(need > 0)) return;
+  if (!(need > 0)) return false;
   const wells = (state.structures || []).filter((s) => s.type === 'well').length;
-  if (wells >= settings.maxWells) return;
-  if (potentialWaterPerTick(state, config) >= need * settings.coverage) return;
+  if (settings.perVillage) return wells < settings.maxWells && thirstyVillages(state, config, settings).length > 0;
+  return wells < settings.maxWells && potentialWaterPerTick(state, config) < need * settings.coverage;
+}
+
+const steps = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+// The village centres whose wells fall short of `coverage` x what the dwarves housed there drink, the shortest first
+// (STRUGGLE.md 4.11, `waterWorks.perVillage`). Fresh water within `minSourceDistance` of the centre is enough.
+function thirstyVillages(state, config, settings) {
+  const centers = (state.villages || []).map((village) => village.center).filter(Boolean);
+  const dwarves = state.dwarves || [];
+  if (!centers.length || !dwarves.length) return [];
+  const nearest = (at) => centers.reduce((best, c, i) => (steps(at, c) < steps(at, centers[best]) ? i : best), 0);
+  const homes = new Map((state.structures || []).filter((s) => s.type === 'house').map((s) => [s.id, nearest(s)]));
+  const people = centers.map(() => 0);
+  for (const dwarf of dwarves) people[homes.has(dwarf.homeId) ? homes.get(dwarf.homeId) : nearest(dwarf)] += 1;
+  const wells = centers.map(() => 0);
+  // A brackish coastal well gives nothing (coastal_water.js).
+  for (const node of state.nodes || []) if (node.id === 'water' && node.source !== 'cistern' && !node.brackish) wells[nearest(node)] += 1;
+  const drinks = num(state.production.needPerTick.water) / dwarves.length * settings.coverage;
+  const perWell = wellWaterPerTick(config);
+  return centers.map((center, i) => ({ center, short: people[i] * drinks - wells[i] * perWell }))
+    .filter((v) => v.short > 0 && !naturalSourceWithin(state, config, v.center.x, v.center.y, settings.minSourceDistance))
+    .sort((a, b) => b.short - a.short).map((v) => v.center);
+}
+
+// The next well's site: near a village, then out to `maxSiteRadius`, or null when none is left.
+function findWellSite(state, config, runtime, settings) {
   // REALISM.md R1 siting: while the rule holds, a well keeps `reach` from every latrine and planned latrine site.
+  const quality = waterQualitySettings(config);
   const health = state.health || {};
   const guard = sitingActive(state, quality) ? siteGuard(state, quality.sources, health.planned || [], quality.reach) : null;
-  record.planned = pickWellSite(state, config, runtime, settings, settings.siteRadius, guard)
-    || (settings.maxSiteRadius > settings.siteRadius ? pickWellSite(state, config, runtime, settings, settings.maxSiteRadius, guard) : null);
+  const pick = (centers) => pickWellSite(state, config, runtime, settings, settings.siteRadius, guard, centers)
+    || (settings.maxSiteRadius > settings.siteRadius ? pickWellSite(state, config, runtime, settings, settings.maxSiteRadius, guard, centers) : null);
+  if (!settings.perVillage) return pick(null);
+  for (const center of thirstyVillages(state, config, settings)) {
+    const site = pick([center]);
+    if (site) return site;
+  }
+  return null;
+}
+
+// Whether the colony needs another well and no village has a site left for it (read by outposts.js; read-only).
+function wellSitesSpent(state, config, runtime) {
+  const settings = getWaterWorksSettings(config);
+  if (state.waterWorks && state.waterWorks.planned) return false;
+  return wellWanted(state, config, settings) && !findWellSite(state, config, runtime, settings);
 }
 
 // REALISM.md R1, the water table: once the colony's water ran short in a drought (a thirsty dwarf in a drought year,
@@ -90,9 +138,9 @@ function planDeepening(state, runtime, quality, record) {
 
 // The best well site within `radius` of a village centre: off fertile land and water, buildable, away from natural
 // sources (E70), spread from other wells, then closest to the centre; null when none is left.
-function pickWellSite(state, config, runtime, settings, radius, guard = null) {
-  const centers = Array.isArray(state.villages) && state.villages.length
-    ? state.villages.map((v) => v.center).filter(Boolean) : [getVillageCenter(state, runtime)].filter(Boolean);
+function pickWellSite(state, config, runtime, settings, radius, guard = null, only = null) {
+  const centers = only || (Array.isArray(state.villages) && state.villages.length
+    ? state.villages.map((v) => v.center).filter(Boolean) : [getVillageCenter(state, runtime)].filter(Boolean));
   let best = null;
   let bestScore = Infinity;
   for (const c of centers) {
@@ -203,4 +251,4 @@ registerTaskProvider({
   },
 });
 
-module.exports = { getWaterWorksSettings, updateWaterWorks };
+module.exports = { getWaterWorksSettings, updateWaterWorks, wellSitesSpent };

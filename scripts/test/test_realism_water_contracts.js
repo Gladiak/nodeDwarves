@@ -15,6 +15,7 @@
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
+const { beforeStruggle } = require('./before_struggle');
 const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
@@ -44,7 +45,7 @@ function mulberry32(seed) {
 // The game's config, water quality on when `on`, its siting rule when `siting`, learned after a traced outbreak
 // when `learn` (each well outbreak traced with `traceChance`).
 function gameConfig(on, siting = true, learn = false, traceChance = 1) {
-  const config = loadConfig();
+  const config = beforeStruggle(loadConfig());
   config.display.terrain = { ...(config.display.terrain || {}), seed: SEED };
   config.health.waterQuality.enabled = on;
   config.health.waterQuality.siting = siting;

@@ -26,6 +26,8 @@ function getPreservationSettings(config) {
   const plan = raw.plan || {};
   return {
     freshSpoil: Math.min(1, Math.max(0, num(spoilage.freshPerTick, 0.004))),
+    // STRUGGLE.md 4.12: threshed grain among the fresh food keeps as grain does (0: it spoils like the rest).
+    grainSpoil: Math.min(1, Math.max(0, num(spoilage.grainPerTick, 0))),
     provisionSpoil: Math.min(1, Math.max(0, num(spoilage.provisionsPerTick, 0.0002))),
     granaryCapacity: Math.max(1, num(raw.granaryCapacity, 150)),
     batch: Math.max(1, num(raw.batch, 10)),
@@ -99,7 +101,10 @@ function updatePreservation(state, config, runtime) {
   const settings = getPreservationSettings(config);
   const record = ensurePreservationState(state);
   const stock = state.stockpile;
-  const freshLoss = num(stock.food) * settings.freshSpoil;
+  const grain = settings.grainSpoil > 0 ? Math.min(num(stock.food), num(state.agriculture && state.agriculture.grain)) : 0;
+  const grainLoss = grain * settings.grainSpoil;
+  const freshLoss = grain > 0 ? (num(stock.food) - grain) * settings.freshSpoil + grainLoss : num(stock.food) * settings.freshSpoil;
+  if (grain > 0) state.agriculture.grain -= grainLoss;
   // Dried and salted fish among the provisions keeps longer (fishing, FISHING.md 5.6).
   const fish = fishingEnabled(config) && state.fishery;
   const provisionRate = settings.provisionSpoil * getTechniqueFactor(state, config, 'smoking');

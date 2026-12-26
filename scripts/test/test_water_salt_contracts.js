@@ -186,10 +186,12 @@ function checkOn() {
   const config = gameConfig(true);
   const weirSettings = config.fishing.weirs;
   const share = config.fishing.runs.share;
+  let saltedMost = 0;
   const { state, runtime } = play(config, TICKS, (s) => {
     const salt = saltStock(s);
     assert.ok(salt >= -1e-9, `salt in store is never negative (${salt})`);
     assert.ok(salt <= 2 * config.salt.target + 2, `salt in store stays within its bounds (${salt})`);
+    saltedMost = Math.max(saltedMost, Number((s.fishery && s.fishery.slow && s.fishery.slow.salted) || 0));
     for (const weir of (s.fishery && s.fishery.weirs) || []) assert.ok(weir.trap <= weirSettings.trapCap + 1e-9, 'a trap holds at most its cap');
     for (const book of Object.values((s.fishery && s.fishery.books) || {})) {
       if (book.runPassing === undefined) continue;
@@ -200,7 +202,8 @@ function checkOn() {
   assert.ok(stats.rockSalt > 0, 'the mines turn out rock salt');
   assert.ok(stats.saltUsed.herds > 0, 'the herds lick it');
   assert.ok(stats.saltUsed.preserve > 0, 'the granaries salt with it');
-  assert.ok(state.fishery.slow.salted > 0, 'salted provisions keep longer');
+  // At any point of the run: a hungry colony may have eaten them all by its end.
+  assert.ok(saltedMost > 0, 'salted provisions keep longer');
   const factor = state.modifierLedger.herdYield.food.factors.salt;
   assert.ok(factor >= config.salt.herds.withoutSalt && factor <= 1, 'the herds\' salt factor lies between its floor and 1');
   // Weirs: on rivers with a run, within their number and spacing, the glyph pointing along the river.

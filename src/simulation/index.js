@@ -25,6 +25,7 @@ const {
   getWinterHousingPenalty,
   trackPopulationPeak,
 } = require('./people/population');
+const { shortRationsSettings, easeHunger } = require('./people/short_rations');
 const { planWork } = require('./economy/work_plan');
 const { processDwarfAction } = require('./people/dwarf_actions');
 const { updateMerchant } = require('./economy/merchant');
@@ -59,8 +60,10 @@ const { updateHerding } = require('./land/herding');
 const { updateHunting } = require('./land/hunting');
 const { updatePreservation } = require('./land/preservation');
 const { updateClimate, getClimateNeedFactor } = require('./land/climate');
+const { tellLongRains } = require('./land/long_rains');
 const { updateHealth } = require('./people/health');
 const { updateDiet } = require('./people/diet');
+const { updateFamine } = require('./people/famine');
 const { updateFloods } = require('./land/floods');
 const { updateFires } = require('./economy/fires');
 const { updateDemography } = require('./people/demography');
@@ -70,7 +73,7 @@ const { updateKnowledge } = require('./people/knowledge');
 const { updateOutposts } = require('./economy/outposts');
 const { updateEcology } = require('./land/ecology');
 const { withCouncilLevers } = require('./council/council_levers');
-const { updateWaterWorks } = require('./economy/water_works');
+const { updateWaterWorks, wellSitesSpent } = require('./economy/water_works');
 const { updateFishery } = require('./land/fishery');
 const { updateWeirs } = require('./land/weirs');
 const { updateWaterCrossing } = require('./people/water_crossing');
@@ -112,7 +115,9 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('advanceStoryDirector', () => advanceStoryDirector(state, config));
   const endgameDifficulty = inStream('updateEndgameDifficulty', () => updateEndgameDifficulty(state, config));
   inStream('updateSeason', () => updateSeason(state, config));
+  const rainsBefore = state.climate && state.climate.current ? state.climate.current.rains : 0;
   inStream('updateClimate', () => updateClimate(state, config));
+  tellLongRains(state, config, rainsBefore);
   // The Merchants (TRADE.md stage 1, `trade.money`): the treasury's year and the towns beyond the map; off by default.
   inStream('updateTrade', () => updateTrade(state, config));
   inStream('updateTradeRisks', () => updateTradeRisks(state, config));
@@ -168,6 +173,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
 
   // Fair order (P0): eat and drink by need after every need has decayed; off = each dwarf in turn.
   const fairOrder = Boolean(config.consumption && config.consumption.fairOrder === true);
+  const shortRations = shortRationsSettings(config);
   measureFlow(state, 'eating', () => inStream('needs', () => { for (const dwarf of state.dwarves) {
     const clanEffects = getClanEffects(config, dwarf.clanId);
     const stormColdBonus = Math.max(0, Number(clanEffects.storm_cold_need_decay_bonus || 0));
@@ -175,6 +181,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
       ? 1 + stormColdBonus
       : 1;
     advanceAge(dwarf, config);
+    const hungerBefore = Number(dwarf.needs.hunger || 0);
     applyNeedDecay(
       dwarf,
       config.needs.decayPerTick || {},
@@ -183,6 +190,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
         * getStageNeedFactor(dwarf, config, demographySettings),
       weatherNeedByNeed,
     );
+    if (shortRations.enabled) easeHunger(dwarf, hungerBefore, shortRations);
     if (fairOrder) continue;
     consumeResources(dwarf, state, config);
     updateDerivedState(dwarf);
@@ -214,7 +222,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('updateRoads', () => updateRoads(state, config, runtime));
 
   inStream('updateKnowledge', () => updateKnowledge(state, config));
-  inStream('updateOutposts', () => updateOutposts(state, config, runtime));
+  inStream('updateOutposts', () => updateOutposts(state, config, runtime, () => wellSitesSpent(state, config, runtime)));
   inStream('updateWaterWorks', () => updateWaterWorks(state, config, runtime));
   inStream('updateCastes', () => updateCastes(state, config));
   inStream('updatePatrols', () => updatePatrols(state, config));
@@ -245,6 +253,7 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   endProductionTick(state, config);
   // REALISM.md R3: what the colony ate this tick, by food group, from the ledger's closed books (off by default).
   updateDiet(state, config);
+  updateFamine(state, config);
 }
 
 // Normalize incoming AI action to governor envelope with legacy fallback.

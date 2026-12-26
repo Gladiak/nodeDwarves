@@ -291,6 +291,8 @@
     "expecting": "expecting"
   },
   "why": {
+    "field_unsown": "Field left unsown: no seed or no hands in spring",
+    "weak": "Weak: works at {pct}% of its pace until it eats and rests",
     "surface_veins_dry": "The surface veins are spent: the mine brings up stone, the ore lies below",
     "house_full": "House full: {occupants}/{beds} beds",
     "source_dry": "The source is dry",
@@ -343,6 +345,7 @@
     }
   },
   "detail": {
+    "sheaves": "Sheaves to thresh",
     "lode": "Lode",
     "lode_value": "{pct}% worked out",
     "surface_veins": "Surface veins",

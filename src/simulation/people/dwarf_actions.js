@@ -45,6 +45,7 @@ const { resolveLegacyEffects } = require('../narrative/legacy_effects');
 const { recordWorkFlow } = require('../economy/production_ledger');
 const { processTaskJob } = require('../economy/v2_tasks');
 const { getWorkEfficiency } = require('./life_stages');
+const { actsThisTick } = require('./weakness');
 const { getExperiencePace, gainExperience } = require('./castes');
 const { addPractice } = require('./knowledge');
 const { recordLogging, logAroundSawmill } = require('../land/ecology');
@@ -239,6 +240,8 @@ function resetIdleWanderState(dwarf) {
 
 // Process the dwarf's current job, including movement and completion.
 function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
+  // STRUGGLE.md: a dwarf in poor health loses some of its ticks (`health.weakness`).
+  if (!actsThisTick(dwarf, state, config)) return;
   const job = dwarf.job;
   if (!job || !job.target) {
     if (job) {
@@ -294,7 +297,7 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
           && dwarf.roadRoute && dwarf.roadRoute.targetKey === dwarf.pathTargetKey && dwarf.roadRoute.jobId === job.id
           ? dwarf : home || dwarf || null;
         const newTarget = pickTerrainResourceTarget(state, config, job.resource, anchor, {
-          ignoreCooldown, claimed: gatherClaims(state, job.resource, job.id).tiles,
+          ignoreCooldown, claimed: gatherClaims(state, job.resource, config, job.id).tiles,
         });
         if (!newTarget) {
           removeJob(state, job.id);
