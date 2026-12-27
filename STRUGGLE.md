@@ -157,7 +157,7 @@ birth rule no family follows, and wells far too poor.
 
 | Piece | Switch | What happens | Real counterpart |
 |---|---|---|---|
-| Births as families live them | `demography.births` | One natural chance in every world (0.0025), times the couple's fertility: since E308 from the hungrier one's hunger (section 4.16), before that the weaker one's health over 0.8. The council's family lever cuts it by at most 0.4. Food in store no longer stops births by itself | Conceptions fell by about half in the Dutch Hunger Winter (Stein and Susser 1975). Marrying later in bad years is the preventive check (Kelly and O Grada) |
+| Births as families live them | `demography.births` | One natural chance in every world (0.0025), times the couple's fertility: since E308 from the hungrier one's hunger (section 4.16), before that the weaker one's health over 0.8. The council's family lever cuts it by at most 0.6 (0.4 before E330, section 4.17). Food in store no longer stops births by itself | Conceptions fell by about half in the Dutch Hunger Winter (Stein and Susser 1975). Marrying later in bad years is the preventive check (Kelly and O Grada) |
 | Wells at a real yield | `resources.nodeRegen.scale.water` 20 | A well serves about 100-130 dwarves instead of 5 | Sphere standard: up to 400 people an open well |
 | Water by the pail | `jobs.gatherYield.water` 2 | A trip brings 2 instead of 1 | Two 20-litre pails; about 15 litres a head a day (Sphere) |
 | Thirst first | `workPlan.thirstFirst` | While water is under a month and shorter than food, a quarter of the colony's hands fetch it before the harvest. A council rule, not a hardship | - |
@@ -457,6 +457,64 @@ rule (1.02 against 3.38), the champion and neglect more (4.95 against 2.48, 7.41
 it follows the record and does not harm the council, not because it makes the game safer or harder. **Rule 2 stays
 open:** on these worlds the council ends no more Ages than careless players with either rule. With the new one it at
 least loses the fewest dwarves; with the old one the champion lost fewer.
+
+### 4.17 Why the great colonies fall (2026-12-27, E329)
+
+The champion ends its Ages sooner than the council but with more avoidable deaths (E326). On those worlds **84% of its
+deaths come from 14 collapses in 10 worlds**, nearly all of the scenario `full_sim`: 5,000 to 14,000 dwarves, nine in ten
+dead within a few years. Nine such colonies (seven of trained policies, two of the council) were saved 4 to 8 years
+before the fall and played on with one thing changed at a time, each reading written before its games.
+
+| Changed from the saved state on | Starved at most half as much, of 9 |
+|---|---|
+| Diet cannot harm (a diagnosis, not a remedy) | 2 |
+| Rations: portions cut so that the bread lasts to the harvest, down to hunger 0.5, 0.6, 0.8 | 1, 1, 4 |
+| Kitchen gardens beside every house (greens for all) | 1, and 1 worse |
+| Gardens and rations at 0.6 | 4 |
+| Honest land, the council's rule for births, `prudence.max` 0.4 | 3 |
+| The same with `prudence.max` 0.6 | **6** |
+| `prudence.max` 0.6 and full restraint from the first day | **7** |
+
+In the last three rows a colony also counts only if at least half of its peak is alive at the end.
+
+**The cause is land.** In all nine the fields stop at 1,750-2,120 because no site is left, while the colony grows 17-26% a
+year. It falls when each field has to feed four to seven dwarves; the stores sink two to four years before. Scurvy and
+portions only decide how it falls. Rations at 0.6 even kill quietly: nobody starves, but on one world no child is
+born for five years and the colony dies out of old age.
+
+Two faults kept every player from stopping in time:
+
+1. **The free land was counted wrong.** The lanes between the field blocks, which no field may take, counted as land to
+   break, so a full country still showed 20-30% of its need as free. `demography.prosperity.ploughableOnly`
+   leaves them out.
+2. **Full restraint did not restrain.** With `prudence.max` 0.4 a colony that holds back all it can still grows 10-13% a
+   year. Natural births are about 26% a year and a life lasts about eight years, so about 12% a year keep a colony still:
+   custom has to be able to hold back about 0.6 of the births.
+
+**What the sources say.** In Törbel, a Swiss village at the limit of its land, people married when they inherited some
+(Netting). In England marriages followed the harvests, mainly among the poor (Kelly and O Grada). No source found gives
+the size of the brake, so 0.6 is a **design choice**, worked out from the game's own births and length of life. It is
+likely larger than real custom needed: the game has no child mortality, which
+in the past did a good part of that work.
+
+**On new worlds (E330): adopted.** Honest land and `prudence.max` 0.6 together, whole games on worlds nobody had read, the
+rule written before them:
+
+| | Council, 24 hard worlds: before | with the remedy | Champion, 16 hard worlds: before | with the remedy |
+|---|---|---|---|---|
+| Ages ended | 18 | **22** | 14 | 14 |
+| Colonies died out | 3 | 1 | 1 | 0 |
+| Worlds where the colony fell to a third | 7 | **3** | 6 | 6 |
+| Dead of want | 15,274 | **1,082** | 36,702 | 40,424 |
+| Avoidable deaths per 100 dwarf-years, mean of worlds | 4.11 | **1.42** | 6.42 | 5.83 |
+
+- The council, which uses the brake, is far safer, and its Age does not end later (1,115 ticks sooner, SE 1,136).
+- **The champion is not helped.** It learnt a game where restraint did little and hardly ever asks for it, so its great
+  colonies still fall. What the brake is worth to a policy can only be seen by training one on the changed game.
+- The game is a little easier for the council: 2 Ages of 24 lost here instead of 6. Which of the two changes does the
+  work was not measured apart on new worlds.
+
+**Removed:** rations and kitchen gardens, built for this study and not promising.
 
 ## 5. Next realistic pieces, in order
 
@@ -873,6 +931,7 @@ section 5 is needed; it never means a harsher number.
 - Births in hunger: [Stein and Susser 1975](https://digitalcommons.wayne.edu/humbiol/vol47/iss1/11), abstract only, and
   [births in the famine area, 2023](https://www.nature.com/articles/s41537-023-00416-2), as a search summary;
   [Kelly and O Grada, the preventive check](https://www.ucd.ie/economics/t4media/WP11_10.pdf).
+- Marriage and land in a full village: Netting, through [Törbel](https://en.wikipedia.org/wiki/T%C3%B6rbel) (encyclopedia summary).
 - Doubling in 25 years: [Malthus, Essay on Population, 1798](https://www.marxists.org/reference/subject/economics/malthus/ch06.htm).
 - Deaths by age in famines: [Dutch Hunger Winter study](https://pmc.ncbi.nlm.nih.gov/articles/PMC10927613/);
   [The physics of large-scale food crises](https://ar5iv.labs.arxiv.org/html/1807.05100).

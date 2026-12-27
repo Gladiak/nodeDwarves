@@ -672,6 +672,33 @@ function checkFamilies() {
   assert.equal(family(1, 1, false, false), 0, 'no land left');
 }
 
+// The land left to break (`demography.prosperity.ploughableOnly`): the lanes around the field blocks, which no field
+// may take, are not free land; with the switch off they are counted as before.
+function checkPloughable() {
+  const { updateDemography } = require('../../src/simulation/people/demography');
+  const config = gameConfig(true);
+  const { game, runtime } = settled(config);
+  const center = game.villages[0].center;
+  const lane = config.agriculture.districts.lane;
+  const left = (only, blocks) => {
+    const own = structuredClone(config);
+    own.demography.prosperity.ploughableOnly = only;
+    delete game.demographyLand;
+    game.agriculture.districts = blocks;
+    withoutRandom(() => updateDemography(game, own, runtime));
+    return game.demographyLand.value;
+  };
+  const w = 5;
+  const h = 4;
+  const blocks = [];
+  for (let y = 1; y + h < game.mapLayers.height; y += h + lane) for (let x = 1; x + w < game.mapLayers.width; x += w + lane) blocks.push({ id: blocks.length + 1, village: 1, x, y, w, h });
+  assert.ok(center && blocks.length > 4);
+  assert.equal(left(true, []), left(false, []), 'without field blocks nothing changes');
+  assert.equal(left(false, blocks), left(false, []), 'off: the lanes count as free land');
+  const honest = left(true, blocks);
+  assert.ok(honest > 0 && honest < left(false, blocks) * 0.85, 'on: the blocks\' own cells count, their lanes do not');
+}
+
 // A new colony twenty ticks old.
 function settled(config) {
   const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
@@ -806,7 +833,7 @@ function checkReplay() {
   assert.equal(run(), run());
 }
 
-for (const [name, check] of [['pure pieces', () => withoutRandom(checkPurePieces)], ['threshing', () => withoutRandom(checkThreshing)], ['seed', checkSeed], ['bought', checkSeedBought], ['spiral', checkSpiral], ['births', () => withoutRandom(checkBirthsPure)], ['cost', () => withoutRandom(checkBirthCost)], ['first', checkFirstThings], ['wells', checkWells], ['village water', checkVillageWater], ['frailty', checkFrailty], ['living', checkLiving], ['reaping', checkReaping], ['cut', checkCutBroughtIn], ['sowing', checkSowing], ['murrain', checkMurrain], ['rains', checkLongRains], ['famine', checkFamine], ['nearest', () => withoutRandom(checkNearestWork)], ['bell', () => withoutRandom(checkBell)], ['rations', () => withoutRandom(checkRations)], ['bread', () => withoutRandom(checkBreadFirst)], ['families', checkFamilies], ['villages', checkPerVillage], ['land', checkLand], ['clearing', checkClearing], ['map', checkMap], ['replay', checkReplay]].filter(([name]) => !process.env.SECTION || name === process.env.SECTION)) {
+for (const [name, check] of [['pure pieces', () => withoutRandom(checkPurePieces)], ['threshing', () => withoutRandom(checkThreshing)], ['seed', checkSeed], ['bought', checkSeedBought], ['spiral', checkSpiral], ['births', () => withoutRandom(checkBirthsPure)], ['cost', () => withoutRandom(checkBirthCost)], ['first', checkFirstThings], ['wells', checkWells], ['village water', checkVillageWater], ['frailty', checkFrailty], ['living', checkLiving], ['reaping', checkReaping], ['cut', checkCutBroughtIn], ['sowing', checkSowing], ['murrain', checkMurrain], ['rains', checkLongRains], ['famine', checkFamine], ['nearest', () => withoutRandom(checkNearestWork)], ['bell', () => withoutRandom(checkBell)], ['rations', () => withoutRandom(checkRations)], ['bread', () => withoutRandom(checkBreadFirst)], ['families', checkFamilies], ['ploughable', checkPloughable], ['villages', checkPerVillage], ['land', checkLand], ['clearing', checkClearing], ['map', checkMap], ['replay', checkReplay]].filter(([name]) => !process.env.SECTION || name === process.env.SECTION)) {
   const started = Date.now();
   check();
   console.log(`ok ${name} (${Date.now() - started} ms)`);

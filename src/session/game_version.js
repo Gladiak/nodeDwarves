@@ -50,6 +50,7 @@ const RELEASE_4_3_FROM_DEFAULTS = [
 // its later Ages too. Only values its saved config lacks are written.
 const RELEASE_4_4_KEEP = {
   'demography.births.enabled': false,
+  'demography.prosperity.ploughableOnly': false,
   'population.death.frailty.enabled': false,
   'agriculture.reaping.enabled': false,
   'agriculture.sowToReap.enabled': false,

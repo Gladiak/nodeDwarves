@@ -8,6 +8,7 @@ function beforeStruggle(config) {
     config.agriculture.seed, config.agriculture.reaping, config.agriculture.sowToReap, config.climate.irrigatedYears,
     config.climate.longRains, config.health.weakness, config.health.shortRations, config.health.famine,
     config.herding.murrain]) block.enabled = false;
+  config.demography.prosperity.ploughableOnly = false;
   config.workPlan.thirstFirst.share = 0;
   config.workPlan.nearestWork = false;
   config.workPlan.brewing.breadFirst = false;

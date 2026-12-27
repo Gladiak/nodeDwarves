@@ -4,6 +4,7 @@
     "colonyOverrides": {
       "outposts.dryPopulationPer": 0,
       "demography.births.enabled": false,
+      "demography.prosperity.ploughableOnly": false,
       "population.death.frailty.enabled": false,
       "agriculture.reaping.enabled": false,
       "agriculture.sowToReap.enabled": false,
@@ -6052,6 +6053,7 @@
       "reserveWeight": 0.5,
       "shift": 0,
       "freeLandUse": 0.6,
+      "ploughableOnly": true,
       "landRefreshTicks": 100,
       "forageCap": 0.3,
       "realized": true,
@@ -6067,7 +6069,7 @@
         "to": 0.59
       },
       "prudence": {
-        "max": 0.4,
+        "max": 0.6,
         "noneAt": -0.25,
         "fullAt": 0.3
       }

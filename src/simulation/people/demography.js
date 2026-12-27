@@ -23,6 +23,7 @@ const { isBrackishCell } = require('../../state/sea');
 const { getDemographySettings, getNeedPopulation } = require('./life_stages');
 const { fishCapacityPerTick } = require('../land/fishery');
 const { sheavesOf } = require('../land/threshing');
+const { isDistrictReserved } = require('../land/field_districts');
 const { cisternWaterPerTick } = require('../economy/coastal_water');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -58,6 +59,8 @@ function freeLandPotential(state, config) {
         if (seen.has(index) || Math.abs(x - c.x) + Math.abs(y - c.y) > reach) continue;
         seen.add(index);
         if (!allowed.has(state.terrain.types[y][x]) || occupied.has(`${x},${y}`)) continue;
+        // The lanes around the field blocks are land no one may plough: counted as free, a full country never looked full.
+        if (settings.ploughableOnly && isDistrictReserved(state, config, x, y) && !isDistrictReserved(state, config, x, y, true)) continue;
         sum += layers.fertility[index] * (rainfed + (1 - rainfed) * Math.min(1, Math.max(0, layers.irrigation[index])));
       }
     }
