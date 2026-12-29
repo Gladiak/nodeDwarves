@@ -3644,6 +3644,17 @@
       "decisionTicks": 20,
       "safeReservePerCapita": 3,
       "safeMinPopulation": 30,
+      "reserve": {
+        "carryYears": 0.5,
+        "families": {
+          "enabled": false,
+          "lever": 0.5
+        },
+        "land": {
+          "enabled": false,
+          "poorYear": 0.75
+        }
+      },
       "restrainedGroups": [
         "festivalIntent",
         "trade",

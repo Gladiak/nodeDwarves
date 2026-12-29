@@ -20,6 +20,8 @@
 // Short rations (`health.shortRations`), grain that keeps as grain (`preservation.spoilage.grainPerTick`), no ale
 // while the bread does not reach the harvest (`workPlan.brewing.breadFirst`), the council's word on
 // families, and fields planned village by village (`agriculture.plan.perVillage`).
+// The council's reserve against a poor harvest (`ai.steward.reserve`): off, no lever moves; on, fewer births blessed
+// and more land broken only while the barn cannot carry the colony past the next harvest with `carryYears` to spare.
 // Work near at hand (`workPlan.nearestWork`) and the bell that rings while beasts are near (`raids.spatial.bellSight`).
 
 const assert = require('assert/strict');
@@ -672,6 +674,65 @@ function checkFamilies() {
   assert.equal(family(1, 1, false, false), 0, 'no land left');
 }
 
+// The reserve against a poor harvest (`ai.steward.reserve`): how long the barn must last at each season, each half on its
+// own switch, the older rules above it, and a policy's own levers left alone.
+function checkReserve() {
+  const { barnThin, reserveSettings, yearsToHarvestIn } = require('../../src/simulation/council/reserve');
+  const { withCouncilLevers } = require('../../src/simulation/council/council_levers');
+  const { applyLevers, leverValueFor, getLeverSetting } = require('../../src/simulation/council/levers');
+  const config = gameConfig(true);
+  config.demography.births.enabled = true;
+  config.ai.steward.reserve.families.enabled = false;
+  config.ai.steward.reserve.land.enabled = false;
+  const { game } = settled(config);
+  const order = config.seasons.order;
+  const at = (name, storeYears) => {
+    game.season = { ...game.season, name, index: order.indexOf(name), tickInSeason: 1, duration: 200 };
+    const need = game.demography.need || 1;
+    Object.assign(game.demography, { storeYears, need, capacity: 2, slowSupply: 1 });
+    game.demographyLand = { ...(game.demographyLand || {}), value: need * 3 };
+    game.climate.omen = 1;
+    game.health.outbreak = null;
+  };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not near ${b}`);
+  for (const [name, years] of [['winter', 1], ['spring', 0.75], ['summer', 0.5], ['autumn', 0.25]]) {
+    at(name, 1);
+    near(yearsToHarvestIn(game, config), years);
+  }
+  const settings = reserveSettings(config);
+  at('winter', 1.4);
+  assert.equal(barnThin(game, config, settings), true);
+  at('winter', 1.6);
+  assert.equal(barnThin(game, config, settings), false);
+  const variant = (families, land) => {
+    const own = structuredClone(config);
+    own.ai.steward.reserve.families.enabled = families;
+    own.ai.steward.reserve.land.enabled = land;
+    return own;
+  };
+  const decide = (own) => withoutRandom(() => decideCouncilLevers(game, own));
+  at('winter', 1.2);
+  const off = decide(config);
+  assert.deepEqual([off.family, off.land], [1, 0.5], 'off: the older rules');
+  assert.deepEqual(decide(variant(true, false)), { ...off, family: 0.5 }, 'families alone');
+  const more = decide(variant(false, true));
+  assert.deepEqual({ ...more, land: 0.5 }, off, 'land alone');
+  const state = {};
+  applyLevers(state, config, { levers: more });
+  near(getLeverSetting(state, 'agriculture.plan.coverage', 0), config.agriculture.plan.coverage / config.ai.steward.reserve.land.poorYear);
+  at('winter', 0.3);
+  assert.equal(decide(variant(true, true)).family, 0, 'the older alarm asks for more');
+  at('winter', 2);
+  assert.deepEqual(decide(variant(true, true)), decide(config), 'a barn that lasts changes nothing');
+  assert.equal(leverValueFor(config, 'land', 1), 0);
+  assert.equal(leverValueFor(config, 'land', 99), 1);
+  assert.equal(leverValueFor(config, 'land', config.agriculture.plan.coverage), 0.5);
+  at('winter', 1.2);
+  delete game.councilLevers;
+  const played = withoutRandom(() => withCouncilLevers(game, variant(true, true), { levers: { family: 0.9, land: 0.8 } })).levers;
+  assert.deepEqual([played.family, played.land], [0.9, 0.8], 'a policy decides for itself');
+}
+
 // The land left to break (`demography.prosperity.ploughableOnly`): the lanes around the field blocks, which no field
 // may take, are not free land; with the switch off they are counted as before.
 function checkPloughable() {
@@ -858,7 +919,7 @@ function checkReplay() {
   assert.equal(run(), run());
 }
 
-for (const [name, check] of [['pure pieces', () => withoutRandom(checkPurePieces)], ['threshing', () => withoutRandom(checkThreshing)], ['seed', checkSeed], ['bought', checkSeedBought], ['spiral', checkSpiral], ['births', () => withoutRandom(checkBirthsPure)], ['cost', () => withoutRandom(checkBirthCost)], ['first', checkFirstThings], ['wells', checkWells], ['village water', checkVillageWater], ['frailty', checkFrailty], ['living', checkLiving], ['reaping', checkReaping], ['cut', checkCutBroughtIn], ['sowing', checkSowing], ['murrain', checkMurrain], ['rains', checkLongRains], ['famine', checkFamine], ['nearest', () => withoutRandom(checkNearestWork)], ['bell', () => withoutRandom(checkBell)], ['rations', () => withoutRandom(checkRations)], ['bread', () => withoutRandom(checkBreadFirst)], ['families', checkFamilies], ['ploughable', checkPloughable], ['villages', checkPerVillage], ['land', checkLand], ['clearing', checkClearing], ['map', checkMap], ['schism', () => withoutRandom(checkSchism)], ['replay', checkReplay]].filter(([name]) => !process.env.SECTION || name === process.env.SECTION)) {
+for (const [name, check] of [['pure pieces', () => withoutRandom(checkPurePieces)], ['threshing', () => withoutRandom(checkThreshing)], ['seed', checkSeed], ['bought', checkSeedBought], ['spiral', checkSpiral], ['births', () => withoutRandom(checkBirthsPure)], ['cost', () => withoutRandom(checkBirthCost)], ['first', checkFirstThings], ['wells', checkWells], ['village water', checkVillageWater], ['frailty', checkFrailty], ['living', checkLiving], ['reaping', checkReaping], ['cut', checkCutBroughtIn], ['sowing', checkSowing], ['murrain', checkMurrain], ['rains', checkLongRains], ['famine', checkFamine], ['nearest', () => withoutRandom(checkNearestWork)], ['bell', () => withoutRandom(checkBell)], ['rations', () => withoutRandom(checkRations)], ['bread', () => withoutRandom(checkBreadFirst)], ['families', checkFamilies], ['reserve', checkReserve], ['ploughable', checkPloughable], ['villages', checkPerVillage], ['land', checkLand], ['clearing', checkClearing], ['map', checkMap], ['schism', () => withoutRandom(checkSchism)], ['replay', checkReplay]].filter(([name]) => !process.env.SECTION || name === process.env.SECTION)) {
   const started = Date.now();
   check();
   console.log(`ok ${name} (${Date.now() - started} ms)`);

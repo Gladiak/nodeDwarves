@@ -11,6 +11,8 @@
 
 const { birthsSettings } = require('../people/births');
 const { buildV2Features } = require('../../ai/observation_v2');
+const { leverValueFor } = require('./levers');
+const { barnThin, reserveSettings } = require('./reserve');
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
@@ -23,6 +25,8 @@ function decideCouncilLevers(state, config) {
   const capacity = f.landCapacity * 3;
   const slow = state.demography && Number.isFinite(Number(state.demography.slowSupply)) ? f.slowFoodSupply * 2 : sufficiency;
   const levers = {};
+  const reserve = reserveSettings(config);
+  const thinBarn = (reserve.families.enabled || reserve.land.enabled) && barnThin(state, config, reserve);
   // Providers for life: more when the real supply per future eater is thin, never fewer than the default.
   levers.providers = slow < 1.05 ? 0.7 : slow > 1.5 ? 0.5 : 0.6;
   // Under the old birth rule births follow the real supply; the council only adds prudence during outbreaks.
@@ -36,6 +40,7 @@ function decideCouncilLevers(state, config) {
     const landTaken = f.freeFarmland < 0.1 && capacity < 1.15;
     const thin = f.storeYears < 0.5 || (f.climateOmen < 0.35 && f.storeYears < 0.9) || landTaken || f.outbreakActive;
     levers.family = thin ? 0 : f.storeYears > 0.9 ? 1 : 0.5;
+    if (reserve.families.enabled && thinBarn) levers.family = Math.min(levers.family, reserve.families.lever);
   }
   // Droughts and harsh winters kill harvest economies: reserves always a little above the default, far more before a poor year.
   levers.winter = f.climateOmen < 0.5 ? 0.9 : f.climateOmen < 0.7 ? 0.75 : 0.6;
@@ -51,6 +56,10 @@ function decideCouncilLevers(state, config) {
   // Land to break (STRUGGLE.md 5.2): the council follows custom, one and a half times what is eaten today. How much more a
   // growing colony should break, and when to stop, is left to a policy to learn.
   levers.land = 0.5;
+  // With `reserve.land` a thin barn has it break land as for a poor year (`reserve.js`).
+  if (reserve.land.enabled && thinBarn && reserve.land.poorYear > 0) {
+    levers.land = leverValueFor(config, 'land', Number(config.agriculture.plan.coverage) / reserve.land.poorYear);
+  }
   for (const key of Object.keys(levers)) levers[key] = clamp01(levers[key]);
   return levers;
 }

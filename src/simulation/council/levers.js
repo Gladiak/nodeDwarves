@@ -52,6 +52,17 @@ function mapLeverValue(u, low, base, high) {
   return t <= 0.5 ? base - (base - low) * (1 - t / 0.5) : base + (high - base) * ((t - 0.5) / 0.5);
 }
 
+// The u that brings a lever to `setting` (the inverse of `mapLeverValue`, clamped to [0, 1]); 0.5 for an unknown lever.
+function leverValueFor(config, name, setting) {
+  const lever = getLeverDefinitions(config).find((definition) => definition.name === name);
+  const base = lever && lever.paths.length ? Number(readPath(config, lever.paths[0])) : NaN;
+  if (!Number.isFinite(base) || !Number.isFinite(setting) || setting === base) return 0.5;
+  const end = (setting - base) * (lever.high - base) > 0 ? lever.high : lever.low;
+  if (end === base) return 0.5;
+  const step = Math.min(1, Math.max(0, (setting - base) / (end - base))) / 2;
+  return end === lever.high ? 0.5 + step : 0.5 - step;
+}
+
 // Resolve the action's lever values into state.levers (settings by config path, open groups).
 function applyLevers(state, config, action) {
   const values = action && action.levers && typeof action.levers === 'object' ? action.levers : null;
@@ -103,6 +114,7 @@ module.exports = {
   getLeverActionIds,
   isLeverActionId,
   mapLeverValue,
+  leverValueFor,
   applyLevers,
   getLeverSetting,
   getLeverOpenGroups,

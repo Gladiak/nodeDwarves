@@ -49,66 +49,21 @@ A card is short. What grows past a page is a design document of its own.
 
 | Card | Question | State | Machine time | Waits for |
 |---|---|---|---|---|
-| C1 | What do council and policy see and do in the year before a famine? | idea, **first** | minutes to read, about 10 to replay | the user's yes |
-| C2 | Why do births go on over empty stores? | idea | with C1 | C1 |
-| C3 | Too few fields sown, or sown fields left to rot? | idea | with C1 | C1 |
-| C4 | Who eats the seed, and could the colony know in time? | idea | with C1 | C1 |
-| C5 | Can a famine be told a year ahead by one number? | idea | reading | C1 |
+| C4 | Who eats the seed, and could the colony know in time? | idea, read on two falls | reading | nobody |
+| C5 | Can a famine be told a year ahead by one number? | idea | reading, but more falls are needed | new worlds |
 | C6 | Is the champion safer with births left to the council's rule? | idea | about 4.5 hours | the user's yes |
-| C7 | Do hands beyond `landReach` forage while the corn stands? | idea | reduced test, under an hour | C3 |
-| C8 | Are the start menu's difficulty tiers still right? | idea | to be timed | the rules of C1-C4 settled |
+| C7 | Do foragers called back at the harvest save the corn? | idea, **first** | quick check, about 8 minutes | the next session (the user, 2026-12-29) |
+| C8 | Are the start menu's difficulty tiers still right? | idea | to be timed | the famine rules settled (C7, C12) |
 | C9 | Do longer lives make losses heal at a village's pace? | idea | reduced test | the user's decision |
-| C10 | Does the flood cost the council's colonies more than the bound? | idea | to be sized | C1 |
+| C10 | Does the flood cost the council's colonies more than the bound? | idea | to be sized | C7 |
 | C11 | Small faults to mend | ready | none | nobody |
+| C12 | Is new land asked for too late because the stores hide the need? | idea | quick check | C7 |
+| C14 | Does the council break too little land in ordinary years? | idea | reading, then quick check | the user's yes |
 
-The champion is P (E340); every new candidate is judged against it. The user set the on-screen chronicle aside (2026-12-28). No long training starts before C1 is read (E339).
+The champion is P (E340); every new candidate is judged against it. The user set the on-screen chronicle aside (2026-12-28).
+C1-C3 are read (E342); no long training starts before a remedy for the famines has been tried.
 
 ## 4. The cards
-
-### C1. What do the council and the policy see, and what do they do, in the year before a famine?
-
-- **State**: idea; the first to develop.
-- **Why**: policy P, the champion since 2026-12-29 by the user's choice (E340), is weakest here. In E339 two of its colonies fell from 511 dwarves to 49 (world 2800026) and from 421 to 55
-  (world 2800044). Neither fall was a flood or a schism: the stores had been empty for a year or more.
-- **Known**: the council asks families to wait (`levers.family` 0) when the stores hold under half a year, a poor
-  harvest is foretold or the land is taken (`src/simulation/council/council_levers.js`), but a policy that sets the
-  family lever overrides it. The council's land lever is fixed at 0.5, custom, whatever the stores say.
-- **Reading**: for each fall, the eight seasons before it, one row a season: months of food (sheaves and seed apart),
-  mouths, births, fields planned, sown, reaped and rotted, seed in store against seed needed, hands by work, mean
-  health; and beside them each lever as the policy set it and as the council would have set it.
-- **Rule**: a lever counts as a cause when, in most of the falls, the policy's value and the council's differ in the
-  year before **and** the season it acted on is one of those that emptied the stores. Otherwise the fault is in the
-  rules or in the hands, and C2-C4 say where.
-- **Worlds**: 2800026 and 2800044 as played; then the falls of the gate's 40 worlds, chosen by one written definition
-  (a population down to a third within two years), not by eye.
-- **Cost**: the 12 games are saved with their seasons; the lever values need a replay with `recordSignals`.
-- **Then**: one remedy at a time, the cheapest first, on the worlds that fell **and** on as many that did not.
-
-### C2. Why do births go on over empty stores?
-
-- **State**: idea.
-- **Why**: 15 to 35 births a season for more than a year with nothing in store (E339).
-- **Known**: by design an empty store forbids no child (`src/simulation/people/births.js`): a couple's fertility falls
-  with its own hunger, from 1 at 0.41 to 0 at 0.59, and custom can hold back at most 0.6 of the births
-  (`demography.births.prudence.max`), only if the family lever asks.
-- **Reading**: in those seasons, the hunger of the couples who conceived and the prudence in force. Three answers are
-  possible: the couples were still eating (the stores are empty but the day's food arrives), the hunger threshold is
-  passed too late, or the brake was never asked for.
-- **Rule**: written once C1 shows which of the three it is.
-- **Then**: hunger and fertility have sources (`git show 2021dc7:STRUGGLE.md` 4.4 and 4.16); a new threshold needs one
-  too. A rule that simply forbids births on empty stores was replaced once already and is not to come back unmeasured.
-
-### C3. Too few fields sown, or sown fields left to rot?
-
-- **State**: idea.
-- **Why**: the two falls differ. In the first 60 to 70 fields were sown for 330-440 dwarves (f2on sowed 121-206
-  for 470-650 in the same world); in the second 176-276 fields were sown and half, then nearly all, rotted unreaped.
-- **Known**: `agriculture.sowToReap` lets a village that left corn standing sow no more than it can cut, so a bad
-  harvest can lower the next sowing. Whether that is prudence or a spiral has not been read.
-- **Reading**: fields by reason: not planned (the land lever), planned and not tilled, tilled and unsown for want of seed,
-  held back by `sowToReap`, sown and unreaped. One table a season, adding up to the land in hand.
-- **Rule**: the reason that explains more than half of the missing harvest in the year before the fall is the one to
-  work on; none above half means there is no single cause and nothing is changed on this ground.
 
 ### C4. Who eats the seed, and could the colony know in time?
 
@@ -117,6 +72,9 @@ The champion is P (E340); every new candidate is judged against it. The user set
   E316, so the seed is where a famine becomes final.
 - **Known**: a colony with less than a day of food eats its seed and buys it back from the visiting merchant if the
   treasury allows (`src/simulation/land/seed_corn.js`). The seed's yield agrees with its sources (E316) and stays.
+- **Read in E342, two falls**: the seed is eaten from the first empty winter; in 2800026 a year later 257 fields stayed
+  unsown while the treasury held 3,577-5,086 crowns: enough for some 20-30 fields, and the towns hold little more under the
+  council's price cap. Money cannot buy a lost sowing back.
 - **Reading**: the tick the seed is eaten, what else could be eaten then (herds, game, fish), the crowns in the treasury
   and when the next merchant comes.
 - **Then**: possible answers with a historical footing: slaughter the herd before the seed, spend the treasury on grain
@@ -127,6 +85,9 @@ The champion is P (E340); every new candidate is judged against it. The user set
 - **State**: idea.
 - **Why**: on world 2963043 the council's own rule still asked for growth at 5,036 dwarves and for full restraint only
   two years before the fall (E332). A signal a year earlier would serve the council, the policy and the spectator.
+- **Known**: set D gives 6 falls under each leader, three worlds in common (E342): too few to choose on one half and try
+  on the other. The first number to try: months in store after the harvest, with the year's harvest. Under 18 months and
+  under 0.8 it came before 8 of P's 19 emptied stores and 20 of the council's 31, and was a false alarm 3 times in 4.
 - **Reading**: candidates over the saved seasons: fields sown for each mouth, bread to the next harvest with the sheaves
   counted, seed in store against seed needed, people's growth against the harvest's.
 - **Rule**: chosen on half of the falls and tried on the other half: it warns at least a year before four falls in five,
@@ -139,19 +100,27 @@ The champion is P (E340); every new candidate is judged against it. The user set
 - **State**: idea; the user has not asked for it.
 - **Why**: H, f2on with births left to the council's rule, had half the avoidable deaths on the old game, not proved on
   24 fresh worlds (E333). The game (E338) and the champion (E340) have changed since: the player to try is P without its
-  family lever, and births on empty stores are P's own fault in both falls.
+  family lever, and P asked for more births than the council before 5 of its 6 falls
+  (E342).
+- **Known**: the council itself loses as many colonies as P, 6 of 48, but 0.12 dwarves starved per 100 dwarf-years against
+  1.03 (E342). A fall in one world is largely chance, so 12 worlds cannot judge this by falls.
 - **Reading**: first a reduced test on E338's 12 worlds; then the gate with 96 fresh worlds.
 - **Rule**: the gate's, unchanged (E333), with a new `ai.evaluation.gate.seedRound`.
 - **Cost**: 192 gate games took 68 minutes on 10 processes; 96 fresh worlds make about four times the long games.
 - **Then**: a pass replaces the champion (the user's standing yes) and archives the old one.
 
-### C7. Do hands beyond `landReach` forage while the corn stands?
+### C7. Do foragers called back at the harvest save the corn?
 
-- **State**: idea.
-- **Why**: seen in E316 on two worlds: 14 to 36 trips an autumn by hands farther than `workPlan.landReach` (40 cells)
-  from any field, at the start of the harvest.
-- **Reading**: corn left standing against foraging trips in the harvest season; then the switch at 40 and at 0, paired.
-- **Rule**: less corn lost with no later Age end beyond one SE.
+- **State**: idea; first on the board since C13 closed. E342 shows that corn left standing deepens a famine more often than it starts one.
+- **Why**: from the onset to the fall 46% of the sown fields stood unreaped under P and 19% under the council, while hands
+  foraged (E342). A trip gives 0.07 food, a part of a field about 8.
+- **Known**: a trip under way is not broken off when the harvest starts, and a hand farther than `workPlan.landReach`
+  (40 cells) from any field leaves on another one (seen first in E316). Water must go on being fetched.
+- **Reading**: a switch, off at first: while ripe corn stands, food trips end and no new one starts, and a hand with no
+  field in reach walks to the nearest. Corn left standing, dwarves starved, people, Age end.
+- **Rule**: `npm run check:change` with corn left standing as its counter, down; then whole games on new worlds, judged by corn
+  and starved dwarves, with no later Age end beyond one SE. To be frozen before the first game.
+- **Worlds**: set D for the quick check; from 2973001 for the whole games.
 
 ### C8. Are the start menu's difficulty tiers still right?
 
@@ -185,11 +154,35 @@ The champion is P (E340); every new candidate is judged against it. The user set
   `src/simulation/economy/trade_spending.js`).
 - The flood's message says "0 houses" when no house was reached (`locales/*/events.json`, `flood`).
 
+### C12. Is new land asked for too late because the stores hide the need?
+
+- **State**: idea.
+- **Why**: world 2800026 kept one village and 76 fields for four years while its people doubled and most hands stood idle
+  (E342).
+- **Known**: `src/simulation/economy/outposts.js` founds a village when capacity falls under a bound, and capacity counts the
+  stores as well as the land. Three other worlds of 48 grew a year or more so and none fell.
+- **Reading**: the year the land's own food falls under the need against the year the next village is founded, on every
+  world, fallen or not.
+- **Rule**: to be written; one world is not a reason to change the rule.
+
+### C14. Does the council break too little land in ordinary years?
+
+- **State**: idea, born from what E344 showed and did not look for.
+- **Why**: with more land broken while the barn was thin, the council's Age ended 1,356 ticks sooner (SE 306) on 48 new
+  worlds, while the famines stayed.
+- **Known**: the council plans fields for 1.5 times what is eaten, the reserve for 2.0 times. The champion sets its own land lever.
+- **Reading**: from the saved games: how often the reserve called for land, and whether the gain is in those worlds; why
+  world 2973027 lost 64% of its people with it and 3% without.
+- **Rule**: to be written, on new worlds; the falls are its veto.
+
 ## 5. Closed checks
 
 | Card | Closed | Answer | Row |
 |---|---|---|---|
-| | | none yet | |
+| C1 | 2026-12-29 | P asks for more births before 5 of 6 falls, but the council falls as often: a suspect, not proven | E342 |
+| C2 | 2026-12-29 | On two falls: the couples still eat the harvest and the seed as they come | E342 |
+| C3 | 2026-12-29 | Mostly neither: a poor harvest on thin stores; corn left standing comes after, in 4 falls of 6 | E342 |
+| C13 | 2026-12-29 | No: a third fewer empty seasons on the worlds it was read on, no fewer on 48 new ones; the Age ends sooner | E343, E344 |
 
 ## 6. What is at hand
 
@@ -203,7 +196,8 @@ The champion is P (E340); every new candidate is judged against it. The user set
 | 2953001-012, 2953025-048 | E331, E335 |
 | 2963001-012, 2963025-048 | E332, E335 |
 | the gate's own, by `gate.seedRound` | 0: up to E332; 1: E333 and E339 |
-| **from 2973001** | **free** |
+| 2973001-048, 2990001-002 (two short trials) | C13: whole games of the reserve's land half |
+| **from 2983001**, but 2990001-002 | **free** |
 
 **Saved sessions**, git-ignored, on the user's machine only (`experiments/runs/`). The cleaning of 2026-12-29 kept the
 rules, the scripts, the verdicts and every trained policy, and removed the frozen copies of the game and the raw games
@@ -211,6 +205,8 @@ of closed sessions; their numbers are in `DEVELOPMENT.md`.
 
 | Session | Holds |
 |---|---|
+| `2026-12-29_reserve_whole` | 48 new worlds under the council season by season, reserve off and on (`off.json`, `land.json`), the rule, the reader and the frozen code (E344) |
+| `2026-12-29_famine` | set D season by season under P and the council (`setD_P.json`, `setD_council.json`), the rules and the scripts (E342) |
 | `2026-12-28_train` | policy P, the champion (E339-E340), its 12 look games season by season (`look/`), the gate's scorecard |
 | `2026-12-27_train` | H (`H/p.json`) and the trainings L1-L4 (E331-E332) |
 | `2026-12-27_deaths` | the study of the great colonies' falls and its scripts (E329) |
@@ -221,6 +217,7 @@ of closed sessions; their numbers are in `DEVELOPMENT.md`.
 | For | Command |
 |---|---|
 | Whole games to the first Age end, season by season | `experiments/solidity_probe.js`, then `experiments/spec_probe.js` |
+| What a colony saw and did before it fell (E342) | `experiments/famine_probe.js --out <file>`, then `--report <file>` |
 | One player's decisions and signals | `experiments/challenge_probe.js` (`recordSignals`) |
 | A point change from mid-game states | `experiments/snapshot_probe.js build`, `run`, `compare` |
 | A first quick exam of a change behind a switch (E341) | `npm run check:change -- <check.json>` |
