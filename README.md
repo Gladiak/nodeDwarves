@@ -200,6 +200,7 @@ npm run ai:play                      # ▶️ a colony run by the champion
 npm test                             # every contract suite, several at once
 npm run bench:candidate -- --set path=value && npm run bench:diff   # an A/B against the cached baseline
 npm run sim:fingerprint -- --save before.json   # then --compare before.json: bit-identical refactors
+npm run check:change -- check.json              # quick first exam of a rule behind a switch, no training
 ```
 
 The `Release packages` workflow builds and tests the delivered files on both Mac architectures, Windows and Linux.

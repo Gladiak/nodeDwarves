@@ -661,6 +661,31 @@ function fisherySummary(state, config) {
   return out;
 }
 
+// Play games side by side, each in a fresh worker thread ({ task, options, profile, stopAtCycle } per game, the
+// options as probeOptions gives them); resolves with their results in game order (also read by change_check.js).
+function playGames(games, workers, onResult = null) {
+  const results = new Array(games.length);
+  let next = 0;
+  return new Promise((resolve, reject) => {
+    let active = 0;
+    const launch = () => {
+      if (next >= games.length) { if (active === 0) resolve(results); return; }
+      const index = next;
+      next += 1;
+      active += 1;
+      const worker = new Worker(__filename, { workerData: { profile: {}, stopAtCycle: false, ...games[index] } });
+      worker.once('message', (result) => {
+        results[index] = result;
+        if (onResult) onResult(result, index);
+      });
+      worker.once('error', reject);
+      worker.once('exit', () => { active -= 1; launch(); });
+    };
+    if (!games.length) { resolve(results); return; }
+    for (let i = 0; i < Math.min(workers, games.length); i += 1) launch();
+  });
+}
+
 async function run(options) {
   const { loadConfig } = require(path.join(ROOT, 'src', 'config'));
   const config = loadConfig();
@@ -670,31 +695,15 @@ async function run(options) {
   const only = options.seeds ? new Set(String(options.seeds).split(',').map(Number)) : null;
   const tasks = probe.buildTasks(popts, config).filter((task, index) => index % stride === 0 && (!only || only.has(Number(task.seed))));
   const profile = options.profile ? JSON.parse(options.profile) : {};
-  const results = [];
-  let next = 0;
   const started = Date.now();
-  await new Promise((resolve, reject) => {
-    let active = 0;
-    const launch = () => {
-      if (next >= tasks.length) { if (active === 0) resolve(); return; }
-      const task = tasks[next];
-      next += 1;
-      active += 1;
-      const worker = new Worker(__filename, { workerData: { task, options: popts, profile, stopAtCycle: options.stopAtCycle } });
-      worker.once('message', (result) => {
-        results.push(result);
-        const j = result.judged;
-        console.log(`[solidity] ${results.length}/${tasks.length} ${result.scenario} seed=${result.seed} ticks=${j.ticks} `
-          + `pop=${result.summary.final_pop} rate=${j.stability.rate === null ? '-' : j.stability.rate.toFixed(2)} `
-          + `depth=${j.advance.maxDepth} cycles=${j.advance.cycleEnds.length} ${((Date.now() - started) / 1000).toFixed(0)}s`);
-      });
-      worker.once('error', reject);
-      worker.once('exit', () => { active -= 1; launch(); });
-    };
-    for (let i = 0; i < Math.min(options.workers, tasks.length); i += 1) launch();
+  let done = 0;
+  const results = await playGames(tasks.map((task) => ({ task, options: popts, profile, stopAtCycle: options.stopAtCycle })), options.workers, (result) => {
+    done += 1;
+    const j = result.judged;
+    console.log(`[solidity] ${done}/${tasks.length} ${result.scenario} seed=${result.seed} ticks=${j.ticks} `
+      + `pop=${result.summary.final_pop} rate=${j.stability.rate === null ? '-' : j.stability.rate.toFixed(2)} `
+      + `depth=${j.advance.maxDepth} cycles=${j.advance.cycleEnds.length} ${((Date.now() - started) / 1000).toFixed(0)}s`);
   });
-  const order = (r) => tasks.findIndex((t) => t.seed === r.seed && t.scenario === r.scenario);
-  results.sort((a, b) => order(a) - order(b));
   fs.mkdirSync(path.dirname(path.resolve(options.out)), { recursive: true });
   fs.writeFileSync(options.out, `${JSON.stringify({ options, probe: popts, profile, thresholds: THRESHOLDS, results })}\n`);
   console.log(`[solidity] wrote ${options.out}`);
@@ -771,4 +780,4 @@ if (isMainThread) {
   runWorker();
 }
 
-module.exports = { createTracker, judgeGame, THRESHOLDS };
+module.exports = { createTracker, judgeGame, playGames, probeOptions, THRESHOLDS };

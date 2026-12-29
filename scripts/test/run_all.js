@@ -60,6 +60,7 @@ const SUITES = [
   'scripts/test/test_config_contracts.js',
   'scripts/test/test_governor_contracts.js',
   'scripts/test/test_recipe_contracts.js',
+  'scripts/test/test_change_check_contracts.js',
   'scripts/test/test_save_contracts.js',
   'scripts/test/test_scenario_contracts.js',
   'scripts/test/test_guild_contracts.js',

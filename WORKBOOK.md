@@ -36,7 +36,9 @@ A card is short. What grows past a page is a design document of its own.
   72 worlds near 400. An effect smaller than that is not worth a run.
 - **How were the worlds chosen?** By number, never by cost or by result: cheap worlds are the ones where the colony dies
   (E334).
-- **Is the switch off the old game?** `sim_fingerprint` IDENTICAL, before the first measured game.
+- **Is the switch off the old game?** `sim_fingerprint` IDENTICAL, before the first measured game (the quick check does it).
+- **Has it passed the quick check?** `npm run check:change` comes before whole games and before any training; its check
+  file is part of the card.
 - **Has the counter been tried by hand** on one dwarf, one field, one house? A signed number read as a yes or no spoiled
   a complete set (E335).
 - **One run, one reading.** What is noticed afterwards is a hint and needs new worlds.
@@ -221,5 +223,6 @@ of closed sessions; their numbers are in `DEVELOPMENT.md`.
 | Whole games to the first Age end, season by season | `experiments/solidity_probe.js`, then `experiments/spec_probe.js` |
 | One player's decisions and signals | `experiments/challenge_probe.js` (`recordSignals`) |
 | A point change from mid-game states | `experiments/snapshot_probe.js build`, `run`, `compare` |
+| A first quick exam of a change behind a switch (E341) | `npm run check:change -- <check.json>` |
 | Is the game untouched? | `npm run sim:fingerprint`, `npm test` |
 | The official exam | `npm run ai:scorecard` |

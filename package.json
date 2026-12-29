@@ -17,6 +17,7 @@
     "ai:rollback": "node scripts/ai/ai_champion.js --rollback",
     "ai:scorecard": "node scripts/ai/scorecard.js",
     "ai:promote": "node scripts/ai/scorecard.js --promote",
+    "check:change": "node experiments/change_check.js",
     "sim:fingerprint": "node scripts/bench/sim_fingerprint.js",
     "font:install": "node scripts/tools/install_font.js",
     "map:export": "node scripts/tools/export_map.js",
