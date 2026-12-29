@@ -25,7 +25,7 @@ const REGISTRY_FILE = path.join(ROOT, 'models', 'registry.jsonl');
 const CHAMPION_FILE = path.join(ROOT, 'models', 'policy_best.json');
 const REGISTRY_VERSION = 1;
 // The gate's Age mode adds the Age end, the common-span population and the Ages not ended (E237).
-const METRICS = ['pop', 'latePop', 'rpp', 'avoidable', 'extinctions', 'ageEnd', 'spanPop', 'ageMissing'];
+const METRICS = ['pop', 'latePop', 'rpp', 'avoidable', 'avoidableRate', 'extinctions', 'ageEnd', 'spanPop', 'ageMissing'];
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const label = (file) => (path.relative(ROOT, file).startsWith('..') ? file : path.relative(ROOT, file));
@@ -133,11 +133,12 @@ function entryFromCard(card, { source, verdict = null, checkpoint = null, record
       horizon: card.settings.gate.horizon, guardHorizon: card.settings.gate.guardHorizon,
       minImprove: card.settings.gate.minImprove, guards: card.settings.gate.guards, confirm: card.settings.gate.confirm || null,
       longPath: card.settings.gate.longPath || null, councilFloor: card.settings.gate.councilFloor || null,
-      baseline: card.settings.gate.baseline || null },
+      baseline: card.settings.gate.baseline || null, seedRound: card.settings.gate.seedRound || 0 },
     horizons, skipped: card.skipped || [],
     gate: { pass: card.gate.pass, lowerBound: round(card.gate.lowerBound, 5),
       failedGuards: Object.entries(card.gate.guards || {}).filter(([, g]) => !g.ok).map(([m]) => m), reasons: card.gate.reasons,
-      screenPass: card.gate.screenPass === undefined ? card.gate.pass : card.gate.screenPass, path: card.gate.path || null },
+      screenPass: card.gate.screenPass === undefined ? card.gate.pass : card.gate.screenPass, path: card.gate.path || null,
+      ways: card.gate.ways || null },
     confirm: confirmSummary(card),
     longPath: longPathSummary(card),
     councilFloor: card.councilFloor ? { pass: card.councilFloor.pass,

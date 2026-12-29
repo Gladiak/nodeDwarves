@@ -33,6 +33,7 @@ const { hayWorkWaiting } = require('../land/herding');
 const { threshingCall } = require('../land/threshing');
 const { colonyWeakness } = require('../people/weakness');
 const { forageHands, forageWanted } = require('../people/diet');
+const { isFiresideTask, warmthSettings } = require('../people/warmth');
 const {
   createHouseBuildJob, createHouseUpgradeJob, createSawmillBuildJob, createMineBuildJob, createBreweryBuildJob,
   createWorkshopBuildJob, createMithrilForgeBuildJob, createArmoryBuildJob, createAlchemyLabBuildJob,
@@ -187,8 +188,21 @@ function stampShifts(state, settings) {
   for (const job of state.jobs) if (SHIFT_TYPES.has(job.type) && !Number.isFinite(job.shiftEnd)) job.shiftEnd = end;
 }
 
-// Plan the work of every idle dwarf for this tick (the tick's job assignment, called by the orchestrator).
+// Plan the work of every idle dwarf for this tick (the tick's job assignment, called by the orchestrator), then the
+// fireside work (REALISM.md R5, sewing) for the hands nothing else called.
 function planWork(state, config, runtime, action) {
+  planColonyWork(state, config, runtime, action);
+  sewByTheFire(state, config, runtime, Infinity);
+}
+
+// Give up to `most` free hands the fireside work (nothing with the switch off).
+function sewByTheFire(state, config, runtime, most) {
+  if (!warmthSettings(config).enabled || !(most > 0)) return;
+  const left = state.dwarves.filter((dwarf) => !dwarf.job && canWork(dwarf, config));
+  if (left.length) assignV2Tasks(state, config, runtime, left.slice(0, most), null, isFiresideTask);
+}
+
+function planColonyWork(state, config, runtime, action) {
   const settings = getWorkPlanSettings(config);
   updateShifts(state, config, settings);
   const idleOf = () => state.dwarves.filter((dwarf) => !dwarf.job && canWork(dwarf, config));
@@ -224,6 +238,11 @@ function planWork(state, config, runtime, action) {
   // 0. Thirst first (STRUGGLE.md 4.4): with the levy called for water and more months of food than of water in store, a
   // share of the hands fetches water before anything else.
   if (levy && settings.thirstFirst > 0) fetchWaterFirst(state, config, idleOf(), settings);
+
+  // The river is rising (E338): whatever the work, the nearest hands carry the low stores uphill first.
+  if (state.disasters && state.disasters.flood && state.disasters.flood.warning) {
+    assignV2Tasks(state, config, runtime, idleOf(), null, (task) => task.provider === 'flood' && task.data.action === 'carry');
+  }
 
   // 1. Provider tasks: sowing, harvests, herds, hunts, preserving; providers first, then the levy helpers (Q1: the
   // nearest dwarf took a task even when it was a half-pace helper and a full-pace provider was left to gather).
@@ -261,7 +280,7 @@ function planWork(state, config, runtime, action) {
     builders = builders.filter((dwarf) => !dwarf.job);
   }
   if (!levy && builders.length) {
-    assignV2Tasks(state, config, runtime, builders, eligible, (task) => !taskIsProviderWork(task));
+    assignV2Tasks(state, config, runtime, builders, eligible, (task) => !taskIsProviderWork(task) && !isFiresideTask(task));
     builders = builders.filter((dwarf) => !dwarf.job);
     // Logging camps (the wood of every later build) and their shifts.
     if (builders.length && queueOpen() && !state.jobs.some((job) => job.type === 'build' && job.structureType === 'sawmill')) {
@@ -343,6 +362,10 @@ function planWork(state, config, runtime, action) {
     }
   }
   stampShifts(state, settings);
+
+  // Every household sews in the cold evenings, hungry or not: a share of the hands before any go out gathering.
+  const sewing = state.jobs.filter((job) => job.type === 'task' && job.task === 'clothing').length;
+  sewByTheFire(state, config, runtime, Math.ceil(state.dwarves.length * warmthSettings(config).handShare) - sewing);
 
   // 5. Gathering: food and water for providers (and levy helpers), wood and stone for the rest.
   const idle = idleOf();

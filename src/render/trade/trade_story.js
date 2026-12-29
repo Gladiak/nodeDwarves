@@ -47,7 +47,7 @@ function treasuryFacts(state, config) {
   else if (trend === 'falling' || yearBalance < 0) status = 'watch';
   const top = (map) => Object.entries(map || {}).filter(([, value]) => num(value) > 0).sort((a, b) => b[1] - a[1]).map(([kind]) => kind);
   return {
-    coins, then, yearsAgo, trend, status, yearBalance,
+    coins, then, yearsAgo, trend, status, yearBalance, falling: trend === 'falling' || yearBalance < 0,
     earned: num(trade.total.income), spent: num(trade.total.expense),
     topIncome: top(trade.total.incomeByKind)[0] || null, topExpense: top(trade.total.expenseByKind)[0] || null,
     spendShare: Math.round(100 * num(moneySettings(config).spendShare)),

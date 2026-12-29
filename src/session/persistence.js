@@ -171,8 +171,7 @@ function decodeSave(text, options = {}) {
   // by this version. Missing config keys come from the default config.json.
   const decoded = deserializeSave(Buffer.from(body.data, 'base64'));
   if (!decoded || typeof decoded !== 'object') throw new Error('Incomplete saved game.');
-  const defaults = { ...(options.defaults || loadConfig()) };
-  delete defaults.kingdoms;
+  const defaults = options.defaults || loadConfig();
   const { session, upgradedFrom } = upgradeSession(decoded, gameVersion, { defaults });
   validateGameSession(session);
   return { session, summary: summarizeSession(session, body.summary.reason), savedAt: body.savedAt, gameVersion: GAME_VERSION, upgradedFrom };

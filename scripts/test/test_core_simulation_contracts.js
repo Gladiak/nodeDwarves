@@ -2069,7 +2069,7 @@ test('geological Underrealm floors (E201): the caves generator\'s features, ever
   const { generateGeologicalFloor, countFloorFeatures, geologyKind, MIN_WIDTH, MIN_HEIGHT } = require('../../src/state/underrealm_geology');
   const released = require('../../src/config').loadConfig();
   assert.equal(released.underrealm.terrain.generator, 'geology', 'the released game carves geological floors');
-  assert.equal(released.kingdoms.colonyOverrides['underrealm.terrain.generator'], 'caves', 'the World map keeps the caves generator');
+
   assert.deepEqual([1, 3, 4, 6, 7, 8, 9, 10].map(geologyKind), ['karst', 'karst', 'maze', 'maze', 'fissure', 'fissure', 'tube', 'tube']);
   const sizes = [runtime, { ...runtime, gridWidth: 120, gridHeight: 40, playableArea: 4800, terminalWidth: 120, terminalHeight: 40 }];
   const floors = (generator, seed, size) => seeded(seed, () => {

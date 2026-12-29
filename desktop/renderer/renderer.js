@@ -619,7 +619,7 @@
     // A colony's first frame: the game takes the whole world as shown until the camera tells it otherwise.
     const entering = Boolean(message.map) && !(view.frame && view.frame.map);
     if (entering) view.shown = null;
-    // Another map (the World map's overview and a hold's local view, DESKTOP.md step 8): the camera starts over.
+    // A map of another size: the camera starts over.
     const lastMap = view.frame && view.frame.map;
     const restarted = Boolean(message.map && lastMap && (lastMap.width !== message.map.width || lastMap.height !== message.map.height));
     if (restarted) {
@@ -630,7 +630,7 @@
     const last = view.frame && view.frame.map && view.frame.map.cursor;
     view.frame = { ...message, dirty: true, mapDirty: Boolean(message.map) };
     if (sizeChanged) refit();
-    // A new map or a camera started over: the game is told what it shows (the World map's labels follow it).
+    // A new map or a camera started over: the game is told what it shows.
     else if (message.map) settleMapAtlas(entering || restarted);
     // The lens cursor kept in view as it moves (a camera move, never a message to the game).
     if (cursor && view.fit && (!last || last.x !== cursor.x || last.y !== cursor.y)) {

@@ -250,6 +250,7 @@ The reasons are the gate's rules in words. The common ones:
 | `gain at 20k not certain yet (... lower bound ...)` | quicker on average, but within the noise | normal; a close miss resets the patience counter |
 | `fewer dwarves over the common span` / `more Ages not ended` | quicker by sacrificing the colony, or stuck before the lode is worked out | a real fault; repeated, it points at the reward |
 | `below the council floor` | better than the champion but worse than the hand-written council on some metric (Age end, dwarves over the common span, extinctions) | the champion itself is weak there; focus cycles help |
+| `nor clearly safer: ...` | the way of lives failed too: too few avoidable deaths saved, a later Age or too few dwarves | normal; the next cycle tries again |
 | `not confirmed on fresh games` | it won on the fixed games by luck | normal; protects you from lucky streaks |
 | `more extinctions / avoidable deaths at 8k` | it plays the early game more dangerously | a real fault; repeated, it points at the reward |
 | `8k not played: the 20k test failed first` | the cheaper test order stopped early | informational |
@@ -455,6 +456,13 @@ its Age sooner (E236). In the Age mode the long game's 16 games run to the first
 at least 200 ticks sooner with the gain minus 1 SE above zero, and the population over the span both players lived,
 extinctions and Ages not ended may not be worse beyond 1 SE; the confirmation, the 8k guards and the council floor
 (Age end, common-span population, extinctions) follow the same rule. The training reward pays the lode since E239 (section 6.2).
+
+**The way of lives** (`gate.age.lives`, E333): a great colony may fall by famine years after the 8k guards stop looking, and a
+player that prevents it by restraining births ends the Age no sooner and keeps fewer dwarves. So step 1 can be passed in a
+second way: over the same long games, avoidable deaths per 100 dwarf-years at least 10% fewer with the difference plus 1 SE
+below zero, the Age end, extinctions and Ages not ended not worse beyond 1 SE, and at least 80% of the champion's dwarves over
+the common span. The way that passes the fixed games must pass the fresh ones too. `gate.seedRound` is raised whenever the
+gate's rule changes, so that no rule is judged on worlds it was written after.
 
 All games are **paired**: candidate and champion play the very same seeds and scenarios, so the noise of the
 world cancels and the standard error is that of the differences. Results are cached by game code, config

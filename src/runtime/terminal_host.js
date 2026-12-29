@@ -8,7 +8,7 @@ const { enterAlternateScreen, leaveAlternateScreen } = require('../terminal');
 // desktop window (`desktop/host.js`, which gives it virtual streams of the same shape).
 //
 // A host offers:
-//   input, output            the streams the start menu and the Seven Kingdoms loop read and write
+//   input, output            the streams the start menu reads and writes
 //   interactive()            whether a player is at the keys (the start menu needs one)
 //   size(display)            the screen in cells { columns, rows }, one row kept free so a frame never scrolls
 //   worldSize(display)       the size a new colony is founded at (the terminal: its own size)

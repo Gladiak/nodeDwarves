@@ -1,334 +1,282 @@
 {
-  "source": "scorecard",
-  "promotedAt": "2026-12-26T22:27:52.647Z",
-  "policy": "experiments/runs/2026-12-25_reward/f2on/p.json",
+  "source": "user_decision",
+  "decision": "Installed by the user's choice on 2026-12-29 after a failed gate (E339, E340): it is trained on the rules of E338.",
+  "promotedAt": "2026-12-29T06:45:37.022Z",
+  "policy": "experiments/runs/2026-12-28_train/P/p.json",
   "against": "models/policy_best.json",
   "gate": {
-    "pass": true,
-    "lowerBound": 4013.053973828069,
-    "guards": {
-      "20k:spanPop": {
-        "mean": 216.88052630256206,
-        "se": 154.19412642692043,
-        "bound": 371.074652729,
-        "ok": true
-      },
-      "20k:extinctions": {
-        "mean": 0,
-        "se": 0,
-        "bound": 0,
-        "ok": true
-      },
-      "20k:ageMissing": {
-        "mean": -0.2916666666666667,
-        "se": 0.09477598811252413,
-        "bound": -0.386442655,
-        "ok": true
-      },
-      "extinctions": {
-        "mean": 0,
-        "se": 0,
-        "bound": 0,
-        "ok": true
-      },
-      "avoidableRate": {
-        "mean": -0.23984928344382372,
-        "se": 0.3985105320112428,
-        "bound": -0.638359815,
-        "ok": true
-      }
-    },
-    "reasons": [],
-    "screenPass": true,
-    "confirm": {
-      "pass": true,
-      "lowerBound": 6084.029628516573,
-      "guards": {
-        "20k:spanPop": {
-          "mean": 216.88052630256206,
-          "se": 154.19412642692043,
-          "bound": 371.074652729,
-          "ok": true
-        },
-        "20k:extinctions": {
-          "mean": 0,
-          "se": 0,
-          "bound": 0,
-          "ok": true
-        },
-        "20k:ageMissing": {
-          "mean": -0.2916666666666667,
-          "se": 0.09477598811252413,
-          "bound": -0.386442655,
-          "ok": true
-        },
-        "extinctions": {
-          "mean": 0,
-          "se": 0,
-          "bound": 0,
-          "ok": true
-        },
-        "avoidableRate": {
-          "mean": -0.23984928344382372,
-          "se": 0.3985105320112428,
-          "bound": -0.638359815,
-          "ok": true
-        }
-      },
-      "reasons": []
-    },
-    "path": "short"
+    "pass": false,
+    "lowerBound": -1738.594275523995,
+    "guards": {},
+    "reasons": [
+      "20k Age end -76 ticks, short of 200 sooner",
+      "20k Age end upper bound 1739 ticks >= 0",
+      "lives: 20k avoidable deaths per 100 dwarf-years 125% of the comparator's, above 90%",
+      "lives: 20k avoidable deaths per 100 dwarf-years upper bound 0.10 >= 0"
+    ],
+    "ways": [],
+    "screenPass": false,
+    "confirm": null,
+    "path": null
   },
   "horizons": {
     "20k": {
       "plan": "mixed",
       "ticks": 40000,
       "council": {
-        "pop": 1674.6875,
-        "latePop": 817.9405743366414,
-        "rpp": 0.7615606377056592,
-        "avoidable": 135.625,
-        "avoidableRate": 2.1595090846244065,
-        "extinctions": 1,
-        "games": 16,
-        "ageEnd": 27660.5,
-        "ageMissing": 2
-      },
-      "policy": {
-        "pop": 1401.625,
-        "latePop": 805.9224601188592,
-        "rpp": 0.4166524027140427,
-        "avoidable": 538.4375,
-        "avoidableRate": 1.791866050932728,
+        "pop": 1903.625,
+        "latePop": 894.3624768657819,
+        "rpp": 0.8694187825591484,
+        "avoidable": 16.875,
+        "avoidableRate": 0.18143340084917825,
         "extinctions": 0,
         "games": 16,
-        "ageEnd": 20083.5,
-        "ageMissing": 0
+        "ageEnd": 25869.625,
+        "ageMissing": 1
+      },
+      "policy": {
+        "pop": 1482.375,
+        "latePop": 635.4744227364072,
+        "rpp": 0.6090739862794131,
+        "avoidable": 16.25,
+        "avoidableRate": 0.1933706938737944,
+        "extinctions": 0,
+        "games": 16,
+        "ageEnd": 20733.625,
+        "ageMissing": 1
       },
       "vsCouncil": {
         "pop": {
-          "mean": -273.0625,
-          "se": 274.34067125792706,
-          "z": -0.9953409341310339,
-          "wins": 3,
-          "n": 16
-        },
-        "latePop": {
-          "mean": -12.018114217782347,
-          "se": 227.1632715747522,
-          "z": -0.05290518196216226,
-          "wins": 5,
-          "n": 16
-        },
-        "rpp": {
-          "mean": -0.3449082349916167,
-          "se": 0.12409955886110792,
-          "z": -2.7792865515149625,
-          "wins": 2,
-          "n": 16
-        },
-        "extinctions": {
-          "mean": -0.0625,
-          "se": 0.0625,
-          "z": -1,
-          "wins": 0,
-          "n": 16
-        },
-        "avoidable": {
-          "mean": 402.8125,
-          "se": 437.4489514860562,
-          "z": 0.9208217293277471,
-          "wins": 7,
-          "n": 16
-        },
-        "avoidableRate": {
-          "mean": -0.3676430336916784,
-          "se": 1.1612436763206195,
-          "z": -0.3165942180684669,
-          "wins": 12,
-          "n": 16
-        },
-        "ageEnd": {
-          "mean": -7577,
-          "se": 1218.4658249892225,
-          "z": -6.218475598252433,
-          "wins": 0,
-          "n": 16
-        },
-        "ageMissing": {
-          "mean": -0.125,
-          "se": 0.08539125638299665,
-          "z": -1.4638501094227998,
-          "wins": 0,
-          "n": 16
-        },
-        "spanPop": {
-          "mean": 411.26335965815645,
-          "se": 199.31136054477724,
-          "z": 2.0634215658056387,
-          "wins": 12,
-          "n": 16
-        }
-      },
-      "against": {
-        "pop": 1710.1875,
-        "latePop": 672.8779382662802,
-        "rpp": 0.64646980722896,
-        "avoidable": 66.0625,
-        "avoidableRate": 1.8153800495354329,
-        "extinctions": 1,
-        "games": 16,
-        "ageEnd": 25639.25,
-        "ageMissing": 2
-      },
-      "vsAgainst": {
-        "pop": {
-          "mean": -308.5625,
-          "se": 248.91856045619284,
-          "z": -1.239612262880268,
+          "mean": -421.25,
+          "se": 214.91943257881545,
+          "z": -1.9600368144724132,
           "wins": 5,
           "n": 16
         },
         "latePop": {
-          "mean": 133.0445218525789,
-          "se": 208.05408611378994,
-          "z": 0.6394708430759373,
-          "wins": 6,
+          "mean": -258.88805412937484,
+          "se": 74.75624253420926,
+          "z": -3.4630961288738513,
+          "wins": 1,
           "n": 16
         },
         "rpp": {
-          "mean": -0.22981740451491733,
-          "se": 0.12089664304695737,
-          "z": -1.9009411570315822,
-          "wins": 3,
+          "mean": -0.2603447962797352,
+          "se": 0.05515934054324425,
+          "z": -4.719867817774726,
+          "wins": 1,
           "n": 16
         },
         "extinctions": {
-          "mean": -0.0625,
-          "se": 0.0625,
-          "z": -1,
+          "mean": 0,
+          "se": 0,
+          "z": 0,
           "wins": 0,
           "n": 16
         },
         "avoidable": {
-          "mean": 472.375,
-          "se": 421.56091765208345,
-          "z": 1.120537934661803,
-          "wins": 8,
+          "mean": -0.625,
+          "se": 6.467788777214873,
+          "z": -0.09663271660969955,
+          "wins": 5,
           "n": 16
         },
         "avoidableRate": {
-          "mean": -0.023513998602704964,
-          "se": 1.00015966254992,
-          "z": -0.023510244897055454,
-          "wins": 9,
+          "mean": 0.01193729302461614,
+          "se": 0.09767931106352698,
+          "z": 0.12220902148718647,
+          "wins": 10,
           "n": 16
         },
         "ageEnd": {
-          "mean": -5555.75,
-          "se": 1542.696026171931,
-          "z": -3.601325151388457,
+          "mean": -5136,
+          "se": 922.3718519845092,
+          "z": -5.568253182216858,
           "wins": 1,
           "n": 16
         },
         "ageMissing": {
-          "mean": -0.125,
-          "se": 0.08539125638299665,
-          "z": -1.4638501094227998,
-          "wins": 0,
+          "mean": 0,
+          "se": 0.09128709291752768,
+          "z": 0,
+          "wins": 1,
           "n": 16
         },
         "spanPop": {
-          "mean": 382.2364623598038,
-          "se": 198.50059986582707,
-          "z": 1.925618676307123,
-          "wins": 11,
+          "mean": 158.639508487833,
+          "se": 56.380985344566135,
+          "z": 2.8137058534597306,
+          "wins": 14,
           "n": 16
+        },
+        "share": {
+          "people": 1.3398198112531103,
+          "avoidableRate": 1.0657943519150554
         }
       },
-      "seedBase": 1632811,
+      "against": {
+        "pop": 1334.875,
+        "latePop": 602.1540787069416,
+        "rpp": 0.6152047504612607,
+        "avoidable": 13.9375,
+        "avoidableRate": 0.15467972773245928,
+        "extinctions": 0,
+        "games": 16,
+        "ageEnd": 20809.75,
+        "ageMissing": 1
+      },
+      "vsAgainst": {
+        "pop": {
+          "mean": 147.5,
+          "se": 73.66104805119188,
+          "z": 2.0024151692424006,
+          "wins": 12,
+          "n": 16
+        },
+        "latePop": {
+          "mean": 33.32034402946546,
+          "se": 42.16774030898651,
+          "z": 0.7901856676527779,
+          "wins": 10,
+          "n": 16
+        },
+        "rpp": {
+          "mean": -0.006130764181847638,
+          "se": 0.031246979396314725,
+          "z": -0.19620341870775201,
+          "wins": 11,
+          "n": 16
+        },
+        "extinctions": {
+          "mean": 0,
+          "se": 0,
+          "z": 0,
+          "wins": 0,
+          "n": 16
+        },
+        "avoidable": {
+          "mean": 2.3125,
+          "se": 6.483773817512967,
+          "z": 0.35665957281758237,
+          "wins": 8,
+          "n": 16
+        },
+        "avoidableRate": {
+          "mean": 0.03869096614133514,
+          "se": 0.06546725753730319,
+          "z": 0.5909972037440099,
+          "wins": 9,
+          "n": 16
+        },
+        "ageEnd": {
+          "mean": -76.125,
+          "se": 1814.719275523995,
+          "z": -0.04194863691962445,
+          "wins": 4,
+          "n": 16
+        },
+        "ageMissing": {
+          "mean": 0,
+          "se": 0.09128709291752768,
+          "z": 0,
+          "wins": 1,
+          "n": 16
+        },
+        "spanPop": {
+          "mean": 73.43563110229687,
+          "se": 77.90755105786859,
+          "z": 0.9425996595342852,
+          "wins": 11,
+          "n": 16
+        },
+        "share": {
+          "people": 1.1479432396020939,
+          "avoidableRate": 1.250135985552397
+        }
+      },
+      "seedBase": 1083502,
       "breakdown": {
         "byTier": {
           "hard": {
             "games": 7,
             "policy": {
-              "pop": 1745.5714285714287,
-              "latePop": 1092.4050335095847,
-              "rpp": 0.3359937529306782,
-              "avoidable": 978,
-              "avoidableRate": 2.146081911855657,
+              "pop": 1781.142857142857,
+              "latePop": 804.6353907621955,
+              "rpp": 0.6691692880399138,
+              "avoidable": 9.714285714285714,
+              "avoidableRate": 0.10976222601541322,
               "extinctions": 0,
               "games": 7,
-              "ageEnd": 21111.428571428572,
+              "ageEnd": 18567.428571428572,
               "ageMissing": 0
             },
             "other": {
-              "pop": 1622.4285714285713,
-              "latePop": 643.6799498914182,
-              "rpp": 0.6231461934760496,
-              "avoidable": 34.714285714285715,
-              "avoidableRate": 3.211893714042728,
-              "extinctions": 1,
+              "pop": 1569.857142857143,
+              "latePop": 691.7497566676138,
+              "rpp": 0.6294247866361534,
+              "avoidable": 14.714285714285714,
+              "avoidableRate": 0.16548223642111964,
+              "extinctions": 0,
               "games": 7,
-              "ageEnd": 27739.14285714286,
-              "ageMissing": 2
+              "ageEnd": 19029.428571428572,
+              "ageMissing": 0
             },
             "rpp": {
-              "mean": -0.2871524405453714,
-              "se": 0.23621703003666314
+              "mean": 0.03974450140376028,
+              "se": 0.027502509459821578
             },
             "pop": {
-              "mean": 123.14285714285714,
-              "se": 463.0153462730514
+              "mean": 211.28571428571428,
+              "se": 126.87446256714028
             },
             "latePop": {
-              "mean": 448.72508361816625,
-              "se": 459.74958376750965
+              "mean": 112.88563409458172,
+              "se": 68.78624364039462
             },
             "avoidable": {
-              "mean": 943.2857142857143,
-              "se": 937.3325301667725
+              "mean": -5,
+              "se": 6.761234037828133
             }
           },
           "standard": {
             "games": 9,
             "policy": {
-              "pop": 1134.111111111111,
-              "latePop": 583.1026808149616,
-              "rpp": 0.4793869081011039,
-              "avoidable": 196.55555555555554,
-              "avoidableRate": 1.51636482577045,
+              "pop": 1250,
+              "latePop": 503.9047809385716,
+              "rpp": 0.562333196021246,
+              "avoidable": 21.333333333333332,
+              "avoidableRate": 0.2583995022080908,
               "extinctions": 0,
               "games": 9,
-              "ageEnd": 19284,
-              "ageMissing": 0
+              "ageEnd": 22418.444444444445,
+              "ageMissing": 1
             },
             "other": {
-              "pop": 1778.4444444444443,
-              "latePop": 695.5874847800617,
-              "rpp": 0.6646103957034459,
-              "avoidable": 90.44444444444444,
-              "avoidableRate": 0.7292027549186478,
+              "pop": 1152.111111111111,
+              "latePop": 532.4685514041964,
+              "rpp": 0.6041447223252331,
+              "avoidable": 13.333333333333334,
+              "avoidableRate": 0.14627777653016785,
               "extinctions": 0,
               "games": 9,
-              "ageEnd": 24006,
-              "ageMissing": 0
+              "ageEnd": 22194.444444444445,
+              "ageMissing": 1
             },
             "rpp": {
-              "mean": -0.1852234876023419,
-              "se": 0.12491077420761637
+              "mean": -0.04181152630398713,
+              "se": 0.049493485121137853
             },
             "pop": {
-              "mean": -644.3333333333334,
-              "se": 221.95933060911057
+              "mean": 97.88888888888889,
+              "se": 89.4052018814162
             },
             "latePop": {
-              "mean": -112.48480396510014,
-              "se": 61.361037796920975
+              "mean": -28.563770465624955,
+              "se": 45.528100288865204
             },
             "avoidable": {
-              "mean": 106.11111111111111,
-              "se": 203.8091730328782
+              "mean": 8,
+              "se": 10.208928554075703
             }
           }
         },
@@ -336,2484 +284,192 @@
           "standard": {
             "games": 9,
             "policy": {
-              "pop": 1134.111111111111,
-              "latePop": 583.1026808149616,
-              "rpp": 0.4793869081011039,
-              "avoidable": 196.55555555555554,
-              "avoidableRate": 1.51636482577045,
+              "pop": 1250,
+              "latePop": 503.9047809385716,
+              "rpp": 0.562333196021246,
+              "avoidable": 21.333333333333332,
+              "avoidableRate": 0.2583995022080908,
               "extinctions": 0,
               "games": 9,
-              "ageEnd": 19284,
-              "ageMissing": 0
+              "ageEnd": 22418.444444444445,
+              "ageMissing": 1
             },
             "other": {
-              "pop": 1778.4444444444443,
-              "latePop": 695.5874847800617,
-              "rpp": 0.6646103957034459,
-              "avoidable": 90.44444444444444,
-              "avoidableRate": 0.7292027549186478,
+              "pop": 1152.111111111111,
+              "latePop": 532.4685514041964,
+              "rpp": 0.6041447223252331,
+              "avoidable": 13.333333333333334,
+              "avoidableRate": 0.14627777653016785,
               "extinctions": 0,
               "games": 9,
-              "ageEnd": 24006,
-              "ageMissing": 0
+              "ageEnd": 22194.444444444445,
+              "ageMissing": 1
             },
             "rpp": {
-              "mean": -0.1852234876023419,
-              "se": 0.12491077420761637
+              "mean": -0.04181152630398713,
+              "se": 0.049493485121137853
             },
             "pop": {
-              "mean": -644.3333333333334,
-              "se": 221.95933060911057
+              "mean": 97.88888888888889,
+              "se": 89.4052018814162
             },
             "latePop": {
-              "mean": -112.48480396510014,
-              "se": 61.361037796920975
+              "mean": -28.563770465624955,
+              "se": 45.528100288865204
             },
             "avoidable": {
-              "mean": 106.11111111111111,
-              "se": 203.8091730328782
+              "mean": 8,
+              "se": 10.208928554075703
             }
           },
           "compound_crisis": {
             "games": 3,
             "policy": {
-              "pop": 1158.6666666666667,
-              "latePop": 614.4371104042157,
-              "rpp": 0.6248496104673543,
-              "avoidable": 52.666666666666664,
-              "avoidableRate": 0.5635872815883761,
+              "pop": 1384.3333333333333,
+              "latePop": 611.7704042715485,
+              "rpp": 0.6150487397478747,
+              "avoidable": 15.333333333333334,
+              "avoidableRate": 0.18186790006929665,
               "extinctions": 0,
               "games": 3,
-              "ageEnd": 22168,
+              "ageEnd": 20446,
               "ageMissing": 0
             },
             "other": {
-              "pop": 1437.3333333333333,
-              "latePop": 730.0531196266273,
-              "rpp": 0.7611923923819477,
-              "avoidable": 15.666666666666666,
-              "avoidableRate": 0.13698598184768176,
-              "extinctions": 0,
-              "games": 3,
-              "ageEnd": 24184,
-              "ageMissing": 0
-            },
-            "rpp": {
-              "mean": -0.1363427819145934,
-              "se": 0.08357317224587822
-            },
-            "pop": {
-              "mean": -278.6666666666667,
-              "se": 186.24744591835645
-            },
-            "latePop": {
-              "mean": -115.6160092224117,
-              "se": 115.0197792781859
-            },
-            "avoidable": {
-              "mean": 37,
-              "se": 35.557465226494045
-            }
-          },
-          "underrealm_late_gauntlet": {
-            "games": 2,
-            "policy": {
-              "pop": 1576.5,
-              "latePop": 744.5666666666666,
-              "rpp": 0.7158522642508223,
-              "avoidable": 14,
-              "avoidableRate": 0.134468306999017,
-              "extinctions": 0,
-              "games": 2,
-              "ageEnd": 21264,
-              "ageMissing": 0
-            },
-            "other": {
-              "pop": 1270.5,
-              "latePop": 451.9310975609756,
-              "rpp": 0.5524937439727734,
-              "avoidable": 49.5,
-              "avoidableRate": 0.5766606825355602,
-              "extinctions": 0,
-              "games": 2,
-              "ageEnd": 30308,
-              "ageMissing": 1
-            },
-            "rpp": {
-              "mean": 0.16335852027804887,
-              "se": 0.20545006269815633
-            },
-            "pop": {
-              "mean": 306,
-              "se": 582.9999999999999
-            },
-            "latePop": {
-              "mean": 292.63556910569105,
-              "se": 365.14776422764226
-            },
-            "avoidable": {
-              "mean": -35.5,
-              "se": 37.5
-            }
-          },
-          "full_sim": {
-            "games": 2,
-            "policy": {
-              "pop": 2795,
-              "latePop": 2157.1952850105563,
-              "rpp": -0.47714854469448004,
-              "avoidable": 3330,
-              "avoidableRate": 6.531437462113217,
-              "extinctions": 0,
-              "games": 2,
-              "ageEnd": 19374,
-              "ageMissing": 0
-            },
-            "other": {
-              "pop": 2252,
-              "latePop": 705.8690476190476,
-              "rpp": 0.4867293446204787,
-              "avoidable": 48.5,
-              "avoidableRate": 10.459488343842466,
-              "extinctions": 1,
-              "games": 2,
-              "ageEnd": 30503,
-              "ageMissing": 1
-            },
-            "rpp": {
-              "mean": -0.9638778893149587,
-              "se": 0.6430958316665145
-            },
-            "pop": {
-              "mean": 543,
-              "se": 1899
-            },
-            "latePop": {
-              "mean": 1451.3262373915086,
-              "se": 1660.8574360778794
-            },
-            "avoidable": {
-              "mean": 3281.5,
-              "se": 3284.5
-            }
-          }
-        }
-      }
-    },
-    "8k": {
-      "plan": "eval",
-      "ticks": 8000,
-      "council": {
-        "pop": 126.625,
-        "latePop": 90.19140625,
-        "rpp": 0.14379557935043902,
-        "avoidable": 8.6875,
-        "avoidableRate": 1.5459733046103548,
-        "extinctions": 0,
-        "games": 16
-      },
-      "policy": {
-        "pop": 135.3125,
-        "latePop": 88.8671875,
-        "rpp": 0.17114233732563777,
-        "avoidable": 5.1875,
-        "avoidableRate": 1.0274883753663084,
-        "extinctions": 0,
-        "games": 16
-      },
-      "vsCouncil": {
-        "pop": {
-          "mean": 8.6875,
-          "se": 7.246676680842513,
-          "z": 1.1988253902601287,
-          "wins": 8,
-          "n": 16
-        },
-        "latePop": {
-          "mean": -1.32421875,
-          "se": 4.7583336255039494,
-          "z": -0.27829464140605603,
-          "wins": 9,
-          "n": 16
-        },
-        "rpp": {
-          "mean": 0.027346757975198747,
-          "se": 0.01989208963038809,
-          "z": 1.3747554170187608,
-          "wins": 11,
-          "n": 16
-        },
-        "extinctions": {
-          "mean": 0,
-          "se": 0,
-          "z": 0,
-          "wins": 0,
-          "n": 16
-        },
-        "avoidable": {
-          "mean": -3.5,
-          "se": 4.332051092342595,
-          "z": -0.8079313760141605,
-          "wins": 9,
-          "n": 16
-        },
-        "avoidableRate": {
-          "mean": -0.5184849292440464,
-          "se": 0.6691583121138547,
-          "z": -0.7748314858499856,
-          "wins": 9,
-          "n": 16
-        }
-      },
-      "against": {
-        "pop": 99.875,
-        "latePop": 75.03515625,
-        "rpp": 0.17693562710328642,
-        "avoidable": 8.0625,
-        "avoidableRate": 1.5627415079808151,
-        "extinctions": 0,
-        "games": 16
-      },
-      "vsAgainst": {
-        "pop": {
-          "mean": 35.4375,
-          "se": 11.697210760832402,
-          "z": 3.029568392377858,
-          "wins": 12,
-          "n": 16
-        },
-        "latePop": {
-          "mean": 13.83203125,
-          "se": 6.361307596265872,
-          "z": 2.174400630794758,
-          "wins": 12,
-          "n": 16
-        },
-        "rpp": {
-          "mean": -0.005793289777648657,
-          "se": 0.030307520684489303,
-          "z": -0.19115023752548424,
-          "wins": 9,
-          "n": 16
-        },
-        "extinctions": {
-          "mean": 0,
-          "se": 0,
-          "z": 0,
-          "wins": 0,
-          "n": 16
-        },
-        "avoidable": {
-          "mean": -2.875,
-          "se": 4.169207558597517,
-          "z": -0.6895794847323753,
-          "wins": 11,
-          "n": 16
-        },
-        "avoidableRate": {
-          "mean": -0.535253132614507,
-          "se": 0.6805439161693022,
-          "z": -0.7865078504079221,
-          "wins": 9,
-          "n": 16
-        }
-      },
-      "seedBase": 1409531,
-      "breakdown": {
-        "byTier": {
-          "easy": {
-            "games": 3,
-            "policy": {
-              "pop": 139,
-              "latePop": 94.83333333333333,
-              "rpp": 0.1625391739654216,
-              "avoidable": 8,
-              "avoidableRate": 1.7048120012891552,
-              "extinctions": 0,
-              "games": 3
-            },
-            "other": {
-              "pop": 109.33333333333333,
-              "latePop": 78.25,
-              "rpp": 0.2156527226014702,
-              "avoidable": 5,
-              "avoidableRate": 1.1643591213204905,
-              "extinctions": 0,
-              "games": 3
-            },
-            "rpp": {
-              "mean": -0.053113548636048606,
-              "se": 0.05142627723390824
-            },
-            "pop": {
-              "mean": 29.666666666666668,
-              "se": 27.72083051505572
-            },
-            "latePop": {
-              "mean": 16.583333333333332,
-              "se": 14.92312476587185
-            },
-            "avoidable": {
-              "mean": 3,
-              "se": 1.1547005383792517
-            }
-          },
-          "medium": {
-            "games": 9,
-            "policy": {
-              "pop": 134,
-              "latePop": 87.39583333333333,
-              "rpp": 0.19686853393921608,
-              "avoidable": 2.6666666666666665,
-              "avoidableRate": 0.49539524050037087,
-              "extinctions": 0,
-              "games": 9
-            },
-            "other": {
-              "pop": 110.66666666666667,
-              "latePop": 77.71527777777777,
-              "rpp": 0.21191595141131372,
-              "avoidable": 1.7777777777777777,
-              "avoidableRate": 0.4363013342965384,
-              "extinctions": 0,
-              "games": 9
-            },
-            "rpp": {
-              "mean": -0.015047417472097677,
-              "se": 0.04870755983495117
-            },
-            "pop": {
-              "mean": 23.333333333333332,
-              "se": 12.267844146385295
-            },
-            "latePop": {
-              "mean": 9.680555555555555,
-              "se": 7.482556715197151
-            },
-            "avoidable": {
-              "mean": 0.8888888888888888,
-              "se": 0.6961091158967593
-            }
-          },
-          "hard": {
-            "games": 4,
-            "policy": {
-              "pop": 135.5,
-              "latePop": 87.703125,
-              "rpp": 0.11971076746524871,
-              "avoidable": 8.75,
-              "avoidableRate": 1.7167052093725328,
-              "extinctions": 0,
-              "games": 4
-            },
-            "other": {
-              "pop": 68.5,
-              "latePop": 66.59375,
-              "rpp": 0.06919207578658709,
-              "avoidable": 24.5,
-              "avoidableRate": 4.396018688765683,
-              "extinctions": 0,
-              "games": 4
-            },
-            "rpp": {
-              "mean": 0.05051869167866162,
-              "se": 0.03365981173401704
-            },
-            "pop": {
-              "mean": 67,
-              "se": 31.606961258558215
-            },
-            "latePop": {
-              "mean": 21.109375,
-              "se": 18.154096168145955
-            },
-            "avoidable": {
-              "mean": -15.75,
-              "se": 16.418358626854268
-            }
-          }
-        },
-        "byScenario": {
-          "baseline": {
-            "games": 2,
-            "policy": {
-              "pop": 120,
-              "latePop": 76.84375,
-              "rpp": 0.16266422401088776,
-              "avoidable": 2,
-              "avoidableRate": 0.40197170655815245,
-              "extinctions": 0,
-              "games": 2
-            },
-            "other": {
-              "pop": 75,
-              "latePop": 54.03125,
-              "rpp": 0.18939877962827545,
-              "avoidable": 1,
-              "avoidableRate": 0.27093483382511035,
-              "extinctions": 0,
-              "games": 2
-            },
-            "rpp": {
-              "mean": -0.02673455561738769,
-              "se": 0.0035308656196295636
-            },
-            "pop": {
-              "mean": 45,
-              "se": 5.999999999999999
-            },
-            "latePop": {
-              "mean": 22.8125,
-              "se": 4.6875
-            },
-            "avoidable": {
-              "mean": 1,
-              "se": 1
-            }
-          },
-          "full_sim": {
-            "games": 2,
-            "policy": {
-              "pop": 180,
-              "latePop": 113.875,
-              "rpp": 0.15024864196483123,
-              "avoidable": 12.5,
-              "avoidableRate": 2.165144634350249,
-              "extinctions": 0,
-              "games": 2
-            },
-            "other": {
-              "pop": 75,
-              "latePop": 83.84375,
-              "rpp": 0.0551499875759205,
-              "avoidable": 44.5,
-              "avoidableRate": 7.455100440594429,
-              "extinctions": 0,
-              "games": 2
-            },
-            "rpp": {
-              "mean": 0.09509865438891073,
-              "se": 0.05313306788896572
-            },
-            "pop": {
-              "mean": 105,
-              "se": 55
-            },
-            "latePop": {
-              "mean": 30.03125,
-              "se": 42.59375
-            },
-            "avoidable": {
-              "mean": -32,
-              "se": 33
-            }
-          },
-          "wildlife_raid": {
-            "games": 2,
-            "policy": {
-              "pop": 115.5,
-              "latePop": 76.40625,
-              "rpp": 0.15495031812312837,
-              "avoidable": 3,
-              "avoidableRate": 0.6135284785321469,
-              "extinctions": 0,
-              "games": 2
-            },
-            "other": {
-              "pop": 81,
-              "latePop": 59.34375,
-              "rpp": 0.3140321305338863,
-              "avoidable": 3,
-              "avoidableRate": 1.0750279955207167,
-              "extinctions": 0,
-              "games": 2
-            },
-            "rpp": {
-              "mean": -0.15908181241075792,
-              "se": 0.20020989177479318
-            },
-            "pop": {
-              "mean": 34.5,
-              "se": 34.5
-            },
-            "latePop": {
-              "mean": 17.0625,
-              "se": 17.5
-            },
-            "avoidable": {
-              "mean": 0,
-              "se": 2
-            }
-          },
-          "water_scarce": {
-            "games": 2,
-            "policy": {
-              "pop": 124.5,
-              "latePop": 80.84375,
-              "rpp": 0.12524865855205897,
-              "avoidable": 3.5,
-              "avoidableRate": 0.6785649862210243,
-              "extinctions": 0,
-              "games": 2
-            },
-            "other": {
-              "pop": 131.5,
-              "latePop": 87.59375,
-              "rpp": 0.16602416463875802,
-              "avoidable": 1,
-              "avoidableRate": 0.17755498039630263,
-              "extinctions": 0,
-              "games": 2
-            },
-            "rpp": {
-              "mean": -0.040775506086699054,
-              "se": 0.003223493963463664
-            },
-            "pop": {
-              "mean": -7,
-              "se": 19
-            },
-            "latePop": {
-              "mean": -6.75,
-              "se": 11.312499999999998
-            },
-            "avoidable": {
-              "mean": 2.5,
-              "se": 0.5
-            }
-          },
-          "food_scarce": {
-            "games": 1,
-            "policy": {
-              "pop": 152,
-              "latePop": 99.4375,
-              "rpp": 0.31354772795250124,
-              "avoidable": 2,
-              "avoidableRate": 0.31840796019900497,
-              "extinctions": 0,
-              "games": 1
-            },
-            "other": {
-              "pop": 127,
-              "latePop": 86.4375,
-              "rpp": 0.1611734140522045,
-              "avoidable": 0,
-              "avoidableRate": 0,
-              "extinctions": 0,
-              "games": 1
-            },
-            "rpp": {
-              "mean": 0.15237431390029674,
-              "se": 0
-            },
-            "pop": {
-              "mean": 25,
-              "se": 0
-            },
-            "latePop": {
-              "mean": 13,
-              "se": 0
-            },
-            "avoidable": {
-              "mean": 2,
-              "se": 0
-            }
-          },
-          "ruins_focus": {
-            "games": 1,
-            "policy": {
-              "pop": 140,
-              "latePop": 94,
-              "rpp": 0.2675528638374825,
-              "avoidable": 4,
-              "avoidableRate": 0.6308526367668802,
-              "extinctions": 0,
-              "games": 1
-            },
-            "other": {
-              "pop": 168,
-              "latePop": 122.0625,
-              "rpp": 0.19857932435685285,
-              "avoidable": 2,
-              "avoidableRate": 0.2438095238095238,
-              "extinctions": 0,
-              "games": 1
-            },
-            "rpp": {
-              "mean": 0.06897353948062965,
-              "se": 0
-            },
-            "pop": {
-              "mean": -28,
-              "se": 0
-            },
-            "latePop": {
-              "mean": -28.0625,
-              "se": 0
-            },
-            "avoidable": {
-              "mean": 2,
-              "se": 0
-            }
-          },
-          "underrealm_push": {
-            "games": 1,
-            "policy": {
-              "pop": 155,
-              "latePop": 103.375,
-              "rpp": 0.22632509353994312,
-              "avoidable": 10,
-              "avoidableRate": 1.4571948998178506,
-              "extinctions": 0,
-              "games": 1
-            },
-            "other": {
-              "pop": 156,
-              "latePop": 103.25,
-              "rpp": 0.3739968245048603,
-              "avoidable": 5,
-              "avoidableRate": 0.7197480881691408,
-              "extinctions": 0,
-              "games": 1
-            },
-            "rpp": {
-              "mean": -0.1476717309649172,
-              "se": 0
-            },
-            "pop": {
-              "mean": -1,
-              "se": 0
-            },
-            "latePop": {
-              "mean": 0.125,
-              "se": 0
-            },
-            "avoidable": {
-              "mean": 5,
-              "se": 0
-            }
-          },
-          "underrealm_late_gauntlet": {
-            "games": 1,
-            "policy": {
-              "pop": 116,
-              "latePop": 68.75,
-              "rpp": 0.11593641705038622,
-              "avoidable": 3,
-              "avoidableRate": 0.6837606837606838,
-              "extinctions": 0,
-              "games": 1
-            },
-            "other": {
-              "pop": 78,
-              "latePop": 54.5625,
-              "rpp": 0.10982886264258866,
-              "avoidable": 2,
-              "avoidableRate": 0.5405405405405406,
-              "extinctions": 0,
-              "games": 1
-            },
-            "rpp": {
-              "mean": 0.006107554407797561,
-              "se": 0
-            },
-            "pop": {
-              "mean": 38,
-              "se": 0
-            },
-            "latePop": {
-              "mean": 14.1875,
-              "se": 0
-            },
-            "avoidable": {
-              "mean": 1,
-              "se": 0
-            }
-          },
-          "compound_crisis": {
-            "games": 1,
-            "policy": {
-              "pop": 66,
-              "latePop": 54.3125,
-              "rpp": 0.06240936888094616,
-              "avoidable": 7,
-              "avoidableRate": 1.8527708850289495,
-              "extinctions": 0,
-              "games": 1
-            },
-            "other": {
-              "pop": 46,
-              "latePop": 44.125,
-              "rpp": 0.05663946535191872,
-              "avoidable": 7,
-              "avoidableRate": 2.1333333333333333,
-              "extinctions": 0,
-              "games": 1
-            },
-            "rpp": {
-              "mean": 0.00576990352902744,
-              "se": 0
-            },
-            "pop": {
-              "mean": 20,
-              "se": 0
-            },
-            "latePop": {
-              "mean": 10.1875,
-              "se": 0
-            },
-            "avoidable": {
-              "mean": 0,
-              "se": 0
-            }
-          },
-          "governance_pressure": {
-            "games": 1,
-            "policy": {
-              "pop": 47,
-              "latePop": 39.8125,
-              "rpp": 0.0634550873781306,
+              "pop": 1187,
+              "latePop": 550.047619047619,
+              "rpp": 0.5828863009368839,
               "avoidable": 9,
-              "avoidableRate": 3.116883116883117,
+              "avoidableRate": 0.11397147100773715,
               "extinctions": 0,
-              "games": 1
-            },
-            "other": {
-              "pop": 42,
-              "latePop": 36.5625,
-              "rpp": 0.10433306902200387,
-              "avoidable": 6,
-              "avoidableRate": 2.17687074829932,
-              "extinctions": 0,
-              "games": 1
+              "games": 3,
+              "ageEnd": 20120,
+              "ageMissing": 0
             },
             "rpp": {
-              "mean": -0.04087798164387327,
-              "se": 0
+              "mean": 0.032162438810990755,
+              "se": 0.004247059022964409
             },
             "pop": {
-              "mean": 5,
-              "se": 0
+              "mean": 197.33333333333334,
+              "se": 40.06799775936458
             },
             "latePop": {
-              "mean": 3.25,
-              "se": 0
+              "mean": 61.72278522392937,
+              "se": 21.51541521831569
             },
             "avoidable": {
-              "mean": 3,
-              "se": 0
-            }
-          },
-          "social_tension_pressure": {
-            "games": 1,
-            "policy": {
-              "pop": 215,
-              "latePop": 141.3125,
-              "rpp": 0.19783734097819114,
-              "avoidable": 5,
-              "avoidableRate": 0.5403579871664979,
-              "extinctions": 0,
-              "games": 1
-            },
-            "other": {
-              "pop": 130,
-              "latePop": 94.9375,
-              "rpp": 0.16862827427754648,
-              "avoidable": 4,
-              "avoidableRate": 0.5964585274930102,
-              "extinctions": 0,
-              "games": 1
-            },
-            "rpp": {
-              "mean": 0.02920906670064466,
-              "se": 0
-            },
-            "pop": {
-              "mean": 85,
-              "se": 0
-            },
-            "latePop": {
-              "mean": 46.375,
-              "se": 0
-            },
-            "avoidable": {
-              "mean": 1,
-              "se": 0
-            }
-          },
-          "warrior_realism_pressure": {
-            "games": 1,
-            "policy": {
-              "pop": 194,
-              "latePop": 124.9375,
-              "rpp": 0.3049898122908108,
-              "avoidable": 1,
-              "avoidableRate": 0.121166224914805,
-              "extinctions": 0,
-              "games": 1
-            },
-            "other": {
-              "pop": 126,
-              "latePop": 89,
-              "rpp": 0.20858067469092698,
-              "avoidable": 4,
-              "avoidableRate": 0.6358668653750621,
-              "extinctions": 0,
-              "games": 1
-            },
-            "rpp": {
-              "mean": 0.09640913759988382,
-              "se": 0
-            },
-            "pop": {
-              "mean": 68,
-              "se": 0
-            },
-            "latePop": {
-              "mean": 35.9375,
-              "se": 0
-            },
-            "avoidable": {
-              "mean": -3,
-              "se": 0
-            }
-          }
-        }
-      }
-    }
-  },
-  "confirm": {
-    "seeds": {
-      "20k": 275145,
-      "8k": 242425
-    },
-    "skipped": [],
-    "pooled": {
-      "plan": "eval",
-      "ticks": 8000,
-      "pooled": {
-        "fixed": 16,
-        "fresh": 24
-      },
-      "policy": {
-        "pop": 131,
-        "latePop": 86.3671875,
-        "rpp": 0.18142886668297936,
-        "avoidable": 6.575,
-        "avoidableRate": 1.4900983251443398,
-        "extinctions": 0,
-        "games": 40
-      },
-      "against": {
-        "pop": 98.875,
-        "latePop": 72.5875,
-        "rpp": 0.18803513450589238,
-        "avoidable": 6.65,
-        "avoidableRate": 1.729947608588164,
-        "extinctions": 0,
-        "games": 40
-      },
-      "vsAgainst": {
-        "pop": {
-          "mean": 32.125,
-          "se": 7.089282946272331,
-          "z": 4.53148791541631,
-          "wins": 32,
-          "n": 40
-        },
-        "latePop": {
-          "mean": 13.7796875,
-          "se": 3.8625037519560026,
-          "z": 3.5675531688537148,
-          "wins": 31,
-          "n": 40
-        },
-        "rpp": {
-          "mean": -0.006606267822913033,
-          "se": 0.023315718101379553,
-          "z": -0.283339667866466,
-          "wins": 22,
-          "n": 40
-        },
-        "extinctions": {
-          "mean": 0,
-          "se": 0,
-          "z": 0,
-          "wins": 0,
-          "n": 40
-        },
-        "avoidable": {
-          "mean": -0.075,
-          "se": 1.7756860357157442,
-          "z": -0.04223719649277355,
-          "wins": 23,
-          "n": 40
-        },
-        "avoidableRate": {
-          "mean": -0.23984928344382372,
-          "se": 0.3985105320112428,
-          "z": -0.6018643528273353,
-          "wins": 21,
-          "n": 40
-        }
-      },
-      "breakdown": {
-        "byTier": {
-          "easy": {
-            "games": 9,
-            "policy": {
-              "pop": 141.33333333333334,
-              "latePop": 96.50694444444444,
-              "rpp": 0.21214489687410562,
-              "avoidable": 6.444444444444445,
-              "avoidableRate": 1.3218714676000343,
-              "extinctions": 0,
-              "games": 9
-            },
-            "other": {
-              "pop": 113.33333333333333,
-              "latePop": 82.97916666666667,
-              "rpp": 0.22307275030765827,
-              "avoidable": 6.333333333333333,
-              "avoidableRate": 1.3636210637917676,
-              "extinctions": 0,
-              "games": 9
-            },
-            "rpp": {
-              "mean": -0.0109278534335527,
-              "se": 0.059305212292770325
-            },
-            "pop": {
-              "mean": 28,
-              "se": 11.231157059220964
-            },
-            "latePop": {
-              "mean": 13.527777777777779,
-              "se": 6.134807474629632
-            },
-            "avoidable": {
-              "mean": 0.1111111111111111,
-              "se": 1.3064417795894274
-            }
-          },
-          "medium": {
-            "games": 21,
-            "policy": {
-              "pop": 123.52380952380952,
-              "latePop": 81.56547619047619,
-              "rpp": 0.19080436896012173,
-              "avoidable": 6.0476190476190474,
-              "avoidableRate": 1.5205459359301368,
-              "extinctions": 0,
-              "games": 21
-            },
-            "other": {
-              "pop": 97.14285714285714,
-              "latePop": 69.31845238095238,
-              "rpp": 0.20523418878389357,
-              "avoidable": 4.285714285714286,
-              "avoidableRate": 1.6547866281521717,
-              "extinctions": 0,
-              "games": 21
-            },
-            "rpp": {
-              "mean": -0.014429819823771908,
-              "se": 0.036344314579339426
-            },
-            "pop": {
-              "mean": 26.38095238095238,
-              "se": 6.629471066481488
-            },
-            "latePop": {
-              "mean": 12.24702380952381,
-              "se": 3.9082565707980255
-            },
-            "avoidable": {
-              "mean": 1.7619047619047619,
-              "se": 0.7804295578619383
-            }
-          },
-          "hard": {
-            "games": 10,
-            "policy": {
-              "pop": 137.4,
-              "latePop": 87.325,
-              "rpp": 0.13409588472896675,
-              "avoidable": 7.8,
-              "avoidableRate": 1.577562514284042,
-              "extinctions": 0,
-              "games": 10
-            },
-            "other": {
-              "pop": 89.5,
-              "latePop": 70.1,
-              "rpp": 0.12038326630050045,
-              "avoidable": 11.9,
-              "avoidableRate": 2.217479557820503,
-              "extinctions": 0,
-              "games": 10
-            },
-            "rpp": {
-              "mean": 0.013712618428466309,
-              "se": 0.01956633992133056
-            },
-            "pop": {
-              "mean": 47.9,
-              "se": 22.97991876980131
-            },
-            "latePop": {
-              "mean": 17.225,
-              "se": 12.463224374356564
-            },
-            "avoidable": {
-              "mean": -4.1,
-              "se": 6.917690687248488
-            }
-          }
-        },
-        "byScenario": {
-          "baseline": {
-            "games": 4,
-            "policy": {
-              "pop": 122.75,
-              "latePop": 77.984375,
-              "rpp": 0.14730562311491838,
-              "avoidable": 2,
-              "avoidableRate": 0.3959821741032117,
-              "extinctions": 0,
-              "games": 4
-            },
-            "other": {
-              "pop": 84.5,
-              "latePop": 59.65625,
-              "rpp": 0.1577337176718895,
-              "avoidable": 3.25,
-              "avoidableRate": 0.7736534175698013,
-              "extinctions": 0,
-              "games": 4
-            },
-            "rpp": {
-              "mean": -0.010428094556971149,
-              "se": 0.010324826486363754
-            },
-            "pop": {
-              "mean": 38.25,
-              "se": 5.528336096873995
-            },
-            "latePop": {
-              "mean": 18.328125,
-              "se": 3.65124969687891
-            },
-            "avoidable": {
-              "mean": -1.25,
-              "se": 1.4930394055974097
-            }
-          },
-          "full_sim": {
-            "games": 4,
-            "policy": {
-              "pop": 194.75,
-              "latePop": 119.125,
-              "rpp": 0.15549067107882364,
-              "avoidable": 12.75,
-              "avoidableRate": 2.1433099098708923,
-              "extinctions": 0,
-              "games": 4
-            },
-            "other": {
-              "pop": 101.25,
-              "latePop": 86.21875,
-              "rpp": 0.11075504579725559,
-              "avoidable": 26,
-              "avoidableRate": 4.388565641987715,
-              "extinctions": 0,
-              "games": 4
-            },
-            "rpp": {
-              "mean": 0.04473562528156806,
-              "se": 0.043618831566042966
-            },
-            "pop": {
-              "mean": 93.5,
-              "se": 52.46347936104378
-            },
-            "latePop": {
-              "mean": 32.90625,
-              "se": 31.929390889964793
-            },
-            "avoidable": {
-              "mean": -13.25,
-              "se": 17.551709318468102
-            }
-          },
-          "wildlife_raid": {
-            "games": 4,
-            "policy": {
-              "pop": 102,
-              "latePop": 66.546875,
-              "rpp": 0.16647279015363345,
-              "avoidable": 4.25,
-              "avoidableRate": 1.1207205887653475,
-              "extinctions": 0,
-              "games": 4
-            },
-            "other": {
-              "pop": 83,
-              "latePop": 58.890625,
-              "rpp": 0.4020046330156032,
-              "avoidable": 2,
-              "avoidableRate": 0.6823103778508561,
-              "extinctions": 0,
-              "games": 4
-            },
-            "rpp": {
-              "mean": -0.2355318428619697,
-              "se": 0.12606643843259172
-            },
-            "pop": {
-              "mean": 19,
-              "se": 16.698303307022943
-            },
-            "latePop": {
-              "mean": 7.65625,
-              "se": 8.99325195516987
-            },
-            "avoidable": {
-              "mean": 2.25,
-              "se": 1.8427786989579984
-            }
-          },
-          "water_scarce": {
-            "games": 4,
-            "policy": {
-              "pop": 109.75,
-              "latePop": 70.921875,
-              "rpp": 0.10761922031406607,
-              "avoidable": 6.75,
-              "avoidableRate": 1.5788229304847623,
-              "extinctions": 0,
-              "games": 4
-            },
-            "other": {
-              "pop": 105.5,
-              "latePop": 74.171875,
-              "rpp": 0.13346718731951898,
-              "avoidable": 2,
-              "avoidableRate": 0.45474134561983803,
-              "extinctions": 0,
-              "games": 4
-            },
-            "rpp": {
-              "mean": -0.02584796700545291,
-              "se": 0.011579796598794016
-            },
-            "pop": {
-              "mean": 4.25,
-              "se": 12.154388782109393
-            },
-            "latePop": {
-              "mean": -3.25,
-              "se": 5.2127273131890055
-            },
-            "avoidable": {
-              "mean": 4.75,
-              "se": 1.796988221070652
-            }
-          },
-          "food_scarce": {
-            "games": 3,
-            "policy": {
-              "pop": 116,
-              "latePop": 77.85416666666667,
-              "rpp": 0.19427506994744528,
-              "avoidable": 2.6666666666666665,
-              "avoidableRate": 0.5475257440411526,
-              "extinctions": 0,
-              "games": 3
-            },
-            "other": {
-              "pop": 92,
-              "latePop": 66.33333333333333,
-              "rpp": 0.14063233085942245,
-              "avoidable": 0,
-              "avoidableRate": 0,
-              "extinctions": 0,
-              "games": 3
-            },
-            "rpp": {
-              "mean": 0.05364273908802283,
-              "se": 0.050486912606637964
-            },
-            "pop": {
-              "mean": 24,
-              "se": 1
-            },
-            "latePop": {
-              "mean": 11.520833333333334,
-              "se": 0.7758843520640031
-            },
-            "avoidable": {
-              "mean": 2.6666666666666665,
-              "se": 1.2018504251546633
-            }
-          },
-          "ruins_focus": {
-            "games": 3,
-            "policy": {
-              "pop": 109,
-              "latePop": 79.66666666666667,
-              "rpp": 0.12566871626195822,
-              "avoidable": 18.333333333333332,
-              "avoidableRate": 5.5019904199536915,
-              "extinctions": 0,
-              "games": 3
-            },
-            "other": {
-              "pop": 95.33333333333333,
-              "latePop": 69.70833333333333,
-              "rpp": 0.08274678388071259,
-              "avoidable": 16.333333333333332,
-              "avoidableRate": 8.41277517532051,
-              "extinctions": 0,
-              "games": 3
-            },
-            "rpp": {
-              "mean": 0.04292193238124564,
-              "se": 0.013256389253659764
-            },
-            "pop": {
-              "mean": 13.666666666666666,
-              "se": 29.22517940254792
-            },
-            "latePop": {
-              "mean": 9.958333333333334,
-              "se": 19.477495471982817
-            },
-            "avoidable": {
-              "mean": 2,
-              "se": 1.7320508075688774
-            }
-          },
-          "underrealm_push": {
-            "games": 3,
-            "policy": {
-              "pop": 160.66666666666666,
-              "latePop": 111.72916666666667,
-              "rpp": 0.27363594778478445,
-              "avoidable": 7,
-              "avoidableRate": 1.0658504952706735,
-              "extinctions": 0,
-              "games": 3
-            },
-            "other": {
-              "pop": 132,
-              "latePop": 95.54166666666667,
-              "rpp": 0.23135923224364463,
-              "avoidable": 8.333333333333334,
-              "avoidableRate": 1.724780784612775,
-              "extinctions": 0,
-              "games": 3
-            },
-            "rpp": {
-              "mean": 0.042276715541139855,
-              "se": 0.11541652703181343
-            },
-            "pop": {
-              "mean": 28.666666666666668,
-              "se": 20.102515044419473
-            },
-            "latePop": {
-              "mean": 16.1875,
-              "se": 8.403015951629113
-            },
-            "avoidable": {
-              "mean": -1.3333333333333333,
-              "se": 3.1797973380564857
+              "mean": 6.333333333333333,
+              "se": 3.2829526005987018
             }
           },
           "underrealm_late_gauntlet": {
-            "games": 3,
+            "games": 2,
             "policy": {
-              "pop": 120.33333333333333,
-              "latePop": 76.35416666666667,
-              "rpp": 0.15132669141164157,
-              "avoidable": 3.6666666666666665,
-              "avoidableRate": 0.7487221141552771,
+              "pop": 1319,
+              "latePop": 600.6493808049536,
+              "rpp": 0.5800863894647164,
+              "avoidable": 4.5,
+              "avoidableRate": 0.06020821294391068,
               "extinctions": 0,
-              "games": 3
+              "games": 2,
+              "ageEnd": 18171,
+              "ageMissing": 0
             },
             "other": {
-              "pop": 102.66666666666667,
-              "latePop": 69.47916666666667,
-              "rpp": 0.16476014276949977,
-              "avoidable": 1.3333333333333333,
-              "avoidableRate": 0.312520957682248,
+              "pop": 1479.5,
+              "latePop": 658.1827702702703,
+              "rpp": 0.6199907669724325,
+              "avoidable": 7,
+              "avoidableRate": 0.08360554963578683,
               "extinctions": 0,
-              "games": 3
+              "games": 2,
+              "ageEnd": 19044,
+              "ageMissing": 0
             },
             "rpp": {
-              "mean": -0.0134334513578582,
-              "se": 0.028525976163419953
+              "mean": -0.03990437750771603,
+              "se": 0.026671162270141435
             },
             "pop": {
-              "mean": 17.666666666666668,
-              "se": 10.203485243342646
+              "mean": -160.5,
+              "se": 161.5
             },
             "latePop": {
-              "mean": 6.875,
-              "se": 3.6797234384303037
+              "mean": -57.5333894653167,
+              "se": 61.08108421889386
             },
             "avoidable": {
-              "mean": 2.3333333333333335,
-              "se": 2.4037008503093262
+              "mean": -2.5,
+              "se": 2.5
             }
           },
-          "compound_crisis": {
-            "games": 3,
+          "full_sim": {
+            "games": 2,
             "policy": {
-              "pop": 78,
-              "latePop": 55.895833333333336,
-              "rpp": 0.08833869624648268,
-              "avoidable": 5.333333333333333,
-              "avoidableRate": 1.6520730536303396,
+              "pop": 2838.5,
+              "latePop": 1297.918880455408,
+              "rpp": 0.8394330090531696,
+              "avoidable": 6.5,
+              "avoidableRate": 0.05115772800609067,
               "extinctions": 0,
-              "games": 3
+              "games": 2,
+              "ageEnd": 16146,
+              "ageMissing": 0
             },
             "other": {
-              "pop": 60.666666666666664,
-              "latePop": 49.229166666666664,
-              "rpp": 0.08884401716916089,
-              "avoidable": 3.6666666666666665,
-              "avoidableRate": 1.227656712402475,
+              "pop": 2234.5,
+              "latePop": 937.8699494949494,
+              "rpp": 0.7086665348487788,
+              "avoidable": 31,
+              "avoidableRate": 0.3246250713265262,
               "extinctions": 0,
-              "games": 3
+              "games": 2,
+              "ageEnd": 17379,
+              "ageMissing": 0
             },
             "rpp": {
-              "mean": -0.0005053209226782036,
-              "se": 0.0035413552089570122
+              "mean": 0.13076647420439086,
+              "se": 0.02008756272797868
             },
             "pop": {
-              "mean": 17.333333333333332,
-              "se": 1.3333333333333335
+              "mean": 604,
+              "se": 120
             },
             "latePop": {
-              "mean": 6.666666666666667,
-              "se": 2.0572323303679414
+              "mean": 360.0489309604586,
+              "se": 13.566904816667602
             },
             "avoidable": {
-              "mean": 1.6666666666666667,
-              "se": 1.6666666666666667
-            }
-          },
-          "governance_pressure": {
-            "games": 3,
-            "policy": {
-              "pop": 73.33333333333333,
-              "latePop": 52.5,
-              "rpp": 0.11095656824139633,
-              "avoidable": 7.666666666666667,
-              "avoidableRate": 2.325778796367032,
-              "extinctions": 0,
-              "games": 3
-            },
-            "other": {
-              "pop": 63,
-              "latePop": 48.666666666666664,
-              "rpp": 0.23809075119614984,
-              "avoidable": 5.666666666666667,
-              "avoidableRate": 1.6681491081618207,
-              "extinctions": 0,
-              "games": 3
-            },
-            "rpp": {
-              "mean": -0.12713418295475348,
-              "se": 0.1307612420430382
-            },
-            "pop": {
-              "mean": 10.333333333333334,
-              "se": 19.810210610804837
-            },
-            "latePop": {
-              "mean": 3.8333333333333335,
-              "se": 11.550688411422836
-            },
-            "avoidable": {
-              "mean": 2,
-              "se": 2.6457513110645907
-            }
-          },
-          "social_tension_pressure": {
-            "games": 3,
-            "policy": {
-              "pop": 190,
-              "latePop": 125.29166666666667,
-              "rpp": 0.25184217459613606,
-              "avoidable": 4.666666666666667,
-              "avoidableRate": 0.5739851111623975,
-              "extinctions": 0,
-              "games": 3
-            },
-            "other": {
-              "pop": 145,
-              "latePop": 104.72916666666667,
-              "rpp": 0.19976826748318052,
-              "avoidable": 5,
-              "avoidableRate": 0.6979332986007069,
-              "extinctions": 0,
-              "games": 3
-            },
-            "rpp": {
-              "mean": 0.052073907112955536,
-              "se": 0.04042142775926143
-            },
-            "pop": {
-              "mean": 45,
-              "se": 20.404247923737188
-            },
-            "latePop": {
-              "mean": 20.5625,
-              "se": 13.127430330545783
-            },
-            "avoidable": {
-              "mean": -0.3333333333333333,
-              "se": 0.6666666666666667
-            }
-          },
-          "warrior_realism_pressure": {
-            "games": 3,
-            "policy": {
-              "pop": 193.66666666666666,
-              "latePop": 126.16666666666667,
-              "rpp": 0.453823285067958,
-              "avoidable": 4,
-              "avoidableRate": 0.46693779637835053,
-              "extinctions": 0,
-              "games": 3
-            },
-            "other": {
-              "pop": 128.66666666666666,
-              "latePop": 92.22916666666667,
-              "rpp": 0.2889861560711047,
-              "avoidable": 4,
-              "avoidableRate": 0.6231243670240325,
-              "extinctions": 0,
-              "games": 3
-            },
-            "rpp": {
-              "mean": 0.16483712899685324,
-              "se": 0.06894857885343786
-            },
-            "pop": {
-              "mean": 65,
-              "se": 4.582575694955841
-            },
-            "latePop": {
-              "mean": 33.9375,
-              "se": 3.089169589064349
-            },
-            "avoidable": {
-              "mean": 0,
-              "se": 2.5166114784235836
-            }
-          }
-        }
-      }
-    },
-    "horizons": {
-      "20k": {
-        "plan": "mixed",
-        "ticks": 40000,
-        "seedBase": 275145,
-        "policy": {
-          "pop": 1494.0416666666667,
-          "latePop": 808.584652168945,
-          "rpp": 0.38010458755780413,
-          "avoidable": 550.75,
-          "avoidableRate": 2.0759366630588603,
-          "extinctions": 1,
-          "games": 24,
-          "ageEnd": 21316.666666666668,
-          "ageMissing": 1
-        },
-        "against": {
-          "pop": 1824.1666666666667,
-          "latePop": 1023.1557512864752,
-          "rpp": 0.2639936706391022,
-          "avoidable": 1148,
-          "avoidableRate": 3.1083849285825136,
-          "extinctions": 1,
-          "games": 24,
-          "ageEnd": 28742.416666666668,
-          "ageMissing": 8
-        },
-        "vsAgainst": {
-          "pop": {
-            "mean": -330.125,
-            "se": 256.369195060024,
-            "z": -1.2876937103254837,
-            "wins": 6,
-            "n": 24
-          },
-          "latePop": {
-            "mean": -214.57109911753005,
-            "se": 158.74325196610152,
-            "z": -1.3516864273597606,
-            "wins": 8,
-            "n": 24
-          },
-          "rpp": {
-            "mean": 0.11611091691870183,
-            "se": 0.17323224506387153,
-            "z": 0.6702615721218137,
-            "wins": 8,
-            "n": 24
-          },
-          "extinctions": {
-            "mean": 0,
-            "se": 0,
-            "z": 0,
-            "wins": 0,
-            "n": 24
-          },
-          "avoidable": {
-            "mean": -597.25,
-            "se": 352.125581034438,
-            "z": -1.6961278366810524,
-            "wins": 6,
-            "n": 24
-          },
-          "avoidableRate": {
-            "mean": -1.0324482655236542,
-            "se": 0.7674584502248495,
-            "z": -1.3452822953752976,
-            "wins": 11,
-            "n": 24
-          },
-          "ageEnd": {
-            "mean": -7425.75,
-            "se": 1341.7203714834263,
-            "z": -5.534498959563369,
-            "wins": 1,
-            "n": 24
-          },
-          "ageMissing": {
-            "mean": -0.2916666666666667,
-            "se": 0.09477598811252413,
-            "z": -3.077432084594901,
-            "wins": 0,
-            "n": 24
-          },
-          "spanPop": {
-            "mean": 216.88052630256206,
-            "se": 154.19412642692043,
-            "z": 1.4065420734774325,
-            "wins": 22,
-            "n": 24
-          }
-        },
-        "breakdown": {
-          "byTier": {
-            "hard": {
-              "games": 12,
-              "policy": {
-                "pop": 1770,
-                "latePop": 1051.1590111915152,
-                "rpp": 0.18406219089838904,
-                "avoidable": 1092.1666666666667,
-                "avoidableRate": 4.013434452816997,
-                "extinctions": 1,
-                "games": 12,
-                "ageEnd": 23910.333333333332,
-                "ageMissing": 1
-              },
-              "other": {
-                "pop": 2143.6666666666665,
-                "latePop": 1456.8757609803522,
-                "rpp": -0.07496676311767285,
-                "avoidable": 2249.5,
-                "avoidableRate": 5.713038099873823,
-                "extinctions": 1,
-                "games": 12,
-                "ageEnd": 33947,
-                "ageMissing": 6
-              },
-              "rpp": {
-                "mean": 0.2590289540160619,
-                "se": 0.34497781584726706
-              },
-              "pop": {
-                "mean": -373.6666666666667,
-                "se": 511.2501957224688
-              },
-              "latePop": {
-                "mean": -405.7167497888372,
-                "se": 307.0322747106995
-              },
-              "avoidable": {
-                "mean": -1157.3333333333333,
-                "se": 678.6238563326805
-              }
-            },
-            "standard": {
-              "games": 12,
-              "policy": {
-                "pop": 1218.0833333333333,
-                "latePop": 566.010293146375,
-                "rpp": 0.5761469842172191,
-                "avoidable": 9.333333333333334,
-                "avoidableRate": 0.1384388733007232,
-                "extinctions": 0,
-                "games": 12,
-                "ageEnd": 18723,
-                "ageMissing": 0
-              },
-              "other": {
-                "pop": 1504.6666666666667,
-                "latePop": 589.4357415925979,
-                "rpp": 0.6029541043958773,
-                "avoidable": 46.5,
-                "avoidableRate": 0.5037317572912059,
-                "extinctions": 0,
-                "games": 12,
-                "ageEnd": 23537.833333333332,
-                "ageMissing": 2
-              },
-              "rpp": {
-                "mean": -0.026807120178658255,
-                "se": 0.052635224313796386
-              },
-              "pop": {
-                "mean": -286.5833333333333,
-                "se": 114.58280440649271
-              },
-              "latePop": {
-                "mean": -23.42544844622292,
-                "se": 66.83970490125911
-              },
-              "avoidable": {
-                "mean": -37.166666666666664,
-                "se": 30.794242214013863
-              }
-            }
-          },
-          "byScenario": {
-            "standard": {
-              "games": 12,
-              "policy": {
-                "pop": 1218.0833333333333,
-                "latePop": 566.010293146375,
-                "rpp": 0.5761469842172191,
-                "avoidable": 9.333333333333334,
-                "avoidableRate": 0.1384388733007232,
-                "extinctions": 0,
-                "games": 12,
-                "ageEnd": 18723,
-                "ageMissing": 0
-              },
-              "other": {
-                "pop": 1504.6666666666667,
-                "latePop": 589.4357415925979,
-                "rpp": 0.6029541043958773,
-                "avoidable": 46.5,
-                "avoidableRate": 0.5037317572912059,
-                "extinctions": 0,
-                "games": 12,
-                "ageEnd": 23537.833333333332,
-                "ageMissing": 2
-              },
-              "rpp": {
-                "mean": -0.026807120178658255,
-                "se": 0.052635224313796386
-              },
-              "pop": {
-                "mean": -286.5833333333333,
-                "se": 114.58280440649271
-              },
-              "latePop": {
-                "mean": -23.42544844622292,
-                "se": 66.83970490125911
-              },
-              "avoidable": {
-                "mean": -37.166666666666664,
-                "se": 30.794242214013863
-              }
-            },
-            "compound_crisis": {
-              "games": 4,
-              "policy": {
-                "pop": 1706,
-                "latePop": 828.950047629723,
-                "rpp": 0.8245711622696276,
-                "avoidable": 19.5,
-                "avoidableRate": 0.1461297911270527,
-                "extinctions": 0,
-                "games": 4,
-                "ageEnd": 24133.5,
-                "ageMissing": 0
-              },
-              "other": {
-                "pop": 842.25,
-                "latePop": 438.4916666666667,
-                "rpp": 0.36555346418101575,
-                "avoidable": 184.25,
-                "avoidableRate": 6.512247276448302,
-                "extinctions": 0,
-                "games": 4,
-                "ageEnd": 37488,
-                "ageMissing": 3
-              },
-              "rpp": {
-                "mean": 0.4590176980886118,
-                "se": 0.44026680402085006
-              },
-              "pop": {
-                "mean": 863.75,
-                "se": 810.5639369188178
-              },
-              "latePop": {
-                "mean": 390.45838096305636,
-                "se": 427.86365756134194
-              },
-              "avoidable": {
-                "mean": -164.75,
-                "se": 69.55258801798823
-              }
-            },
-            "underrealm_late_gauntlet": {
-              "games": 4,
-              "policy": {
-                "pop": 2184.75,
-                "latePop": 1091.593298765805,
-                "rpp": 0.9096426705566008,
-                "avoidable": 40.5,
-                "avoidableRate": 0.1841239672676681,
-                "extinctions": 0,
-                "games": 4,
-                "ageEnd": 20695.5,
-                "ageMissing": 0
-              },
-              "other": {
-                "pop": 2655.25,
-                "latePop": 1812.0602992454044,
-                "rpp": 1.1529049037195738,
-                "avoidable": 1136,
-                "avoidableRate": 1.4423567852987176,
-                "extinctions": 0,
-                "games": 4,
-                "ageEnd": 29722,
-                "ageMissing": 1
-              },
-              "rpp": {
-                "mean": -0.24326223316297302,
-                "se": 0.26764743336221264
-              },
-              "pop": {
-                "mean": -470.5,
-                "se": 821.6074184183101
-              },
-              "latePop": {
-                "mean": -720.4670004795994,
-                "se": 568.2674354374919
-              },
-              "avoidable": {
-                "mean": -1095.5,
-                "se": 1074.1934571264774
-              }
-            },
-            "full_sim": {
-              "games": 4,
-              "policy": {
-                "pop": 1419.25,
-                "latePop": 1232.9336871790167,
-                "rpp": -1.1820272601310613,
-                "avoidable": 3216.5,
-                "avoidableRate": 11.710049600056271,
-                "extinctions": 1,
-                "games": 4,
-                "ageEnd": 26902,
-                "ageMissing": 1
-              },
-              "other": {
-                "pop": 2933.5,
-                "latePop": 2120.0753170289854,
-                "rpp": -1.7433586572536082,
-                "avoidable": 5428.25,
-                "avoidableRate": 9.184510237874449,
-                "extinctions": 1,
-                "games": 4,
-                "ageEnd": 34631,
-                "ageMissing": 2
-              },
-              "rpp": {
-                "mean": 0.561331397122547,
-                "se": 0.9569449931207903
-              },
-              "pop": {
-                "mean": -1514.25,
-                "se": 771.9603157978178
-              },
-              "latePop": {
-                "mean": -887.1416298499687,
-                "se": 457.58530984647547
-              },
-              "avoidable": {
-                "mean": -2211.75,
-                "se": 1790.7609357942413
-              }
-            }
-          }
-        }
-      },
-      "8k": {
-        "plan": "eval",
-        "ticks": 8000,
-        "seedBase": 242425,
-        "policy": {
-          "pop": 128.125,
-          "latePop": 84.70052083333333,
-          "rpp": 0.18828655292120708,
-          "avoidable": 7.5,
-          "avoidableRate": 1.798504958329694,
-          "extinctions": 0,
-          "games": 24
-        },
-        "against": {
-          "pop": 98.20833333333333,
-          "latePop": 70.95572916666667,
-          "rpp": 0.19543480610762967,
-          "avoidable": 5.708333333333333,
-          "avoidableRate": 1.8414183423263957,
-          "extinctions": 0,
-          "games": 24
-        },
-        "vsAgainst": {
-          "pop": {
-            "mean": 29.916666666666668,
-            "se": 9.056168661263774,
-            "z": 3.303457321265464,
-            "wins": 20,
-            "n": 24
-          },
-          "latePop": {
-            "mean": 13.744791666666666,
-            "se": 4.956617897407746,
-            "z": 2.7730182053886043,
-            "wins": 19,
-            "n": 24
-          },
-          "rpp": {
-            "mean": -0.007148253186422614,
-            "se": 0.033718324083598795,
-            "z": -0.21199906521746892,
-            "wins": 13,
-            "n": 24
-          },
-          "extinctions": {
-            "mean": 0,
-            "se": 0,
-            "z": 0,
-            "wins": 0,
-            "n": 24
-          },
-          "avoidable": {
-            "mean": 1.7916666666666667,
-            "se": 0.9871991683888481,
-            "z": 1.8148988816418317,
-            "wins": 12,
-            "n": 24
-          },
-          "avoidableRate": {
-            "mean": -0.04291338399670159,
-            "se": 0.49318539941338096,
-            "z": -0.08701268133189848,
-            "wins": 12,
-            "n": 24
-          }
-        },
-        "breakdown": {
-          "byTier": {
-            "easy": {
-              "games": 6,
-              "policy": {
-                "pop": 142.5,
-                "latePop": 97.34375,
-                "rpp": 0.2369477583284476,
-                "avoidable": 5.666666666666667,
-                "avoidableRate": 1.1304012007554738,
-                "extinctions": 0,
-                "games": 6
-              },
-              "other": {
-                "pop": 115.33333333333333,
-                "latePop": 85.34375,
-                "rpp": 0.22678276416075238,
-                "avoidable": 7,
-                "avoidableRate": 1.4632520350274059,
-                "extinctions": 0,
-                "games": 6
-              },
-              "rpp": {
-                "mean": 0.010164994167695262,
-                "se": 0.08743673348331293
-              },
-              "pop": {
-                "mean": 27.166666666666668,
-                "se": 12.191299265368635
-              },
-              "latePop": {
-                "mean": 12,
-                "se": 6.662257656630621
-              },
-              "avoidable": {
-                "mean": -1.3333333333333333,
-                "se": 1.605545943838973
-              }
-            },
-            "medium": {
-              "games": 12,
-              "policy": {
-                "pop": 115.66666666666667,
-                "latePop": 77.19270833333333,
-                "rpp": 0.18625624522580095,
-                "avoidable": 8.583333333333334,
-                "avoidableRate": 2.2894089575024608,
-                "extinctions": 0,
-                "games": 12
-              },
-              "other": {
-                "pop": 87,
-                "latePop": 63.020833333333336,
-                "rpp": 0.2002228668133285,
-                "avoidable": 6.166666666666667,
-                "avoidableRate": 2.568650598543897,
-                "extinctions": 0,
-                "games": 12
-              },
-              "rpp": {
-                "mean": -0.01396662158752758,
-                "se": 0.05393326106930668
-              },
-              "pop": {
-                "mean": 28.666666666666668,
-                "se": 7.526049039264503
-              },
-              "latePop": {
-                "mean": 14.171875,
-                "se": 4.156368369526547
-              },
-              "avoidable": {
-                "mean": 2.4166666666666665,
-                "se": 1.2580548558000244
-              }
-            },
-            "hard": {
-              "games": 6,
-              "policy": {
-                "pop": 138.66666666666666,
-                "latePop": 87.07291666666667,
-                "rpp": 0.14368596290477875,
-                "avoidable": 7.166666666666667,
-                "avoidableRate": 1.4848007175583815,
-                "extinctions": 0,
-                "games": 6
-              },
-              "other": {
-                "pop": 103.5,
-                "latePop": 72.4375,
-                "rpp": 0.15451072664310933,
-                "avoidable": 3.5,
-                "avoidableRate": 0.7651201371903827,
-                "extinctions": 0,
-                "games": 6
-              },
-              "rpp": {
-                "mean": -0.01082476373833057,
-                "se": 0.019856742974708932
-              },
-              "pop": {
-                "mean": 35.166666666666664,
-                "se": 33.21989029348398
-              },
-              "latePop": {
-                "mean": 14.635416666666666,
-                "se": 18.188304797963198
-              },
-              "avoidable": {
-                "mean": 3.6666666666666665,
-                "se": 2.3617319445224467
-              }
-            }
-          },
-          "byScenario": {
-            "baseline": {
-              "games": 2,
-              "policy": {
-                "pop": 125.5,
-                "latePop": 79.125,
-                "rpp": 0.131947022218949,
-                "avoidable": 2,
-                "avoidableRate": 0.3899926416482708,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 94,
-                "latePop": 65.28125,
-                "rpp": 0.1260686557155036,
-                "avoidable": 5.5,
-                "avoidableRate": 1.2763720013144924,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": 0.0058783665034453925,
-                "se": 0.009764419859237261
-              },
-              "pop": {
-                "mean": 31.5,
-                "se": 7.5
-              },
-              "latePop": {
-                "mean": 13.84375,
-                "se": 4.21875
-              },
-              "avoidable": {
-                "mean": -3.5,
-                "se": 1.4999999999999998
-              }
-            },
-            "full_sim": {
-              "games": 2,
-              "policy": {
-                "pop": 209.5,
-                "latePop": 124.375,
-                "rpp": 0.16073270019281607,
-                "avoidable": 13,
-                "avoidableRate": 2.1214751853915357,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 127.5,
-                "latePop": 88.59375,
-                "rpp": 0.16636010401859067,
-                "avoidable": 7.5,
-                "avoidableRate": 1.3220308433810006,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": -0.005627403825774598,
-                "se": 0.059326406414795
-              },
-              "pop": {
-                "mean": 82,
-                "se": 115
-              },
-              "latePop": {
-                "mean": 35.78125,
-                "se": 65.46875
-              },
-              "avoidable": {
-                "mean": 5.5,
-                "se": 7.5
-              }
-            },
-            "wildlife_raid": {
-              "games": 2,
-              "policy": {
-                "pop": 88.5,
-                "latePop": 56.6875,
-                "rpp": 0.17799526218413855,
-                "avoidable": 5.5,
-                "avoidableRate": 1.6279126989985482,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 85,
-                "latePop": 58.4375,
-                "rpp": 0.4899771354973201,
-                "avoidable": 1,
-                "avoidableRate": 0.2895927601809955,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": -0.3119818733131815,
-                "se": 0.20876605643162824
-              },
-              "pop": {
-                "mean": 3.5,
-                "se": 1.4999999999999998
-              },
-              "latePop": {
-                "mean": -1.75,
-                "se": 1.4375
-              },
-              "avoidable": {
-                "mean": 4.5,
-                "se": 2.5
-              }
-            },
-            "water_scarce": {
-              "games": 2,
-              "policy": {
-                "pop": 95,
-                "latePop": 61,
-                "rpp": 0.0899897820760732,
-                "avoidable": 10,
-                "avoidableRate": 2.4790808747485,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 79.5,
-                "latePop": 60.75,
-                "rpp": 0.10091021000027994,
-                "avoidable": 3,
-                "avoidableRate": 0.7319277108433735,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": -0.010920427924206763,
-                "se": 0.018668057645076522
-              },
-              "pop": {
-                "mean": 15.5,
-                "se": 16.5
-              },
-              "latePop": {
-                "mean": 0.25,
-                "se": 3.2499999999999996
-              },
-              "avoidable": {
-                "mean": 7,
-                "se": 2.9999999999999996
-              }
-            },
-            "food_scarce": {
-              "games": 2,
-              "policy": {
-                "pop": 98,
-                "latePop": 67.0625,
-                "rpp": 0.1346387409449173,
-                "avoidable": 3,
-                "avoidableRate": 0.6620846359622264,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 74.5,
-                "latePop": 56.28125,
-                "rpp": 0.13036178926303144,
-                "avoidable": 0,
-                "avoidableRate": 0,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": 0.004276951681885875,
-                "se": 0.018325996152110453
-              },
-              "pop": {
-                "mean": 23.5,
-                "se": 1.4999999999999998
-              },
-              "latePop": {
-                "mean": 10.78125,
-                "se": 0.40624999999999994
-              },
-              "avoidable": {
-                "mean": 3,
-                "se": 2
-              }
-            },
-            "ruins_focus": {
-              "games": 2,
-              "policy": {
-                "pop": 93.5,
-                "latePop": 72.5,
-                "rpp": 0.05472664247419609,
-                "avoidable": 25.5,
-                "avoidableRate": 7.937559311547096,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 59,
-                "latePop": 43.53125,
-                "rpp": 0.02483051364264245,
-                "avoidable": 23.5,
-                "avoidableRate": 12.497258001076004,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": 0.02989612883155364,
-                "se": 0.004263905930966552
-              },
-              "pop": {
-                "mean": 34.5,
-                "se": 35.5
-              },
-              "latePop": {
-                "mean": 28.96875,
-                "se": 7.34375
-              },
-              "avoidable": {
-                "mean": 2,
-                "se": 2.9999999999999996
-              }
-            },
-            "underrealm_push": {
-              "games": 2,
-              "policy": {
-                "pop": 163.5,
-                "latePop": 115.90625,
-                "rpp": 0.29729137490720514,
-                "avoidable": 5.5,
-                "avoidableRate": 0.8701782929970849,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 120,
-                "latePop": 91.6875,
-                "rpp": 0.16004043611303678,
-                "avoidable": 10,
-                "avoidableRate": 2.2272971328345923,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": 0.1372509387941684,
-                "se": 0.11358967773837392
-              },
-              "pop": {
-                "mean": 43.5,
-                "se": 23.499999999999996
-              },
-              "latePop": {
-                "mean": 24.21875,
-                "se": 4.28125
-              },
-              "avoidable": {
-                "mean": -4.5,
-                "se": 0.5
-              }
-            },
-            "underrealm_late_gauntlet": {
-              "games": 2,
-              "policy": {
-                "pop": 122.5,
-                "latePop": 80.15625,
-                "rpp": 0.16902182859226925,
-                "avoidable": 4,
-                "avoidableRate": 0.7812028293525739,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 115,
-                "latePop": 76.9375,
-                "rpp": 0.19222578283295533,
-                "avoidable": 1,
-                "avoidableRate": 0.19851116625310175,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": -0.02320395424068608,
-                "se": 0.0464198854854034
-              },
-              "pop": {
-                "mean": 7.5,
-                "se": 1.4999999999999998
-              },
-              "latePop": {
-                "mean": 3.21875,
-                "se": 0.71875
-              },
-              "avoidable": {
-                "mean": 3,
-                "se": 4
-              }
-            },
-            "compound_crisis": {
-              "games": 2,
-              "policy": {
-                "pop": 84,
-                "latePop": 56.6875,
-                "rpp": 0.10130335992925094,
-                "avoidable": 4.5,
-                "avoidableRate": 1.5517241379310345,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 68,
-                "latePop": 51.78125,
-                "rpp": 0.10494629307778197,
-                "avoidable": 2,
-                "avoidableRate": 0.774818401937046,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": -0.0036429331485310253,
-                "se": 0.002844250113572571
-              },
-              "pop": {
-                "mean": 16,
-                "se": 0
-              },
-              "latePop": {
-                "mean": 4.90625,
-                "se": 1.84375
-              },
-              "avoidable": {
-                "mean": 2.5,
-                "se": 2.5
-              }
-            },
-            "governance_pressure": {
-              "games": 2,
-              "policy": {
-                "pop": 86.5,
-                "latePop": 58.84375,
-                "rpp": 0.1347073086730292,
-                "avoidable": 7,
-                "avoidableRate": 1.930226636108989,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 73.5,
-                "latePop": 54.71875,
-                "rpp": 0.3049695922832228,
-                "avoidable": 5.5,
-                "avoidableRate": 1.4137882880930712,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": -0.17026228361019358,
-                "se": 0.21381161816766822
-              },
-              "pop": {
-                "mean": 13,
-                "se": 33.99999999999999
-              },
-              "latePop": {
-                "mean": 4.125,
-                "se": 20
-              },
-              "avoidable": {
-                "mean": 1.5,
-                "se": 4.5
-              }
-            },
-            "social_tension_pressure": {
-              "games": 2,
-              "policy": {
-                "pop": 177.5,
-                "latePop": 117.28125,
-                "rpp": 0.2788445914051085,
-                "avoidable": 4.5,
-                "avoidableRate": 0.5907986731603472,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 152.5,
-                "latePop": 109.625,
-                "rpp": 0.21533826408599752,
-                "avoidable": 5.5,
-                "avoidableRate": 0.7486706841545552,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": 0.06350632731911098,
-                "se": 0.06715336753269516
-              },
-              "pop": {
-                "mean": 25,
-                "se": 6.999999999999999
-              },
-              "latePop": {
-                "mean": 7.65625,
-                "se": 4.15625
-              },
-              "avoidable": {
-                "mean": -1,
-                "se": 0
-              }
-            },
-            "warrior_realism_pressure": {
-              "games": 2,
-              "policy": {
-                "pop": 193.5,
-                "latePop": 126.78125,
-                "rpp": 0.5282400214565316,
-                "avoidable": 5.5,
-                "avoidableRate": 0.6398235821101234,
-                "extinctions": 0,
-                "games": 2
-              },
-              "other": {
-                "pop": 130,
-                "latePop": 93.84375,
-                "rpp": 0.3291888967611937,
-                "avoidable": 4,
-                "avoidableRate": 0.6167531178485177,
-                "extinctions": 0,
-                "games": 2
-              },
-              "rpp": {
-                "mean": 0.19905112469533795,
-                "se": 0.10368185507965423
-              },
-              "pop": {
-                "mean": 63.5,
-                "se": 7.5
-              },
-              "latePop": {
-                "mean": 32.9375,
-                "se": 5.0625
-              },
-              "avoidable": {
-                "mean": 1.5,
-                "se": 3.4999999999999996
-              }
+              "mean": -24.5,
+              "se": 18.5
             }
           }
         }
       }
     }
   },
+  "confirm": null,
   "longPath": null,
   "councilFloor": {
     "pass": true,
     "guards": {
       "20k vs council:ageEnd": {
-        "mean": -7577,
-        "se": 1218.4658249892225,
-        "bound": -8795.465824989,
+        "mean": -5136,
+        "se": 922.3718519845092,
+        "bound": -6058.371851985,
         "ok": true
       },
       "20k vs council:spanPop": {
-        "mean": 411.26335965815645,
-        "se": 199.31136054477724,
-        "bound": 610.574720203,
+        "mean": 158.639508487833,
+        "se": 56.380985344566135,
+        "bound": 215.020493832,
         "ok": true
       },
       "20k vs council:extinctions": {
-        "mean": -0.0625,
-        "se": 0.0625,
-        "bound": -0.125,
+        "mean": 0,
+        "se": 0,
+        "bound": 0,
         "ok": true
       }
     },

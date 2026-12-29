@@ -16,7 +16,8 @@
 // guard horizon no metric listed in `guards` may be worse beyond guardZ standard errors: rpp, final
 // population and mean population over the second half (`latePop`; upper bound not below zero),
 // extinctions and avoidable deaths (lower bound not above zero), as the section 6 protocol of
-// STRATEGY.md asks of training changes. With `staged` the gate horizon is played first and the other
+// STRATEGY.md asks of training changes. In the default `age` mode the gate horizon runs to the first Age end and is
+// passed by speed (gate.age: a sooner Age end) or by lives (gate.age.lives: fewer avoidable deaths, E333). With `staged` the gate horizon is played first and the other
 // horizons only when the candidate passes its primary test (E51), so a failing candidate costs one
 // short horizon. A candidate that passes on these fixed games is replayed with its comparator on
 // gate.confirm.games fresh games per gate horizon, seeded from its own content (A4, E56), and is promoted
@@ -133,6 +134,7 @@ function validateSettings(settings) {
   for (const key of ['minImprove', 'lcbZ', 'guardZ']) {
     if (!Number.isFinite(gate[key]) || gate[key] < 0) throw new Error(`ai.evaluation.gate.${key} must be a number >= 0`);
   }
+  if (!Number.isInteger(gate.seedRound) || gate.seedRound < 0) throw new Error('ai.evaluation.gate.seedRound must be an integer >= 0');
   const confirm = gate.confirm;
   if (!confirm || typeof confirm.enabled !== 'boolean') throw new Error('ai.evaluation.gate.confirm.enabled must be true or false');
   positive(confirm.games, 'gate.confirm.games');
@@ -168,6 +170,17 @@ function validateSettings(settings) {
     if (!Array.isArray(age[key]) || age[key].length === 0 || age[key].some((m) => !(m in GUARD_DIRECTION)) || new Set(age[key]).size !== age[key].length) {
       throw new Error(`ai.evaluation.gate.age.${key} must list distinct metrics among ${Object.keys(GUARD_DIRECTION).join(', ')}`);
     }
+  }
+  // The way of lives (E333): fewer avoidable deaths on the long games instead of an earlier Age end.
+  const lives = age.lives;
+  if (!lives || typeof lives.enabled !== 'boolean') throw new Error('ai.evaluation.gate.age.lives.enabled must be true or false');
+  if (!Number.isFinite(lives.lcbZ) || lives.lcbZ < 0) throw new Error('ai.evaluation.gate.age.lives.lcbZ must be a number >= 0');
+  for (const key of ['minReduction', 'minPeopleShare']) {
+    if (!Number.isFinite(lives[key]) || lives[key] < 0 || lives[key] > 1) throw new Error(`ai.evaluation.gate.age.lives.${key} must be in [0, 1]`);
+  }
+  if (!Array.isArray(lives.guards) || lives.guards.length === 0 || lives.guards.some((m) => !(m in GUARD_DIRECTION))
+      || new Set(lives.guards).size !== lives.guards.length) {
+    throw new Error(`ai.evaluation.gate.age.lives.guards must list distinct metrics among ${Object.keys(GUARD_DIRECTION).join(', ')}`);
   }
   if (gate.mode === 'age' && gate.longPath.enabled) throw new Error('ai.evaluation.gate.longPath needs gate.mode rpp');
   if (gate.mode === 'age' && gate.horizon === gate.guardHorizon) throw new Error('ai.evaluation.gate.mode age needs a guard horizon of its own');
@@ -207,9 +220,11 @@ function horizonOptions(horizon, settings, configFile, workers) {
 // function of the comparator's content, so a champion never defends on the games it was selected on and
 // all challengers of one champion share its screen (and its cached games). Kept in [1000001, 1800000],
 // away from the configured sets and the confirmation range.
-function screenSeedBase(againstFile, horizonName) {
+// `round` (gate.seedRound) is raised when the gate's rule changes, so a rule is never judged on the worlds it was
+// written after; round 0 keeps the seeds of the first rule.
+function screenSeedBase(againstFile, horizonName, round = 0) {
   const content = crypto.createHash('sha256').update(fs.readFileSync(againstFile)).digest('hex');
-  const hash = crypto.createHash('sha256').update(`screen|${content}|${horizonName}`).digest('hex');
+  const hash = crypto.createHash('sha256').update(`screen|${content}|${horizonName}${round > 0 ? `|round${round}` : ''}`).digest('hex');
   return 1000001 + (parseInt(hash.slice(0, 8), 16) % 800000);
 }
 
@@ -224,7 +239,7 @@ function playedHorizon(horizon, settings) {
 function screenHorizons(settings, against) {
   const played = settings.horizons.map((h) => playedHorizon(h, settings));
   if (!settings.rotateScreen || !against || against === 'council') return played.some((h, i) => h !== settings.horizons[i]) ? played : settings.horizons;
-  return played.map((h) => ({ ...h, seedBase: screenSeedBase(against, h.name) }));
+  return played.map((h) => ({ ...h, seedBase: screenSeedBase(against, h.name, settings.gate.seedRound) }));
 }
 
 // Tier of a scenario name ('standard' is its own group).
@@ -414,6 +429,9 @@ function commonSpanPop(a, b) {
   return [average(half(a.series)), average(half(b.series))];
 }
 
+// Ratio of two means; two zeros are level.
+const ratio = (x, y) => (y === 0 && x === 0 ? 1 : x / y);
+
 // Paired candidate-minus-other deltas per game: final and second-half population, rpp, extinction (1/0),
 // avoidable deaths.
 function comparison(a, b) {
@@ -424,7 +442,10 @@ function comparison(a, b) {
   if (!playedToAge(a) || !playedToAge(b)) return base;
   const span = a.map((game, i) => commonSpanPop(game, b[i]));
   return { ...base, ageEnd: pair(ageEndOf), ageMissing: pair((g) => (Number.isFinite(g.ageEnd) ? 0 : 1)),
-    spanPop: paired(span.map(([x]) => x), span.map(([, y]) => y)) };
+    spanPop: paired(span.map(([x]) => x), span.map(([, y]) => y)),
+    // Candidate over other, ratios of the means: the people over the common span and the avoidable deaths per 100 dwarf-years.
+    share: { people: ratio(average(span.map(([x]) => x)), average(span.map(([, y]) => y))),
+      avoidableRate: ratio(average(a.map(avoidableRate)), average(b.map(avoidableRate))) } };
 }
 
 // Gate decision on the scorecard of a candidate against the incumbent.
@@ -441,20 +462,58 @@ function primaryTest(entry, gate) {
   return { lower, reasons };
 }
 
-// Primary test of the `age` mode (E237), the efficiency rule of DEVELOPMENT.md section 3 on the gate horizon: the
-// first Age end sooner by at least age.minImprove ticks with its upper bound (age.lcbZ, or confirm.lcbZ on fresh games)
-// below zero, and none of age.guards worse beyond age.guardZ (the common-span population, extinctions, Ages not ended).
-// `lower` is the gain's lower bound in ticks (minus the Age end's upper bound), so it reads like the rpp mode's.
+// Primary test of the `age` mode on the gate horizon, passed by one of two ways (`gate.ways` limits them: the fresh games
+// are judged by the way that passed the fixed ones, so two ways do not double the lucky promotions). `lower` is always the
+// speed way's bound in ticks, `ways` the ways passed, `guards` those of the way that passed (the speed way's when none did).
 function agePrimaryTest(entry, gate) {
+  if (!entry.vsAgainst.ageEnd) return { lower: -Infinity, reasons: [`${gate.horizon} not played to the Age end`], ways: [] };
+  const allowed = gate.ways || ['speed', 'lives'];
+  const speed = speedTest(entry.vsAgainst, gate);
+  const tests = {};
+  if (allowed.includes('speed')) tests.speed = speed;
+  if (allowed.includes('lives') && gate.age.lives.enabled) tests.lives = livesTest(entry.vsAgainst, gate);
+  const ways = Object.keys(tests).filter((way) => tests[way].reasons.length === 0);
+  if (ways.length) return { lower: speed.lower, reasons: [], guards: tests[ways[0]].guards, ways };
+  const reasons = Object.entries(tests).flatMap(([way, test]) => test.reasons.map((reason) => (way === 'lives' ? `lives: ${reason}` : reason)));
+  return { lower: speed.lower, reasons, guards: (tests.speed || tests.lives || speed).guards, ways };
+}
+
+// The way of speed (E237), the efficiency rule of DEVELOPMENT.md section 3: the first Age end sooner by at least
+// age.minImprove ticks with its upper bound (age.lcbZ, or confirm.lcbZ on fresh games) below zero, and none of age.guards
+// worse beyond age.guardZ (the common-span population, extinctions, Ages not ended). `lower` is the gain's lower bound in
+// ticks (minus the Age end's upper bound), so it reads like the rpp mode's.
+function speedTest(cmp, gate) {
   const reasons = [];
-  const delta = entry.vsAgainst.ageEnd;
-  if (!delta) return { lower: -Infinity, reasons: [`${gate.horizon} not played to the Age end`] };
+  const delta = cmp.ageEnd;
   const lcbZ = gate.confirmLcbZ !== undefined ? gate.confirmLcbZ : gate.age.lcbZ;
   const lower = -(delta.mean + lcbZ * delta.se);
   if (-delta.mean < gate.age.minImprove) reasons.push(`${gate.horizon} Age end ${delta.mean.toFixed(0)} ticks, short of ${gate.age.minImprove} sooner`);
   if (lower <= 0) reasons.push(`${gate.horizon} Age end upper bound ${(-lower).toFixed(0)} ticks >= 0`);
-  const guards = notWorseTest(entry.vsAgainst, gate.age.guards, gate.age.guardZ, gate.horizon);
+  const guards = notWorseTest(cmp, gate.age.guards, gate.age.guardZ, gate.horizon);
   return { lower, reasons: [...reasons, ...guards.reasons], guards: guards.guards };
+}
+
+// The way of lives (E333): over the long games, famines and falls included, fewer avoidable deaths per 100 dwarf-years with
+// the upper bound (lives.lcbZ, or confirm.lcbZ on fresh games) below zero and at least lives.minReduction of the
+// comparator's; none of lives.guards worse beyond age.guardZ (the Age end among them); the people over the common span at
+// least lives.minPeopleShare of the comparator's, so safety is not bought by hardly growing.
+function livesTest(cmp, gate) {
+  const { lives } = gate.age;
+  const reasons = [];
+  const delta = cmp.avoidableRate;
+  const upper = delta.mean + (gate.confirmLcbZ !== undefined ? gate.confirmLcbZ : lives.lcbZ) * delta.se;
+  // Written so that a missing rate (NaN) fails.
+  if (!(cmp.share.avoidableRate <= 1 - lives.minReduction)) {
+    reasons.push(`${gate.horizon} avoidable deaths per 100 dwarf-years ${(100 * cmp.share.avoidableRate).toFixed(0)}% of the comparator's, `
+      + `above ${(100 * (1 - lives.minReduction)).toFixed(0)}%`);
+  }
+  if (!(upper < 0)) reasons.push(`${gate.horizon} avoidable deaths per 100 dwarf-years upper bound ${upper.toFixed(2)} >= 0`);
+  if (!(cmp.share.people >= lives.minPeopleShare)) {
+    reasons.push(`${gate.horizon} people over the common span ${(100 * cmp.share.people).toFixed(0)}% of the comparator's, `
+      + `below ${(100 * lives.minPeopleShare).toFixed(0)}%`);
+  }
+  const guards = notWorseTest(cmp, lives.guards, gate.age.guardZ, gate.horizon);
+  return { reasons: [...reasons, ...guards.reasons], guards: guards.guards };
 }
 
 function gateDecision(horizons, gate) {
@@ -463,7 +522,7 @@ function gateDecision(horizons, gate) {
   const guards = { ...(first.guards || {}) };
   if (!horizons[gate.guardHorizon]) {
     reasons.push(`${gate.guardHorizon} not played (staged evaluation stops after a failed ${gate.horizon} test)`);
-    return { pass: false, lowerBound: lower, guards, reasons };
+    return { pass: false, lowerBound: lower, guards, reasons, ways: first.ways };
   }
   for (const metric of gate.guards) {
     const delta = horizons[gate.guardHorizon].vsAgainst[metric];
@@ -477,7 +536,7 @@ function gateDecision(horizons, gate) {
         + `${direction > 0 ? 'upper' : 'lower'} bound ${bound.toFixed(4)} ${direction > 0 ? '< 0' : '> 0'}`);
     }
   }
-  return { pass: reasons.length === 0, lowerBound: lower, guards, reasons };
+  return { pass: reasons.length === 0, lowerBound: lower, guards, reasons, ways: first.ways };
 }
 
 // Non-inferiority test of a paired comparison (E78): every listed metric must keep its most favourable
@@ -528,9 +587,9 @@ function baselineDecision(gate, { pooledPrimary, pooledGuard }) {
 // candidate's content, so every candidate meets games no earlier candidate was selected on, and a rerun
 // of the same candidate replays (and reads from the cache) the same games. Kept in [200001, 1000000],
 // away from the fixed gate sets (eval plan 100000+, standard plan 101 x (i + 1)).
-function confirmSeedBase(policyFile, horizonName) {
+function confirmSeedBase(policyFile, horizonName, round = 0) {
   const content = crypto.createHash('sha256').update(fs.readFileSync(policyFile)).digest('hex');
-  const hash = crypto.createHash('sha256').update(`confirm|${content}|${horizonName}`).digest('hex');
+  const hash = crypto.createHash('sha256').update(`confirm|${content}|${horizonName}${round > 0 ? `|round${round}` : ''}`).digest('hex');
   return 200001 + (parseInt(hash.slice(0, 8), 16) % 800000);
 }
 
@@ -540,7 +599,7 @@ function confirmHorizons(policyFile, settings) {
   const names = [...new Set([gate.horizon, gate.guardHorizon])];
   return names.map((name) => {
     const horizon = playedHorizon(settings.horizons.find((h) => h.name === name), settings);
-    return { ...horizon, games: gate.confirm.games, seedBase: confirmSeedBase(policyFile, name) };
+    return { ...horizon, games: gate.confirm.games, seedBase: confirmSeedBase(policyFile, name, gate.seedRound) };
   });
 }
 
@@ -552,8 +611,8 @@ const poolsGuards = (gate) => gate.confirm.enabled && gate.confirm.poolGuards &&
 // fresh guard-horizon games in a single guard test.
 function screenDecision(horizons, gate) {
   if (!poolsGuards(gate)) return gateDecision(horizons, gate);
-  const { lower, reasons } = primaryTest(horizons[gate.horizon], gate);
-  return { pass: reasons.length === 0, lowerBound: lower, guards: {}, reasons };
+  const { lower, reasons, ways } = primaryTest(horizons[gate.horizon], gate);
+  return { pass: reasons.length === 0, lowerBound: lower, guards: {}, reasons, ways };
 }
 
 // Guard horizon over the fixed and the fresh games together (paired per game, comparator = incumbent or council).
@@ -570,7 +629,7 @@ function pooledHorizon(fixed, fresh, tiers) {
 // screen or with confirmation off, the screen decides.
 function combineDecision(screen, confirmation) {
   if (!confirmation) return { ...screen, screenPass: screen.pass, confirm: null };
-  return { pass: screen.pass && confirmation.pass, lowerBound: screen.lowerBound,
+  return { pass: screen.pass && confirmation.pass, lowerBound: screen.lowerBound, ways: confirmation.ways,
     guards: Object.keys(screen.guards).length ? screen.guards : confirmation.guards,
     reasons: confirmation.reasons.map((reason) => `confirm: ${reason}`), screenPass: screen.pass, confirm: confirmation };
 }
@@ -608,8 +667,8 @@ async function playFresh(policy, otherPlayer, settings, context, store, name) {
 }
 
 async function playConfirmation(policy, otherPlayer, settings, context, fixedHorizons, ensureFixed = async () => {},
-  store = { seeds: {}, horizons: {} }) {
-  const rule = { ...settings.gate, lcbZ: settings.gate.confirm.lcbZ, confirmLcbZ: settings.gate.confirm.lcbZ };
+  store = { seeds: {}, horizons: {} }, ways = undefined) {
+  const rule = { ...settings.gate, ways, lcbZ: settings.gate.confirm.lcbZ, confirmLcbZ: settings.gate.confirm.lcbZ };
   const skipped = [];
   for (const horizon of confirmHorizons(policy, settings)) {
     if (horizon.name !== rule.horizon && primaryTest(store.horizons[rule.horizon], rule).reasons.length) {
@@ -668,9 +727,10 @@ function longPathDecision(gate, { fixed8, fixed20, fresh20, pooled8, pooled20 })
 // Lineage score of a candidate (E250): its gain against the champion on the gate horizon over the fixed and its own
 // fresh games together (paired per game), lower bound at the gate's lcbZ, with the gate's guards on the same games.
 // The training loop keeps the best candidate of its line by this score and continues from it; `ok` when the gain's
-// lower bound is above zero and no guard is worse. Pure on its inputs.
+// lower bound is above zero and no guard is worse. The way of speed alone: a candidate that passes the gate by the way
+// of lives leads the line as the new champion. Pure on its inputs.
 function lineageDecision(gate, pooled) {
-  const rule = { ...gate, minImprove: 0, age: { ...gate.age, minImprove: 0 } };
+  const rule = { ...gate, minImprove: 0, age: { ...gate.age, minImprove: 0 }, ways: ['speed'] };
   const { lower, reasons, guards = {} } = primaryTest(pooled, rule);
   const delta = gate.mode === 'age' ? pooled.vsAgainst.ageEnd : pooled.vsAgainst.rpp;
   return { ok: reasons.length === 0, lower, mean: delta ? delta.mean : null, se: delta ? delta.se : null,
@@ -757,11 +817,12 @@ async function scorecard({ policy, against = null, configFile = null, sets = [],
     }
     let confirmation = null;
     if (screen.pass && g.confirm.enabled) {
-      card.confirm = await playConfirmation(policy, other, settings, context, horizons, ensureFixed, store);
+      card.confirm = await playConfirmation(policy, other, settings, context, horizons, ensureFixed, store, screen.ways);
       confirmation = card.confirm.decision;
     }
     card.gate = { ...combineDecision(screen, confirmation), path: null };
-    if (card.gate.pass) card.gate.path = 'short';
+    // The age mode's ways: `short` an earlier Age end, `lives` fewer avoidable deaths on the long games.
+    if (card.gate.pass) card.gate.path = card.gate.ways && !card.gate.ways.includes('speed') ? 'lives' : 'short';
     else if (g.longPath.enabled && g.horizon !== g.guardHorizon) {
       // Long-game path: play only what the next stage needs.
       const inputs = { fixed8: horizons[g.horizon], fixed20: null, fresh20: null, pooled8: null, pooled20: null };
@@ -831,7 +892,8 @@ function formatTiers(entry) {
 // The `age` mode's line: mean Age ends, Ages not ended and the paired Age end and common-span population.
 function ageLine(h, other, c) {
   return `Age end ${h.policy.ageEnd.toFixed(0)} against ${h[other].ageEnd.toFixed(0)} (${formatPaired(c.ageEnd)}), not ended `
-    + `${h.policy.ageMissing} against ${h[other].ageMissing}, common-span pop ${formatPaired(c.spanPop)}`;
+    + `${h.policy.ageMissing} against ${h[other].ageMissing}, common-span pop ${formatPaired(c.spanPop)}, people ${(100 * c.share.people).toFixed(0)}%, `
+    + `avoidable per 100 dwarf-years ${formatPaired(c.avoidableRate)}, ${(100 * c.share.avoidableRate).toFixed(0)}% of the other's`;
 }
 
 function printScorecard(card) {

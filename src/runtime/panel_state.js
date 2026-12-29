@@ -2,8 +2,7 @@
 
 // UI state of the in-game panels (Colony Report, Event Log, dwarf inspect, Warrior League, Explorers' Guild, trade,
 // legend and save notice) kept in `state.ui`: opening one closes the others, and the arrow keys page, scroll
-// or select inside the open one. Shared by the Classic loop (app.js) and the Seven Kingdoms hold view, which
-// runs the same helpers on an app-side `ui` beside a colony's state. UI only: no game state, no RNG.
+// or select inside the open one. UI only: no game state, no RNG.
 
 const { listGuildItems, guildNeighbour, guildDetailMaxScroll } = require('../render/guild/guild_panel');
 const { getTelemetryPanelPageCount, moveTelemetryPanelScroll } = require('../telemetry/telemetry_panel');

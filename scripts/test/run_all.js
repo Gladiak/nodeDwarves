@@ -9,7 +9,7 @@
 //   node scripts/test/run_all.js [--workers auto|n] [--only a,b] [--verbose]
 //
 // `--workers 1` runs the suites one after another, `--only` keeps the suites whose file name contains one of
-// the given words (`--only kingdoms`), `--verbose` prints every suite's output (a failing suite's always is).
+// the given words (`--only realism`), `--verbose` prints every suite's output (a failing suite's always is).
 
 const fs = require('fs');
 const path = require('path');
@@ -52,6 +52,7 @@ const SUITES = [
   'scripts/test/test_realism_farm_contracts.js',
   'scripts/test/test_realism_diet_contracts.js',
   'scripts/test/test_realism_disasters_contracts.js',
+  'scripts/test/test_realism_people_contracts.js',
   'scripts/test/test_struggle_contracts.js',
   'scripts/test/test_trade_contracts.js',
   'scripts/test/test_telemetry_report_contracts.js',
@@ -65,20 +66,12 @@ const SUITES = [
   'scripts/test/test_i18n_contracts.js',
   'scripts/test/test_event_text.js',
   'scripts/test/test_lens_contracts.js',
-  'scripts/test/test_kingdoms_contracts.js',
-  'scripts/test/test_kingdoms_trade.js',
-  'scripts/test/test_kingdoms_diplomacy.js',
-  'scripts/test/test_kingdoms_realm.js',
-  'scripts/test/test_kingdoms_world.js',
-  'scripts/test/test_kingdoms_executor.js',
 ];
 
 // Suites split into shards that run as processes of their own (`TEST_SHARD=k/n`): a suite much longer than
 // the others would otherwise set the wall time alone.
 const SHARDS = {
   'scripts/test/test_core_simulation_contracts.js': 6,
-  'scripts/test/test_kingdoms_executor.js': 4,
-  'scripts/test/test_kingdoms_world.js': 3,
 };
 
 // Parse the command line.

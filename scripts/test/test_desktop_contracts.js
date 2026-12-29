@@ -966,7 +966,7 @@ async function validateMousePanels() {
     const esc = frames[frames.length - 1].hits.find((hit) => hit.input === '\x1b');
     assert(esc, 'the Esc keycap');
     host.sendInput(esc.input);
-    await waitFor(() => frames[frames.length - 1].text.some((line) => line.includes('Seven Kingdoms')), 'back home', 5000);
+    await waitFor(() => frames[frames.length - 1].text.some((line) => line.includes('Colony archive')), 'back home', 5000);
     host.sendInput('\x03');
     await waitFor(() => exitCode !== null, 'the game to end');
     assert.equal(exitCode, 0, errors.join(''));
@@ -976,136 +976,33 @@ async function validateMousePanels() {
   }
 }
 
-// Step 8: the other screens natively. The start menu, the site picker and the World map hand out their rows of
-// cells, whose text is the terminal's frame byte for byte; on a layered virtual host every screen from the menu to
-// the World map comes as cells (none read back as text), a hold's local view and the overview as two layers (the
-// local map the desktop world's map area, the overview the whole atlas at its own cells, the market over it), the
-// World map's keycaps as places to press, and a press on a hold of the overview selects it, a second visits it.
+// Step 8: the other screens natively. The start menu hands out its rows of cells, whose text is the terminal's frame
+// byte for byte; on a layered virtual host every screen from the menu to a colony comes as cells, none read back as text.
 async function validateNativeScreens() {
-  const { renderAtlasSetup } = require('../../src/render/kingdoms/site_picker');
   const { createScreen } = require('../../src/render/screen');
-  const { renderKingdomsFrame, renderKingdomsLayers } = require('../../src/render/kingdoms');
-  const { autoAtlasSites, createWorldAtlas } = require('../../src/modes/kingdoms/atlas');
-  const { createWorld } = require('../../src/modes/kingdoms/world');
   const live = loadConfig();
-  const same = (text, lines, width, what) => {
-    assert(Array.isArray(lines) && lines.length, `${what}: its lines`);
-    assert.equal(createScreen(width, lines).toAnsi(), `${text}\n`, `${what}: the screen's text is the frame's`);
-  };
   for (const [width, height] of [[80, 23], [190, 59], [300, 89]]) {
-    for (const screen of ['main', 'colony']) {
-      const out = {};
-      const model = { screen, items: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }], selected: 0 };
-      same(renderStartMenu(model, width, height, live, out), out.lines, width, `the ${screen} menu at ${width}x${height}`);
-    }
-  }
-  const atlas = createWorldAtlas(live, 101);
-  const locations = autoAtlasSites(atlas, 3);
-  const pickerOut = {};
-  const picker = renderAtlasSetup({ atlas, seed: 101, locations: locations.slice(0, 1), total: 3, cursor: locations[1],
-    scenario: null }, live, 120, 39, '', null, pickerOut);
-  same(picker, pickerOut.lines, 120, 'the site picker');
-  const world = createWorld(live, { seed: 101, controller: 'council', preset: 'atlas', locations }, { executor: { mode: 'serial' } });
-  const view = (local, extra = {}) => ({ local, selected: 0, ended: false, time: { paused: true, speed: 1 }, marketOpen: false,
-    reportOpen: false, message: '', saving: false, boxes: true, legend: null, marketTab: 0, panelScroll: 0, history: {},
-    holdPanel: null, ...extra });
-  for (const local of [false, true]) {
     const out = {};
-    same(renderKingdomsFrame(world, view(local), live, 190, 59, 1000, out), out.lines, 190, `the World map (${local ? 'local' : 'overview'})`);
-    assert(out.hits.some((hit) => hit.input === ' ' && hit.y === 58), 'the World map\'s keycaps on its bottom border');
-    const layers = renderKingdomsLayers(world, view(local), live, 240, 75, 1000, { width: 188, height: 58 });
-    const size = local ? [188, 58] : [atlas.width, atlas.height];
-    assert.deepEqual([layers.map[0].length, layers.map.length], size, 'the map layer\'s size');
-    assert.deepEqual(layers.area, { width: 238, height: 73 });
-    assert.equal(layers.ui.width, 240);
-    const cells = layers.ui.toCells();
-    const middle = 37 * 240 + 120;
-    assert(cells.flags[middle] & 32, 'the interface transparent where the map shows');
-    assert(layers.focus && layers.focus.x >= 0 && layers.focus.x < size[0] && layers.focus.y < size[1], 'the focus inside the map');
+    const model = { screen: 'main', items: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }], selected: 0 };
+    const text = renderStartMenu(model, width, height, live, out);
+    assert(Array.isArray(out.lines) && out.lines.length, `the menu's lines at ${width}x${height}`);
+    assert.equal(createScreen(width, out.lines).toAnsi(), `${text}\n`, `the menu's text is the frame's at ${width}x${height}`);
   }
-  // The overview's labels (E282): the holds' badges and a realm's banners on the interface, where the camera shows each
-  // site, never on the map the camera scales; a label pressed selects its hold, the selected one's Enter.
-  const plainText = (value) => String(value).replace(/\x1b\[[0-9;]*m/g, '');
-  const uiText = (screen) => {
-    const cells = screen.toCells();
-    return Array.from(cells.glyphs, (code) => String.fromCodePoint(code || 32)).join('');
-  };
-  const realmWorld = createWorld(live, { seed: 101, controller: 'council', preset: 'atlas', locations: autoAtlasSites(atlas, 7),
-    kind: 'realm' }, { executor: { mode: 'serial' } });
-  for (const [label, labelled] of [['seven colonies', world], ['a realm', realmWorld]]) {
-    const whole = renderKingdomsLayers(labelled, view(false), live, 240, 75, 1000, { width: 188, height: 58 });
-    const mapText = whole.map.map((row) => plainText(row.join(''))).join('\n');
-    for (const kingdom of labelled.kingdoms) {
-      assert(!mapText.includes(kingdom.name), `${label}: ${kingdom.name} not on the map layer`);
-    }
-    assert(uiText(whole.ui).includes(labelled.kingdoms[0].name), `${label}: the first hold named on the interface`);
-    const inArea = (hit) => hit.y >= 1 && hit.y <= 73;
-    assert(whole.hits.some((hit) => inArea(hit) && hit.input === '\r'), `${label}: the selected hold's label sends Enter`);
-    const next = labelled.realm ? '\t' : '\x1b[B';
-    assert(whole.hits.some((hit) => inArea(hit) && hit.input === next), `${label}: the next hold's label selects it`);
-    // The camera on the first site alone: its label in the middle of the map area, the others out of view.
-    const site = labelled.plan.sites[0].location;
-    const camera = { x: site.x - 10, y: site.y - 5, width: 20, height: 10 };
-    const zoomed = renderKingdomsLayers(labelled, view(false, { camera }), live, 240, 75, 1000, { width: 188, height: 58 });
-    // The labels' places inside the map area (the key bar's Enter keycap lies on the bottom border).
-    const labels = zoomed.hits.filter((hit) => hit.y >= 1 && hit.y <= 73
-      && (hit.input === '\r' || /^(\t+|(\x1b\[B)+)$/.test(hit.input)));
-    const own = labels.find((hit) => hit.input === '\r');
-    assert(own && Math.abs(own.x - (1 + Math.floor(10.5 * 238 / 20) - 1)) <= 1 && Math.abs(own.y - (1 + Math.floor(5.5 * 73 / 10))) <= 1,
-      `${label}: the first hold's label where the camera shows its site`);
-    const inView = labelled.plan.sites.filter(({ location }) => location.x >= camera.x && location.x < camera.x + camera.width
-      && location.y >= camera.y && location.y < camera.y + camera.height).length;
-    assert(labels.length <= Math.max(1, inView), `${label}: no label for a site out of view`);
-  }
-  // The game on a layered virtual host, from the start menu to the World map and back.
-  const { dir, configPath } = scratchConfig((scratch) => {
-    scratch.kingdoms.executor.mode = 'serial';
-  });
+  const { dir, configPath } = scratchConfig();
   const frames = [];
   let exitCode = null;
   const errors = [];
-  const host = createVirtualHost({ columns: 240, rows: 76, layers: true, onFrame: (frame) => frames.push(frame),
-    onExit: (code) => { exitCode = code; }, onError: (text) => errors.push(text) });
-  const app = createGameApp(host, { argv: ['--config', configPath] });
-  const text = (frame) => virtualTerminalTextOf(frame);
+  const host = createVirtualHost({ columns: 190, rows: 60, layers: true, onFrame: (sent) => frames.push(sent),
+    onExit: (code) => { exitCode = code; }, onError: (line) => errors.push(line) });
   const last = () => frames[frames.length - 1];
   try {
-    app.run();
-    await waitFor(() => frames.length && text(last()).includes('NODEDWARVES'), 'the start menu');
-    host.sendInput('k');
-    await waitFor(() => text(last()).includes('New world'), 'the Seven Kingdoms menu');
+    createGameApp(host, { argv: ['--config', configPath] }).run();
+    await waitFor(() => frames.length && /New colony/.test(virtualTerminalTextOf(last())), 'the start menu');
+    assert(!last().map, 'the menu is one layer');
+    host.sendInput('n');
+    await waitFor(() => /FOUND A NEW HOLD/.test(virtualTerminalTextOf(last())), 'the new colony screen');
     host.sendInput('\r');
-    await waitFor(() => /WORLD MAP/.test(text(last())), 'the site picker');
-    host.sendInput('a');
-    await waitFor(() => /Enter/.test(text(last())) && /7/.test(text(last())), 'the sites placed');
-    host.sendInput('\r');
-    await waitFor(() => last().map, 'the World map', 60000);
-    host.sendInput('\r');
-    const desktopArea = [live.display.desktop.world.width - 2, live.display.desktop.world.height - 2];
-    await waitFor(() => last().map && last().map.width === desktopArea[0], 'a hold\'s local view');
-    assert.deepEqual([last().map.width, last().map.height], desktopArea, 'the local view at the desktop world\'s map area');
-    assert(last().hits.some((hit) => hit.input === '\x1b'), 'Esc as a keycap');
-    host.sendInput('\x1b');
-    await waitFor(() => last().map && last().map.width === atlas.width, 'the overview');
-    assert(/World map/.test(text(last())));
-    // The menu founds the realm reborn: a press on a neighbour selects it, a second press opens its page in the
-    // council hall over the map layer; Esc goes back to the cards, then closes the hall.
-    const second = world.plan.sites[1] ? world.plan.sites[1].location : null;
-    const target = second || last().map.focus;
-    const before = frames.length;
-    host.sendPointer({ kind: 'cell', x: target.x, y: target.y });
-    await waitFor(() => frames.length > before, 'a frame after the press');
-    host.sendPointer({ kind: 'cell', x: target.x, y: target.y });
-    await waitFor(() => /neighbouring kingdom/.test(text(last())), 'the pressed neighbour\'s page');
-    assert(last().map && last().map.width === atlas.width, 'the council hall over the map layer');
-    host.sendInput('\x1b');
-    await waitFor(() => !/neighbouring kingdom/.test(text(last())), 'the neighbours\' cards');
-    host.sendInput('\x1b');
-    await waitFor(() => last().map && last().map.width === atlas.width && !/Council of/.test(text(last())),
-      'the overview again');
-    host.sendInput('m');
-    await waitFor(() => /Caravans|Routes/.test(text(last())), 'the market');
-    assert(last().map && last().map.width === atlas.width, 'the market over the map layer');
+    await waitFor(() => last().map, 'the colony as two layers', 60000);
     assert(frames.every((frame) => frame.freeRow === false), 'no screen read back as text');
     host.sendInput('\x03');
     await waitFor(() => exitCode !== null, 'the game to end', 60000);
@@ -1177,14 +1074,13 @@ function validateWindowEffects() {
 }
 
 // Step 10: the packaged app reads its files from the app and writes to the user's data folder. With a data folder
-// set (`createGameApp` `dataDir`), saves, preferences and World map saves resolve under it, an absolute folder stays
+// set (`createGameApp` `dataDir`), saves and preferences resolve under it, an absolute folder stays
 // as it is, and without one everything resolves under the project as before. The map export runs on this Node in a
 // terminal and, when the window names its export command, as the app itself in export mode, never with
 // ELECTRON_RUN_AS_NODE.
 function validatePackagedPaths() {
   const { setDataRoot, getDataRoot, getPicturesRoot, picturesOutDir } = require('../../src/session/data_root');
   const { getPreferencesPath } = require('../../src/session/preferences');
-  const { getWorldSaveSettings } = require('../../src/modes/kingdoms/persistence');
   const { exportProcess } = require('../../src/runtime/export_process');
   const root = path.resolve(__dirname, '..', '..');
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedwarves-data-'));
@@ -1197,7 +1093,6 @@ function validatePackagedPaths() {
     const settings = getSaveSettings(relative);
     assert.equal(settings.directory, path.join(data, 'saves'), 'saves under the data folder');
     assert(getPreferencesPath(relative, settings).startsWith(path.join(data, 'saves')), 'preferences under the data folder');
-    assert(getWorldSaveSettings(relative).directory.startsWith(path.join(data, 'saves')), 'World map saves under it');
     const absolute = path.join(data, 'elsewhere');
     assert.equal(getSaveSettings({ ...config, persistence: { ...config.persistence, directory: absolute } }).directory, absolute);
     // Map pictures: the data folder without a pictures folder, the pictures folder with one (Pictures/NodeDwarves),

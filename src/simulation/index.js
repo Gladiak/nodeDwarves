@@ -64,6 +64,7 @@ const { tellLongRains } = require('./land/long_rains');
 const { updateHealth } = require('./people/health');
 const { updateDiet } = require('./people/diet');
 const { updateFamine } = require('./people/famine');
+const { updateWarmth } = require('./people/warmth');
 const { updateFloods } = require('./land/floods');
 const { updateFires } = require('./economy/fires');
 const { updateDemography } = require('./people/demography');
@@ -201,6 +202,8 @@ function stepStateInner(state, config, runtime, action, options = {}) {
   inStream('updateWaterCrossing', () => updateWaterCrossing(state, config));
   inStream('handleDeaths', () => handleDeaths(state, config));
   inStream('updateHealth', () => updateHealth(state, config, runtime));
+  // REALISM.md R5: warm clothes (wool, hides, sewing and wear).
+  updateWarmth(state, config);
   // Game v2 work plan (E70): castes replace the old roles.
   syncCasteRoles(state);
   measureFlow(state, 'underrealm', () => inStream('updateUnderrealm', () => updateUnderrealm(state, config, resolvedAction)));

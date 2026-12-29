@@ -217,7 +217,8 @@
     "water_quality": "Acqua pulita",
     "diet": "Dieta",
     "disasters": "Alluvioni e incendi",
-    "barn": "Granaio e semente"
+    "barn": "Granaio e semente",
+    "clothes": "Vestiti caldi"
   },
   "common": {
     "no_dwarves": "Non restano nani.",
@@ -499,13 +500,20 @@
     "diet_greens": "Troppa poca verdura: lo scorbuto indebolisce la colonia; il consiglio manda a raccogliere.",
     "diet_good": "La colonia mangia abbastanza latte, carne, pesce e verdura.",
     "disasters": "alluvioni {floods}, incendi {fires}, case bruciate {burnt}",
+    "disasters_rising": "Il fiume si sta alzando: le scorte vicino all'acqua vengono portate a monte.",
+    "disasters_dykes_one": "Un tratto di argine corre lungo il fiume: tiene tutte le piene tranne le più alte.",
+    "disasters_dykes_other": "{count} tratti di argine corrono lungo il fiume: tengono tutte le piene tranne le più alte.",
     "disasters_flood": "Il fiume ha invaso la sua piana; i campi lì si seminano quando l'acqua si ritira.",
     "disasters_damaged": "Case da riparare o ricostruire: {count}; i loro nani dormono altrove.",
     "disasters_good": "Case sopra la linea della piena, pozzi vicino alle case e muri di pietra proteggono la colonia.",
     "barn": "{sheaves} in covoni, semente {seed}%, deboli {weak}%",
     "barn_weak": "Molti nani sono troppo deboli per lavorare a pieno ritmo: prima il cibo, poi il resto.",
     "barn_seed": "La semente non basta per tutti i campi in primavera: comprare, cacciare o raccogliere prima di mangiarla.",
-    "barn_good": "La semente per la primavera è da parte e le braccia sono forti."
+    "barn_good": "La semente per la primavera è da parte e le braccia sono forti.",
+    "clothes": "vestiti {share}%, lana e pelli per {raw}",
+    "clothes_good": "Quasi tutti hanno vestiti caldi per l'inverno.",
+    "clothes_sew": "Ci sono lana e pelli da cucire: i vestiti si fanno in autunno e in inverno.",
+    "clothes_wool": "Mancano lana e pelli: servono più bestiame o più caccia."
   },
   "buildings": {
     "house_one": "{count} casa",

@@ -200,6 +200,7 @@
     "why": "Perché:",
     "no_deal": "Ancora nessun affare: la cassa ha ancora la borsa della fondazione.",
     "why_falling": "il consiglio spende più di quanto il commercio incassa, soprattutto per {where}.",
+    "why_dipping": "quest'anno il consiglio ha speso più di quanto il commercio ha incassato, soprattutto per {where}; il tesoro resta solido.",
     "why_rising": "il commercio incassa più di quanto costa, soprattutto grazie a {from}.",
     "spend_rule": "Non spende mai tutto: ogni acquisto usa al più il {share}% della cassa.",
     "sells": "IL CONSIGLIO VENDE",

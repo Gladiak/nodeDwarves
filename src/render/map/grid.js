@@ -920,7 +920,7 @@ function buildGridBase(state, config, runtime, colors, emptySymbol, presentation
   // Cart tracks and footpaths (display.trails): scenery joining what the roads leave out, on the colony's own surface.
   const trails = !underrealmViewActive && terrainEnabled && roadsEnabled && terrain === state.terrain ? trailsView(state, config) : null;
   // Cartography (display.cartography): quiet land, water as a mass, rivers by size, rock faces and sparse hills, on
-  // the colony's own surface only (`presentation.cartography === false` turns it off, as the World map does).
+  // the colony's own surface only (`presentation.cartography === false` turns it off).
   const cartography = underrealmViewActive || !terrainEnabled ? null : resolveCartography(state, config, terrain, colors, presentation || {});
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {

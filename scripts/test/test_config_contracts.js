@@ -2,8 +2,7 @@
 'use strict';
 
 // Config contracts (maintenance plan, E215): config.json is the one place the game's values live.
-// 1. Every override block (the scenarios, the start-menu presets and their test templates, the World map's
-//    colony rules, the training and evaluation profiles) names only paths config.json holds, so a renamed
+// 1. Every override block (the scenarios, the start-menu presets and their test templates, the training and evaluation profiles) names only paths config.json holds, so a renamed
 //    or misspelled key fails here instead of being silently ignored.
 // 2. `--set` refuses a path config.json does not hold.
 // 3. Seeded games read no key that config.json lacks, but those listed in config_missing_allowed.json (each
@@ -31,8 +30,6 @@ function overrideBlocks(config) {
       blocks.push([`startup.scenarios.${preset.id}.test_template`, { [key]: null }]);
     }
   }
-  const kingdoms = config.kingdoms || {};
-  if (kingdoms.colonyOverrides) blocks.push(['kingdoms.colonyOverrides', kingdoms.colonyOverrides]);
   const training = (config.ai && config.ai.training) || {};
   if (training.configOverrides) blocks.push(['ai.training.configOverrides', training.configOverrides]);
   if (training.evalOverrides) blocks.push(['ai.training.evalOverrides', training.evalOverrides]);

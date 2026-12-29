@@ -5,8 +5,9 @@ const { clamp } = require('../../utils');
 const { fitLine, wrapLine } = require('../format');
 const { normalizeEventLogEntry, isDramaEventCategory } = require('../../simulation/narrative/events');
 const { createDwarfIdentityCache, resolveDwarfIdentity } = require('../../identity/dwarf_identity');
-const { resolvePlaceLabel } = require('../../identity/place_identity');
+const { resolvePlace, resolvePlaceLabel, findNearestPlace } = require('../../identity/place_identity');
 const { t } = require('../../i18n');
+const { seasonName } = require('../../telemetry/calendar');
 const { translateEventText, translatePhrase } = require('../event_text');
 
 const FILTER_ORDER = ['all', 'drama'];
@@ -96,7 +97,7 @@ function buildEventLogLines(state, config, width, height, panelState) {
   pushLine(
     lines,
     t(config, 'panels.event_log.status', { filter: t(config, `panels.event_log.filters.${filter}`),
-      stored: allEntries.length, matched: filteredEntries.length, offset }),
+      position: filteredEntries.length ? offset + 1 : 0, matched: filteredEntries.length }),
     width,
     'weather_clear',
   );
@@ -214,7 +215,8 @@ function pushWrappedEventRows(lines, entry, width, maxRows, state, config, ident
   const colorKey = IMPORTANCE_COLOR_KEYS[importance]
     || CATEGORY_COLOR_KEYS[entry.category]
     || null;
-  const prefix = `[t${Math.max(0, Number(entry.tick || 0))}][${t(config, `panels.event_log.importance.${importance}`, null, EVENT_IMPORTANCE_LABELS[importance])}] `;
+  const level = t(config, `panels.event_log.importance.${importance}`, null, EVENT_IMPORTANCE_LABELS[importance]);
+  const prefix = `${[eventDate(entry.tick, config), `[${level}]`].filter(Boolean).join(' ')} `;
   const safeWidth = Math.max(1, Math.floor(Number(width || 1)));
   const availableMessageWidth = Math.max(1, safeWidth - prefix.length);
   const wrapped = wrapLine(String(translateEventText(entry.message, config, entry) || ''), availableMessageWidth);
@@ -254,6 +256,16 @@ function pushWrappedEventRows(lines, entry, width, maxRows, state, config, ident
   }
 }
 
+// The date of an event in the player's words ("Year 12, winter"), as the dashboard counts the years; '' without seasons.
+function eventDate(tick, config) {
+  const seasons = (config && config.seasons) || {};
+  const order = Array.isArray(seasons.order) ? seasons.order : [];
+  const duration = Number(seasons.durationTicks || 0);
+  if (!order.length || !(duration > 0)) return '';
+  const index = Math.floor(Math.max(0, Number(tick || 0) - 1) / duration);
+  return t(config, 'panels.event_log.date', { year: Math.floor(index / order.length) + 1, season: seasonName(order[index % order.length], config) });
+}
+
 // Normalize renderer-facing importance without trusting retained or future-version records.
 function normalizeImportance(value) {
   const importance = String(value || '').trim().toLowerCase();
@@ -262,7 +274,7 @@ function normalizeImportance(value) {
     : 'ambient';
 }
 
-// Build one bounded facts line from actor, location, and saga references.
+// Build one bounded facts line from actor and location references.
 function buildEventMetadata(entry, state, config, identityCache, width) {
   const facts = [];
   const actors = formatEventActors(entry && entry.actors, state, config, identityCache);
@@ -273,11 +285,7 @@ function buildEventMetadata(entry, state, config, identityCache, width) {
   if (location) {
     facts.push(`${t(config, 'panels.event_log.at')}: ${location}`);
   }
-  const sagaId = String(entry && entry.sagaId || '').trim();
-  if (sagaId) {
-    facts.push(`Saga=${sagaId}`);
-  }
-  return facts.join(' | ');
+  return facts.join(' · ');
 }
 
 // Prefer retained display labels while keeping deterministic ID fallbacks.
@@ -290,12 +298,10 @@ function formatEventActors(actors, state, config, identityCache) {
     if (!actor || typeof actor !== 'object') {
       continue;
     }
-    const label = actor.kind === 'dwarf'
-      ? resolveDwarfIdentity(actor.id, state, config, {
-        cache: identityCache,
-        snapshot: actor,
-      }).displayName
-      : String(translatePhrase(actor.label, config) || actor.id || '').trim();
+    // A name the player can read, never a raw id: an actor without one is left out.
+    const identity = actor.kind === 'dwarf' ? resolveDwarfIdentity(actor.id, state, config, { cache: identityCache, snapshot: actor }) : null;
+    const label = identity ? (identity.name === 'Unknown' ? '' : identity.displayName)
+      : String(translatePhrase(actor.label, config) || structureName(actor.id, config)).trim();
     if (label && !labels.includes(label)) {
       labels.push(label);
     }
@@ -305,14 +311,25 @@ function formatEventActors(actors, state, config, identityCache) {
   return remaining > 0 ? `${visible.join(', ')} +${remaining}` : visible.join(', ');
 }
 
-// Format a canonical location as a compact human-readable scope and coordinate.
+// A building's name from its id ("house_133" -> "house"), or ''.
+const RAW_ID = /^([a-z][a-z_]*?)_\d+$/;
+function structureName(id, config) {
+  const match = RAW_ID.exec(String(id || ''));
+  return match ? t(config, `events.structures.${match[1]}`, null, '') : '';
+}
+
+// Where an event happened, in names: a place with a name of its own, else the building and the village it stands near.
+// (Enter opens the lens on the exact cell.)
 function formatEventLocation(location, state, width, config = null) {
   if (!location || typeof location !== 'object') {
     return '';
   }
+  // An event of the whole world happened everywhere: no place to name.
+  if (String(location.scope || '').trim().toLowerCase() === 'world') return '';
   const compact = Number(width || 0) > 0 && Number(width) < 42;
-  const retainedLabel = String(compact ? location.shortLabel || location.label : location.label || '').trim();
-  const label = location.placeId
+  const kept = String(compact ? location.shortLabel || location.label : location.label || '').trim();
+  const retainedLabel = RAW_ID.test(kept) ? '' : kept;
+  const label = location.placeId && resolvePlace(state, location.placeId)
     ? resolvePlaceLabel(state, location.placeId, retainedLabel, compact)
     : retainedLabel;
   const scope = String(location.scope || '').trim().toLowerCase();
@@ -322,18 +339,12 @@ function formatEventLocation(location, state, width, config = null) {
     fallback = Number.isSafeInteger(depth) && depth >= 1 ? t(config, 'panels.places.underrealm_depth', { depth })
       : t(config, 'panels.places.underrealm');
   } else if (scope === 'surface') {
-    fallback = t(config, 'panels.places.surface');
-  } else if (scope === 'world') {
-    fallback = t(config, 'panels.places.world');
+    const village = findNearestPlace(state, location, ['village']);
+    const building = structureName(kept, config) || structureName(location.placeId, config);
+    const near = village ? t(config, 'panels.event_log.near', { place: compact ? village.shortName || village.name : village.name }) : '';
+    fallback = [building, near].filter(Boolean).join(' ') || t(config, 'panels.places.surface');
   }
-  const coordinates = Number.isSafeInteger(location.x)
-    && location.x >= 0
-    && Number.isSafeInteger(location.y)
-    && location.y >= 0
-    ? ` (${location.x},${location.y})`
-    : '';
-  const place = translatePhrase(label, config) || fallback;
-  return place ? `${place}${coordinates}` : '';
+  return translatePhrase(label, config) || fallback;
 }
 
 // Build bordered panel box from inner lines.

@@ -169,7 +169,10 @@ function resolveInsetAlertState(state, facts) {
   else if (vitals.foodMonths !== null && vitals.foodMonths < report.store_watch_months) add('warning', 'food store low');
   if (vitals.sick > 0 && share(vitals.sick) >= report.sick_bad_share) add('critical', 'sickness');
   else if (vitals.sick > 0 && share(vitals.sick) >= report.sick_watch_share) add('warning', 'sickness');
-  if (vitals.water !== null && vitals.water < report.sufficiency_bad) add('warning', 'low water output');
+  // Water comes in all year round, so output a little under need is no trouble while the store holds (E338).
+  if (vitals.water !== null && vitals.water < report.sufficiency_bad && vitals.waterMonths !== null && vitals.waterMonths < report.store_watch_months) {
+    add('warning', 'low water output');
+  }
   if (vitals.food !== null && vitals.food < report.sufficiency_bad) add('warning', 'low food output');
   const level = troubles.some((entry) => entry.level === 'critical') ? 'critical' : troubles.length > 0 ? 'warning' : 'stable';
   return {

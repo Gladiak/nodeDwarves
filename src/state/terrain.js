@@ -23,20 +23,6 @@ function createTerrain(config, runtime, previousTerrain) {
   return createReliefTerrain(runtime, settings, seed, config);
 }
 
-// Turn an authored surface into the same terrain contract the local simulation uses.
-function buildTerrainFromGrid(config, runtime, { seed, types, elevation }) {
-  const { gridWidth: width, gridHeight: height } = runtime;
-  const settings = normalizeTerrainSettings(config.display.terrain || {});
-  const walkable = buildWalkableMap(types, settings.walkable);
-  applyRuntimeInsetMask(walkable, runtime);
-  const spawnable = buildSpawnableMap(walkable);
-  applyUnbuildableMask(spawnable, types, settings.unbuildable);
-  return {
-    width, height, seed, types, walkable, spawnable, walkableTypes: settings.walkable,
-    symbols: settings.symbols, elevation, generator: 'relief',
-  };
-}
-
 // Relief generator (src/state/relief.js, E80): archetype worlds with crest ranges, traced rivers, rain
 // shadow, marshes, steppe and rock faces; stone, minimum tile guarantees and walkability are added here.
 function createReliefTerrain(runtime, settings, seed, config) {
@@ -886,7 +872,6 @@ function createTerrainRng(seed) {
 
 module.exports = {
   createTerrain,
-  buildTerrainFromGrid,
   getTerrainSpawnPredicate,
   getTerrainResourcePredicate,
   findNearestWalkable,

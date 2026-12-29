@@ -198,8 +198,7 @@ function atNight(atmosphere, darkness) {
   };
 }
 
-// One cell's cloud shadow at map position (x, y) (positions outside the map, the world drawn around a colony in the
-// Seven Kingdoms local view, continue the same clouds).
+// One cell's cloud shadow at map position (x, y).
 function cloudAt(cell, atmosphere, x, y) {
   return atmosphere && atmosphere.shadow > 0 ? cloudCell(cell, atmosphere, cloudShadow(atmosphere, x, y)) : cell;
 }
@@ -232,5 +231,5 @@ function applyWeatherClouds(grid, atmosphere, context) {
 }
 
 module.exports = {
-  resolveWeatherAtmosphere, weatherSnowDrop, groundCell, applyWeatherClouds, cloudAt, atNight, cloudShadow, parched, inPatch, GRASS, TREES,
+  resolveWeatherAtmosphere, weatherSnowDrop, groundCell, applyWeatherClouds, cloudShadow, parched, inPatch, GRASS, TREES,
 };

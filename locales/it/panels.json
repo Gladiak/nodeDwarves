@@ -1,5 +1,7 @@
 {
   "inspect": {
+    "age_years_one": "{count} anno",
+    "age_years_other": "{count} anni",
     "none": "Nessun nano disponibile.",
     "none_value": "Nessuna",
     "none_witnessed": "Nessuna vista",
@@ -197,7 +199,9 @@
   },
   "event_log": {
     "title": "REGISTRO EVENTI DI NODEDWARVES",
-    "status": "Filtro: {filter} | Salvati {stored} | Trovati {matched} | Posizione {offset}",
+    "status": "Filtro: {filter} · evento {position} di {matched}",
+    "date": "Anno {year}, {season}",
+    "near": "vicino a {place}",
     "filters": {
       "all": "Tutti gli eventi",
       "drama": "Drammi dei nani"
@@ -216,8 +220,7 @@
   "places": {
     "underrealm": "Sottoregno",
     "underrealm_depth": "Sottoregno livello {depth}",
-    "surface": "Superficie",
-    "world": "Mondo"
+    "surface": "Superficie"
   },
   "ribbon": {
     "title": "RACCONTO",

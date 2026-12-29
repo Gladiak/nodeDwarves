@@ -6,7 +6,7 @@
 // not form closed rings, mountains have real summits, the gameplay floors hold (food, pasture, stone,
 // mountain tiles, walkable ground, a bounded water share), and the
 // sea as salt water (FISHING.md 5.1) changes only the sea of coast worlds, and a large world's rivers grow with its
-// area (E267) while smaller worlds and the World map's atlas stay as they were.
+// area (E267) while smaller worlds stay as they were.
 
 const assert = require('assert');
 const path = require('path');
@@ -20,7 +20,7 @@ const { seaSettings, seaDepths, estuaryCells, isBrackishCell } = require('../../
 const { getTerrainMoveDelay } = require('../../src/simulation/land/terrain');
 const { buildLegendSections } = require('../../src/render/panels/legend');
 const { tileInfo, lensTranslator } = require('../../src/render/lens/lens_text');
-const { atlasDigest, createWorldAtlas } = require('../../src/modes/kingdoms/atlas');
+
 
 const SEEDS = 80;
 const base = loadConfig(path.join(__dirname, '..', '..', 'config.json'));
@@ -222,7 +222,7 @@ results.push(checkSea());
 
 // Large worlds (E267, `display.terrain.relief.density`): a world no larger than the baseline is drawn the same with the
 // switch on or off; a 288x90 world gets rivers in proportion to its area (its river share near the 190x60 world's,
-// instead of about half of it), every other feature as it was; the World map's atlas keeps its rivers.
+// instead of about half of it), every other feature as it was.
 function densityTerrain(seed, columns, rows, on) {
   const config = JSON.parse(JSON.stringify(base));
   config.display = { ...config.display, autoSize: false, width: columns, height: rows, terrain: { ...config.display.terrain, seed } };
@@ -259,14 +259,7 @@ function checkDensity() {
   }
   assert.ok(share.on > 1.5 * share.off, `density: 288x90 river share ${share.on.toFixed(4)} with the switch on, ${share.off.toFixed(4)} off`);
   assert.ok(share.on > 0.8 * share.small && share.on < 1.25 * share.small, `density: 288x90 river share ${share.on.toFixed(4)} against ${share.small.toFixed(4)} at 190x60`);
-  // The World map's atlas keeps its rivers (`kingdoms.atlas.density` off).
-  const atlasConfig = (on) => {
-    const config = JSON.parse(JSON.stringify(base));
-    config.display.terrain.relief.density.enabled = on;
-    return config;
-  };
-  assert.equal(atlasDigest(createWorldAtlas(atlasConfig(true), 7)), atlasDigest(createWorldAtlas(atlasConfig(false), 7)), 'density: the atlas changed');
-  return `density rivers ${(100 * share.small).toFixed(2)}% at 190x60, ${(100 * share.off).toFixed(2)}% -> ${(100 * share.on).toFixed(2)}% at 288x90, small worlds and atlas unchanged`;
+  return `density rivers ${(100 * share.small).toFixed(2)}% at 190x60, ${(100 * share.off).toFixed(2)}% -> ${(100 * share.on).toFixed(2)}% at 288x90, small worlds unchanged`;
 }
 results.push(checkDensity());
 

@@ -586,7 +586,9 @@ function disasterSummary(state, config) {
     out.floods = { floods: Number(stats.floods || 0), fields: Number(stats.fieldsFlooded || 0), damaged: Number(stats.buildingsDamaged || 0),
       provisionsLost: +Number(stats.provisionsLost || 0).toFixed(1), drowned: Number(stats.drowned || 0), plainCells: cells ? cells.cells : 0,
       housesOnPlain: houses.filter((h) => plain.riseAt(cells, h.x, h.y) < Infinity).length, houses: houses.length,
-      learned: Boolean(record.flood && record.flood.seen) };
+      learned: Boolean(record.flood && record.flood.seen),
+      ...(flood.great.enabled ? { bridges: Number(stats.bridgesLost || 0), hay: +Number(stats.hayLost || 0).toFixed(1),
+        carried: Number(stats.storesCarried || 0), held: Number(stats.fieldsHeld || 0), dykes: Number(stats.dykesRaised || 0) } : {}) };
   }
   if (fires) {
     const stats = (record.fires && record.fires.stats) || {};

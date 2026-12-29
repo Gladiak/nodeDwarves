@@ -2326,7 +2326,7 @@ function validatePlaceIdentityRegistryContract() {
     display: { event_log_panel: { enabled: true, width: 100, height: 18 } },
   }, { gridWidth: 100, gridHeight: 24 });
   const rendered = panel.lines.map((line) => String(line.text || '').trim()).join(' ');
-  assert(rendered.includes(`At: ${stableName}`), 'Event Log did not prefer authoritative place state.');
+  assert(rendered.includes(stableName), 'Event Log did not prefer authoritative place state.');
   assert(!rendered.includes('Stale renderer label'), 'Event Log trusted a stale retained place label.');
 }
 
@@ -3352,11 +3352,12 @@ function validateEventLogRenderingContract() {
     flatText.includes('Actors: Dori Ironhand, Bori Ironhand, Kori Embervein +1'),
     'Event Log did not render the bounded named-actor summary.',
   );
-  assert(flatText.includes('At: Forge Hall (42,17)'), 'Event Log did not render structured location.');
-  assert(
-    flatText.includes('Saga=saga.iron_oath'),
-    'Event Log did not render saga membership.',
-  );
+  assert(flatText.includes('At: Forge Hall') && !flatText.includes('(42,17)'), 'Event Log did not name the place without its coordinates.');
+  assert(!/saga\.|Saga=|dwarf_\d|T=\d/.test(flatText), 'Event Log showed an id or a tick.');
+  const seasons = { order: ['spring', 'summer', 'autumn', 'winter'], durationTicks: 200 };
+  const dated = buildEventLogPanel(state, { seasons, display: { event_log_panel: { enabled: true, width: 100, height: 24 } } },
+    { gridWidth: 110, gridHeight: 30 }).lines.map((line) => String(line.text || '')).join('\n');
+  assert(/Year 1, spring \[LEGENDARY\]/.test(dated), 'Event Log did not date an entry.');
   assert(!text.includes('basalt rain'), 'Drama filter leaked the v0 world event.');
   assert(JSON.stringify(state.eventLog) === before, 'Event Log renderer mutated retained records.');
 

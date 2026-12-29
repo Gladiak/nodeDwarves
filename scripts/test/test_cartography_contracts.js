@@ -5,7 +5,7 @@
 // sea in depth bands, foam and beaches, rivers by size with their springs and falls, rock faces stippled in Braille
 // dots with a little scree below, sparse hills) is presentation only. On seeded worlds of several kinds: the plan is a pure cached
 // function of the terrain (same world same map, no Math.random, the state untouched); nothing changes with the
-// option off, without colours, below ground or when a caller asks for the classic look (the World map); roads keep
+// option off, without colours, below ground or when a caller asks for the classic look; roads keep
 // their classic cells; every glyph drawn is the classic one, a blank or a cartography glyph; springs, falls, rock
 // faces (dense on their uphill edge, scree only on quiet land), sea bands and beaches appear where the world has them; what stands on the water keeps the ground's
 // background, dimmed like a shadow; at night the water darkens with the land and still reads as water; the legend
@@ -93,7 +93,7 @@ function checkOff() {
   const plainOff = structuredClone(offConfig);
   plainOff.display.colors.enabled = false;
   assert(same(draw(state, plain), draw(state, plainOff)), 'without colours the cartography changed the map');
-  assert.equal(config.kingdoms.colonyOverrides['display.cartography.enabled'], false, 'the World map\'s holds keep the classic look');
+
   const below = createInitialState(config, RUNTIME);
   below.underrealm.maxUnlockedDepth = 1;
   below.underrealm.activeDepth = 1;

@@ -14,7 +14,7 @@
 //   - hills sparse at their foot and dense towards their tops, the highest drawn pronounced.
 // The plan of every cell is a pure function of the terrain (its types and elevation never change after generation,
 // so it is cached per terrain object) and the settings; colours come from the palette (`carto_*` keys) and the
-// theme's background at draw time. Off below ground, without colours and on the World map; never in the state, a
+// theme's background at draw time. Off below ground, without colours and when a caller asks for the classic look; never in the state, a
 // save or the simulation, never `Math.random`.
 
 const { foregroundRgb } = require('../colors');

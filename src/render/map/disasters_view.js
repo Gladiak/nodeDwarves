@@ -6,9 +6,12 @@
 // background (`field_silt_bg`, `silt_mix`) and a silt colour (`field_silt`) until it is harvested; a burnt house is
 // drawn in embers (`house_burnt`) and a soaked one in water blue (`house_soaked`) until mended, and a house with stone
 // walls in stone grey (`house_stone`). Each look only while its switch (`disasters.floods`, `disasters.fires`) is on.
+// The great flood (`disasters.floods.great`, E338): while the river rises its bank darkens with water step by step
+// (half of `flood_mix` by the time it overflows), and a dyke is a bank of earth, a background too (`dyke_bg`,
+// `dyke_mix`), so the field or road on its cell stays in sight.
 // Read-only, pure, never `Math.random`; never in the state or a save.
 
-const { floodSettings, floodedAt } = require('../../simulation/land/flood_plain');
+const { floodSettings, floodPlain, floodedAt, dykeAt } = require('../../simulation/land/flood_plain');
 const { mapBackground } = require('./cartography');
 
 const BACKGROUND_CODE = /\u001b\[48;2;(\d+);(\d+);(\d+)m/;
@@ -21,7 +24,7 @@ function disastersViewSettings(config) {
   const raw = (config && config.display && config.display.disasters_view) || {};
   if (raw.enabled !== true) return null;
   const share = (value) => Math.max(0, Math.min(1, Number(value) || 0));
-  return { floodMix: share(raw.flood_mix), siltMix: share(raw.silt_mix) };
+  return { floodMix: share(raw.flood_mix), siltMix: share(raw.silt_mix), dykeMix: share(raw.dyke_mix) };
 }
 
 const firesOn = (config) => Boolean(config && config.disasters && config.disasters.fires && config.disasters.fires.enabled === true);
@@ -71,8 +74,10 @@ function applyDisasterBackgrounds(grid, state, config, colors, width, height) {
   }
   const flood = floodSettings(config);
   const water = rgbOf(colors.map.flood_water_bg);
-  const active = state.disasters && state.disasters.flood && state.disasters.flood.active;
-  if (!flood.enabled || !water || !active) return grid;
+  const record = state.disasters && state.disasters.flood;
+  if (!flood.enabled || !record) return grid;
+  if (flood.great.enabled && (record.dykes || record.warning)) tintBank(grid, state, flood, record, { water, earth: rgbOf(colors.map.dyke_bg), page, settings });
+  if (!water || !record.active) return grid;
   for (let y = 0; y < height; y += 1) {
     const row = grid[y];
     if (!row) continue;
@@ -84,6 +89,22 @@ function applyDisasterBackgrounds(grid, state, config, colors, width, height) {
   return grid;
 }
 
+// The bank's cells: the dykes' earth, and the river rising over the cells without a dyke while the flood is on its way.
+function tintBank(grid, state, flood, record, { water, earth, page, settings }) {
+  const plain = floodPlain(state, flood);
+  if (!plain) return;
+  const warning = record.warning;
+  const risen = warning ? Math.max(0, Math.min(1, (Number(state.tick || 0) - warning.startTick) / Math.max(1, warning.comesTick - warning.startTick))) : 0;
+  for (let index = 0; index < plain.bank.length; index += 1) {
+    if (!plain.bank[index]) continue;
+    const x = index % plain.width;
+    const y = Math.floor(index / plain.width);
+    if (!grid[y] || grid[y][x] === undefined) continue;
+    if (earth && dykeAt(state, plain, x, y) > 0) grid[y][x] = tintCell(grid[y][x], earth, settings.dykeMix, page);
+    else if (water && risen > 0) grid[y][x] = tintCell(grid[y][x], water, settings.floodMix * risen / 2, page);
+  }
+}
+
 // The legend's entries of the view, only those whose switch is on (the flood's water as a swatch of its colour).
 function disastersLegendEntries(config) {
   if (!disastersViewSettings(config)) return [];
@@ -93,6 +114,7 @@ function disastersLegendEntries(config) {
   if (floodSettings(config).enabled) {
     out.push(['█', 'flood water', 'flood_water'], [field, 'field silted by a flood', 'field_silt'], [house, 'house soaked by a flood', 'house_soaked']);
   }
+  if (floodSettings(config).great.dykes.enabled && floodSettings(config).enabled) out.push(['█', 'dyke along the river', 'dyke']);
   if (firesOn(config)) out.push([house, 'house burnt down', 'house_burnt'], [house, 'house with stone walls', 'house_stone']);
   return out;
 }

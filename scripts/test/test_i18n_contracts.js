@@ -194,7 +194,7 @@ function cutRows(text) {
 async function checkMenu(config, languages) {
   const settings = { enabled: false, directory: fs.mkdtempSync(path.join(require('os').tmpdir(), 'i18n-')) };
   // The home screen, the colony door, the scenario list on its first and a hard-tier card, the archive and the options.
-  const screens = { main: [], colony: ['u'], new: ['n'], newHard: ['n', ...Array(6).fill('\x1b[B')], load: ['l'], options: ['o'] };
+  const screens = { main: [], new: ['n'], newHard: ['n', ...Array(6).fill('\x1b[B')], load: ['l'], options: ['o'] };
   const seen = {};
   for (const lang of languages) {
     const menuConfig = structuredClone(config);

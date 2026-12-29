@@ -64,7 +64,8 @@
     "weir": "nassa, {n} di pesce nella trappola",
     "weir_broken": "nassa, rotta da una piena",
     "flood_plain": "piana alluvionale",
-    "flooded": "sotto la piena"
+    "flooded": "sotto la piena",
+    "dyke": "argine"
   },
   "roads": {
     "road": "strada",
@@ -271,6 +272,13 @@
     "preserve": "conserva il cibo",
     "sow": "semina",
     "tend": "cura un campo",
+    "sew": "cuce vestiti",
+    "carry": "porta le scorte a monte",
+    "dyke": "alza un argine",
+    "thresh": "trebbia",
+    "mow": "fa il fieno",
+    "raise": "migliora un campo",
+    "mend": "ripara un edificio",
     "till": "dissoda",
     "sanitation": "costruisce latrine",
     "hospital": "costruisce un ospedale",
@@ -292,6 +300,7 @@
   },
   "why": {
     "field_unsown": "Campo non seminato: in primavera mancavano semente o braccia",
+    "unclothed": "Senza vestiti caldi: d'inverno il freddo all'aperto lo indebolisce",
     "weak": "Debole: lavora al {pct}% del suo passo finché non mangia e riposa",
     "surface_veins_dry": "Le vene di superficie sono esaurite: la miniera dà pietra, il minerale è in profondità",
     "house_full": "Casa piena: {occupants}/{beds} letti",
@@ -320,7 +329,7 @@
     "latrine_fouls_other": "Questa latrina è troppo vicina a {count} pozzi e li contamina",
     "field_shattering": "Oltre la finestra di raccolto: perso il {pct}% del raccolto",
     "herd_short_hay": "Poco fieno: in serbo il {pct}% della razione invernale",
-    "field_flooded": "La piena di primavera l'ha coperto: il raccolto rende il {pct}%, il limo nutre il suolo",
+    "field_flooded": "La piena l'ha coperto: il raccolto rende il {pct}%, il limo nutre il suolo",
     "flooded": "Allagata dalla piena: nessuno ci dorme finché non è riparata",
     "burnt": "Bruciata: nessuno ci dorme finché non è ricostruita"
   },
@@ -464,7 +473,8 @@
     "walls": "Muri",
     "walls_stone": "pietra, al sicuro dal fuoco",
     "walls_wood": "legno, può bruciare",
-    "flood_plain": "Piana alluvionale"
+    "flood_plain": "Piana alluvionale",
+    "dyke": "Argine"
   },
   "lines": {
     "farming": "agricoltura",

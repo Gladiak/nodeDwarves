@@ -585,7 +585,7 @@ function testAgeGate() {
   // The primary test: sooner by age.minImprove with the upper bound below zero, the age guards not worse.
   const p = (mean, se) => ({ mean, se });
   const gate = { ...age.gate, horizon: 'a', guardHorizon: 'b', guards: ['extinctions'] };
-  const fine = { spanPop: p(0, 10), extinctions: p(0, 0), ageMissing: p(0, 0) };
+  const fine = { spanPop: p(0, 10), extinctions: p(0, 0), ageMissing: p(0, 0), avoidableRate: p(0, 0.5), share: { people: 1, avoidableRate: 1 } };
   const card = (ageEnd, more = {}) => ({ a: { vsAgainst: { ageEnd, ...fine, ...more } }, b: { vsAgainst: { extinctions: p(0, 0) } } });
   assert.equal(gateDecision(card(p(-1000, 300)), gate).pass, true);
   assert.equal(gateDecision(card(p(-150, 10)), gate).pass, false, 'passed below age.minImprove');
@@ -597,6 +597,26 @@ function testAgeGate() {
     'passed without Age end games');
   assert.deepEqual(councilFloorDecision({ ...gate, councilFloor: { ...gate.councilFloor, enabled: true } },
     { vsCouncil: { ageEnd: p(500, 100), spanPop: p(0, 1), extinctions: p(0, 0) } }).pass, false, 'the council floor ignored a later Age end');
+  // The way of lives (E333): fewer avoidable deaths on the long games, the Age end not later, the people within a share.
+  const saved = (rate, share = {}, more = {}) => card(p(300, 400), { avoidableRate: rate, spanPop: p(-60, 20), share: { people: 0.9, avoidableRate: 0.5, ...share }, ...more });
+  const byLives = gateDecision(saved(p(-1, 0.4)), gate);
+  assert.deepEqual([byLives.pass, byLives.ways], [true, ['lives']], 'fewer avoidable deaths did not pass');
+  assert.equal(gateDecision(saved(p(-1, 1.2)), gate).pass, false, 'passed with the avoidable upper bound above zero');
+  assert.equal(gateDecision(saved(p(-0.1, 0.05), { avoidableRate: 0.95 }), gate).pass, false, 'passed below lives.minReduction');
+  assert.equal(gateDecision(saved(p(-1, 0.4), { people: 0.79 }), gate).pass, false, 'bought safety by hardly growing');
+  assert.equal(gateDecision(saved(p(-1, 0.4), {}, { ageEnd: p(900, 400) }), gate).pass, false, 'passed a later Age end');
+  assert.equal(gateDecision(saved(p(-1, 0.4), {}, { ageMissing: p(0.1, 0.05) }), gate).pass, false, 'passed more Ages not ended');
+  assert.equal(gateDecision(saved(p(NaN, NaN), { avoidableRate: NaN }), gate).pass, false, 'passed without a rate');
+  assert.equal(gateDecision(saved(p(-1, 0.4)), { ...gate, age: { ...gate.age, lives: { ...gate.age.lives, enabled: false } } }).pass, false, 'the way of lives played switched off');
+  // The fresh games are judged by the way that passed the fixed ones; the training line follows speed alone.
+  assert.equal(gateDecision(saved(p(-1, 0.4)), { ...gate, ways: ['speed'] }).pass, false, 'switched ways on the fresh games');
+  assert.equal(gateDecision(card(p(-1000, 300)), { ...gate, ways: ['lives'] }).pass === true, false, 'switched ways on the fresh games');
+  assert.equal(lineageDecision(gate, { vsAgainst: saved(p(-1, 0.4)).a.vsAgainst, pooled: {} }).ok, false, 'the line led by the way of lives');
+  for (const bad of ['gate.age.lives=null', 'gate.age.lives.minReduction=2', 'gate.age.lives.minPeopleShare=-1', 'gate.age.lives.guards=[]', 'gate.seedRound=-1']) {
+    assert.throws(() => evaluationSettings(baseConfig, [bad]), undefined, `accepted ${bad}`);
+  }
+  const shared = comparison([early], [{ ...late, avoidable: 4 }]).share;
+  assert.deepEqual([shared.people, shared.avoidableRate], [1, 0]);
   // The line's leader (E250): the lineage score has no minimum gain, only its lower bound above zero and the guards.
   const pooled = (ageEnd, more = {}) => ({ vsAgainst: { ageEnd, ...fine, ...more }, pooled: { fixed: 16, fresh: 24 } });
   const lead = lineageDecision(gate, pooled(p(-150, 100)));
@@ -698,14 +718,15 @@ function testEvaluationSettingsAndGate() {
     const [c1, c2] = ['c1', 'c2'].map((name) => { const f = path.join(rotDir, `${name}.json`); fs.writeFileSync(f, name); return f; });
     assert.equal(screenSeedBase(c1, '8k'), screenSeedBase(c1, '8k'));
     assert.notEqual(screenSeedBase(c1, '8k'), screenSeedBase(c2, '8k'), 'two champions share their fixed games');
+    assert.notEqual(screenSeedBase(c1, '8k'), screenSeedBase(c1, '8k', 1), 'a new round of the rule kept the fixed games');
     assert.ok([c1, c2].every((f) => screenSeedBase(f, '8k') > 1000000 && screenSeedBase(f, '8k') <= 1800000));
     // The rpp mode plays the configured horizons as they are; the Age mode's played horizons are checked in testAgeGate.
     const rppSettings = settings;
     const ageSettings = evaluationSettings(baseConfig);
     assert.equal(screenHorizons(rppSettings, 'council'), rppSettings.horizons, 'the council must keep the configured games');
-    assert.deepEqual(screenHorizons(rppSettings, c1).map((h) => h.seedBase), rppSettings.horizons.map((h) => screenSeedBase(c1, h.name)));
+    assert.deepEqual(screenHorizons(rppSettings, c1).map((h) => h.seedBase), rppSettings.horizons.map((h) => screenSeedBase(c1, h.name, rppSettings.gate.seedRound)));
     assert.equal(screenHorizons({ ...rppSettings, rotateScreen: false }, c1), rppSettings.horizons);
-    assert.deepEqual(screenHorizons(ageSettings, c1).map((h) => h.seedBase), ageSettings.horizons.map((h) => screenSeedBase(c1, h.name)),
+    assert.deepEqual(screenHorizons(ageSettings, c1).map((h) => h.seedBase), ageSettings.horizons.map((h) => screenSeedBase(c1, h.name, ageSettings.gate.seedRound)),
       'the Age mode changed the fixed games');
   } finally {
     fs.rmSync(rotDir, { recursive: true, force: true });
@@ -723,6 +744,7 @@ function testEvaluationSettingsAndGate() {
     });
     assert.equal(confirmSeedBase(one, '8k'), confirmSeedBase(one, '8k'), 'confirmation seeds are not a pure function of the candidate');
     assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(two, '8k'), 'two candidates share confirmation games');
+    assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(one, '8k', 1), 'a new round of the rule kept the fresh games');
     assert.notEqual(confirmSeedBase(one, '8k'), confirmSeedBase(one, '20k'), 'two horizons share confirmation seeds');
     const fresh = confirmHorizons(one, settings);
     assert.deepEqual(fresh.map((h) => [h.name, h.plan, h.ticks, h.games]), [['20k', 'mixed', 20000, 24], ['8k', 'eval', 8000, 24]]);
@@ -1093,7 +1115,7 @@ async function testScorecard() {
     // The staging, confirmation and long-path mechanics below run on the pre-E78 layout (8k primary, 20k
     // guards, long path on, no baseline path); the E78 layout has its own smoke test after them.
     const legacyGate = ['gate.horizon="8k"', 'gate.guardHorizon="20k"', 'gate.guards=["rpp","latePop","extinctions","avoidable"]',
-      'gate.longPath.enabled=true', 'gate.baseline.enabled=false'];
+      'gate.longPath.enabled=true', 'gate.baseline.enabled=false', 'gate.seedRound=0']; // the worlds the fixtures were chosen on
     // Gate with confirmation: a screen pass replays candidate and comparator on fresh games of its own, a screen
     // failure plays nothing more. Over 1,200 ticks the fixture of seed 3 beats the one of seed 1 by a hair (the
     // council floor left out: both are far below the council), so the screen passes and the confirmation is
@@ -1234,6 +1256,13 @@ async function testScorecard() {
     console.log = (line) => shown.push(line);
     try { printScorecard(ageCard); } finally { console.log = keep; }
     assert.ok(shown.some((line) => /to the first Age end/.test(line)) && shown.every((line) => !/undefined|NaN/.test(line)), 'the Age card prints badly');
+    // The way of lives (E333) in words: a passing card and a refused one speak of the avoidable deaths.
+    const won = require('../ai/ai_status').explain(registry.entryFromCard({ ...ageCard,
+      gate: { ...ageCard.gate, pass: true, screenPass: true, confirm: null, ways: ['lives'], path: 'lives', reasons: [] }, confirm: undefined, baseline: undefined }, { source: 'test' }));
+    assert.ok(/^safer .*avoidable deaths per 100 dwarf-years/.test(won[0]) && !/undefined|NaN/.test(won[0]), `the way of lives reads badly: ${won[0]}`);
+    const lost = require('../ai/ai_status').explain(registry.entryFromCard({ ...ageCard,
+      gate: { ...ageCard.gate, pass: false, screenPass: false, confirm: null, ways: [], path: null, reasons: ['lives: too few people'] }, confirm: undefined, baseline: undefined }, { source: 'test' }));
+    assert.ok(lost.some((r) => r === 'nor clearly safer: too few people'), `a refused way of lives is not told: ${lost.join(' | ')}`);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

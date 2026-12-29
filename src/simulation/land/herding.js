@@ -23,6 +23,7 @@ const { createStructure, getVillageCenter, isBuildableCell } = require('../econo
 const { hasInputs, consumeInputs, getFoodWorkMultiplier } = require('../economy/resources');
 const { getClimateIndex } = require('./climate');
 const { springMurrain } = require('./murrain');
+const { wantsHerds } = require('../people/warmth');
 const { getTechniqueFactor } = require('../people/knowledge');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -304,7 +305,8 @@ function planFarms(state, config, runtime, settings) {
   let supply = 0;
   for (const farm of farms(state)) supply += farm.herd.animals * settings.yieldPerAnimalTick;
   const expectedNew = settings.startAnimals * 3 * settings.yieldPerAnimalTick;
-  if (supply + record.planned.length * expectedNew >= target) return;
+  // Farms for the food share, and while the colony wears out more clothes than its herds give wool and hides for (R5).
+  if (supply + record.planned.length * expectedNew >= target && !wantsHerds(state, config)) return;
   const reserved = new Set(record.planned.map((site) => `${site.x},${site.y}`));
   const site = pickFarmSite(state, runtime, settings, reserved);
   if (site) record.planned.push(site);

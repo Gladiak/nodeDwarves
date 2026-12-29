@@ -3,8 +3,7 @@
 // The towns beyond the map's edge (`trade.towns`, TRADE.md 5.3, the Merchants' stage 1): a few market towns drawn
 // from the world's seed, each beyond one side of the map along its way (a road, a pass, a river or the sea), of a
 // kind (forest, mountain, river, plains, port) that makes some goods cheaply and lacks others. A town is a few
-// numbers per good, as a realm's neighbour is (`modes/kingdoms/neighbour.js`): a stock that its makers fill and its
-// buyers empty, regulated towards the stock it wants (`bufferTicks` of its demand), so a town drifts back to its
+// numbers per good: a stock that its makers fill and its buyers empty, regulated towards the stock it wants (`bufferTicks` of its demand), so a town drifts back to its
 // own balance after the colony buys or sells. A good's price is its base times (wanted stock / stock) to the
 // good's elasticity (King's law for staples), within the price ratio's bounds, so selling floods a market and
 // buying empties it. Each town buys within a purse that fills over the year. Pure on the world seed, the

@@ -16,9 +16,9 @@ and cart tracks and footpaths. Earlier releases and their notes are on the
 
 ![The start menu over the world map](assets/NodeDwarves_1.png)
 ![Founding a new hold: scenarios by difficulty, the world of the chosen seed and the founding caravan](assets/NodeDwarves_2.png)
-![A colony in its seventh year on a river valley: the cartographic map, the colony dashboard and the key bar](assets/NodeDwarves_3.png)
-![The Colony Report Overview: status tiles, what pulls the colony down, what holds it up and next year](assets/NodeDwarves_4.png)
-![The map studio: the world step, a batch of four coasts on seeds 34-37, with the preview of the first](assets/NodeDwarves_5.png)
+![A coast colony of 439 dwarves in its eighteenth spring: villages, trade roads, ships at sea and the dashboard](assets/NodeDwarves_3.png)
+![The same colony up close, with the lens telling who lives in a house and why it is marked](assets/NodeDwarves_4.png)
+![A village by lantern light on a rainy night](assets/NodeDwarves_5.png)
 ![A desktop wallpaper made in the map studio: a coast colony after 15 years, in its cartographic frame](assets/NodeDwarves_6.png)
 
 ## Install 📦
@@ -77,9 +77,13 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
   the harvests, outbreaks in crowded holds, dysentery from wells dug beside the latrines (until the colony traces it
   and moves them), a diet that needs milk, meat and fish and greens (spring scurvy unless roots and cabbages were
   gathered in autumn), research that unlocks techniques, friendships, rivalries and schisms.
+- 🧥 **Warm clothes**: summer wool and hides become suits by the winter fire; whoever goes out without one feels the cold.
 - 🌦️ **A living world**: climate years with droughts and harsh winters (the elders read the omen a year ahead),
   rivers forded, lakes swum and frozen water walked, bridges over the busiest crossings, salt water on the coasts and
   wells that turn brackish.
+- 🌊 **The great flood**: the rain does not stop and the river rises for days before it overflows, in spring or in
+  summer. It ruins crops, soaks hay and carries off bridges; the colony carries its low stores uphill and, once it has
+  learned, raises dykes along the bank.
 - 🔔 **Threats of place**: raiding beasts hunt the dwarves where they work, the alarm bell sends everyone indoors and
   guards patrol the far fields in pairs; raider leaders can become named nemeses that lay siege to the hold.
 - ⛏️ **The lode and the Age**: an Age ends when the colony has worked out its mountain's ore, half in the surface
@@ -105,14 +109,11 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
 - 📊 **Readable at a glance**: the dashboard in the corner shows the season, the dwarves and the vital counters; the
   Colony Report (`h`) explains what pulls the colony down, what holds it up and what next year looks like, with marks
   that read without colour (▲ ▼ !) and a colour-blind palette.
-- 🏰 **The Seven Kingdoms**: your realm, a whole colony, among six neighbouring kingdoms with a character each, on
-  one World map: trade food, water, wood and stone by caravan, sign pacts, ask for aid and quarrel over roads, or
-  let the council answer the envoys for you (or the original seven colonies side by side).
 
 ## The start menu 🏔️
 
-Torch-lit gold letters over the world map: **Continue** (`c`, your latest game), **One colony** (`u`),
-**The Seven Kingdoms** (`k`), **The Annals** (`a`), the **Map studio** (`m`), **Options** (`o`) and **Quit** (`q`);
+Torch-lit gold letters over the world map: **Continue** (`c`, your latest colony), **New colony** (`n`),
+**Colony archive** (`l`), **The Annals** (`a`), the **Map studio** (`m`), **Options** (`o`) and **Quit** (`q`);
 Esc goes back.
 
 - 🎲 **New colony** (`n`): the free colony or one of 23 presets grouped by difficulty (◆◇◇◇◇ to ◆◆◆◆◆), from the
@@ -158,27 +159,6 @@ the menus and panels; F11 toggles fullscreen. 🖱️ The mouse plays it all: cl
 report tab, a guild card or an Event Log entry (once more to open it), the map to put the lens there (again for its
 details); the wheel scrolls a panel. At night the lanterns glow softly, clouds drift and the sea fades from the shore
 to the deep (each in `display.desktop.effects`).
-
-## The Seven Kingdoms 🏰
-
-Press `k` in the start menu. **New world** founds seven holds on a 512×192 landscape: place each one on the map (the
-side panel judges its farmland, water, forest and rock) or press `A` to place them all. Pick the kind of world, the
-seed, the scenario (**Balanced**, **Regional crisis**, **Border dispute**, **Famine**) and the government (the
-trained AI or the council).
-
-👑 **The realm reborn** (the default kind): the first hold is your realm, a whole classic colony, and the six others
-are neighbouring kingdoms, each with a character: the **merchant** trades all the time, the **cautious** keeps thick
-reserves, the **proud** contests a tense road, the **generous** answers a cry for help. The world map shows them as
-banner cards with their people, stores and trust. `C` opens the council hall: pick the realm's next move (a trade,
-a pact, a request for aid, a contested road) or leave it to the council, browse the neighbours' cards and open a
-neighbour's page with its town, land and dealings. When a neighbour sends an envoy the game pauses: `A` accepts,
-`R` refuses, `D` lets the council decide. A realm world plays as fast as a single colony.
-
-🏰 **Seven colonies**: the original mode, kept as it was. Each hold plays like a classic colony, with its own panels
-(`h`, `e`, `i`, `g`, `w`); Tab moves to the next hold and Esc shows the whole world with its routes and caravans. `M` opens the market (caravans, routes, goods, diplomacy
-and the chronicle of who did what to whom) and `R` the world report, a card per hold. The holds trade on their own,
-come to trust each other and sign pacts, ask for aid in a famine and contest a tense road until a truce. The holds
-run on worker threads, tick for tick like a single thread, and a World map saves itself every 600 world ticks.
 
 ## Maps & posters 🖼️
 
@@ -233,9 +213,8 @@ signing and need no Apple account or signing secrets.
 
 - [DEVELOPMENT.md](DEVELOPMENT.md): the game's specification, where it stands, the measurement protocol, open steps
   and the evidence behind every change.
+- [WORKBOOK.md](WORKBOOK.md): the checks in preparation, from the question to the rule that will settle it. 🔍
 - [TRAINING.md](TRAINING.md): how to train the AI.
-- [REALISM.md](REALISM.md): a more lifelike colony 🌾: fouled wells, the race to the harvest, diet, daylight, floods,
-  fires and wolves, staged proposals.
 - [AGENTS.md](AGENTS.md): contributor and agent rules, and the full project structure.
 - `config.json`: every tunable value, the single source of truth.
 
@@ -248,7 +227,6 @@ signing and need no Apple account or signing secrets.
   `guild/`, `narrative/`); `src/state/` the world's creation and terrain; `src/session/` saves, versions and the Annals' pages.
 - `src/render/`, `src/runtime/`, `src/telemetry/`: the map, panels, menus, the Annals and the Colony Report;
   `locales/` the translations.
-- `src/modes/kingdoms/`, `src/render/kingdoms/`: the Seven Kingdoms (the realm reborn's neighbours, diplomacy and views included).
 - `src/ai/`, `ai_server.js`, `python/`: policy inference, reward and the PPO trainer.
 - `scripts/` (tests, validators, training, benchmarks, tools) and `experiments/` (measurement tools).
 - `models/`: the promoted policy and the candidate registry; `assets/`: screenshots, the icon and the map's font.

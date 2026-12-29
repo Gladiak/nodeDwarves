@@ -1,6 +1,7 @@
 'use strict';
 
-const { clamp } = require('../../utils');
+const { clamp, ownValue } = require('../../utils');
+const { sheavesOf } = require('../land/threshing');
 const {
   emitSchismDoctrineShifted,
   emitSchismPhaseShifted,
@@ -181,20 +182,24 @@ function updateSchism(state, config) {
   const eventDeltas = consumeSchismEventDeltas(state, schism, schismConfig, metrics);
 
   const pressureConfig = resolvePressureConfig(schismConfig);
-  const shortageRatio = pressureConfig.shortage_score_divisor > 0
-    ? clamp(metrics.shortageScore / pressureConfig.shortage_score_divisor, 0, 1)
-    : 0;
-  const pressureDrift = schism.pressure < pressureConfig.target
+  const balance = resolveBalanceConfig(schismConfig);
+  const rest = balance.enabled ? balance.rest_pressure : pressureConfig.target;
+  const shortageRatio = balance.enabled ? wantRatio(state, config, balance)
+    : (pressureConfig.shortage_score_divisor > 0 ? clamp(metrics.shortageScore / pressureConfig.shortage_score_divisor, 0, 1) : 0);
+  const lowMorale = balance.enabled ? Math.max(0, balance.calm_morale - metrics.morale) : 1 - metrics.morale;
+  const pressureDrift = schism.pressure < rest
     ? pressureConfig.drift_per_tick
-    : (schism.pressure > pressureConfig.target ? -pressureConfig.drift_per_tick : 0);
+    : (schism.pressure > rest ? -pressureConfig.drift_per_tick : 0);
+  // The temple soothes a divided hold back to its rest; it does not silence a hold already at rest.
+  const templeRelief = Math.max(0, metrics.templeStage) * pressureConfig.temple_relief_per_stage_tick;
   const pressureDelta =
     pressureDrift
     + shortageRatio * pressureConfig.shortage_weight
-    + (1 - metrics.morale) * pressureConfig.low_morale_weight
+    + lowMorale * pressureConfig.low_morale_weight
     + (metrics.raidActive ? pressureConfig.raid_active_weight : 0)
     + (metrics.deepRaidActive ? pressureConfig.deep_raid_active_weight : 0)
     - (metrics.festivalActive ? pressureConfig.festival_relief_per_tick : 0)
-    - Math.max(0, metrics.templeStage) * pressureConfig.temple_relief_per_stage_tick
+    - (balance.enabled ? Math.min(templeRelief, Math.max(0, schism.pressure - rest)) : templeRelief)
     + eventDeltas.pressure;
   schism.pressure = clamp(schism.pressure + pressureDelta, 0, 1);
 
@@ -228,7 +233,7 @@ function updateSchism(state, config) {
     });
   }
 
-  const nextPhase = resolveSchismPhase(schism.pressure, schismConfig);
+  const nextPhase = settledPhase(schism, schismConfig, balance);
   if (nextPhase !== schism.phase) {
     const previousPhase = schism.phase;
     schism.phase = nextPhase;
@@ -635,6 +640,47 @@ function resolvePressureConfig(schismConfig) {
     raid_death_shock_per_dwarf: Math.max(0, Number(pressure.raid_death_shock_per_dwarf ?? 0.004)),
     deep_raid_death_shock_per_dwarf: Math.max(0, Number(pressure.deep_raid_death_shock_per_dwarf ?? 0.006)),
   };
+}
+
+// The schism's balance (`schism.balance`, E338): where dissent rests in a calm hold and what stirs it. Off, the old
+// rule: the stock score of the old game and any morale below 1 push it, so it climbs to the ceiling and stays there.
+function resolveBalanceConfig(schismConfig) {
+  const raw = (schismConfig && schismConfig.balance) || {};
+  return {
+    enabled: raw.enabled === true,
+    rest_pressure: clamp(Number(raw.rest_pressure || 0), 0, 1),
+    calm_morale: clamp(Number(raw.calm_morale || 0), 0, 1),
+    hungry_at: Math.max(0, Number(raw.hungry_at || 0)),
+    hungry_share: Math.max(1e-6, Number(raw.hungry_share || 0)),
+    store_months: Math.max(0, Number(raw.store_months || 0)),
+    phase_margin: clamp(Number(raw.phase_margin || 0), 0, 1),
+  };
+}
+
+// Want as the dwarves feel it, 0 to 1: the share of them hungry or thirsty (all of `hungry_share` counts in full), or
+// how far the food in store, provisions and sheaves counted, falls short of `store_months`.
+function wantRatio(state, config, balance) {
+  const dwarves = Array.isArray(state.dwarves) ? state.dwarves : [];
+  if (!dwarves.length) return 0;
+  const hungry = dwarves.filter((dwarf) => dwarf && dwarf.needs
+    && (Number(dwarf.needs.hunger || 0) >= balance.hungry_at || Number(dwarf.needs.thirst || 0) >= balance.hungry_at)).length;
+  const felt = Math.min(1, hungry / dwarves.length / balance.hungry_share);
+  const seasons = config.seasons || {};
+  const monthTicks = Number(seasons.durationTicks || 0) * (Array.isArray(seasons.order) ? seasons.order.length : 0) / 12;
+  const need = Number(state.production && state.production.needPerTick && state.production.needPerTick.food || 0) * monthTicks;
+  if (!(need > 0) || !(balance.store_months > 0)) return felt;
+  const stock = state.stockpile || {};
+  const store = Number(stock.food || 0) + Number(stock.provisions || 0) + sheavesOf(state);
+  return Math.max(felt, clamp(1 - store / need / balance.store_months, 0, 1));
+}
+
+// The phase now: with the balance on, a phase is left downwards only once the pressure falls `phase_margin` below the
+// threshold that opened it, so a pressure hovering at a threshold does not announce a new phase every few ticks.
+function settledPhase(schism, schismConfig, balance) {
+  const next = resolveSchismPhase(schism.pressure, schismConfig);
+  if (!balance.enabled || SCHISM_PHASES.indexOf(next) >= SCHISM_PHASES.indexOf(schism.phase)) return next;
+  const held = resolveSchismPhase(schism.pressure + balance.phase_margin, schismConfig);
+  return SCHISM_PHASES.indexOf(held) >= SCHISM_PHASES.indexOf(schism.phase) ? schism.phase : next;
 }
 
 // Resolve normalized legitimacy configuration.
@@ -1829,8 +1875,8 @@ function getResourceRatio(state, config, resourceId) {
     || resources.targets
     || resources.stockpile
     || {};
-  const baseTarget = Math.max(0, Number(targets[resourceId] || 0));
-  const perCapita = Math.max(0, Number((resources.targetsPerCapita || {})[resourceId] || 0));
+  const baseTarget = Math.max(0, Number(ownValue(targets, resourceId) || 0));
+  const perCapita = Math.max(0, Number(ownValue(resources.targetsPerCapita, resourceId) || 0));
   const population = Array.isArray(state && state.dwarves) ? state.dwarves.length : 0;
   const target = baseTarget + perCapita * population;
   if (target <= 0) {

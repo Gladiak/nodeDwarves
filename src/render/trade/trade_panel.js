@@ -190,8 +190,9 @@ function treasuryBlock(state, config, width) {
   rows.push([]);
   const why = seg(`${t(config, 'trade.today.why')} `, 'menu_heading');
   if (!facts.earned && !facts.spent) rows.push(...wrapRows(t(config, 'trade.today.no_deal'), inner, 'menu_muted'));
-  else if ((facts.trend === 'falling' || facts.yearBalance < 0) && facts.topExpense) {
-    rows.push(...wrapRows(t(config, 'trade.today.why_falling', { where: t(config, `trade.kinds_spent.${facts.topExpense}`) }), inner, 'menu_text', [why]));
+  else if (facts.falling && facts.topExpense) {
+    // A treasury above its old level that spends more than it earns this year says so, and not that it shrinks.
+    rows.push(...wrapRows(t(config, facts.trend === 'falling' ? 'trade.today.why_falling' : 'trade.today.why_dipping', { where: t(config, `trade.kinds_spent.${facts.topExpense}`) }), inner, 'menu_text', [why]));
   } else if (facts.topIncome) {
     rows.push(...wrapRows(t(config, 'trade.today.why_rising', { from: t(config, `trade.kinds_earned.${facts.topIncome}`) }), inner, 'menu_text', [why]));
   }

@@ -12,10 +12,6 @@ const { createGameSession, advanceGameSession } = require('../session/game_sessi
 const { withSessionRandom } = require('../session/session_random');
 const { getSaveSettings, saveGame, loadGame, listSavedGames } = require('../session/persistence');
 const { showStartMenu } = require('./start_menu');
-const { createWorld } = require('../modes/kingdoms/world');
-const { playKingdoms } = require('../modes/kingdoms/launch');
-const { attachExecutor, closeExecutor } = require('../modes/kingdoms/executor');
-const { getWorldSaveSettings, isSavableWorld, loadWorld, saveWorld } = require('../modes/kingdoms/persistence');
 const { getMenuOptions, getPreferencesPath, readPreferences, writePreferences, applyPreferences, withPreferences, displayChoices, refreshPresentation } = require('../session/preferences');
 const { applyGlyphSet, syncTerrainGlyphs } = require('../session/glyph_set');
 const { getTourSettings, createTour, noteTourKey, tickTour, currentTip } = require('./onboarding');
@@ -74,7 +70,7 @@ function windowEffects(config) {
   return chosen.nightGlow || chosen.clouds || chosen.sea ? chosen : null;
 }
 
-// The game behind a host (DESKTOP.md step 1): the start menu, a colony's frame loop, the Seven Kingdoms and every
+// The game behind a host (DESKTOP.md step 1): the start menu, a colony's frame loop and every
 // key, with the session kept in this one object instead of module globals, so a host (the terminal, or the
 // desktop window's game host) can run it. `argv` are the launch flags; `rootDir` is the repository's root;
 // `dataDir`, when given, the folder the game writes to instead of `rootDir` (the packaged desktop app's user data),
@@ -153,49 +149,18 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     return Boolean(host.interactive() && baseConfig.startup?.enabled !== false);
   }
 
-  // A host that takes screens of cells (the virtual host, DESKTOP.md step 8) gets the menus' and the Seven Kingdoms'
-  // frames as screens; the terminal gets their text as it always did.
+  // A host that takes screens of cells (the virtual host, DESKTOP.md step 8) gets the menus'
+  // frames as screens; the terminal gets their text.
   function screenWriter() {
     return host.kind === 'virtual' ? (screen) => host.writeFrame(screen) : null;
   }
 
-  // Seven Kingdoms owns its input, timers and world, then returns to its setup screen.
+  // Show the start menu until a colony is chosen (or the player leaves).
   async function startFromMenu() {
-    let menuOptions = { preferencesPath };
-    while (!shuttingDown) {
-      const baseConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
-      saveSettings = getSaveSettings(baseConfig);
-      const choice = await showStartMenu(baseConfig, saveSettings, { ...menuOptions, input: host.input, output: host.output,
-        worldSize: host.worldSize, onHits: host.setHits || null, writeScreen: screenWriter() });
-      if (choice?.mode !== 'kingdoms') return startSession(choice);
-
-      const worldConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
-      const worldSaves = getWorldSaveSettings(worldConfig, getSaveSettings(worldConfig));
-      menuOptions = { preferencesPath, initialScreen: 'kingdoms', kingdomsDraft: choice.spec };
-      let world;
-      try {
-        let notice = '';
-        if (choice.action === 'load') {
-          const loaded = loadWorld(choice.filePath, worldSaves, worldConfig);
-          world = attachExecutor(loaded.world, worldConfig);
-          menuOptions.kingdomsDraft = world.spec;
-          if (loaded.recovered) notice = t(worldConfig, 'menu.kingdoms.recovered');
-        } else {
-          world = createWorld(worldConfig, choice.spec);
-          // The first checkpoint is the complete world at tick 0.
-          if (worldSaves.enabled && isSavableWorld(world)) saveWorld(world, worldSaves, worldConfig, 'start');
-        }
-        const result = await playKingdoms(world, worldConfig, { input: host.input, output: host.output,
-          saveSettings: worldSaves, notice, writeScreen: screenWriter(), layers: Boolean(host.layers),
-          onPointer: host.onPointer || null });
-        if (result === 'quit') return shutdown();
-      } catch (error) {
-        menuOptions.message = t(worldConfig, 'menu.kingdoms.failed', { error: error.message });
-      } finally {
-        // A pooled world's threads end with the world; nothing of it outlives the return to the menu.
-        if (world) closeExecutor(world);
-      }
-    }
+    const baseConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
+    saveSettings = getSaveSettings(baseConfig);
+    startSession(await showStartMenu(baseConfig, saveSettings, { preferencesPath, input: host.input, output: host.output,
+      worldSize: host.worldSize, onHits: host.setHits || null, writeScreen: screenWriter() }));
   }
 
   // Build or resume the chosen colony with the player's current options, then start the frame loop.

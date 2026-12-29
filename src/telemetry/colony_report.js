@@ -22,6 +22,7 @@ const { dietSettings, dietShares } = require('../simulation/people/diet');
 const { floodSettings, activeFlood } = require('../simulation/land/flood_plain');
 const { fireSettings } = require('../simulation/economy/fires');
 const { seedSettings } = require('../simulation/land/seed_corn');
+const { warmthSettings, clothedShare } = require('../simulation/people/warmth');
 const { threshingSettings, sheavesOf } = require('../simulation/land/threshing');
 const { colonyWeakness } = require('../simulation/people/weakness');
 const { collectVitals, resolveYearTicks } = require('./vitals');
@@ -357,6 +358,7 @@ function collectColonyFacts(state, config, context = {}) {
     diet: describeDiet(safeState, config),
     disasters: describeDisasters(safeState, config),
     barn: describeBarn(safeState, config),
+    clothes: describeClothes(safeState, config),
     trade: describeTrade(safeState),
     castes: safeState.castes && safeState.castes.counts ? safeState.castes : null,
     housingEnabled,
@@ -1111,7 +1113,24 @@ function describeDisasters(state, config) {
   const flood = (record.flood && record.flood.stats) || {};
   const fires = (record.fires && record.fires.stats) || {};
   return { floods: Number(flood.floods || 0), fires: Number(fires.fires || 0), burnt: Number(fires.burnt || 0),
-    flooding: floods && Boolean(activeFlood(state)), damaged: (state.structures || []).filter((structure) => structure && structure.damage).length };
+    flooding: floods && Boolean(activeFlood(state)), rising: floods && Boolean(record.flood && record.flood.warning),
+    dykes: Object.keys((record.flood && record.flood.dykes) || {}).length, damaged: (state.structures || []).filter((structure) => structure && structure.damage).length };
+}
+
+// REALISM.md R5: the dwarves with warm clothes and the wool and hides (in suits) still to sew.
+function describeClothes(state, config) {
+  const settings = warmthSettings(config);
+  const record = state.health && state.health.warmth;
+  if (!settings.enabled || !record) return null;
+  return { share: clothedShare(state), raw: Math.floor(Number(record.raw) || 0), tellBelow: settings.tellBelow };
+}
+
+function assessClothes(clothes, tr) {
+  const label = tr('report.rows.clothes');
+  const value = tr('report.economy.clothes', { share: Math.round(clothes.share * 100), raw: clothes.raw });
+  if (clothes.share >= clothes.tellBelow) return { label, status: STATUS_GOOD, value, note: tr('report.economy.clothes_good') };
+  const note = clothes.raw > 0 ? tr('report.economy.clothes_sew') : tr('report.economy.clothes_wool');
+  return { label, status: STATUS_WATCH, value, note };
 }
 
 // STRUGGLE.md: the barn: the sheaves still to thresh, the seed kept against what the fields take, and the share of the
@@ -1140,8 +1159,10 @@ function assessBarn(barn, tr) {
 function assessDisasters(disasters, tr) {
   const label = tr('report.rows.disasters');
   const value = tr('report.economy.disasters', { floods: disasters.floods, fires: disasters.fires, burnt: disasters.burnt });
+  if (disasters.rising) return { label, status: STATUS_WATCH, value, note: tr('report.economy.disasters_rising') };
   if (disasters.flooding) return { label, status: STATUS_WATCH, value, note: tr('report.economy.disasters_flood') };
   if (disasters.damaged > 0) return { label, status: STATUS_WATCH, value, note: tr('report.economy.disasters_damaged', { count: disasters.damaged }) };
+  if (disasters.dykes > 0) return { label, status: STATUS_GOOD, value, note: tr('report.economy.disasters_dykes', { count: disasters.dykes }) };
   return { label, status: STATUS_GOOD, value, note: tr('report.economy.disasters_good') };
 }
 
@@ -1207,6 +1228,7 @@ function buildEconomyPage(facts, config) {
   if (facts.diet) productionRows.push(assessDiet(facts.diet, tr));
   if (facts.disasters) productionRows.push(assessDisasters(facts.disasters, tr));
   if (facts.barn) productionRows.push(assessBarn(facts.barn, tr));
+  if (facts.clothes) productionRows.push(assessClothes(facts.clothes, tr));
   if (facts.trade) productionRows.push(assessTrade(facts.trade, tr));
   if (productionRows.length > 0) {
     blocks.push({ ...blockText('production', config), rows: productionRows });

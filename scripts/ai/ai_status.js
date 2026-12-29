@@ -51,7 +51,10 @@ function explain(entry) {
   // Pooled guards (A4): the fixed games screen only the primary gain, the guards come with the confirmation.
   const pooledRule = Boolean(rule.confirm && rule.confirm.enabled && rule.confirm.poolGuards);
   const fixed = 'on the fixed games ';
-  const screenLine = `better at ${rule.horizon} ${fixed}(${gainText(rule, primary.vsAgainst, gate.lowerBound)})`
+  // The way of lives (E333): passed the fixed games by fewer avoidable deaths, not by an earlier Age end.
+  const lives = ageMode(rule) && Array.isArray(gate.ways) && gate.ways.length > 0 && !gate.ways.includes('speed');
+  const gain = (vs, bound) => (lives ? livesText(vs) : gainText(rule, vs, bound));
+  const screenLine = `${lives ? 'safer' : 'better'} at ${rule.horizon} ${fixed}(${gain(primary.vsAgainst, gate.lowerBound)})`
     + `${pooledRule ? '' : ` and not worse at ${rule.guardHorizon}`}`;
   const plain = (h) => h;
   const long = entry.longPath;
@@ -81,19 +84,31 @@ function explain(entry) {
   const longLine = long && !long.pass && long.reasons.length && long.reasons[0] !== `${rule.horizon} rpp worse beyond ${rule.guardZ} SE on the fixed games`
     ? [`long-game path: ${long.reasons.join('; ')}`] : [];
   if (!screenPass) {
-    return [...testReasons(entry.horizons, rule, gate.lowerBound, gate.failedGuards, entry.skipped, plain, plain), ...floorLine, ...longLine, ...baselineLine];
+    return [...testReasons(entry.horizons, rule, gate.lowerBound, gate.failedGuards, entry.skipped, plain, plain), ...livesLine(gate), ...floorLine, ...longLine, ...baselineLine];
   }
   if (!confirm) return [gate.pass ? screenLine : `${screenLine}, but not confirmed`, ...longLine, ...baselineLine];
   const fresh = confirm.horizons[rule.horizon];
   const pooled = confirm.pooled;
   const guardWhere = pooled ? `${rule.guardHorizon} over all ${pooled.games} games, fixed and fresh` : `fresh ${rule.guardHorizon}`;
   if (gate.pass) {
-    return [screenLine, `confirmed on ${fresh.games} fresh games (${gainText(rule, fresh.vsAgainst, confirm.lowerBound)} at z ${rule.confirm.lcbZ}) `
+    return [screenLine, `confirmed on ${fresh.games} fresh games (${gain(fresh.vsAgainst, confirm.lowerBound)} at z ${rule.confirm.lcbZ}) `
       + `and not worse at ${guardWhere}`];
   }
   const horizons = pooled ? { ...confirm.horizons, [rule.guardHorizon]: pooled } : confirm.horizons;
   return [`${screenLine}, but:`, ...testReasons(horizons, rule, confirm.lowerBound, confirm.failedGuards, confirm.skipped,
-    (h) => `fresh ${h}`, (h) => (h === rule.guardHorizon && pooled ? guardWhere : `fresh ${h}`)), ...longLine, ...baselineLine];
+    (h) => `fresh ${h}`, (h) => (h === rule.guardHorizon && pooled ? guardWhere : `fresh ${h}`)), ...livesLine(gate), ...longLine, ...baselineLine];
+}
+
+// Why the way of lives did not pass either (the gate's own reasons carry its tests).
+function livesLine(gate) {
+  const failed = (gate.reasons || []).filter((reason) => /^(confirm: )?lives: /.test(reason)).map((reason) => reason.replace(/^(confirm: )?lives: /, ''));
+  return failed.length ? [`nor clearly safer: ${failed.join('; ')}`] : [];
+}
+
+// The gain of the way of lives in words.
+function livesText(vs) {
+  return `${signed(vs.avoidableRate.mean, 2)} avoidable deaths per 100 dwarf-years, ${ageShift(-vs.ageEnd.mean)}, `
+    + `${signed(vs.spanPop.mean, 1)} dwarves over the common span`;
 }
 
 // True when an entry was judged by the gate's Age mode (E237); older entries carry no mode and are rpp.
@@ -289,17 +304,27 @@ function main() {
         : `, and the ${gate.guardHorizon} guards hold again on ${gate.confirm.games} fresh games`}.`
     : '';
   const guardWhere = gate.confirm && gate.confirm.enabled && gate.confirm.poolGuards ? '' : ' on the fixed games';
-  console.log(`\nHow to read it: PASS = the gain at ${gate.horizon} is at least +${gate.minImprove} reward per tick and its lower bound`
-    + `\n(z ${gate.lcbZ}) is above zero on the fixed games, and no ${gate.guardHorizon} guard (${gate.guards.join(', ')}) is worse`
+  // The Age mode's two ways (E237, E333), or the reward per tick of the rpp mode.
+  const { age } = gate;
+  const gainRule = gate.mode === 'age'
+    ? `on the ${gate.horizon} games, played to the first Age end, either the Age ends at least ${age.minImprove} ticks\nsooner with no `
+      + `${age.guards.join(', ')} worse${age.lives.enabled ? `, or avoidable deaths per 100 dwarf-years are at least ${100 * age.lives.minReduction}% fewer`
+        + `\nwith no ${age.lives.guards.join(', ')} worse and at least ${100 * age.lives.minPeopleShare}% of the people` : ''}; the gain's bound (z ${age.lcbZ})`
+      + '\nmust be on the right side on the fixed games, and no'
+    : `the gain at ${gate.horizon} is at least +${gate.minImprove} reward per tick and its lower bound`
+      + `\n(z ${gate.lcbZ}) is above zero on the fixed games, and no`;
+  const floorMetrics = gate.mode === 'age' ? age.councilFloor : gate.councilFloor.metrics;
+  const baseMetrics = gate.mode === 'age' ? age.baseline : gate.baseline.metrics;
+  console.log(`\nHow to read it: PASS = ${gainRule} ${gate.guardHorizon} guard (${gate.guards.join(', ')}) is worse`
     + `\nbeyond ${gate.guardZ} standard error(s)${guardWhere}.${confirmText}`
     + (gate.longPath && gate.longPath.enabled
       ? `\nLong-game path: a candidate not worse at ${gate.horizon} also passes when its ${gate.guardHorizon} gain is at least +${gate.longPath.minImprove}`
         + `\nwith lower bound (z ${gate.longPath.lcbZ}) above zero on the fixed games, holds on fresh games and keeps every guard over all games.` : '')
     + (gate.councilFloor && gate.councilFloor.enabled
-      ? `\nCouncil floor: against a champion the candidate must also be no worse than the council at ${gate.horizon} (${gate.councilFloor.metrics.join(', ')},`
+      ? `\nCouncil floor: against a champion the candidate must also be no worse than the council at ${gate.horizon} (${floorMetrics.join(', ')},`
         + `\nz ${gate.councilFloor.z}) on the fixed games.` : '')
     + (gate.baseline && gate.baseline.enabled
-      ? `\nBaseline path: while there is no champion, a candidate not worse than the council at ${gate.horizon} (${gate.baseline.metrics.join(', ')},`
+      ? `\nBaseline path: while there is no champion, a candidate not worse than the council at ${gate.horizon} (${baseMetrics.join(', ')},`
         + `\nz ${gate.baseline.z}) over the fixed and fresh games, and within the ${gate.guardHorizon} guards, becomes the first champion.` : '')
     + '\nPROMOTED = a PASS copied to models/policy_best.*; STOPPED = a training run ended by a live guardrail;'
     + '\nROLLBACK = a champion restored by ai:rollback. Columns compare the candidate with its "vs" player.');

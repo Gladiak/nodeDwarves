@@ -828,12 +828,37 @@ function checkMap() {
   assert.ok(!JSON.stringify(buildColonyReport('economy', game, off)).includes('Barn and seed'));
 }
 
+// The schism's balance (`schism.balance`, E338): dissent rises with want and settles in plenty, at rest and not at the
+// ceiling; a phase is left only `phase_margin` below its threshold; off, the old rule climbs in plenty too.
+function checkSchism() {
+  const { updateSchism } = require('../../src/simulation/culture/schism');
+  const config = loadConfig();
+  const balance = config.schism.balance;
+  assert.ok(balance.enabled, 'on by default');
+  const old = structuredClone(config);
+  old.schism.balance.enabled = false;
+  const game = (hunger) => ({ tick: 1, stockpile: { food: 1e5, provisions: 0, water: 1e5 }, structures: [], events: [], eventLog: [],
+    production: { needPerTick: { food: 1 } }, lastPriorities: [{ resource: 'food', score: 1 }],
+    dwarves: Array.from({ length: 20 }, (_, k) => ({ id: `dwarf_${k}`, needs: { hunger, thirst: 0 }, state: { morale: 0.77 } })) });
+  const run = (state, cfg, ticks) => { for (let k = 0; k < ticks; k += 1, state.tick += 1) updateSchism(state, cfg); return state.schism.pressure; };
+  const calm = game(0.1);
+  assert.ok(Math.abs(run(calm, config, 2400) - balance.rest_pressure) < 0.03, `a fed colony rests: ${calm.schism.pressure}`);
+  assert.equal(calm.schism.phase, 'concord');
+  const rested = calm.schism.pressure;
+  for (const dwarf of calm.dwarves) dwarf.needs.hunger = 0.9;
+  assert.ok(run(calm, config, 800) > rested + 0.15, `a hungry year divides it: ${calm.schism.pressure}`);
+  const divided = calm.schism.pressure;
+  for (const dwarf of calm.dwarves) dwarf.needs.hunger = 0.1;
+  assert.ok(run(calm, config, 1600) < divided - 0.15, `and plenty settles it: ${calm.schism.pressure}`);
+  assert.ok(run(game(0.1), old, 2400) > balance.rest_pressure + 0.15, 'off: the old rule climbs in plenty');
+}
+
 function checkReplay() {
   const run = () => { const g = play(gameConfig(true), 1500); return JSON.stringify([g.dwarves, g.stockpile, g.agriculture]); };
   assert.equal(run(), run());
 }
 
-for (const [name, check] of [['pure pieces', () => withoutRandom(checkPurePieces)], ['threshing', () => withoutRandom(checkThreshing)], ['seed', checkSeed], ['bought', checkSeedBought], ['spiral', checkSpiral], ['births', () => withoutRandom(checkBirthsPure)], ['cost', () => withoutRandom(checkBirthCost)], ['first', checkFirstThings], ['wells', checkWells], ['village water', checkVillageWater], ['frailty', checkFrailty], ['living', checkLiving], ['reaping', checkReaping], ['cut', checkCutBroughtIn], ['sowing', checkSowing], ['murrain', checkMurrain], ['rains', checkLongRains], ['famine', checkFamine], ['nearest', () => withoutRandom(checkNearestWork)], ['bell', () => withoutRandom(checkBell)], ['rations', () => withoutRandom(checkRations)], ['bread', () => withoutRandom(checkBreadFirst)], ['families', checkFamilies], ['ploughable', checkPloughable], ['villages', checkPerVillage], ['land', checkLand], ['clearing', checkClearing], ['map', checkMap], ['replay', checkReplay]].filter(([name]) => !process.env.SECTION || name === process.env.SECTION)) {
+for (const [name, check] of [['pure pieces', () => withoutRandom(checkPurePieces)], ['threshing', () => withoutRandom(checkThreshing)], ['seed', checkSeed], ['bought', checkSeedBought], ['spiral', checkSpiral], ['births', () => withoutRandom(checkBirthsPure)], ['cost', () => withoutRandom(checkBirthCost)], ['first', checkFirstThings], ['wells', checkWells], ['village water', checkVillageWater], ['frailty', checkFrailty], ['living', checkLiving], ['reaping', checkReaping], ['cut', checkCutBroughtIn], ['sowing', checkSowing], ['murrain', checkMurrain], ['rains', checkLongRains], ['famine', checkFamine], ['nearest', () => withoutRandom(checkNearestWork)], ['bell', () => withoutRandom(checkBell)], ['rations', () => withoutRandom(checkRations)], ['bread', () => withoutRandom(checkBreadFirst)], ['families', checkFamilies], ['ploughable', checkPloughable], ['villages', checkPerVillage], ['land', checkLand], ['clearing', checkClearing], ['map', checkMap], ['schism', () => withoutRandom(checkSchism)], ['replay', checkReplay]].filter(([name]) => !process.env.SECTION || name === process.env.SECTION)) {
   const started = Date.now();
   check();
   console.log(`ok ${name} (${Date.now() - started} ms)`);

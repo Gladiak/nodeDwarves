@@ -200,6 +200,7 @@
     "why": "Why:",
     "no_deal": "No deal yet: the treasury still holds the founding purse.",
     "why_falling": "the council spends more than trade brings in, most of all on {where}.",
+    "why_dipping": "this year the council has spent more than trade brought in, most of all on {where}; the treasury is still sound.",
     "why_rising": "trade brings in more than it costs, mostly from {from}.",
     "spend_rule": "It never spends it all: a single purchase takes at most {share}% of the treasury.",
     "sells": "THE COUNCIL SELLS",

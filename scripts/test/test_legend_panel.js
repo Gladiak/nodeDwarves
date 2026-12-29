@@ -29,7 +29,7 @@ function validateAllEntries() {
         // scenery, have sections of their own after the map's: reachable, before
         // the keys, but not required on the first page.
         const ruins = [...(sections.disasterParts || []), ...(sections.ruinParts || [])];
-        if (!depth) assert.equal((sections.disasterParts || []).length, 5, 'the marks of floods and fires');
+        if (!depth) assert.equal((sections.disasterParts || []).length, 6, 'the marks of floods and fires');
         const first = buildLegendPanel(state, config, runtime);
         const rendered = [];
         const firstPage = [];

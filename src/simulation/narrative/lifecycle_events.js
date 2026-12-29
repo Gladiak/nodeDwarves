@@ -92,8 +92,12 @@ function emitDeathEvent(state, config, dwarf, cause) {
       value: Math.max(0, Number(dwarf.ageTicks || 0)),
     };
   const messageCause = normalizedCause === 'starvation' ? 'starvation' : 'old age';
+  // A long life's end is no alarm (E338): its own importance, `lifecycle.death.<cause>` in `events.importance`.
+  const byType = (config && config.events && config.events.importance && config.events.importance.by_type) || {};
+  const importance = byType[`lifecycle.death.${normalizedCause}`];
   return pushEvent(state, config, {
     type: 'lifecycle.death',
+    ...(importance ? { importance } : {}),
     category: 'lifecycle',
     message: formatNamedEventMessage(`Death: ${dwarf.id} (${messageCause})`, [dwarf], state, config),
     actors: [buildDwarfActor(state, config, dwarf, 'victim')].filter(Boolean),

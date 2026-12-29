@@ -1,5 +1,7 @@
 {
   "inspect": {
+    "age_years_one": "{count} year",
+    "age_years_other": "{count} years",
     "none": "No dwarves available.",
     "none_value": "None",
     "none_witnessed": "None witnessed",
@@ -197,7 +199,9 @@
   },
   "event_log": {
     "title": "NODEDWARVES EVENT LOG",
-    "status": "Filter: {filter} | Stored {stored} | Matched {matched} | Offset {offset}",
+    "status": "Filter: {filter} · event {position} of {matched}",
+    "date": "Year {year}, {season}",
+    "near": "near {place}",
     "filters": {
       "all": "All events",
       "drama": "Dwarf drama"
@@ -216,8 +220,7 @@
   "places": {
     "underrealm": "Underrealm",
     "underrealm_depth": "Underrealm depth {depth}",
-    "surface": "Surface",
-    "world": "World"
+    "surface": "Surface"
   },
   "ribbon": {
     "title": "STORY",

@@ -12,6 +12,7 @@ const { getOutcomeRewardSettings } = require('../../ai/outcome_reward');
 const { levyActive } = require('../../simulation/people/castes');
 const { fieldUnsown } = require('../map/hardship_view');
 const { weaknessSettings, weaknessPace } = require('../../simulation/people/weakness');
+const { warmthSettings, clothedShare, isClothed } = require('../../simulation/people/warmth');
 const { threshingSettings, sheavesOf } = require('../../simulation/land/threshing');
 const { ruinFeatureAt } = require('../map/ruins');
 const { trailAt } = require('../map/trails');
@@ -24,7 +25,7 @@ const { getClanLabel } = require('../../identity/clans');
 const { describeMorale } = require('../../identity/dwarf_lore');
 const { getHealthSettings, latrineLevel, sanitationCapacity } = require('../../simulation/people/health');
 const { waterQualitySettings, fouledWells, wellLevel } = require('../../simulation/people/water_quality');
-const { floodSettings, floodPlain, riseAt, floodedAt } = require('../../simulation/land/flood_plain');
+const { floodSettings, floodPlain, riseAt, floodedAt, dykeAt } = require('../../simulation/land/flood_plain');
 const { fireSettings } = require('../../simulation/economy/fires');
 const { lodeView } = require('../../simulation/economy/lode');
 const { slugKey, maybeT } = require('../../i18n');
@@ -681,6 +682,9 @@ function dwarfInfo(dwarf, state, config, tr, cache = createDwarfIdentityCache())
   if (dwarf.sick) reasons.push({ status: 'watch', text: tr('lens.why.sick') });
   const pace = weaknessPace(dwarf, weaknessSettings(config));
   if (pace < 1) reasons.push({ status: 'watch', text: tr('lens.why.weak', { pct: pct(pace) }) });
+  if (warmthSettings(config).enabled && state.season && state.season.name === 'winter' && !isClothed(dwarf, clothedShare(state))) {
+    reasons.push({ status: 'watch', text: tr('lens.why.unclothed') });
+  }
   if (!dwarf.job && !dwarf.patrol && dwarf.lifeStage === 'adult' && !dwarf.sick) {
     reasons.push({ status: 'info', text: levyActive(state, config) ? tr('lens.why.idle_levy') : tr('lens.why.idle') });
   }
@@ -752,6 +756,8 @@ function tileInfo(state, config, x, y, depth, tr) {
   const onPlain = flood.enabled && riseAt(floodPlain(state, flood), x, y) < Infinity;
   const plainName = onPlain ? tr(floodedAt(state, config, x, y, flood) ? 'lens.tile.flooded' : 'lens.tile.flood_plain') : null;
   if (plainName) extra.push(plainName);
+  const dyke = onPlain && flood.great.dykes.enabled ? dykeAt(state, floodPlain(state, flood), x, y) : 0;
+  if (dyke > 0) extra.push(tr('lens.tile.dyke'));
   const village = villageText(state, x, y, tr);
   if (village) extra.push(village);
   if (extra.length) rows.push(row([seg(extra.join(' · '), MUTED)], 4));
@@ -771,6 +777,7 @@ function tileInfo(state, config, x, y, depth, tr) {
   if (route !== null && route > 0) details.push([tr('lens.detail.herd_route'), tr('lens.detail.yes')]);
   if (crossing) details.push([tr('lens.detail.crossing'), tr(`lens.tile.crossing.${crossing}`)]);
   if (plainName) details.push([tr('lens.detail.flood_plain'), plainName]);
+  if (dyke > 0) details.push([tr('lens.detail.dyke'), `${bar(dyke)} ${pct(dyke)}%`]);
   if (weir) details.push([tr('lens.detail.weir'), weir.broken ? tr('lens.tile.weir_broken') : tr('lens.tile.weir', { n: Math.round(Number(weir.trap || 0) * 10) / 10 })]);
   if (ruinName) details.push([tr('lens.detail.ruins'), tr('lens.detail.ruins_value', { name: ruinName })]);
   if (trailName) details.push([tr('lens.detail.trail'), tr('lens.detail.trail_value', { name: trailName })]);

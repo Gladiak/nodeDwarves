@@ -12,6 +12,10 @@
 // house, a burnt house at level 1 sleeping no one until rebuilt; every death booked once (`drowning`, `fire`), the
 // Event Log's floods and fires translated into Italian, the same seed the same disasters. The lens (a soaked house, a
 // flooded field, the plain, the walls) and the Colony Report's row in English and Italian without a raw key.
+// The great flood (`disasters.floods.great`, E338): off, the floods of before (a spring's first tick, no warning, no
+// dykes); on, `warnTicks` of warning first and rain with it, floods in spring and summer only, the low stores carried
+// uphill saved and the others not, bridges carried off and queued again, dykes raised in summer that keep their fields
+// dry from a flood they stand above and not from a higher one, and wear away; the rising bank and the dykes on the map.
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
@@ -19,6 +23,8 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const plainLib = require('../../src/simulation/land/flood_plain');
+const { updateFloods } = require('../../src/simulation/land/floods');
+const { planDykes, turnDykes } = require('../../src/simulation/land/flood_works');
 const fires = require('../../src/simulation/economy/fires');
 const { getHouseCapacity } = require('../../src/simulation/economy/structures');
 const { buildColonyReport } = require('../../src/telemetry/colony_report');
@@ -228,7 +234,11 @@ function checkOn() {
   });
   const record = state.disasters;
   assert.ok(record && record.flood && record.flood.stats.floods >= 3, `floods came: ${JSON.stringify(record && record.flood && record.flood.stats)}`);
-  assert.ok(seen.floodTicks.every((tick) => tick % yearTicks === 1), `floods only at a spring's start: ${seen.floodTicks}`);
+  const warn = settings.great.warnTicks;
+  assert.ok(seen.floodTicks.every((tick) => [1 + warn, 201 + warn].includes(tick % yearTicks)), `floods come ${warn} ticks into spring or summer: ${seen.floodTicks}`);
+  assert.ok(seen.floodTicks.some((tick) => tick % yearTicks === 201 + warn), 'a summer flood came');
+  assert.ok(record.flood.stats.dykesRaised > 0, 'the council raised dykes after the first flood');
+  assert.ok([...told].some((message) => /river is rising/.test(message)) && [...told].some((message) => /dykes raised/.test(message)), 'the warning and the dykes told');
   assert.ok(record.flood.seen, 'the council learned the flood line');
   assert.ok(record.flood.stats.fieldsFlooded > 0, 'the floods covered fields');
   assert.ok(record.flood.stats.buildingsDamaged > 0, 'the floods soaked houses on the plain');
@@ -348,11 +358,109 @@ function checkMap({ state, config }) {
   assert.equal(offFrame, offNoView, 'nothing with the switches off');
   assert.deepEqual(disastersLegendEntries(switchesOff), [], 'no legend entries with the switches off');
   const entries = disastersLegendEntries(config);
-  assert.equal(entries.length, 5, 'five legend entries');
+  assert.equal(entries.length, 6, 'six legend entries');
   for (const [, label] of entries) {
     const it = translate({ ...config, display: { ...config.display, language: 'it' } }, `legend.entries.${label.replace(/ /g, '_')}`);
     assert.ok(it && !/legend\./.test(it), `the legend's "${label}" in Italian: ${it}`);
   }
+}
+
+// The great flood's pieces on the hand-built world.
+function checkGreat() {
+  const { state, config } = handWorld();
+  const index = (x, y) => y * 12 + x;
+  const field = { id: 'field_1', type: 'field', x: 4, y: 4, crop: { stage: 'growing' } };
+  const farm = (id, x) => ({ id, type: 'farm', x, y: 3, herd: { animals: 4, hay: 10 } });
+  state.structures = [field, farm('farm_1', 1), farm('farm_2', 7)];
+  Object.assign(state, { season: { name: 'winter' }, stockpile: { provisions: 0 }, jobs: [], events: [], eventLog: [],
+    roads: { types: Array.from({ length: 6 }, () => new Array(12).fill(null)), planned: [], queue: [], version: 0, bridgeVersion: 0 } });
+  state.weather = { type: 'clear', ticksRemaining: 100, duration: 100 };
+  const floods = config.disasters.floods;
+  Object.assign(floods, { chance: 1, minDepth: 0.5, silt: 0 });
+  floods.great.bridgeLoss = 10;
+  const original = Math.random;
+  Math.random = () => 0.2; // a flood of depth 0.6 whenever one may come
+  try {
+    const settings = plainLib.floodSettings(config);
+    const plain = plainLib.floodPlain(state, settings);
+    const until = (season, tick) => { state.season.name = season; for (; state.tick < tick; state.tick += 1) updateFloods(state, config); };
+    until('winter', 20);
+    const record = state.disasters.flood;
+    state.roads.types[2][5] = 'bridge';
+    until('spring', 21);
+    assert.ok(record.warning && !record.active, 'the river rises before it overflows');
+    assert.equal(state.weather.type, 'rain', 'and it rains');
+    record.warning.carried.push('farm_1');
+    until('spring', 21 + settings.great.warnTicks);
+    assert.ok(record.active && !record.warning, 'then the flood comes');
+    assert.ok(field.crop.flooded, 'the field without a dyke goes under');
+    assert.equal(state.structures[1].herd.hay, 10, 'hay carried uphill is saved');
+    assert.ok(state.structures[2].herd.hay < 10, 'hay left by the river is not');
+    assert.equal(state.roads.types[2][5], null, 'the bridge is gone');
+    assert.equal(record.stats.bridgesLost, 1);
+    assert.ok(JSON.stringify(state.roads).includes('"bridge"'), 'and queued to be built again');
+    // The dykes: a field's bank cells listed in summer, held against a flood they stand above.
+    until('spring', state.tick + settings.durationTicks + 1);
+    assert.equal(record.active, null, 'the water goes');
+    const banks = plainLib.banksBefore(plain, settings, 4, 4);
+    assert.ok(banks.length > 0 && banks.every((cell) => plain.bank[cell]), 'the bank cells before the field');
+    assert.deepEqual(planDykes(state, settings, plain).slice().sort(), banks.slice().sort(), 'the works are those cells');
+    const under = (depth, condition) => {
+      record.dykes = Object.fromEntries(banks.map((cell) => [cell, condition]));
+      const held = depth <= settings.great.dykes.holds * condition ? banks : [];
+      record.active = { startTick: state.tick, untilTick: state.tick + 9, depth, ...(held.length ? { held } : {}) };
+      return plainLib.floodedAt(state, config, 4, 4, settings);
+    };
+    assert.equal(under(0.6, 1), false, 'a sound dyke keeps the field dry');
+    assert.equal(under(1, 1), true, 'the highest flood tops it');
+    assert.equal(under(0.6, 0.5), true, 'a worn dyke does not hold');
+    record.active.held = banks.slice(1);
+    record.active = { ...record.active };
+    assert.equal(plainLib.floodedAt(state, config, 4, 4, settings), true, 'a gap lets the water in');
+    record.active = null;
+    record.dykes = { [index(4, 3)]: 1 };
+    turnDykes(state, settings, plain, record, 'spring');
+    assert.equal(record.dykes[index(4, 3)], 1 - settings.great.dykes.decayPerYear, 'a dyke wears each year');
+    // Off: a flood on a spring's first tick, without warning, dykes or losses of hay and bridges.
+    const off = structuredClone(config);
+    off.disasters.floods.great.enabled = false;
+    const plainGame = { ...handWorld().state, stockpile: { provisions: 0 }, season: { name: 'winter' }, events: [], eventLog: [], structures: [farm('farm_3', 1)] };
+    updateFloods(plainGame, off);
+    plainGame.season = { name: 'spring' };
+    updateFloods(plainGame, off);
+    assert.ok(plainGame.disasters.flood.active, 'off: the flood comes at once');
+    assert.deepEqual(['warning', 'dykes', 'works'].filter((key) => key in plainGame.disasters.flood), [], 'off: nothing of the great flood in the state');
+    assert.equal(plainGame.structures[0].herd.hay, 10, 'off: the hay stays');
+    plainGame.disasters.flood.active = null;
+    plainGame.season = { name: 'summer' };
+    updateFloods(plainGame, off);
+    assert.equal(plainGame.disasters.flood.active, null, 'off: no flood in summer');
+  } finally {
+    Math.random = original;
+  }
+}
+
+// The rising bank and the dykes on the map: backgrounds only, every glyph kept, nothing with the great flood off.
+function checkGreatMap({ state, config }) {
+  const runtime = buildRuntime({ ...config.display, autoSize: false, width: 120, height: 40 }, { columns: 120, rows: 40 });
+  const game = structuredClone(state);
+  const flood = game.disasters.flood;
+  flood.active = null;
+  delete flood.warning;
+  flood.dykes = {};
+  const draw = (cfg = config) => withoutRandom(() => renderFrame(game, cfg, runtime));
+  const plainText = (text) => text.replace(/\x1b\[[0-9;]*m/g, '');
+  const bare = draw();
+  const bank = plainLib.floodPlain(game, plainLib.floodSettings(config)).bank;
+  bank.forEach((on, cell) => { if (on && cell % 2) flood.dykes[cell] = 1; });
+  const dyked = draw();
+  assert.ok(dyked !== bare && plainText(dyked) === plainText(bare), 'the dykes are drawn, every glyph kept');
+  flood.warning = { startTick: game.tick - 12, comesTick: game.tick + 4, carried: [] };
+  const rising = draw();
+  assert.ok(rising !== dyked && plainText(rising) === plainText(dyked), 'the river rising is drawn');
+  const off = structuredClone(config);
+  off.disasters.floods.great.enabled = false;
+  assert.equal(draw(off), (() => { delete flood.warning; flood.dykes = {}; return draw(off); })(), 'off: neither is drawn');
 }
 
 const started = Date.now();
@@ -360,10 +468,14 @@ checkPure();
 console.log(`ok checkPure (${Date.now() - started} ms)`);
 checkOff();
 console.log(`ok checkOff (${Date.now() - started} ms)`);
+checkGreat();
+console.log(`ok checkGreat (${Date.now() - started} ms)`);
 const on = checkOn();
 console.log(`ok checkOn (${Date.now() - started} ms)`);
 checkViews(on);
 console.log(`ok checkViews (${Date.now() - started} ms)`);
 checkMap(on);
 console.log(`ok checkMap (${Date.now() - started} ms)`);
+checkGreatMap(on);
+console.log(`ok checkGreatMap (${Date.now() - started} ms)`);
 console.log('realism disasters contracts passed');

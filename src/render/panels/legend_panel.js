@@ -64,10 +64,9 @@ function buildMarkColumns(width, config = null) {
   return lines;
 }
 
-// Keys section rows: keycaps and descriptions in as many columns as fit; `keys` ([key, label] pairs) replaces
-// the Classic game's keys in views with keys of their own (the Seven Kingdoms).
-function buildKeyColumns(width, config = null, keys = null) {
-  const pairs = keys || GAME_KEYS.map(([key, id]) => [key, t(config, `legend.game_keys.${id}`)]);
+// Keys section rows: keycaps and descriptions in as many columns as fit.
+function buildKeyColumns(width, config = null) {
+  const pairs = GAME_KEYS.map(([key, id]) => [key, t(config, `legend.game_keys.${id}`)]);
   // Each key is a padded cap (" Space "), so it reads as a keycap in colour and as a column without.
   const keyWidth = Math.max(...pairs.map(([key]) => key.length)) + 2;
   const entries = pairs.map(([key, label]) => ({ key: ` ${key} `.padEnd(keyWidth + 1), cap: key.length + 2, label }));
@@ -115,7 +114,7 @@ function getActiveUnderrealmDepth(state) {
   return clamp(activeDepth, 0, maxUnlockedDepth);
 }
 
-// Build a legend panel descriptor when enabled; `options.keys` lists the view's own keys (see buildKeyColumns).
+// Build a legend panel descriptor when enabled.
 function buildLegendPanel(state, config, runtime, options = {}) {
   const uiConfig = (config.display && config.display.legend_panel) || {};
   if (uiConfig.enabled === false) {
@@ -157,7 +156,7 @@ function buildLegendPanel(state, config, runtime, options = {}) {
   // The ruins (display.ruins) are scenery: their section follows the map's, on the next page when it is full.
   if (ruinParts && ruinParts.length) pushSection(content, 'RUINS', contentWidth, buildColumns(ruinParts, contentWidth, 3, 2), config);
   pushSection(content, 'MARKS', contentWidth, buildMarkColumns(contentWidth, config), config);
-  pushSection(content, 'KEYS', contentWidth, buildKeyColumns(contentWidth, config, options.keys || null), config);
+  pushSection(content, 'KEYS', contentWidth, buildKeyColumns(contentWidth, config), config);
   const pageCapacity = Math.max(1, innerHeight);
   const pageCount = Math.max(1, Math.ceil(content.length / pageCapacity));
   const requestedPage = Number(legendState.page);

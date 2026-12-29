@@ -235,7 +235,7 @@ async function scenarioPreviewContracts() {
 // running one, new config keys are added without touching saved values, and the shape is pinned.
 // Saves between engines (E303): the bytes carry the lowest format label, a save the window wrote before that (label 16)
 // opens, one of a newer format is refused in plain words, and, where the desktop window's Electron is installed, a
-// colony and a World map world saved by each engine load in the other and play on alike.
+// colony saved by each engine loads in the other and plays on alike.
 async function saveBytesContracts(directory) {
   const { PORTABLE_VERSION, deserializeSave, probeValue, serializeSave, writesPortableBytes } = require('../../src/session/save_bytes');
   assert(writesPortableBytes(), 'this engine writes a different save format: compare it with src/session/save_bytes.js before raising the pin');
@@ -343,9 +343,8 @@ function gameVersionContracts() {
   upgradeSession(inert, '4.1.0', { gameVersion: '4.2.0' });
   assert.ok(!('houseStorage' in inert.state) && !('landmarks' in inert.state), '4.2.0 drops houseStorage and the landmarks');
   assert.deepEqual(inert.state.reproductionStats, { moraleFactorSum: 2 }, '4.2.0 drops the old birth factors only');
-  // 4.3.0: the realism rules on in a Classic colony saved before them (or by a development build with them off), off in
-  // a World map hold, whose defaults carry its `colonyOverrides`; a colony's other saved values stay.
-  const { colonyConfig } = require('../../src/modes/kingdoms/world');
+  // 4.3.0: the realism rules on in a colony saved before them (or by a development build with them off); its other
+  // saved values stay.
   const lift = (defaults, config) => upgradeSession({ config, state: {} }, '4.2.0', { gameVersion: '4.3.0', defaults }).session.config;
   const released = () => ({ agriculture: { tend: { workTicks: 0, untendedYield: 0.5 } } });
   const built = () => ({ ...released(), health: { diet: { enabled: false } }, disasters: { floods: { enabled: false }, fires: { enabled: false } } });
@@ -355,9 +354,6 @@ function gameVersionContracts() {
     assert.equal(classic.agriculture.tend.untendedYield, 0.5, 'and keeps the other saved values');
     assert.ok(classic.agriculture.calendar.enabled && classic.herding.hay.enabled && classic.health.waterQuality.enabled
       && classic.health.diet.enabled && classic.disasters.floods.enabled && classic.disasters.fires.enabled, 'and the realism rules');
-    const hold = lift(colonyConfig(baseConfig), structuredClone(config));
-    assert.ok(hold.agriculture.tend.workTicks === 0 && !hold.agriculture.calendar.enabled && !hold.health.diet.enabled
-      && !hold.disasters.floods.enabled && !hold.disasters.fires.enabled && hold.outposts.dryPopulationPer === 0, 'a hold keeps its own rules');
   }
   // 4.4.0: a colony saved before it keeps the economy it was founded on, whole; what its config holds stays.
   const { beforeStruggle } = require('./before_struggle');

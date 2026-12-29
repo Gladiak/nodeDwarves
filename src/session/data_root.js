@@ -2,7 +2,7 @@
 
 const path = require('path');
 
-// Where the game writes its files (saves, preferences, World map saves, Chronicle exports, map pictures): the
+// Where the game writes its files (saves, preferences, Chronicle exports, map pictures): the
 // project's folder unless a host sets a folder of its own. The packaged desktop app sets the user's application data
 // folder, and a pictures folder for the map pictures (DESKTOP.md step 10: the user's Pictures, in a NodeDwarves
 // folder), since the app's own folder is read-only once installed. Reading the game's files (the config, the

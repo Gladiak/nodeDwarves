@@ -177,7 +177,7 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
   // The home screen and the colony door share the logo layout; a screen with a panel of its own (the Annals) draws it
   // with `model.drawPanel(ui)` inside the menu's panel; every other screen is a list.
   const custom = typeof model.drawPanel === 'function';
-  const main = !custom && ['main', 'colony'].includes(model.screen || 'main');
+  const main = !custom && (model.screen || 'main') === 'main';
   const areaTop = framed ? 1 : 0;
   const areaHeight = height - (framed ? 2 : 0);
   // The shadow's cell is reserved in every color mode so switching colors never moves the panel.
@@ -546,7 +546,7 @@ function drawCard(ui, card, item, x, top, width, height) {
     if (source.keepMapRows) y = Math.max(y, mapTop + boxHeight - 1);
   } else if (mapRows && boxHeight >= 4 && width >= 12) {
     y += 1;
-    if (Array.isArray(source.map)) drawMiniMap(ui, source.map, x, y, width, boxHeight, source.marks);
+    if (Array.isArray(source.map)) drawMiniMap(ui, source.map, x, y, width, boxHeight);
     else drawMapPlaceholder(ui, source.mapNote || '', x, y, width, boxHeight);
     if (source.mapCaption && width >= 16) put(x + 2, y, clip(` ${source.mapCaption} `, width - 4), 'menu_ornament', 'menu_background');
     y += boxHeight;
@@ -762,9 +762,8 @@ function drawMapPlaceholder(ui, note, x, y, width, height) {
   put(x + Math.floor((width - Array.from(text).length) / 2), y + Math.floor(height / 2), text, 'menu_muted', 'menu_background');
 }
 
-// Framed mini-map of a save, resampled from its stored terrain codes. `marks` ({ fx, fy, text, color,
-// background }, fx and fy in [0, 1) of the map) are drawn on top, such as the Seven Kingdoms' hold badges.
-function drawMiniMap(ui, map, x, y, width, height, marks = null) {
+// Framed mini-map of a save, resampled from its stored terrain codes.
+function drawMiniMap(ui, map, x, y, width, height) {
   const { put, config, colors } = ui;
   put(x, y, '┌' + '─'.repeat(width - 2) + '┐', 'menu_divider', 'menu_background');
   put(x, y + height - 1, '└' + '─'.repeat(width - 2) + '┘', 'menu_divider', 'menu_background');
@@ -789,12 +788,6 @@ function drawMiniMap(ui, map, x, y, width, height, marks = null) {
       }
       put(x + 1 + column, y + 1 + row, symbol, key, 'menu_background');
     }
-  }
-  for (const mark of Array.isArray(marks) ? marks : []) {
-    const text = String(mark.text || '');
-    const column = Math.max(0, Math.min(innerWidth - Array.from(text).length, Math.floor(mark.fx * innerWidth)));
-    const row = Math.max(0, Math.min(innerHeight - 1, Math.floor(mark.fy * innerHeight)));
-    put(x + 1 + column, y + 1 + row, text, mark.color || 'menu_heading', mark.background || 'menu_background');
   }
 }
 

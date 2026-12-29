@@ -12,10 +12,17 @@
 // is there, drowns with `wadeRisk` once a cell. The first flood teaches the council where the water comes (`seen`, read
 // by the houses' siting). The Event Log tells each flood and each drowning. Draws only in its own stream; the record
 // is `state.disasters.flood`.
+// The great flood (`great`, E338): summer floods too, each season with its share of the chance (`seasons`); the river
+// gives `warnTicks` of warning, rain falling all the while (`warning`), in which the low stores are carried uphill
+// (`flood_works.js`); the water takes `hayLoss` of the hay of the farms it finds and the granaries' share only where
+// nobody carried them off, and each bridge over the river goes with `bridgeLoss` times the depth, queued to be built
+// again; the dykes hold a flood no deeper than `dykes.holds` times their condition.
 
-const { floodSettings, floodPlain, riseAt } = require('./flood_plain');
+const { floodSettings, floodPlain, riseAt, floodedAt } = require('./flood_plain');
+const { turnDykes } = require('./flood_works');
 const { getClimateIndex } = require('./climate');
 const { damageStructure } = require('../economy/building_damage');
+const { queueBridge } = require('../economy/roads');
 const { recordDeaths } = require('../people/deaths');
 const { emitSecondaryEvent, buildSecondaryActor, buildSecondaryLocation } = require('../narrative/secondary_events');
 
@@ -44,7 +51,8 @@ function isDrought(state) {
 function floodChance(state, settings) {
   if (isDrought(state)) return 0;
   const wet = getClimateIndex(state) >= settings.wetIndex;
-  return Math.min(1, settings.chance * (wet ? settings.wetFactor : 1));
+  const share = settings.great.enabled ? num(settings.great.seasons[state.season.name]) : 1;
+  return Math.min(1, settings.chance * (wet ? settings.wetFactor : 1) * share);
 }
 
 function drown(state, config, record, victims) {
@@ -70,11 +78,58 @@ function drown(state, config, record, victims) {
   }
 }
 
+function tell(state, config, type, message, metric, value) {
+  emitSecondaryEvent(state, config, {
+    type, category: 'world', message,
+    causes: [{ kind: 'threshold', ref: 'disasters.floods', metric: 'flood', value: metric }],
+    consequences: [{ kind: 'status', targetKind: 'system', targetId: 'land', metric, value, unit: null }],
+    source: 'water',
+    tags: ['water', 'flood', 'disaster'],
+  });
+}
+
+// The river rises: the rain sets in and the colony has until `comesTick` to carry its low stores uphill.
+function warn(state, config, settings, record) {
+  const tick = Number(state.tick || 0);
+  record.warning = { startTick: tick, comesTick: tick + settings.great.warnTicks, carried: [] };
+  if (state.weather) state.weather = { type: 'rain', ticksRemaining: settings.great.warnTicks, duration: settings.great.warnTicks };
+  tell(state, config, 'disaster.flood_warning', 'Flood: the rain does not stop and the river is rising', 'warning', true);
+}
+
+// The dykes no deeper flood would top: the bank cells the water does not enter.
+function heldDykes(record, settings, depth) {
+  return Object.entries(record.dykes || {}).filter(([, condition]) => depth <= settings.great.dykes.holds * num(condition)).map(([cell]) => Number(cell));
+}
+
+// The river carries off bridges; each is queued to be built again.
+function takeBridges(state, settings, depth) {
+  const roads = state.roads;
+  if (!roads || !Array.isArray(roads.types) || !(settings.great.bridgeLoss > 0)) return 0;
+  const lost = [];
+  roads.types.forEach((row, y) => (row || []).forEach((type, x) => {
+    if (type === 'bridge' && settings.waters.has(state.terrain.types[y][x]) && Math.random() < settings.great.bridgeLoss * depth) lost.push({ x, y });
+  }));
+  if (!lost.length) return 0;
+  for (const { x, y } of lost) roads.types[y][x] = null;
+  roads.version = num(roads.version) + 1;
+  roads.bridgeVersion = num(roads.bridgeVersion) + 1;
+  for (const { x, y } of lost) queueBridge(state, x, y);
+  return lost.length;
+}
+
 // The water comes: fields, buildings, the granaries' provisions and the dwarves caught on the plain.
 function startFlood(state, config, settings, record, plain) {
   const depth = settings.minDepth + (1 - settings.minDepth) * Math.random();
   const limit = depth * settings.riseHeight;
-  const under = (x, y) => riseAt(plain, x, y) < limit;
+  const tick = Number(state.tick || 0);
+  const carried = new Set(record.warning ? record.warning.carried : []);
+  const held = settings.great.dykes.enabled ? heldDykes(record, settings, depth) : [];
+  record.active = { startTick: tick, untilTick: tick + settings.durationTicks, depth, ...(held.length ? { held } : {}) };
+  delete record.warning;
+  const under = (x, y) => floodedAt(state, config, x, y, settings);
+  let dry = 0;
+  let hay = 0;
+  let saved = 0;
   const layers = state.mapLayers;
   let fields = 0;
   let damagedCount = 0;
@@ -85,9 +140,17 @@ function startFlood(state, config, settings, record, plain) {
     const wet = under(structure.x, structure.y);
     if (structure.type === 'granary') {
       granaries += 1;
-      if (wet) granariesUnder += 1;
+      if (wet && !carried.has(structure.id)) granariesUnder += 1;
     }
-    if (!wet) continue;
+    if (!wet) {
+      if (structure.crop && held.length && riseAt(plain, structure.x, structure.y) < limit) dry += 1;
+      continue;
+    }
+    if (carried.has(structure.id)) saved += 1;
+    else if (settings.great.enabled && structure.herd && num(structure.herd.hay) > 0) {
+      hay += structure.herd.hay * settings.great.hayLoss;
+      structure.herd.hay *= 1 - settings.great.hayLoss;
+    }
     if (structure.crop) {
       structure.crop.flooded = true;
       fields += 1;
@@ -111,14 +174,19 @@ function startFlood(state, config, settings, record, plain) {
     caught += 1;
     if (settings.drownRisk > 0 && Math.random() < settings.drownRisk) victims.push(dwarf);
   }
-  const tick = Number(state.tick || 0);
-  record.active = { startTick: tick, untilTick: tick + settings.durationTicks, depth };
+  const bridges = settings.great.enabled ? takeBridges(state, settings, depth) : 0;
   record.seen = true;
   record.stats.floods += 1;
   record.stats.fieldsFlooded += fields;
   record.stats.buildingsDamaged += damagedCount;
   record.stats.provisionsLost += lost;
   record.stats.caught = num(record.stats.caught) + caught;
+  if (settings.great.enabled) {
+    record.stats.bridgesLost = num(record.stats.bridgesLost) + bridges;
+    record.stats.hayLost = num(record.stats.hayLost) + hay;
+    record.stats.storesCarried = num(record.stats.storesCarried) + saved;
+    record.stats.fieldsHeld = num(record.stats.fieldsHeld) + dry;
+  }
   record.history = [...record.history, { tick, depth: Number(depth.toFixed(3)), fields, damaged: damagedCount, caught, drowned: victims.length }].slice(-12);
   emitSecondaryEvent(state, config, {
     type: 'disaster.flood',
@@ -129,21 +197,23 @@ function startFlood(state, config, settings, record, plain) {
     source: 'water',
     tags: ['water', 'flood', 'disaster'],
   });
+  if (bridges > 0) tell(state, config, 'disaster.flood_bridges', bridges === 1 ? 'Flood: the river carried off a stretch of bridge' : `Flood: the river carried off ${bridges} stretches of bridge`, 'bridges', bridges);
+  if (dry > 0) tell(state, config, 'disaster.flood_held', dry === 1 ? 'Flood: the dykes held and kept a field dry' : `Flood: the dykes held and kept ${dry} fields dry`, 'dykes', dry);
+  if (saved > 0) tell(state, config, 'disaster.flood_saved', 'Flood: the stores by the river had been carried uphill in time', 'stores', saved);
   drown(state, config, record, victims);
   record.last = {};
   for (const dwarf of state.dwarves) record.last[dwarf.id] = `${dwarf.x},${dwarf.y}`;
 }
 
 // While the water stands: a dwarf stepping onto flooded ground runs the wading risk once a cell.
-function wade(state, config, settings, record, plain) {
-  const limit = num(record.active.depth) * settings.riseHeight;
+function wade(state, config, settings, record) {
   const previous = record.last || {};
   const last = {};
   const victims = [];
   for (const dwarf of state.dwarves) {
     const cell = `${dwarf.x},${dwarf.y}`;
     last[dwarf.id] = cell;
-    if (previous[dwarf.id] === cell || !onSurface(dwarf) || !(riseAt(plain, dwarf.x, dwarf.y) < limit)) continue;
+    if (previous[dwarf.id] === cell || !onSurface(dwarf) || !floodedAt(state, config, dwarf.x, dwarf.y, settings)) continue;
     record.stats.waded = num(record.stats.waded) + 1;
     if (settings.wadeRisk > 0 && Math.random() < settings.wadeRisk) victims.push(dwarf);
   }
@@ -164,9 +234,10 @@ function updateFloods(state, config) {
       record.active = null;
       record.last = {};
     } else {
-      wade(state, config, settings, record, plain);
+      wade(state, config, settings, record);
     }
   }
+  if (record.warning && Number(state.tick || 0) >= record.warning.comesTick) startFlood(state, config, settings, record, plain);
   if (season === record.season) return;
   const first = record.season === null;
   record.season = season;
@@ -176,8 +247,14 @@ function updateFloods(state, config) {
   if (season === 'spring') {
     for (const structure of state.structures || []) if (structure && structure.crop) delete structure.crop.flooded;
   }
-  if (!settings.seasons.has(season) || record.active || !plain.cells) return;
-  if (Math.random() < floodChance(state, settings)) startFlood(state, config, settings, record, plain);
+  if (turnDykes(state, settings, plain, record, season) && !record.dykes) {
+    record.dykes = {};
+    tell(state, config, 'disaster.dykes', 'Flood: the council has dykes raised along the river', 'dykes', record.works.length);
+  }
+  if (!settings.seasons.has(season) || record.active || record.warning || !plain.cells) return;
+  if (!(Math.random() < floodChance(state, settings))) return;
+  if (settings.great.enabled && settings.great.warnTicks > 0) warn(state, config, settings, record);
+  else startFlood(state, config, settings, record, plain);
 }
 
 module.exports = { updateFloods, floodChance };

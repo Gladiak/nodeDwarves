@@ -12,6 +12,7 @@ const { getDwarfBiography } = require('../../simulation/narrative/experience_led
 const { getDwarfNemesisMemory } = require('../../simulation/conflict/epic_conflicts');
 const { translator, slugKey, languageOf } = require('../../i18n');
 const { translateEventText } = require('../event_text');
+const { resolveYearTicks } = require('../../telemetry/vitals');
 
 const SECTION_RUNES = {
   PROFILE: 'ᚦ',
@@ -88,10 +89,10 @@ function buildInspectLines(dwarf, index, total, state, config, width, height) {
     const identity = resolveDwarfIdentity(dwarf, state, config, { cache: identityCache });
     // Descriptive lore in the sheet's language (English is buildDwarfLore itself); names and houses never change.
     const lore = buildLocalizedLore(dwarf, state, config);
-    const displayName = identity.label;
+    const displayName = identity.displayName;
     const morale = capitalize(word('moods', describeMorale(dwarf.state ? dwarf.state.morale : 0)));
     const role = capitalize(word('roles', resolveRoleLabel(dwarf)));
-    const age = Number(dwarf.ageTicks || 0);
+    const age = tr('panels.inspect.age_years', { count: Math.floor(Number(dwarf.ageTicks || 0) / resolveYearTicks(config)) });
     const stage = capitalize(word('stages', dwarf.lifeStage ? String(dwarf.lifeStage) : 'unknown'));
     const clanId = dwarf.clanId ? String(dwarf.clanId) : '';
     const clanLabel = clanId ? getClanLabel(config, clanId) : tr('panels.inspect.unbound');
@@ -144,7 +145,7 @@ function buildInspectLines(dwarf, index, total, state, config, width, height) {
     pushSectionWrapped(content, 'INHERITED LORE', width, legacyLines, 2, tr);
 
     pushSectionWrappedFixed(content, 'CLAN', width, [
-      clanId ? field('clan', `${clanLabel} (${clanId})`) : field('clan', clanLabel),
+      field('clan', clanLabel),
       field('legacy', clanEffects),
     ], 2, tr);
 

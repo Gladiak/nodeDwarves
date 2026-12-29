@@ -38,7 +38,7 @@ const RELEASE_4_1_SWITCHES = [
 ];
 
 // The rules 4.3.0 changes in saved colonies (REALISM.md R1-R3 and R6, E288-E301): dropped from the saved config, so the
-// load takes them from the running rules, on in a Classic colony and off in a World map hold (`colonyOverrides`).
+// load takes them from the running rules.
 // A 4.2.0 colony holds only the first, saved as 0; the others are those of a development build saved with them off.
 const RELEASE_4_3_FROM_DEFAULTS = [
   'agriculture.tend.workTicks', 'agriculture.calendar.enabled', 'herding.hay.enabled', 'health.waterQuality.enabled',
@@ -58,6 +58,8 @@ const RELEASE_4_4_KEEP = {
   'agriculture.clearing.hands': 1,
   'agriculture.threshing.enabled': false,
   'agriculture.seed.enabled': false,
+  'disasters.floods.great.enabled': false,
+  'schism.balance.enabled': false,
   'agriculture.plan.perVillage': false,
   'herding.murrain.enabled': false,
   'herding.hay.slaughterYield': 4,
@@ -66,6 +68,7 @@ const RELEASE_4_4_KEEP = {
   'health.weakness.enabled': false,
   'health.shortRations.enabled': false,
   'health.famine.enabled': false,
+  'health.warmth.enabled': false,
   'health.diet.needs.protein.minShare': 0.05,
   'health.diet.needs.greens.minShare': 0.02,
   'health.diet.forage.ahead.storeShare': 0.03,
@@ -124,9 +127,9 @@ const MIGRATIONS = [
   // (`weather.seasonal`), the walker window (`population.pathing.field.stayInWindow`), the wider well search
   // (`waterWorks.maxSiteRadius`), the house and household switches (off), the interface language and the lens.
   { to: '3.3.0', migrate: () => {} },
-  // 3.4.0: the Seven Kingdoms. No saved field of a Classic colony changed: a 3.3.0 colony keeps its saved values
+  // 3.4.0: no saved field of a colony changed: a 3.3.0 colony keeps its saved values
   // and gains the new keys from the defaults on load (the well switches `waterWorks.gatherCost` and `payAtStart`,
-  // off in Classic, the ruins option and the `kingdoms` section). World map saves carry their own schema.
+  // off, and the ruins option).
   { to: '3.4.0', migrate: () => {} },
   // 3.5.0: no saved field of the session graph changed (the shape digest is the 3.4.0 one). A 3.4.0 colony keeps its
   // saved values and gains the new keys from the defaults on load (village shapes, field districts and levels, the

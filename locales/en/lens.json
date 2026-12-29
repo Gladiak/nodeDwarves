@@ -64,7 +64,8 @@
     "weir": "weir, {n} fish in its trap",
     "weir_broken": "weir, broken by a flood",
     "flood_plain": "flood plain",
-    "flooded": "under the flood"
+    "flooded": "under the flood",
+    "dyke": "dyke"
   },
   "roads": {
     "road": "road",
@@ -271,7 +272,14 @@
     "preserve": "preserving food",
     "sow": "sowing",
     "tend": "tending a field",
+    "sew": "sewing clothes",
     "till": "tilling",
+    "carry": "carrying stores uphill",
+    "dyke": "raising a dyke",
+    "thresh": "threshing",
+    "mow": "making hay",
+    "raise": "improving a field",
+    "mend": "mending a building",
     "sanitation": "building latrines",
     "hospital": "building a hospital",
     "water": "digging a well",
@@ -292,6 +300,7 @@
   },
   "why": {
     "field_unsown": "Field left unsown: no seed or no hands in spring",
+    "unclothed": "No warm clothes: the winter cold wears it down out of doors",
     "weak": "Weak: works at {pct}% of its pace until it eats and rests",
     "surface_veins_dry": "The surface veins are spent: the mine brings up stone, the ore lies below",
     "house_full": "House full: {occupants}/{beds} beds",
@@ -320,7 +329,7 @@
     "latrine_fouls_other": "This latrine stands too close to {count} wells and fouls them",
     "field_shattering": "Past its harvest window: {pct}% of the crop lost",
     "herd_short_hay": "Short of hay: {pct}% of the winter's ration in store",
-    "field_flooded": "The spring flood covered it: the harvest yields {pct}%, the silt feeds the soil",
+    "field_flooded": "The flood covered it: the harvest yields {pct}%, the silt feeds the soil",
     "flooded": "Soaked by the flood: no one sleeps here until it is mended",
     "burnt": "Burnt down: no one sleeps here until it is rebuilt"
   },
@@ -464,7 +473,8 @@
     "walls": "Walls",
     "walls_stone": "stone, safe from fire",
     "walls_wood": "wood, can burn",
-    "flood_plain": "Flood plain"
+    "flood_plain": "Flood plain",
+    "dyke": "Dyke"
   },
   "lines": {
     "farming": "farming",

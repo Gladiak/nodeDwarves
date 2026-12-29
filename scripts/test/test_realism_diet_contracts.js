@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Diet (REALISM.md R3, `health.diet`, on by default since E294, off on the World map's holds). The pure pieces: a
+// Diet (REALISM.md R3, `health.diet`, on by default since E294). The pure pieces: a
 // source's food split among the groups by `sources` (grain when unnamed, its greens as grain out of `greensSeasons`),
 // a need short only below its bound in the seasons it counts, the deficiency's effects nothing with the switch off;
 // no `Math.random`. Off: no diet state, no Diet row in the Colony Report, the colony as before. On, on a seeded game:
@@ -86,7 +86,7 @@ function checkPure() {
   const settings = diet.dietSettings(config);
   const base = loadConfig();
   assert.equal(diet.dietSettings(base).enabled, true, 'the diet is on by default (adopted by the user after E294)');
-  assert.equal(base.kingdoms.colonyOverrides['health.diet.enabled'], false, 'the diet is off on the World map\'s holds');
+
   withoutRandom(() => {
     const field = diet.mixOf(settings, 'field', 'summer');
     assert.equal(field.grain, 1, 'an unnamed source is grain');
