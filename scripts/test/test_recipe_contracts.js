@@ -300,6 +300,11 @@ async function testScoreGrid() {
   assert.equal(options.rewardEvery, settings.rewardEveryTicks, 'the scorecard must pass its score grid to the probe');
   const run = { plan: 'standard', seeds: '101', players: 'default', ticks: 100, sampleEvery: 50, workers: 1, stepTicks: 5,
     rewardEvery: 10, recordSignals: true, quiet: true, config: null, set: [] };
+  for (const player of ['council', 'const:', 'gov:x', 'policy:', '']) {
+    assert.throws(() => probe.buildTasks({ ...run, players: player }, baseConfig), /unknown player|no player/, `player "${player}" must be refused`);
+  }
+  assert.equal(probe.buildTasks({ ...run, players: 'default,const:0,gov:2,held_levers,policy:x.json' }, baseConfig).length, 5);
+  assert.deepEqual(await probe.runPool([], run), [], 'an empty list of games must end');
   const [episode] = await probe.runPool(probe.buildTasks(run, baseConfig), run);
   assert.equal(episode.signals.length, 1 + 100 / 10, 'the score must be summed on the 10-tick grid, not per 5-tick decision');
   passed.push('score_grid');

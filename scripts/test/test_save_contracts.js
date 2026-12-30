@@ -365,6 +365,14 @@ function gameVersionContracts() {
   }
   const chosen = upgradeSession({ config: { ...structuredClone(older), climate: { longRains: { enabled: true } } }, state: {} }, '4.3.0', { gameVersion: '4.4.0', defaults: baseConfig });
   assert.equal(chosen.session.config.climate.longRains.enabled, true, 'a saved value is never overwritten');
+  // The prevention package (E347): off in a colony saved before its switches existed, of this version too; on in a new one.
+  const prevention = (config) => [config.agriculture.barn.fields, config.agriculture.barn.ale, config.agriculture.barn.births,
+    config.workPlan.harvestFirst].map((block) => block.enabled).concat(config.agriculture.sowToReap.weighHands);
+  const young = structuredClone(baseConfig);
+  delete young.agriculture.barn; delete young.workPlan.harvestFirst; delete young.agriculture.sowToReap.weighHands;
+  const load = (config) => prevention(upgradeSession({ config: structuredClone(config), state: {} }, GAME_VERSION, { defaults: baseConfig }).session.config);
+  assert.deepEqual(load(young), Array(5).fill(false), 'a colony under way keeps playing without the prevention package');
+  assert.deepEqual(load(baseConfig), Array(5).fill(true), 'a colony founded with it keeps it');
   const reference = createGameSession(baseConfig, buildRuntime(baseConfig.display, { columns: 120, rows: 40 }), { seed: 101 });
   for (let tick = 0; tick < 300; tick += 1) advanceGameSession(reference);
   assert.equal(SESSION_SHAPE.version, GAME_VERSION,

@@ -12,9 +12,11 @@
 //              (`payBirth`), and the hunger it leaves her holds back the next one;
 //   prudence   custom (late marriage, a holding first) holds births back by at most `prudence.max`; the family lever
 //              (`demography.prosperity.shift`) sets how much, so restraint has to be chosen before the hunger comes.
+//   barn       with `agriculture.barn.births` couples also wait while the barn is not full (`full_barn.js`).
 // Pure and RNG-free; nothing kept in the state.
 
 const { getLeverSetting } = require('../council/levers');
+const { barnGap, barnSettings } = require('../land/full_barn');
 
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 const share = (value) => Math.min(1, Math.max(0, num(value)));
@@ -43,8 +45,11 @@ function coupleFertility(a, b, settings) {
 }
 
 // The colony's named factors of the birth chance.
-function birthFactors(state, settings) {
-  return [['prudence', 1 - prudenceCut(state, settings)]];
+function birthFactors(state, settings, config) {
+  const factors = [['prudence', 1 - prudenceCut(state, settings)]];
+  const barn = barnSettings(config);
+  if (barn.births.enabled) factors.push(['barn', 1 - barn.births.cut * barnGap(state, config, barn).share]);
+  return factors;
 }
 
 // Take a birth's food (fresh food, then provisions) and water from the stores; what they lack becomes the mother's

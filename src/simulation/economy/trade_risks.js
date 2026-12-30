@@ -53,7 +53,7 @@ function emitRisk(state, config, type, message) {
     type: `trade.${type}`,
     category: 'diplomacy',
     message,
-    actors: [buildSecondaryActor('system', 'colony_council', 'primary', 'Colony council'), buildSettlementActor('secondary')],
+    actors: [buildSecondaryActor('system', 'colony_council', 'primary', 'Colony Council'), buildSettlementActor('secondary')],
     causes: [{ kind: 'state', ref: 'trade.risks', metric: 'event', value: type }],
     consequences: [{ kind: 'status', targetKind: 'system', targetId: 'trade', metric: 'risk', value: type, unit: null }],
     source: 'trade',

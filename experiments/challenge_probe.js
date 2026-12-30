@@ -33,6 +33,7 @@ const configTrace = process.env.CONFIG_TRACE_OUT ? require(path.join(__dirname, 
 
 const ROOT = path.resolve(__dirname, '..');
 const TRACKED = ['food', 'water', 'beer', 'wood', 'stone'];
+const PLAYERS = ['default', 'random', 'neglect', 'random_levers', 'neglect_levers', 'held_levers', 'mid_levers'];
 const GOVERNOR_FIELDS = {
   trade: ['reserveRatioBias', 'contestIntent', 'opportunityIntent'],
   building: ['housingWeight', 'economyWeight', 'defenseWeight', 'specialWeight', 'mineBias', 'upgradeBias'],
@@ -139,9 +140,19 @@ function readSnapshot(filePath) {
   return snapshot;
 }
 
+// Refuse a player's name nobody knows: it would otherwise play as an action without weights (the council is `default`).
+function assertPlayer(player) {
+  const name = String(player);
+  const [, kind, value] = /^(const|gov|policy):(.*)$/.exec(name) || [];
+  const known = kind === 'policy' ? value !== '' : kind ? value.trim() !== '' && Number.isFinite(Number(value)) : PLAYERS.includes(name);
+  if (!known) throw new Error(`unknown player ${name}: use ${PLAYERS.join(', ')}, const:<number>, gov:<number> or policy:<file>`);
+}
+
 // Build the per-episode task list for a plan.
 function buildTasks(options, baseConfig) {
   const players = String(options.players).split(',').map((p) => p.trim()).filter(Boolean);
+  if (!players.length) throw new Error('no player given');
+  players.forEach(assertPlayer);
   const episodes = [];
   if (options.plan === 'standard') {
     for (const seed of String(options.seeds).split(',').map(Number)) episodes.push({ seed, scenario: 'standard' });
@@ -295,6 +306,7 @@ function runEpisode(task, options, hooks = {}) {
   const { computeOutcomeSignals, computeOutcomeReward, avoidableDeathCount, rebaseForEndedCycles } = require(path.join(ROOT, 'src', 'ai', 'outcome_reward'));
   const { getResourceNodeRatio } = require(path.join(ROOT, 'src', 'simulation', 'economy', 'resources'));
   const { loadPolicy, selectAction } = require(path.join(ROOT, 'src', 'ai', 'policy'));
+  assertPlayer(task.player);
   const policy = task.player.startsWith('policy:') ? loadPolicy(path.resolve(ROOT, task.player.slice(7))) : null;
   if (task.player.startsWith('policy:') && !policy) throw new Error(`cannot load ${task.player}`);
   // A trained policy decides at the cadence it was trained at; other players use --step-ticks.
@@ -550,6 +562,7 @@ function popSeries(episode) {
 
 // `onEpisode(episode)`, optional: called as each game ends (the scorecard keeps finished games for a resume).
 function runPool(tasks, options, onEpisode = null) {
+  if (!tasks.length) return Promise.resolve([]);
   return new Promise((resolve, reject) => {
     const results = [];
     let next = 0;

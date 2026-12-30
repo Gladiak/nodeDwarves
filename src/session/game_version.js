@@ -85,6 +85,16 @@ const RELEASE_4_4_KEEP = {
   'jobs.seasonalWater': true,
 };
 
+// The prevention package (E346-E347, on since 2026-12-30) changes the balance of a colony already under way: one saved
+// before its switches existed, at any version, keeps playing without them.
+const PREVENTION_KEEP = {
+  'agriculture.sowToReap.weighHands': false,
+  'agriculture.barn.fields.enabled': false,
+  'agriculture.barn.ale.enabled': false,
+  'agriculture.barn.births.enabled': false,
+  'workPlan.harvestFirst.enabled': false,
+};
+
 // Whether a config holds a dotted path.
 function hasPath(config, path) {
   let node = config;
@@ -115,6 +125,11 @@ function setPath(config, path, value) {
     node = node[key];
   }
   node[keys[keys.length - 1]] = value;
+}
+
+// Write the values a saved config lacks from a list of its old rules; what it holds stays.
+function keepOwnRules(config, rules) {
+  for (const [path, value] of Object.entries(rules)) if (!hasPath(config, path)) setPath(config, path, value);
 }
 
 const MIGRATIONS = [
@@ -219,7 +234,7 @@ const MIGRATIONS = [
   { to: '4.4.0', migrate: (session) => {
     const config = session && session.config;
     if (!config) return;
-    for (const [path, value] of Object.entries(RELEASE_4_4_KEEP)) if (!hasPath(config, path)) setPath(config, path, value);
+    keepOwnRules(config, RELEASE_4_4_KEEP);
   } },
 ];
 
@@ -277,6 +292,7 @@ function upgradeSession(session, saveVersion, options = {}) {
       if (compareVersions(step.to, saveVersion) > 0 && compareVersions(step.to, gameVersion) <= 0) step.migrate(session);
     }
   }
+  if (options.defaults && session.config && hasPath(options.defaults, 'agriculture.barn')) keepOwnRules(session.config, PREVENTION_KEEP);
   // Keys added to config.json since the save was written (new colours, new thresholds) reach every loaded
   // colony, of the same version too; saved values are never overwritten.
   if (options.defaults) fillMissingConfig(session.config, options.defaults);

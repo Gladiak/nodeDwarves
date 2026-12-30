@@ -200,7 +200,8 @@ function createHouseUpgradeJob(state, config, runtime, preferUpgrade = false, re
         if (level < maxLevel) busyBelowMax += 1;
         return null;
       }
-      if (level >= maxLevel) {
+      // A burnt house is rebuilt before it is raised (building_damage.js).
+      if (level >= maxLevel || (house.damage && house.damage.kind === 'fire')) {
         return null;
       }
       const neighbors = countAdjacentHouses(house, houseSet);

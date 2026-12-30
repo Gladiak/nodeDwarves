@@ -78,6 +78,12 @@ function drown(state, config, record, victims) {
   }
 }
 
+// What the Event Log says of a flood: only what the water reached.
+function floodMessage(fields, houses) {
+  const reached = [fields > 0 ? `${fields} fields` : '', houses > 0 ? `${houses} houses` : ''].filter(Boolean);
+  return `Flood: the river overflowed its plain${reached.length ? `; ${reached.join(' and ')} under water` : ''}`;
+}
+
 function tell(state, config, type, message, metric, value) {
   emitSecondaryEvent(state, config, {
     type, category: 'world', message,
@@ -191,7 +197,7 @@ function startFlood(state, config, settings, record, plain) {
   emitSecondaryEvent(state, config, {
     type: 'disaster.flood',
     category: 'world',
-    message: `Flood: the river overflowed its plain; ${fields} fields and ${damagedCount} houses under water`,
+    message: floodMessage(fields, damagedCount),
     causes: [{ kind: 'threshold', ref: 'disasters.floods', metric: 'flood', value: Number(depth.toFixed(2)) }],
     consequences: [{ kind: 'status', targetKind: 'system', targetId: 'land', metric: 'flood', value: fields, unit: null }],
     source: 'water',
@@ -257,4 +263,4 @@ function updateFloods(state, config) {
   else startFlood(state, config, settings, record, plain);
 }
 
-module.exports = { updateFloods, floodChance };
+module.exports = { updateFloods, floodChance, floodMessage };

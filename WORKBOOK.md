@@ -49,36 +49,19 @@ A card is short. What grows past a page is a design document of its own.
 
 | Card | Question | State | Machine time | Waits for |
 |---|---|---|---|---|
-| C4 | Who eats the seed, and could the colony know in time? | idea, read on two falls | reading | nobody |
-| C5 | Can a famine be told a year ahead by one number? | idea | reading, but more falls are needed | new worlds |
+| C5 | Can a famine be told a year ahead by one number? | idea, **first** | reading, but more falls are needed | new worlds |
 | C6 | Is the champion safer with births left to the council's rule? | idea | about 4.5 hours | the user's yes |
-| C7 | Do foragers called back at the harvest save the corn? | idea, **first** | quick check, about 8 minutes | the next session (the user, 2026-12-29) |
-| C8 | Are the start menu's difficulty tiers still right? | idea | to be timed | the famine rules settled (C7, C12) |
+| C8 | Are the start menu's difficulty tiers still right? | idea | to be timed | nobody: the famine rules are settled (E347) |
 | C9 | Do longer lives make losses heal at a village's pace? | idea | reduced test | the user's decision |
-| C10 | Does the flood cost the council's colonies more than the bound? | idea | to be sized | C7 |
-| C11 | Small faults to mend | ready | none | nobody |
-| C12 | Is new land asked for too late because the stores hide the need? | idea | quick check | C7 |
+| C10 | Does the flood cost the council's colonies more than the bound? | idea | to be sized | nobody |
+| C12 | Is new land asked for too late because the stores hide the need? | idea, less likely (E346) | quick check | nobody |
 | C14 | Does the council break too little land in ordinary years? | idea | reading, then quick check | the user's yes |
 
 The champion is P (E340); every new candidate is judged against it. The user set the on-screen chronicle aside (2026-12-28).
-C1-C3 are read (E342); no long training starts before a remedy for the famines has been tried.
+C1-C3 are read (E342). The prevention package against the famines is on (E347, 2026-12-30): games
+saved before it, set D's too, are of the game without it.
 
 ## 4. The cards
-
-### C4. Who eats the seed, and could the colony know in time?
-
-- **State**: idea.
-- **Why**: in the last year before the first fall no seed was left (E339); sowing without seed removes every ruin of
-  E316, so the seed is where a famine becomes final.
-- **Known**: a colony with less than a day of food eats its seed and buys it back from the visiting merchant if the
-  treasury allows (`src/simulation/land/seed_corn.js`). The seed's yield agrees with its sources (E316) and stays.
-- **Read in E342, two falls**: the seed is eaten from the first empty winter; in 2800026 a year later 257 fields stayed
-  unsown while the treasury held 3,577-5,086 crowns: enough for some 20-30 fields, and the towns hold little more under the
-  council's price cap. Money cannot buy a lost sowing back.
-- **Reading**: the tick the seed is eaten, what else could be eaten then (herds, game, fish), the crowns in the treasury
-  and when the next merchant comes.
-- **Then**: possible answers with a historical footing: slaughter the herd before the seed, spend the treasury on grain
-  early. Each needs its source first.
 
 ### C5. Can a famine be told a year ahead by one number?
 
@@ -109,19 +92,6 @@ C1-C3 are read (E342); no long training starts before a remedy for the famines h
 - **Cost**: 192 gate games took 68 minutes on 10 processes; 96 fresh worlds make about four times the long games.
 - **Then**: a pass replaces the champion (the user's standing yes) and archives the old one.
 
-### C7. Do foragers called back at the harvest save the corn?
-
-- **State**: idea; first on the board since C13 closed. E342 shows that corn left standing deepens a famine more often than it starts one.
-- **Why**: from the onset to the fall 46% of the sown fields stood unreaped under P and 19% under the council, while hands
-  foraged (E342). A trip gives 0.07 food, a part of a field about 8.
-- **Known**: a trip under way is not broken off when the harvest starts, and a hand farther than `workPlan.landReach`
-  (40 cells) from any field leaves on another one (seen first in E316). Water must go on being fetched.
-- **Reading**: a switch, off at first: while ripe corn stands, food trips end and no new one starts, and a hand with no
-  field in reach walks to the nearest. Corn left standing, dwarves starved, people, Age end.
-- **Rule**: `npm run check:change` with corn left standing as its counter, down; then whole games on new worlds, judged by corn
-  and starved dwarves, with no later Age end beyond one SE. To be frozen before the first game.
-- **Worlds**: set D for the quick check; from 2973001 for the whole games.
-
 ### C8. Are the start menu's difficulty tiers still right?
 
 - **State**: idea; after the famine rules settle, or it is done twice.
@@ -145,15 +115,6 @@ C1-C3 are read (E342); no long training starts before a remedy for the famines h
 - **Rule**: to be sized before it is written: at that noise 24 worlds cannot tell 0.94 from 1.
 - **Then**: a no lowers the design choices (bridges, hay), never the crop's loss, which has its sources (E337).
 
-### C11. Small faults to mend
-
-- **State**: ready; no measurement, no game change.
-- `experiments/challenge_probe.js` takes an unknown player's name silently (the council's is `default`), and `runPool`
-  never resolves on an empty list of tasks.
-- "Colony council" stays in English on the Italian screens (`src/simulation/economy/trade_risks.js`,
-  `src/simulation/economy/trade_spending.js`).
-- The flood's message says "0 houses" when no house was reached (`locales/*/events.json`, `flood`).
-
 ### C12. Is new land asked for too late because the stores hide the need?
 
 - **State**: idea.
@@ -161,6 +122,7 @@ C1-C3 are read (E342); no long training starts before a remedy for the famines h
   (E342).
 - **Known**: `src/simulation/economy/outposts.js` founds a village when capacity falls under a bound, and capacity counts the
   stores as well as the land. Three other worlds of 48 grew a year or more so and none fell.
+- **Seen in E346**: villages founded sooner did not help colonies with a thin autumn (+7% empty seasons, inside the noise).
 - **Reading**: the year the land's own food falls under the need against the year the next village is founded, on every
   world, fallen or not.
 - **Rule**: to be written; one world is not a reason to change the rule.
@@ -171,6 +133,8 @@ C1-C3 are read (E342); no long training starts before a remedy for the famines h
 - **Why**: with more land broken while the barn was thin, the council's Age ended 1,356 ticks sooner (SE 306) on 48 new
   worlds, while the famines stayed.
 - **Known**: the council plans fields for 1.5 times what is eaten, the reserve for 2.0 times. The champion sets its own land lever.
+- **Seen in E346-E347**: more fields alone gave 4% fewer empty seasons; in the whole package the council's Age ended 3,105 ticks
+  sooner (SE 619). Land without seed stays unsown.
 - **Reading**: from the saved games: how often the reserve called for land, and whether the gain is in those worlds; why
   world 2973027 lost 64% of its people with it and 3% without.
 - **Rule**: to be written, on new worlds; the falls are its veto.
@@ -183,6 +147,10 @@ C1-C3 are read (E342); no long training starts before a remedy for the famines h
 | C2 | 2026-12-29 | On two falls: the couples still eat the harvest and the seed as they come | E342 |
 | C3 | 2026-12-29 | Mostly neither: a poor harvest on thin stores; corn left standing comes after, in 4 falls of 6 | E342 |
 | C13 | 2026-12-29 | No: a third fewer empty seasons on the worlds it was read on, no fewer on 48 new ones; the Age ends sooner | E343, E344 |
+| C11 | 2026-12-30 | Mended: unknown players and empty lists of games in `challenge_probe.js`, the council's name in Italian, floods that reach no house or no field; the games play as before | none |
+| C4 | 2026-12-30 | The first hungry winter eats it, and the year after is empty 3 times in 4; keeping it shut kills more colonies | E342, E346 |
+| C7 | 2026-12-30 | Not alone; as part of the prevention package, yes | E345, E347 |
+| C15 | 2026-12-30 | What keeps the barns from emptying: a year more in store, weak hands weighed and all hands to the corn, together; confirmed and on | E346, E347 |
 
 ## 6. What is at hand
 
@@ -197,7 +165,8 @@ C1-C3 are read (E342); no long training starts before a remedy for the famines h
 | 2963001-012, 2963025-048 | E332, E335 |
 | the gate's own, by `gate.seedRound` | 0: up to E332; 1: E333 and E339 |
 | 2973001-048, 2990001-002 (two short trials) | C13: whole games of the reserve's land half |
-| **from 2983001**, but 2990001-002 | **free** |
+| 2983001-032 | E347: whole games of the prevention package |
+| **from 2983033**, but 2990001-002 | **free** |
 
 **Saved sessions**, git-ignored, on the user's machine only (`experiments/runs/`). The cleaning of 2026-12-29 kept the
 rules, the scripts, the verdicts and every trained policy, and removed the frozen copies of the game and the raw games
@@ -205,6 +174,8 @@ of closed sessions; their numbers are in `DEVELOPMENT.md`.
 
 | Session | Holds |
 |---|---|
+| `2026-12-30_prevent_whole` | 32 new worlds season by season under both leaders, the prevention package off and on, the rule, the reader and the frozen code (E347) |
+| `2026-12-30_famine_bench` | the banks of autumns, the arms, the rules and the scripts (E346) |
 | `2026-12-29_reserve_whole` | 48 new worlds under the council season by season, reserve off and on (`off.json`, `land.json`), the rule, the reader and the frozen code (E344) |
 | `2026-12-29_famine` | set D season by season under P and the council (`setD_P.json`, `setD_council.json`), the rules and the scripts (E342) |
 | `2026-12-28_train` | policy P, the champion (E339-E340), its 12 look games season by season (`look/`), the gate's scorecard |

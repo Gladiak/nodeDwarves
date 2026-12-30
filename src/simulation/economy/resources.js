@@ -3,6 +3,7 @@
 const { composeModifiers } = require('../modifier_ledger');
 const { getWorldYieldFactor } = require('../land/world_profile');
 const { sheavesOf } = require('../land/threshing');
+const { barnGap, barnSettings } = require('../land/full_barn');
 const { clamp } = require('../../utils');
 const { getClanEffects } = require('../../identity/clans');
 const { getSeasonModifier } = require('../season');
@@ -155,6 +156,9 @@ function shouldPauseBrewing(state, config) {
     return true;
   }
   if (breadShortUntilHarvest(state, config)) return true;
+  // No ale until the barn is full (`agriculture.barn.ale`).
+  const barn = barnSettings(config);
+  if (barn.ale.enabled && barnGap(state, config, barn).food > 0) return true;
   return isBeerReserveFull(state, config, breweryConfig);
 }
 

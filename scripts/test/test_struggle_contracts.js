@@ -22,7 +22,8 @@
 // families, and fields planned village by village (`agriculture.plan.perVillage`).
 // The council's reserve against a poor harvest (`ai.steward.reserve`): off, no lever moves; on, fewer births blessed
 // and more land broken only while the barn cannot carry the colony past the next harvest with `carryYears` to spare.
-// Work near at hand (`workPlan.nearestWork`) and the bell that rings while beasts are near (`raids.spatial.bellSight`).
+// A full barn (`agriculture.barn`): more fields, no ale and fewer births while the food in store falls short of it.
+// Harvest first (`workPlan.harvestFirst`), work near at hand (`workPlan.nearestWork`) and the bell that rings while beasts are near (`raids.spatial.bellSight`).
 
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
@@ -492,6 +493,17 @@ function checkSowing() {
   });
   assert.ok(game.agriculture.reapPerHand > 0, 'three times the reaping leaves corn standing');
   assert.ok(rested > 0, 'no field spared after corn was lost');
+  // Weighed by pace, hands starved to half health sow for fewer; fed again they sow as many as any (off: the same either way).
+  assert.equal(sowing.sowToReapSettings(loadConfig()).weighHands, true);
+  const sow = (weighHands, health) => {
+    const own = structuredClone(config);
+    own.agriculture.sowToReap.weighHands = weighHands;
+    const dwarves = game.dwarves.map((dwarf) => ({ ...dwarf, state: { ...dwarf.state, health } }));
+    return sowing.fieldsToSow({ ...game, dwarves, agriculture: { reapPerHand: 1 } }, own);
+  };
+  assert.equal(sow(false, 0.4), sow(false, 1));
+  assert.equal(sow(true, 1), sow(false, 1));
+  assert.ok(sow(true, 0.4) < sow(true, 1), 'a weak hand counts for less');
 }
 
 function checkMurrain() {
@@ -592,6 +604,45 @@ function checkNearestWork() {
   assert.deepEqual(deal(false, [['far', 141, 1]]), [{ east: 'far' }, ['west']], 'off: no reach');
   v2Tasks.LAND_WORK.delete('contract');
   v2Tasks.registerTaskProvider({ name: 'contract', demand: () => [], complete: () => {} });
+}
+
+// Harvest first (`workPlan.harvestFirst`): corn nobody reaps calls the hands on food trips and the idle ones, however far
+// while the walk and the reaping fit in the autumn; water goes on, and nothing moves with the switch off.
+function checkHarvestFirst() {
+  const { callToTheHarvest } = require('../../src/simulation/economy/work_plan');
+  const config = gameConfig(true);
+  config.workPlan.nearestWork = true;
+  config.workPlan.landReach = 40;
+  config.agriculture.reaping = { enabled: true, workTicks: 140, hands: 2 };
+  assert.equal(loadConfig().workPlan.harvestFirst.enabled, true);
+  const { game, runtime } = settled(config);
+  const grown = game.dwarves.find((dwarf) => dwarf.caste) || game.dwarves[0];
+  const call = (hands, { on = true, season = 'autumn', tick = 1, held = [] } = {}) => {
+    const own = structuredClone(config);
+    own.workPlan.harvestFirst = { enabled: on };
+    const state = { ...game, season: { ...game.season, name: season, tickInSeason: tick, duration: 200 }, jobs: [...held], jobCounter: 900 };
+    state.agriculture = { ...game.agriculture, planned: [], raises: [] };
+    state.structures = [{ id: 1, type: 'field', x: 0, y: 0, level: 1, crop: { stage: 'ripe', growth: 1, growthTicks: 1 } }];
+    state.dwarves = hands.map(([id, x, trip]) => {
+      const dwarf = { ...grown, id, x, y: 0, caste: 'providers', job: trip ? { id: `trip_${id}`, type: 'gather', resource: trip, dwarfId: id } : null };
+      if (dwarf.job) state.jobs.push(dwarf.job);
+      return dwarf;
+    });
+    withoutRandom(() => callToTheHarvest(state, own, runtime));
+    assert.ok(state.dwarves.every((dwarf) => !dwarf.job || state.jobs.includes(dwarf.job)), 'every job in the book');
+    assert.equal(state.jobs.length, held.length + state.dwarves.filter((dwarf) => dwarf.job).length, 'no broken trip left in the book');
+    return state.dwarves.map((dwarf) => (!dwarf.job ? '-' : dwarf.job.type === 'task' ? dwarf.job.data.action : dwarf.job.resource));
+  };
+  const three = [[1, 5, 'food'], [2, 6, 'water'], [3, 7, null]];
+  assert.deepEqual(call(three), ['harvest', 'water', 'harvest']);
+  assert.deepEqual(call(three, { on: false }), ['food', 'water', '-'], 'off');
+  assert.deepEqual(call(three, { season: 'summer' }), ['food', 'water', '-'], 'no corn to cut');
+  assert.deepEqual(call([[1, 30, 'food'], [2, 5, 'food'], [3, 9, 'food']]), ['food', 'harvest', 'harvest'], 'no more hands than parts, the nearest');
+  const one = [{ id: 'held', type: 'task', task: 'farm', taskKey: 'harvest:1:0', target: { x: 0, y: 0 }, data: { fieldId: 1, action: 'harvest', part: 0 } }];
+  assert.deepEqual(call([[1, 5, 'food'], [2, 9, 'food']], { held: one }), ['harvest', 'food'], 'a part in someone\'s hands calls nobody');
+  assert.deepEqual(call([[1, 90, 'food'], [2, 100, null]]), ['harvest', 'harvest'], 'beyond the reach of the fields');
+  assert.deepEqual(call([[1, 90, 'food'], [2, 20, null]], { tick: 60 }), ['food', 'harvest'], 'too far to come in time');
+  assert.deepEqual(call([[1, 1, 'food'], [2, 2, null]], { tick: 135 }), ['food', '-'], 'too late to cut a part');
 }
 
 // The bell (`raids.spatial.bellSight`): all through the raid without it, with it only while a live beast is that near.
@@ -731,6 +782,57 @@ function checkReserve() {
   delete game.councilLevers;
   const played = withoutRandom(() => withCouncilLevers(game, variant(true, true), { levers: { family: 0.9, land: 0.8 } })).levers;
   assert.deepEqual([played.family, played.land], [0.9, 0.8], 'a policy decides for itself');
+}
+
+// A full barn (`agriculture.barn`): what is missing until the next harvest is in and `carryYears` more; each part on its own
+// switch: more fields planned, no ale, fewer births; nothing once the barn is full or with the switches off.
+function checkBarn() {
+  const { barnGap, barnSettings } = require('../../src/simulation/land/full_barn');
+  const { birthFactors, birthsSettings } = require('../../src/simulation/people/births');
+  const { updateAgriculture } = require('../../src/simulation/land/agriculture');
+  const shipped = barnSettings(loadConfig());
+  assert.deepEqual([shipped.fields.enabled, shipped.ale.enabled, shipped.births.enabled], [true, true, true]);
+  const config = gameConfig(true);
+  config.structures.brewery.pauseWhenFoodRatioBelow = 0;
+  config.agriculture.plan.coverage = 0;
+  config.agriculture.barn = { carryYears: 1, fields: { enabled: false, fillYears: 2 }, ale: { enabled: false }, births: { enabled: false, cut: 0.5 } };
+  const { game, runtime } = settled(config);
+  const order = config.seasons.order;
+  const year = config.seasons.durationTicks * order.length;
+  const need = 0.1;
+  const at = (season, years) => {
+    game.season = { ...game.season, name: season, index: order.indexOf(season), tickInSeason: 1, duration: config.seasons.durationTicks };
+    game.production = { ...game.production, needPerTick: { ...game.production.needPerTick, food: need } };
+    Object.assign(game.stockpile, { food: need * year * years / 2, provisions: need * year * years / 4, beer: 0 });
+    game.agriculture.sheaves = need * year * years / 4;
+    game.agriculture.season = season;
+  };
+  const rules = barnSettings(config);
+  for (const [season, full] of [['winter', 2], ['spring', 1.75], ['summer', 1.5], ['autumn', 1.25]]) {
+    at(season, 0.5);
+    const gap = barnGap(game, config, rules);
+    assert.ok(Math.abs(gap.food - need * (year * (full - 0.5) - 1)) < 1e-6 && Math.abs(gap.share - gap.food / (need * (year * full - 1))) < 1e-9, season);
+    at(season, full + 0.01);
+    assert.deepEqual(barnGap(game, config, rules), { food: 0, share: 0 }, `${season}, a full barn`);
+  }
+  const on = (part) => { const own = structuredClone(config); own.agriculture.barn[part].enabled = true; return own; };
+  const planned = (own) => {
+    game.tick = own.agriculture.plan.intervalTicks * 100;
+    game.structures = game.structures.filter((entry) => entry.type !== 'field');
+    game.agriculture.planned = [];
+    withoutRandom(() => updateAgriculture(game, own, runtime));
+    return game.agriculture.planned.length;
+  };
+  const brews = (own) => !shouldPauseBrewing(game, own);
+  const factor = (own) => Object.fromEntries(birthFactors(game, birthsSettings(own), own)).barn;
+  at('spring', 0.875);
+  assert.equal(planned(config), 0);
+  assert.ok(planned(on('fields')) > 0, 'land for the missing food');
+  assert.deepEqual([brews(config), brews(on('ale'))], [true, false]);
+  assert.equal(factor(config), undefined);
+  assert.ok(Math.abs(factor(on('births')) - 0.75) < 1e-3, 'half a barn holds back a quarter');
+  at('spring', 1.8);
+  assert.deepEqual([planned(on('fields')), brews(on('ale')), factor(on('births'))], [0, true, 1], 'a full barn asks for nothing');
 }
 
 // The land left to break (`demography.prosperity.ploughableOnly`): the lanes around the field blocks, which no field
@@ -919,7 +1021,7 @@ function checkReplay() {
   assert.equal(run(), run());
 }
 
-for (const [name, check] of [['pure pieces', () => withoutRandom(checkPurePieces)], ['threshing', () => withoutRandom(checkThreshing)], ['seed', checkSeed], ['bought', checkSeedBought], ['spiral', checkSpiral], ['births', () => withoutRandom(checkBirthsPure)], ['cost', () => withoutRandom(checkBirthCost)], ['first', checkFirstThings], ['wells', checkWells], ['village water', checkVillageWater], ['frailty', checkFrailty], ['living', checkLiving], ['reaping', checkReaping], ['cut', checkCutBroughtIn], ['sowing', checkSowing], ['murrain', checkMurrain], ['rains', checkLongRains], ['famine', checkFamine], ['nearest', () => withoutRandom(checkNearestWork)], ['bell', () => withoutRandom(checkBell)], ['rations', () => withoutRandom(checkRations)], ['bread', () => withoutRandom(checkBreadFirst)], ['families', checkFamilies], ['reserve', checkReserve], ['ploughable', checkPloughable], ['villages', checkPerVillage], ['land', checkLand], ['clearing', checkClearing], ['map', checkMap], ['schism', () => withoutRandom(checkSchism)], ['replay', checkReplay]].filter(([name]) => !process.env.SECTION || name === process.env.SECTION)) {
+for (const [name, check] of [['pure pieces', () => withoutRandom(checkPurePieces)], ['threshing', () => withoutRandom(checkThreshing)], ['seed', checkSeed], ['bought', checkSeedBought], ['spiral', checkSpiral], ['births', () => withoutRandom(checkBirthsPure)], ['cost', () => withoutRandom(checkBirthCost)], ['first', checkFirstThings], ['wells', checkWells], ['village water', checkVillageWater], ['frailty', checkFrailty], ['living', checkLiving], ['reaping', checkReaping], ['cut', checkCutBroughtIn], ['sowing', checkSowing], ['murrain', checkMurrain], ['rains', checkLongRains], ['famine', checkFamine], ['nearest', () => withoutRandom(checkNearestWork)], ['harvest first', checkHarvestFirst], ['bell', () => withoutRandom(checkBell)], ['rations', () => withoutRandom(checkRations)], ['bread', () => withoutRandom(checkBreadFirst)], ['families', checkFamilies], ['reserve', checkReserve], ['barn', checkBarn], ['ploughable', checkPloughable], ['villages', checkPerVillage], ['land', checkLand], ['clearing', checkClearing], ['map', checkMap], ['schism', () => withoutRandom(checkSchism)], ['replay', checkReplay]].filter(([name]) => !process.env.SECTION || name === process.env.SECTION)) {
   const started = Date.now();
   check();
   console.log(`ok ${name} (${Date.now() - started} ms)`);

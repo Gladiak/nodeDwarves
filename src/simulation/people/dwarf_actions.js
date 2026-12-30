@@ -623,7 +623,8 @@ function processDwarfJob(dwarf, state, config, runtime, legacyEffects) {
     const houseConfig = (config.structures && config.structures.house) || {};
     const maxLevel = getHouseMaxLevel(houseConfig);
     const currentLevel = Math.max(1, Number(house.level || 1));
-    if (currentLevel >= maxLevel) {
+    // A house that burnt down under the work has nothing left to raise.
+    if (currentLevel >= maxLevel || (house.damage && house.damage.kind === 'fire')) {
       removeJob(state, job.id);
       dwarf.job = null;
       return;

@@ -5012,7 +5012,8 @@
       "enabled": true,
       "margin": 1.1,
       "regain": 1.15,
-      "stray": 0.05
+      "stray": 0.05,
+      "weighHands": true
     },
     "sowTicks": 36,
     "harvestTicks": 48,
@@ -5074,6 +5075,20 @@
       "min": 0.2
     },
     "fallowBelow": 0.45,
+    "barn": {
+      "carryYears": 1,
+      "fields": {
+        "enabled": true,
+        "fillYears": 2
+      },
+      "ale": {
+        "enabled": true
+      },
+      "births": {
+        "enabled": true,
+        "cut": 0.5
+      }
+    },
     "plan": {
       "intervalTicks": 40,
       "coverage": 1.5,
@@ -5850,6 +5865,9 @@
   "workPlan": {
     "nearestWork": true,
     "landReach": 40,
+    "harvestFirst": {
+      "enabled": true
+    },
     "shiftTicks": 200,
     "thirstFirst": {
       "share": 0.25,

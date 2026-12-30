@@ -714,7 +714,7 @@ function attemptConceptions(state, config, reproduction) {
   const prosperity = computeProsperity(state, config);
   const chance = clamp(
     composeModifiers(state, config, 'birthChance', 'colony', births.enabled ? births.natural : baseChance, [
-      ...(births.enabled ? birthFactors(state, births) : [['prosperity', prosperity]]), ['morale', moraleFactor],
+      ...(births.enabled ? birthFactors(state, births, config) : [['prosperity', prosperity]]), ['morale', moraleFactor],
       ['season', seasonFactor], ['myths', mythFactor],
     ]),
     0,

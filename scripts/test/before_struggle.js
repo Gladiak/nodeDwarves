@@ -1,13 +1,17 @@
 'use strict';
 
 // The game before STRUGGLE.md, for suites whose seeded games were chosen on it (a jetty by a given tick, a guild party
-// within 5,500 ticks, an Age end on a tiny lode), without the great flood and the schism's balance (E338) either: they
+// within 5,500 ticks, an Age end on a tiny lode), without the great flood and the schism's balance (E338) and the prevention package (E347) either: they
 // check their own system, and test_struggle_contracts.js and test_realism_disasters_contracts.js the pieces off here. The config is changed in place and returned.
 function beforeStruggle(config) {
   for (const block of [config.demography.births, config.population.death.frailty, config.agriculture.threshing,
     config.agriculture.seed, config.agriculture.reaping, config.agriculture.sowToReap, config.climate.irrigatedYears,
     config.climate.longRains, config.health.weakness, config.health.shortRations, config.health.famine,
     config.health.warmth, config.herding.murrain, config.disasters.floods.great, config.schism.balance]) block.enabled = false;
+  // The prevention package (E347).
+  for (const block of [config.agriculture.barn.fields, config.agriculture.barn.ale, config.agriculture.barn.births,
+    config.workPlan.harvestFirst]) block.enabled = false;
+  config.agriculture.sowToReap.weighHands = false;
   config.demography.prosperity.ploughableOnly = false;
   config.workPlan.thirstFirst.share = 0;
   config.workPlan.nearestWork = false;

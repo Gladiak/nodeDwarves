@@ -32,6 +32,8 @@
 // without one; turning the events off clears them; the Today and Towns tabs and the towns' prices with every event at
 // three sizes in English and Italian; the stage's messages translated.
 
+const fs = require('fs');
+const path = require('path');
 const assert = require('assert/strict');
 const { loadConfig } = require('../../src/config');
 const { buildRuntime } = require('../../src/runtime');
@@ -39,7 +41,7 @@ const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const { createGameSession, advanceGameSession } = require('../../src/session/game_session');
 const { renderFrame } = require('../../src/render');
-const { translateEventText } = require('../../src/render/event_text');
+const { translateEventText, translatePhrase } = require('../../src/render/event_text');
 const { resolveKeyBarKeys } = require('../../src/render/panels/key_bar');
 const { buildColonyReport } = require('../../src/telemetry/colony_report');
 const { drawTowns, quote, townPrice } = require('../../src/simulation/economy/towns');
@@ -239,6 +241,12 @@ function checkEvents() {
   for (const message of messages) {
     const text = translateEventText(message, config);
     assert(text.includes('corone') && !/crowns|sold|bought|provisions|food|wood/.test(text), `translated: ${text}`);
+  }
+  // The council's name in every event that carries it is one the Event Log translates.
+  for (const file of ['economy/trade_risks.js', 'economy/trade_spending.js', 'council/steward.js']) {
+    const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'simulation', file), 'utf8');
+    const [, label] = /'colony_council', 'primary', '([^']+)'/.exec(source);
+    assert.equal(translatePhrase(label, config), 'Consiglio della colonia', `${file}: "${label}" stays English`);
   }
 }
 

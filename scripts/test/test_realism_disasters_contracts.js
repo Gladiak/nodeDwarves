@@ -23,7 +23,7 @@ const { buildRuntime } = require('../../src/runtime');
 const { createInitialState } = require('../../src/state');
 const { stepState } = require('../../src/simulation');
 const plainLib = require('../../src/simulation/land/flood_plain');
-const { updateFloods } = require('../../src/simulation/land/floods');
+const { updateFloods, floodMessage } = require('../../src/simulation/land/floods');
 const { planDykes, turnDykes } = require('../../src/simulation/land/flood_works');
 const fires = require('../../src/simulation/economy/fires');
 const { getHouseCapacity } = require('../../src/simulation/economy/structures');
@@ -109,6 +109,14 @@ function handWorld() {
 
 function checkPure() {
   const { state, config } = handWorld();
+  // The Event Log names only what the water reached, in Italian too.
+  const italian = { ...config, display: { ...config.display, language: 'it' } };
+  for (const [fields, houses] of [[3, 2], [3, 0], [0, 2], [0, 0]]) {
+    const message = floodMessage(fields, houses);
+    const text = translateEventText(message, italian);
+    assert.ok(!/\b0\b/.test(message) && !/\b0\b/.test(text), `no zero in "${text}"`);
+    assert.ok(text.startsWith('Alluvione:') && text.includes('campi') === fields > 0 && text.includes('case') === houses > 0, text);
+  }
   withoutRandom(() => {
     const settings = plainLib.floodSettings(config);
     const plain = plainLib.floodPlain(state, settings);

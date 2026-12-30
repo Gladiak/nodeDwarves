@@ -4,22 +4,26 @@
 // good sense, not a hardship. Reaping is the busiest work of the year, so a village that saw corn rot standing sows
 // the next spring no more than its hands could cut, plus `margin`; the other fields lie fallow and their seed stays
 // in store. After an autumn with next to nothing left standing (`stray`) the estimate grows by `regain`, so one bad
-// autumn is forgotten in a few good years. The estimate (fields an able hand can cut) lives in
+// autumn is forgotten in a few good years. With `weighHands` a weak hand counts for its pace (`weakness.js`), so a
+// starved autumn teaches how little weak hands reap, not that the same hands, fed again, can reap no more. The estimate (fields an able hand can cut) lives in
 // `state.agriculture.reapPerHand`, only with
 // the switch on and only once some corn was lost. RNG-free.
 
 const { canWork } = require('../people/life_stages');
+const { weaknessPace, weaknessSettings } = require('../people/weakness');
 
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
 function sowToReapSettings(config) {
   const raw = (config && config.agriculture && config.agriculture.sowToReap) || {};
   return { enabled: raw.enabled === true, margin: Math.max(1, num(raw.margin)), regain: Math.max(1, num(raw.regain)),
-    stray: Math.min(1, Math.max(0, num(raw.stray))) };
+    stray: Math.min(1, Math.max(0, num(raw.stray))), weighHands: raw.weighHands === true };
 }
 
 function ableHands(state, config) {
-  return (state.dwarves || []).reduce((sum, dwarf) => sum + (canWork(dwarf, config) ? 1 : 0), 0);
+  const weakness = weaknessSettings(config);
+  const weigh = sowToReapSettings(config).weighHands;
+  return (state.dwarves || []).reduce((sum, dwarf) => sum + (canWork(dwarf, config) ? (weigh ? weaknessPace(dwarf, weakness) : 1) : 0), 0);
 }
 
 // The new estimate from an autumn: `cut` fields brought in and `left` still standing at its end, by `able` hands. Up to

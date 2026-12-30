@@ -72,7 +72,8 @@ Skip the menu with `npm start -- --new`, `--seed 101`, `--scenario green_valley`
   hungry dwarves work slowly and have fewer children, and now and then the rains rot two harvests in a row or a plague
   empties the byres. The Event Log tells when a famine begins and ends, and the map shows the weak dwarves, the
   sheaves waiting for the flail and the fields nobody could sow. A colony that stores for the bad years lives through
-  them.
+  them: while the barn is thin it breaks new land, brews no ale and has fewer children, and at harvest the foragers come
+  running to the corn nobody reaps.
 - 👶 **People**: lifelong castes (providers, builders, guards, delvers), experience and mentors, births that follow
   the harvests, outbreaks in crowded holds, dysentery from wells dug beside the latrines (until the colony traces it
   and moves them), a diet that needs milk, meat and fish and greens (spring scurvy unless roots and cabbages were

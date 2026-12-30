@@ -17,6 +17,7 @@
 // - Gathering: providers food and water; builders, delvers and (in peacetime) guards wood and stone, then
 //   spare builders and guards food and water; with `trade.export` a share of the hands still idle gather the export
 //   goods (`trade_export.js`).
+// - Harvest first (`workPlan.harvestFirst`, off): corn nobody is reaping calls the hands on food trips and the idle ones.
 // Old wells, managed structures and the stock-triggered paths are not used. RNG-free.
 
 const { assignV2Tasks } = require('./v2_tasks');
@@ -29,6 +30,7 @@ const { getWaterWorksSettings } = require('./water_works');
 const J = require('./jobs');
 const { addTerrainResourcesToSet } = require('../land/terrain');
 const { allHandsTask, calendarSettings, fieldWorkWaiting } = require('../land/farm_calendar');
+const { reapingSettings } = require('../land/reaping');
 const { hayWorkWaiting } = require('../land/herding');
 const { threshingCall } = require('../land/threshing');
 const { colonyWeakness } = require('../people/weakness');
@@ -192,7 +194,30 @@ function stampShifts(state, settings) {
 // fireside work (REALISM.md R5, sewing) for the hands nothing else called.
 function planWork(state, config, runtime, action) {
   planColonyWork(state, config, runtime, action);
+  callToTheHarvest(state, config, runtime);
   sewByTheFire(state, config, runtime, Infinity);
+}
+
+// Harvest first (`workPlan.harvestFirst`): the standing corn nobody holds goes to the hands on a food trip, which is
+// broken off, and to the idle ones, the nearest first, farther than `landReach` too, if the walk and the reaping fit in
+// what is left of the autumn. Water, threshing and every other work go on.
+function callToTheHarvest(state, config, runtime) {
+  const raw = config.workPlan && config.workPlan.harvestFirst;
+  if (!raw || raw.enabled !== true || !state.season || state.season.name !== 'autumn') return;
+  const foraging = (job) => job.type === 'gather' && job.resource === 'food';
+  const hands = state.dwarves.filter((dwarf) => (!dwarf.job || foraging(dwarf.job)) && canWork(dwarf, config));
+  if (!hands.length) return;
+  const reaping = reapingSettings(config);
+  const work = reaping.enabled ? reaping.workTicks / reaping.hands : num(config.agriculture.harvestTicks);
+  const reach = num(state.season.duration) - num(state.season.tickInSeason) - work;
+  if (!(reach > 0)) return;
+  const calendar = calendarSettings(config);
+  const allHands = calendar.enabled && calendar.allHands.has('harvest');
+  const eligible = allHands ? (dwarf) => Boolean(dwarf.caste) : taskEligibility(state, config);
+  const trips = new Map(hands.filter((dwarf) => dwarf.job).map((dwarf) => [dwarf, dwarf.job]));
+  assignV2Tasks(state, config, runtime, hands, eligible, (task) => task.provider === 'farm' && task.data.action === 'harvest', reach);
+  const broken = new Set([...trips].filter(([dwarf, trip]) => dwarf.job !== trip).map(([, trip]) => trip.id));
+  if (broken.size) state.jobs = state.jobs.filter((job) => !broken.has(job.id));
 }
 
 // Give up to `most` free hands the fireside work (nothing with the switch off).
@@ -451,5 +476,5 @@ function plannedWellInputs(state, config) {
   return short ? cost : null;
 }
 
-module.exports = { getWorkPlanSettings, planWork, colonySafe, updateShifts, rareDropMinLevel, advanceNeedsRareMinerals,
+module.exports = { getWorkPlanSettings, planWork, callToTheHarvest, colonySafe, updateShifts, rareDropMinLevel, advanceNeedsRareMinerals,
   plannedWellInputs };

@@ -9,6 +9,8 @@
 //   land       it breaks land as for a harvest of `land.poorYear` of normal instead of a normal one.
 // Only the council's own levers: a policy that sets them decides for itself. Pure, RNG-free, nothing kept in the state.
 
+const { yearsToHarvestIn } = require('../land/full_barn');
+
 const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 const share = (value) => Math.min(1, Math.max(0, num(value)));
 
@@ -18,17 +20,6 @@ function reserveSettings(config) {
   const land = raw.land || {};
   return { carryYears: Math.max(0, num(raw.carryYears)), families: { enabled: families.enabled === true, lever: share(families.lever) },
     land: { enabled: land.enabled === true, poorYear: share(land.poorYear) } };
-}
-
-// Years until the next harvest is in (the end of the next autumn); during autumn, the harvest under way.
-function yearsToHarvestIn(state, config) {
-  const order = (config.seasons && config.seasons.order) || [];
-  const season = state.season;
-  const autumn = order.indexOf('autumn');
-  if (!season || autumn < 0) return 0;
-  const passed = season.index + num(season.tickInSeason) / Math.max(1, num(season.duration));
-  const left = autumn + 1 - passed;
-  return (left < 0 ? left + order.length : left) / order.length;
 }
 
 // Whether the food in store (sheaves counted) falls short of the next harvest and the years to spare.

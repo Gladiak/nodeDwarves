@@ -172,7 +172,7 @@ function checkPanels(config) {
       })));
       checkScreen(frame, `${label} ${columns}x${rows}`);
       if (label === 'transition') assert(frame.includes('NUOVA FRONTIERA'), `${label} ${columns}x${rows}: panel missing`);
-      if (label === 'eventLog') assert(/Nascita|Costruzione|Meteo|Unione|Sociale/.test(frame), `${label} ${columns}x${rows}: no Italian event text`);
+      if (label === 'eventLog') assert(/Nascita|Costruzione|Meteo|Unione|Sociale|incursione|mercante riparte|Fase dello scisma/.test(frame), `${label} ${columns}x${rows}: no Italian event text`);
     }
     assert.equal(JSON.stringify(state), before, `${columns}x${rows}: drawing changed the state`);
   }

@@ -26,6 +26,7 @@ const { seedSettings, saveSeed, takeSeed, eatSeed } = require('./seed_corn');
 const { getLeverSetting } = require('../council/levers');
 const { reapingSettings, reapingTasks, standingParts, cutPart } = require('./reaping');
 const { fieldsToSow, learnHarvest, restSpareFields } = require('./sowing_plan');
+const { barnGap, barnSettings } = require('./full_barn');
 
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 
@@ -397,6 +398,9 @@ function planFields(state, config, runtime, settings) {
     const maxShare = Math.min(1, Math.max(0, Number.isFinite(Number(fishing.maxShare)) ? Number(fishing.maxShare) : 0.35));
     if (fish > 0) yearNeed = Math.max(yearNeed * (1 - maxShare), yearNeed - fish);
   }
+  // A barn to fill (`agriculture.barn.fields`): the food missing from it comes from the next harvests.
+  const barn = barnSettings(config);
+  if (barn.fields.enabled) yearNeed += barnGap(state, config, barn).food / barn.fields.fillYears;
   // Q1: fields resting in fallow yield nothing this year, so only the producing ones cover the need.
   const producing = existing.filter((field) => !(field.crop && field.crop.resting));
   // STRUGGLE.md: the harvest also has to give back the seed it was sown with.

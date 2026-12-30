@@ -64,8 +64,9 @@ function heldKeys(state) {
 }
 
 // Offer the pending v2 work to idle dwarves (nearest first, highest priority first); returns the
-// dwarves still idle. `eligible(dwarf, task)` lets castes (V9) restrict who may take a task.
-function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null, filter = null) {
+// dwarves still idle. `eligible(dwarf, task)` lets castes (V9) restrict who may take a task; `landReach` stands in for
+// `workPlan.landReach` when given.
+function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null, filter = null, landReach = null) {
   if (providers.size === 0 || idleDwarves.length === 0) {
     return idleDwarves;
   }
@@ -83,7 +84,7 @@ function assignV2Tasks(state, config, runtime, idleDwarves, eligible = null, fil
   }
   tasks.sort((a, b) => (Number(b.priority || 0) - Number(a.priority || 0)) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const free = idleDwarves.slice();
-  if (config.workPlan && config.workPlan.nearestWork === true) return handOutNearest(state, config, tasks, free, eligible);
+  if (config.workPlan && config.workPlan.nearestWork === true) return handOutNearest(state, config, tasks, free, eligible, landReach);
   for (const task of tasks) {
     if (free.length === 0) break;
     let best = -1;
@@ -143,9 +144,9 @@ function nearestIndex(list, place, at, allowed) {
 // own fields. In the tasks' own order the whole colony would walk to one field after another across the map. With
 // hands to spare each task calls the nearest hand, as without the switch. Fields and herds farther than
 // `workPlan.landReach` cells from every free hand wait: a village with nobody left near it is left to itself.
-function handOutNearest(state, config, tasks, free, eligible) {
+function handOutNearest(state, config, tasks, free, eligible, landReach = null) {
   let from = 0;
-  const reach = Number(config.workPlan.landReach) || 0;
+  const reach = landReach === null ? Number(config.workPlan.landReach) || 0 : landReach;
   const inReach = (dwarf, task) => !(reach > 0) || !LAND_WORK.has(task.provider)
     || Math.abs(dwarf.x - task.target.x) + Math.abs(dwarf.y - task.target.y) <= reach;
   while (from < tasks.length && free.length > 0) {
