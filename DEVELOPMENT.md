@@ -116,12 +116,13 @@ a new piece needs no training to work.
 **Left over, not planned:** predators that take animals from the farms in a harsh winter (R7), a mortality curve and the
 risks of birth (R8), stores of place, one per village (R9, needs its own design), winter fuel, longer lives (the user's).
 
-## 2. Where the game stands (released: v4.2.0; 4.4.0 "Hunger and High Water" ready for its release)
+## 2. Where the game stands (v4.4.0)
 
 The Seven Kingdoms mode (the World map, its holds and the realm reborn) was removed on 2026-12-28 at the user's request
 (E336): the game is the single colony. What this section and the evidence rows say of the World map's holds is history.
 
-Since 4.2.0, not yet released (branch `realism`, version 4.4.0): a colony that struggles (`STRUGGLE.md`, E299-E308,
+Game 4.4.0 "Hunger and High Water" (2026-12-31, with the work of 4.3.0, never released) is the 4.2.0 game below
+with a colony that struggles (`STRUGGLE.md`, E299-E308,
 on since 2026-12-23): seed corn, threshing, reaping by a gang, sowing what the hands can reap, droughts that reach
 watered fields, the long rains, murrain, weakness and frailty in hunger, short rations, births as families live them,
 yields on one scale of calories, famines told in the Event Log and on the map, and the field and water work mended.
@@ -1336,6 +1337,7 @@ The state of the game as of v3.3.0 (each line an adopted decision; the reasons a
 | 2026-12-31 | - | The dependencies' security advisories closed (the user): `ws` 8.23.4 at the top level (the map export's, never in the app), and in `desktop/` `overrides` for electron-builder 26.18.0's `tar` 8.2, `minimatch` 11 and `semver` 7.8.6 (build tools, never in the app); `npm audit` finds none in either. The Apple silicon DMG built with them passes its checksum, signature, smoke test and map export, and the terminal's export draws. The Windows and Linux apps were prepared but their installers were not built on this Mac, which lacks Rosetta for `makensis` and the AppImage tool: the release workflow's validation run covers them. |
 | 2026-12-31 | E348 | The start-menu presets rechecked on game 4.4.0: nine take the tier they now measure (Arena of Stone and The Great Range Gentle; Crowded Hearth and Canyon Plateau Hard; Dry Stone, Hungry Hills, Iron Winter, Lean Years and The Last Hold Expert). |
 | 2026-12-31 | E349 | The festive menu is on by default from 8 December (the day the tree goes up in Italy) to 6 January (Epiphany), with an Options choice to switch it off (the user: "Sì, inseriscila"). Presentation only: colonies, saves and training are untouched. |
+| 2026-12-31 | - | Game 4.4.0 "Hunger and High Water" released from `main` (the user). The validation run on 450517b passed for Windows, Linux and the Intel Mac; its Apple silicon job never started, for want of a free GitHub runner, and the user chose to let the tag's own run test the four packages, which publishes only if all pass. The suite 53 of 53 and the window's smoke test pass on 13efb08. |
 
 ## Desktop release workflow
 
