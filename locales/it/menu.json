@@ -4,6 +4,16 @@
   "world_title": "IL MONDO DI NODEDWARVES",
   "stories": "OGNI MONTAGNA HA LE SUE STORIE",
   "resize": "Allarga per vedere il menu",
+  "festive": {
+    "wait": { "lead": "SCAVA A FONDO · ACCENDI IL FUOCO", "wish": "{count} GIORNI A NATALE" },
+    "eve": { "lead": "SCAVA A FONDO · ACCENDI IL FUOCO", "wish": "DOMANI È LA VIGILIA" },
+    "christmas": { "lead": "POSA IL PICCONE · ALZA IL BOCCALE", "wish": "BUON NATALE" },
+    "holidays": { "lead": "POSA IL PICCONE · ALZA IL BOCCALE", "wish": "BUONE FESTE" },
+    "year_end": { "lead": "FUOCHI SULLE VETTE · BOCCALI COLMI", "wish": "BUONA FINE D’ANNO" },
+    "new_year": { "lead": "FUOCHI SULLE VETTE · BOCCALI COLMI", "wish": "BUON ANNO NUOVO" },
+    "new_year_days": { "lead": "SCAVA A FONDO · BEVI FORTE", "wish": "BUON ANNO NUOVO" },
+    "epiphany": { "lead": "EPIFANIA · CARBONE PER TUTTI", "wish": "E I NANI ESULTANO" }
+  },
   "titles": {
     "main": "UNA MONTAGNA TI ATTENDE",
     "new": "FONDA UNA NUOVA ROCCA",

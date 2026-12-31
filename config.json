@@ -19,6 +19,38 @@
         "enabled": true,
         "frame_ms": 250
       },
+      "festive": {
+        "enabled": true,
+        "christmas": "12-25",
+        "moments": [
+          { "id": "wait", "from": "12-08", "until": "12-22", "snow": 0.6 },
+          { "id": "eve", "from": "12-23", "until": "12-23", "snow": 0.6 },
+          { "id": "christmas", "from": "12-24", "until": "12-26", "snow": 1, "star": true },
+          { "id": "holidays", "from": "12-27", "until": "12-30", "snow": 0.8, "star": true },
+          { "id": "year_end", "from": "12-31", "until": "12-31", "snow": 0.35, "star": true, "fireworks": true },
+          { "id": "new_year", "from": "01-01", "until": "01-01", "snow": 0.35, "star": true, "fireworks": true },
+          { "id": "new_year_days", "from": "01-02", "until": "01-05", "snow": 0.5 },
+          { "id": "epiphany", "from": "01-06", "until": "01-06", "snow": 0.35, "coal": true }
+        ],
+        "snow": { "density": 0.022 },
+        "dusting": { "land": 0.06, "heights": 0.16, "grain": 0.14 },
+        "bulbs": { "spacing": 4 },
+        "beacons": {
+          "days_each": 3,
+          "reach": 5,
+          "spacing": 12,
+          "places": [[0.22, 0.84], [0.05, 0.1], [0.88, 0.95], [0.3, 0.05], [0.38, 0.95], [0.06, 0.93]]
+        },
+        "fireworks": {
+          "cycle_frames": 18,
+          "size": 5,
+          "places": [[0.1, 0.12], [0.9, 0.13], [0.83, 0.56], [0.33, 0.11], [0.66, 0.12], [0.55, 0.87]]
+        },
+        "symbols": {
+          "extended": { "bulb": "●", "star": "★", "lamp": "•", "fire": "¡", "flakes": ["•", "∙", "·"], "drift": ["▁", "▂"] },
+          "classic": { "bulb": "•", "star": "☼", "lamp": "•", "fire": "¡", "flakes": ["•", "∙", "·"], "drift": ["_", "_"] }
+        }
+      },
       "difficulty": [
         {
           "label": "Gentle start",
@@ -224,6 +256,16 @@
         "detail": "Nights fall over the map: the land darkens and lantern light glows warm around villages, houses and roads.",
         "choices": [
           { "label": "On", "value": true },
+          { "label": "Off", "value": false }
+        ]
+      },
+      {
+        "id": "seasonal_decor",
+        "label": "Seasonal decorations",
+        "path": "startup.menu.festive.enabled",
+        "detail": "From 8 December to 6 January the start menu dresses up by itself: snow, coloured lights, fires on the peaks, fireworks at New Year. It follows this computer's date; your colonies never change.",
+        "choices": [
+          { "label": "Automatic", "value": true },
           { "label": "Off", "value": false }
         ]
       },
@@ -2000,6 +2042,15 @@
             "menu_torch_a": "\u001b[38;2;228;190;122m",
             "menu_torch_b": "\u001b[38;2;233;136;80m",
             "menu_torch_c": "\u001b[38;2;249;215;144m",
+            "festive_snow": "\u001b[38;2;226;231;246m",
+            "festive_flake": "\u001b[38;2;236;240;252m",
+            "festive_bulb_a": "\u001b[38;2;237;95;105m",
+            "festive_bulb_b": "\u001b[38;2;249;218;146m",
+            "festive_bulb_c": "\u001b[38;2;140;207;127m",
+            "festive_bulb_d": "\u001b[38;2;125;170;248m",
+            "festive_coal": "\u001b[38;2;91;96;120m",
+            "festive_fir": "\u001b[38;2;104;146;116m",
+            "festive_trunk": "\u001b[38;2;150;116;86m",
             "guild_star": "\u001b[38;2;110;115;141m",
             "guild_star_bright": "\u001b[38;2;244;219;214m",
             "guild_far": "\u001b[38;2;104;109;138m",
@@ -2269,6 +2320,15 @@
         "menu_torch_a": "\u001b[38;2;255;179;71m",
         "menu_torch_b": "\u001b[38;2;255;120;20m",
         "menu_torch_c": "\u001b[38;2;255;214;122m",
+        "festive_snow": "\u001b[38;2;232;236;242m",
+        "festive_flake": "\u001b[38;2;240;244;250m",
+        "festive_bulb_a": "\u001b[38;2;224;84;72m",
+        "festive_bulb_b": "\u001b[38;2;255;204;92m",
+        "festive_bulb_c": "\u001b[38;2;120;196;104m",
+        "festive_bulb_d": "\u001b[38;2;96;156;232m",
+        "festive_coal": "\u001b[38;2;84;94;104m",
+        "festive_fir": "\u001b[38;2;92;140;92m",
+        "festive_trunk": "\u001b[38;2;142;108;70m",
         "guild_star": "\u001b[38;2;120;132;150m",
         "guild_star_bright": "\u001b[38;2;232;226;208m",
         "guild_far": "\u001b[38;2;74;90;110m",

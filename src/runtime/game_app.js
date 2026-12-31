@@ -74,8 +74,9 @@ function windowEffects(config) {
 // key, with the session kept in this one object instead of module globals, so a host (the terminal, or the
 // desktop window's game host) can run it. `argv` are the launch flags; `rootDir` is the repository's root;
 // `dataDir`, when given, the folder the game writes to instead of `rootDir` (the packaged desktop app's user data),
-// and `picturesDir` the one its map pictures go to (the user's Pictures/NodeDwarves).
-function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..', '..'), dataDir = null, picturesDir = null } = {}) {
+// and `picturesDir` the one its map pictures go to (the user's Pictures/NodeDwarves); `now` gives the date the start
+// menu's festive season follows.
+function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..', '..'), dataDir = null, picturesDir = null, now = () => new Date() } = {}) {
   if (dataDir) setDataRoot(dataDir, { pictures: picturesDir });
   const writeDir = getDataRoot(rootDir);
   const picturesDirectory = getPicturesRoot(rootDir);
@@ -160,7 +161,7 @@ function createGameApp(host, { argv = [], rootDir = path.resolve(__dirname, '..'
     const baseConfig = withPreferences(fileConfig, readPreferences(preferencesPath));
     saveSettings = getSaveSettings(baseConfig);
     startSession(await showStartMenu(baseConfig, saveSettings, { preferencesPath, input: host.input, output: host.output,
-      worldSize: host.worldSize, onHits: host.setHits || null, writeScreen: screenWriter() }));
+      worldSize: host.worldSize, onHits: host.setHits || null, writeScreen: screenWriter(), now }));
   }
 
   // Build or resume the chosen colony with the player's current options, then start the frame loop.

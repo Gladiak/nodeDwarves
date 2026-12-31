@@ -79,6 +79,14 @@
         "false": "No"
       }
     },
+    "seasonal_decor": {
+      "label": "Decorazioni di stagione",
+      "detail": "Dall'8 dicembre al 6 gennaio il menu iniziale si veste a festa da solo: neve, luci colorate, falò sulle vette, fuochi d'artificio a Capodanno. Segue la data di questo computer; le tue colonie non cambiano.",
+      "choices": {
+        "true": "Automatiche",
+        "false": "Spente"
+      }
+    },
     "autosave": {
       "label": "Autosalvataggio",
       "detail": "Ogni quanto la colonia viene salvata mentre giochi.",

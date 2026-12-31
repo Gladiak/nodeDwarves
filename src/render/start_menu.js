@@ -12,6 +12,7 @@ const { mapBackground } = require('./map/cartography');
 const { buildSeasonalColorContext, resolveSeasonalTerrainColorKey } = require('./map/seasonal_colors');
 const { t } = require('../i18n');
 const { keycapInputs } = require('./panels/key_bar');
+const { createFestive, dustWithSnow, festiveSettings } = require('./festive_menu');
 
 // Three-row block letters for the title; each glyph is drawn with half blocks.
 const LOGO_FONT = {
@@ -75,25 +76,35 @@ function resolveDifficulty(config, label) {
 function cellHash(x, y, frame) {
   let value = (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ Math.imul(frame + 1, 83492791)) >>> 0;
   value = Math.imul(value ^ (value >>> 13), 1274126177) >>> 0;
-  return value ^ (value >>> 16);
+  return (value ^ (value >>> 16)) >>> 0;
 }
 
-// Build the decorative world with the same terrain generator, symbols and seasonal palette as the game.
-function buildAtlas(config, width, height, colors, dim) {
+// The middle tick of the first winter, for the festive menu's world; the first tick without a winter.
+function winterTick(config) {
+  const seasons = config.seasons || {};
+  const index = Array.isArray(seasons.order) ? seasons.order.indexOf('winter') : -1;
+  return index < 0 ? 1 : Math.floor((index + 0.5) * Math.max(1, Number(seasons.durationTicks) || 1));
+}
+
+// Build the decorative world with the same terrain generator, symbols and seasonal palette as the game; in the festive
+// season it is the same world in winter, with a dusting of snow.
+function buildAtlas(config, width, height, colors, dim, festive = false) {
   if (atlasCache && atlasCache.config === config && atlasCache.width === width && atlasCache.height === height
-      && atlasCache.colored === colors.enabled && atlasCache.dim === dim) return atlasCache;
+      && atlasCache.colored === colors.enabled && atlasCache.dim === dim
+      && atlasCache.festive === festive) return atlasCache;
   const atlasConfig = { ...config, display: { ...config.display,
     terrain: { ...config.display.terrain, enabled: true, seed: config.startup?.background_seed || 707 } } };
   const runtime = { gridWidth: width, gridHeight: height, mapInset: null };
   const terrain = withSessionRandom(createSessionRandom(707), () => createTerrain(atlasConfig, runtime));
   // Match the first playable frame; without a season, the grid falls back to saturated base colors.
-  const atlasState = { terrain, tick: 1, roads: null };
+  const atlasState = { terrain, tick: festive ? winterTick(atlasConfig) : 1, roads: null };
   updateSeason(atlasState, atlasConfig);
   const seasonal = buildSeasonalColorContext(atlasState, atlasConfig, terrain, colors);
   // The cartography's water and shading backgrounds fade with the land towards the map's own background.
   const ground = mapBackground(atlasConfig);
-  const grid = buildGridBase(atlasState, atlasConfig, runtime, colors, '.').map((row) => row.map((cell) => dimCell(cell, dim, ground)));
-  atlasCache = { config, width, height, colored: colors.enabled, dim, grid, terrain, seasonal };
+  let grid = buildGridBase(atlasState, atlasConfig, runtime, colors, '.').map((row) => row.map((cell) => dimCell(cell, dim, ground)));
+  if (festive) grid = dustWithSnow(grid, terrain.types, colors, festiveSettings(config));
+  atlasCache = { config, width, height, colored: colors.enabled, dim, festive, grid, terrain, seasonal, ground };
   return atlasCache;
 }
 
@@ -156,7 +167,9 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
   const colors = suppliedConfig ? getColorConfig(config) : { enabled: false };
   const menu = getMenuSettings(config);
   const frameIndex = Number.isFinite(model.frame) ? model.frame : null;
-  const atlas = buildAtlas(config, width, height, colors, colors.enabled ? menu.backgroundDim : 1);
+  // The day's festive moment (`festiveMoment`), chosen by the caller; none on an ordinary day.
+  const moment = festiveSettings(config) ? model.festive || null : null;
+  const atlas = buildAtlas(config, width, height, colors, colors.enabled ? menu.backgroundDim : 1, Boolean(moment));
   const rows = atlas.grid.map((row) => row.slice());
   const frameStyle = config.display.frame || {};
   const framed = width >= 30 && height >= 16;
@@ -197,7 +210,10 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
   const top = areaTop + Math.max(0, Math.floor((areaHeight - panelHeight - shadow) / 2));
   const panel = { left, top, width: panelWidth, height: panelHeight };
 
-  drawVillages(rows, atlas, config, colors, menu, panel, width, height, framed);
+  const villages = drawVillages(rows, atlas, config, colors, menu, panel, width, height, framed);
+  const festive = moment ? createFestive({ rows, types: atlas.terrain.types, villages, colors, config, moment, panel, width, height,
+    framed, frame: menu.animations ? frameIndex : null, ground: atlas.ground }) : null;
+  if (festive) festive.drawWorld();
   if (framed) {
     put(0, 0, (frameStyle.topLeft || '+') + (frameStyle.horizontal || '-').repeat(width - 2) + (frameStyle.topRight || '+'), 'frame');
     put(0, height - 1, (frameStyle.bottomLeft || '+') + (frameStyle.horizontal || '-').repeat(width - 2) + (frameStyle.bottomRight || '+'), 'frame');
@@ -214,9 +230,10 @@ function renderStartMenu(model, width, height, suppliedConfig, out = null) {
     }
   }
   drawPanelBox(put, panel, frameStyle);
+  if (festive) festive.drawBorder(put, Boolean(layout && layout.spaced));
   // A ready-made coloured cell (a map preview's), inside the screen.
   const cell = (x, y, value) => { if (y >= 0 && y < height && x >= 0 && x < width) rows[y][x] = value; };
-  const ui = { put, cell, panel, colors, config, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4,
+  const ui = { put, cell, panel, colors, config, festive, frameIndex, menu, x: left + 2, innerWidth: panelWidth - 4,
     hits: out ? [] : null, selected: model.selected };
   if (custom) model.drawPanel(ui);
   else if (main) drawMain(ui, model, layout);
@@ -294,6 +311,7 @@ function drawMain(ui, model, layout) {
   if (layout.logo === 3) {
     const logoLeft = ui.x + Math.floor((ui.innerWidth - LOGO_WIDTH) / 2);
     LOGO.forEach((line, index) => put(logoLeft, y + index, line, LOGO_KEYS[index], 'menu_background'));
+    if (ui.festive) ui.festive.capLogo(logoLeft, y, LOGO[0]);
     const animated = ui.frameIndex !== null && ui.menu.animations;
     [logoLeft - 3, logoLeft + LOGO_WIDTH + 2].forEach((x, side) => {
       const phase = animated ? cellHash(side, 0, ui.frameIndex) : side;
@@ -306,7 +324,10 @@ function drawMain(ui, model, layout) {
     y += 1;
   }
   if (layout.spaced) y += 1;
-  if (layout.tagline) {
+  if (layout.tagline && ui.festive) {
+    drawGreeting(ui, y, ui.festive.moment);
+    y += 1;
+  } else if (layout.tagline) {
     const tagline = t(ui.config, 'menu.tagline');
     centerText(ui, y, ui.innerWidth >= Array.from(tagline).length ? tagline : t(ui.config, 'menu.tagline_short'), 'menu_muted');
     y += 1;
@@ -332,6 +353,18 @@ function drawMain(ui, model, layout) {
   if (version && panel.width >= Array.from(version).length * 2 + 12) {
     put(panel.left + panel.width - 3 - Array.from(version).length, panel.top + panel.height - 1, version, 'menu_muted', 'menu_background');
   }
+}
+
+// The day's greeting in the tagline's place: two muted lines of the motto's kind, then the wish in gold (the wish alone
+// where the whole does not fit).
+function drawGreeting(ui, y, moment) {
+  const lead = `${t(ui.config, `menu.festive.${moment.id}.lead`)} \u00b7 `;
+  const wish = t(ui.config, `menu.festive.${moment.id}.wish`, { count: moment.count });
+  const length = Array.from(lead + wish).length;
+  if (length > ui.innerWidth) { centerText(ui, y, wish, 'menu_ornament'); return; }
+  const start = ui.x + Math.floor((ui.innerWidth - length) / 2);
+  ui.put(start, y, lead, 'menu_muted', 'menu_background');
+  ui.put(start + Array.from(lead).length, y, wish, 'menu_border', 'menu_background');
 }
 
 // "──── TITLE ────" heading with ornament-colored rules.
@@ -791,7 +824,8 @@ function drawMiniMap(ui, map, x, y, width, height) {
   }
 }
 
-// Villages and roads drawn only where they fit beside the panel; the world behind the menu stands still.
+// Villages and roads drawn only where they fit beside the panel; the world behind the menu stands still. Returns the
+// villages drawn (their centres and names).
 function drawVillages(rows, atlas, config, colors, menu, panel, width, height, framed) {
   const overlay = colors.enabled ? Math.sqrt(menu.backgroundDim) : 1;
   const margin = framed ? 1 : 0;
@@ -836,6 +870,7 @@ function drawVillages(rows, atlas, config, colors, menu, panel, width, height, f
       tile(x + dx, y + 2, ':', key);
     }
   }
+  return villages;
 }
 
 

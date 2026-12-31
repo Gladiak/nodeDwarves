@@ -135,8 +135,11 @@ Esc goes back.
   Markdown with each Age's map as a picture (in `chronicles/books/`). Pages are written with every save and at the
   end of every Age, and stay when a save is deleted.
 - ⚙️ **Options** (←/→): 🇬🇧 English or 🇮🇹 Italiano, speed, colours and theme, a colour-blind palette, weather, day and
-  night, ruins, tracks and footpaths, the map's look and glyphs, autosave and the tips for new players. They never
-  change the simulation.
+  night, ruins, tracks and footpaths, the map's look and glyphs, seasonal decorations, autosave and the tips for new
+  players. They never change the simulation.
+- 🎄 **From 8 December to 6 January** the menu dresses up by itself: snow, coloured lights, a fire more on the peaks
+  every three days until Christmas, fireworks at New Year and coal for Epiphany, which every dwarf calls a fine
+  present. It follows your computer's date; **Options** switches it off.
 
 A new colony's world is as large as your terminal; on one larger than 190×60 its rivers and its walkers' pace grow
 with it, so a large valley plays like the measured one. A colony founded in the window is a 266×80 world, drawn as

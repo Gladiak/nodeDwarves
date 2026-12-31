@@ -17,6 +17,7 @@ const {
   renderStartMenu, getMenuSettings, resolveDifficulty, estimateListBody, listPanelWidth, scenarioMapSize, grownMapSize,
   cardMapColumns,
 } = require('../render/start_menu');
+const { festiveMoment } = require('../render/festive_menu');
 const { clamp } = require('../utils');
 const { getTerminalSize } = require('../runtime');
 const { createScreen } = require('../render/screen');
@@ -233,6 +234,20 @@ function readPath(config, key) {
   return key.split('.').reduce((value, part) => (value && typeof value === 'object' ? value[part] : undefined), config);
 }
 
+// The terminal text that turns one frame's rows of cells into the next one's: every run of changed cells written at
+// its place.
+function changedCells(before, after) {
+  let text = '';
+  after.forEach((cells, y) => {
+    for (let x = 0; x < cells.length; x += 1) {
+      if (cells[x] === before[y][x]) continue;
+      if (x === 0 || cells[x - 1] === before[y][x - 1]) text += `\x1b[${y + 1};${x + 1}H`;
+      text += cells[x];
+    }
+  });
+  return text;
+}
+
 // Keep raw input, resize and menu errors local until a game has actually been selected.
 function showStartMenu(config, settings, options = {}) {
   const input = options.input || process.stdin;
@@ -273,13 +288,16 @@ function showStartMenu(config, settings, options = {}) {
   let frame = 0;
   let finished = false;
   let items;
+  // The festive season's day (`startup.menu.festive`), read again at every frame so the menu follows midnight; a caller
+  // that gives no clock (`options.now`) always gets the ordinary menu.
+  const festive = () => (options.now ? festiveMoment(liveConfig, options.now()) : null);
   const model = () => {
     let title; let keys;
     const tr = (key, params) => t(liveConfig, key, params);
     if (screen === 'annals') {
       items = [];
-      return annalsModel({ ...annals, message: annals.message || message }, liveConfig, output.columns || 80,
-        Math.max(1, (output.rows || 30) - 1));
+      return { ...annalsModel({ ...annals, message: annals.message || message }, liveConfig, output.columns || 80,
+        Math.max(1, (output.rows || 30) - 1)), frame: getMenuSettings(liveConfig).animations ? frame : null, festive: festive() };
     }
     if (screen === 'new') {
       title = tr('menu.titles.new');
@@ -323,7 +341,7 @@ function showStartMenu(config, settings, options = {}) {
       returnAction = null;
     }
     return { screen, title, items, selected, message, keys: keyHints(liveConfig, keys), version: `v${GAME_VERSION}`,
-      frame: getMenuSettings(liveConfig).animations ? frame : null,
+      frame: getMenuSettings(liveConfig).animations ? frame : null, festive: festive(),
       empty: screen === 'load' ? tr('menu.empty_load') : undefined, minBody: listBody() };
   };
   // The map studio's screen: its step's rows with the card of the world the choices draw (the preview requested
@@ -410,7 +428,8 @@ function showStartMenu(config, settings, options = {}) {
     requestPreviews();
   };
   let previousRows = null;
-  // Full redraw on input and resize; animation frames rewrite only the rows that changed.
+  // Full redraw on input and resize; animation frames rewrite only the cells that changed (each carries its own
+  // colours), so falling snow costs the terminal a few kilobytes a frame and not the whole screen.
   // All list screens share the height of the tallest one, so moving between them never resizes the panel.
   const listBody = () => {
     const innerWidth = listPanelWidth(liveConfig, output.columns || 80) - 4;
@@ -427,7 +446,7 @@ function showStartMenu(config, settings, options = {}) {
     const width = output.columns || 80;
     const height = Math.max(1, (output.rows || 30) - 1);
     const hits = options.onHits && !animationOnly;
-    const out = hits || options.writeScreen ? {} : null;
+    const out = {};
     const text = renderStartMenu(model(), width, height, liveConfig, out);
     if (hits) {
       screenHits = { hits: out.hits || [], wheel: out.wheel || null };
@@ -439,12 +458,12 @@ function showStartMenu(config, settings, options = {}) {
       previousRows = null;
       return;
     }
-    const lines = text.split('\n');
-    if (animationOnly && previousRows && previousRows.length === lines.length) {
-      const changed = lines.map((line, index) => (line === previousRows[index] ? '' : `\x1b[${index + 1};1H${line}`)).join('');
+    const rows = out.lines ? out.lines.map((line) => line.cells) : null;
+    if (animationOnly && previousRows && rows && previousRows.length === rows.length) {
+      const changed = changedCells(previousRows, rows);
       if (changed) output.write(changed);
     } else output.write('\x1b[H' + text);
-    previousRows = lines;
+    previousRows = rows;
   };
   const syncAnimation = () => {
     clearInterval(animationTimer);

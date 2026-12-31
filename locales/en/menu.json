@@ -4,6 +4,16 @@
   "world_title": "THE WORLD OF NODEDWARVES",
   "stories": "A MOUNTAIN KEEPS ITS STORIES",
   "resize": "Resize to view menu",
+  "festive": {
+    "wait": { "lead": "DIG DEEP · LIGHT THE FIRE", "wish": "{count} DAYS TO CHRISTMAS" },
+    "eve": { "lead": "DIG DEEP · LIGHT THE FIRE", "wish": "CHRISTMAS EVE IS TOMORROW" },
+    "christmas": { "lead": "DROP THE PICK · RAISE THE TANKARD", "wish": "MERRY CHRISTMAS" },
+    "holidays": { "lead": "DROP THE PICK · RAISE THE TANKARD", "wish": "HAPPY HOLIDAYS" },
+    "year_end": { "lead": "FIRES ON THE PEAKS · FULL TANKARDS", "wish": "THE YEAR'S LAST NIGHT" },
+    "new_year": { "lead": "FIRES ON THE PEAKS · FULL TANKARDS", "wish": "HAPPY NEW YEAR" },
+    "new_year_days": { "lead": "DIG DEEP · DRINK HARD", "wish": "HAPPY NEW YEAR" },
+    "epiphany": { "lead": "EPIPHANY · COAL FOR EVERYONE", "wish": "AND THE DWARVES REJOICE" }
+  },
   "titles": {
     "main": "A MOUNTAIN AWAITS",
     "new": "FOUND A NEW HOLD",
