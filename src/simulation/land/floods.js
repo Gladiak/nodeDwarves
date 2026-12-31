@@ -80,8 +80,8 @@ function drown(state, config, record, victims) {
 
 // What the Event Log says of a flood: only what the water reached.
 function floodMessage(fields, houses) {
-  const reached = [fields > 0 ? `${fields} fields` : '', houses > 0 ? `${houses} houses` : ''].filter(Boolean);
-  return `Flood: the river overflowed its plain${reached.length ? `; ${reached.join(' and ')} under water` : ''}`;
+  const reached = [fields > 0 ? `fields under water: ${fields}` : '', houses > 0 ? `houses under water: ${houses}` : ''].filter(Boolean);
+  return ['Flood: the river overflowed its plain', reached.join(', ')].filter(Boolean).join('; ');
 }
 
 function tell(state, config, type, message, metric, value) {

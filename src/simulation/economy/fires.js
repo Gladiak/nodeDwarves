@@ -62,6 +62,12 @@ function onSurface(dwarf) {
   return !dwarf.guildPartyId && !dwarf.tradeCaravanId;
 }
 
+// Whether a dwarf is far from its house whatever the hour: off the map or below ground (as in floods.js).
+function isAway(dwarf) {
+  const below = dwarf.underrealmDuty && dwarf.underrealmDuty.active !== false && Number(dwarf.underrealmDuty.depth || 0) > 0;
+  return Boolean(dwarf.expedition || below) || !onSurface(dwarf);
+}
+
 // Steps from a house to the water a bucket chain draws on: the nearest well, or fresh water by the layer.
 function waterSteps(state, wells, house) {
   let best = Infinity;
@@ -111,7 +117,9 @@ function burn(state, config, settings, record, start) {
   const burntIds = new Set(burnt.map((house) => house.id));
   const victims = [];
   for (const dwarf of state.dwarves) {
-    if (dwarf.homeId && burntIds.has(dwarf.homeId) && settings.deathRisk > 0 && Math.random() < settings.deathRisk) victims.push(dwarf);
+    if (!dwarf.homeId || !burntIds.has(dwarf.homeId) || settings.deathRisk <= 0) continue;
+    // The draw is made for every resident; one away with a caravan, a party or below ground is not in the house.
+    if (Math.random() < settings.deathRisk && !isAway(dwarf)) victims.push(dwarf);
   }
   if (victims.length) {
     const ids = new Set(victims.map((dwarf) => dwarf.id));
@@ -142,7 +150,7 @@ function burn(state, config, settings, record, start) {
   const tick = Number(state.tick || 0);
   record.history = [...record.history, { tick, house: start.id, helpers: first.helpers, water: first.steps, burnt: burnt.length, saved, deaths: victims.length }].slice(-12);
   const message = burnt.length
-    ? `Fire: ${start.id} burnt down; ${burnt.length} houses lost, ${victims.length} dead`
+    ? `Fire: ${start.id} burnt down; houses lost: ${burnt.length}, dead: ${victims.length}`
     : `Fire: ${start.id} caught fire; ${first.helpers} dwarves put it out`;
   emitSecondaryEvent(state, config, {
     type: burnt.length ? 'disaster.fire' : 'disaster.fire_out',
@@ -179,4 +187,4 @@ function rebuiltBeds(config, house) {
   return getHouseCapacity(houseConfig, num(house.level, 1), houseConfig.capacity);
 }
 
-module.exports = { fireSettings, canBurn, updateFires, saveChance, rebuiltBeds };
+module.exports = { fireSettings, canBurn, updateFires, saveChance, rebuiltBeds, isAway };

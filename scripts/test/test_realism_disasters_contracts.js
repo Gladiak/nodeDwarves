@@ -111,12 +111,16 @@ function checkPure() {
   const { state, config } = handWorld();
   // The Event Log names only what the water reached, in Italian too.
   const italian = { ...config, display: { ...config.display, language: 'it' } };
-  for (const [fields, houses] of [[3, 2], [3, 0], [0, 2], [0, 0]]) {
+  for (const [fields, houses] of [[3, 2], [3, 0], [0, 2], [0, 0], [1, 1]]) {
     const message = floodMessage(fields, houses);
     const text = translateEventText(message, italian);
     assert.ok(!/\b0\b/.test(message) && !/\b0\b/.test(text), `no zero in "${text}"`);
     assert.ok(text.startsWith('Alluvione:') && text.includes('campi') === fields > 0 && text.includes('case') === houses > 0, text);
   }
+  assert.ok(!/\b1 (fields|houses)\b/.test(floodMessage(1, 1)), 'one field is not "1 fields"');
+  // A log saved before the counts were reworded is still read in Italian.
+  assert.ok(translateEventText('Fire: house_3 burnt down; 1 houses lost, 0 dead', italian).startsWith('Incendio:'), 'an older fire message');
+  assert.equal(translateEventText('Fire: house_3 burnt down; houses lost: 1, dead: 0', italian).includes('case perse: 1, morti: 0'), true, 'a fire in Italian');
   withoutRandom(() => {
     const settings = plainLib.floodSettings(config);
     const plain = plainLib.floodPlain(state, settings);
@@ -154,6 +158,27 @@ function checkPure() {
     assert.ok(!fires.canBurn(fire, { ...house, level: fire.stoneLevel }), 'a stone house never burns');
     assert.ok(!fires.canBurn(fire, { ...house, walls: 'stone' }) && fires.canBurn(fire, house), 'stone walls never burn, wood does');
   });
+}
+
+// A fire takes only residents who can be at home: not a caravan's carrier, a guild party, an expedition or a crew below.
+function checkFireVictims() {
+  const config = gameConfig(false);
+  const game = play(config, 1500);
+  const residentsOf = (house) => game.dwarves.filter((dwarf) => dwarf.homeId === house.id);
+  const house = game.structures.find((structure) => structure.type === 'house' && residentsOf(structure).length >= 2);
+  assert.ok(house, 'a house with two residents');
+  const residents = residentsOf(house);
+  const away = [{ tradeCaravanId: 'c1' }, { guildPartyId: 'p1' }, { expedition: { id: 'e1' } }, { underrealmDuty: { active: true, depth: 2 } }];
+  assert.ok(away.every((mark) => fires.isAway({ id: 'd', ...mark })), 'away in every way');
+  assert.ok(!fires.isAway({ id: 'd' }) && !fires.isAway({ id: 'd', underrealmDuty: { active: false, depth: 2 } }), 'at home');
+  residents[0].tradeCaravanId = 'c1';
+  config.disasters.fires = { ...config.disasters.fires, enabled: true, chancePerHouseTick: 1, deathRisk: 1, saveMax: 0, seasons: [game.season.name] };
+  const original = Math.random;
+  Math.random = mulberry32(SEED);
+  try { fires.updateFires(game, config); } finally { Math.random = original; }
+  assert.ok(house.damage && house.damage.kind === 'fire', 'the house burnt down');
+  assert.ok(game.dwarves.includes(residents[0]), 'the carrier on the road lives');
+  assert.ok(!game.dwarves.includes(residents[1]), 'the resident at home dies');
 }
 
 function checkOff() {
@@ -476,6 +501,8 @@ checkPure();
 console.log(`ok checkPure (${Date.now() - started} ms)`);
 checkOff();
 console.log(`ok checkOff (${Date.now() - started} ms)`);
+checkFireVictims();
+console.log(`ok checkFireVictims (${Date.now() - started} ms)`);
 checkGreat();
 console.log(`ok checkGreat (${Date.now() - started} ms)`);
 const on = checkOn();

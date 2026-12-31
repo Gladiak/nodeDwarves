@@ -405,7 +405,7 @@
       {
         "id": "crowded_hearth",
         "name": "Crowded Hearth",
-        "difficulty": "Standard",
+        "difficulty": "Hard",
         "focus": "Housing and growth",
         "description": "Twenty settlers arrive together. Costlier, slower houses test the building economy.",
         "seed": null,
@@ -428,7 +428,7 @@
       {
         "id": "great_range",
         "name": "The Great Range",
-        "difficulty": "Standard",
+        "difficulty": "Gentle",
         "focus": "Under the peaks",
         "description": "One long mountain range splits the land; the hold rises in its shadow.",
         "seed": null,
@@ -452,7 +452,7 @@
       {
         "id": "canyon_plateau",
         "name": "Canyon Plateau",
-        "difficulty": "Standard",
+        "difficulty": "Hard",
         "focus": "Cliffs and mesas",
         "description": "High tablelands cut by canyons and scarps, with farmland on the rims.",
         "seed": null,
@@ -504,7 +504,7 @@
       {
         "id": "arena_of_stone",
         "name": "Arena of Stone",
-        "difficulty": "Standard",
+        "difficulty": "Gentle",
         "focus": "Champions and injuries",
         "description": "Larger tournaments, harder injuries and faster training test fighter rotation and recovery.",
         "seed": null,
@@ -559,7 +559,7 @@
       {
         "id": "dry_stone",
         "name": "Dry Stone",
-        "difficulty": "Challenging",
+        "difficulty": "Expert",
         "focus": "Water and drought",
         "description": "A dry land of steppe and few springs; droughts come often and thirst rises faster.",
         "seed": null,
@@ -574,7 +574,7 @@
       {
         "id": "hungry_hills",
         "name": "Hungry Hills",
-        "difficulty": "Challenging",
+        "difficulty": "Expert",
         "focus": "Food and winter",
         "description": "Thin soil, lean harvests and hard winters: a steady food supply is everything.",
         "seed": null,
@@ -704,7 +704,7 @@
       {
         "id": "iron_winter",
         "name": "Iron Winter",
-        "difficulty": "Hard",
+        "difficulty": "Expert",
         "focus": "Long cold",
         "description": "Winters bite hard and often: frozen harvests, hungry herds and cold homes.",
         "seed": null,
@@ -749,7 +749,7 @@
       {
         "id": "lean_years",
         "name": "Lean Years",
-        "difficulty": "Hard",
+        "difficulty": "Expert",
         "focus": "Hunger and thirst",
         "description": "Dwarves here eat and drink far more than anywhere else; the land must feed them all.",
         "seed": null,
@@ -817,7 +817,7 @@
       {
         "id": "last_hold",
         "name": "The Last Hold",
-        "difficulty": "Hard",
+        "difficulty": "Expert",
         "focus": "Survival",
         "description": "Six survivors, thin stores, hungry mouths, cruel years, raiders and a restless deep: keep the last hold alive.",
         "seed": null,

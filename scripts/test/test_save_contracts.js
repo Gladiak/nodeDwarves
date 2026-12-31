@@ -392,8 +392,11 @@ async function menuContracts(settings, directory) {
   input.emit('data', '\x1b'); input.emit('data', '['); input.emit('data', 'B');
   input.emit('data', '\r\r');
   // The scenario list opens on the free colony and is ordered by difficulty group: one step down is the next
-  // Standard preset in config order (crowded_hearth since the 3.6.0 relabel, E212).
-  assert.equal((await choice).scenarioId, 'crowded_hearth');
+  // Standard preset in config order, read from the config so that a relabel (E348) does not break it.
+  const presets = baseConfig.startup.scenarios;
+  const below = presets.slice(presets.findIndex((entry) => entry.id === 'free') + 1)
+    .find((entry) => entry.difficulty === 'Standard').id;
+  assert.equal((await choice).scenarioId, below);
   assert.equal(input.listenerCount('data'), 0);
   assert.equal(output.listenerCount('resize'), 0);
   // The free colony shows a world rolled when the menu opens; R rolls another and Enter founds exactly it.
@@ -408,14 +411,14 @@ async function menuContracts(settings, directory) {
   const rolled = showStartMenu(baseConfig, settings, { input, output, previews: false, drawSeed: () => 9 });
   input.emit('data', 'n\x1b[B');
   input.emit('data', 'r\r');
-  assert.deepEqual(await rolled, { scenarioId: 'crowded_hearth', seed: 9 });
+  assert.deepEqual(await rolled, { scenarioId: below, seed: 9 });
   const seededConfig = structuredClone(baseConfig);
-  seededConfig.startup.scenarios.find((entry) => entry.id === 'crowded_hearth').seed = 505;
+  seededConfig.startup.scenarios.find((entry) => entry.id === below).seed = 505;
   const fixed = showStartMenu(seededConfig, settings, { input, output, previews: false, drawSeed: () => 7 });
   input.emit('data', 'n\x1b[B');
   input.emit('data', 'r\r');
   const fixedChoice = await fixed;
-  assert.deepEqual(fixedChoice, { scenarioId: 'crowded_hearth', seed: 505 }, 'R must not change the world of a scenario with its own seed');
+  assert.deepEqual(fixedChoice, { scenarioId: below, seed: 505 }, 'R must not change the world of a scenario with its own seed');
   const load = showStartMenu(baseConfig, settings, { input, output });
   input.emit('data', 'l\r');
   assert.equal((await load).loaded.session.scenario.id, 'free');

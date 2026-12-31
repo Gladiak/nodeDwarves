@@ -4,12 +4,16 @@ NodeDwarves is an autonomous dwarf-colony simulator drawn in characters, in your
 Found a hold, watch it react to shortages, raids and crises, and tune it like a tiny living lab. 🍺⛏️
 Chaos, strategy, and tiny bearded logistics experts included. 🧔🧱
 
-**v4.2.0 — Fairs and Famines** gives wealth a price. 🎪 A rich hold draws more and stronger raids and brigands to its
-busiest trade road, and the towns beyond the map's edge raise tolls, go to war, starve and hold fairs; the council
-sends grain to a town in famine and the town remembers it. Births no longer stall when the harvest falls just short.
-v4.1.0 brought the Merchants and money: the council trades with five towns for crowns, sends caravans and ships, and
-spends the treasury on the colony's upgrades (`t` for the trade panel). 💰🐫⛵ v4.0.0 brought the Annals (`A` in the start menu), the desktop app for macOS, Windows and Linux,
-and cart tracks and footpaths. Earlier releases and their notes are on the
+**v4.4.0 — Hunger and High Water** makes bread something a hold has to earn. 🌾 Dwarves keep seed corn, reap in gangs,
+thresh the sheaves and mow hay for the winter; droughts, rains that never end and cattle plagues spoil the best plans,
+so a wise colony fills its barn before it grows. Rivers flood the low fields, and dykes answer them; wooden houses
+catch fire; fouled wells spread disease; a poor diet and a winter without warm clothes wear dwarves down. 🌊🔥🧥 The map's days
+grow long in summer and short in winter. Colonies saved in v4.2.0 open as before and keep the harvests they were
+founded on. The Seven Kingdoms mode is gone: its worlds stay on your disk, but only v4.2.0 and earlier can play them.
+
+v4.2.0 gave wealth a price, with raids, brigands and the towns' wars, famines and fairs; v4.1.0 brought the Merchants
+and money (`t` for the trade panel). 💰🐫⛵ v4.0.0 brought the Annals (`A` in the start menu), the desktop app for macOS,
+Windows and Linux, and cart tracks and footpaths. Earlier releases and their notes are on the
 [releases page](https://github.com/Gladiak/nodeDwarves/releases).
 
 ## Screenshots 📸
@@ -118,9 +122,9 @@ Torch-lit gold letters over the world map: **Continue** (`c`, your latest colony
 Esc goes back.
 
 - 🎲 **New colony** (`n`): the free colony or one of 23 presets grouped by difficulty (◆◇◇◇◇ to ◆◆◆◆◆), from the
-  Sheltered Basin's quiet valley to The Last Hold's six survivors. Each tier is measured against the free colony on
-  the same worlds, so a ◆◆◆◆◆ preset really can starve a hold. The card shows the exact world the seed founds;
-  `r` rolls another.
+  Sheltered Basin's quiet valley to The Last Hold's six survivors. The tiers are measured on this game against the
+  free colony: most holds pull through, but a ◆◆◆◆◆ land can kill yours, and The Last Hold does more often than
+  not. The card shows the exact world the seed founds; `r` rolls another.
 - 💾 **Colony archive** (`l`): every save with a mini-map, its population trend, stores and season; `d` twice
   deletes one (and keeps its page in the Annals; `x` deletes the page too). Colonies autosave every 600 ticks, on
   `s` and on exit, with the previous file kept as a backup. A colony saved by an older version is upgraded when you

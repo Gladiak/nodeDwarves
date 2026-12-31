@@ -51,7 +51,6 @@ A card is short. What grows past a page is a design document of its own.
 |---|---|---|---|---|
 | C5 | Can a famine be told a year ahead by one number? | idea, **first** | reading, but more falls are needed | new worlds |
 | C6 | Is the champion safer with births left to the council's rule? | idea | about 4.5 hours | the user's yes |
-| C8 | Are the start menu's difficulty tiers still right? | idea | to be timed | nobody: the famine rules are settled (E347) |
 | C9 | Do longer lives make losses heal at a village's pace? | idea | reduced test | the user's decision |
 | C10 | Does the flood cost the council's colonies more than the bound? | idea | to be sized | nobody |
 | C12 | Is new land asked for too late because the stores hide the need? | idea, less likely (E346) | quick check | nobody |
@@ -91,12 +90,6 @@ saved before it, set D's too, are of the game without it.
 - **Rule**: the gate's, unchanged (E333), with a new `ai.evaluation.gate.seedRound`.
 - **Cost**: 192 gate games took 68 minutes on 10 processes; 96 fresh worlds make about four times the long games.
 - **Then**: a pass replaces the champion (the user's standing yes) and archives the old one.
-
-### C8. Are the start menu's difficulty tiers still right?
-
-- **State**: idea; after the famine rules settle, or it is done twice.
-- **Why**: 16 of 23 presets fell outside their tier on two games each (E305), too few to relabel.
-- **Reading**: `experiments/preset_probe.js run`, then `report`, whose fixed rules decide.
 
 ### C9. Do longer lives make losses heal at a village's pace?
 
@@ -151,6 +144,7 @@ saved before it, set D's too, are of the game without it.
 | C4 | 2026-12-30 | The first hungry winter eats it, and the year after is empty 3 times in 4; keeping it shut kills more colonies | E342, E346 |
 | C7 | 2026-12-30 | Not alone; as part of the prevention package, yes | E345, E347 |
 | C15 | 2026-12-30 | What keeps the barns from emptying: a year more in store, weak hands weighed and all hands to the corn, together; confirmed and on | E346, E347 |
+| C8 | 2026-12-31 | No: nine of 24 moved, two easier and seven harder; relabelled | E348 |
 
 ## 6. What is at hand
 
@@ -166,6 +160,7 @@ saved before it, set D's too, are of the game without it.
 | the gate's own, by `gate.seedRound` | 0: up to E332; 1: E333 and E339 |
 | 2973001-048, 2990001-002 (two short trials) | C13: whole games of the reserve's land half |
 | 2983001-032 | E347: whole games of the prevention package |
+| 4001-4008, 5001-5008 | E348: the start menu's presets |
 | **from 2983033**, but 2990001-002 | **free** |
 
 **Saved sessions**, git-ignored, on the user's machine only (`experiments/runs/`). The cleaning of 2026-12-29 kept the
@@ -174,6 +169,7 @@ of closed sessions; their numbers are in `DEVELOPMENT.md`.
 
 | Session | Holds |
 |---|---|
+| `2026-12-31_presets` | the 272 games of the presets' tiers and their reports (E348) |
 | `2026-12-30_prevent_whole` | 32 new worlds season by season under both leaders, the prevention package off and on, the rule, the reader and the frozen code (E347) |
 | `2026-12-30_famine_bench` | the banks of autumns, the arms, the rules and the scripts (E346) |
 | `2026-12-29_reserve_whole` | 48 new worlds under the council season by season, reserve off and on (`off.json`, `land.json`), the rule, the reader and the frozen code (E344) |
